@@ -18,6 +18,7 @@ export const ARP_CAP: u32         = 32
 export const TCP_MAX_SOCKS: u32   = 32
 export const TCP_MSS: u32         = 1400
 export const TCP_RETX_MAX: u32    = 8
+export const TCP_SYNRCVD_RETX_MAX: u32 = 3
 export const TCP_RCV_WND: u32     = 32768
 
 // ---- TCP Socket States ----
@@ -28,6 +29,8 @@ export enum TcpState: u32
     Established = 3
     FinWait     = 4
     CloseWait   = 5
+    Listen      = 6
+    SynRcvd     = 7
 end
 
 // ---- TCP Flags ----
@@ -37,7 +40,7 @@ export const TCP_RST: u8          = 0x04
 export const TCP_PSH: u8          = 0x08
 export const TCP_ACK: u8          = 0x10
 
-// ---- tcp_sock_on_rx Action Bitmask ----
+// ---- tcp_sock_on_rx / tcp_sock_on_tick Action Bitmask ----
 export const ACT_SEND_ACK: u32     = 1 << 0
 export const ACT_CONNECTED: u32    = 1 << 1
 export const ACT_DELIVER_DATA: u32 = 1 << 2
@@ -45,6 +48,8 @@ export const ACT_PEER_FIN: u32     = 1 << 3
 export const ACT_PEER_RST: u32     = 1 << 4
 export const ACT_TX_FREED: u32     = 1 << 5
 export const ACT_SOCK_CLOSED: u32  = 1 << 6
+export const ACT_SEND_SYN_ACK: u32 = 1 << 7
+export const ACT_ACCEPTED: u32     = 1 << 8
 
 // ---- DNS / SNTP Constants ----
 export const DNS_TYPE_A: u16       = 1
@@ -506,10 +511,10 @@ region text
         return 1
     end
 
-    // ---- TCP Client Socket State Transitions ----
+    // ---- TCP Client & Passive-Open Socket State Transitions ----
     export function tcp_sock_on_rx(sock: *TcpSock, pkt: *const TcpParsed): u32
         match sock.state
-        when .Closed, .ArpWait then
+        when .Closed, .ArpWait, .Listen then
             return 0
         else
         end
@@ -537,6 +542,38 @@ region text
                 sock.retx_count = 0
                 sock.deadline_ns = 0
                 return ACT_SEND_ACK | ACT_CONNECTED
+            end
+            return 0
+        when .SynRcvd then
+            // Duplicate SYN with matching initial sequence -> re-send SYN+ACK
+            if ((pkt.flags & (TCP_SYN | TCP_ACK)) == TCP_SYN) and ((pkt.seq + 1) == sock.rcv_nxt) then
+                return ACT_SEND_SYN_ACK
+            end
+            // Final ACK of 3-way handshake -> Established + ACT_ACCEPTED
+            if ((pkt.flags & (TCP_ACK | TCP_SYN)) == TCP_ACK) and (pkt.ack == sock.snd_nxt) then
+                sock.snd_una = pkt.ack
+                sock.state = .Established
+                sock.retx_len = 0
+                sock.retx_count = 0
+                sock.deadline_ns = 0
+                local actions: u32 = ACT_ACCEPTED
+                if pkt.pay_len > 0 then
+                    if pkt.seq == sock.rcv_nxt then
+                        actions |= (ACT_DELIVER_DATA | ACT_SEND_ACK)
+                        if ((pkt.flags & TCP_FIN) ~= 0) and (sock.peer_fin == 0) then
+                            actions |= ACT_PEER_FIN
+                        end
+                    else
+                        actions |= ACT_SEND_ACK
+                    end
+                elseif (pkt.flags & TCP_FIN) ~= 0 then
+                    if pkt.seq == sock.rcv_nxt then
+                        actions |= (ACT_PEER_FIN | ACT_SEND_ACK)
+                    else
+                        actions |= ACT_SEND_ACK
+                    end
+                end
+                return actions
             end
             return 0
         when .Established, .FinWait, .CloseWait then
@@ -623,6 +660,44 @@ region text
             end
         end
         return actions
+    end
+
+    // Periodic timer check for TCP socket retransmissions (especially SynRcvd 3-retry SYN+ACK timeout).
+    // Returns ACT_SEND_SYN_ACK (SynRcvd retransmit), ACT_SEND_ACK (other retransmit), ACT_SOCK_CLOSED (timeout), or 0.
+    export function tcp_sock_on_tick(sock: *TcpSock, now_ns: u64, rto_ns: u64): u32
+        match sock.state
+        when .Closed, .Listen then
+            return 0
+        else
+        end
+        if (sock.deadline_ns == 0) or (now_ns < sock.deadline_ns) then
+            return 0
+        end
+        sock.retx_count += 1
+        if sock.state == .SynRcvd then
+            if sock.retx_count > TCP_SYNRCVD_RETX_MAX then
+                sock.state = .Closed
+                sock.retx_len = 0
+                sock.deadline_ns = 0
+                sock.rx_stalled = 0
+                return ACT_SOCK_CLOSED
+            end
+            sock.deadline_ns = now_ns + rto_ns
+            return ACT_SEND_SYN_ACK
+        end
+        if sock.retx_count > TCP_RETX_MAX then
+            sock.state = .Closed
+            sock.retx_len = 0
+            sock.deadline_ns = 0
+            sock.rx_stalled = 0
+            return ACT_SOCK_CLOSED
+        end
+        local shift: u64 = (sock.retx_count - 1) as u64
+        if shift > 4 then
+            shift = 4
+        end
+        sock.deadline_ns = now_ns + (rto_ns << shift)
+        return ACT_SEND_ACK
     end
 
     // ---- UDP Frame Builder & Parser ----

@@ -1018,9 +1018,13 @@ test-ai: check direct initrd
 	$(PYTHON) tools/ci/test_ai_e2e.py
 
 test-network: check direct initrd
-	$(KYOGRE) build --target sysv_x64 --emit obj -o $(BUILD_DIR)/network_host_test.o user/network/host_test.asm
-	$(LD) -o $(BUILD_DIR)/network_host_test $(BUILD_DIR)/network_host_test.o
-	./$(BUILD_DIR)/network_host_test
+	$(call BUILD_HOST_TEST,$(BUILD_DIR)/net_listen_host_test,user/network/listen_host_test.asm)
+	./$(BUILD_DIR)/net_listen_host_test
+	@if [ "$(HOST_ABI)" = "sysv_x64" ]; then \
+		$(KYOGRE) build --target sysv_x64 --emit obj -o $(BUILD_DIR)/network_host_test.o user/network/host_test.asm && \
+		$(LD) -o $(BUILD_DIR)/network_host_test $(BUILD_DIR)/network_host_test.o && \
+		./$(BUILD_DIR)/network_host_test; \
+	fi
 	$(PYTHON) tools/ci/test_m6_net.py
 
 test-live-llm: check direct initrd

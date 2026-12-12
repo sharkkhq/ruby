@@ -115,12 +115,17 @@ NET_DYN_CLI_COUNT    = 13                       // MAX_NET_CLIENTS - NET_DYN_CLI
 CLI_FLAG_ACTIVE      = 1                        // BIT 0: client slot active
 CLI_FLAG_CAN_MINT    = 2                        // BIT 1: permitted to call NETD_OP_OPEN_CLIENT
 CLI_FLAG_ESCROWED    = 4                        // BIT 2: pre-wired escrowed system client
+CLI_FLAG_CAN_LISTEN  = 8                        // BIT 3: permitted to call NETD_OP_LISTEN / ACCEPT / UNLISTEN
 CLI_SYS_SOCK_QUOTA   = 16                       // TCP socket quota for escrowed system clients (0..2)
 CLI_DYN_SOCK_DEFAULT = 4                        // default TCP socket quota for dynamic clients (arg0 == 0)
 CLI_DYN_SOCK_MAX     = 8                        // maximum TCP socket quota for dynamic clients (clamped 1..8)
 MAX_UDP_PER_SYS_CLI  = 4                        // concurrent UDP slots per escrowed system client
 MAX_UDP_PER_DYN_CLI  = 2                        // concurrent UDP slots per dynamic client
+TCP_MAX_LISTENERS    = 4                        // bounded active TCP listeners
+TCP_BACKLOG_DEFAULT  = 4                        // default listener backlog (arg0 == 0)
+TCP_BACKLOG_MAX      = 4                        // maximum listener backlog (clamped 1..4)
 RTO_NS          = 250000000                 // 250 ms RTO
+SYNRCVD_RTO_NS  = 500000000                 // 500 ms SynRcvd SYN+ACK RTO (3 retries = 1.5 s)
 TICK_NS         = 50000000                  // 50 ms tick timer
 DHCP_CLIENT_PORT = 68
 DHCP_SERVER_PORT = 67
@@ -168,6 +173,19 @@ struct UdpSlot, layout=c
 end
 assert UdpSlot.SIZE == 40
 
+struct TcpListener, layout=c
+    pending_accept_req_id: u32              // +0x00  caller req_id of waiting NETD_OP_ACCEPT
+    local_port:            u16              // +0x04  bound TCP port (host byte order)
+    in_use:                u8               // +0x06  1 = active listener, 0 = free
+    cli_idx:               u8               // +0x07  owning client index (0..15)
+    backlog_max:           u8               // +0x08  clamped 1..4
+    accept_waiting:        u8               // +0x09  1 = NETD_OP_ACCEPT waiter active
+    accept_cli_idx:        u8               // +0x0A  client index waiting on accept
+    pad0:                  u8               // +0x0B
+    pad1:                  u32              // +0x0C
+end
+assert TcpListener.SIZE == 16
+
 region rodata, alloc, align=16
     msg_pkt1: byte "RUBY-OS-NETD-1!", 0
     msg_pkt2: byte "RUBY-OS-NETD-2!", 0
@@ -192,6 +210,12 @@ region bss, write, nobits, align=16
     // Role 0 TCP/UDP/ARP/Control state
     arp_tbl:        reserve u8[tcp.ArpEntry.SIZE * tcp.ARP_CAP]
     tcp_socks:      reserve u8[tcp.TcpSock.SIZE * tcp.TCP_MAX_SOCKS]
+    tcp_listeners:  reserve u8[TcpListener.SIZE * TCP_MAX_LISTENERS]
+    sock_listener_tag: reserve u8[tcp.TCP_MAX_SOCKS]    // 0 = none/outbound, 1..4 = listener_idx + 1
+    sock_pending_acc:  reserve u8[tcp.TCP_MAX_SOCKS]    // 1 = Established child waiting for NETD_OP_ACCEPT
+    sock_birth_seq:    reserve u32[tcp.TCP_MAX_SOCKS]   // monotonic birth seq for oldest SynRcvd eviction & FIFO accept
+    sock_birth_ctr:    reserve u32                      // monotonic counter for inbound child sockets
+    isn_rand_buf:      reserve u32                      // 4-byte CSPRNG scratch for inbound ISN
     retx_bufs:      reserve u8[RETX_BUF_STRIDE * tcp.TCP_MAX_SOCKS]
     cli_handles:    reserve u64[MAX_NET_CLIENTS]
     cli_flags:      reserve u8[MAX_NET_CLIENTS]
@@ -976,6 +1000,17 @@ region text, exec, align=16
                     end
                     idx += 1
                 end
+                idx = 0
+                while idx <u TCP_MAX_LISTENERS do
+                    a0 := idx
+                    invoke listener_ptr
+                    t0 = mem8[r0 + TcpListener.in_use]
+                    if t0 ~= 0 then
+                        r0 = 1
+                        goto .done
+                    end
+                    idx += 1
+                end
                 r0 = 0
             .done:
             end
@@ -1223,6 +1258,19 @@ region text, exec, align=16
             movi @t1, UDP_PAY_STRIDE
             t0 *= t1
             addr @r0, udp_pay_bufs
+            r0 += t0
+            ret
+        end
+
+    // listener_ptr(arg0=idx) -> ret0=&tcp_listeners[idx]
+    align 4
+    listener_ptr:
+        do
+            let idx @ abi.arg0, r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
+            t0 := idx
+            movi @t1, TcpListener.SIZE
+            t0 *= t1
+            addr @r0, tcp_listeners
             r0 += t0
             ret
         end
@@ -2327,6 +2375,482 @@ region text, exec, align=16
             ret
         end
 
+    // listener_close(arg0=listener_idx) — closes listener, cancels waiting ACCEPT, aborts SynRcvd & unaccepted children
+    align 4
+    listener_close:
+        do
+            let li @ abi.s0, lst @ abi.s1, idx @ abi.s2, sk @ abi.s3, tag @ abi.s4
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, align 16
+                li := a0
+                if li >=u TCP_MAX_LISTENERS then
+                    goto .lc_done
+                end
+                a0 := li
+                invoke listener_ptr
+                lst := r0
+                t0 = mem8[lst + TcpListener.in_use]
+                if t0 == 0 then
+                    goto .lc_done
+                end
+
+                // Cancel any waiting NETD_OP_ACCEPT with ERR_CANCELED
+                t0 = mem8[lst + TcpListener.accept_waiting]
+                if t0 ~= 0 then
+                    a0 = mem8[lst + TcpListener.accept_cli_idx]
+                    a2:32 = mem32[lst + TcpListener.pending_accept_req_id]
+                    t1 = 0
+                    mem8[lst + TcpListener.accept_waiting] = t1
+                    mem32[lst + TcpListener.pending_accept_req_id] = t1:32
+                    a1 = pnet.NETD_OP_ACCEPT
+                    a3 = err.ERR_CANCELED
+                    a4 = 0
+                    a5 = 0
+                    invoke ctl_send_resp
+                end
+
+                // Clear TcpListener slot
+                a0 := lst
+                a1 = TcpListener.SIZE
+                invoke tcp.zero_bytes
+
+                // Abort SynRcvd or unaccepted children; detach already-accepted children
+                tag = li
+                tag += 1
+                idx = 0
+                while idx <u tcp.TCP_MAX_SOCKS do
+                    addr @t0, sock_listener_tag
+                    t1 = mem8[t0 + idx]
+                    if t1 == tag then
+                        t1 = 0
+                        mem8[t0 + idx] = t1
+                        a0 := idx
+                        invoke sock_ptr
+                        sk := r0
+                        t0:32 = mem32[sk + tcp.TcpSock.state]
+                        addr @a0, sock_pending_acc
+                        t1 = mem8[a0 + idx]
+                        if t0:32 == tcp.TcpState__SynRcvd then
+                            goto .lc_abort_child
+                        end
+                        if t1 ~= 0 then
+                        .lc_abort_child:
+                            t1 = 0
+                            mem8[a0 + idx] = t1
+                            if t0:32 ~= tcp.TcpState__Closed then
+                                a0 := sk
+                                invoke sock_abort_rst
+                            end
+                        end
+                    end
+                    idx += 1
+                end
+            .lc_done:
+            end
+            ret
+        end
+
+    // sock_deliver_accept(arg0=sock_idx, arg1=cli_idx, arg2=req_id) -> ret0=1 if delivered else 0
+    // Creates ByteStream pair, binds server end to port_h, replies NETD_OP_ACCEPT moving client end!
+    align 4
+    sock_deliver_accept:
+        do
+            let sidx @ abi.s0, cli @ abi.s1, rid @ abi.s2, sk @ abi.s3
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(err_v: u64), align 16
+                sidx := a0
+                cli := a1
+                rid := a2
+
+                a0 := sidx
+                invoke sock_ptr
+                sk := r0
+
+                // Create 64 KiB ByteStream pair
+                a0 = sc.SYS_STREAM_CREATE
+                movi @a1, H_SELF_JOB
+                movi @a2, STREAM_CAP
+                a3 = 0
+                addr @a4, stream_ends
+                a5 = 0
+                invoke usys.u_syscall5
+                if r1 ~= err.OK then
+                    mem64[stack + frame.err_v] = r1
+                    addr @t0, sock_listener_tag
+                    t1 = 0
+                    mem8[t0 + sidx] = t1
+                    addr @t0, sock_pending_acc
+                    mem8[t0 + sidx] = t1
+                    a0 := sk
+                    invoke sock_abort_rst
+                    a0 := cli
+                    a1 = pnet.NETD_OP_ACCEPT
+                    a2 := rid
+                    a3 = mem64[stack + frame.err_v]
+                    a4 = 0
+                    a5 = 0
+                    invoke ctl_send_resp
+                    r0 = 0
+                    goto .sda_done
+                end
+
+                // Bind server ByteStream end (stream_ends[0]) to port_h
+                a0 = sc.SYS_PORT_BIND
+                addr @t0, port_h
+                a1 = mem64[t0]
+                addr @t0, stream_ends
+                a2 = mem64[t0 + 0]
+                a3 = ipc.SIG_READABLE | ipc.SIG_WRITABLE | ipc.SIG_PEER_CLOSED
+                movi @a4, KEY_SOCK_BASE
+                a4 += sidx
+                a5 = 0
+                invoke usys.u_syscall5
+                if r1 ~= err.OK then
+                    mem64[stack + frame.err_v] = r1
+                    addr @t0, stream_ends
+                    a1 = mem64[t0 + 0]
+                    if a1 ~= 0 then
+                        a0 = sc.SYS_HANDLE_CLOSE
+                        a2 = 0
+                        invoke usys.u_syscall5
+                    end
+                    addr @t0, stream_ends
+                    a1 = mem64[t0 + 8]
+                    if a1 ~= 0 then
+                        a0 = sc.SYS_HANDLE_CLOSE
+                        a2 = 0
+                        invoke usys.u_syscall5
+                    end
+                    addr @t0, sock_listener_tag
+                    t1 = 0
+                    mem8[t0 + sidx] = t1
+                    addr @t0, sock_pending_acc
+                    mem8[t0 + sidx] = t1
+                    a0 := sk
+                    invoke sock_abort_rst
+                    a0 := cli
+                    a1 = pnet.NETD_OP_ACCEPT
+                    a2 := rid
+                    a3 = mem64[stack + frame.err_v]
+                    a4 = 0
+                    a5 = 0
+                    invoke ctl_send_resp
+                    r0 = 0
+                    goto .sda_done
+                end
+
+                // Attach stream_h and clear pending_accept marker
+                addr @t0, stream_ends
+                t1 = mem64[t0 + 0]
+                mem64[sk + tcp.TcpSock.stream_h] = t1
+                t1 = 0
+                mem64[sk + tcp.TcpSock.client_h] = t1
+                addr @t0, sock_pending_acc
+                mem8[t0 + sidx] = t1
+
+                // aux0 = (remote_port << 32) | remote_ip_be
+                a4 = mem16[sk + tcp.TcpSock.remote_port]
+                a4 <<= 32
+                t0:32 = mem32[sk + tcp.TcpSock.remote_ip]
+                a4 |= t0
+
+                addr @t0, stream_ends
+                a5 = mem64[t0 + 8]
+                a0 := cli
+                a1 = pnet.NETD_OP_ACCEPT
+                a2 := rid
+                a3 = err.OK
+                invoke ctl_send_resp
+
+                // If peer sent data while waiting for accept, reopen window & ACK now!
+                t0 = mem8[sk + tcp.TcpSock.rx_stalled]
+                if t0 ~= 0 then
+                    t1 = 0
+                    mem8[sk + tcp.TcpSock.rx_stalled] = t1
+                    movi @t1, tcp.TCP_RCV_WND
+                    mem32[sk + tcp.TcpSock.rcv_wnd] = t1:32
+                    a0 := sk
+                    a1:32 = mem32[sk + tcp.TcpSock.snd_nxt]
+                    a2 = tcp.TCP_ACK
+                    a3 = 0
+                    a4 = 0
+                    invoke sock_send_seg
+                end
+
+                // If peer already closed write side before accept, propagate STREAM_SHUT_WR!
+                t0:32 = mem32[sk + tcp.TcpSock.peer_fin]
+                if t0:32 ~= 0 then
+                    a0 = sc.SYS_STREAM_HALF_CLOSE
+                    a1 = mem64[sk + tcp.TcpSock.stream_h]
+                    a2 = ipc.STREAM_SHUT_WR
+                    invoke usys.u_syscall5
+                end
+
+                r0 = 1
+            .sda_done:
+            end
+            ret
+        end
+
+    // handle_inbound_syn(arg0=rx_buf) — passive open on matching TcpListener with bounded SynRcvd & SYN-flood eviction
+    align 4
+    handle_inbound_syn:
+        do
+            let rx @ abi.s0, li @ abi.s1, lst @ abi.s2, idx @ abi.s3, sk @ abi.s4
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(owner_cli: u64, bmax: u64, syn_cnt: u64, oldest_idx: u64, oldest_seq: u64, free_idx: u64, isn: u64), align 16
+                rx := a0
+
+                // 1. Find active TcpListener matching tcp_parsed.dport
+                li = 0
+                while li <u TCP_MAX_LISTENERS do
+                    a0 := li
+                    invoke listener_ptr
+                    lst := r0
+                    t0 = mem8[lst + TcpListener.in_use]
+                    if t0 ~= 0 then
+                        addr @t0, tcp_parsed
+                        t1 = mem16[t0 + tcp.TcpParsed.dport]
+                        a0 = mem16[lst + TcpListener.local_port]
+                        if t1 == a0 then
+                            break
+                        end
+                    end
+                    li += 1
+                end
+                if li >=u TCP_MAX_LISTENERS then
+                    goto .his_done
+                end
+
+                t0 = mem8[lst + TcpListener.cli_idx]
+                mem64[stack + frame.owner_cli] = t0
+                a0 := t0
+                invoke cli_is_active
+                if r0 == 0 then
+                    goto .his_done
+                end
+
+                t0 = mem8[lst + TcpListener.backlog_max]
+                if t0 == 0 then
+                    t0 = 1
+                elseif t0 >u TCP_BACKLOG_MAX then
+                    t0 = TCP_BACKLOG_MAX
+                end
+                mem64[stack + frame.bmax] = t0
+
+                // 2. Scan tcp_socks for free slot, SynRcvd count for this listener, and oldest SynRcvd for this listener
+                t0 = 0
+                mem64[stack + frame.syn_cnt] = t0
+                t0 = 0xff
+                mem64[stack + frame.oldest_idx] = t0
+                mem64[stack + frame.free_idx] = t0
+                movi @t0, 0xffffffff
+                mem64[stack + frame.oldest_seq] = t0
+
+                idx = 0
+                while idx <u tcp.TCP_MAX_SOCKS do
+                    a0 := idx
+                    invoke sock_ptr
+                    sk := r0
+                    t0:32 = mem32[sk + tcp.TcpSock.state]
+                    if t0:32 == tcp.TcpState__Closed then
+                        t1 = mem64[stack + frame.free_idx]
+                        if t1 == 0xff then
+                            mem64[stack + frame.free_idx] = idx
+                        end
+                    elseif t0:32 == tcp.TcpState__SynRcvd then
+                        addr @t0, sock_listener_tag
+                        t1 = mem8[t0 + idx]
+                        a0 = li
+                        a0 += 1
+                        if t1 == a0 then
+                            t0 = mem64[stack + frame.syn_cnt]
+                            t0 += 1
+                            mem64[stack + frame.syn_cnt] = t0
+
+                            addr @t0, sock_birth_seq
+                            t1:32 = mem32[t0 + idx * 4]
+                            a0 = mem64[stack + frame.oldest_idx]
+                            if a0 == 0xff then
+                                mem64[stack + frame.oldest_idx] = idx
+                                mem64[stack + frame.oldest_seq] = t1
+                            else
+                                a0 = mem64[stack + frame.oldest_seq]
+                                if t1 <u a0 then
+                                    mem64[stack + frame.oldest_idx] = idx
+                                    mem64[stack + frame.oldest_seq] = t1
+                                end
+                            end
+                        end
+                    end
+                    idx += 1
+                end
+
+                // 3. Enforce bounded SynRcvd (<= bmax), per-client socket quota, and global 32-sock table
+                //    Under SYN pressure, evict ONLY the oldest SynRcvd belonging to THIS listener!
+                t0 = mem64[stack + frame.syn_cnt]
+                t1 = mem64[stack + frame.bmax]
+                if t0 >=u t1 then
+                    goto .his_evict
+                end
+                t0 = mem64[stack + frame.owner_cli]
+                addr @a0, cli_sock_used
+                t1 = mem8[a0 + t0]
+                addr @a0, cli_sock_quota
+                a1 = mem8[a0 + t0]
+                if t1 >=u a1 then
+                    goto .his_evict
+                end
+                t0 = mem64[stack + frame.free_idx]
+                if t0 <u tcp.TCP_MAX_SOCKS then
+                    goto .his_alloc
+                end
+
+            .his_evict:
+                idx = mem64[stack + frame.oldest_idx]
+                if idx >=u tcp.TCP_MAX_SOCKS then
+                    goto .his_done
+                end
+                addr @t0, sock_listener_tag
+                t1 = 0
+                mem8[t0 + idx] = t1
+                addr @t0, sock_pending_acc
+                mem8[t0 + idx] = t1
+                a0 := idx
+                invoke sock_ptr
+                a0 := r0
+                invoke sock_abort_rst
+                mem64[stack + frame.free_idx] = idx
+
+                // Re-verify per-client quota after eviction
+                t0 = mem64[stack + frame.owner_cli]
+                addr @a0, cli_sock_used
+                t1 = mem8[a0 + t0]
+                addr @a0, cli_sock_quota
+                a1 = mem8[a0 + t0]
+                if t1 >=u a1 then
+                    goto .his_done
+                end
+
+            .his_alloc:
+                idx = mem64[stack + frame.free_idx]
+                a0 := idx
+                invoke sock_ptr
+                sk := r0
+
+                a0 := sk
+                a1 = tcp.TcpSock.SIZE
+                invoke tcp.zero_bytes
+
+                t1 = tcp.TcpState__SynRcvd
+                mem32[sk + tcp.TcpSock.state] = t1:32
+
+                addr @t0, tcp_parsed
+                t1 = mem16[t0 + tcp.TcpParsed.dport]
+                mem16[sk + tcp.TcpSock.local_port] = t1
+                t1 = mem16[t0 + tcp.TcpParsed.sport]
+                mem16[sk + tcp.TcpSock.remote_port] = t1
+                a0:32 = mem32[t0 + tcp.TcpParsed.src_ip]
+                mem32[sk + tcp.TcpSock.remote_ip] = a0:32
+                t1:32 = mem32[t0 + tcp.TcpParsed.seq]
+                t1 += 1
+                mem32[sk + tcp.TcpSock.rcv_nxt] = t1:32
+                invoke route_next_hop
+                mem32[sk + tcp.TcpSock.next_hop] = r0:32
+
+                movi @t1, tcp.TCP_RCV_WND
+                mem32[sk + tcp.TcpSock.rcv_wnd] = t1:32
+
+                t0 = mem64[stack + frame.owner_cli]
+                mem8[sk + tcp.TcpSock.owner_cli] = t0
+                addr @a0, cli_sock_used
+                t1 = mem8[a0 + t0]
+                t1 += 1
+                mem8[a0 + t0] = t1
+
+                // Capture peer Ethernet source MAC from rx[6..12]
+                a0 := sk
+                a0 += tcp.TcpSock.peer_mac
+                a1 := rx
+                a1 += 6
+                a2 = 6
+                invoke tcp.copy_bytes
+                t1 = 1
+                mem8[sk + tcp.TcpSock.mac_valid] = t1
+
+                // Generate CSPRNG ISN via SYS_GETRANDOM (fallback to monotonic isn_ctr on error)
+                a0 = sc.SYS_GETRANDOM
+                addr @a1, isn_rand_buf
+                a2 = 4
+                a3 = 0
+                a4 = 0
+                a5 = 0
+                invoke usys.u_syscall5
+                if r1 == err.OK then
+                    if r0 == 4 then
+                        addr @t0, isn_rand_buf
+                        t1:32 = mem32[t0]
+                        goto .his_isn_ok
+                    end
+                end
+                addr @t0, isn_ctr
+                t1:32 = mem32[t0]
+                movi @a0, 64000
+                t1 += a0
+                mem32[t0] = t1:32
+            .his_isn_ok:
+                mem64[stack + frame.isn] = t1
+                mem32[sk + tcp.TcpSock.snd_una] = t1:32
+                mem32[sk + tcp.TcpSock.retx_seq] = t1:32
+                t1 += 1
+                mem32[sk + tcp.TcpSock.snd_nxt] = t1:32
+                t1 = tcp.TCP_SYN | tcp.TCP_ACK
+                mem32[sk + tcp.TcpSock.retx_flags] = t1:32
+
+                // Record listener tag (li + 1) and monotonic birth sequence
+                t1 = li
+                t1 += 1
+                addr @t0, sock_listener_tag
+                mem8[t0 + idx] = t1
+                t1 = 0
+                addr @t0, sock_pending_acc
+                mem8[t0 + idx] = t1
+                addr @t0, sock_birth_ctr
+                t1:32 = mem32[t0]
+                t1 += 1
+                if t1:32 == 0 then
+                    t1 = 1
+                end
+                mem32[t0] = t1:32
+                addr @t0, sock_birth_seq
+                mem32[t0 + idx * 4] = t1:32
+
+                // Arm 500 ms SynRcvd RTO deadline (3 retries = 1.5 s)
+                a0 = sc.SYS_CLOCK_MONOTONIC
+                a1 = 0
+                a2 = 0
+                invoke usys.u_syscall5
+                movi @t0, SYNRCVD_RTO_NS
+                r0 += t0
+                mem64[sk + tcp.TcpSock.deadline_ns] = r0
+                invoke arm_tick_if_needed
+                invoke arm_net_chan_rx_poll
+
+                // Immediately transmit SYN+ACK
+                a0 := sk
+                a1 = mem64[stack + frame.isn]
+                a2 = tcp.TCP_SYN | tcp.TCP_ACK
+                a3 = 0
+                a4 = 0
+                invoke sock_send_seg
+            .his_done:
+            end
+            ret
+        end
+
     // cli_on_peer_closed(arg0=cli_idx) — sends RST for all sockets owned by cli, clears UDP ops, unbinds & closes ctl handle
     align 4
     cli_on_peer_closed:
@@ -2360,6 +2884,22 @@ region text, exec, align=16
                 mem8[t0 + cli] = t1
 
                 idx = 0
+                while idx <u TCP_MAX_LISTENERS do
+                    a0 := idx
+                    invoke listener_ptr
+                    sk := r0
+                    t0 = mem8[sk + TcpListener.in_use]
+                    if t0 ~= 0 then
+                        t1 = mem8[sk + TcpListener.cli_idx]
+                        if t1 == cli then
+                            a0 := idx
+                            invoke listener_close
+                        end
+                    end
+                    idx += 1
+                end
+
+                idx = 0
                 while idx <u tcp.TCP_MAX_SOCKS do
                     a0 := idx
                     invoke sock_ptr
@@ -2368,6 +2908,11 @@ region text, exec, align=16
                     if t0:32 ~= tcp.TcpState__Closed then
                         t1 = mem8[sk + tcp.TcpSock.owner_cli]
                         if t1 == cli then
+                            addr @t0, sock_listener_tag
+                            t1 = 0
+                            mem8[t0 + idx] = t1
+                            addr @t0, sock_pending_acc
+                            mem8[t0 + idx] = t1
                             a0 := sk
                             invoke sock_abort_rst
                         end
@@ -2699,7 +3244,7 @@ region text, exec, align=16
             let cli @ abi.s0, mlen @ abi.s1, req_op @ abi.s2, req_id @ abi.s3, idx @ abi.s4
             let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
             let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
-            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(sk_s: u64, tgt_id: u64), align 16
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(sk_s: u64, tgt_id: u64, best_idx: u64, best_seq: u64), align 16
                 cli = a0
                 mlen = a1
 
@@ -2809,7 +3354,12 @@ region text, exec, align=16
                         goto .msg_done
                     end
 
-                    // Zero TcpSock slot
+                    // Zero TcpSock slot & clear listener metadata
+                    t1 = 0
+                    addr @t0, sock_listener_tag
+                    mem8[t0 + idx] = t1
+                    addr @t0, sock_pending_acc
+                    mem8[t0 + idx] = t1
                     a0 = mem64[stack + frame.sk_s]
                     a1 = tcp.TcpSock.SIZE
                     invoke tcp.zero_bytes
@@ -3164,6 +3714,38 @@ region text, exec, align=16
                         idx += 1
                     end
 
+                    // 3) Check pending NETD_OP_ACCEPT waiters on tcp_listeners owned by (cli, target_id)
+                    idx = 0
+                    while idx <u TCP_MAX_LISTENERS do
+                        a0 := idx
+                        invoke listener_ptr
+                        t0 = mem8[r0 + TcpListener.in_use]
+                        if t0 ~= 0 then
+                            t0 = mem8[r0 + TcpListener.accept_waiting]
+                            if t0 ~= 0 then
+                                t1 = mem8[r0 + TcpListener.accept_cli_idx]
+                                if t1 == cli then
+                                    t0:32 = mem32[r0 + TcpListener.pending_accept_req_id]
+                                    t1 = mem64[stack + frame.tgt_id]
+                                    if t0:32 == t1:32 then
+                                        t1 = 0
+                                        mem8[r0 + TcpListener.accept_waiting] = t1
+                                        mem32[r0 + TcpListener.pending_accept_req_id] = t1:32
+                                        a0 := cli
+                                        a1 := req_op
+                                        a2 := req_id
+                                        a3 = err.OK
+                                        a4 = 0
+                                        a5 = 0
+                                        invoke ctl_send_resp
+                                        goto .msg_done
+                                    end
+                                end
+                            end
+                        end
+                        idx += 1
+                    end
+
                     a0 := cli
                     a1 := req_op
                     a2 := req_id
@@ -3291,6 +3873,12 @@ region text, exec, align=16
                     addr @a0, cli_handles
                     mem64[a0 + idx * 8] = t1
                     t1 = CLI_FLAG_ACTIVE
+                    addr @a0, ctl_rx_buf
+                    a1 = mem16[a0 + pnet.NetReqHdr.flags]
+                    a1 &= pnet.NETD_FLAG_CAN_LISTEN
+                    if a1 ~= 0 then
+                        t1 |= CLI_FLAG_CAN_LISTEN
+                    end
                     addr @a0, cli_flags
                     mem8[a0 + idx] = t1
                     t1 = mem64[stack + frame.tgt_id]
@@ -3308,6 +3896,306 @@ region text, exec, align=16
                     a2 := req_id
                     a3 = err.OK
                     a4 := idx
+                    invoke ctl_send_resp
+                    goto .msg_done
+                end
+
+                // -- OP 7: NETD_OP_LISTEN(port, arg0=backlog: 0->4, clamped 1..4) -> aux0=listener_idx --
+                if req_op == pnet.NETD_OP_LISTEN then
+                    addr @t0, cli_flags
+                    t1 = mem8[t0 + cli]
+                    t1 &= CLI_FLAG_CAN_LISTEN
+                    if t1 == 0 then
+                        a0 := cli
+                        a1 := req_op
+                        a2 := req_id
+                        a3 = err.ERR_ACCESS
+                        a4 = 0
+                        a5 = 0
+                        invoke ctl_send_resp
+                        goto .msg_done
+                    end
+
+                    addr @t0, ctl_rx_buf
+                    t1 = mem16[t0 + pnet.NetReqHdr.port]
+                    if t1 == 0 then
+                        a0 := cli
+                        a1 := req_op
+                        a2 := req_id
+                        a3 = err.ERR_INVAL
+                        a4 = 0
+                        a5 = 0
+                        invoke ctl_send_resp
+                        goto .msg_done
+                    end
+                    mem64[stack + frame.sk_s] = t1          // requested local_port
+
+                    // Clamp backlog (0 -> 4, > 4 -> 4)
+                    t1:32 = mem32[t0 + pnet.NetReqHdr.arg0]
+                    if t1:32 == 0 then
+                        t1 = TCP_BACKLOG_DEFAULT
+                    elseif t1:32 >u TCP_BACKLOG_MAX then
+                        t1 = TCP_BACKLOG_MAX
+                    end
+                    mem64[stack + frame.tgt_id] = t1        // clamped backlog_max
+
+                    // Reject duplicate active listener on the same port & locate first free slot
+                    t0 = 0xff
+                    mem64[stack + frame.best_idx] = t0
+                    idx = 0
+                    while idx <u TCP_MAX_LISTENERS do
+                        a0 := idx
+                        invoke listener_ptr
+                        t0 = mem8[r0 + TcpListener.in_use]
+                        if t0 ~= 0 then
+                            t1 = mem16[r0 + TcpListener.local_port]
+                            a0 = mem64[stack + frame.sk_s]
+                            if t1 == a0 then
+                                a0 := cli
+                                a1 := req_op
+                                a2 := req_id
+                                a3 = err.ERR_EXISTS
+                                a4 = 0
+                                a5 = 0
+                                invoke ctl_send_resp
+                                goto .msg_done
+                            end
+                        else
+                            t1 = mem64[stack + frame.best_idx]
+                            if t1 == 0xff then
+                                mem64[stack + frame.best_idx] = idx
+                            end
+                        end
+                        idx += 1
+                    end
+
+                    idx = mem64[stack + frame.best_idx]
+                    if idx >=u TCP_MAX_LISTENERS then
+                        a0 := cli
+                        a1 := req_op
+                        a2 := req_id
+                        a3 = err.ERR_BUSY
+                        a4 = 0
+                        a5 = 0
+                        invoke ctl_send_resp
+                        goto .msg_done
+                    end
+
+                    a0 := idx
+                    invoke listener_ptr
+                    a0 := r0
+                    mem64[stack + frame.best_seq] = r0      // lst ptr
+                    a1 = TcpListener.SIZE
+                    invoke tcp.zero_bytes
+                    t0 = mem64[stack + frame.best_seq]
+                    t1 = 1
+                    mem8[t0 + TcpListener.in_use] = t1
+                    mem8[t0 + TcpListener.cli_idx] = cli
+                    t1 = mem64[stack + frame.sk_s]
+                    mem16[t0 + TcpListener.local_port] = t1
+                    t1 = mem64[stack + frame.tgt_id]
+                    mem8[t0 + TcpListener.backlog_max] = t1
+
+                    invoke arm_net_chan_rx_poll
+
+                    a0 := cli
+                    a1 := req_op
+                    a2 := req_id
+                    a3 = err.OK
+                    a4 := idx
+                    a5 = 0
+                    invoke ctl_send_resp
+                    goto .msg_done
+                end
+
+                // -- OP 8: NETD_OP_ACCEPT(arg0=listener_idx) -> moves 1 ByteStream, aux0=(remote_port<<32)|remote_ip_be --
+                if req_op == pnet.NETD_OP_ACCEPT then
+                    addr @t0, cli_flags
+                    t1 = mem8[t0 + cli]
+                    t1 &= CLI_FLAG_CAN_LISTEN
+                    if t1 == 0 then
+                        a0 := cli
+                        a1 := req_op
+                        a2 := req_id
+                        a3 = err.ERR_ACCESS
+                        a4 = 0
+                        a5 = 0
+                        invoke ctl_send_resp
+                        goto .msg_done
+                    end
+
+                    addr @t0, ctl_rx_buf
+                    idx:32 = mem32[t0 + pnet.NetReqHdr.arg0]
+                    if idx >=u TCP_MAX_LISTENERS then
+                        a0 := cli
+                        a1 := req_op
+                        a2 := req_id
+                        a3 = err.ERR_INVAL
+                        a4 = 0
+                        a5 = 0
+                        invoke ctl_send_resp
+                        goto .msg_done
+                    end
+
+                    a0 := idx
+                    invoke listener_ptr
+                    mem64[stack + frame.sk_s] = r0          // lst ptr
+                    t0 = mem8[r0 + TcpListener.in_use]
+                    if t0 == 0 then
+                        a0 := cli
+                        a1 := req_op
+                        a2 := req_id
+                        a3 = err.ERR_NOT_FOUND
+                        a4 = 0
+                        a5 = 0
+                        invoke ctl_send_resp
+                        goto .msg_done
+                    end
+                    t0 = mem8[r0 + TcpListener.cli_idx]
+                    if t0 ~= cli then
+                        a0 := cli
+                        a1 := req_op
+                        a2 := req_id
+                        a3 = err.ERR_ACCESS
+                        a4 = 0
+                        a5 = 0
+                        invoke ctl_send_resp
+                        goto .msg_done
+                    end
+                    t0 = mem8[r0 + TcpListener.accept_waiting]
+                    if t0 ~= 0 then
+                        a0 := cli
+                        a1 := req_op
+                        a2 := req_id
+                        a3 = err.ERR_BUSY
+                        a4 = 0
+                        a5 = 0
+                        invoke ctl_send_resp
+                        goto .msg_done
+                    end
+
+                    // Check if any Established / CloseWait child is already queued (pick oldest by birth_seq)
+                    t0 = idx
+                    t0 += 1
+                    mem64[stack + frame.tgt_id] = t0        // target listener tag = li + 1
+                    t0 = 0xff
+                    mem64[stack + frame.best_idx] = t0
+                    movi @t0, 0xffffffff
+                    mem64[stack + frame.best_seq] = t0
+
+                    idx = 0
+                    while idx <u tcp.TCP_MAX_SOCKS do
+                        addr @t0, sock_listener_tag
+                        t1 = mem8[t0 + idx]
+                        a0 = mem64[stack + frame.tgt_id]
+                        if t1 == a0 then
+                            addr @t0, sock_pending_acc
+                            t1 = mem8[t0 + idx]
+                            if t1 ~= 0 then
+                                a0 := idx
+                                invoke sock_ptr
+                                t0:32 = mem32[r0 + tcp.TcpSock.state]
+                                if t0:32 ~= tcp.TcpState__Closed then
+                                    addr @t0, sock_birth_seq
+                                    t1:32 = mem32[t0 + idx * 4]
+                                    a0 = mem64[stack + frame.best_idx]
+                                    if a0 == 0xff then
+                                        mem64[stack + frame.best_idx] = idx
+                                        mem64[stack + frame.best_seq] = t1
+                                    else
+                                        a0 = mem64[stack + frame.best_seq]
+                                        if t1 <u a0 then
+                                            mem64[stack + frame.best_idx] = idx
+                                            mem64[stack + frame.best_seq] = t1
+                                        end
+                                    end
+                                end
+                            end
+                        end
+                        idx += 1
+                    end
+
+                    idx = mem64[stack + frame.best_idx]
+                    if idx <u tcp.TCP_MAX_SOCKS then
+                        a0 := idx
+                        a1 := cli
+                        a2 := req_id
+                        invoke sock_deliver_accept
+                        goto .msg_done
+                    end
+
+                    // No ready child yet -> register async ACCEPT waiter on listener!
+                    t0 = mem64[stack + frame.sk_s]
+                    t1 = 1
+                    mem8[t0 + TcpListener.accept_waiting] = t1
+                    mem8[t0 + TcpListener.accept_cli_idx] = cli
+                    mem32[t0 + TcpListener.pending_accept_req_id] = req_id:32
+                    goto .msg_done
+                end
+
+                // -- OP 9: NETD_OP_UNLISTEN(arg0=listener_idx) --
+                if req_op == pnet.NETD_OP_UNLISTEN then
+                    addr @t0, cli_flags
+                    t1 = mem8[t0 + cli]
+                    t1 &= CLI_FLAG_CAN_LISTEN
+                    if t1 == 0 then
+                        a0 := cli
+                        a1 := req_op
+                        a2 := req_id
+                        a3 = err.ERR_ACCESS
+                        a4 = 0
+                        a5 = 0
+                        invoke ctl_send_resp
+                        goto .msg_done
+                    end
+
+                    addr @t0, ctl_rx_buf
+                    idx:32 = mem32[t0 + pnet.NetReqHdr.arg0]
+                    if idx >=u TCP_MAX_LISTENERS then
+                        a0 := cli
+                        a1 := req_op
+                        a2 := req_id
+                        a3 = err.ERR_INVAL
+                        a4 = 0
+                        a5 = 0
+                        invoke ctl_send_resp
+                        goto .msg_done
+                    end
+
+                    a0 := idx
+                    invoke listener_ptr
+                    t0 = mem8[r0 + TcpListener.in_use]
+                    if t0 == 0 then
+                        a0 := cli
+                        a1 := req_op
+                        a2 := req_id
+                        a3 = err.ERR_NOT_FOUND
+                        a4 = 0
+                        a5 = 0
+                        invoke ctl_send_resp
+                        goto .msg_done
+                    end
+                    t0 = mem8[r0 + TcpListener.cli_idx]
+                    if t0 ~= cli then
+                        a0 := cli
+                        a1 := req_op
+                        a2 := req_id
+                        a3 = err.ERR_ACCESS
+                        a4 = 0
+                        a5 = 0
+                        invoke ctl_send_resp
+                        goto .msg_done
+                    end
+
+                    a0 := idx
+                    invoke listener_close
+
+                    a0 := cli
+                    a1 := req_op
+                    a2 := req_id
+                    a3 = err.OK
+                    a4 := idx
+                    a5 = 0
                     invoke ctl_send_resp
                     goto .msg_done
                 end
@@ -3640,7 +4528,7 @@ region text, exec, align=16
                 if r1 == err.OK then
                     addr @t0, cli_handles
                     mem64[t0 + cli * 8] = h
-                    t1 = CLI_FLAG_ACTIVE | CLI_FLAG_CAN_MINT | CLI_FLAG_ESCROWED
+                    t1 = CLI_FLAG_ACTIVE | CLI_FLAG_CAN_MINT | CLI_FLAG_ESCROWED | CLI_FLAG_CAN_LISTEN
                     addr @t0, cli_flags
                     mem8[t0 + cli] = t1
                     t1 = CLI_SYS_SOCK_QUOTA
@@ -4030,7 +4918,7 @@ region text, exec, align=16
                 end
                 mem64[stack + frame.arp_cnt] = cnt
 
-                // 4. Copy active TcpSock records (state != Closed) & dup live ByteStream handles (preserving local copies for RESUME_LOCAL!)
+                // 4. Copy active TcpSock records (Closed < state <= CloseWait) & dup live ByteStream handles (preserving local copies for RESUME_LOCAL!)
                 cnt = 0
                 idx = 0
                 while idx <u tcp.TCP_MAX_SOCKS do
@@ -4039,67 +4927,69 @@ region text, exec, align=16
                     mem64[stack + frame.sk_p] = r0
                     t0:32 = mem32[r0 + tcp.TcpSock.state]
                     if t0:32 ~= tcp.TcpState__Closed then
-                        a1 := r0
-                        a0 = mem64[stack + frame.dst_p]
-                        movi @a2, tcp.TcpSock.SIZE
-                        invoke mem.copy
+                        if t0:32 <=u tcp.TcpState__CloseWait then
+                            a1 := r0
+                            a0 = mem64[stack + frame.dst_p]
+                            movi @a2, tcp.TcpSock.SIZE
+                            invoke mem.copy
 
-                        // Replace process-local handles in serialized blob with 0/1 presence markers and dup live handles!
-                        t0 = mem64[stack + frame.dst_p]
-                        t1 = 0
-                        mem64[t0 + tcp.TcpSock.stream_h] = t1
-                        mem64[t0 + tcp.TcpSock.client_h] = t1
-
-                        a1 = mem64[stack + frame.sk_p]
-                        a1 = mem64[a1 + tcp.TcpSock.stream_h]
-                        if a1 ~= 0 then
-                            a0 = sc.SYS_HANDLE_DUP
-                            movi @a2, typ.RIGHT_ALL
-                            a3 = 0
-                            a4 = 0
-                            a5 = 0
-                            invoke usys.u_syscall5
-                            if r1 ~= err.OK then
-                                mem64[stack + frame.fail_e] = r1
-                                goto .prep_fail
-                            end
-                            t0 = mem64[stack + frame.sh_cnt]
-                            addr @t1, ho_sock_hnds
-                            mem64[t1 + t0 * 8] = r0
-                            t0 += 1
-                            mem64[stack + frame.sh_cnt] = t0
+                            // Replace process-local handles in serialized blob with 0/1 presence markers and dup live handles!
                             t0 = mem64[stack + frame.dst_p]
-                            t1 = 1
+                            t1 = 0
                             mem64[t0 + tcp.TcpSock.stream_h] = t1
-                        end
-
-                        a1 = mem64[stack + frame.sk_p]
-                        a1 = mem64[a1 + tcp.TcpSock.client_h]
-                        if a1 ~= 0 then
-                            a0 = sc.SYS_HANDLE_DUP
-                            movi @a2, typ.RIGHT_ALL
-                            a3 = 0
-                            a4 = 0
-                            a5 = 0
-                            invoke usys.u_syscall5
-                            if r1 ~= err.OK then
-                                mem64[stack + frame.fail_e] = r1
-                                goto .prep_fail
-                            end
-                            t0 = mem64[stack + frame.sh_cnt]
-                            addr @t1, ho_sock_hnds
-                            mem64[t1 + t0 * 8] = r0
-                            t0 += 1
-                            mem64[stack + frame.sh_cnt] = t0
-                            t0 = mem64[stack + frame.dst_p]
-                            t1 = 1
                             mem64[t0 + tcp.TcpSock.client_h] = t1
-                        end
 
-                        t0 = mem64[stack + frame.dst_p]
-                        t0 += tcp.TcpSock.SIZE
-                        mem64[stack + frame.dst_p] = t0
-                        cnt += 1
+                            a1 = mem64[stack + frame.sk_p]
+                            a1 = mem64[a1 + tcp.TcpSock.stream_h]
+                            if a1 ~= 0 then
+                                a0 = sc.SYS_HANDLE_DUP
+                                movi @a2, typ.RIGHT_ALL
+                                a3 = 0
+                                a4 = 0
+                                a5 = 0
+                                invoke usys.u_syscall5
+                                if r1 ~= err.OK then
+                                    mem64[stack + frame.fail_e] = r1
+                                    goto .prep_fail
+                                end
+                                t0 = mem64[stack + frame.sh_cnt]
+                                addr @t1, ho_sock_hnds
+                                mem64[t1 + t0 * 8] = r0
+                                t0 += 1
+                                mem64[stack + frame.sh_cnt] = t0
+                                t0 = mem64[stack + frame.dst_p]
+                                t1 = 1
+                                mem64[t0 + tcp.TcpSock.stream_h] = t1
+                            end
+
+                            a1 = mem64[stack + frame.sk_p]
+                            a1 = mem64[a1 + tcp.TcpSock.client_h]
+                            if a1 ~= 0 then
+                                a0 = sc.SYS_HANDLE_DUP
+                                movi @a2, typ.RIGHT_ALL
+                                a3 = 0
+                                a4 = 0
+                                a5 = 0
+                                invoke usys.u_syscall5
+                                if r1 ~= err.OK then
+                                    mem64[stack + frame.fail_e] = r1
+                                    goto .prep_fail
+                                end
+                                t0 = mem64[stack + frame.sh_cnt]
+                                addr @t1, ho_sock_hnds
+                                mem64[t1 + t0 * 8] = r0
+                                t0 += 1
+                                mem64[stack + frame.sh_cnt] = t0
+                                t0 = mem64[stack + frame.dst_p]
+                                t1 = 1
+                                mem64[t0 + tcp.TcpSock.client_h] = t1
+                            end
+
+                            t0 = mem64[stack + frame.dst_p]
+                            t0 += tcp.TcpSock.SIZE
+                            mem64[stack + frame.dst_p] = t0
+                            cnt += 1
+                        end
                     end
                     idx += 1
                 end
@@ -5350,7 +6240,7 @@ region text, exec, align=16
             let rx @ abi.s0, tx @ abi.s1, idx @ abi.s2, sk @ abi.s3, acts @ abi.s4
             let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
             let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
-            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(pay_len: u64, written: u64, got_fin: u64, tmp_v: u64), align 16
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(pay_len: u64, written: u64, got_fin: u64, tmp_v: u64, matched: u64), align 16
                 acts := a0
                 addr @rx, rx_copy_buf
                 addr @t0, pkt_va
@@ -5389,7 +6279,9 @@ region text, exec, align=16
                                     addr @a3, tcp_parsed
                                     invoke tcp.tcp_parse_frame
                                     if r0 ~= 0 then
-                                        // Find matching TcpSock
+                                        // Pass 1: Match active/established/SynRcvd TcpSock on (local_port, remote_ip, remote_port)
+                                        t0 = 0
+                                        mem64[stack + frame.matched] = t0
                                         idx = 0
                                         while idx <u tcp.TCP_MAX_SOCKS do
                                             a0 := idx
@@ -5407,72 +6299,195 @@ region text, exec, align=16
                                                         t1 = mem16[t0 + tcp.TcpParsed.sport]
                                                         a0 = mem16[sk + tcp.TcpSock.remote_port]
                                                         if t1 == a0 then
+                                                            t0 = 1
+                                                            mem64[stack + frame.matched] = t0
                                                             a0 := sk
                                                             addr @a1, tcp_parsed
                                                             invoke tcp.tcp_sock_on_rx
                                                             acts := r0
 
-                                                            // 1) Exact RX backpressure: write to ByteStream THEN commit exact written bytes + deferred FIN!
+                                                            // 0a) Duplicate SYN in SynRcvd -> re-send SYN+ACK
                                                             t0 = acts
-                                                            t1 = tcp.ACT_DELIVER_DATA | tcp.ACT_PEER_FIN
-                                                            t0 &= t1
+                                                            t0 &= tcp.ACT_SEND_SYN_ACK
                                                             if t0 ~= 0 then
-                                                                t0 = acts
-                                                                t0 &= tcp.ACT_PEER_FIN
-                                                                if t0 ~= 0 then
-                                                                    acts -= t0
-                                                                    t1 = 1
-                                                                else
-                                                                    t1 = 0
-                                                                end
-                                                                mem64[stack + frame.got_fin] = t1
-                                                                t0 = 0
-                                                                mem64[stack + frame.pay_len] = t0
-                                                                mem64[stack + frame.written] = t0
+                                                                a0 := sk
+                                                                a1:32 = mem32[sk + tcp.TcpSock.retx_seq]
+                                                                a2 = tcp.TCP_SYN | tcp.TCP_ACK
+                                                                a3 = 0
+                                                                a4 = 0
+                                                                invoke sock_send_seg
+                                                            end
 
-                                                                t0 = acts
-                                                                t0 &= tcp.ACT_DELIVER_DATA
-                                                                if t0 ~= 0 then
-                                                                    addr @t0, tcp_parsed
-                                                                    a3:32 = mem32[t0 + tcp.TcpParsed.pay_len]
-                                                                    mem64[stack + frame.pay_len] = a3
-                                                                    a2:32 = mem32[t0 + tcp.TcpParsed.pay_off]
-                                                                    a2 += rx
-                                                                    a0 = sc.SYS_STREAM_WRITE
-                                                                    a1 = mem64[sk + tcp.TcpSock.stream_h]
-                                                                    invoke usys.u_syscall5
-                                                                    if r1 == err.OK then
-                                                                        mem64[stack + frame.written] = r0
-                                                                    else
-                                                                        t0 = err.ERR_AGAIN
-                                                                        if r1 == t0 then
+                                                            // 0b) Inbound passive open completed (SynRcvd -> Established)!
+                                                            t0 = acts
+                                                            t0 &= tcp.ACT_ACCEPTED
+                                                            if t0 ~= 0 then
+                                                                addr @t0, sock_listener_tag
+                                                                t1 = mem8[t0 + idx]
+                                                                if t1 >=u 1 then
+                                                                    if t1 <=u TCP_MAX_LISTENERS then
+                                                                        a0 = t1
+                                                                        a0 -= 1
+                                                                        invoke listener_ptr
+                                                                        mem64[stack + frame.tmp_v] = r0
+                                                                        t0 = mem8[r0 + TcpListener.in_use]
+                                                                        if t0 == 0 then
+                                                                            addr @t0, sock_listener_tag
                                                                             t1 = 0
-                                                                            mem64[stack + frame.written] = t1
-                                                                        else
-                                                                            // Local stream closed/aborted -> send TCP RST & free slot!
+                                                                            mem8[t0 + idx] = t1
+                                                                            addr @t0, sock_pending_acc
+                                                                            mem8[t0 + idx] = t1
                                                                             a0 := sk
                                                                             invoke sock_abort_rst
                                                                             break
                                                                         end
+                                                                        t0 = mem8[r0 + TcpListener.accept_waiting]
+                                                                        if t0 ~= 0 then
+                                                                            a1 = mem8[r0 + TcpListener.accept_cli_idx]
+                                                                            a2:32 = mem32[r0 + TcpListener.pending_accept_req_id]
+                                                                            t1 = 0
+                                                                            mem8[r0 + TcpListener.accept_waiting] = t1
+                                                                            mem32[r0 + TcpListener.pending_accept_req_id] = t1:32
+                                                                            a0 := idx
+                                                                            invoke sock_deliver_accept
+                                                                            if r0 == 0 then
+                                                                                break
+                                                                            end
+                                                                        else
+                                                                            // Count queued pending_accept children for this listener
+                                                                            a0 = 0
+                                                                            a1 = 0
+                                                                            while a1 <u tcp.TCP_MAX_SOCKS do
+                                                                                addr @t0, sock_listener_tag
+                                                                                a2 = mem8[t0 + a1]
+                                                                                if a2 == t1 then
+                                                                                    addr @t0, sock_pending_acc
+                                                                                    a2 = mem8[t0 + a1]
+                                                                                    if a2 ~= 0 then
+                                                                                        a0 += 1
+                                                                                    end
+                                                                                end
+                                                                                a1 += 1
+                                                                            end
+                                                                            t0 = mem64[stack + frame.tmp_v]
+                                                                            a2 = mem8[t0 + TcpListener.backlog_max]
+                                                                            if a0 <u a2 then
+                                                                                addr @t0, sock_pending_acc
+                                                                                a0 = 1
+                                                                                mem8[t0 + idx] = a0
+                                                                            else
+                                                                                addr @t0, sock_listener_tag
+                                                                                a0 = 0
+                                                                                mem8[t0 + idx] = a0
+                                                                                addr @t0, sock_pending_acc
+                                                                                mem8[t0 + idx] = a0
+                                                                                a0 := sk
+                                                                                invoke sock_abort_rst
+                                                                                break
+                                                                            end
+                                                                        end
                                                                     end
                                                                 end
-
-                                                                a0 := sk
-                                                                a1 = mem64[stack + frame.pay_len]
-                                                                a2 = mem64[stack + frame.written]
-                                                                a3 = mem64[stack + frame.got_fin]
-                                                                invoke tcp.tcp_sock_commit_rx
-                                                                acts |= r0
                                                             end
 
-                                                            // 2) Committed Peer FIN -> STREAM_SHUT_WR
+                                                            // 1) Exact RX backpressure: write to ByteStream THEN commit exact written bytes + deferred FIN!
+                                                            //    (If stream_h == 0, e.g. unaccepted child received piggybacked data, stall window until ACCEPT!)
+                                                            t0 = acts
+                                                            t1 = tcp.ACT_DELIVER_DATA | tcp.ACT_PEER_FIN
+                                                            t0 &= t1
+                                                            if t0 ~= 0 then
+                                                                t0 = mem64[sk + tcp.TcpSock.stream_h]
+                                                                if t0 == 0 then
+                                                                    t0 = acts
+                                                                    t0 &= tcp.ACT_DELIVER_DATA
+                                                                    if t0 ~= 0 then
+                                                                        t1 = 1
+                                                                        mem8[sk + tcp.TcpSock.rx_stalled] = t1
+                                                                        t1 = 0
+                                                                        mem32[sk + tcp.TcpSock.rcv_wnd] = t1:32
+                                                                        t0 = acts
+                                                                        t1 = tcp.ACT_DELIVER_DATA | tcp.ACT_PEER_FIN
+                                                                        t0 &= t1
+                                                                        acts -= t0
+                                                                    else
+                                                                        // Pure FIN on unaccepted socket: commit FIN to state; sock_deliver_accept propagates SHUT_WR!
+                                                                        t0 = acts
+                                                                        t0 &= tcp.ACT_PEER_FIN
+                                                                        if t0 ~= 0 then
+                                                                            acts -= t0
+                                                                        end
+                                                                        a0 := sk
+                                                                        a1 = 0
+                                                                        a2 = 0
+                                                                        a3 = 1
+                                                                        invoke tcp.tcp_sock_commit_rx
+                                                                        acts |= r0
+                                                                    end
+                                                                else
+                                                                    t0 = acts
+                                                                    t0 &= tcp.ACT_PEER_FIN
+                                                                    if t0 ~= 0 then
+                                                                        acts -= t0
+                                                                        t1 = 1
+                                                                    else
+                                                                        t1 = 0
+                                                                    end
+                                                                    mem64[stack + frame.got_fin] = t1
+                                                                    t0 = 0
+                                                                    mem64[stack + frame.pay_len] = t0
+                                                                    mem64[stack + frame.written] = t0
+
+                                                                    t0 = acts
+                                                                    t0 &= tcp.ACT_DELIVER_DATA
+                                                                    if t0 ~= 0 then
+                                                                        addr @t0, tcp_parsed
+                                                                        a3:32 = mem32[t0 + tcp.TcpParsed.pay_len]
+                                                                        mem64[stack + frame.pay_len] = a3
+                                                                        a2:32 = mem32[t0 + tcp.TcpParsed.pay_off]
+                                                                        a2 += rx
+                                                                        a0 = sc.SYS_STREAM_WRITE
+                                                                        a1 = mem64[sk + tcp.TcpSock.stream_h]
+                                                                        invoke usys.u_syscall5
+                                                                        if r1 == err.OK then
+                                                                            mem64[stack + frame.written] = r0
+                                                                        else
+                                                                            t0 = err.ERR_AGAIN
+                                                                            if r1 == t0 then
+                                                                                t1 = 0
+                                                                                mem64[stack + frame.written] = t1
+                                                                            else
+                                                                                // Local stream closed/aborted -> send TCP RST & free slot!
+                                                                                addr @t0, sock_listener_tag
+                                                                                t1 = 0
+                                                                                mem8[t0 + idx] = t1
+                                                                                addr @t0, sock_pending_acc
+                                                                                mem8[t0 + idx] = t1
+                                                                                a0 := sk
+                                                                                invoke sock_abort_rst
+                                                                                break
+                                                                            end
+                                                                        end
+                                                                    end
+
+                                                                    a0 := sk
+                                                                    a1 = mem64[stack + frame.pay_len]
+                                                                    a2 = mem64[stack + frame.written]
+                                                                    a3 = mem64[stack + frame.got_fin]
+                                                                    invoke tcp.tcp_sock_commit_rx
+                                                                    acts |= r0
+                                                                end
+                                                            end
+
+                                                            // 2) Committed Peer FIN -> STREAM_SHUT_WR (if stream_h bound)
                                                             t0 = acts
                                                             t0 &= tcp.ACT_PEER_FIN
                                                             if t0 ~= 0 then
-                                                                a0 = sc.SYS_STREAM_HALF_CLOSE
                                                                 a1 = mem64[sk + tcp.TcpSock.stream_h]
-                                                                a2 = ipc.STREAM_SHUT_WR
-                                                                invoke usys.u_syscall5
+                                                                if a1 ~= 0 then
+                                                                    a0 = sc.SYS_STREAM_HALF_CLOSE
+                                                                    a2 = ipc.STREAM_SHUT_WR
+                                                                    invoke usys.u_syscall5
+                                                                end
                                                             end
 
                                                             // 3) Send ACK (uses updated rcv_nxt & rcv_wnd from tcp_sock_commit_rx!)
@@ -5542,10 +6557,15 @@ region text, exec, align=16
                                                                 end
                                                             end
 
-                                                            // 6) Socket closed -> close stream_h & decrement owner_cli quota
+                                                            // 6) Socket closed -> close stream_h, clear listener metadata & decrement owner_cli quota
                                                             t0 = acts
                                                             t0 &= tcp.ACT_SOCK_CLOSED
                                                             if t0 ~= 0 then
+                                                                t1 = 0
+                                                                addr @t0, sock_listener_tag
+                                                                mem8[t0 + idx] = t1
+                                                                addr @t0, sock_pending_acc
+                                                                mem8[t0 + idx] = t1
                                                                 a0 = mem8[sk + tcp.TcpSock.owner_cli]
                                                                 invoke cli_dec_sock
                                                                 t1 = mem64[sk + tcp.TcpSock.stream_h]
@@ -5574,6 +6594,19 @@ region text, exec, align=16
                                                 end
                                             end
                                             idx += 1
+                                        end
+
+                                        // Pass 2: Passive open fallback on pure SYN matching an active TcpListener
+                                        t0 = mem64[stack + frame.matched]
+                                        if t0 == 0 then
+                                            addr @t0, tcp_parsed
+                                            t1 = mem8[t0 + tcp.TcpParsed.flags]
+                                            t0 = tcp.TCP_SYN | tcp.TCP_ACK
+                                            t1 &= t0
+                                            if t1 == tcp.TCP_SYN then
+                                                a0 := rx
+                                                invoke handle_inbound_syn
+                                            end
                                         end
                                     end
                                 elseif t0 == tcp.IpProto__Udp then
@@ -5951,7 +6984,34 @@ region text, exec, align=16
                         invoke sock_ptr
                         sk := r0
                         t0:32 = mem32[sk + tcp.TcpSock.state]
-                        if t0:32 ~= tcp.TcpState__Closed then
+                        if t0:32 == tcp.TcpState__SynRcvd then
+                            a0 := sk
+                            a1 := acts
+                            movi @a2, SYNRCVD_RTO_NS
+                            invoke tcp.tcp_sock_on_tick
+                            t0 := r0
+                            t0 &= tcp.ACT_SEND_SYN_ACK
+                            if t0 ~= 0 then
+                                a0 := sk
+                                a1:32 = mem32[sk + tcp.TcpSock.retx_seq]
+                                a2 = tcp.TCP_SYN | tcp.TCP_ACK
+                                a3 = 0
+                                a4 = 0
+                                invoke sock_send_seg
+                            else
+                                t0 := r0
+                                t0 &= tcp.ACT_SOCK_CLOSED
+                                if t0 ~= 0 then
+                                    t1 = 0
+                                    addr @t0, sock_listener_tag
+                                    mem8[t0 + idx] = t1
+                                    addr @t0, sock_pending_acc
+                                    mem8[t0 + idx] = t1
+                                    a0 = mem8[sk + tcp.TcpSock.owner_cli]
+                                    invoke cli_dec_sock
+                                end
+                            end
+                        elseif t0:32 ~= tcp.TcpState__Closed then
                             t1 = mem64[sk + tcp.TcpSock.deadline_ns]
                             if t1 ~= 0 then
                                 if acts >=u t1 then
@@ -5960,6 +7020,11 @@ region text, exec, align=16
                                     mem32[sk + tcp.TcpSock.retx_count] = t0:32
                                     if t0:32 >u tcp.TCP_RETX_MAX then
                                         // Max retries exceeded -> timeout!
+                                        t1 = 0
+                                        addr @t0, sock_listener_tag
+                                        mem8[t0 + idx] = t1
+                                        addr @t0, sock_pending_acc
+                                        mem8[t0 + idx] = t1
                                         a0 = mem8[sk + tcp.TcpSock.owner_cli]
                                         invoke cli_dec_sock
                                         t1 = tcp.TcpState__Closed

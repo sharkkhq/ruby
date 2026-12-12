@@ -11,7 +11,13 @@ NETD_OP_DNS_A       = 2                     // resolve ASCII hostname payload ->
 NETD_OP_SNTP_TIME   = 3                     // query Unix epoch seconds via UDP SNTP (ipv4_be/port override if nonzero) -> aux0
 NETD_OP_STATUS      = 4                     // query netd link/MAC/IP -> 16B NetStatusPayload follows NetRespHdr
 NETD_OP_CANCEL      = 5                     // cancel pending req_id (in arg0) for requesting client
-NETD_OP_OPEN_CLIENT = 6                     // mint dynamic client ChannelEnd (arg0=max_sockets: 0->4, clamped 1..8) -> moves 1 ChannelEnd, aux0=cli_idx
+NETD_OP_OPEN_CLIENT = 6                     // mint dynamic client ChannelEnd (arg0=max_sockets: 0->4, clamped 1..8; flags bit0=CAN_LISTEN) -> moves 1 ChannelEnd, aux0=cli_idx
+NETD_OP_LISTEN      = 7                     // bind inbound TCP listener on port (arg0=backlog: 0->4, clamped 1..4) -> aux0=listener_idx (requires CLI_FLAG_CAN_LISTEN)
+NETD_OP_ACCEPT      = 8                     // wait asynchronously for next Established child on arg0=listener_idx -> moves 1 ByteStream, aux0=(remote_port<<32)|remote_ip_be
+NETD_OP_UNLISTEN    = 9                     // close listener arg0=listener_idx and abort any half-open SynRcvd children
+
+// NetReqHdr.flags bits (for NETD_OP_OPEN_CLIENT):
+NETD_FLAG_CAN_LISTEN = 1                    // grant CLI_FLAG_CAN_LISTEN to minted dynamic client (privileged caller only)
 
 struct NetReqHdr, layout=c
     magic:      u32                         // +0x00  NETD_PROTO_MAGIC
