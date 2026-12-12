@@ -6,6 +6,7 @@ SYSPAGE_ABI_VERSION          = 1
 SYSPAGE_CLOCK_USERSPACE_SAFE = 1 << 0
 SYSPAGE_BOOT_VERBOSE         = 1 << 0               // --verbose or --ktest: plain sequential stdout logs
 SYSPAGE_BOOT_TUI             = 1 << 1               // interactive dynamic ANSI boot TUI active
+SYSPAGE_BOOT_REMOTE_DEV      = 1 << 2               // --remote-dev: enable deterministic dev Noise_IK remote desktop mode
 
 struct RubySysPage
     // Cache Line 0 (0x00..0x3F): Immutable boot & topology metadata

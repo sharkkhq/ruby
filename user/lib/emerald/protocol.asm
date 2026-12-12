@@ -196,6 +196,52 @@ SHELL_SET_KEYMAP       = 229                    // Porygon/Wingull/Klink <-> Eme
 SHELL_SCREENSHOT_CLIP  = 230                    // Emerald -> Porygon: Header (aux = png_bytes) + moved sealed RO image/png VmObj
 SHELL_AUDIO_SET        = 231                    // Wingull/Settings -> Emerald: Header (aux = (mute << 8) | vol_pct; vol_pct 0..100, mute 0|1)
 SHELL_AUDIO_STATE      = 232                    // Emerald -> Wingull/Settings: Header (aux = (present << 16) | (mute << 8) | vol_pct)
+SHELL_SET_REMOTE       = 233                    // Emerald -> Porygon: Header (aux = REMOTE_CAP_*) + 1 moved ChannelEnd (or 0 handles to revoke)
+
+// ---- Remote Desktop & Control Protocol (HANDLE_REMOTE, Wave 3 M3.2) ----
+REMOTE_CAP_VIEW        = 1
+REMOTE_CAP_INPUT       = 2
+REMOTE_CAP_INSPECT     = 4
+REMOTE_CAP_CLIPBOARD   = 8
+REMOTE_CAP_UNLOCK      = 16
+
+REMOTE_HELLO                = 240               // remote -> porygon: Header (aux = requested_caps)
+REMOTE_SCANOUT_ATTACH       = 241               // porygon -> remote: RemoteScanoutAttach (serial = scanout_gen) + moved RO VmObj
+REMOTE_FRAME_DAMAGE         = 242               // porygon -> remote: RemoteFrameDamage (serial = frame_seq, aux = scanout_gen) + DamageRect[0..16]
+REMOTE_FRAME_ACK            = 243               // remote -> porygon: Header (serial = acked_frame_seq)
+REMOTE_INJECT_INPUT         = 244               // remote -> porygon: RemoteInputMsg
+REMOTE_STATE_SNAPSHOT_REQ   = 245               // remote -> porygon: Header
+REMOTE_STATE_SNAPSHOT_RESP  = 246               // porygon -> remote: RemoteSnapshotHeader + RemoteWindowEntry[0..32]
+REMOTE_HIT_TEST_REQ         = 247               // remote -> porygon: RemoteHitTestReq
+REMOTE_HIT_TEST_RESP        = 248               // porygon -> remote: RemoteHitTestResp
+REMOTE_CLIPBOARD_SET        = 249               // remote -> porygon: Header (aux = len) + UTF-8 bytes
+REMOTE_CLIPBOARD_GET        = 250               // remote -> porygon: Header
+REMOTE_CLIPBOARD_DATA       = 251               // porygon -> remote: Header (aux = len) + UTF-8 bytes
+REMOTE_WAIT_IDLE_REQ        = 252               // remote -> porygon: Header (aux = timeout_ms)
+REMOTE_WAIT_IDLE_RESP       = 253               // porygon -> remote: Header (aux = 1 if idle else 0, serial = present_seq)
+
+REMOTE_DMG_LOCKED           = 1
+REMOTE_DMG_CURSOR_MOVED     = 2
+REMOTE_DMG_FULL_FRAME       = 4
+
+REMOTE_IN_ABS_PTR           = 1
+REMOTE_IN_REL_PTR           = 2
+REMOTE_IN_BTN               = 3
+REMOTE_IN_SCROLL            = 4
+REMOTE_IN_KEY               = 5
+REMOTE_IN_RELEASE_ALL       = 6
+
+REMOTE_SNAP_LOCKED          = 1
+REMOTE_SNAP_OVERVIEW        = 2
+REMOTE_SNAP_DPMS            = 4
+REMOTE_SNAP_ANIM_ACTIVE     = 8
+
+REMOTE_CFG_MAGIC            = 0x46434D52        // "RMCF" LE
+REMOTE_CFG_VERSION          = 1
+REMOTE_CFG_ENABLED          = 1
+REMOTE_CFG_DEV_MODE         = 2
+REMOTE_CFG_PAIRING_ACTIVE   = 4
+REMOTE_MAX_WINDOWS          = 32
 
 // ---- Keyboard Layout IDs (SHELL_SET_KEYMAP header.aux) ----
 KEYMAP_US              = 0
@@ -551,3 +597,107 @@ struct ScreenshotReadyMsg, layout=c
     flags:             u32                      // +0x1C bit 0 = window_capture
 end
 assert ScreenshotReadyMsg.SIZE == 32
+
+// ---- Remote Desktop & Control Wire Structs (HANDLE_REMOTE, Wave 3 M3.2) ----
+
+struct RemoteScanoutAttach, layout=c
+    header:            Header                   // +0x00 (16 B; kind = REMOTE_SCANOUT_ATTACH, serial = scanout_gen)
+    width:             u32                      // +0x10 physical scanout width (px)
+    height:            u32                      // +0x14 physical scanout height (px)
+    stride_bytes:      u32                      // +0x18 scanout row stride (bytes)
+    scale_q16:         u32                      // +0x1C Q16.16 display scale
+    pixel_format:      u32                      // +0x20 PIXEL_*
+    flags:             u32                      // +0x24 reserved (0)
+end
+assert RemoteScanoutAttach.SIZE == 40
+
+struct RemoteFrameDamage, layout=c
+    header:            Header                   // +0x00 (16 B; kind = REMOTE_FRAME_DAMAGE, serial = frame_seq, aux = scanout_gen)
+    flags:             u32                      // +0x10 bit0=locked, bit1=cursor_moved, bit2=full_frame
+    cursor_x_pt:       i16                      // +0x14 logical cursor X (pt)
+    cursor_y_pt:       i16                      // +0x16 logical cursor Y (pt)
+    cursor_kind:       u16                      // +0x18 proto.CURSOR_*
+    rect_count:        u16                      // +0x1A 0..16 DamageRect entries following
+end
+assert RemoteFrameDamage.SIZE == 28
+
+struct RemoteInputMsg, layout=c
+    header:            Header                   // +0x00 (16 B; kind = REMOTE_INJECT_INPUT)
+    kind:              u8                       // +0x10 1=ABS_PTR, 2=REL_PTR, 3=BTN, 4=SCROLL, 5=KEY, 6=RELEASE_ALL
+    button_or_mods:    u8                       // +0x11 button (1..3 for BTN) or modifiers (for KEY)
+    keycode:           u16                      // +0x12 down flag (0|1 for BTN) or HID usage code (for KEY)
+    x_or_dx:           i32                      // +0x14 logical X / dx / key_flags
+    y_or_dy:           i32                      // +0x18 logical Y / dy / scroll_y
+    utf32:             u32                      // +0x1C optional Unicode scalar
+end
+assert RemoteInputMsg.SIZE == 32
+
+struct RemoteSnapshotHeader, layout=c
+    header:            Header                   // +0x00 (16 B; kind = REMOTE_STATE_SNAPSHOT_RESP)
+    logical_w:         u32                      // +0x10 logical screen width (pt)
+    logical_h:         u32                      // +0x14 logical screen height (pt)
+    native_w:          u32                      // +0x18 physical screen width (px)
+    native_h:          u32                      // +0x1C physical screen height (px)
+    scale_q16:         u32                      // +0x20 Q16.16 display scale
+    active_workspace:  u32                      // +0x24
+    workspace_count:   u32                      // +0x28
+    focused_id:        u32                      // +0x2C (0 when redacted)
+    capture_id:        u32                      // +0x30 (0 when redacted)
+    hover_id:          u32                      // +0x34 (0 when redacted)
+    cursor_kind:       u32                      // +0x38
+    theme:             u32                      // +0x3C
+    accent:            u32                      // +0x40
+    flags:             u32                      // +0x44 bit0=locked, bit1=overview, bit2=dpms, bit3=anim_active
+    frame_seq:         u32                      // +0x48
+    window_count:      u32                      // +0x4C 0..32 (0 when redacted)
+end
+assert RemoteSnapshotHeader.SIZE == 80
+
+struct RemoteWindowEntry, layout=c
+    surface_id:        u32                      // +0x00
+    role:              u32                      // +0x04
+    workspace:         u32                      // +0x08
+    states:            u32                      // +0x0C
+    surface_flags:     u32                      // +0x10
+    z_order:           u32                      // +0x14
+    x_pt:              i32                      // +0x18
+    y_pt:              i32                      // +0x1C
+    w_pt:              i32                      // +0x20
+    h_pt:              i32                      // +0x24
+    title_len:         u16                      // +0x28
+    app_id_len:        u16                      // +0x2A
+    title:             u8[32]                   // +0x2C
+    app_id:            u8[32]                   // +0x4C
+end
+assert RemoteWindowEntry.SIZE == 108
+
+struct RemoteHitTestReq, layout=c
+    header:            Header                   // +0x00 (16 B; kind = REMOTE_HIT_TEST_REQ)
+    x_pt:              i32                      // +0x10
+    y_pt:              i32                      // +0x14
+end
+assert RemoteHitTestReq.SIZE == 24
+
+struct RemoteHitTestResp, layout=c
+    header:            Header                   // +0x00 (16 B; kind = REMOTE_HIT_TEST_RESP)
+    surface_id:        u32                      // +0x10
+    role:              u32                      // +0x14
+    halo_edges:        u32                      // +0x18
+    local_x_q8:        i32                      // +0x1C
+    local_y_q8:        i32                      // +0x20
+end
+assert RemoteHitTestResp.SIZE == 36
+
+struct RemoteConfigVmo, layout=c
+    magic:             u32                      // +0x00 REMOTE_CFG_MAGIC ("RMCF")
+    version:           u32                      // +0x04 REMOTE_CFG_VERSION (1)
+    flags:             u32                      // +0x08 bit0=enabled, bit1=dev_mode, bit2=pairing_active
+    port:              u16                      // +0x0C TCP listen port (default 7070)
+    pad:               u16                      // +0x0E 0
+    cap_mask:          u32                      // +0x10 REMOTE_CAP_*
+    pin_digits:        u8[8]                    // +0x14 6-8 ASCII digits (NUL-padded)
+    host_sk:           u8[32]                   // +0x1C Ed25519 host secret seed
+    paired_count:      u32                      // +0x3C 0..4
+    paired_keys:       u8[128]                  // +0x40 4 x 32-byte Ed25519 client public keys
+end
+assert RemoteConfigVmo.SIZE == 192

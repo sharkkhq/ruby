@@ -53,6 +53,8 @@ str_flag_verbose:
     byte "--verbose", 0
 str_flag_ktest:
     byte "--ktest", 0
+str_flag_remote_dev:
+    byte "--remote-dev", 0
 str_v_proven:
     byte "PROVEN", 0
 str_v_sealed:
@@ -229,12 +231,13 @@ region text
     kmain_detect_boot_mode:
         do
             let in_boot @ abi.arg0
-            let boot @ abi.s0, cmd_va @ abi.s1, cmd_len @ abi.s2
+            let boot @ abi.s0, cmd_va @ abi.s1, cmd_len @ abi.s2, flags_s @ abi.s3
             let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4
             let r0 @ abi.ret0, t0 @ abi.t0
 
-            frame save abi.lr, abi.s0, abi.s1, abi.s2, align 16
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, align 16
                 boot = in_boot
+                flags_s = 0
                 cmd_va = mem64[boot + bi.RubyBootInfo.cmdline_phys]
                 cmd_len = mem64[boot + bi.RubyBootInfo.cmdline_len]
                 if cmd_va ~= 0 then
@@ -244,12 +247,23 @@ region text
 
                         a0 := cmd_va
                         a1 := cmd_len
+                        addr @a2, str_flag_remote_dev
+                        a3 = 12
+                        a4 = 0
+                        invoke kmain_cmdline_has_flag
+                        if r0 ~= 0 then
+                            flags_s |= spg.SYSPAGE_BOOT_REMOTE_DEV
+                        end
+
+                        a0 := cmd_va
+                        a1 := cmd_len
                         addr @a2, str_flag_verbose
                         a3 = 9
                         a4 = 0
                         invoke kmain_cmdline_has_flag
                         if r0 ~= 0 then
-                            r0 = spg.SYSPAGE_BOOT_VERBOSE
+                            flags_s |= spg.SYSPAGE_BOOT_VERBOSE
+                            r0 := flags_s
                             goto .done
                         end
 
@@ -260,7 +274,8 @@ region text
                         a4 = 1
                         invoke kmain_cmdline_has_flag
                         if r0 ~= 0 then
-                            r0 = spg.SYSPAGE_BOOT_VERBOSE
+                            flags_s |= spg.SYSPAGE_BOOT_VERBOSE
+                            r0 := flags_s
                             goto .done
                         end
                     end
@@ -268,15 +283,16 @@ region text
 
                 t0 = mem64[boot + bi.RubyBootInfo.initrd_phys]
                 if t0 == 0 then
-                    r0 = 0
+                    r0 := flags_s
                     goto .done
                 end
                 t0 = mem64[boot + bi.RubyBootInfo.initrd_size]
                 if t0 == 0 then
-                    r0 = 0
+                    r0 := flags_s
                     goto .done
                 end
-                r0 = spg.SYSPAGE_BOOT_TUI
+                flags_s |= spg.SYSPAGE_BOOT_TUI
+                r0 := flags_s
             .done:
             end
             ret

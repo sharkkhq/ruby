@@ -34,6 +34,7 @@ import "user/lib/boot_tui.asm" as btui
 import "user/lib/handover.asm" as handover
 import "user/gfs/protocol/storage_protocol.asm" as sproto
 import "user/lib/storage.asm" as storage
+import "user/lib/network_messages.asm" as pnet
 
 export _start
 
@@ -95,8 +96,10 @@ struct BootPolicy, layout=c
     has_pubkey:     u32             // +0x08 0 or 1 (optional trusted Ed25519 pubkey)
     rule_count:     u32             // +0x0C number of valid DriverRules [0..MAX_DRIVER_RULES]
     pubkey:         u8[32]          // +0x10 optional 32-byte trusted Ed25519 pubkey
+    remote_dev:     u32             // +0x30 0 or 1 (boot.toml [policy] remote_dev = true)
+    _pad_bp:        u32             // +0x34 alignment tail
 end
-assert BootPolicy.SIZE == 0x30
+assert BootPolicy.SIZE == 0x38
 
 region rodata, alloc, align=8
 msg_boot:       byte "[OVERSEER] PID 1 online in Ring 3/EL0!\n", 0
@@ -290,6 +293,7 @@ str_tk_sig0:     byte "sig0", 0
 str_tk_sig0_enf: byte "enforce", 0
 str_tk_sig0_vip: byte "verify_if_present", 0
 str_tk_autodisc: byte "auto_discover_drivers", 0
+str_tk_rem_dev:  byte "remote_dev", 0
 str_tk_pubkey:   byte "pubkey", 0
 str_tk_class:    byte "class", 0
 str_tk_subclass: byte "subclass", 0
@@ -441,6 +445,7 @@ region bss, write, nobits, align=16
     k_net_escrow_s_h:      reserve u64
     k_net_escrow_h_h:      reserve u64
     k_net_http_cli_h:      reserve u64
+    k_net_listen_cli_h:    reserve u64
     k_http_img_h:          reserve u64
     k_http_job_h:          reserve u64
     k_http_proc_h:         reserve u64
@@ -6429,6 +6434,8 @@ _start:
                 invoke overseer_close_h
                 addr @a0, k_net_http_cli_h
                 invoke overseer_close_h
+                addr @a0, k_net_listen_cli_h
+                invoke overseer_close_h
                 addr @a0, k_http_job_h
                 addr @a1, k_http_proc_h
                 invoke overseer_kill_job
@@ -11370,6 +11377,178 @@ _start:
             ret
         end
 
+    // overseer_mint_net_listen_client(arg0=ctl_chan_h) -> ret0 = listen_cli_h (or 0 on timeout/error)
+    // Calls NETD_OP_OPEN_CLIENT(arg0=4, flags=NETD_FLAG_CAN_LISTEN) over an escrowed netd client channel.
+    align 4
+    overseer_mint_net_listen_client:
+        do
+            let ctl_h @ abi.s0, pt_h @ abi.s1, out_h @ abi.s2
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
+
+            if a0 == 0 then
+                r0 = 0
+                ret
+            end
+
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, locals(req: u8[pnet.NetReqHdr.SIZE], resp: u8[pnet.NetRespHdr.SIZE], msgd: u8[ipc.ChanMsgDesc.SIZE], rxh: u64, pev: u8[ipc.PortEvent.SIZE]), align 16
+                ctl_h := a0
+                pt_h = 0
+                out_h = 0
+                t0 = 0
+                mem64[stack + frame.rxh] = t0
+
+                // Create temporary Port for bounded 2s wait
+                a0 = sc.SYS_PORT_CREATE
+                movi @a1, H_ROOT_JOB
+                a2 = 8
+                a3 = 0
+                a4 = 0
+                a5 = 0
+                invoke usys.u_syscall5
+                if r1 ~= err.OK then
+                    goto .done
+                end
+                pt_h := r0
+
+                a0 = sc.SYS_PORT_BIND
+                a1 := pt_h
+                a2 := ctl_h
+                a3 = ipc.SIG_READABLE | ipc.SIG_PEER_CLOSED
+                a4 = 1
+                a5 = 0
+                invoke usys.u_syscall5
+                if r1 ~= err.OK then
+                    goto .done
+                end
+
+                // Build NetReqHdr(NETD_OP_OPEN_CLIENT, arg0=4, flags=NETD_FLAG_CAN_LISTEN)
+                addr_stack @t0, frame.req
+                movi @t1, pnet.NETD_PROTO_MAGIC
+                mem32[t0 + pnet.NetReqHdr.magic] = t1:32
+                t1 = pnet.NETD_PROTO_VERSION
+                mem16[t0 + pnet.NetReqHdr.version] = t1
+                t1 = pnet.NETD_OP_OPEN_CLIENT
+                mem16[t0 + pnet.NetReqHdr.op] = t1
+                t1 = 1
+                mem32[t0 + pnet.NetReqHdr.req_id] = t1:32
+                t1 = 0
+                mem16[t0 + pnet.NetReqHdr.port] = t1
+                t1 = pnet.NETD_FLAG_CAN_LISTEN
+                mem16[t0 + pnet.NetReqHdr.flags] = t1
+                t1 = 0
+                mem32[t0 + pnet.NetReqHdr.ipv4_be] = t1:32
+                t1 = 4
+                mem32[t0 + pnet.NetReqHdr.arg0] = t1:32
+
+                addr_stack @t0, frame.msgd
+                addr_stack @t1, frame.req
+                mem64[t0 + ipc.ChanMsgDesc.bytes_ptr] = t1
+                t1 = pnet.NetReqHdr.SIZE
+                mem32[t0 + ipc.ChanMsgDesc.bytes_len] = t1:32
+                t1 = 0
+                mem32[t0 + ipc.ChanMsgDesc.handles_len] = t1:32
+                mem64[t0 + ipc.ChanMsgDesc.handles_ptr] = t1
+                mem32[t0 + ipc.ChanMsgDesc.flags] = t1:32
+                mem32[t0 + ipc.ChanMsgDesc.pad] = t1:32
+
+                a0 = sc.SYS_CHAN_SEND
+                a1 := ctl_h
+                addr_stack @a2, frame.msgd
+                a3 = 0
+                a4 = 0
+                a5 = 0
+                invoke usys.u_syscall5
+                if r1 ~= err.OK then
+                    goto .done
+                end
+
+                // Wait up to 2000 ms for network.exe to reply
+                invoke usys.u_clock_monotonic
+                movi @t0, 2000000000
+                a4 := r0
+                a4 += t0
+
+                a0 = sc.SYS_PORT_WAIT
+                a1 := pt_h
+                addr_stack @a2, frame.pev
+                a3 = 1
+                a5 = 0
+                invoke usys.u_syscall5
+                if r1 ~= err.OK then
+                    goto .done
+                end
+                if r0 == 0 then
+                    goto .done
+                end
+
+                addr_stack @t0, frame.msgd
+                addr_stack @t1, frame.resp
+                mem64[t0 + ipc.ChanMsgDesc.bytes_ptr] = t1
+                t1 = pnet.NetRespHdr.SIZE
+                mem32[t0 + ipc.ChanMsgDesc.bytes_len] = t1:32
+                addr_stack @t1, frame.rxh
+                mem64[t0 + ipc.ChanMsgDesc.handles_ptr] = t1
+                t1 = 1
+                mem32[t0 + ipc.ChanMsgDesc.handles_len] = t1:32
+                t1 = 0
+                mem32[t0 + ipc.ChanMsgDesc.flags] = t1:32
+                mem32[t0 + ipc.ChanMsgDesc.pad] = t1:32
+
+                a0 = sc.SYS_CHAN_RECV
+                a1 := ctl_h
+                addr_stack @a2, frame.msgd
+                a3 = 0
+                a4 = 0
+                a5 = 0
+                invoke usys.u_syscall5
+                if r1 ~= err.OK then
+                    goto .done
+                end
+
+                a0 = mem64[stack + frame.rxh]
+                if a0 == 0 then
+                    goto .done
+                end
+                addr_stack @t0, frame.resp
+                t1:32 = mem32[t0 + pnet.NetRespHdr.magic]
+                movi @a1, pnet.NETD_PROTO_MAGIC
+                if t1:32 == a1:32 then
+                    t1 = mem16[t0 + pnet.NetRespHdr.op]
+                    if t1 == pnet.NETD_OP_OPEN_CLIENT then
+                        t1 = smem32[t0 + pnet.NetRespHdr.status]
+                        if t1 == 0 then
+                            out_h := a0
+                            goto .done
+                        end
+                    end
+                end
+
+                // Unexpected reply -> close received handle cleanly
+                a1 := a0
+                a0 = sc.SYS_HANDLE_CLOSE
+                a2 = 0
+                a3 = 0
+                a4 = 0
+                a5 = 0
+                invoke usys.u_syscall5
+
+            .done:
+                if pt_h ~= 0 then
+                    a0 = sc.SYS_HANDLE_CLOSE
+                    a1 := pt_h
+                    a2 = 0
+                    a3 = 0
+                    a4 = 0
+                    a5 = 0
+                    invoke usys.u_syscall5
+                end
+                r0 := out_h
+                r1 = 0
+            end
+            ret
+        end
+
     // overseer_load_boot_policy() — parses /Settings/boot.toml (GFS) or boot.toml (H_INITRD) via std/toml.asm
     // into static BSS BootPolicy + DriverRule[16] (zero heap). Safe to call both before & after GFS mount!
     align 4
@@ -11581,6 +11760,18 @@ _start:
                             t1 = mem64[t0 + toml.TomlEvent.int_val]
                             addr @t0, k_boot_policy
                             mem32[t0 + BootPolicy.auto_discover] = t1:32
+                            goto .toml_loop
+                        end
+                        addr_stack @t0, frame.ev
+                        a0 = mem64[t0 + toml.TomlEvent.key_ptr]
+                        a1 = mem64[t0 + toml.TomlEvent.key_len]
+                        addr @a2, str_tk_rem_dev
+                        invoke overseer_streq
+                        if r0 ~= 0 then
+                            addr_stack @t0, frame.ev
+                            t1 = mem64[t0 + toml.TomlEvent.int_val]
+                            addr @t0, k_boot_policy
+                            mem32[t0 + BootPolicy.remote_dev] = t1:32
                         end
                         goto .toml_loop
                     end
@@ -13013,6 +13204,8 @@ _start:
                 mem64[t0] = t1
                 addr @t0, k_net_http_cli_h
                 mem64[t0] = t1
+                addr @t0, k_net_listen_cli_h
+                mem64[t0] = t1
                 addr @t0, k_http_img_h
                 mem64[t0] = t1
                 addr @t0, k_http_job_h
@@ -13510,6 +13703,11 @@ _start:
                             invoke overseer_bind_proc
                             addr @a0, msg_k_netd
                             invoke con_write_verbose
+                            // Mint dedicated listen-capable netd client (arg0=4, NETD_FLAG_CAN_LISTEN) for emerald Slot 14
+                            a0 := r_d
+                            invoke overseer_mint_net_listen_client
+                            addr @t0, k_net_listen_cli_h
+                            mem64[t0] = r0
                         else
                             a0 = sc.SYS_HANDLE_CLOSE
                             a1 := r_b
@@ -14171,13 +14369,43 @@ _start:
                             r_d += 1
                         end
 
+                        addr @a0, k_net_listen_cli_h
+                        t1 = mem64[a0]
+                        if t1 ~= 0 then
+                            t0 += st.HandleGrant.SIZE
+                            mem64[t0 + st.HandleGrant.src_handle] = t1
+                            t1 = 14
+                            mem32[t0 + st.HandleGrant.dst_slot] = t1:32
+                            movi @t1, typ.RIGHT_READ | typ.RIGHT_WRITE | typ.RIGHT_WAIT | typ.RIGHT_DUP | typ.RIGHT_INSPECT | typ.RIGHT_TRANSFER
+                            mem32[t0 + st.HandleGrant.rights_mask] = t1:32
+                            t1 = 0                          // GRANT_DUP so session logout/respawn preserves HANDLE_NET_LISTEN!
+                            mem32[t0 + st.HandleGrant.flags] = t1:32
+                            mem32[t0 + st.HandleGrant.pad] = t1:32
+                            r_d += 1
+                        end
+
+                        // Compute emerald.exe entry_arg (bit 0 = --remote-dev via boot.toml [policy].remote_dev or SysPage boot_flags bit 2)
+                        a1 = 0
+                        addr @a0, k_boot_policy
+                        t1:32 = mem32[a0 + BootPolicy.remote_dev]
+                        if t1:32 ~= 0 then
+                            a1 = 1
+                        else
+                            movi @a0, typ.SYSPAGE_VA
+                            t1:32 = mem32[a0 + spg.RubySysPage.boot_flags]
+                            t1 &= 4
+                            if t1 ~= 0 then
+                                a1 = 1
+                            end
+                        end
+
                         addr @t0, desc_buf
                         addr @t1, grants_buf
                         mem64[t0 + st.ProcSpawnDesc.grants_ptr] = t1
                         mem32[t0 + st.ProcSpawnDesc.grants_len] = r_d:32
                         t1 = 0
                         mem32[t0 + st.ProcSpawnDesc.flags] = t1:32
-                        mem64[t0 + st.ProcSpawnDesc.entry_arg] = t1
+                        mem64[t0 + st.ProcSpawnDesc.entry_arg] = a1
                         movi @t1, 32768
                         mem64[t0 + st.ProcSpawnDesc.stack_bytes] = t1
                         t1 = 0
