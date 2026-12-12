@@ -6994,11 +6994,15 @@ end
                     a2 = typ.RIGHT_INSPECT
                 elseif op == devt.DEV_OP_DISPLAY_EDID then
                     a2 = typ.RIGHT_INSPECT
+                elseif op == devt.DEV_OP_DISPLAY_OUTPUTS then
+                    a2 = typ.RIGHT_INSPECT
                 elseif op == devt.DEV_OP_TELEM_SYSTEM then
                     a2 = typ.RIGHT_INSPECT
                 elseif op == devt.DEV_OP_TELEM_PROCS then
                     a2 = typ.RIGHT_INSPECT
                 elseif op == devt.DEV_OP_TELEM_CPUS then
+                    a2 = typ.RIGHT_INSPECT
+                elseif op == devt.DEV_OP_TELEM_POWER then
                     a2 = typ.RIGHT_INSPECT
                 elseif op == devt.DEV_OP_DMABUF_IOVA then
                     movi @a2, typ.RIGHT_DMA
@@ -7014,6 +7018,11 @@ end
                         a2 = typ.RIGHT_CONTROL
                         invoke core.core_handle_resolve_cur
                     elseif op == devt.DEV_OP_DISPLAY_EDID then
+                        a0 := sidx
+                        a1 = typ.OBJ_DEVICE
+                        a2 = typ.RIGHT_CONTROL
+                        invoke core.core_handle_resolve_cur
+                    elseif op == devt.DEV_OP_DISPLAY_OUTPUTS then
                         a0 := sidx
                         a1 = typ.OBJ_DEVICE
                         a2 = typ.RIGHT_CONTROL
@@ -7103,7 +7112,7 @@ end
                 a0:32 = mem32[t1 + lt.DevRec.kind]
                 a1 = 0
                 match op
-                when devt.DEV_OP_MODESET_TEST, devt.DEV_OP_MODESET_COMMIT, devt.DEV_OP_PRESENT_IMPORT_BACKING, devt.DEV_OP_DISPLAY_EDID then
+                when devt.DEV_OP_MODESET_TEST, devt.DEV_OP_MODESET_COMMIT, devt.DEV_OP_PRESENT_IMPORT_BACKING, devt.DEV_OP_DISPLAY_EDID, devt.DEV_OP_DISPLAY_DPMS, devt.DEV_OP_DISPLAY_OUTPUTS then
                     a1 = devt.DEV_KIND_DISPLAY
                 when devt.DEV_OP_INPUT_SNAPSHOT then
                     // Opcode 0x04 is valid for both DEV_KIND_DISPLAY (RELEASE_BACKING) and DEV_KIND_INPUT (INPUT_SNAPSHOT)
@@ -7120,7 +7129,7 @@ end
                     a1 = devt.DEV_KIND_BLK
                 when devt.DEV_OP_PCI_CFG_READ, devt.DEV_OP_PCI_CFG_WRITE, devt.DEV_OP_PCI_BAR_INFO, devt.DEV_OP_PCI_MAP_BAR, devt.DEV_OP_PCI_MAP_BAR_RANGE, devt.DEV_OP_PCI_IRQ_ACK, devt.DEV_OP_DMABUF_IOVA, devt.DEV_OP_PCI_CLAIM_RAW then
                     a1 = devt.DEV_KIND_PCI_RAW
-                when devt.DEV_OP_TELEM_SYSTEM, devt.DEV_OP_TELEM_PROCS, devt.DEV_OP_TELEM_CPUS then
+                when devt.DEV_OP_TELEM_SYSTEM, devt.DEV_OP_TELEM_PROCS, devt.DEV_OP_TELEM_CPUS, devt.DEV_OP_TELEM_POWER then
                     a1 = devt.DEV_KIND_TELEMETRY
                 end
                 if a1 ~= 0 then
@@ -7308,6 +7317,52 @@ end
                         end
                         t0 = mem64[t0 + lt.DisplayTable.get_edid_locked]
                         invoke_ind @t0 // advise:contract lt.cb_disp_get_edid_fn
+                        mem64[stack + frame.res_v] = r0
+                        goto .rel_ok
+                    end
+                when devt.DEV_OP_DISPLAY_DPMS then
+                    // ca0 = (output_idx << 16) | enable (0=OFF, 1=ON; output_idx 0..3 or 0xFF=all)
+                    addr @t0, disp_drv_ptr
+                    t0 = mem64[t0]
+                    if t0 == 0 then
+                        t0 = err.ERR_UNSUPPORTED
+                        mem64[stack + frame.res_e] = t0
+                    else
+                        a0 = mem64[stack + frame.dr_s]
+                        a1 = 2                          // subop 2 = DEV_OP_DISPLAY_DPMS
+                        a2 := ca0
+                        a3 = 0
+                        t0 = mem64[t0 + lt.DisplayTable.modeset_locked]
+                        invoke_ind @t0 // advise:contract lt.cb_disp_modeset_fn
+                        mem64[stack + frame.res_e] = r0
+                    end
+                when devt.DEV_OP_DISPLAY_OUTPUTS then
+                    // ca0 = user_buf_va, ca1 = max_outputs (1..DISP_MAX_OUTPUTS) -> copies DisplayOutputInfo[0..N)
+                    if ca0 == 0 then
+                        t0 = err.ERR_INVAL
+                        mem64[stack + frame.res_e] = t0
+                        goto .rel
+                    end
+                    if ca1 == 0 then
+                        t0 = err.ERR_INVAL
+                        mem64[stack + frame.res_e] = t0
+                        goto .rel
+                    end
+                    if ca1 >u devt.DISP_MAX_OUTPUTS then
+                        ca1 = devt.DISP_MAX_OUTPUTS
+                    end
+                    addr @t0, disp_drv_ptr
+                    t0 = mem64[t0]
+                    if t0 == 0 then
+                        t0 = err.ERR_UNSUPPORTED
+                        mem64[stack + frame.res_e] = t0
+                    else
+                        a0 = mem64[stack + frame.dr_s]
+                        a1 = 3                          // subop 3 = DEV_OP_DISPLAY_OUTPUTS
+                        addr_stack @a2, frame.tmp
+                        a3 := ca1
+                        t0 = mem64[t0 + lt.DisplayTable.modeset_locked]
+                        invoke_ind @t0 // advise:contract lt.cb_disp_modeset_fn
                         mem64[stack + frame.res_v] = r0
                         goto .rel_ok
                     end
@@ -7809,6 +7864,28 @@ end
                         ca1 = 128
                     end
                     goto .rel_ok
+                when devt.DEV_OP_TELEM_POWER then
+                    // ca0 = user_buf_va, ca1 = len >= PowerTelemetry.SIZE (32)
+                    if ca0 == 0 then
+                        t0 = err.ERR_INVAL
+                        mem64[stack + frame.res_e] = t0
+                        goto .rel
+                    end
+                    if ca1 <u devt.PowerTelemetry.SIZE then
+                        t0 = err.ERR_INVAL
+                        mem64[stack + frame.res_e] = t0
+                        goto .rel
+                    end
+                    // Zero 32B PowerTelemetry in frame.tmp (flags = 0 -> no battery present on desktops/QEMU)
+                    addr_stack @a0, frame.tmp
+                    t0 = 0
+                    mem64[a0 + 0] = t0
+                    mem64[a0 + 8] = t0
+                    mem64[a0 + 16] = t0
+                    mem64[a0 + 24] = t0
+                    t0 = devt.PowerTelemetry.SIZE
+                    mem64[stack + frame.res_v] = t0
+                    goto .rel_ok
                 end
                 goto .rel
 
@@ -7870,6 +7947,25 @@ end
                         if r0 ~= err.OK then
                             goto .copy_err
                         end
+                    end
+                when devt.DEV_OP_DISPLAY_OUTPUTS then
+                    a2 = mem64[stack + frame.res_v]
+                    if a2 ~= 0 then
+                        a2 <<= 5                        // count * DisplayOutputInfo.SIZE (32)
+                        a0 := ca0
+                        addr_stack @a1, frame.tmp
+                        invoke uacc.copy_to_user
+                        if r0 ~= err.OK then
+                            goto .copy_err
+                        end
+                    end
+                when devt.DEV_OP_TELEM_POWER then
+                    a0 := ca0
+                    addr_stack @a1, frame.tmp
+                    a2 = devt.PowerTelemetry.SIZE
+                    invoke uacc.copy_to_user
+                    if r0 ~= err.OK then
+                        goto .copy_err
                     end
                 when devt.DEV_OP_INPUT_SNAPSHOT then
                     t0 = mem64[stack + frame.dr_s]

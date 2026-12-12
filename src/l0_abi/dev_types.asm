@@ -15,6 +15,8 @@ DEV_OP_RNG_READ              = 0x05
 DEV_OP_NET_MAC               = 0x06
 DEV_OP_INPUT_READ            = 0x07
 DEV_OP_DISPLAY_EDID          = 0x08         // arg0 = user_buf_va, arg1 = cap -> (edid_bytes_copied, OK)
+DEV_OP_DISPLAY_DPMS          = 0x09         // arg0 = (output_idx<<16) | enable (0=OFF, 1=ON; output_idx 0..3 or 0xFF=all)
+DEV_OP_DISPLAY_OUTPUTS       = 0x0A         // arg0 = user_buf_va, arg1 = max_outputs -> (output_count, OK)
 // 0x10..0x13 retired (legacy in-kernel GFS ops removed; served by userspace storage.exe)
 DEV_OP_BLK_SCOPE             = 0x14
 DEV_OP_QUERY_RESET_CAPS      = 0x15         // query PCI_RESET_CAP_* bitmask for OBJ_DEVICE
@@ -31,6 +33,7 @@ DEV_OP_DMABUF_GET_SG         = 0x28         // arg0 = dmabuf_h, arg1 = user_out_
 DEV_OP_TELEM_SYSTEM          = 0x30         // arg0 = user_buf_va, arg1 = cap -> (bytes_written, OK); requires RIGHT_INSPECT
 DEV_OP_TELEM_PROCS           = 0x31         // arg0 = user_buf_va, arg1 = max_procs -> (proc_count, OK); requires RIGHT_INSPECT
 DEV_OP_TELEM_CPUS            = 0x32         // arg0 = user_buf_va, arg1 = max_cpus -> (cpu_count_written, OK); requires RIGHT_INSPECT
+DEV_OP_TELEM_POWER           = 0x33         // arg0 = user_buf_va, arg1 = len (>= 32) -> (bytes_written, OK); requires RIGHT_INSPECT
 DEV_OP_FI_WEDGE              = 0x80         // arg: 0=off, 1=slow, 2=permanent (B5)
 // 0x81 retired (legacy in-kernel FI_GFS_CUT removed)
 DEV_OP_FI_INPUT_SAT          = 0x82         // arg: saturate input ring (B1)
@@ -68,6 +71,16 @@ IN_OVERFLOW_RESET            = 8
 PTR_F_ABS                    = 1 << 0
 DISP_MAX_PAGES               = 16360            // max pages in 256 KiB VirtIO-GPU attach buffer (32+16360*16=0x3FEA0 < 0x3FF00; covers up to 5K 5120x2880!)
 DISP_GPU_ATT_RESP_OFF        = 0x3FF00
+DISP_MAX_OUTPUTS             = 4
+OUT_F_CONNECTED              = 1 << 0
+OUT_F_ENABLED                = 1 << 1
+OUT_F_INTERNAL               = 1 << 2
+OUT_F_DPMS_OFF               = 1 << 3
+PWR_F_PRESENT                = 1 << 0
+PWR_F_AC_ONLINE              = 1 << 1
+PWR_F_CHARGING               = 1 << 2
+PWR_F_DISCHARGING            = 1 << 3
+PWR_F_CRITICAL               = 1 << 4
 KEY_DOWN                     = 1 << 0
 KEY_UP                       = 1 << 1
 KEY_REPEAT                   = 1 << 2
@@ -232,3 +245,27 @@ struct ProcTelemetry, layout=c
     name:             u8[32]                // +0x38 NUL-terminated ProcObj.name
 end
 assert ProcTelemetry.SIZE == 88
+
+struct DisplayOutputInfo, layout=c
+    output_id:        u32                   // +0x00 scanout index (0..DISP_MAX_OUTPUTS-1)
+    flags:            u32                   // +0x04 OUT_F_*
+    width_px:         u32                   // +0x08 active width in pixels
+    height_px:        u32                   // +0x0C active height in pixels
+    stride_bytes:     u32                   // +0x10 row stride in bytes
+    refresh_mhz:      u32                   // +0x14 refresh rate in millihertz (e.g. 60000 = 60 Hz)
+    phys_w_mm:        u32                   // +0x18 physical width in mm (0 if unknown)
+    phys_h_mm:        u32                   // +0x1C physical height in mm (0 if unknown)
+end
+assert DisplayOutputInfo.SIZE == 32
+
+struct PowerTelemetry, layout=c
+    flags:            u32                   // +0x00 PWR_F_*
+    capacity_pct:     u32                   // +0x04 0..100 state of charge
+    rate_mw:          u32                   // +0x08 charge/discharge power draw in mW
+    energy_mwh:       u32                   // +0x0C remaining energy in mWh
+    full_mwh:         u32                   // +0x10 full charge capacity in mWh
+    voltage_mv:       u32                   // +0x14 battery voltage in mV
+    _pad0:            u32                   // +0x18 reserved
+    _pad1:            u32                   // +0x1C reserved
+end
+assert PowerTelemetry.SIZE == 32
