@@ -192,6 +192,8 @@ SHELL_USER_OP          = 227                    // Settings -> Emerald -> Overse
 SHELL_SCREENSHOT_READY = 228                    // Porygon -> Emerald: ScreenshotReadyMsg + moved sealed RO XRGB8888 VmObj
 SHELL_SET_KEYMAP       = 229                    // Porygon/Wingull/Klink <-> Emerald: Header (aux = KEYMAP_* 0..6, or KEYMAP_CYCLE)
 SHELL_SCREENSHOT_CLIP  = 230                    // Emerald -> Porygon: Header (aux = png_bytes) + moved sealed RO image/png VmObj
+SHELL_AUDIO_SET        = 231                    // Wingull/Settings -> Emerald: Header (aux = (mute << 8) | vol_pct; vol_pct 0..100, mute 0|1)
+SHELL_AUDIO_STATE      = 232                    // Emerald -> Wingull/Settings: Header (aux = (present << 16) | (mute << 8) | vol_pct)
 
 // ---- Keyboard Layout IDs (SHELL_SET_KEYMAP header.aux) ----
 KEYMAP_US              = 0
