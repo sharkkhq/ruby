@@ -178,6 +178,8 @@ msg_k_agent_dead: byte "[overseer] agent exited\n", 0
 msg_k_ray_dead:  byte "[overseer] desktop session exited\n", 0
 str_agent_gex:  byte "agent.exe", 0
 str_netd_gex:   byte "network.exe", 0
+str_http_gex:   byte "http.exe", 0
+str_roots_rpki: byte "roots.rpki", 0
 str_storage_gex: byte "storage.exe", 0
 str_init_lua:   byte "startup.lua", 0
 str_clock_gex:  byte "clock.exe", 0
@@ -186,6 +188,7 @@ str_ray_gex:    byte "emerald.exe", 0
 str_shell_gex:  byte "shell.exe", 0
 msg_k_agent:    byte "[overseer] AI helper ready (no file or screen access)\n", 0
 msg_k_netd:     byte "[overseer] network ready\n", 0
+msg_k_http:     byte "[overseer] http service ready\n", 0
 msg_k_ray:      byte "[overseer] desktop session ready\n", 0
 msg_k_gfs_ok:   byte "[overseer] disk ready\n", 0
 msg_k_gfs_eph:  byte "[overseer] no disk found; files will not be saved\n", 0
@@ -434,6 +437,10 @@ region bss, write, nobits, align=16
     k_net_escrow_s_h:      reserve u64
     k_net_escrow_h_h:      reserve u64
     k_net_http_cli_h:      reserve u64
+    k_http_img_h:          reserve u64
+    k_http_job_h:          reserve u64
+    k_http_proc_h:         reserve u64
+    k_http_ctl_cli_h:      reserve u64
     k_net_ho_h:            reserve u64
     k_net_blob_h:          reserve u64
     k_net_blob_len:        reserve u64
@@ -6160,6 +6167,107 @@ _start:
             ret
         end
 
+    // overseer_load_initrd_ro_vmo(arg0=name_cstr) -> ret0=sealed_ro_vmo_h (0 if not found)
+    // Carves a named file (e.g. "roots.rpki") from Slot 5 RO initrd (GRD1) into a raw page-aligned
+    // VmObj (offset +0 = raw file bytes, no length header) and seals it RO+NX via SYS_VMOBJ_SEAL_EXEC.
+    align 4
+    overseer_load_initrd_ro_vmo:
+        do
+            let nm @ abi.s0, iva @ abi.s1, ilen @ abi.s2, dsz @ abi.s3, vmo_h @ abi.s4
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(psz: u64, dst_va: u64, ent_ptr: u64, ent_len: u64), align 16
+                nm := a0
+                vmo_h = 0
+
+                invoke overseer_ensure_initrd
+                if r0 == 0 then
+                    goto .done
+                end
+                iva := r0
+                ilen := r1
+
+                a0 := nm
+                invoke str.len
+                a3 := r0
+                a0 := iva
+                a1 := ilen
+                a2 := nm
+                addr_stack @a4, frame.ent_ptr
+                addr_stack @a5, frame.ent_len
+                invoke grd1.find
+                if r0 == 0 then
+                    goto .done
+                end
+                dsz = mem64[stack + frame.ent_len]
+                if dsz == 0 then
+                    goto .done
+                end
+
+                a2 := dsz
+                movi @t0, typ.PAGE_OFFSET_MASK
+                a2 += t0
+                movi @t0, typ.PAGE_MASK
+                a2 &= t0
+                mem64[stack + frame.psz] = a2
+
+                a0 = sc.SYS_VMOBJ_CREATE
+                movi @a1, H_ROOT_JOB
+                a3 = 0
+                invoke usys.u_syscall5
+                if r1 ~= err.OK then
+                    goto .done
+                end
+                vmo_h := r0
+
+                movi @a0, H_SELF_SPACE
+                a1 = 0
+                a2 := vmo_h
+                a3 = 0
+                a4 = mem64[stack + frame.psz]
+                a5 = mm.VM_PROT_READ | mm.VM_PROT_WRITE
+                invoke usys.u_sys_vm_map
+                if r1 ~= err.OK then
+                    a0 = sc.SYS_HANDLE_CLOSE
+                    a1 := vmo_h
+                    a2 = 0
+                    invoke usys.u_syscall5
+                    vmo_h = 0
+                    goto .done
+                end
+                mem64[stack + frame.dst_va] = r0
+
+                a0 := r0
+                a1 = mem64[stack + frame.ent_ptr]
+                a2 := dsz
+                invoke mem.copy
+
+                a0 = sc.SYS_VM_UNMAP
+                movi @a1, H_SELF_SPACE
+                a2 = mem64[stack + frame.dst_va]
+                a3 = mem64[stack + frame.psz]
+                invoke usys.u_syscall5
+
+                a0 = sc.SYS_VMOBJ_SEAL_EXEC
+                a1 := vmo_h
+                a2 = mm.VMO_SEAL_FLAG_READ_ONLY
+                a3 = 0
+                a4 = 0
+                a5 = 0
+                invoke usys.u_syscall5
+                if r1 ~= err.OK then
+                    a0 = sc.SYS_HANDLE_CLOSE
+                    a1 := vmo_h
+                    a2 = 0
+                    invoke usys.u_syscall5
+                    vmo_h = 0
+                end
+            .done:
+                r0 := vmo_h
+            end
+            ret
+        end
+
     // overseer_make_entropy_vmo(arg0=job_h) -> ret0=vmo_h (0 if RNG unavailable)
     // Reads 64 hardware random bytes from k_rng_dev_h into a fresh 4096B NX VmObj:
     //   [0x00..0x08) = u64 64 (valid byte length)
@@ -6310,6 +6418,11 @@ _start:
                 addr @a0, k_net_escrow_h_h
                 invoke overseer_close_h
                 addr @a0, k_net_http_cli_h
+                invoke overseer_close_h
+                addr @a0, k_http_job_h
+                addr @a1, k_http_proc_h
+                invoke overseer_kill_job
+                addr @a0, k_http_ctl_cli_h
                 invoke overseer_close_h
                 addr @a0, k_net_blob_h
                 invoke overseer_close_h
@@ -12197,6 +12310,14 @@ _start:
                 mem64[t0] = t1
                 addr @t0, k_net_http_cli_h
                 mem64[t0] = t1
+                addr @t0, k_http_img_h
+                mem64[t0] = t1
+                addr @t0, k_http_job_h
+                mem64[t0] = t1
+                addr @t0, k_http_proc_h
+                mem64[t0] = t1
+                addr @t0, k_http_ctl_cli_h
+                mem64[t0] = t1
                 addr @t0, k_net_ho_h
                 mem64[t0] = t1
                 addr @t0, k_net_blob_h
@@ -12232,6 +12353,11 @@ _start:
                 addr @t0, k_netd_img_h
                 mem64[t0] = r0
                 addr @t0, k_net_initrd_img_h
+                mem64[t0] = r0
+
+                addr @a0, str_http_gex
+                invoke overseer_load_initrd_gex
+                addr @t0, k_http_img_h
                 mem64[t0] = r0
 
                 addr @a0, str_storage_gex
@@ -12882,6 +13008,172 @@ _start:
                 end
             .agent_done:
 
+                // 0a2. If http.exe is present in initrd AND network.exe gave us k_net_http_cli_h, spawn http.exe!
+                //      Confined Job (32 MiB, 64 handles, 64 KiB stack for TLS 1.3):
+                //        Slot 3 = H_HTTP_NET (GRANT_MOVE k_net_http_cli_h)
+                //        Slot 4 = H_HTTP_CTL (GRANT_MOVE broker channel server end)
+                //        Slot 5 = H_HTTP_ROOTS (optional GRANT_MOVE sealed RO "RPKI" VmObj)
+                addr @t0, k_http_img_h
+                t1 = mem64[t0]
+                if t1 ~= 0 then
+                    addr @t0, k_net_http_cli_h
+                    t1 = mem64[t0]
+                    if t1 ~= 0 then
+                        a0 = sc.SYS_CHAN_CREATE
+                        movi @a1, H_ROOT_JOB
+                        a2 = 16
+                        a3 = 0
+                        addr @a4, m5_ends
+                        invoke usys.u_syscall5
+                        if r1 ~= err.OK then
+                            goto .http_done
+                        end
+                        addr @t0, m5_ends
+                        r_b = mem64[t0 + 0]                 // http_ctl_cli -> held in k_http_ctl_cli_h (GRANT_DUP to emerald)
+                        r_c = mem64[t0 + 8]                 // http_ctl_srv -> Slot 4 of http.exe
+
+                        addr @a0, str_roots_rpki
+                        invoke overseer_load_initrd_ro_vmo
+                        r_e := r0                           // optional sealed RO VmObj (0 if absent)
+
+                        a0 = sc.SYS_JOB_CREATE
+                        movi @a1, H_ROOT_JOB
+                        a2 = 0
+                        invoke usys.u_syscall5
+                        if r1 ~= err.OK then
+                            a0 = sc.SYS_HANDLE_CLOSE
+                            a1 := r_b
+                            a2 = 0
+                            invoke usys.u_syscall5
+                            a0 = sc.SYS_HANDLE_CLOSE
+                            a1 := r_c
+                            a2 = 0
+                            invoke usys.u_syscall5
+                            if r_e ~= 0 then
+                                a0 = sc.SYS_HANDLE_CLOSE
+                                a1 := r_e
+                                a2 = 0
+                                invoke usys.u_syscall5
+                            end
+                            goto .http_done
+                        end
+                        addr @t0, k_http_job_h
+                        mem64[t0] = r0
+
+                        addr @t0, quota_buf
+                        movi @t1, 33554432                  // 32 MiB cap for http.exe
+                        mem64[t0 + st.JobQuotaDesc.mem_limit] = t1
+                        t1 = 100
+                        mem32[t0 + st.JobQuotaDesc.cpu_weight] = t1:32
+                        t1 = 64
+                        mem32[t0 + st.JobQuotaDesc.max_handles] = t1:32
+                        t1 = 0
+                        mem64[t0 + st.JobQuotaDesc.cpu_mask] = t1
+                        mem64[t0 + st.JobQuotaDesc.flags] = t1
+                        a0 = sc.SYS_JOB_SET_QUOTA
+                        addr @t0, k_http_job_h
+                        a1 = mem64[t0]
+                        addr @a2, quota_buf
+                        invoke usys.u_syscall5
+
+                        addr @t0, grants_buf
+                        addr @a0, k_net_http_cli_h
+                        t1 = mem64[a0]
+                        mem64[t0 + st.HandleGrant.src_handle] = t1
+                        t1 = 3
+                        mem32[t0 + st.HandleGrant.dst_slot] = t1:32
+                        movi @t1, typ.RIGHT_ALL
+                        mem32[t0 + st.HandleGrant.rights_mask] = t1:32
+                        t1 = st.GRANT_MOVE
+                        mem32[t0 + st.HandleGrant.flags] = t1:32
+                        t1 = 0
+                        mem32[t0 + st.HandleGrant.pad] = t1:32
+
+                        t0 += st.HandleGrant.SIZE
+                        mem64[t0 + st.HandleGrant.src_handle] = r_c
+                        t1 = 4
+                        mem32[t0 + st.HandleGrant.dst_slot] = t1:32
+                        movi @t1, typ.RIGHT_ALL
+                        mem32[t0 + st.HandleGrant.rights_mask] = t1:32
+                        t1 = st.GRANT_MOVE
+                        mem32[t0 + st.HandleGrant.flags] = t1:32
+                        t1 = 0
+                        mem32[t0 + st.HandleGrant.pad] = t1:32
+
+                        r_d = 2
+                        if r_e ~= 0 then
+                            t0 += st.HandleGrant.SIZE
+                            mem64[t0 + st.HandleGrant.src_handle] = r_e
+                            t1 = 5
+                            mem32[t0 + st.HandleGrant.dst_slot] = t1:32
+                            movi @t1, typ.RIGHT_READ | typ.RIGHT_MAP | typ.RIGHT_INSPECT
+                            mem32[t0 + st.HandleGrant.rights_mask] = t1:32
+                            t1 = st.GRANT_MOVE
+                            mem32[t0 + st.HandleGrant.flags] = t1:32
+                            t1 = 0
+                            mem32[t0 + st.HandleGrant.pad] = t1:32
+                            r_d += 1
+                        end
+
+                        addr @t0, desc_buf
+                        addr @t1, grants_buf
+                        mem64[t0 + st.ProcSpawnDesc.grants_ptr] = t1
+                        mem32[t0 + st.ProcSpawnDesc.grants_len] = r_d:32
+                        t1 = 0
+                        mem32[t0 + st.ProcSpawnDesc.flags] = t1:32
+                        mem64[t0 + st.ProcSpawnDesc.entry_arg] = t1
+                        movi @t1, 65536                     // 64 KiB stack for TLS 1.3
+                        mem64[t0 + st.ProcSpawnDesc.stack_bytes] = t1
+                        t1 = 0
+                        mem64[t0 + st.ProcSpawnDesc.bootstrap_vmo] = t1
+                        mem64[t0 + st.ProcSpawnDesc.exception_port] = t1
+                        addr @t1, str_http_gex
+                        mem64[t0 + st.ProcSpawnDesc.name_ptr] = t1
+                        t1 = 8
+                        mem32[t0 + st.ProcSpawnDesc.name_len] = t1:32
+                        t1 = 0
+                        mem32[t0 + st.ProcSpawnDesc.pad] = t1:32
+
+                        a0 = sc.SYS_PROC_SPAWN
+                        addr @t0, k_http_job_h
+                        a1 = mem64[t0]
+                        addr @t0, k_http_img_h
+                        a2 = mem64[t0]
+                        addr @a3, desc_buf
+                        invoke usys.u_syscall5
+                        if r1 == err.OK then
+                            addr @t0, k_http_proc_h
+                            mem64[t0] = r0
+                            addr @t0, k_http_ctl_cli_h
+                            mem64[t0] = r_b
+                            t1 = 0
+                            addr @t0, k_net_http_cli_h
+                            mem64[t0] = t1                  // moved into http.exe Slot 3
+                            addr @a0, msg_k_http
+                            invoke con_write_verbose
+                        else
+                            a0 = sc.SYS_HANDLE_CLOSE
+                            a1 := r_b
+                            a2 = 0
+                            invoke usys.u_syscall5
+                            a0 = sc.SYS_HANDLE_CLOSE
+                            a1 := r_c
+                            a2 = 0
+                            invoke usys.u_syscall5
+                            if r_e ~= 0 then
+                                a0 = sc.SYS_HANDLE_CLOSE
+                                a1 := r_e
+                                a2 = 0
+                                invoke usys.u_syscall5
+                            end
+                            addr @a0, k_http_job_h
+                            addr @a1, k_http_proc_h
+                            invoke overseer_kill_job
+                        end
+                    end
+                end
+            .http_done:
+
                 // 0b. If DEV_KIND_DISPLAY & emerald.exe are present, delegate the desktop session to emerald.exe!
                 //     Anti-systemd invariant: overseer hands out scoped handles only; emerald owns the entire GUI session.
                 addr @t0, k_ray_img_h
@@ -13108,6 +13400,21 @@ _start:
                             movi @t1, typ.RIGHT_INSPECT | typ.RIGHT_DUP | typ.RIGHT_TRANSFER
                             mem32[t0 + st.HandleGrant.rights_mask] = t1:32
                             t1 = 0
+                            mem32[t0 + st.HandleGrant.flags] = t1:32
+                            mem32[t0 + st.HandleGrant.pad] = t1:32
+                            r_d += 1
+                        end
+
+                        addr @a0, k_http_ctl_cli_h
+                        t1 = mem64[a0]
+                        if t1 ~= 0 then
+                            t0 += st.HandleGrant.SIZE
+                            mem64[t0 + st.HandleGrant.src_handle] = t1
+                            t1 = 11
+                            mem32[t0 + st.HandleGrant.dst_slot] = t1:32
+                            movi @t1, typ.RIGHT_READ | typ.RIGHT_WRITE | typ.RIGHT_WAIT | typ.RIGHT_DUP | typ.RIGHT_INSPECT | typ.RIGHT_TRANSFER
+                            mem32[t0 + st.HandleGrant.rights_mask] = t1:32
+                            t1 = 0                          // GRANT_DUP so session logout/respawn still works!
                             mem32[t0 + st.HandleGrant.flags] = t1:32
                             mem32[t0 + st.HandleGrant.pad] = t1:32
                             r_d += 1

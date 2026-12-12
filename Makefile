@@ -62,6 +62,9 @@ M4CHK_X64        := $(BUILD_DIR)/x64/m4_check.exe
 M4CHK_ARM64      := $(BUILD_DIR)/arm64/m4_check.exe
 NETWORK_X64      := $(BUILD_DIR)/x64/network.exe
 NETWORK_ARM64    := $(BUILD_DIR)/arm64/network.exe
+HTTP_X64         := $(BUILD_DIR)/x64/http.exe
+HTTP_ARM64       := $(BUILD_DIR)/arm64/http.exe
+ROOTS_RPKI       := $(BUILD_DIR)/roots.rpki
 STORAGE_X64      := $(BUILD_DIR)/x64/storage.exe
 STORAGE_ARM64    := $(BUILD_DIR)/arm64/storage.exe
 SHELL_X64        := $(BUILD_DIR)/x64/shell.exe
@@ -191,7 +194,7 @@ export SAPPHIRE KYOGRE HYDRO HOST_ABI OVMF_CODE OVMF_VARS AAVMF_CODE AAVMF_VARS 
 
 KAHLUA_SENTINEL  := user/kahlua/kahlua/lib.asm
 
-.PHONY: all doctor check-toolchain update-status kernel direct uefi user initrd check lint wx run run-gui fonts icons test-gfx test-font test-glyf test-gimg test-pack test-gcheck test-signer test-drivers test-baremetal-drivers test-igb test-r8169 test-xhci-usb test-disp-intel test-fullstack-driver-swap test-iommu test-live-update test-vex test-phase1 test-milotic test-porygon test-emerald test-console test-kahlua test-ai test-network test-live-llm test-gfs test-gfs-unit test-gfs-exec test-tls test-panes test-reclaim test-hw-stress test-sec test-update-kernel test-k3 test-k4-baremetal test-m0 test-m0-neg test-m1 test-m2 test-m3 test-m4 test-m5 test-m6 test-m7 clean
+.PHONY: all doctor check-toolchain update-status kernel direct uefi user initrd check lint wx run run-gui fonts icons test-gfx test-font test-glyf test-gimg test-pack test-gcheck test-signer test-drivers test-baremetal-drivers test-igb test-r8169 test-xhci-usb test-disp-intel test-fullstack-driver-swap test-iommu test-live-update test-vex test-phase1 test-milotic test-porygon test-emerald test-console test-kahlua test-ai test-network test-http test-live-llm test-gfs test-gfs-unit test-gfs-exec test-tls test-panes test-reclaim test-hw-stress test-sec test-update-kernel test-k3 test-k4-baremetal test-m0 test-m0-neg test-m1 test-m2 test-m3 test-m4 test-m5 test-m6 test-m7 clean
 
 all: kernel direct uefi initrd $(HELLO_X64) $(HELLO_ARM64) $(INFO_X64) $(INFO_ARM64)
 
@@ -270,10 +273,13 @@ define BUILD_HOST_TEST
 	@chmod +x $(1)
 endef
 
-user: $(OVERSEER_X64) $(OVERSEER_ARM64) $(M4CHK_X64) $(M4CHK_ARM64) $(NETWORK_X64) $(NETWORK_ARM64) $(STORAGE_X64) $(STORAGE_ARM64) $(SHELL_X64) $(SHELL_ARM64) $(AGENT_X64) $(AGENT_ARM64) $(CLOCK_X64) $(CLOCK_ARM64) $(LUA_X64) $(LUA_ARM64) $(HELLO_X64) $(HELLO_ARM64) $(INFO_X64) $(INFO_ARM64) $(GLYF_X64) $(GLYF_ARM64) $(GIMG_X64) $(GIMG_ARM64) $(VEX_X64) $(VEX_ARM64) $(PACK_X64) $(PACK_ARM64) $(GFS_X64) $(GFS_ARM64) $(SIGNER_X64) $(SIGNER_ARM64) $(UPDATE_X64) $(UPDATE_ARM64) $(SAPPHIRE_X64) $(SAPPHIRE_ARM64) $(HYDRO_X64) $(HYDRO_ARM64) $(DRV_RNG_X64) $(DRV_RNG_ARM64) $(DRV_BLK_X64) $(DRV_BLK_ARM64) $(DRV_NET_X64) $(DRV_NET_ARM64) $(DRV_NVME_X64) $(DRV_NVME_ARM64) $(DRV_E1000E_X64) $(DRV_E1000E_ARM64) $(DRV_IGB_X64) $(DRV_IGB_ARM64) $(DRV_R8169_X64) $(DRV_R8169_ARM64) $(DRV_XHCI_X64) $(DRV_XHCI_ARM64) $(DRV_DISP_INTEL_X64) $(DRV_DISP_INTEL_ARM64) $(PORYGON_X64) $(PORYGON_ARM64) $(WINGULL_X64) $(WINGULL_ARM64) $(PELIPPER_X64) $(PELIPPER_ARM64) $(EMERALD_X64) $(EMERALD_ARM64) $(MILOTIC_X64) $(MILOTIC_ARM64) $(TERMINAL_X64) $(TERMINAL_ARM64) $(CODE_X64) $(CODE_ARM64)
+user: $(OVERSEER_X64) $(OVERSEER_ARM64) $(M4CHK_X64) $(M4CHK_ARM64) $(NETWORK_X64) $(NETWORK_ARM64) $(HTTP_X64) $(HTTP_ARM64) $(STORAGE_X64) $(STORAGE_ARM64) $(SHELL_X64) $(SHELL_ARM64) $(AGENT_X64) $(AGENT_ARM64) $(CLOCK_X64) $(CLOCK_ARM64) $(LUA_X64) $(LUA_ARM64) $(HELLO_X64) $(HELLO_ARM64) $(INFO_X64) $(INFO_ARM64) $(GLYF_X64) $(GLYF_ARM64) $(GIMG_X64) $(GIMG_ARM64) $(VEX_X64) $(VEX_ARM64) $(PACK_X64) $(PACK_ARM64) $(GFS_X64) $(GFS_ARM64) $(SIGNER_X64) $(SIGNER_ARM64) $(UPDATE_X64) $(UPDATE_ARM64) $(SAPPHIRE_X64) $(SAPPHIRE_ARM64) $(HYDRO_X64) $(HYDRO_ARM64) $(DRV_RNG_X64) $(DRV_RNG_ARM64) $(DRV_BLK_X64) $(DRV_BLK_ARM64) $(DRV_NET_X64) $(DRV_NET_ARM64) $(DRV_NVME_X64) $(DRV_NVME_ARM64) $(DRV_E1000E_X64) $(DRV_E1000E_ARM64) $(DRV_IGB_X64) $(DRV_IGB_ARM64) $(DRV_R8169_X64) $(DRV_R8169_ARM64) $(DRV_XHCI_X64) $(DRV_XHCI_ARM64) $(DRV_DISP_INTEL_X64) $(DRV_DISP_INTEL_ARM64) $(PORYGON_X64) $(PORYGON_ARM64) $(WINGULL_X64) $(WINGULL_ARM64) $(PELIPPER_X64) $(PELIPPER_ARM64) $(EMERALD_X64) $(EMERALD_ARM64) $(MILOTIC_X64) $(MILOTIC_ARM64) $(TERMINAL_X64) $(TERMINAL_ARM64) $(CODE_X64) $(CODE_ARM64)
 
 # ---- Userspace Hydro -> Portable Kyogre .asm Modules ----
 user/network/tcp_core.asm: user/network/tcp_core.hydro
+	$(HYDRO) compile -t portable -I . -I $(SAPPHIRE_ROOT) $< -o $@
+
+user/http/http_core.asm: user/http/http_core.hydro
 	$(HYDRO) compile -t portable -I . -I $(SAPPHIRE_ROOT) $< -o $@
 
 user/shell/panes_core.asm: user/shell/panes_core.hydro user/lib/console_messages.asm
@@ -359,6 +365,19 @@ $(NETWORK_X64): user/network/network.asm user/network/tcp_core.asm user/lib/syst
 
 $(NETWORK_ARM64): user/network/network.asm user/network/tcp_core.asm user/lib/system_calls.asm user/lib/network_messages.asm $(wildcard src/l0_abi/*.asm) | $(BUILD_DIR)
 	$(BUILD_USER_ARM64)
+
+$(HTTP_X64): user/http/http.asm user/http/http_core.asm user/lib/system_calls.asm user/lib/network_messages.asm user/lib/http_messages.asm user/lib/tls_stream.asm user/lib/tls_roots.asm $(wildcard src/l0_abi/*.asm) | $(BUILD_DIR)
+	$(BUILD_USER_X64)
+
+$(HTTP_ARM64): user/http/http.asm user/http/http_core.asm user/lib/system_calls.asm user/lib/network_messages.asm user/lib/http_messages.asm user/lib/tls_stream.asm user/lib/tls_roots.asm $(wildcard src/l0_abi/*.asm) | $(BUILD_DIR)
+	$(BUILD_USER_ARM64)
+
+$(ROOTS_RPKI): tools/mkroots.py | $(BUILD_DIR)
+	@if [ -f /etc/ssl/certs/ca-certificates.crt ]; then \
+		$(PYTHON) tools/mkroots.py --pem /etc/ssl/certs/ca-certificates.crt --emit-rpki $@; \
+	else \
+		$(PYTHON) tools/mkroots.py --emit-rpki $@; \
+	fi
 
 $(STORAGE_X64): user/gfs/service/storage.asm user/gfs/service/storage_server.asm $(wildcard user/gfs/core/*.asm) $(wildcard user/gfs/protocol/*.asm) $(wildcard user/gfs/shim/*.asm) user/lib/system_calls.asm user/lib/console_messages.asm $(wildcard src/l0_abi/*.asm) | $(BUILD_DIR)
 	$(BUILD_USER_X64)
@@ -691,13 +710,13 @@ $(CODE_APP_ARM64): user/apps/code/app.toml user/apps/code/icon.vex $(CODE_ARM64)
 
 initrd: $(INITRD_X64) $(INITRD_ARM64)
 
-$(INITRD_X64): $(OVERSEER_X64) $(M4CHK_X64) $(NETWORK_X64) $(STORAGE_X64) $(SHELL_X64) $(AGENT_X64) $(CLOCK_X64) $(LUA_X64) $(EMERALD_X64) $(PORYGON_X64) $(WINGULL_X64) $(PELIPPER_X64) $(MILOTIC_X64) $(TERMINAL_X64) $(DRV_IGB_X64) $(DRV_R8169_X64) $(EMERALD_GRD) user/boot.toml user/startup.lua $(PACK_TOOL) $(GCHECK_TOOL)
-	./$(GCHECK_TOOL) exe --arch x86_64 --kind user $(OVERSEER_X64) $(M4CHK_X64) $(NETWORK_X64) $(STORAGE_X64) $(SHELL_X64) $(AGENT_X64) $(CLOCK_X64) $(LUA_X64) $(EMERALD_X64) $(PORYGON_X64) $(WINGULL_X64) $(PELIPPER_X64) $(MILOTIC_X64) $(TERMINAL_X64) $(DRV_IGB_X64) $(DRV_R8169_X64)
-	./$(PACK_TOOL) initrd -o $@ overseer.exe=$(OVERSEER_X64) m4_check.exe=$(M4CHK_X64) network.exe=$(NETWORK_X64) storage.exe=$(STORAGE_X64) shell.exe=$(SHELL_X64) agent.exe=$(AGENT_X64) clock.exe=$(CLOCK_X64) lua.exe=$(LUA_X64) emerald.exe=$(EMERALD_X64) porygon.exe=$(PORYGON_X64) wingull.exe=$(WINGULL_X64) pelipper.exe=$(PELIPPER_X64) milotic.exe=$(MILOTIC_X64) terminal.exe=$(TERMINAL_X64) igb.exe=$(DRV_IGB_X64) r8169.exe=$(DRV_R8169_X64) emerald.grd=$(EMERALD_GRD) boot.toml=user/boot.toml startup.lua=user/startup.lua
+$(INITRD_X64): $(OVERSEER_X64) $(M4CHK_X64) $(NETWORK_X64) $(HTTP_X64) $(STORAGE_X64) $(SHELL_X64) $(AGENT_X64) $(CLOCK_X64) $(LUA_X64) $(EMERALD_X64) $(PORYGON_X64) $(WINGULL_X64) $(PELIPPER_X64) $(MILOTIC_X64) $(TERMINAL_X64) $(DRV_IGB_X64) $(DRV_R8169_X64) $(EMERALD_GRD) $(ROOTS_RPKI) user/boot.toml user/startup.lua $(PACK_TOOL) $(GCHECK_TOOL)
+	./$(GCHECK_TOOL) exe --arch x86_64 --kind user $(OVERSEER_X64) $(M4CHK_X64) $(NETWORK_X64) $(HTTP_X64) $(STORAGE_X64) $(SHELL_X64) $(AGENT_X64) $(CLOCK_X64) $(LUA_X64) $(EMERALD_X64) $(PORYGON_X64) $(WINGULL_X64) $(PELIPPER_X64) $(MILOTIC_X64) $(TERMINAL_X64) $(DRV_IGB_X64) $(DRV_R8169_X64)
+	./$(PACK_TOOL) initrd -o $@ overseer.exe=$(OVERSEER_X64) m4_check.exe=$(M4CHK_X64) network.exe=$(NETWORK_X64) http.exe=$(HTTP_X64) storage.exe=$(STORAGE_X64) shell.exe=$(SHELL_X64) agent.exe=$(AGENT_X64) clock.exe=$(CLOCK_X64) lua.exe=$(LUA_X64) emerald.exe=$(EMERALD_X64) porygon.exe=$(PORYGON_X64) wingull.exe=$(WINGULL_X64) pelipper.exe=$(PELIPPER_X64) milotic.exe=$(MILOTIC_X64) terminal.exe=$(TERMINAL_X64) igb.exe=$(DRV_IGB_X64) r8169.exe=$(DRV_R8169_X64) emerald.grd=$(EMERALD_GRD) roots.rpki=$(ROOTS_RPKI) boot.toml=user/boot.toml startup.lua=user/startup.lua
 
-$(INITRD_ARM64): $(OVERSEER_ARM64) $(M4CHK_ARM64) $(NETWORK_ARM64) $(STORAGE_ARM64) $(SHELL_ARM64) $(AGENT_ARM64) $(CLOCK_ARM64) $(LUA_ARM64) $(EMERALD_ARM64) $(PORYGON_ARM64) $(WINGULL_ARM64) $(PELIPPER_ARM64) $(MILOTIC_ARM64) $(TERMINAL_ARM64) $(DRV_IGB_ARM64) $(DRV_R8169_ARM64) $(EMERALD_GRD) user/boot.toml user/startup.lua $(PACK_TOOL) $(GCHECK_TOOL)
-	./$(GCHECK_TOOL) exe --arch aarch64 --kind user $(OVERSEER_ARM64) $(M4CHK_ARM64) $(NETWORK_ARM64) $(STORAGE_ARM64) $(SHELL_ARM64) $(AGENT_ARM64) $(CLOCK_ARM64) $(LUA_ARM64) $(EMERALD_ARM64) $(PORYGON_ARM64) $(WINGULL_ARM64) $(PELIPPER_ARM64) $(MILOTIC_ARM64) $(TERMINAL_ARM64) $(DRV_IGB_ARM64) $(DRV_R8169_ARM64)
-	./$(PACK_TOOL) initrd -o $@ overseer.exe=$(OVERSEER_ARM64) m4_check.exe=$(M4CHK_ARM64) network.exe=$(NETWORK_ARM64) storage.exe=$(STORAGE_ARM64) shell.exe=$(SHELL_ARM64) agent.exe=$(AGENT_ARM64) clock.exe=$(CLOCK_ARM64) lua.exe=$(LUA_ARM64) emerald.exe=$(EMERALD_ARM64) porygon.exe=$(PORYGON_ARM64) wingull.exe=$(WINGULL_ARM64) pelipper.exe=$(PELIPPER_ARM64) milotic.exe=$(MILOTIC_ARM64) terminal.exe=$(TERMINAL_ARM64) igb.exe=$(DRV_IGB_ARM64) r8169.exe=$(DRV_R8169_ARM64) emerald.grd=$(EMERALD_GRD) boot.toml=user/boot.toml startup.lua=user/startup.lua
+$(INITRD_ARM64): $(OVERSEER_ARM64) $(M4CHK_ARM64) $(NETWORK_ARM64) $(HTTP_ARM64) $(STORAGE_ARM64) $(SHELL_ARM64) $(AGENT_ARM64) $(CLOCK_ARM64) $(LUA_ARM64) $(EMERALD_ARM64) $(PORYGON_ARM64) $(WINGULL_ARM64) $(PELIPPER_ARM64) $(MILOTIC_ARM64) $(TERMINAL_ARM64) $(DRV_IGB_ARM64) $(DRV_R8169_ARM64) $(EMERALD_GRD) $(ROOTS_RPKI) user/boot.toml user/startup.lua $(PACK_TOOL) $(GCHECK_TOOL)
+	./$(GCHECK_TOOL) exe --arch aarch64 --kind user $(OVERSEER_ARM64) $(M4CHK_ARM64) $(NETWORK_ARM64) $(HTTP_ARM64) $(STORAGE_ARM64) $(SHELL_ARM64) $(AGENT_ARM64) $(CLOCK_ARM64) $(LUA_ARM64) $(EMERALD_ARM64) $(PORYGON_ARM64) $(WINGULL_ARM64) $(PELIPPER_ARM64) $(MILOTIC_ARM64) $(TERMINAL_ARM64) $(DRV_IGB_ARM64) $(DRV_R8169_ARM64)
+	./$(PACK_TOOL) initrd -o $@ overseer.exe=$(OVERSEER_ARM64) m4_check.exe=$(M4CHK_ARM64) network.exe=$(NETWORK_ARM64) http.exe=$(HTTP_ARM64) storage.exe=$(STORAGE_ARM64) shell.exe=$(SHELL_ARM64) agent.exe=$(AGENT_ARM64) clock.exe=$(CLOCK_ARM64) lua.exe=$(LUA_ARM64) emerald.exe=$(EMERALD_ARM64) porygon.exe=$(PORYGON_ARM64) wingull.exe=$(WINGULL_ARM64) pelipper.exe=$(PELIPPER_ARM64) milotic.exe=$(MILOTIC_ARM64) terminal.exe=$(TERMINAL_ARM64) igb.exe=$(DRV_IGB_ARM64) r8169.exe=$(DRV_R8169_ARM64) emerald.grd=$(EMERALD_GRD) roots.rpki=$(ROOTS_RPKI) boot.toml=user/boot.toml startup.lua=user/startup.lua
 
 # ---- Static Gates (G0 contracts + --no-simd + [pin-clobber], G3 EXE1 W^X, G5 DAG/LOC/Stdlib) ----
 check-toolchain:
@@ -999,6 +1018,12 @@ test-gfs-exec: check direct initrd $(HELLO_X64) $(HELLO_ARM64) $(INFO_X64) $(INF
 test-tls: check direct initrd
 	$(PYTHON) tools/ci/test_tls_host.py
 	$(PYTHON) tools/ci/test_https_e2e.py
+
+test-http: user/http/http_core.asm | $(BUILD_DIR)
+	$(KYOGRE) check --emit exe --no-simd --contracts --target sysv_x64,aapcs64 -I . user/http/http.asm
+	$(KYOGRE) build --target $(HOST_ABI) --emit obj -I . -I $(SAPPHIRE_ROOT) -o $(BUILD_DIR)/http_host_test.o user/http/host_test.asm
+	$(LD) -o $(BUILD_DIR)/http_host_test $(BUILD_DIR)/http_host_test.o
+	./$(BUILD_DIR)/http_host_test
 
 test-panes: check direct initrd
 	$(PYTHON) tools/ci/test_panes_e2e.py

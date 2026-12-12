@@ -37,6 +37,7 @@ import "user/kahlua/kahlua/kahlua_core.asm" as kcore
 export const HANDLE_EXTRA: u64         = (1 << 16) | 7   // Optional Slot 7 capability (system_settings ChannelEnd)
 export const HANDLE_STORAGE: u64       = (1 << 16) | 8   // Optional Slot 8 capability (Storage Protocol v1 ChannelEnd)
 export const HANDLE_TELEMETRY: u64     = (1 << 16) | 9   // Optional Slot 9 capability (read-only DEV_KIND_TELEMETRY OBJ_DEVICE)
+export const HANDLE_NETWORK: u64       = (1 << 16) | 12  // Optional Slot 12 capability (attenuated http.exe ChannelEnd)
 export const EXTRA_NONE: u32           = 0
 export const EXTRA_SETTINGS: u32       = 1               // ChannelEnd (system_settings)
 export const EXTRA_STORAGE: u32        = 2               // ChannelEnd (storage.exe Storage Protocol v1)
@@ -121,6 +122,7 @@ export const NAT_READER_LOAD_MEDIA: u32    = 156
 export const NAT_READER_CLOSE: u32         = 157
 export const NAT_USER_OP: u32              = 158
 export const NAT_UI_LOCK_SESSION: u32      = 159
+export const NAT_UI_NET_FETCH: u32         = 160
 
 // Kahlua value layout mirrors (verified against user/kahlua/kahlua/kahlua_core.hydro)
 const KVAL_NIL: u32   = 0

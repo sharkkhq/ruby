@@ -9,6 +9,9 @@ local _drag_local_id = 0
 local _clip_offer = { id = 0, is_local = false, types = {}, type_set = {} }
 local _pending_xfers = {}
 local _next_req_tag = 1
+local _pending_http = {}
+local _next_http_id = 1
+local _HTTP_METHODS = { GET = 0, POST = 1, PUT = 2, DELETE = 3, HEAD = 4 }
 
 local function _parse_mime_csv(csv)
     local list = {}
@@ -453,3 +456,141 @@ function __sdk_on_transfer_done(req_tag, mode, val1, val2)
         cb(nil, val2)
     end
 end
+
+-- ---- Async HTTP/HTTPS Client Facade (`net:get`, `net:post`, `net:fetch`) ----
+
+local function _trim_ws(s)
+    local a = 1
+    local b = #s
+    while a <= b do
+        local c = string.byte(s, a)
+        if c ~= 32 and c ~= 9 and c ~= 13 and c ~= 10 then break end
+        a = a + 1
+    end
+    while b >= a do
+        local c = string.byte(s, b)
+        if c ~= 32 and c ~= 9 and c ~= 13 and c ~= 10 then break end
+        b = b - 1
+    end
+    if a > b then return "" end
+    return string.sub(s, a, b)
+end
+
+local function _parse_http_headers(raw)
+    local tbl = {}
+    if type(raw) ~= "string" or #raw == 0 then return tbl end
+    local pos = 1
+    local len = #raw
+    while pos <= len do
+        local nl = string.find(raw, "\n", pos, true)
+        local line
+        if nl then
+            line = string.sub(raw, pos, nl - 1)
+            pos = nl + 1
+        else
+            line = string.sub(raw, pos, len)
+            pos = len + 1
+        end
+        local colon = string.find(line, ":", 1, true)
+        if colon and colon > 1 then
+            local k = string.lower(_trim_ws(string.sub(line, 1, colon - 1)))
+            local v = _trim_ws(string.sub(line, colon + 1))
+            if #k > 0 then
+                tbl[k] = v
+            end
+        end
+    end
+    return tbl
+end
+
+local function _format_http_headers(hdrs)
+    if type(hdrs) == "string" then return hdrs end
+    if type(hdrs) ~= "table" then return "" end
+    local lines = {}
+    local n = 0
+    for k, v in pairs(hdrs) do
+        if type(k) == "string" and #k > 0 and v ~= nil then
+            n = n + 1
+            lines[n] = k .. ": " .. tostring(v) .. "\r\n"
+        end
+    end
+    if n == 0 then return "" end
+    return table.concat(lines)
+end
+
+function _sdk_on_http_response(req_id, err_code, http_status, headers_str, body_str)
+    local cb = _pending_http[req_id]
+    _pending_http[req_id] = nil
+    if type(cb) ~= "function" then return end
+    local e = err_code or 0
+    local st = http_status or 0
+    cb({
+        ok = (e == 0 and st >= 200 and st < 400),
+        status = st,
+        err = e,
+        headers = _parse_http_headers(headers_str),
+        body = body_str or "",
+    })
+end
+
+function _sdk_on_http_raw(hdr_bytes, headers_str, body_str)
+    if type(hdr_bytes) ~= "string" or #hdr_bytes < 16 then return end
+    local s0, s1 = string.byte(hdr_bytes, 7, 8)
+    local r0, r1, r2, r3 = string.byte(hdr_bytes, 9, 12)
+    local e0, e1, e2, e3 = string.byte(hdr_bytes, 13, 16)
+    local status = s0 + s1 * 256
+    local req_id = r0 + r1 * 256 + r2 * 65536 + r3 * 16777216
+    local err_u = e0 + e1 * 256 + e2 * 65536 + e3 * 16777216
+    local err_c = (err_u >= 2147483648) and (err_u - 4294967296) or err_u
+    _sdk_on_http_response(req_id, err_c, status, headers_str, body_str)
+end
+
+net = {
+    fetch = function(self, opts, callback)
+        if type(opts) == "string" then
+            opts = { url = opts, method = "GET" }
+        end
+        if type(opts) ~= "table" or type(opts.url) ~= "string" or #opts.url == 0 then
+            if type(callback) == "function" then
+                callback({ ok = false, status = 0, err = -1, headers = {}, body = "" })
+            end
+            return false, -1
+        end
+        local mname = string.upper(tostring(opts.method or "GET"))
+        local mcode = _HTTP_METHODS[mname]
+        if mcode == nil then
+            if type(callback) == "function" then
+                callback({ ok = false, status = 0, err = -1, headers = {}, body = "" })
+            end
+            return false, -1
+        end
+        local hdrs_str = _format_http_headers(opts.headers)
+        local body_str = (opts.body ~= nil) and tostring(opts.body) or ""
+        local max_bytes = opts.max_bytes or 262144
+        local req_id = _next_http_id
+        _next_http_id = req_id + 1
+        if type(callback) == "function" then
+            _pending_http[req_id] = callback
+        end
+        local rc = ui_net_fetch(req_id, mcode, opts.url, hdrs_str, body_str, max_bytes)
+        if rc ~= 0 then
+            _pending_http[req_id] = nil
+            if type(callback) == "function" then
+                callback({ ok = false, status = 0, err = rc, headers = {}, body = "" })
+            end
+            return false, rc
+        end
+        return true, req_id
+    end,
+    get = function(self, url, callback)
+        return self:fetch({ url = url, method = "GET" }, callback)
+    end,
+    post = function(self, url, body, headers_or_cb, cb)
+        local hdrs = headers_or_cb
+        if type(headers_or_cb) == "function" then
+            cb = headers_or_cb
+            hdrs = nil
+        end
+        return self:fetch({ url = url, method = "POST", headers = hdrs, body = body or "" }, cb)
+    end,
+}

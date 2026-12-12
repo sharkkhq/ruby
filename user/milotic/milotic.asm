@@ -67,6 +67,7 @@ KEY_DATA_RX_0    = 10
 KEY_DATA_RX_1    = 11
 KEY_DATA_TO_0    = 12
 KEY_DATA_TO_1    = 13
+KEY_NET_HTTP     = 60
 
 ANIM_FRAME_NS           = 16000000
 KAHLUA_OUT_CAP          = 2048
@@ -140,8 +141,10 @@ struct RuntimeState, layout=c
     pending_send_tx:     u64            // +0x250 active tx_end handle during __sdk_fulfill_offer
     xfers:               u8[MAX_INFLIGHT_TRANSFERS * InflightTransfer.SIZE]
     readers:             u8[MAX_READERS * OpenReader.SIZE]
+    has_network:         u32            // +0x328 1 if Slot 12 HANDLE_NETWORK ChannelEnd is present
+    _pad2:               u32            // +0x32C
 end
-assert RuntimeState.SIZE == 0x328
+assert RuntimeState.SIZE == 0x330
 
 // ============================================================================
 // Machine-Checked Dual-Arch Contracts (100% Local Routine Coverage)
@@ -304,6 +307,22 @@ contract handle_data_rx_event
     outputs   none
     clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
     stack_max 9216
+    stack_net 0
+end
+
+contract handle_net_http_event
+    inputs    none
+    outputs   none
+    clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
+    stack_max 9216
+    stack_net 0
+end
+
+contract os_net_fetch
+    inputs    abi.arg0, abi.arg1
+    outputs   abi.ret0
+    clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
+    stack_max 512
     stack_net 0
 end
 
@@ -517,6 +536,12 @@ region rodata, alloc, align=16
     str_reader_close:         byte "__reader_close"
     str_user_op:              byte "__user_op"
     str_ui_lock_session:      byte "ui_lock_session"
+    str_ui_net_fetch:         byte "ui_net_fetch"
+    str_http_m:               byte "_http_m"
+    str_http_h:               byte "_http_h"
+    str_http_b:               byte "_http_b"
+    str_http_cb:              byte "_sdk_on_http_raw(_http_m,_http_h,_http_b);_http_m=nil;_http_h=nil;_http_b=nil"
+    str_http_cb_end:
     str_sdk_xfer_data:        byte "__sdk_xfer_data"
     str_wp_day:               byte "default:day"
     str_wp_night:             byte "default:night"
@@ -552,6 +577,7 @@ region bss, write, nobits, align=16
     font_svc:     reserve u8[font.Service.SIZE]
     open_req:     reserve u8[proto.OpenRequest.SIZE]
     ev_rx_buf:    reserve u8[ipc.CHAN_MAX_MSG_BYTES]
+    http_buf:     reserve u8[ipc.CHAN_MAX_MSG_BYTES]
     rx_handle:    reserve u64[1]
     port_evs:     reserve u8[8 * ipc.PortEvent.SIZE]
     kahlua_vm:    reserve u8[klua.KAHLUA_VM_SIZE]
@@ -4105,6 +4131,18 @@ region text, exec, align=16
                     invoke rcore.push_bool_result
                     nret := r0
 
+                elseif nid:32 == rcore.NAT_UI_NET_FETCH then
+                    a0 := vmp
+                    a1 := nargs
+                    invoke os_net_fetch
+                    a2 := r0
+                    a0 := vmp
+                    a1 := nargs
+                    a3 = 0
+                    a4 = 0
+                    invoke rcore.push_user_op_result
+                    nret = 1
+
                 else
                     addr @a0, runner
                     a1 := vmp
@@ -4491,6 +4529,12 @@ region text, exec, align=16
                 invoke kvm.kahlua_vm_register_native
 
                 addr @a0, kahlua_vm
+                addr @a1, str_ui_net_fetch
+                a2 = 12
+                a3 = rcore.NAT_UI_NET_FETCH
+                invoke kvm.kahlua_vm_register_native
+
+                addr @a0, kahlua_vm
                 invoke rcore.register_kahlua_globals
             end
             ret
@@ -4530,6 +4574,294 @@ region text, exec, align=16
                         invoke usys.u_syscall5
                     end
                 end
+            end
+            ret
+        end
+
+    // os_net_fetch(vmp, nargs) -> ret0 = 0 on OK or negative error
+    // ui_net_fetch(req_id, method_code, url, headers_str, body_str, max_bytes)
+    align 4
+    os_net_fetch:
+        do
+            let vmp @ abi.s0, nargs @ abi.s1, off @ abi.s2, tlen @ abi.s3
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, align 16
+                vmp := a0
+                nargs := a1
+                addr @t0, rstate
+                t1:32 = mem32[t0 + RuntimeState.has_network]
+                if t1:32 == 0 then
+                    r0 = err.ERR_ACCESS
+                    goto .done
+                end
+                if nargs <u 3 then
+                    r0 = err.ERR_INVAL
+                    goto .done
+                end
+
+                addr @t0, http_buf
+                movi @t1, 0x50545448
+                mem32[t0 + 0] = t1:32
+                t1 = 1
+                mem16[t0 + 4] = t1
+                mem16[t0 + 6] = t1
+                t1 = 0
+                mem32[t0 + 16] = t1:32
+
+                a0 := vmp
+                a1 := nargs
+                a2 = 0
+                a3 = 0
+                invoke rcore.extract_int_arg
+                addr @t0, http_buf
+                mem32[t0 + 8] = r0:32
+
+                a0 := vmp
+                a1 := nargs
+                a2 = 1
+                a3 = 0
+                invoke rcore.extract_int_arg
+                r0 &= 0x0F
+                r0 <<= 8
+                addr @t0, http_buf
+                mem32[t0 + 12] = r0:32
+
+                a0 := vmp
+                a1 := nargs
+                a2 = 5
+                a3 = 0
+                invoke rcore.extract_int_arg
+                addr @t0, http_buf
+                mem32[t0 + 28] = r0:32
+
+                // Copy URL (arg 2), headers (arg 3), body (arg 4) inline into http_buf[32..]
+                off = 32
+                a0 := vmp
+                a1 := nargs
+                a2 = 2
+                invoke rcore.extract_str_span
+                if r0 == 0 then
+                    r0 = err.ERR_INVAL
+                    goto .done
+                end
+                if r1 == 0 then
+                    r0 = err.ERR_INVAL
+                    goto .done
+                end
+                movi @t1, 2048
+                if r1 >u t1 then
+                    r0 = err.ERR_RANGE
+                    goto .done
+                end
+                addr @t0, http_buf
+                mem16[t0 + 20] = r1
+                a2 := r1
+                a1 := r0
+                a0 := t0
+                a0 += off
+                off += a2
+                invoke mem.copy
+
+                a0 := vmp
+                a1 := nargs
+                a2 = 3
+                invoke rcore.extract_str_span
+                tlen := r1
+                t0 := off
+                t0 += tlen
+                movi @t1, ipc.CHAN_MAX_MSG_BYTES
+                if t0 >u t1 then
+                    r0 = err.ERR_RANGE
+                    goto .done
+                end
+                addr @t0, http_buf
+                mem16[t0 + 22] = tlen
+                if tlen >u 0 then
+                    a1 := r0
+                    a0 := t0
+                    a0 += off
+                    a2 := tlen
+                    off += tlen
+                    invoke mem.copy
+                end
+
+                a0 := vmp
+                a1 := nargs
+                a2 = 4
+                invoke rcore.extract_str_span
+                tlen := r1
+                t0 := off
+                t0 += tlen
+                movi @t1, ipc.CHAN_MAX_MSG_BYTES
+                if t0 >u t1 then
+                    r0 = err.ERR_RANGE
+                    goto .done
+                end
+                addr @t0, http_buf
+                mem32[t0 + 24] = tlen:32
+                if tlen >u 0 then
+                    a1 := r0
+                    a0 := t0
+                    a0 += off
+                    a2 := tlen
+                    off += tlen
+                    invoke mem.copy
+                end
+
+                movi @a0, rcore.HANDLE_NETWORK
+                addr @a1, http_buf
+                a2 := off
+                a3 = 0
+                invoke window.send_raw
+            .done:
+            end
+            ret
+        end
+
+    // handle_net_http_event() — drains async HttpRespHdr (+ optional moved RO VmObj) on HANDLE_NETWORK
+    align 4
+    handle_net_http_event:
+        do
+            let nbytes @ abi.s0, hlen @ abi.s1, blen @ abi.s2, rxh @ abi.s3, mva @ abi.s4, mlen @ abi.s5
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, abi.s5, locals(rxh_slot: u64), align 16
+            .drain:
+                t0 = 0
+                mem64[stack + frame.rxh_slot] = t0
+                movi @a0, rcore.HANDLE_NETWORK
+                addr @a1, http_buf
+                movi @a2, ipc.CHAN_MAX_MSG_BYTES
+                addr_stack @a3, frame.rxh_slot
+                invoke window.receive_event
+                if r1 ~= err.OK then
+                    goto .done
+                end
+                nbytes := r0
+                rxh = mem64[stack + frame.rxh_slot]
+                if nbytes <u 24 then
+                    goto .close_vmo
+                end
+                addr @t0, http_buf
+                t1:32 = mem32[t0 + 0]
+                movi @a0, 0x50545448
+                if t1:32 ~= a0:32 then
+                    goto .close_vmo
+                end
+
+                hlen:32 = mem32[t0 + 16]
+                blen:32 = mem32[t0 + 20]
+                t1 := nbytes
+                t1 -= 24
+                if hlen >u t1 then
+                    hlen := t1
+                end
+                if hlen >u 1024 then
+                    hlen = 1024
+                end
+
+                // Stage _http_m (24B HttpRespHdr) and _http_h (inline headers) into Kahlua _ENV
+                addr @a0, kahlua_vm
+                addr @a1, str_http_m
+                a2 = 7
+                addr @a3, http_buf
+                a4 = 24
+                invoke rcore.set_vm_global_bytes
+
+                addr @a0, kahlua_vm
+                addr @a1, str_http_h
+                a2 = 7
+                addr @a3, http_buf
+                a3 += 24
+                a4 := hlen
+                invoke rcore.set_vm_global_bytes
+
+                if rxh ~= 0 then
+                    movi @t1, 1048576
+                    if blen >u t1 then
+                        blen := t1
+                    end
+                    mlen := blen
+                    if mlen == 0 then
+                        movi @mlen, typ.PAGE_SIZE
+                    end
+                    movi @t1, typ.PAGE_OFFSET_MASK
+                    mlen += t1
+                    movi @t1, typ.PAGE_MASK
+                    mlen &= t1
+                    movi @a0, proto.HANDLE_SELF_SPACE
+                    a1 = 0
+                    a2 := rxh
+                    a3 = 0
+                    a4 := mlen
+                    a5 = mm.VM_PROT_READ
+                    invoke usys.u_sys_vm_map
+                    mva = 0
+                    if r1 == err.OK then
+                        mva := r0
+                    else
+                        blen = 0
+                    end
+                    addr @a0, kahlua_vm
+                    addr @a1, str_http_b
+                    a2 = 7
+                    a3 := mva
+                    a4 := blen
+                    invoke rcore.set_vm_global_bytes
+                    if mva ~= 0 then
+                        a0 = sc.SYS_VM_UNMAP
+                        movi @a1, proto.HANDLE_SELF_SPACE
+                        a2 := mva
+                        a3 := mlen
+                        a4 = 0
+                        a5 = 0
+                        invoke usys.u_syscall5
+                    end
+                    a0 = sc.SYS_HANDLE_CLOSE
+                    a1 := rxh
+                    a2 = 0
+                    a3 = 0
+                    a4 = 0
+                    a5 = 0
+                    invoke usys.u_syscall5
+                    rxh = 0
+                else
+                    t1 := nbytes
+                    t1 -= 24
+                    t1 -= hlen
+                    if blen >u t1 then
+                        blen := t1
+                    end
+                    addr @a0, kahlua_vm
+                    addr @a1, str_http_b
+                    a2 = 7
+                    addr @a3, http_buf
+                    a3 += 24
+                    a3 += hlen
+                    a4 := blen
+                    invoke rcore.set_vm_global_bytes
+                end
+
+                addr @a0, str_http_cb
+                addr @a1, str_http_cb_end
+                a1 -= a0
+                movi @a2, rcore.KAHLUA_CALLBACK_FUEL
+                invoke eval_kahlua_checked
+                goto .drain
+
+            .close_vmo:
+                if rxh ~= 0 then
+                    a0 = sc.SYS_HANDLE_CLOSE
+                    a1 := rxh
+                    a2 = 0
+                    a3 = 0
+                    a4 = 0
+                    a5 = 0
+                    invoke usys.u_syscall5
+                end
+                goto .drain
+            .done:
             end
             ret
         end
@@ -5759,6 +6091,22 @@ region text, exec, align=16
                 end
             end
 
+            a0 = sc.SYS_HANDLE_INSPECT
+            movi @a1, rcore.HANDLE_NETWORK
+            a2 = 0
+            a3 = 0
+            a4 = 0
+            a5 = 0
+            invoke usys.u_syscall5
+            if r1 == err.OK then
+                r0 &= 0xFFFF
+                if r0 == typ.OBJ_CHANNEL_END then
+                    addr @t0, rstate
+                    t1 = 1
+                    mem32[t0 + RuntimeState.has_network] = t1:32
+                end
+            end
+
             // 2. Allocate private 1.50 MiB RW VmObj for Milotic arenas
             movi @a0, rcore.ARENA_TOTAL_BYTES
             invoke rt.alloc_rw_vmo
@@ -5949,6 +6297,19 @@ region text, exec, align=16
                 a5 = 0
                 invoke usys.u_syscall5
                 invoke drain_settings_channel
+            end
+
+            // Bind optional Slot 12 HANDLE_NETWORK channel (KEY_NET_HTTP) for 100% async Port-driven HTTP
+            addr @t0, rstate
+            t1:32 = mem32[t0 + RuntimeState.has_network]
+            if t1:32 ~= 0 then
+                a1 = mem64[t0 + RuntimeState.port_h]
+                a0 = sc.SYS_PORT_BIND
+                movi @a2, rcore.HANDLE_NETWORK
+                a3 = ipc.SIG_READABLE | ipc.SIG_PEER_CLOSED
+                a4 = KEY_NET_HTTP
+                a5 = 0
+                invoke usys.u_syscall5
             end
 
             // 11. Build OpenRequest from <window> + app.toml and open CSD window
@@ -6151,6 +6512,8 @@ region text, exec, align=16
                             invoke handle_data_rx_event
                         end
                     end
+                elseif key == KEY_NET_HTTP then
+                    invoke handle_net_http_event
                 end
                 i += 1
             end
