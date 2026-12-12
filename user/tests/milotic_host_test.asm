@@ -6368,6 +6368,304 @@ test_m6a_suite:
     ret
 
 // ============================================================================
+// Suite 16: Mem-M3 (Tree.strings In-Place text_cap Reuse & <entry> Tail Reclaim)
+// ============================================================================
+
+test_mem_m3_suite:
+    push rbx
+    push r12
+    push r13
+    push r14
+    push r15
+    sub rsp, 64
+
+    call reset_tree_arena
+    lea rdi, [rip + ui_tree]
+    lea rsi, [rip + uiml_m3]
+    mov rdx, uiml_m3_end - uiml_m3
+    lea rcx, [rip + diag_buf]
+    call milotic.load_uiml
+    test eax, eax
+    jnz .fail
+
+    // Locate #m3-cpu (r12d), #m3-mem (r13d), #m3-entry (r14d)
+    lea rdi, [rip + ui_tree]
+    lea rsi, [rip + id_m3_cpu]
+    mov edx, 6
+    call milotic.find_by_id
+    test eax, eax
+    js .fail
+    mov r12d, eax
+
+    lea rdi, [rip + ui_tree]
+    lea rsi, [rip + id_m3_mem]
+    mov edx, 6
+    call milotic.find_by_id
+    test eax, eax
+    js .fail
+    mov r13d, eax
+
+    lea rdi, [rip + ui_tree]
+    lea rsi, [rip + id_m3_entry]
+    mov edx, 8
+    call milotic.find_by_id
+    test eax, eax
+    js .fail
+    mov r14d, eax
+
+    // Freshly parsed UIML nodes must have text_cap == 0
+    mov edi, r12d
+    call node_ptr_by_id
+    cmp byte [rax + mtypes.Node.text_cap], 0
+    jne .fail
+    mov edi, r13d
+    call node_ptr_by_id
+    cmp byte [rax + mtypes.Node.text_cap], 0
+    jne .fail
+
+    // 16.1: Update #m3-cpu 500 times ("0.0%" -> "100.0%" -> "12.3%" -> "" -> "99.9%" x 100)
+    // Must grow tree.str_used ONLY ONCE (by 24 bytes total; 0 bytes on updates 2..500)!
+    mov r15d, dword [rip + ui_tree + mtypes.Tree.str_used]
+    mov ebx, 100
+.m3_loop:
+    lea rdi, [rip + ui_tree]
+    mov esi, r12d
+    lea rdx, [rip + s_m3_t0]
+    mov ecx, 4
+    call milotic.set_text
+    test eax, eax
+    jnz .fail
+
+    lea rdi, [rip + ui_tree]
+    mov esi, r12d
+    lea rdx, [rip + s_m3_t1]
+    mov ecx, 6
+    call milotic.set_text
+    test eax, eax
+    jnz .fail
+
+    lea rdi, [rip + ui_tree]
+    mov esi, r12d
+    lea rdx, [rip + s_m3_t2]
+    mov ecx, 5
+    call milotic.set_text
+    test eax, eax
+    jnz .fail
+
+    lea rdi, [rip + ui_tree]
+    mov esi, r12d
+    lea rdx, [rip + s_m3_t0]
+    xor ecx, ecx
+    call milotic.set_text
+    test eax, eax
+    jnz .fail
+
+    lea rdi, [rip + ui_tree]
+    mov esi, r12d
+    lea rdx, [rip + s_m3_t3]
+    mov ecx, 5
+    call milotic.set_text
+    test eax, eax
+    jnz .fail
+
+    dec ebx
+    jnz .m3_loop
+
+    mov eax, r15d
+    add eax, 24
+    cmp dword [rip + ui_tree + mtypes.Tree.str_used], eax
+    jne .fail
+
+    mov edi, r12d
+    call node_ptr_by_id
+    cmp byte [rax + mtypes.Node.text_cap], 24
+    jne .fail
+    cmp dword [rax + mtypes.Node.text + mtypes.Span.len], 5
+    jne .fail
+    mov ecx, dword [rax + mtypes.Node.text + mtypes.Span.off]
+    lea rdx, [rip + str_arena]
+    add rdx, rcx
+    cmp byte [rdx + 0], '9'
+    jne .fail
+    cmp byte [rdx + 1], '9'
+    jne .fail
+    cmp byte [rdx + 2], '.'
+    jne .fail
+    cmp byte [rdx + 3], '9'
+    jne .fail
+    cmp byte [rdx + 4], '%'
+    jne .fail
+
+    // 16.2: Second distinct node (#m3-mem, static UIML "InitMem" len 7) promotes in-place on shrink,
+    // grows cleanly on longer text, and NEVER corrupts #m3-cpu!
+    mov r15d, dword [rip + ui_tree + mtypes.Tree.str_used]
+    lea rdi, [rip + ui_tree]
+    mov esi, r13d
+    lea rdx, [rip + s_m3_mem_short]
+    mov ecx, 5
+    call milotic.set_text
+    test eax, eax
+    jnz .fail
+    cmp dword [rip + ui_tree + mtypes.Tree.str_used], r15d
+    jne .fail
+    mov edi, r13d
+    call node_ptr_by_id
+    cmp byte [rax + mtypes.Node.text_cap], 7
+    jne .fail
+    cmp dword [rax + mtypes.Node.text + mtypes.Span.len], 5
+    jne .fail
+
+    lea rdi, [rip + ui_tree]
+    mov esi, r13d
+    lea rdx, [rip + s_m3_mem_long]
+    mov ecx, 13
+    call milotic.set_text
+    test eax, eax
+    jnz .fail
+    mov eax, r15d
+    add eax, 24
+    cmp dword [rip + ui_tree + mtypes.Tree.str_used], eax
+    jne .fail
+    mov edi, r13d
+    call node_ptr_by_id
+    cmp byte [rax + mtypes.Node.text_cap], 24
+    jne .fail
+    cmp dword [rax + mtypes.Node.text + mtypes.Span.len], 13
+    jne .fail
+    mov ecx, dword [rax + mtypes.Node.text + mtypes.Span.off]
+    lea rdx, [rip + str_arena]
+    add rdx, rcx
+    cmp byte [rdx + 0], '1'
+    jne .fail
+    cmp byte [rdx + 12], 'd'
+    jne .fail
+
+    // Verify #m3-cpu is STILL "99.9%" (uncorrupted!)
+    mov edi, r12d
+    call node_ptr_by_id
+    cmp dword [rax + mtypes.Node.text + mtypes.Span.len], 5
+    jne .fail
+    mov ecx, dword [rax + mtypes.Node.text + mtypes.Span.off]
+    lea rdx, [rip + str_arena]
+    add rdx, rcx
+    cmp byte [rdx + 0], '9'
+    jne .fail
+    cmp byte [rdx + 4], '%'
+    jne .fail
+
+    // 16.3: <text-field> tail-reclaim: type 100 chars, mid-insert & delete, backspace 100 chars
+    mov r15d, dword [rip + ui_tree + mtypes.Tree.str_used]
+    mov ebx, 100
+.m3_type_loop:
+    lea rdi, [rip + ui_tree]
+    mov esi, r14d
+    lea rdx, [rip + s_m3_ch_a]
+    mov ecx, 1
+    call milotic.text_insert
+    test al, al
+    jz .fail
+    dec ebx
+    jnz .m3_type_loop
+
+    mov edi, r14d
+    call node_ptr_by_id
+    cmp dword [rax + mtypes.Node.value + mtypes.Span.len], 100
+    jne .fail
+    mov ecx, r15d
+    add ecx, 100
+    cmp dword [rip + ui_tree + mtypes.Tree.str_used], ecx
+    jne .fail
+
+    // Mid-string insert "XY" at offset 50 -> len 102, str_used == r15d + 102, suffix shifted cleanly
+    mov dword [rax + mtypes.Node.caret_pos], 50
+    mov dword [rax + mtypes.Node.sel_anchor], -1
+    lea rdi, [rip + ui_tree]
+    mov esi, r14d
+    lea rdx, [rip + s_m3_xy]
+    mov ecx, 2
+    call milotic.text_insert
+    test al, al
+    jz .fail
+    mov edi, r14d
+    call node_ptr_by_id
+    cmp dword [rax + mtypes.Node.value + mtypes.Span.len], 102
+    jne .fail
+    mov ecx, r15d
+    add ecx, 102
+    cmp dword [rip + ui_tree + mtypes.Tree.str_used], ecx
+    jne .fail
+    mov ecx, dword [rax + mtypes.Node.value + mtypes.Span.off]
+    lea rdx, [rip + str_arena]
+    add rdx, rcx
+    cmp byte [rdx + 49], 'a'
+    jne .fail
+    cmp byte [rdx + 50], 'X'
+    jne .fail
+    cmp byte [rdx + 51], 'Y'
+    jne .fail
+    cmp byte [rdx + 52], 'a'
+    jne .fail
+    cmp byte [rdx + 101], 'a'
+    jne .fail
+
+    // Backspace twice at caret 52 -> deletes 'Y' and 'X', len 100, str_used == r15d + 100
+    lea rdi, [rip + ui_tree]
+    mov esi, r14d
+    call milotic.text_backspace
+    test al, al
+    jz .fail
+    lea rdi, [rip + ui_tree]
+    mov esi, r14d
+    call milotic.text_backspace
+    test al, al
+    jz .fail
+    mov edi, r14d
+    call node_ptr_by_id
+    cmp dword [rax + mtypes.Node.value + mtypes.Span.len], 100
+    jne .fail
+    mov ecx, r15d
+    add ecx, 100
+    cmp dword [rip + ui_tree + mtypes.Tree.str_used], ecx
+    jne .fail
+
+    // Move caret to end (100) and backspace all 100 chars -> len 0, str_used == r15d (100% reclaimed!)
+    mov dword [rax + mtypes.Node.caret_pos], 100
+    mov dword [rax + mtypes.Node.sel_anchor], -1
+    mov ebx, 100
+.m3_bs_loop:
+    lea rdi, [rip + ui_tree]
+    mov esi, r14d
+    call milotic.text_backspace
+    test al, al
+    jz .fail
+    dec ebx
+    jnz .m3_bs_loop
+
+    mov edi, r14d
+    call node_ptr_by_id
+    cmp dword [rax + mtypes.Node.value + mtypes.Span.len], 0
+    jne .fail
+    cmp dword [rip + ui_tree + mtypes.Tree.str_used], r15d
+    jne .fail
+
+    lea rdi, [rip + t_m3_suite]
+    mov rsi, t_m3_suite_end - t_m3_suite
+    call record_pass
+    jmp .done
+.fail:
+    lea rdi, [rip + t_m3_suite]
+    mov rsi, t_m3_suite_end - t_m3_suite
+    call record_fail
+.done:
+    add rsp, 64
+    pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop rbx
+    ret
+
+// ============================================================================
 // Entry Point
 // ============================================================================
 
@@ -6405,6 +6703,7 @@ _start:
     call test_hfw_layout_suite
     call test_motion_suite
     call test_m6a_suite
+    call test_mem_m3_suite
 
     // Summary line
     lea rdi, [rip + s_sum_pre]
@@ -7109,6 +7408,29 @@ uiml_m6a:
     byte "  </overlay>", 10
     byte "</window>", 10
 uiml_m6a_end:
+
+t_m3_suite:      byte "16. Mem-M3 (Tree.strings In-Place text_cap Reuse 500x, Node Isolation & <text-field> Tail Reclaim)"
+t_m3_suite_end:
+
+id_m3_cpu:       byte "m3-cpu"
+id_m3_mem:       byte "m3-mem"
+id_m3_entry:     byte "m3-entry"
+s_m3_t0:         byte "0.0%"
+s_m3_t1:         byte "100.0%"
+s_m3_t2:         byte "12.3%"
+s_m3_t3:         byte "99.9%"
+s_m3_mem_short:  byte "512MB"
+s_m3_mem_long:   byte "1024 MiB used"
+s_m3_ch_a:       byte "a"
+s_m3_xy:         byte "XY"
+
+uiml_m3:
+    byte "<window title=\"M3\" width=\"400\" height=\"300\">", 10
+    byte "  <label id=\"m3-cpu\"/>", 10
+    byte "  <label id=\"m3-mem\">InitMem</label>", 10
+    byte "  <text-field id=\"m3-entry\"/>", 10
+    byte "</window>", 10
+uiml_m3_end:
 
 align 4096
 text_end:

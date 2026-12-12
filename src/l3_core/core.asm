@@ -11563,25 +11563,29 @@ end
                 invoke core_lock_take
                 saved := r0
 
-                // 1. Live Jobs & committed user memory
+                // 1. Live Jobs & non-duplicated Root Job committed user memory
                 i = 0
                 c1 = 0
-                c2 = 0
                 while i <u st.MAX_JOBS do
                     t0 = i
                     invoke job_slot
                     t1:32 = mem32[t0 + st.JobObj.in_use]
                     if t1:32 == 1 then
                         c1 += 1
-                        t1 = mem64[t0 + st.JobObj.mem_committed]
-                        c2 += t1
                     end
                     i += 1
+                end
+                c2 = 0
+                t0 = 0
+                invoke job_slot
+                t1:32 = mem32[t0 + st.JobObj.in_use]
+                if t1:32 ~= 0 then
+                    c2 = mem64[t0 + st.JobObj.mem_committed]
                 end
                 mem32[out + devt.SysTelemetry.job_count] = c1:32
                 mem64[out + devt.SysTelemetry.mem_user_bytes] = c2
 
-                // 2. Live VmObjs & summed VMO bytes
+                // 2. Live VmObjs & summed RAM-backed VMO bytes (exclude VMO_KIND_MMIO)
                 i = 0
                 c1 = 0
                 c2 = 0
@@ -11591,8 +11595,11 @@ end
                     t1:32 = mem32[t0 + st.VmObjRec.in_use]
                     if t1:32 ~= 0 then
                         c1 += 1
-                        t1 = mem64[t0 + st.VmObjRec.size_bytes]
-                        c2 += t1
+                        t1 = mem16[t0 + st.VmObjRec.kind]
+                        if t1 ~= mm.VMO_KIND_MMIO then
+                            t1 = mem64[t0 + st.VmObjRec.size_bytes]
+                            c2 += t1
+                        end
                     end
                     i += 1
                 end
@@ -11765,7 +11772,7 @@ end
         do
             let in_out @ abi.arg0, in_max @ abi.arg1
             let out @ abi.s0, max_p @ abi.s1, pidx @ abi.s2, cnt @ abi.s3, dst @ abi.s4
-            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
             let r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
 
             if in_out == 0 then
@@ -11777,7 +11784,7 @@ end
                 ret
             end
 
-            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(saved: u64, job_mem: u64, sp_i: u64, vma_n: u64), align 16
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(saved: u64, sp_i: u64, vma_n: u64), align 16
                 out = in_out
                 max_p = in_max
                 if max_p >u devt.TELEM_MAX_PROCS then
@@ -11820,8 +11827,6 @@ end
                     mem64[stack + frame.sp_i] = a1
                     a2:32 = mem32[t0 + st.ProcObj.job_idx]
 
-                    t1 = 0
-                    mem64[stack + frame.job_mem] = t1
                     if a2:32 <u st.MAX_JOBS then
                         t0 := a2
                         invoke job_slot
@@ -11829,8 +11834,6 @@ end
                         mem64[dst + devt.ProcTelemetry.job_id] = a0
                         a0 = mem64[t0 + st.JobObj.mem_limit]
                         mem64[dst + devt.ProcTelemetry.job_mem_limit] = a0
-                        a0 = mem64[t0 + st.JobObj.mem_committed]
-                        mem64[stack + frame.job_mem] = a0
                     end
 
                     // Sum ThreadObj.cpu_ns and check whether any live thread is RUNNING/RUNNABLE
@@ -11865,8 +11868,8 @@ end
                     t0 |= a3
                     mem32[dst + devt.ProcTelemetry.state_flags] = t0:32
 
-                    // Sum mapped VMA bytes across VmSpace (falling back to Job.mem_committed if 0)
-                    a2 = 0
+                    // Sum writable non-MMIO VMA bytes across VmSpace (deduplicated by VmObjRec.write_maps)
+                    a5 = 0
                     a3 = 0
                     a1 = mem64[stack + frame.sp_i]
                     if a1 <u st.MAX_VMSPACES then
@@ -11883,24 +11886,43 @@ end
                             a1 := a4
                             invoke vma_ptr
                             t0:32 = mem32[r0 + st.VmaNode.vmo_idx]
-                            movi @t1, 0xffffffff
-                            if t0:32 ~= t1:32 then
-                                t0 = mem64[r0 + st.VmaNode.usable_start]
-                                t1 = mem64[r0 + st.VmaNode.usable_end]
-                                if t1 >u t0 then
-                                    t1 -= t0
-                                    a2 += t1
+                            if t0 <u st.MAX_VMOBJS then
+                                t1:32 = mem32[r0 + st.VmaNode.prot]
+                                t1 &= mm.VM_PROT_WRITE
+                                if t1 ~= 0 then
+                                    a1 = mem64[r0 + st.VmaNode.usable_end]
+                                    a0 = mem64[r0 + st.VmaNode.usable_start]
+                                    if a1 >u a0 then
+                                        a1 -= a0
+                                        invoke vmo_slot
+                                        t1:32 = mem32[t0 + st.VmObjRec.in_use]
+                                        if t1:32 ~= 0 then
+                                            t1 = mem16[t0 + st.VmObjRec.kind]
+                                            if t1 ~= mm.VMO_KIND_MMIO then
+                                                t1:32 = mem32[t0 + st.VmObjRec.write_maps]
+                                                if t1 >u 1 then
+                                                    if_arch x86
+                                                        mov rcx, @t1
+                                                        mov rax, @a1
+                                                        xor edx, edx
+                                                        div rcx
+                                                        mov @a1, rax
+                                                    elseif_arch aarch64
+                                                        udiv @a1, @a1, @t1
+                                                    end
+                                                end
+                                                a5 += a1
+                                            end
+                                        end
+                                    end
                                 end
                             end
                             a4 += 1
                             a3 = mem64[stack + frame.vma_n]
                         end
                     end
-                    if a2 == 0 then
-                        a2 = mem64[stack + frame.job_mem]
-                    end
                     mem32[dst + devt.ProcTelemetry.vma_count] = a3:32
-                    mem64[dst + devt.ProcTelemetry.mem_bytes] = a2
+                    mem64[dst + devt.ProcTelemetry.mem_bytes] = a5
 
                     // Count occupied HandleEntry slots in this process
                     a2 = 0
