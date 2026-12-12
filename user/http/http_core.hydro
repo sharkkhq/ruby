@@ -1,0 +1,990 @@
+// user/http/http_core.hydro — Freestanding Dual-Arch HTTP/1.1 & URL Engine
+// Compiled by: hydro compile -t portable -I . -I /home/sky/Projects/sapphire user/http/http_core.hydro -o user/http/http_core.asm
+// Zero heap, endian-safe, alignment-safe on both sysv_x64 and aapcs64.
+
+// ---- Canonical Result & Error Codes (matches src/l0_abi/errors.asm) ----
+export const HTTP_OK: i32          = 0
+export const HTTP_PARSE_DONE: i32  = 1
+export const HTTP_ERR_INVAL: i32   = -1
+export const HTTP_ERR_ACCESS: i32  = -3
+export const HTTP_ERR_IO: i32      = -13
+export const HTTP_ERR_RANGE: i32   = -18
+
+// ---- HTTP Methods (matches user/lib/http_messages.asm) ----
+export const METHOD_GET: u32       = 0
+export const METHOD_POST: u32      = 1
+export const METHOD_PUT: u32       = 2
+export const METHOD_DELETE: u32    = 3
+export const METHOD_HEAD: u32      = 4
+
+// ---- Capacities ----
+export const URL_MAX_HOST: u32     = 255
+export const URL_MAX_PATH: u32     = 511
+export const URL_MAX_TOTAL: u32    = 2048
+export const RESP_HDRS_CAP: u32    = 1024
+export const RESP_LINE_CAP: u32    = 1024
+export const RESP_LOC_CAP: u32     = 512
+
+// ---- Response Parser States ----
+export const RESP_ST_STATUS: u32         = 0
+export const RESP_ST_HEADERS: u32        = 1
+export const RESP_ST_BODY_CL: u32        = 2
+export const RESP_ST_BODY_CHUNK_SZ: u32  = 3
+export const RESP_ST_BODY_CHUNK_DAT: u32 = 4
+export const RESP_ST_BODY_CHUNK_END: u32 = 5
+export const RESP_ST_BODY_TRAILERS: u32  = 6
+export const RESP_ST_BODY_EOF: u32       = 7
+export const RESP_ST_DONE: u32           = 8
+export const RESP_ST_ERROR: u32          = 9
+
+// ---- Data Structures (layout=c, naturally aligned) ----
+export struct ParsedUrl
+    host:     [256]u8
+    path:     [512]u8
+    host_len: u32
+    path_len: u32
+    ipv4_be:  u32
+    port:     u16
+    is_https: u8
+    has_ipv4: u8
+end
+const assert(sizeof(ParsedUrl) == 784)
+
+export struct HttpReqFmtArgs
+    url:            *const ParsedUrl
+    extra_hdrs:     *const u8
+    extra_hdrs_len: u32
+    method:         u32
+    body_len:       u32
+    pad0:           u32
+end
+const assert(sizeof(HttpReqFmtArgs) == 32)
+
+export struct HttpRespParser
+    state:              u32
+    err_code:           i32
+    content_length:     u64
+    body_received:      u64
+    max_body_bytes:     u64
+    chunk_rem:          u64
+    line_len:           u32
+    hdrs_len:           u32
+    loc_len:            u32
+    crlf_phase:         u32
+    status_code:        u16
+    is_chunked:         u8
+    has_content_length: u8
+    is_head_req:        u8
+    req_is_https:       u8
+    has_location:       u8
+    hdrs_truncated:     u8
+    line_buf:           [1024]u8
+    hdrs_out:           [1024]u8
+    location:           [512]u8
+end
+const assert(sizeof(HttpRespParser) == 2624)
+
+region text
+    // ---- Internal ASCII & Buffer Helpers ----
+    function ascii_lower(ch: u8): u8
+        if ch >= 65 and ch <= 90 then
+            return ch + 32
+        end
+        return ch
+    end
+
+    function eq_ci(a: *const u8, a_len: u32, b: *const u8, b_len: u32): u32
+        if a_len ~= b_len then
+            return 0
+        end
+        for i in 0 ..< a_len do
+            if ascii_lower(a[i]) ~= ascii_lower(b[i]) then
+                return 0
+            end
+        end
+        return 1
+    end
+
+    function starts_with_ci(s: *const u8, s_len: u32, pfx: *const u8, pfx_len: u32): u32
+        if s_len < pfx_len then
+            return 0
+        end
+        for i in 0 ..< pfx_len do
+            if ascii_lower(s[i]) ~= ascii_lower(pfx[i]) then
+                return 0
+            end
+        end
+        return 1
+    end
+
+    function contains_ci(s: *const u8, s_len: u32, needle: *const u8, n_len: u32): u32
+        if n_len == 0 or s_len < n_len then
+            return 0
+        end
+        local limit: u32 = s_len - n_len + 1
+        for i in 0 ..< limit do
+            local ok: u32 = 1
+            for j in 0 ..< n_len do
+                if ascii_lower(s[i + j]) ~= ascii_lower(needle[j]) then
+                    ok = 0
+                    break
+                end
+            end
+            if ok ~= 0 then
+                return 1
+            end
+        end
+        return 0
+    end
+
+    function is_token_char(ch: u8): u32
+        if ch <= 32 or ch >= 127 then
+            return 0
+        end
+        if ch == 58 then // ':'
+            return 0
+        end
+        return 1
+    end
+
+    function append_bytes(dst: *u8, pos: u32, cap: u32, src: *const u8, n: u32): i32
+        if n > cap or pos > (cap - n) then
+            return HTTP_ERR_RANGE
+        end
+        for i in 0 ..< n do
+            dst[pos + i] = src[i]
+        end
+        return (pos + n) as i32
+    end
+
+    function append_u32_dec(dst: *u8, pos: u32, cap: u32, val: u32): i32
+        local tmp: [12]u8
+        local n: u32 = 0
+        local v: u32 = val
+        if v == 0 then
+            tmp[0] = 48 // '0'
+            n = 1
+        else
+            while v > 0 do
+                tmp[n] = (48 + (v % 10)) as u8
+                v = v / 10
+                n += 1
+            end
+        end
+        if n > cap or pos > (cap - n) then
+            return HTTP_ERR_RANGE
+        end
+        for i in 0 ..< n do
+            dst[pos + i] = tmp[n - 1 - i]
+        end
+        return (pos + n) as i32
+    end
+
+    // Strict decimal dotted-quad IPv4 parser (a.b.c.d -> network byte order u32)
+    function parse_ipv4_literal(s: *const u8, len: u32, out_ip: *u32): u32
+        if len < 7 or len > 15 then
+            return 0
+        end
+        local octets: [4]u32
+        local oct_idx: u32 = 0
+        local i: u32 = 0
+        while oct_idx < 4 do
+            if i >= len then
+                return 0
+            end
+            local dcnt: u32 = 0
+            local val: u32 = 0
+            local first_ch: u8 = s[i]
+            while i < len and s[i] >= 48 and s[i] <= 57 do
+                val = val * 10 + ((s[i] - 48) as u32)
+                if val > 255 then
+                    return 0
+                end
+                dcnt += 1
+                i += 1
+            end
+            if dcnt == 0 or dcnt > 3 then
+                return 0
+            end
+            // Reject leading zeros (e.g. "010.0.0.1") to prevent octal ambiguity
+            if dcnt > 1 and first_ch == 48 then
+                return 0
+            end
+            octets[oct_idx] = val
+            oct_idx += 1
+            if oct_idx < 4 then
+                if i >= len or s[i] ~= 46 then // '.'
+                    return 0
+                end
+                i += 1
+            end
+        end
+        if i ~= len then
+            return 0
+        end
+        out_ip[0] = octets[0] | (octets[1] << 8) | (octets[2] << 16) | (octets[3] << 24)
+        return 1
+    end
+
+    // ========================================================================
+    // 1. parse_url(url_ptr, url_len, out) -> HTTP_OK / HTTP_ERR_*
+    // ========================================================================
+    export function parse_url(url_ptr: *const u8, url_len: u32, out: *ParsedUrl): i32
+        if (url_ptr as usize) == 0 or (out as usize) == 0 then
+            return HTTP_ERR_INVAL
+        end
+        if url_len == 0 or url_len > URL_MAX_TOTAL then
+            return HTTP_ERR_INVAL
+        end
+
+        // Zero output struct
+        out.host_len = 0
+        out.path_len = 0
+        out.ipv4_be = 0
+        out.port = 0
+        out.is_https = 0
+        out.has_ipv4 = 0
+
+        // Reject all ASCII control chars (< 0x20), DEL (0x7F), and spaces (0x20)
+        for k in 0 ..< url_len do
+            local ch: u8 = url_ptr[k]
+            if ch <= 32 or ch == 127 then
+                return HTTP_ERR_INVAL
+            end
+        end
+
+        // Scheme: "http://" (7) or "https://" (8), case-insensitive
+        local pos: u32 = 0
+        local def_port: u16 = 80
+        if url_len >= 8 and
+           ascii_lower(url_ptr[0]) == 104 and // 'h'
+           ascii_lower(url_ptr[1]) == 116 and // 't'
+           ascii_lower(url_ptr[2]) == 116 and // 't'
+           ascii_lower(url_ptr[3]) == 112 and // 'p'
+           ascii_lower(url_ptr[4]) == 115 and // 's'
+           url_ptr[5] == 58 and               // ':'
+           url_ptr[6] == 47 and               // '/'
+           url_ptr[7] == 47 then              // '/'
+            out.is_https = 1
+            def_port = 443
+            pos = 8
+        elseif url_len >= 7 and
+               ascii_lower(url_ptr[0]) == 104 and // 'h'
+               ascii_lower(url_ptr[1]) == 116 and // 't'
+               ascii_lower(url_ptr[2]) == 116 and // 't'
+               ascii_lower(url_ptr[3]) == 112 and // 'p'
+               url_ptr[4] == 58 and               // ':'
+               url_ptr[5] == 47 and               // '/'
+               url_ptr[6] == 47 then              // '/'
+            out.is_https = 0
+            def_port = 80
+            pos = 7
+        else
+            return HTTP_ERR_INVAL
+        end
+
+        // Authority ends at '/', '?', '#', or end of URL
+        local auth_start: u32 = pos
+        local auth_end: u32 = pos
+        while auth_end < url_len do
+            local ch: u8 = url_ptr[auth_end]
+            if ch == 47 or ch == 63 or ch == 35 then // '/', '?', '#'
+                break
+            end
+            // Reject userinfo '@' and backslash '\' and brackets '[' ']'
+            if ch == 64 or ch == 92 or ch == 91 or ch == 93 then
+                return HTTP_ERR_INVAL
+            end
+            auth_end += 1
+        end
+        if auth_end <= auth_start then
+            return HTTP_ERR_INVAL
+        end
+
+        // Split authority into host[:port]
+        local colon_pos: u32 = auth_end
+        for k in auth_start ..< auth_end do
+            if url_ptr[k] == 58 then // ':'
+                if colon_pos ~= auth_end then
+                    // Multiple colons
+                    return HTTP_ERR_INVAL
+                end
+                colon_pos = k
+            end
+        end
+
+        local hlen: u32 = colon_pos - auth_start
+        if hlen == 0 or hlen > URL_MAX_HOST then
+            return HTTP_ERR_INVAL
+        end
+        for k in 0 ..< hlen do
+            out.host[k] = url_ptr[auth_start + k]
+        end
+        out.host[hlen] = 0
+        out.host_len = hlen
+
+        // Parse optional port (1..65535)
+        if colon_pos < auth_end then
+            local pstart: u32 = colon_pos + 1
+            local plen: u32 = auth_end - pstart
+            if plen == 0 or plen > 5 then
+                return HTTP_ERR_INVAL
+            end
+            local pval: u32 = 0
+            for k in pstart ..< auth_end do
+                local ch: u8 = url_ptr[k]
+                if ch < 48 or ch > 57 then
+                    return HTTP_ERR_INVAL
+                end
+                pval = pval * 10 + ((ch - 48) as u32)
+            end
+            if pval == 0 or pval > 65535 then
+                return HTTP_ERR_INVAL
+            end
+            out.port = pval as u16
+        else
+            out.port = def_port
+        end
+
+        // Path (strip '#fragment', default to "/")
+        local path_end: u32 = url_len
+        for k in auth_end ..< url_len do
+            if url_ptr[k] == 35 then // '#'
+                path_end = k
+                break
+            end
+        end
+
+        if auth_end >= path_end then
+            out.path[0] = 47 // '/'
+            out.path[1] = 0
+            out.path_len = 1
+        elseif url_ptr[auth_end] == 63 then // '?' -> prepend '/'
+            local qlen: u32 = path_end - auth_end
+            if (qlen + 1) > URL_MAX_PATH then
+                return HTTP_ERR_RANGE
+            end
+            out.path[0] = 47
+            for k in 0 ..< qlen do
+                out.path[k + 1] = url_ptr[auth_end + k]
+            end
+            out.path[qlen + 1] = 0
+            out.path_len = qlen + 1
+        else
+            local plen: u32 = path_end - auth_end
+            if plen > URL_MAX_PATH then
+                return HTTP_ERR_RANGE
+            end
+            for k in 0 ..< plen do
+                out.path[k] = url_ptr[auth_end + k]
+            end
+            out.path[plen] = 0
+            out.path_len = plen
+        end
+
+        // Detect literal IPv4 host
+        local ip_val: u32 = 0
+        if parse_ipv4_literal(&out.host[0], hlen, &ip_val) ~= 0 then
+            out.has_ipv4 = 1
+            out.ipv4_be = ip_val
+        end
+
+        return HTTP_OK
+    end
+
+    // ========================================================================
+    // 2. is_private_ipv4(ipv4_be) -> 1 if blocked/private, 0 if public
+    //    Blocks: 0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8,
+    //            169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16,
+    //            224.0.0.0/4 (multicast), 240.0.0.0/4 (reserved/broadcast)
+    // ========================================================================
+    export function is_private_ipv4(ipv4_be: u32): u32
+        local a: u32 = ipv4_be & 0xFF
+        local b: u32 = (ipv4_be >> 8) & 0xFF
+        if a == 0 then
+            return 1
+        end
+        if a == 10 then
+            return 1
+        end
+        if a == 100 and (b & 0xC0) == 64 then
+            return 1
+        end
+        if a == 127 then
+            return 1
+        end
+        if a == 169 and b == 254 then
+            return 1
+        end
+        if a == 172 and (b & 0xF0) == 16 then
+            return 1
+        end
+        if a == 192 and b == 168 then
+            return 1
+        end
+        if a >= 224 then
+            return 1
+        end
+        return 0
+    end
+
+    // ========================================================================
+    // 3. format_http_request(url, method, extra_hdrs, extra_hdrs_len,
+    //                        body_len, out_buf, out_cap) -> len or HTTP_ERR_*
+    // ========================================================================
+    function validate_extra_headers(hdrs: *const u8, len: u32): i32
+        if len == 0 then
+            return HTTP_OK
+        end
+        if (hdrs as usize) == 0 then
+            return HTTP_ERR_INVAL
+        end
+        local i: u32 = 0
+        while i < len do
+            // Start of a header line: reject blank line (\r\n or \n)
+            if hdrs[i] == 13 or hdrs[i] == 10 then
+                return HTTP_ERR_INVAL
+            end
+            // Scan header name up to ':'
+            local name_len: u32 = 0
+            while i < len and hdrs[i] ~= 58 do
+                if is_token_char(hdrs[i]) == 0 then
+                    return HTTP_ERR_INVAL
+                end
+                name_len += 1
+                i += 1
+            end
+            if name_len == 0 or i >= len or hdrs[i] ~= 58 then
+                return HTTP_ERR_INVAL
+            end
+            i += 1 // skip ':'
+            // Scan header value until '\r' (must be followed by '\n') or end of buffer
+            while i < len do
+                local ch: u8 = hdrs[i]
+                if ch == 13 then
+                    if (i + 1) >= len or hdrs[i + 1] ~= 10 then
+                        return HTTP_ERR_INVAL
+                    end
+                    i += 2
+                    break
+                end
+                if ch == 10 then
+                    // Bare LF rejected (CRLF injection!)
+                    return HTTP_ERR_INVAL
+                end
+                if (ch < 32 and ch ~= 9) or ch == 127 then
+                    return HTTP_ERR_INVAL
+                end
+                i += 1
+            end
+        end
+        return HTTP_OK
+    end
+
+    export function format_http_request(
+        args: *const HttpReqFmtArgs,
+        out_buf: *u8,
+        out_cap: u32
+    ): i32
+        if (args as usize) == 0 or (out_buf as usize) == 0 or out_cap == 0 then
+            return HTTP_ERR_INVAL
+        end
+        local url: *const ParsedUrl = args.url
+        local method: u32 = args.method
+        local extra_hdrs: *const u8 = args.extra_hdrs
+        local extra_hdrs_len: u32 = args.extra_hdrs_len
+        local body_len: u32 = args.body_len
+        if (url as usize) == 0 then
+            return HTTP_ERR_INVAL
+        end
+        if url.host_len == 0 or url.path_len == 0 then
+            return HTTP_ERR_INVAL
+        end
+        if validate_extra_headers(extra_hdrs, extra_hdrs_len) ~= HTTP_OK then
+            return HTTP_ERR_INVAL
+        end
+
+        local pos: i32 = 0
+        if method == METHOD_GET then
+            pos = append_bytes(out_buf, pos as u32, out_cap, "GET ", 4)
+        elseif method == METHOD_POST then
+            pos = append_bytes(out_buf, pos as u32, out_cap, "POST ", 5)
+        elseif method == METHOD_PUT then
+            pos = append_bytes(out_buf, pos as u32, out_cap, "PUT ", 4)
+        elseif method == METHOD_DELETE then
+            pos = append_bytes(out_buf, pos as u32, out_cap, "DELETE ", 7)
+        elseif method == METHOD_HEAD then
+            pos = append_bytes(out_buf, pos as u32, out_cap, "HEAD ", 5)
+        else
+            return HTTP_ERR_INVAL
+        end
+        if pos < 0 then return pos end
+
+        pos = append_bytes(out_buf, pos as u32, out_cap, &url.path[0], url.path_len)
+        if pos < 0 then return pos end
+
+        pos = append_bytes(out_buf, pos as u32, out_cap, " HTTP/1.1\r\nHost: ", 17)
+        if pos < 0 then return pos end
+
+        pos = append_bytes(out_buf, pos as u32, out_cap, &url.host[0], url.host_len)
+        if pos < 0 then return pos end
+
+        // Emit :port only when non-default
+        local def_port: u16 = 80
+        if url.is_https ~= 0 then
+            def_port = 443
+        end
+        if url.port ~= def_port then
+            pos = append_bytes(out_buf, pos as u32, out_cap, ":", 1)
+            if pos < 0 then return pos end
+            pos = append_u32_dec(out_buf, pos as u32, out_cap, url.port as u32)
+            if pos < 0 then return pos end
+        end
+
+        pos = append_bytes(out_buf, pos as u32, out_cap, "\r\nUser-Agent: RubyOS/1.0\r\nConnection: close\r\n", 45)
+        if pos < 0 then return pos end
+
+        if body_len > 0 then
+            pos = append_bytes(out_buf, pos as u32, out_cap, "Content-Length: ", 16)
+            if pos < 0 then return pos end
+            pos = append_u32_dec(out_buf, pos as u32, out_cap, body_len)
+            if pos < 0 then return pos end
+            pos = append_bytes(out_buf, pos as u32, out_cap, "\r\n", 2)
+            if pos < 0 then return pos end
+        end
+
+        if extra_hdrs_len > 0 then
+            pos = append_bytes(out_buf, pos as u32, out_cap, extra_hdrs, extra_hdrs_len)
+            if pos < 0 then return pos end
+            // Ensure final extra header line ends with \r\n
+            if extra_hdrs_len < 2 or extra_hdrs[extra_hdrs_len - 2] ~= 13 or extra_hdrs[extra_hdrs_len - 1] ~= 10 then
+                pos = append_bytes(out_buf, pos as u32, out_cap, "\r\n", 2)
+                if pos < 0 then return pos end
+            end
+        end
+
+        pos = append_bytes(out_buf, pos as u32, out_cap, "\r\n", 2)
+        return pos
+    end
+
+    // ========================================================================
+    // 4. Redirect Downgrade Guard & Incremental HTTP/1.1 Response Parser
+    // ========================================================================
+    export function check_redirect_allowed(from_https: u32, loc_ptr: *const u8, loc_len: u32): i32
+        if from_https ~= 0 and loc_len >= 7 then
+            if starts_with_ci(loc_ptr, loc_len, "http://", 7) ~= 0 then
+                return HTTP_ERR_ACCESS
+            end
+        end
+        return HTTP_OK
+    end
+
+    export function resp_parser_init(p: *HttpRespParser, max_body_bytes: u64, is_head_req: u32, req_is_https: u32)
+        p.state = RESP_ST_STATUS
+        p.err_code = HTTP_OK
+        p.content_length = 0
+        p.body_received = 0
+        p.max_body_bytes = max_body_bytes
+        p.chunk_rem = 0
+        p.line_len = 0
+        p.hdrs_len = 0
+        p.loc_len = 0
+        p.crlf_phase = 0
+        p.status_code = 0
+        p.is_chunked = 0
+        p.has_content_length = 0
+        if is_head_req ~= 0 then
+            p.is_head_req = 1
+        else
+            p.is_head_req = 0
+        end
+        if req_is_https ~= 0 then
+            p.req_is_https = 1
+        else
+            p.req_is_https = 0
+        end
+        p.has_location = 0
+        p.hdrs_truncated = 0
+    end
+
+    function parse_status_line(p: *HttpRespParser): i32
+        // Minimum: "HTTP/1.x NNN" (12 bytes)
+        local n: u32 = p.line_len
+        if n < 12 then
+            return HTTP_ERR_IO
+        end
+        if p.line_buf[0] ~= 72 or p.line_buf[1] ~= 84 or p.line_buf[2] ~= 84 or
+           p.line_buf[3] ~= 80 or p.line_buf[4] ~= 47 or p.line_buf[5] ~= 49 or
+           p.line_buf[6] ~= 46 or p.line_buf[8] ~= 32 then
+            return HTTP_ERR_IO
+        end
+        local minor: u8 = p.line_buf[7]
+        if minor ~= 48 and minor ~= 49 then // '0' or '1'
+            return HTTP_ERR_IO
+        end
+        local d0: u8 = p.line_buf[9]
+        local d1: u8 = p.line_buf[10]
+        local d2: u8 = p.line_buf[11]
+        if d0 < 48 or d0 > 57 or d1 < 48 or d1 > 57 or d2 < 48 or d2 > 57 then
+            return HTTP_ERR_IO
+        end
+        local code: u16 = (((d0 - 48) as u16) * 100) + (((d1 - 48) as u16) * 10) + ((d2 - 48) as u16)
+        if code < 100 or code > 599 then
+            return HTTP_ERR_IO
+        end
+        p.status_code = code
+        return HTTP_OK
+    end
+
+    function parse_header_line(p: *HttpRespParser): i32
+        local n: u32 = p.line_len
+        // Locate ':'
+        local colon: u32 = n
+        for k in 0 ..< n do
+            if p.line_buf[k] == 58 then
+                colon = k
+                break
+            end
+        end
+        if colon == 0 or colon >= n then
+            return HTTP_ERR_IO
+        end
+
+        // Trim OWS around value
+        local vs: u32 = colon + 1
+        while vs < n and (p.line_buf[vs] == 32 or p.line_buf[vs] == 9) do
+            vs += 1
+        end
+        local ve: u32 = n
+        while ve > vs and (p.line_buf[ve - 1] == 32 or p.line_buf[ve - 1] == 9) do
+            ve -= 1
+        end
+        local vlen: u32 = ve - vs
+
+        // Record clean header line into hdrs_out (<= 1024 B)
+        if p.hdrs_truncated == 0 then
+            if (p.hdrs_len + n + 2) <= RESP_HDRS_CAP then
+                for k in 0 ..< n do
+                    p.hdrs_out[p.hdrs_len + k] = p.line_buf[k]
+                end
+                p.hdrs_out[p.hdrs_len + n] = 13
+                p.hdrs_out[p.hdrs_len + n + 1] = 10
+                p.hdrs_len += (n + 2)
+            else
+                p.hdrs_truncated = 1
+            end
+        end
+
+        // Content-Length
+        if eq_ci(&p.line_buf[0], colon, "content-length", 14) ~= 0 then
+            if vlen == 0 or vlen > 19 then
+                return HTTP_ERR_IO
+            end
+            local cl: u64 = 0
+            for k in vs ..< ve do
+                local ch: u8 = p.line_buf[k]
+                if ch < 48 or ch > 57 then
+                    return HTTP_ERR_IO
+                end
+                cl = cl * 10 + ((ch - 48) as u64)
+            end
+            if p.has_content_length ~= 0 and p.content_length ~= cl then
+                // Conflicting duplicate Content-Length -> reject request/response smuggling!
+                return HTTP_ERR_IO
+            end
+            p.has_content_length = 1
+            p.content_length = cl
+        elseif eq_ci(&p.line_buf[0], colon, "transfer-encoding", 17) ~= 0 then
+            if contains_ci(&p.line_buf[vs], vlen, "chunked", 7) ~= 0 then
+                p.is_chunked = 1
+            end
+        elseif eq_ci(&p.line_buf[0], colon, "location", 8) ~= 0 then
+            if vlen > 0 then
+                local copy_n: u32 = vlen
+                if copy_n > (RESP_LOC_CAP - 1) then
+                    copy_n = RESP_LOC_CAP - 1
+                end
+                for k in 0 ..< copy_n do
+                    p.location[k] = p.line_buf[vs + k]
+                end
+                p.location[copy_n] = 0
+                p.loc_len = copy_n
+                p.has_location = 1
+            end
+        end
+
+        return HTTP_OK
+    end
+
+    function parse_chunk_size_line(p: *HttpRespParser): i32
+        local n: u32 = p.line_len
+        if n == 0 then
+            return HTTP_ERR_IO
+        end
+        local sz: u64 = 0
+        local digits: u32 = 0
+        for k in 0 ..< n do
+            local ch: u8 = p.line_buf[k]
+            // Chunk extensions start at ';' or OWS
+            if ch == 59 or ch == 32 or ch == 9 then
+                break
+            end
+            local nib: u64 = 0
+            if ch >= 48 and ch <= 57 then
+                nib = (ch - 48) as u64
+            elseif ch >= 65 and ch <= 70 then
+                nib = (ch - 55) as u64
+            elseif ch >= 97 and ch <= 102 then
+                nib = (ch - 87) as u64
+            else
+                return HTTP_ERR_IO
+            end
+            if digits >= 15 then
+                return HTTP_ERR_RANGE
+            end
+            sz = (sz << 4) | nib
+            digits += 1
+        end
+        if digits == 0 then
+            return HTTP_ERR_IO
+        end
+        p.chunk_rem = sz
+        return HTTP_OK
+    end
+
+    function finish_headers(p: *HttpRespParser): i32
+        // Enforce HTTPS -> HTTP redirect downgrade guard on 3xx Location
+        if p.has_location ~= 0 then
+            local sc: u16 = p.status_code
+            if sc == 301 or sc == 302 or sc == 303 or sc == 307 or sc == 308 then
+                local rc: i32 = check_redirect_allowed(p.req_is_https as u32, &p.location[0], p.loc_len)
+                if rc ~= HTTP_OK then
+                    return rc
+                end
+            end
+        end
+
+        // No body for HEAD, 1xx, 204, 304
+        if p.is_head_req ~= 0 or p.status_code < 200 or p.status_code == 204 or p.status_code == 304 then
+            p.state = RESP_ST_DONE
+            return HTTP_PARSE_DONE
+        end
+
+        // Transfer-Encoding: chunked takes precedence over Content-Length (RFC 9112 §6.3)
+        if p.is_chunked ~= 0 then
+            p.state = RESP_ST_BODY_CHUNK_SZ
+            return HTTP_OK
+        end
+
+        if p.has_content_length ~= 0 then
+            if p.content_length > p.max_body_bytes then
+                return HTTP_ERR_RANGE
+            end
+            if p.content_length == 0 then
+                p.state = RESP_ST_DONE
+                return HTTP_PARSE_DONE
+            end
+            p.state = RESP_ST_BODY_CL
+            return HTTP_OK
+        end
+
+        // Connection: close EOF-delimited body
+        p.state = RESP_ST_BODY_EOF
+        return HTTP_OK
+    end
+
+    export function resp_parser_feed(
+        p: *HttpRespParser,
+        in_ptr: *const u8,
+        in_len: u32,
+        body_out: *u8,
+        body_cap: u32,
+        body_written_out: *u32
+    ): i32
+        if (body_written_out as usize) ~= 0 then
+            body_written_out[0] = 0
+        end
+        if (p as usize) == 0 then
+            return HTTP_ERR_INVAL
+        end
+        if p.state == RESP_ST_DONE then
+            return HTTP_PARSE_DONE
+        end
+        if p.state == RESP_ST_ERROR then
+            return p.err_code
+        end
+
+        local written: u32 = 0
+        local i: u32 = 0
+        while i < in_len do
+            local ch: u8 = in_ptr[i]
+            i += 1
+
+            if p.state == RESP_ST_STATUS or
+               p.state == RESP_ST_HEADERS or
+               p.state == RESP_ST_BODY_CHUNK_SZ or
+               p.state == RESP_ST_BODY_TRAILERS then
+                if ch == 10 then // '\n'
+                    // Strip trailing '\r' if present
+                    if p.line_len > 0 and p.line_buf[p.line_len - 1] == 13 then
+                        p.line_len -= 1
+                    end
+                    if p.state == RESP_ST_STATUS then
+                        local rc: i32 = parse_status_line(p)
+                        p.line_len = 0
+                        if rc ~= HTTP_OK then
+                            p.state = RESP_ST_ERROR
+                            p.err_code = rc
+                            if (body_written_out as usize) ~= 0 then body_written_out[0] = written end
+                            return rc
+                        end
+                        p.state = RESP_ST_HEADERS
+                    elseif p.state == RESP_ST_HEADERS then
+                        if p.line_len == 0 then
+                            local rc: i32 = finish_headers(p)
+                            if rc < 0 then
+                                p.state = RESP_ST_ERROR
+                                p.err_code = rc
+                                if (body_written_out as usize) ~= 0 then body_written_out[0] = written end
+                                return rc
+                            end
+                            if rc == HTTP_PARSE_DONE then
+                                if (body_written_out as usize) ~= 0 then body_written_out[0] = written end
+                                return HTTP_PARSE_DONE
+                            end
+                        else
+                            local rc: i32 = parse_header_line(p)
+                            p.line_len = 0
+                            if rc ~= HTTP_OK then
+                                p.state = RESP_ST_ERROR
+                                p.err_code = rc
+                                if (body_written_out as usize) ~= 0 then body_written_out[0] = written end
+                                return rc
+                            end
+                        end
+                    elseif p.state == RESP_ST_BODY_CHUNK_SZ then
+                        local rc: i32 = parse_chunk_size_line(p)
+                        p.line_len = 0
+                        if rc ~= HTTP_OK then
+                            p.state = RESP_ST_ERROR
+                            p.err_code = rc
+                            if (body_written_out as usize) ~= 0 then body_written_out[0] = written end
+                            return rc
+                        end
+                        if p.chunk_rem == 0 then
+                            p.state = RESP_ST_BODY_TRAILERS
+                        else
+                            p.state = RESP_ST_BODY_CHUNK_DAT
+                        end
+                    else
+                        // RESP_ST_BODY_TRAILERS: empty line completes chunked response
+                        local is_empty: u32 = 0
+                        if p.line_len == 0 then
+                            is_empty = 1
+                        end
+                        p.line_len = 0
+                        if is_empty ~= 0 then
+                            p.state = RESP_ST_DONE
+                            if (body_written_out as usize) ~= 0 then body_written_out[0] = written end
+                            return HTTP_PARSE_DONE
+                        end
+                    end
+                else
+                    if p.line_len >= RESP_LINE_CAP then
+                        p.state = RESP_ST_ERROR
+                        p.err_code = HTTP_ERR_RANGE
+                        if (body_written_out as usize) ~= 0 then body_written_out[0] = written end
+                        return HTTP_ERR_RANGE
+                    end
+                    p.line_buf[p.line_len] = ch
+                    p.line_len += 1
+                end
+            elseif p.state == RESP_ST_BODY_CL then
+                if p.body_received >= p.max_body_bytes or written >= body_cap then
+                    p.state = RESP_ST_ERROR
+                    p.err_code = HTTP_ERR_RANGE
+                    if (body_written_out as usize) ~= 0 then body_written_out[0] = written end
+                    return HTTP_ERR_RANGE
+                end
+                body_out[written] = ch
+                written += 1
+                p.body_received += 1
+                if p.body_received >= p.content_length then
+                    p.state = RESP_ST_DONE
+                    if (body_written_out as usize) ~= 0 then body_written_out[0] = written end
+                    return HTTP_PARSE_DONE
+                end
+            elseif p.state == RESP_ST_BODY_CHUNK_DAT then
+                if p.body_received >= p.max_body_bytes or written >= body_cap then
+                    p.state = RESP_ST_ERROR
+                    p.err_code = HTTP_ERR_RANGE
+                    if (body_written_out as usize) ~= 0 then body_written_out[0] = written end
+                    return HTTP_ERR_RANGE
+                end
+                body_out[written] = ch
+                written += 1
+                p.body_received += 1
+                p.chunk_rem -= 1
+                if p.chunk_rem == 0 then
+                    p.crlf_phase = 0
+                    p.state = RESP_ST_BODY_CHUNK_END
+                end
+            elseif p.state == RESP_ST_BODY_CHUNK_END then
+                if p.crlf_phase == 0 then
+                    if ch ~= 13 then // '\r'
+                        p.state = RESP_ST_ERROR
+                        p.err_code = HTTP_ERR_IO
+                        if (body_written_out as usize) ~= 0 then body_written_out[0] = written end
+                        return HTTP_ERR_IO
+                    end
+                    p.crlf_phase = 1
+                else
+                    if ch ~= 10 then // '\n'
+                        p.state = RESP_ST_ERROR
+                        p.err_code = HTTP_ERR_IO
+                        if (body_written_out as usize) ~= 0 then body_written_out[0] = written end
+                        return HTTP_ERR_IO
+                    end
+                    p.crlf_phase = 0
+                    p.line_len = 0
+                    p.state = RESP_ST_BODY_CHUNK_SZ
+                end
+            elseif p.state == RESP_ST_BODY_EOF then
+                if p.body_received >= p.max_body_bytes or written >= body_cap then
+                    p.state = RESP_ST_ERROR
+                    p.err_code = HTTP_ERR_RANGE
+                    if (body_written_out as usize) ~= 0 then body_written_out[0] = written end
+                    return HTTP_ERR_RANGE
+                end
+                body_out[written] = ch
+                written += 1
+                p.body_received += 1
+            end
+        end
+
+        if (body_written_out as usize) ~= 0 then
+            body_written_out[0] = written
+        end
+        return HTTP_OK
+    end
+
+    export function resp_parser_eof(p: *HttpRespParser): i32
+        if (p as usize) == 0 then
+            return HTTP_ERR_INVAL
+        end
+        if p.state == RESP_ST_DONE then
+            return HTTP_PARSE_DONE
+        end
+        if p.state == RESP_ST_BODY_EOF then
+            p.state = RESP_ST_DONE
+            return HTTP_PARSE_DONE
+        end
+        p.state = RESP_ST_ERROR
+        p.err_code = HTTP_ERR_IO
+        return HTTP_ERR_IO
+    end
+
+    export function ns_to_sec(ns: u64): u64
+        return ns / 1000000000
+    end
+end
