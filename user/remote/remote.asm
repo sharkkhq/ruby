@@ -52,7 +52,8 @@ CLI_ST_AUTH_LEN     = 5
 CLI_ST_AUTH_BODY    = 6
 
 // ---- Fixed Buffer Capacities (Zero Heap, Fits 32 MiB Job Quota) ----
-TX_RING_CAP         = 4194304               // 4 MiB non-blocking stream TX ring (holds >= 2 full-screen frames)
+TX_RING_CAP         = 1048576               // 1 MiB non-blocking stream TX ring (tile-paced backpressure)
+TX_FRAME_LOW_WATER  = 262144                // 256 KiB low-water threshold for pumping tiles (>= 512 KiB ctrl headroom)
 TILE_RGBA_CAP       = 262144                // 256x256 * 4
 TILE_ENC_CAP        = 266240                // 16B RdesTileHdr + 256 KiB + headroom
 MAX_SCANOUT_BYTES   = 67108864              // 64 MiB safety ceiling
@@ -110,11 +111,19 @@ contract stream_update_bind
     stack_net 0
 end
 
+contract pory_ack_one
+    inputs    abi.arg0
+    outputs   none
+    clobbers  abi.volatile_gp, flags
+    stack_max 224
+    stack_net 0
+end
+
 contract flush_tx
     inputs    none
     outputs   none
     clobbers  abi.volatile_gp, flags
-    stack_max 352
+    stack_max 4608
     stack_net 0
 end
 
@@ -130,7 +139,7 @@ contract disconnect_client
     inputs    none
     outputs   none
     clobbers  abi.volatile_gp, flags
-    stack_max 256
+    stack_max 512
     stack_net 0
 end
 
@@ -150,11 +159,27 @@ contract send_server_hello
     stack_net 0
 end
 
-contract send_frame_for_rects
-    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5
+contract coalesce_damage
+    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
     outputs   none
     clobbers  abi.volatile_gp, flags
-    stack_max 3584
+    stack_max 384
+    stack_net 0
+end
+
+contract start_frame_tx
+    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
+    outputs   abi.ret0
+    clobbers  abi.volatile_gp, flags
+    stack_max 2816
+    stack_net 0
+end
+
+contract drive_frame_tx
+    inputs    none
+    outputs   none
+    clobbers  abi.volatile_gp, flags
+    stack_max 4096
     stack_net 0
 end
 
@@ -162,7 +187,7 @@ contract complete_auth_handshake
     inputs    none
     outputs   none
     clobbers  abi.volatile_gp, flags
-    stack_max 3840
+    stack_max 4608
     stack_net 0
 end
 
@@ -170,7 +195,7 @@ contract dispatch_client_frame
     inputs    abi.arg0, abi.arg1, abi.arg2
     outputs   none
     clobbers  abi.volatile_gp, flags
-    stack_max 2560
+    stack_max 4608
     stack_net 0
 end
 
@@ -178,7 +203,7 @@ contract handle_stream_readable
     inputs    none
     outputs   none
     clobbers  abi.volatile_gp, flags
-    stack_max 4608
+    stack_max 5120
     stack_net 0
 end
 
@@ -194,7 +219,7 @@ contract handle_porygon_messages
     inputs    none
     outputs   abi.ret0
     clobbers  abi.volatile_gp, flags
-    stack_max 4096
+    stack_max 4608
     stack_net 0
 end
 
@@ -202,7 +227,7 @@ contract _start
     inputs    none
     outputs   none
     clobbers  abi.volatile_gp, flags
-    stack_max 5120
+    stack_max 6144
     stack_net 0
 end
 
@@ -432,6 +457,28 @@ region text, align=16
         end
 
     // flush_tx() — drains pending TX ring bytes into cli_stream_h without blocking
+    // pory_ack_one(a0=seq) — sends REMOTE_FRAME_ACK to Porygon and decrements pory_unacked
+    align 4
+    pory_ack_one:
+        do
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2
+            let t0 @ abi.t0, t1 @ abi.t1
+            frame save abi.lr, align 16
+                a1 := a0
+                addr @t0, pory_unacked
+                t1:32 = mem32[t0]
+                if t1:32 >u 0 then
+                    t1 -= 1
+                    mem32[t0] = t1:32
+                end
+                a0 = proto.REMOTE_FRAME_ACK
+                a2 = 0
+                invoke send_pory_header
+            end
+            ret
+        end
+
+    // flush_tx() — drains pending TX ring into cli_stream_h, then resumes tile-paced frame TX if below low-water
     align 4
     flush_tx:
         do
@@ -448,9 +495,7 @@ region text, align=16
                 addr @t0, tx_len
                 rem:32 = mem32[t0]
                 if rem == 0 then
-                    a0 = 0
-                    invoke stream_update_bind
-                    goto .done
+                    goto .after_drain
                 end
                 addr @t0, tx_head
                 head:32 = mem32[t0]
@@ -471,9 +516,7 @@ region text, align=16
                 invoke usys.u_syscall5
                 if r1 == err.OK then
                     if r0 == 0 then
-                        a0 = 1
-                        invoke stream_update_bind
-                        goto .done
+                        goto .after_drain
                     end
                     head += r0
                     movi @t1, TX_RING_CAP
@@ -489,12 +532,37 @@ region text, align=16
                 end
                 movi @t0, err.ERR_AGAIN
                 if r1 == t0 then
-                    a0 = 1
-                    invoke stream_update_bind
-                    goto .done
+                    goto .after_drain
                 end
                 // Fatal stream error -> disconnect
                 invoke disconnect_client
+                goto .done
+
+            .after_drain:
+                // Resume incremental tile TX / promote coalesced frame if below low-water
+                addr @t0, cli_state
+                t1:32 = mem32[t0]
+                if t1:32 >=u CLI_ST_AUTH_LEN then
+                    addr @t0, tx_len
+                    t1:32 = mem32[t0]
+                    movi @a0, TX_FRAME_LOW_WATER
+                    if t1:32 <=u a0:32 then
+                        invoke drive_frame_tx
+                    end
+                end
+                // Keep SIG_WRITABLE armed iff tx_len > 0 (0% idle CPU when empty!)
+                addr @t0, cli_stream_h
+                t1 = mem64[t0]
+                if t1 ~= 0 then
+                    addr @t0, tx_len
+                    t1:32 = mem32[t0]
+                    if t1:32 ~= 0 then
+                        a0 = 1
+                    else
+                        a0 = 0
+                    end
+                    invoke stream_update_bind
+                end
             .done:
             end
             ret
@@ -673,6 +741,25 @@ region text, align=16
                 mem32[t0] = t1:32
                 addr @t0, cli_credits
                 mem32[t0] = t1:32
+                addr @t0, ftx_active
+                mem32[t0] = t1:32
+                addr @t0, ftx_sub_active
+                mem32[t0] = t1:32
+                addr @t0, coal_valid
+                mem32[t0] = t1:32
+                addr @t0, coal_has_rect
+                mem32[t0] = t1:32
+
+                // Restore exact un-ACKed Porygon credits so Porygon never stalls for next client
+            .ack_drain:
+                addr @t0, pory_unacked
+                t1:32 = mem32[t0]
+                if t1:32 >u 0 then
+                    addr @t0, last_frame_seq
+                    a0:32 = mem32[t0]
+                    invoke pory_ack_one
+                    goto .ack_drain
+                end
 
                 // Send REMOTE_INJECT_INPUT(REMOTE_IN_RELEASE_ALL) to Porygon (zero stuck buttons!)
                 addr_stack @a0, frame.rel_msg
@@ -770,20 +857,21 @@ region text, align=16
             ret
         end
 
-    // send_frame_for_rects(a0=frame_seq, a1=dmg_flags, a2=cursor_packed(x_i16|(y_i16<<16)|(kind_u16<<32)), a3=rects_ptr, a4=rect_count, a5=0)
+    // coalesce_damage(a0=frame_seq, a1=dmg_flags, a2=cursor_packed, a3=rects_ptr, a4=rect_count)
+    // Unions incoming damage rects into coal_*; if superseding an already-coalesced frame, ACKs old frame to Porygon.
     align 4
-    send_frame_for_rects:
+    coalesce_damage:
         do
-            let fseq @ abi.s0, rects @ abi.s1, rcnt @ abi.s2, ridx @ abi.s3
-            let sub_y @ abi.s4, sub_x @ abi.s5
-            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
-            let r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
-            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, abi.s5, locals(fbeg: u8[rdes.RdesFrameBegin.SIZE], fend: u8[rdes.RdesFrameEnd.SIZE], srect: u8[proto.DamageRect.SIZE], rx0: u64, ry0: u64, rx1: u64, ry1: u64, sw: u64, sh: u64, tw: u64, th: u64, codec_b: u8[8]), align 16
+            let fseq @ abi.s0, dflg @ abi.s1, cpack @ abi.s2, rects @ abi.s3, rcnt @ abi.s4, ridx @ abi.s5
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4
+            let t0 @ abi.t0, t1 @ abi.t1
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, abi.s5, locals(sw: u64, sh: u64), align 16
                 fseq := a0
+                dflg := a1
+                cpack := a2
                 rects := a3
                 rcnt := a4
 
-                // Snapshot scanout dimensions
                 addr @t0, scanout_w
                 t1:32 = mem32[t0]
                 mem64[stack + frame.sw] = t1
@@ -791,47 +879,54 @@ region text, align=16
                 t1:32 = mem32[t0]
                 mem64[stack + frame.sh] = t1
 
-                // Populate RdesFrameBegin (28B)
-                addr_stack @t0, frame.fbeg
-                mem32[t0 + rdes.RdesFrameBegin.frame_seq] = fseq:32
-                addr @a0, scanout_gen
-                t1:32 = mem32[a0]
-                mem32[t0 + rdes.RdesFrameBegin.scanout_gen] = t1:32
-                t1 = mem64[stack + frame.sw]
-                mem32[t0 + rdes.RdesFrameBegin.width] = t1:32
-                t1 = mem64[stack + frame.sh]
-                mem32[t0 + rdes.RdesFrameBegin.height] = t1:32
-                mem16[t0 + rdes.RdesFrameBegin.cursor_x_pt] = a2
-                t1 := a2
-                t1 >>= 16
-                mem16[t0 + rdes.RdesFrameBegin.cursor_y_pt] = t1
-                t1 := a2
-                t1 >>= 32
-                mem16[t0 + rdes.RdesFrameBegin.cursor_kind] = t1
-                mem32[t0 + rdes.RdesFrameBegin.flags] = a1:32
+                addr @t0, coal_valid
+                t1:32 = mem32[t0]
+                if t1:32 ~= 0 then
+                    // Superseding an already-coalesced frame -> ACK superseded frame to preserve Porygon 2-credit invariant!
+                    addr @t0, coal_seq
+                    a0:32 = mem32[t0]
+                    invoke pory_ack_one
+                else
+                    t1 = 1
+                    mem32[t0] = t1:32
+                    t1 = 0
+                    addr @t0, coal_has_rect
+                    mem32[t0] = t1:32
+                    addr @t0, coal_flags
+                    mem32[t0] = t1:32
+                end
 
-                // Count total <=256x256 subtiles
-                a0 := rects
-                a1 := rcnt
-                a2 = mem64[stack + frame.sw]
-                a3 = mem64[stack + frame.sh]
-                invoke core.count_subtiles_for_rects
-                addr_stack @t0, frame.fbeg
-                mem16[t0 + rdes.RdesFrameBegin.tile_count] = r0
+                addr @t0, coal_seq
+                mem32[t0] = fseq:32
+                addr @t0, coal_flags
+                t1:32 = mem32[t0]
+                t1 |= dflg
+                mem32[t0] = t1:32
+                addr @t0, coal_cursor_packed
+                mem64[t0] = cpack
 
-                // Send RDES_OP_FRAME_BEGIN
-                a0 = rdes.RDES_OP_FRAME_BEGIN
-                a1 = 0
-                a2 = 0
-                addr_stack @a3, frame.fbeg
-                a4 = rdes.RdesFrameBegin.SIZE
-                invoke send_sealed_frame
-                if r0 == 0 then
-                    invoke disconnect_client
+                // Full-frame flag collapses bbox to entire scanout
+                t0 := dflg
+                t0 &= proto.REMOTE_DMG_FULL_FRAME
+                if t0 ~= 0 then
+                    t1 = 1
+                    addr @t0, coal_has_rect
+                    mem32[t0] = t1:32
+                    t1 = 0
+                    addr @t0, coal_x0
+                    mem32[t0] = t1:32
+                    addr @t0, coal_y0
+                    mem32[t0] = t1:32
+                    t1 = mem64[stack + frame.sw]
+                    addr @t0, coal_x1
+                    mem32[t0] = t1:32
+                    t1 = mem64[stack + frame.sh]
+                    addr @t0, coal_y1
+                    mem32[t0] = t1:32
                     goto .done
                 end
 
-                // Subdivide each DamageRect into <= 256x256 tiles and transmit
+                // Union each incoming clamped DamageRect into coal_x0..y1
                 ridx = 0
                 while ridx <u rcnt do
                     t0 := ridx
@@ -858,123 +953,432 @@ region text, align=16
                                     if a3 >u a4 then
                                         a3 := a4
                                     end
-                                    mem64[stack + frame.rx0] = a0
-                                    mem64[stack + frame.ry0] = a1
-                                    a2 += a0
-                                    a3 += a1
-                                    mem64[stack + frame.rx1] = a2
-                                    mem64[stack + frame.ry1] = a3
+                                    a2 += a0        // x1
+                                    a3 += a1        // y1
 
-                                    sub_y = mem64[stack + frame.ry0]
-                                    .sub_y_loop:
-                                        t0 = mem64[stack + frame.ry1]
-                                        if sub_y >=u t0 then
-                                            goto .sub_y_done
+                                    addr @t0, coal_has_rect
+                                    t1:32 = mem32[t0]
+                                    if t1:32 == 0 then
+                                        t1 = 1
+                                        mem32[t0] = t1:32
+                                        addr @t0, coal_x0
+                                        mem32[t0] = a0:32
+                                        addr @t0, coal_y0
+                                        mem32[t0] = a1:32
+                                        addr @t0, coal_x1
+                                        mem32[t0] = a2:32
+                                        addr @t0, coal_y1
+                                        mem32[t0] = a3:32
+                                    else
+                                        addr @t0, coal_x0
+                                        t1:32 = mem32[t0]
+                                        if a0 <u t1 then
+                                            mem32[t0] = a0:32
                                         end
-                                        t0 -= sub_y
-                                        if t0 >u rdes.RDES_TILE_MAX_DIM then
-                                            t0 = rdes.RDES_TILE_MAX_DIM
+                                        addr @t0, coal_y0
+                                        t1:32 = mem32[t0]
+                                        if a1 <u t1 then
+                                            mem32[t0] = a1:32
                                         end
-                                        mem64[stack + frame.th] = t0
-
-                                        sub_x = mem64[stack + frame.rx0]
-                                        .sub_x_loop:
-                                            t0 = mem64[stack + frame.rx1]
-                                            if sub_x >=u t0 then
-                                                goto .sub_x_done
-                                            end
-                                            t0 -= sub_x
-                                            if t0 >u rdes.RDES_TILE_MAX_DIM then
-                                                t0 = rdes.RDES_TILE_MAX_DIM
-                                            end
-                                            mem64[stack + frame.tw] = t0
-
-                                            addr_stack @t1, frame.srect
-                                            mem32[t1 + proto.DamageRect.x] = sub_x:32
-                                            mem32[t1 + proto.DamageRect.y] = sub_y:32
-                                            mem32[t1 + proto.DamageRect.width] = t0:32
-                                            t0 = mem64[stack + frame.th]
-                                            mem32[t1 + proto.DamageRect.height] = t0:32
-
-                                            // Swizzle XRGB8888 scanout tile -> contiguous RGBA8
-                                            addr @t0, scanout_va
-                                            a0 = mem64[t0]
-                                            addr @t0, scanout_stride
-                                            a1:32 = mem32[t0]
-                                            addr_stack @a2, frame.srect
-                                            addr @a3, tile_rgba_buf
-                                            invoke core.swizzle_bgrx_tile_to_rgba
-
-                                            // Encode tile (QOI preferred, RAW_RGBA fallback) into tile_enc_buf + 16
-                                            addr @a0, tile_rgba_buf
-                                            a1 = mem64[stack + frame.tw]
-                                            a2 = mem64[stack + frame.th]
-                                            addr @a3, tile_enc_buf
-                                            a3 += rdes.RdesTileHdr.SIZE
-                                            movi @a4, TILE_ENC_CAP - rdes.RdesTileHdr.SIZE
-                                            addr_stack @a5, frame.codec_b
-                                            invoke core.encode_tile
-                                            if r0 == 0 then
-                                                invoke disconnect_client
-                                                goto .done
-                                            end
-
-                                            // Fill 16B RdesTileHdr at tile_enc_buf[0..15]
-                                            addr @t0, tile_enc_buf
-                                            mem16[t0 + rdes.RdesTileHdr.x] = sub_x
-                                            mem16[t0 + rdes.RdesTileHdr.y] = sub_y
-                                            t1 = mem64[stack + frame.tw]
-                                            mem16[t0 + rdes.RdesTileHdr.w] = t1
-                                            t1 = mem64[stack + frame.th]
-                                            mem16[t0 + rdes.RdesTileHdr.h] = t1
-                                            addr_stack @a1, frame.codec_b
-                                            t1 = mem8[a1]
-                                            mem8[t0 + rdes.RdesTileHdr.codec] = t1
-                                            t1 = 0
-                                            mem8[t0 + rdes.RdesTileHdr.pad0] = t1
-                                            mem16[t0 + rdes.RdesTileHdr.pad1] = t1
-                                            mem32[t0 + rdes.RdesTileHdr.data_len] = r0:32
-
-                                            a4 := r0
-                                            a4 += rdes.RdesTileHdr.SIZE
-                                            a0 = rdes.RDES_OP_FRAME_TILE
-                                            a1 = 0
-                                            a2 = 0
-                                            addr @a3, tile_enc_buf
-                                            invoke send_sealed_frame
-                                            if r0 == 0 then
-                                                invoke disconnect_client
-                                                goto .done
-                                            end
-
-                                            t0 = mem64[stack + frame.tw]
-                                            sub_x += t0
-                                            goto .sub_x_loop
-                                        .sub_x_done:
-
-                                        t0 = mem64[stack + frame.th]
-                                        sub_y += t0
-                                        goto .sub_y_loop
-                                    .sub_y_done:
+                                        addr @t0, coal_x1
+                                        t1:32 = mem32[t0]
+                                        if a2 >u t1 then
+                                            mem32[t0] = a2:32
+                                        end
+                                        addr @t0, coal_y1
+                                        t1:32 = mem32[t0]
+                                        if a3 >u t1 then
+                                            mem32[t0] = a3:32
+                                        end
+                                    end
                                 end
                             end
                         end
                     end
                     ridx += 1
                 end
+            .done:
+            end
+            ret
+        end
 
-                // Send RDES_OP_FRAME_END
-                addr_stack @t0, frame.fend
-                mem32[t0 + rdes.RdesFrameEnd.frame_seq] = fseq:32
-                a0 = rdes.RDES_OP_FRAME_END
+    // start_frame_tx(a0=frame_seq, a1=dmg_flags, a2=cursor_packed, a3=rects_ptr, a4=rect_count) -> ret0=1|0
+    // Sends RDES_OP_FRAME_BEGIN and initializes incremental tile-paced TX state (ftx_*).
+    align 4
+    start_frame_tx:
+        do
+            let fseq @ abi.s0, rects @ abi.s1, rcnt @ abi.s2
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4
+            let r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, locals(fbeg: u8[rdes.RdesFrameBegin.SIZE], sw: u64, sh: u64), align 16
+                fseq := a0
+                rects := a3
+                rcnt := a4
+                if rcnt >u 16 then
+                    rcnt = 16
+                end
+
+                addr @t0, scanout_w
+                t1:32 = mem32[t0]
+                mem64[stack + frame.sw] = t1
+                addr @t0, scanout_h
+                t1:32 = mem32[t0]
+                mem64[stack + frame.sh] = t1
+
+                // Populate RdesFrameBegin (28B)
+                addr_stack @t0, frame.fbeg
+                mem32[t0 + rdes.RdesFrameBegin.frame_seq] = fseq:32
+                addr @a0, scanout_gen
+                t1:32 = mem32[a0]
+                mem32[t0 + rdes.RdesFrameBegin.scanout_gen] = t1:32
+                t1 = mem64[stack + frame.sw]
+                mem32[t0 + rdes.RdesFrameBegin.width] = t1:32
+                t1 = mem64[stack + frame.sh]
+                mem32[t0 + rdes.RdesFrameBegin.height] = t1:32
+                mem16[t0 + rdes.RdesFrameBegin.cursor_x_pt] = a2
+                t1 := a2
+                t1 >>= 16
+                mem16[t0 + rdes.RdesFrameBegin.cursor_y_pt] = t1
+                t1 := a2
+                t1 >>= 32
+                mem16[t0 + rdes.RdesFrameBegin.cursor_kind] = t1
+                mem32[t0 + rdes.RdesFrameBegin.flags] = a1:32
+
+                // Copy rects into static ftx_rects[0..rcnt) so incremental pump survives return
+                if rcnt >u 0 then
+                    addr @a0, ftx_rects
+                    a1 := rects
+                    a2 := rcnt
+                    a2 <<= 4
+                    invoke mem.copy
+                end
+
+                // Count total <=256x256 subtiles
+                addr @a0, ftx_rects
+                a1 := rcnt
+                a2 = mem64[stack + frame.sw]
+                a3 = mem64[stack + frame.sh]
+                invoke core.count_subtiles_for_rects
+                addr_stack @t0, frame.fbeg
+                mem16[t0 + rdes.RdesFrameBegin.tile_count] = r0
+
+                // Send RDES_OP_FRAME_BEGIN
+                a0 = rdes.RDES_OP_FRAME_BEGIN
                 a1 = 0
                 a2 = 0
-                addr_stack @a3, frame.fend
-                a4 = rdes.RdesFrameEnd.SIZE
+                addr_stack @a3, frame.fbeg
+                a4 = rdes.RdesFrameBegin.SIZE
                 invoke send_sealed_frame
                 if r0 == 0 then
                     invoke disconnect_client
+                    r0 = 0
+                    goto .done
                 end
+
+                // Initialize incremental tile-TX cursor
+                t1 = 1
+                addr @t0, ftx_active
+                mem32[t0] = t1:32
+                addr @t0, ftx_seq
+                mem32[t0] = fseq:32
+                addr @t0, ftx_rect_cnt
+                mem32[t0] = rcnt:32
+                t1 = 0
+                addr @t0, ftx_rect_idx
+                mem32[t0] = t1:32
+                addr @t0, ftx_sub_active
+                mem32[t0] = t1:32
+                r0 = 1
+            .done:
+            end
+            ret
+        end
+
+    // drive_frame_tx() — tile-paced non-blocking frame transmitter & coalesced-frame promoter.
+    // Encodes & queues <=256x256 tiles ONLY while tx_len <= TX_FRAME_LOW_WATER (leaving >=512 KiB headroom for control RPCs).
+    // Yields to Port loop with SIG_WRITABLE armed under congestion (0% idle CPU, zero TX ring overflow).
+    align 4
+    drive_frame_tx:
+        do
+            let sub_x @ abi.s0, sub_y @ abi.s1, tw @ abi.s2, th @ abi.s3, ridx @ abi.s4
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(fend: u8[rdes.RdesFrameEnd.SIZE], srect: u8[proto.DamageRect.SIZE], crect: u8[proto.DamageRect.SIZE], codec_b: u8[8]), align 16
+            .outer:
+                addr @t0, cli_stream_h
+                t1 = mem64[t0]
+                if t1 == 0 then
+                    goto .done
+                end
+                addr @t0, cli_state
+                t1:32 = mem32[t0]
+                if t1:32 <u CLI_ST_AUTH_LEN then
+                    goto .done
+                end
+                addr @t0, scanout_va
+                t1 = mem64[t0]
+                if t1 == 0 then
+                    goto .done
+                end
+
+                // Check TX backpressure low-water mark BEFORE encoding next tile or promoting coalesced frame
+                addr @t0, tx_len
+                t1:32 = mem32[t0]
+                movi @a0, TX_FRAME_LOW_WATER
+                if t1:32 >u a0:32 then
+                    a0 = 1
+                    invoke stream_update_bind
+                    goto .done
+                end
+
+                addr @t0, ftx_active
+                t1:32 = mem32[t0]
+                if t1:32 == 0 then
+                    // Promote coalesced frame if pending and client credit available
+                    addr @t0, coal_valid
+                    t1:32 = mem32[t0]
+                    if t1:32 == 0 then
+                        goto .done
+                    end
+                    addr @t0, cli_credits
+                    t1:32 = mem32[t0]
+                    if t1:32 == 0 then
+                        goto .done
+                    end
+                    t1 -= 1
+                    mem32[t0] = t1:32
+
+                    t1 = 0
+                    addr @t0, coal_valid
+                    mem32[t0] = t1:32
+
+                    addr @t0, coal_has_rect
+                    t1:32 = mem32[t0]
+                    a4 = 0
+                    if t1:32 ~= 0 then
+                        addr @t0, coal_x0
+                        a0:32 = mem32[t0]
+                        addr @t0, coal_y0
+                        a1:32 = mem32[t0]
+                        addr @t0, coal_x1
+                        a2:32 = mem32[t0]
+                        addr @t0, coal_y1
+                        a3:32 = mem32[t0]
+                        if a2 >u a0 then
+                            if a3 >u a1 then
+                                a2 -= a0
+                                a3 -= a1
+                                addr_stack @t0, frame.crect
+                                mem32[t0 + proto.DamageRect.x] = a0:32
+                                mem32[t0 + proto.DamageRect.y] = a1:32
+                                mem32[t0 + proto.DamageRect.width] = a2:32
+                                mem32[t0 + proto.DamageRect.height] = a3:32
+                                a4 = 1
+                            end
+                        end
+                    end
+
+                    addr @t0, coal_seq
+                    a0:32 = mem32[t0]
+                    addr @t0, coal_flags
+                    a1:32 = mem32[t0]
+                    addr @t0, coal_cursor_packed
+                    a2 = mem64[t0]
+                    addr_stack @a3, frame.crect
+                    invoke start_frame_tx
+                    if r0 == 0 then
+                        goto .done
+                    end
+                    goto .outer
+                end
+
+                // ftx_active == 1: locate next valid subtile (advancing ftx_rect_idx if needed)
+            .find_tile:
+                addr @t0, ftx_sub_active
+                t1:32 = mem32[t0]
+                if t1:32 == 0 then
+                    addr @t0, ftx_rect_idx
+                    ridx:32 = mem32[t0]
+                    addr @t0, ftx_rect_cnt
+                    t1:32 = mem32[t0]
+                    if ridx >=u t1 then
+                        // All rects complete -> send RDES_OP_FRAME_END and clear ftx_active
+                        addr @t0, ftx_seq
+                        t1:32 = mem32[t0]
+                        addr_stack @t0, frame.fend
+                        mem32[t0 + rdes.RdesFrameEnd.frame_seq] = t1:32
+                        t1 = 0
+                        addr @t0, ftx_active
+                        mem32[t0] = t1:32
+                        a0 = rdes.RDES_OP_FRAME_END
+                        a1 = 0
+                        a2 = 0
+                        addr_stack @a3, frame.fend
+                        a4 = rdes.RdesFrameEnd.SIZE
+                        invoke send_sealed_frame
+                        if r0 == 0 then
+                            invoke disconnect_client
+                            goto .done
+                        end
+                        goto .outer
+                    end
+
+                    // Load ftx_rects[ridx], clamp to scanout_w x scanout_h
+                    t0 := ridx
+                    t0 <<= 4
+                    addr @t1, ftx_rects
+                    t0 += t1
+                    a0:32 = mem32[t0 + proto.DamageRect.x]
+                    a1:32 = mem32[t0 + proto.DamageRect.y]
+                    a2:32 = mem32[t0 + proto.DamageRect.width]
+                    a3:32 = mem32[t0 + proto.DamageRect.height]
+
+                    ridx += 1
+                    addr @t0, ftx_rect_idx
+                    mem32[t0] = ridx:32
+
+                    addr @t0, scanout_w
+                    a4:32 = mem32[t0]
+                    addr @t0, scanout_h
+                    a5:32 = mem32[t0]
+                    if a0 >=u a4 then
+                        goto .find_tile
+                    end
+                    if a1 >=u a5 then
+                        goto .find_tile
+                    end
+                    if a2 == 0 then
+                        goto .find_tile
+                    end
+                    if a3 == 0 then
+                        goto .find_tile
+                    end
+                    a4 -= a0
+                    if a2 >u a4 then
+                        a2 := a4
+                    end
+                    a5 -= a1
+                    if a3 >u a5 then
+                        a3 := a5
+                    end
+
+                    addr @t0, ftx_rx0
+                    mem32[t0] = a0:32
+                    addr @t0, ftx_ry0
+                    mem32[t0] = a1:32
+                    addr @t0, ftx_sub_x
+                    mem32[t0] = a0:32
+                    addr @t0, ftx_sub_y
+                    mem32[t0] = a1:32
+                    a2 += a0
+                    a3 += a1
+                    addr @t0, ftx_rx1
+                    mem32[t0] = a2:32
+                    addr @t0, ftx_ry1
+                    mem32[t0] = a3:32
+                    t1 = 1
+                    addr @t0, ftx_sub_active
+                    mem32[t0] = t1:32
+                end
+
+                // Encode & queue ONE <=256x256 tile at (ftx_sub_x, ftx_sub_y)
+                addr @t0, ftx_sub_x
+                sub_x:32 = mem32[t0]
+                addr @t0, ftx_sub_y
+                sub_y:32 = mem32[t0]
+                addr @t0, ftx_rx1
+                tw:32 = mem32[t0]
+                tw -= sub_x
+                if tw >u rdes.RDES_TILE_MAX_DIM then
+                    tw = rdes.RDES_TILE_MAX_DIM
+                end
+                addr @t0, ftx_ry1
+                th:32 = mem32[t0]
+                th -= sub_y
+                if th >u rdes.RDES_TILE_MAX_DIM then
+                    th = rdes.RDES_TILE_MAX_DIM
+                end
+
+                addr_stack @t1, frame.srect
+                mem32[t1 + proto.DamageRect.x] = sub_x:32
+                mem32[t1 + proto.DamageRect.y] = sub_y:32
+                mem32[t1 + proto.DamageRect.width] = tw:32
+                mem32[t1 + proto.DamageRect.height] = th:32
+
+                // Swizzle XRGB8888 scanout tile -> contiguous RGBA8
+                addr @t0, scanout_va
+                a0 = mem64[t0]
+                addr @t0, scanout_stride
+                a1:32 = mem32[t0]
+                addr_stack @a2, frame.srect
+                addr @a3, tile_rgba_buf
+                invoke core.swizzle_bgrx_tile_to_rgba
+
+                // Encode tile (QOI preferred, RAW_RGBA fallback) into tile_enc_buf + 16
+                addr @a0, tile_rgba_buf
+                a1 := tw
+                a2 := th
+                addr @a3, tile_enc_buf
+                a3 += rdes.RdesTileHdr.SIZE
+                movi @a4, TILE_ENC_CAP - rdes.RdesTileHdr.SIZE
+                addr_stack @a5, frame.codec_b
+                invoke core.encode_tile
+                if r0 == 0 then
+                    invoke disconnect_client
+                    goto .done
+                end
+
+                // Fill 16B RdesTileHdr at tile_enc_buf[0..15]
+                addr @t0, tile_enc_buf
+                mem16[t0 + rdes.RdesTileHdr.x] = sub_x
+                mem16[t0 + rdes.RdesTileHdr.y] = sub_y
+                mem16[t0 + rdes.RdesTileHdr.w] = tw
+                mem16[t0 + rdes.RdesTileHdr.h] = th
+                addr_stack @a1, frame.codec_b
+                t1 = mem8[a1]
+                mem8[t0 + rdes.RdesTileHdr.codec] = t1
+                t1 = 0
+                mem8[t0 + rdes.RdesTileHdr.pad0] = t1
+                mem16[t0 + rdes.RdesTileHdr.pad1] = t1
+                mem32[t0 + rdes.RdesTileHdr.data_len] = r0:32
+
+                // Advance tile cursor BEFORE sending (so state stays consistent)
+                sub_x += tw
+                addr @t0, ftx_rx1
+                t1:32 = mem32[t0]
+                if sub_x <u t1 then
+                    addr @t0, ftx_sub_x
+                    mem32[t0] = sub_x:32
+                else
+                    addr @t0, ftx_rx0
+                    t1:32 = mem32[t0]
+                    addr @t0, ftx_sub_x
+                    mem32[t0] = t1:32
+                    sub_y += th
+                    addr @t0, ftx_ry1
+                    t1:32 = mem32[t0]
+                    if sub_y <u t1 then
+                        addr @t0, ftx_sub_y
+                        mem32[t0] = sub_y:32
+                    else
+                        t1 = 0
+                        addr @t0, ftx_sub_active
+                        mem32[t0] = t1:32
+                    end
+                end
+
+                a4 := r0
+                a4 += rdes.RdesTileHdr.SIZE
+                a0 = rdes.RDES_OP_FRAME_TILE
+                a1 = 0
+                a2 = 0
+                addr @a3, tile_enc_buf
+                invoke send_sealed_frame
+                if r0 == 0 then
+                    invoke disconnect_client
+                    goto .done
+                end
+                goto .outer
             .done:
             end
             ret
@@ -1000,6 +1404,15 @@ region text, align=16
                 mem32[t0] = t1:32
                 addr @t0, cli_credits
                 t1 = rdes.RDES_FRAME_CREDITS
+                mem32[t0] = t1:32
+                t1 = 0
+                addr @t0, ftx_active
+                mem32[t0] = t1:32
+                addr @t0, ftx_sub_active
+                mem32[t0] = t1:32
+                addr @t0, coal_valid
+                mem32[t0] = t1:32
+                addr @t0, coal_has_rect
                 mem32[t0] = t1:32
 
                 invoke send_server_hello
@@ -1036,8 +1449,10 @@ region text, align=16
                     a2 = 0
                     addr_stack @a3, frame.frect
                     a4 = 1
-                    a5 = 0
-                    invoke send_frame_for_rects
+                    invoke start_frame_tx
+                    if r0 ~= 0 then
+                        invoke drive_frame_tx
+                    end
                 end
             .done:
             end
@@ -1065,13 +1480,18 @@ region text, align=16
                         t1 += 1
                         mem32[t0] = t1:32
                     end
-                    a1 = 0
+                    a0 = 0
                     if plen >=u rdes.RdesFrameAck.SIZE then
-                        a1:32 = mem32[pay + rdes.RdesFrameAck.frame_seq]
+                        a0:32 = mem32[pay + rdes.RdesFrameAck.frame_seq]
                     end
-                    a0 = proto.REMOTE_FRAME_ACK
-                    a2 = 0
-                    invoke send_pory_header
+                    // Forward ACK to Porygon iff a Porygon damage frame is actually un-ACKed (exact credit conservation)
+                    addr @t0, pory_unacked
+                    t1:32 = mem32[t0]
+                    if t1:32 >u 0 then
+                        invoke pory_ack_one
+                    end
+                    // Promote any coalesced pending frame now that client credit was returned
+                    invoke drive_frame_tx
 
                 when rdes.RDES_OP_INPUT then
                     if plen >=u rdes.RdesInputPayload.SIZE then
@@ -1721,7 +2141,7 @@ region text, align=16
             let blen @ abi.s0, kind @ abi.s1, rxh @ abi.s2, mlen @ abi.s3, seq @ abi.s4
             let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
             let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
-            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(desc: u8[ipc.ChanMsgDesc.SIZE], hbuf: u64[2], wi_resp: u8[rdes.RdesWaitIdleResp.SIZE]), align 16
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(desc: u8[ipc.ChanMsgDesc.SIZE], hbuf: u64[2], wi_resp: u8[rdes.RdesWaitIdleResp.SIZE], fend: u8[rdes.RdesFrameEnd.SIZE]), align 16
             .loop:
                 rxh = 0
                 mem64[stack + frame.hbuf + 0] = rxh
@@ -1802,6 +2222,33 @@ region text, align=16
                     movi @t1, typ.PAGE_MASK
                     mlen &= t1
 
+                    // If a tile-paced frame is mid-flight against old scanout_va, close it cleanly BEFORE unmapping!
+                    addr @t0, ftx_active
+                    t1:32 = mem32[t0]
+                    if t1:32 ~= 0 then
+                        t1 = 0
+                        mem32[t0] = t1:32
+                        addr @t0, ftx_sub_active
+                        mem32[t0] = t1:32
+                        addr @t0, cli_state
+                        t1:32 = mem32[t0]
+                        if t1:32 >=u CLI_ST_AUTH_LEN then
+                            addr @t0, ftx_seq
+                            t1:32 = mem32[t0]
+                            addr_stack @t0, frame.fend
+                            mem32[t0 + rdes.RdesFrameEnd.frame_seq] = t1:32
+                            a0 = rdes.RDES_OP_FRAME_END
+                            a1 = 0
+                            a2 = 0
+                            addr_stack @a3, frame.fend
+                            a4 = rdes.RdesFrameEnd.SIZE
+                            invoke send_sealed_frame
+                            if r0 == 0 then
+                                invoke disconnect_client
+                            end
+                        end
+                    end
+
                     // Unmap & close previous scanout VmObj if mapped
                     addr @t0, scanout_va
                     a2 = mem64[t0]
@@ -1876,6 +2323,32 @@ region text, align=16
                         end
                     end
 
+                    // If a coalesced frame was pending against old geometry, upgrade it to full-frame on new geometry
+                    addr @t0, coal_valid
+                    t1:32 = mem32[t0]
+                    if t1:32 ~= 0 then
+                        t1 = 1
+                        addr @t0, coal_has_rect
+                        mem32[t0] = t1:32
+                        t1 = 0
+                        addr @t0, coal_x0
+                        mem32[t0] = t1:32
+                        addr @t0, coal_y0
+                        mem32[t0] = t1:32
+                        addr @t0, scanout_w
+                        t1:32 = mem32[t0]
+                        addr @t0, coal_x1
+                        mem32[t0] = t1:32
+                        addr @t0, scanout_h
+                        t1:32 = mem32[t0]
+                        addr @t0, coal_y1
+                        mem32[t0] = t1:32
+                        addr @t0, coal_flags
+                        t1:32 = mem32[t0]
+                        t1 |= proto.REMOTE_DMG_FULL_FRAME
+                        mem32[t0] = t1:32
+                    end
+
                 when proto.REMOTE_FRAME_DAMAGE then
                     if blen <u proto.RemoteFrameDamage.SIZE then
                         goto .drop_h
@@ -1884,34 +2357,27 @@ region text, align=16
                     addr @a0, last_frame_seq
                     mem32[a0] = seq:32
 
+                    // Track exact un-ACKed Porygon frames (credit conservation)
+                    addr @a0, pory_unacked
+                    t1:32 = mem32[a0]
+                    t1 += 1
+                    mem32[a0] = t1:32
+
                     // If no authenticated client or no scanout mapped, immediately ACK Porygon so it stays clean
                     addr @a0, cli_state
                     t1:32 = mem32[a0]
                     if t1:32 <u CLI_ST_AUTH_LEN then
-                        a0 = proto.REMOTE_FRAME_ACK
-                        a1 := seq
-                        a2 = 0
-                        invoke send_pory_header
+                        a0 := seq
+                        invoke pory_ack_one
                         goto .drop_h
                     end
                     addr @a0, scanout_va
                     t1 = mem64[a0]
                     if t1 == 0 then
-                        a0 = proto.REMOTE_FRAME_ACK
-                        a1 := seq
-                        a2 = 0
-                        invoke send_pory_header
+                        a0 := seq
+                        invoke pory_ack_one
                         goto .drop_h
                     end
-
-                    // Respect 2-credit client frame-ack flow control
-                    addr @a0, cli_credits
-                    t1:32 = mem32[a0]
-                    if t1:32 == 0 then
-                        goto .drop_h
-                    end
-                    t1 -= 1
-                    mem32[a0] = t1:32
 
                     // Validate rect_count against received message byte length
                     addr @t0, pory_rx_buf
@@ -1939,8 +2405,46 @@ region text, align=16
                     a1:32 = mem32[t0 + proto.RemoteFrameDamage.flags]
                     a3 := t0
                     a3 += proto.RemoteFrameDamage.SIZE
-                    a5 = 0
-                    invoke send_frame_for_rects
+
+                    // Fast path: start streaming immediately iff idle, no pending coalesce, credits > 0, and tx_len <= low-water.
+                    // Otherwise coalesce (superseding any earlier coalesced frame & ACKing it cleanly).
+                    addr @t0, ftx_active
+                    t1:32 = mem32[t0]
+                    if t1:32 ~= 0 then
+                        invoke coalesce_damage
+                        invoke drive_frame_tx
+                        goto .drop_h
+                    end
+                    addr @t0, coal_valid
+                    t1:32 = mem32[t0]
+                    if t1:32 ~= 0 then
+                        invoke coalesce_damage
+                        invoke drive_frame_tx
+                        goto .drop_h
+                    end
+                    addr @t0, cli_credits
+                    t1:32 = mem32[t0]
+                    if t1:32 == 0 then
+                        invoke coalesce_damage
+                        goto .drop_h
+                    end
+                    addr @t0, tx_len
+                    t1:32 = mem32[t0]
+                    movi @t0, TX_FRAME_LOW_WATER
+                    if t1:32 >u t0:32 then
+                        invoke coalesce_damage
+                        invoke drive_frame_tx
+                        goto .drop_h
+                    end
+
+                    addr @t0, cli_credits
+                    t1:32 = mem32[t0]
+                    t1 -= 1
+                    mem32[t0] = t1:32
+                    invoke start_frame_tx
+                    if r0 ~= 0 then
+                        invoke drive_frame_tx
+                    end
 
                 when proto.REMOTE_STATE_SNAPSHOT_RESP then
                     addr @a0, cli_state
@@ -2373,6 +2877,34 @@ region bss, nobits, align=16
     scanout_gen:           reserve u32[1]
     last_frame_seq:        reserve u32[1]
     pending_wait_idle_seq: reserve u32[1]
+    pory_unacked:          reserve u32[1]
+
+    // Incremental tile-paced TX cursor & superseded-frame coalescer (zero heap)
+    ftx_active:            reserve u32[1]
+    ftx_seq:               reserve u32[1]
+    ftx_rect_cnt:          reserve u32[1]
+    ftx_rect_idx:          reserve u32[1]
+    ftx_sub_active:        reserve u32[1]
+    ftx_rx0:               reserve u32[1]
+    ftx_ry0:               reserve u32[1]
+    ftx_rx1:               reserve u32[1]
+    ftx_ry1:               reserve u32[1]
+    ftx_sub_x:             reserve u32[1]
+    ftx_sub_y:             reserve u32[1]
+
+    coal_valid:            reserve u32[1]
+    coal_has_rect:         reserve u32[1]
+    coal_seq:              reserve u32[1]
+    coal_flags:            reserve u32[1]
+    coal_x0:               reserve u32[1]
+    coal_y0:               reserve u32[1]
+    coal_x1:               reserve u32[1]
+    coal_y1:               reserve u32[1]
+    align 8
+    coal_cursor_packed:    reserve u64[1]
+
+    align 16
+    ftx_rects:             reserve u8[16 * proto.DamageRect.SIZE]
 
     align 16
     cfg_copy:              reserve u8[proto.RemoteConfigVmo.SIZE]
