@@ -42,7 +42,7 @@ TLS_STREAM_ERR_STATE     = -5   // Operation invalid in current stream state
 TLS_STREAM_ERR_CLOSED    = -6   // Peer already closed stream
 
 TLS_STREAM_MAX_HOST      = 255
-TLS_STREAM_MAX_ROOTS     = 16
+TLS_STREAM_MAX_ROOTS     = 256
 TLS_STREAM_MAX_REC_WIRE  = 16640    // RFC 8446 §5.2 max TLSCiphertext payload length
 TLS_STREAM_RX_CAP        = 16645    // 5 B TLS record header + 16640 B max payload
 TLS_STREAM_RX_BUF_SZ     = 16648    // 8-byte aligned storage for rx_buf
@@ -50,6 +50,12 @@ TLS_STREAM_TX_CAP        = 20480    // Outbound wire ciphertext buffer
 TLS_STREAM_PLAIN_CAP     = 16640    // Decrypted application plaintext buffer
 TLS_STREAM_MAX_REC_PLAIN = 16384    // RFC 8446 §5.1 max plaintext record fragment
 TLS_STREAM_REC_OVERHEAD  = 22       // 5 B header + 1 B inner CT + 16 B AEAD tag
+
+// "RPKI" v1 binary root CA pack container format (little-endian, 8-byte aligned header)
+RPKI_MAGIC               = 0x494B5052   // "RPKI"
+RPKI_VERSION             = 1
+RPKI_HDR_SIZE            = 16
+RPKI_ENTRY_SIZE          = 8
 
 // ============================================================================
 // Structs (C Layout)
@@ -76,8 +82,28 @@ assert TlsStreamCfg.root_lens == 40
 assert TlsStreamCfg.root_cnt == 48
 assert TlsStreamCfg.cipher_pref == 56
 
-// Caller-owned TLS 1.3 stream state (~84.3 KiB — fits cleanly in agent.exe BSS).
-// Hot scalar fields are placed first (< 256 B) for single-instruction addressing on AArch64.
+struct RpkiHeader, layout=c
+    magic:       u32        // +0   0x494B5052 ("RPKI")
+    version:     u32        // +4   1
+    count:       u32        // +8   1..TLS_STREAM_MAX_ROOTS (256)
+    total_bytes: u32        // +12  total pack size in bytes (<= rpki_len)
+end
+assert RpkiHeader.SIZE == RPKI_HDR_SIZE
+assert RpkiHeader.magic == 0
+assert RpkiHeader.version == 4
+assert RpkiHeader.count == 8
+assert RpkiHeader.total_bytes == 12
+
+struct RpkiEntry, layout=c
+    off:         u32        // +0   byte offset from start of RPKI pack
+    len:         u32        // +4   DER certificate byte length (> 0)
+end
+assert RpkiEntry.SIZE == RPKI_ENTRY_SIZE
+assert RpkiEntry.off == 0
+assert RpkiEntry.len == 4
+
+// Caller-owned TLS 1.3 stream state (~90.1 KiB — fits cleanly in agent.exe BSS).
+// Hot scalar fields and small arrays are placed first (< 4096 B) for single-instruction addressing on AArch64.
 struct TlsStream, layout=c
     cfg:         tls.Tls13ClientCfg     // +0     64 B
     io:          tls.Tls13Io            // +64    48 B
@@ -93,15 +119,15 @@ struct TlsStream, layout=c
     host_len:    u32                    // +176   4 B
     _pad0:       u32                    // +180   4 B
     seed32:      u8[32]                 // +184   32 B
-    root_ptrs:   u64[16]                // +216   128 B
-    root_lens:   u64[16]                // +344   128 B
-    host_buf:    u8[256]                // +472   256 B
-    conn:        tls.Tls13Conn          // +728   33920 B -> +34648 (4 KiB leaf DER + P-384/SHA-384!)
-    rx_buf:      u8[16648]              // +34648 16648 B -> +51296
-    tx_buf:      u8[20480]              // +51296 20480 B -> +71776
-    plain_buf:   u8[16640]              // +71776 16640 B -> +88416
+    host_buf:    u8[256]                // +216   256 B
+    root_ptrs:   u64[256]               // +472   2048 B
+    root_lens:   u64[256]               // +2520  2048 B
+    conn:        tls.Tls13Conn          // +4568  33920 B -> +38488 (4 KiB leaf DER + P-384/SHA-384!)
+    rx_buf:      u8[16648]              // +38488 16648 B -> +55136
+    tx_buf:      u8[20480]              // +55136 20480 B -> +75616
+    plain_buf:   u8[16640]              // +75616 16640 B -> +92256
 end
-assert TlsStream.SIZE == 88416
+assert TlsStream.SIZE == 92256
 assert TlsStream.cfg == 0
 assert TlsStream.io == 64
 assert TlsStream.root_count == 112
@@ -115,10 +141,10 @@ assert TlsStream.established == 168
 assert TlsStream.peer_closed == 172
 assert TlsStream.host_len == 176
 assert TlsStream.seed32 == 184
-assert TlsStream.root_ptrs == 216
-assert TlsStream.root_lens == 344
-assert TlsStream.host_buf == 472
-assert TlsStream.conn == 728
+assert TlsStream.host_buf == 216
+assert TlsStream.root_ptrs == 472
+assert TlsStream.root_lens == 2520
+assert TlsStream.conn == 4568
 assert TlsStream.rx_buf == TlsStream.conn + tls.Tls13Conn.SIZE
 assert TlsStream.tx_buf == TlsStream.rx_buf + 16648
 assert TlsStream.plain_buf == TlsStream.tx_buf + 20480
@@ -144,6 +170,15 @@ contract tls_stream_set_roots
     outputs   abi.ret0
     clobbers  abi.volatile_gp, flags
     stack_max 32
+    stack_net 0
+end
+
+// hydro: function tls_stream_set_roots_rpki(ts: *TlsStream, rpki_va: *const u8, rpki_len: usize): i64
+contract tls_stream_set_roots_rpki
+    inputs    abi.arg0, abi.arg1, abi.arg2
+    outputs   abi.ret0
+    clobbers  abi.volatile_gp, flags
+    stack_max 64
     stack_net 0
 end
 
@@ -449,6 +484,101 @@ tls_stream_set_roots:
                                         idx += 1
                                     end
                                     mem64[ts + TlsStream.root_count] = rcnt
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+        ret
+    end
+
+// ---- Public: tls_stream_set_roots_rpki(ts, rpki_va, rpki_len) -> i64 ----
+// Parses a sealed "RPKI" v1 binary root CA pack directly in place (zero copy of DER blobs).
+// Fail-closed: clears root_count = 0 before validating; only commits root_count on full pass.
+align 16
+tls_stream_set_roots_rpki:
+    do
+        let ts_in @ abi.arg0, va_in @ abi.arg1, len_in @ abi.arg2
+        let idx @ abi.arg3, off @ abi.arg4, dlen @ abi.arg5
+        let rv @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
+        let ts @ abi.s0, va @ abi.s1, total @ abi.s2, cnt @ abi.s3, dstart @ abi.s4
+        frame save abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, align 16
+            ts = ts_in
+            va = va_in
+            rv = TLS_STREAM_ERR_ARGS
+            if ts ~= 0 then
+                // Fail closed by clearing root_count before validating
+                t0 = 0
+                mem64[ts + TlsStream.root_count] = t0
+                if va ~= 0 then
+                    if len_in >=u RPKI_HDR_SIZE then
+                        // Validate magic == "RPKI" (0x494B5052)
+                        t0 = mem32[va + RpkiHeader.magic]
+                        movi @t1, RPKI_MAGIC
+                        if t0 == t1 then
+                            // Validate version == 1
+                            t0 = mem32[va + RpkiHeader.version]
+                            if t0 == RPKI_VERSION then
+                                // Validate count in 1..TLS_STREAM_MAX_ROOTS
+                                cnt = mem32[va + RpkiHeader.count]
+                                if cnt >=u 1 then
+                                    if cnt <=u TLS_STREAM_MAX_ROOTS then
+                                        // data_start = 16 + count * 8
+                                        dstart = cnt
+                                        dstart <<= 3
+                                        dstart += RPKI_HDR_SIZE
+                                        // Validate total_bytes in [data_start, rpki_len]
+                                        total = mem32[va + RpkiHeader.total_bytes]
+                                        if total >=u dstart then
+                                            if total <=u len_in then
+                                                // Guard against va + total wrapping 64-bit address space
+                                                t0 = va
+                                                t0 += total
+                                                if t0 >=u va then
+                                                    idx = 0
+                                                    rv = TLS_STREAM_OK
+                                                    while idx <u cnt do
+                                                        // entry_ptr = va + 16 + idx * 8
+                                                        t0 = idx
+                                                        t0 <<= 3
+                                                        t1 = va
+                                                        t1 += RPKI_HDR_SIZE
+                                                        t1 += t0
+                                                        off = mem32[t1 + RpkiEntry.off]
+                                                        dlen = mem32[t1 + RpkiEntry.len]
+                                                        if dlen == 0 then
+                                                            rv = TLS_STREAM_ERR_ARGS
+                                                            break
+                                                        end
+                                                        if off <u dstart then
+                                                            rv = TLS_STREAM_ERR_ARGS
+                                                            break
+                                                        end
+                                                        t1 = off
+                                                        t1 += dlen
+                                                        if t1 >u total then
+                                                            rv = TLS_STREAM_ERR_ARGS
+                                                            break
+                                                        end
+                                                        // Store root_ptrs[idx] = va + off, root_lens[idx] = dlen
+                                                        t1 = ts
+                                                        t1 += TlsStream.root_ptrs
+                                                        off += va
+                                                        mem64[t1 + t0] = off
+                                                        t1 = ts
+                                                        t1 += TlsStream.root_lens
+                                                        mem64[t1 + t0] = dlen
+                                                        idx += 1
+                                                    end
+                                                    if rv == TLS_STREAM_OK then
+                                                        mem64[ts + TlsStream.root_count] = cnt
+                                                    end
+                                                end
+                                            end
+                                        end
+                                    end
                                 end
                             end
                         end

@@ -51,12 +51,13 @@ contract tls_fill_root_tables
 end
 
 // ============================================================================
-// Read-Only DER Certificate Data
+// Read-Only DER Certificate Data (Contiguous Blob + O(1) Offset/Length Tables)
 // ============================================================================
 region rodata, align=8
 
-// Root #0: subject=C=US, O=Internet Security Research Group, CN=ISRG Root X1 | notAfter=Jun  4 11:04:38 2035 GMT (1391 bytes)
 align 8
+tls_roots_blob:
+// Root #0: subject=C=US, O=Internet Security Research Group, CN=ISRG Root X1 | notAfter=Jun  4 11:04:38 2035 GMT (1391 bytes)
 tls_root_der_0:
     byte 0x30, 0x82, 0x05, 0x6b, 0x30, 0x82, 0x03, 0x53, 0xa0, 0x03, 0x02, 0x01, 0x02, 0x02, 0x11, 0x00
     byte 0x82, 0x10, 0xcf, 0xb0, 0xd2, 0x40, 0xe3, 0x59, 0x44, 0x63, 0xe0, 0xbb, 0x63, 0x82, 0x8b, 0x00
@@ -146,9 +147,9 @@ tls_root_der_0:
     byte 0xcf, 0xa5, 0x54, 0x34, 0x77, 0xbd, 0xec, 0x89, 0x9b, 0xe9, 0x17, 0x43, 0xdf, 0x5b, 0xdb, 0x5f
     byte 0xfe, 0x8e, 0x1e, 0x57, 0xa2, 0xcd, 0x40, 0x9d, 0x7e, 0x62, 0x22, 0xda, 0xde, 0x18, 0x27
 assert $ - tls_root_der_0 == TLS_ROOT_0_LEN
+assert tls_root_der_0 - tls_roots_blob == 0
 
 // Root #1: subject=C=US, O=DigiCert Inc, OU=www.digicert.com, CN=DigiCert Global Root G2 | notAfter=Jan 15 12:00:00 2038 GMT (914 bytes)
-align 8
 tls_root_der_1:
     byte 0x30, 0x82, 0x03, 0x8e, 0x30, 0x82, 0x02, 0x76, 0xa0, 0x03, 0x02, 0x01, 0x02, 0x02, 0x10, 0x03
     byte 0x3a, 0xf1, 0xe6, 0xa7, 0x11, 0xa9, 0xa0, 0xbb, 0x28, 0x64, 0xb1, 0x1d, 0x09, 0xfa, 0xe5, 0x30
@@ -209,16 +210,22 @@ tls_root_der_1:
     byte 0x76, 0xee, 0x3c, 0x8d, 0xc4, 0x5d, 0x56, 0x5b, 0xa2, 0xd9, 0x66, 0x6e, 0xb3, 0x35, 0x37, 0xe5
     byte 0x32, 0xb6
 assert $ - tls_root_der_1 == TLS_ROOT_1_LEN
+assert tls_root_der_1 - tls_roots_blob == 1391
 
-align 8
+align 4
+tls_roots_offs:
+    dword 0
+    dword 1391
+
+align 4
 tls_roots_lens:
-    qword TLS_ROOT_0_LEN
-    qword TLS_ROOT_1_LEN
+    dword TLS_ROOT_0_LEN
+    dword TLS_ROOT_1_LEN
 
 end
 
 // ============================================================================
-// PIC Dual-Arch Root Accessor Functions
+// PIC Dual-Arch Root Accessor Functions (O(1) Table Lookup)
 // ============================================================================
 region text, align=16
 
@@ -236,12 +243,13 @@ tls_get_root_ptr:
         let idx @ abi.arg0, rv @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
         t1 = idx
         rv = 0
-        if t1 == 0 then
-            addr @t0, tls_root_der_0
-            rv = t0
-        end
-        if t1 == 1 then
-            addr @t0, tls_root_der_1
+        if t1 <u TLS_ROOTS_COUNT then
+            addr @t0, tls_roots_offs
+            t1 <<= 2
+            t0 += t1
+            t1 = mem32[t0]
+            addr @t0, tls_roots_blob
+            t0 += t1
             rv = t0
         end
         ret
@@ -255,9 +263,9 @@ tls_get_root_len:
         rv = 0
         if t1 <u TLS_ROOTS_COUNT then
             addr @t0, tls_roots_lens
-            t1 <<= 3
+            t1 <<= 2
             t0 += t1
-            rv = mem64[t0]
+            rv = mem32[t0]
         end
         ret
     end

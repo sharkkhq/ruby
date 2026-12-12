@@ -33,8 +33,8 @@ SOCK_STREAM   = 1
 
 region rodata, alloc, align=16
     s_selftest:     byte "selftest", 0
-    s_selftest_ok:  byte "[TLS-HOST-TEST] SELFTEST PASS (fail-closed guards + tls_roots.asm)\n"
-    S_SELFTEST_OK_LEN = 67
+    s_selftest_ok:  byte "[TLS-HOST-TEST] SELFTEST PASS (fail-closed guards + tls_roots.asm + RPKI)\n"
+    S_SELFTEST_OK_LEN = 74
     s_default_path: byte "/sse", 0
     s_http_get:     byte "GET "
     s_http_ver:     byte " HTTP/1.1", 13, 10, "Host: "
@@ -54,8 +54,9 @@ end
 region bss, alloc, write, nobits, align=16
     tls_st:       reserve u8[tlss.TlsStream.SIZE]
     tls_cfg:      reserve u8[tlss.TlsStreamCfg.SIZE]
-    root_ptrs:    reserve u64[16]
-    root_lens:    reserve u64[16]
+    root_ptrs:    reserve u64[257]
+    root_lens:    reserve u64[257]
+    rpki_buf:     reserve u8[4096]
     ca_der_buf:   reserve u8[8192]
     seed32_buf:   reserve u8[32]
     sockaddr_buf: reserve u8[16]
@@ -328,6 +329,223 @@ run_selftest:
     lea rsi, [rip + s_test_plain]
     mov edx, 5
     call tlss.tls_stream_write_plain
+    test rax, rax
+    jns .st_fail
+
+    // 8. O(1) tls_roots.asm out-of-bounds index MUST return 0
+    mov rdi, r12
+    call roots.tls_get_root_ptr
+    test rax, rax
+    jnz .st_fail
+    mov rdi, r12
+    call roots.tls_get_root_len
+    test rax, rax
+    jnz .st_fail
+
+    // 9. Uncapped TLS_STREAM_MAX_ROOTS = 256 boundary check (256 ok, 257 rejected)
+    xor edi, edi
+    call roots.tls_get_root_ptr
+    mov r13, rax                // root0_ptr
+    xor edi, edi
+    call roots.tls_get_root_len
+    mov r14, rax                // root0_len
+    lea rbx, [rip + root_ptrs]
+    lea rdx, [rip + root_lens]
+    xor ecx, ecx
+.fill_257:
+    cmp ecx, 257
+    jae .fill_257_done
+    mov qword [rbx + rcx*8], r13
+    mov qword [rdx + rcx*8], r14
+    inc ecx
+    jmp .fill_257
+.fill_257_done:
+    lea rdi, [rip + tls_st]
+    lea rsi, [rip + root_ptrs]
+    lea rdx, [rip + root_lens]
+    mov ecx, 256
+    call tlss.tls_stream_set_roots
+    test rax, rax
+    jnz .st_fail
+
+    lea rdi, [rip + tls_st]
+    lea rsi, [rip + root_ptrs]
+    lea rdx, [rip + root_lens]
+    mov ecx, 257
+    call tlss.tls_stream_set_roots
+    test rax, rax
+    jns .st_fail
+
+    // 10. Valid "RPKI" v1 binary root pack (2 roots from tls_roots.asm)
+    //     r13 = root0_ptr, r14 = root0_len
+    mov edi, 1
+    call roots.tls_get_root_ptr
+    mov r8, rax                 // root1_ptr
+    mov edi, 1
+    call roots.tls_get_root_len
+    mov r9, rax                 // root1_len
+
+    lea rbx, [rip + rpki_buf]
+    // Header: magic="RPKI", version=1, count=2, total_bytes = 32 + root0_len + root1_len
+    mov dword [rbx + 0], tlss.RPKI_MAGIC
+    mov dword [rbx + 4], tlss.RPKI_VERSION
+    mov dword [rbx + 8], 2
+    mov rax, 32
+    add rax, r14
+    add rax, r9
+    mov r15, rax                // r15 = valid total_bytes
+    mov dword [rbx + 12], eax
+
+    // Entry 0: { off = 32, len = root0_len }
+    mov dword [rbx + 16], 32
+    mov dword [rbx + 20], r14d
+    // Entry 1: { off = 32 + root0_len, len = root1_len }
+    mov eax, 32
+    add eax, r14d
+    mov dword [rbx + 24], eax
+    mov dword [rbx + 28], r9d
+
+    // Copy DER 0 into rpki_buf + 32
+    xor ecx, ecx
+.cp_der0:
+    cmp rcx, r14
+    jae .cp_der0_done
+    mov al, byte [r13 + rcx]
+    mov byte [rbx + 32 + rcx], al
+    inc rcx
+    jmp .cp_der0
+.cp_der0_done:
+
+    // Copy DER 1 into rpki_buf + 32 + root0_len
+    lea rdx, [rbx + 32]
+    add rdx, r14
+    xor ecx, ecx
+.cp_der1:
+    cmp rcx, r9
+    jae .cp_der1_done
+    mov al, byte [r8 + rcx]
+    mov byte [rdx + rcx], al
+    inc rcx
+    jmp .cp_der1
+.cp_der1_done:
+
+    // 10a. Valid RPKI pack MUST succeed and allow tls_stream_start -> ClientHello
+    lea rdi, [rip + tls_st]
+    mov rsi, rbx
+    mov rdx, r15
+    call tlss.tls_stream_set_roots_rpki
+    test rax, rax
+    jnz .st_fail
+
+    lea rdi, [rip + tls_st]
+    lea rsi, [rip + s_test_host]
+    mov edx, 9
+    lea rcx, [rip + test_seed32]
+    mov r8, 1750000000
+    call tlss.tls_stream_start
+    test rax, rax
+    jnz .st_fail
+
+    lea rdi, [rip + tls_st]
+    call tlss.tls_stream_peek_tx
+    test rdx, rdx
+    jz .st_fail
+    cmp byte [rax], 0x16
+    jne .st_fail
+
+    // 10b. Negative RPKI: bad magic MUST fail
+    mov dword [rbx + 0], 0x494B5053
+    lea rdi, [rip + tls_st]
+    mov rsi, rbx
+    mov rdx, r15
+    call tlss.tls_stream_set_roots_rpki
+    test rax, rax
+    jns .st_fail
+    mov dword [rbx + 0], tlss.RPKI_MAGIC
+
+    // 10c. Negative RPKI: bad version MUST fail
+    mov dword [rbx + 4], 2
+    lea rdi, [rip + tls_st]
+    mov rsi, rbx
+    mov rdx, r15
+    call tlss.tls_stream_set_roots_rpki
+    test rax, rax
+    jns .st_fail
+    mov dword [rbx + 4], tlss.RPKI_VERSION
+
+    // 10d. Negative RPKI: truncated total_bytes (rpki_len < total_bytes) MUST fail
+    lea rdi, [rip + tls_st]
+    mov rsi, rbx
+    mov rdx, r15
+    dec rdx
+    call tlss.tls_stream_set_roots_rpki
+    test rax, rax
+    jns .st_fail
+
+    // 10e. Negative RPKI: truncated header (rpki_len < 16) MUST fail
+    lea rdi, [rip + tls_st]
+    mov rsi, rbx
+    mov edx, 15
+    call tlss.tls_stream_set_roots_rpki
+    test rax, rax
+    jns .st_fail
+
+    // 10f. Negative RPKI: entry offset before data_start (16 < 32) MUST fail
+    mov dword [rbx + 16], 16
+    lea rdi, [rip + tls_st]
+    mov rsi, rbx
+    mov rdx, r15
+    call tlss.tls_stream_set_roots_rpki
+    test rax, rax
+    jns .st_fail
+    mov dword [rbx + 16], 32
+
+    // 10g. Negative RPKI: entry off + len > total_bytes MUST fail
+    inc dword [rbx + 28]
+    lea rdi, [rip + tls_st]
+    mov rsi, rbx
+    mov rdx, r15
+    call tlss.tls_stream_set_roots_rpki
+    test rax, rax
+    jns .st_fail
+    dec dword [rbx + 28]
+
+    // 10h. Negative RPKI: zero-length entry MUST fail
+    mov dword [rbx + 20], 0
+    lea rdi, [rip + tls_st]
+    mov rsi, rbx
+    mov rdx, r15
+    call tlss.tls_stream_set_roots_rpki
+    test rax, rax
+    jns .st_fail
+    mov dword [rbx + 20], r14d
+
+    // 10i. Negative RPKI: count == 0 MUST fail
+    mov dword [rbx + 8], 0
+    lea rdi, [rip + tls_st]
+    mov rsi, rbx
+    mov rdx, r15
+    call tlss.tls_stream_set_roots_rpki
+    test rax, rax
+    jns .st_fail
+
+    // 10j. Negative RPKI: count > 256 (257) MUST fail
+    mov dword [rbx + 8], 257
+    lea rdi, [rip + tls_st]
+    mov rsi, rbx
+    mov edx, 4096
+    call tlss.tls_stream_set_roots_rpki
+    test rax, rax
+    jns .st_fail
+    mov dword [rbx + 8], 2
+
+    // 10k. Fail-closed after rejected RPKI: tls_stream_start MUST fail (root_count == 0)
+    lea rdi, [rip + tls_st]
+    lea rsi, [rip + s_test_host]
+    mov edx, 9
+    lea rcx, [rip + test_seed32]
+    mov r8, 1750000000
+    call tlss.tls_stream_start
     test rax, rax
     jns .st_fail
 

@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
-"""tools/mkroots.py — Convert PEM Root CA certificates into a zero-byte-on-import,
-100% PIC dual-arch (sysv_x64 + aapcs64) Kyogre assembly module.
+"""tools/mkroots.py — Convert PEM Root CA certificates into:
+  1. A zero-byte-on-import, 100% PIC dual-arch (sysv_x64 + aapcs64) Kyogre assembly
+     module with O(1) offset/length lookup tables (`user/lib/tls_roots.asm`), and/or
+  2. A binary "RPKI" v1 root CA pack (`--emit-rpki out.rpki`) for sealed RO VmObj loading.
 
 Usage:
   # Generate default user/lib/tls_roots.asm from well-known system root CAs:
@@ -8,14 +10,22 @@ Usage:
 
   # Generate custom root CA module from one or more PEM files (each may hold 1+ certs):
   python3 tools/mkroots.py --pem path/to/ca.pem -o out_roots.asm
+
+  # Emit binary "RPKI" v1 WebPKI root pack from system CA bundle:
+  python3 tools/mkroots.py --pem /etc/ssl/certs/ca-certificates.crt --emit-rpki roots.rpki
 """
 
 import argparse
 import base64
 import re
+import struct
 import subprocess
 import sys
 from pathlib import Path
+
+RPKI_MAGIC = 0x494B5052  # "RPKI" little-endian
+RPKI_VERSION = 1
+RPKI_MAX_ROOTS = 256
 
 DEFAULT_SYSTEM_ROOTS = [
     Path("/etc/ssl/certs/ISRG_Root_X1.pem"),
@@ -33,7 +43,7 @@ PEM_CERT_RE = re.compile(
 )
 
 
-def parse_pem_certs(pem_path: Path) -> list[tuple[str, bytes]]:
+def parse_pem_certs(pem_path: Path, describe: bool = True) -> list[tuple[str, bytes]]:
     text = pem_path.read_text(encoding="utf-8")
     certs: list[tuple[str, bytes]] = []
     for idx, match in enumerate(PEM_CERT_RE.finditer(text)):
@@ -43,7 +53,7 @@ def parse_pem_certs(pem_path: Path) -> list[tuple[str, bytes]]:
             raise ValueError(
                 f"{pem_path}: certificate #{idx} does not start with ASN.1 SEQUENCE (0x30)"
             )
-        label = describe_der(der, fallback=f"{pem_path.name}#{idx}")
+        label = describe_der(der, fallback=f"{pem_path.name}#{idx}") if describe else f"{pem_path.name}#{idx}"
         certs.append((label, der))
     if not certs:
         raise ValueError(f"{pem_path}: no PEM CERTIFICATE blocks found")
@@ -124,29 +134,41 @@ def emit_roots_asm(certs: list[tuple[str, bytes]]) -> str:
     out.append("end")
     out.append("")
     out.append("// ============================================================================")
-    out.append("// Read-Only DER Certificate Data")
+    out.append("// Read-Only DER Certificate Data (Contiguous Blob + O(1) Offset/Length Tables)")
     out.append("// ============================================================================")
     out.append("region rodata, align=8")
     out.append("")
+    out.append("align 8")
+    out.append("tls_roots_blob:")
+    offsets: list[int] = []
+    cur_off = 0
     for i, (desc, der) in enumerate(certs):
+        offsets.append(cur_off)
         out.append(f"// Root #{i}: {desc} ({len(der)} bytes)")
-        out.append("align 8")
         out.append(f"tls_root_der_{i}:")
         for off in range(0, len(der), 16):
             chunk = ", ".join(f"0x{b:02x}" for b in der[off : off + 16])
             out.append(f"    byte {chunk}")
         out.append(f"assert $ - tls_root_der_{i} == TLS_ROOT_{i}_LEN")
+        out.append(f"assert tls_root_der_{i} - tls_roots_blob == {cur_off}")
         out.append("")
+        cur_off += len(der)
 
-    out.append("align 8")
+    out.append("align 4")
+    out.append("tls_roots_offs:")
+    for off in offsets:
+        out.append(f"    dword {off}")
+    out.append("")
+
+    out.append("align 4")
     out.append("tls_roots_lens:")
     for i in range(n):
-        out.append(f"    qword TLS_ROOT_{i}_LEN")
+        out.append(f"    dword TLS_ROOT_{i}_LEN")
     out.append("")
     out.append("end")
     out.append("")
     out.append("// ============================================================================")
-    out.append("// PIC Dual-Arch Root Accessor Functions")
+    out.append("// PIC Dual-Arch Root Accessor Functions (O(1) Table Lookup)")
     out.append("// ============================================================================")
     out.append("region text, align=16")
     out.append("")
@@ -164,11 +186,15 @@ def emit_roots_asm(certs: list[tuple[str, bytes]]) -> str:
     out.append("        let idx @ abi.arg0, rv @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1")
     out.append("        t1 = idx")
     out.append("        rv = 0")
-    for i in range(n):
-        out.append(f"        if t1 == {i} then")
-        out.append(f"            addr @t0, tls_root_der_{i}")
-        out.append("            rv = t0")
-        out.append("        end")
+    out.append("        if t1 <u TLS_ROOTS_COUNT then")
+    out.append("            addr @t0, tls_roots_offs")
+    out.append("            t1 <<= 2")
+    out.append("            t0 += t1")
+    out.append("            t1 = mem32[t0]")
+    out.append("            addr @t0, tls_roots_blob")
+    out.append("            t0 += t1")
+    out.append("            rv = t0")
+    out.append("        end")
     out.append("        ret")
     out.append("    end")
     out.append("")
@@ -180,9 +206,9 @@ def emit_roots_asm(certs: list[tuple[str, bytes]]) -> str:
     out.append("        rv = 0")
     out.append("        if t1 <u TLS_ROOTS_COUNT then")
     out.append("            addr @t0, tls_roots_lens")
-    out.append("            t1 <<= 3")
+    out.append("            t1 <<= 2")
     out.append("            t0 += t1")
-    out.append("            rv = mem64[t0]")
+    out.append("            rv = mem32[t0]")
     out.append("        end")
     out.append("        ret")
     out.append("    end")
@@ -228,9 +254,36 @@ def emit_roots_asm(certs: list[tuple[str, bytes]]) -> str:
     return "\n".join(out)
 
 
+def emit_rpki_pack(certs: list[tuple[str, bytes]]) -> bytes:
+    """Emit a binary 'RPKI' v1 root CA pack (16-byte header + entries[count] + DER blobs)."""
+    count = len(certs)
+    if count < 1 or count > RPKI_MAX_ROOTS:
+        raise ValueError(f"RPKI pack requires 1..{RPKI_MAX_ROOTS} certificates, got {count}")
+
+    data_start = 16 + count * 8
+    cur_off = data_start
+    entries = bytearray()
+    blobs = bytearray()
+    for _, der in certs:
+        if not der:
+            raise ValueError("RPKI pack cannot contain an empty DER certificate")
+        entries.extend(struct.pack("<II", cur_off, len(der)))
+        blobs.extend(der)
+        cur_off += len(der)
+
+    total_bytes = cur_off
+    if total_bytes > 0xFFFFFFFF:
+        raise ValueError(f"RPKI pack exceeds 32-bit total_bytes limit ({total_bytes} bytes)")
+
+    header = struct.pack("<IIII", RPKI_MAGIC, RPKI_VERSION, count, total_bytes)
+    pack = bytes(header) + bytes(entries) + bytes(blobs)
+    assert len(pack) == total_bytes
+    return pack
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(
-        description="Convert PEM Root CA certificates to a PIC dual-arch Kyogre assembly module."
+        description="Convert PEM Root CA certificates to a PIC dual-arch Kyogre assembly module and/or RPKI binary pack."
     )
     ap.add_argument(
         "--pem",
@@ -243,10 +296,21 @@ def main() -> int:
         "-o",
         "--output",
         type=Path,
-        default=Path("user/lib/tls_roots.asm"),
-        help="Output Kyogre .asm file path (default: user/lib/tls_roots.asm).",
+        default=None,
+        help="Output Kyogre .asm file path (default: user/lib/tls_roots.asm when --emit-rpki is not given).",
+    )
+    ap.add_argument(
+        "--emit-rpki",
+        type=Path,
+        default=None,
+        metavar="OUT.RPKI",
+        help="Emit binary 'RPKI' v1 root CA pack to OUT.RPKI (1..256 roots).",
     )
     args = ap.parse_args()
+
+    emit_asm_path = args.output
+    if emit_asm_path is None and args.emit_rpki is None:
+        emit_asm_path = Path("user/lib/tls_roots.asm")
 
     pem_paths = list(args.pem)
     if not pem_paths:
@@ -265,14 +329,27 @@ def main() -> int:
             return 1
 
     certs: list[tuple[str, bytes]] = []
+    need_desc = emit_asm_path is not None
     for pem_path in pem_paths:
-        certs.extend(parse_pem_certs(pem_path))
+        certs.extend(parse_pem_certs(pem_path, describe=need_desc))
 
-    asm_text = emit_roots_asm(certs)
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(asm_text, encoding="utf-8")
     total_der = sum(len(der) for _, der in certs)
-    print(f"[mkroots] Wrote {args.output} ({len(certs)} root CA(s), {total_der} DER bytes)")
+
+    if emit_asm_path is not None:
+        asm_text = emit_roots_asm(certs)
+        emit_asm_path.parent.mkdir(parents=True, exist_ok=True)
+        emit_asm_path.write_text(asm_text, encoding="utf-8")
+        print(f"[mkroots] Wrote {emit_asm_path} ({len(certs)} root CA(s), {total_der} DER bytes)")
+
+    if args.emit_rpki is not None:
+        rpki_bytes = emit_rpki_pack(certs)
+        args.emit_rpki.parent.mkdir(parents=True, exist_ok=True)
+        args.emit_rpki.write_bytes(rpki_bytes)
+        print(
+            f"[mkroots] Wrote {args.emit_rpki} (RPKI v{RPKI_VERSION}, {len(certs)} root CA(s), "
+            f"{len(rpki_bytes)} bytes total, {total_der} DER bytes)"
+        )
+
     return 0
 
 
