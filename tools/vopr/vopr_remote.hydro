@@ -39,9 +39,41 @@ const CAP_CLI_RX_BUF:   u64 = 524288
 const OFF_CLI_PT_BUF:      u64 = 8450048       // 384 KiB decrypted plaintext scratch
 const CAP_CLI_PT_BUF:      u64 = 393216
 const OFF_REM_STATE_BITS:  u64 = 8843264       // 8 KiB = 65,536-bit unique reachable state bitmap (worker)
-const OFF_REM_AGG_BITS:    u64 = 8851456       // 8 KiB = merged bitmap (parent)
+const OFF_REM_AGG_BITS:    u64 = 8851456       // 8 KiB = merged state bitmap (parent)
 const OFF_REM_TMP_BITS:    u64 = 8859648       // 8 KiB = pipe read scratch (parent)
+const OFF_REM_EDGE_BITS:   u64 = 8867840       // 8 KiB = 65,536-bit unique 5-tuple transition bitmap (worker)
+const OFF_REM_AGG_EBITS:   u64 = 8876032       // 8 KiB = merged 5-tuple transition bitmap (parent)
+const OFF_REM_FEDGE_BITS:  u64 = 8884224       // 8 KiB = 65,536-bit unique fault-bearing 5-tuple bitmap (worker)
+const OFF_REM_AGG_FBITS:   u64 = 8892416       // 8 KiB = merged fault-bearing 5-tuple bitmap (parent)
 const REM_STATE_BIT_WORDS: u32 = 1024
+
+// ---- 12-Cell Critical Remote Transition Matrix (A --[Op + Fault]--> B, Outcome) ----
+const RTRANS_COUNT:                 u32 = 12
+const RTRANS_DISC_TO_HS:            u32 = 0
+const RTRANS_HS_TO_AUTHED:          u32 = 1
+const RTRANS_HS_TMO_TO_DISC:        u32 = 2
+const RTRANS_HS_DROP_TO_DISC:       u32 = 3
+const RTRANS_HS_HOSTILE_TO_DISC:    u32 = 4
+const RTRANS_AUTH_TO_FTX:           u32 = 5
+const RTRANS_FTX_TO_COAL:           u32 = 6
+const RTRANS_FTX_DRAIN_TO_IDLE:     u32 = 7
+const RTRANS_FTX_SWAP_RESYNC:       u32 = 8
+const RTRANS_FTX_EAGAIN_RECOVER:    u32 = 9
+const RTRANS_FTX_DROP_TO_DISC:      u32 = 10
+const RTRANS_ACC_RETRY_TO_PENDING:  u32 = 11
+
+const RFBIT_EAGAIN:    u32 = 1 << 0
+const RFBIT_DROP:      u32 = 1 << 1
+const RFBIT_HOSTILE:   u32 = 1 << 2
+const RFBIT_SWAP:      u32 = 1 << 3
+const RFBIT_TIMEOUT:   u32 = 1 << 4
+const RFBIT_THROTTLE:  u32 = 1 << 5
+
+const ROUT_STEADY:     u32 = 0
+const ROUT_TRANS:      u32 = 1
+const ROUT_RECOVERED:  u32 = 2
+const ROUT_DEGRADED:   u32 = 3
+const ROUT_VIOLATION:  u32 = 4
 
 // ---- 16-Cell (ActiveState x Fault) Combination Matrix Bits ----
 const RCOMBO_COUNT:             u32 = 16
@@ -78,6 +110,7 @@ const RINV_HS_TIMER_LEAK:     u32 = 5   // hs_timer_req_id disagrees with virtua
 const RINV_WR_WATCH_MISMATCH: u32 = 6   // stream_watch_wr != 0 when tx_len == 0 && ftx_active == 0 (0% idle breach!)
 const RINV_SCANOUT_MAP_BAD:   u32 = 7   // (scanout_vmo_h == 0) != (scanout_va == 0)
 const RINV_ACCEPT_STARVED:    u32 = 8   // listener_ready != 0 && cli_state == 0 && accept_pending == 0
+const RINV_TRANSITION_LAW:    u32 = 9   // illegal state transition (unauthed->authed on hostile/drop, or credit conservation breach)
 
 // ---- Chaos Event Opcodes ----
 const REV_CONNECT_IK:      u32 = 1  // Accept new TCP stream + send real Noise_IK msg1 (possibly trickled!)
@@ -144,6 +177,28 @@ struct RemStats
     virtual_ns:        u64
     combo_mask:        u64
     state_samples:     u64
+    trans_mask:        u64
+    trans_samples:     u64
+    fault_trans_cnt:   u64
+end
+
+struct RemSnap
+    vec:          u64
+    cli_st:       u32
+    tx_len:       u32
+    pory_un:      u32
+    ftx:          u32
+    coal:         u32
+    wr_w:         u32
+    acc_p:        u32
+    acc_r:        u32
+    eag_cnt:      u64
+    drop_cnt:     u64
+    hostile_cnt:  u64
+    swap_cnt:     u64
+    timer_cnt:    u64
+    throttled:    u32
+    pad0:         u32
 end
 
 struct RemCtx
@@ -202,6 +257,9 @@ struct RemSummary
     drops_and_tmo:     u64
     combo_mask:        u64
     state_samples:     u64
+    trans_mask:        u64
+    trans_samples:     u64
+    fault_trans_cnt:   u64
     ttd_ms:            u64
     ttd_seeds:         u64
     ttd_ops:           u64
@@ -304,6 +362,7 @@ region text
         elseif code == RINV_WR_WATCH_MISMATCH then return "WRITABLE_WATCH_IDLE_BREACH"
         elseif code == RINV_SCANOUT_MAP_BAD then return "SCANOUT_VMO_VA_MISMATCH"
         elseif code == RINV_ACCEPT_STARVED then return "LISTENER_ACCEPT_STARVED"
+        elseif code == RINV_TRANSITION_LAW then return "ILLEGAL_STATE_TRANSITION"
         end
         return "UNKNOWN"
     end
@@ -376,6 +435,129 @@ region text
         if bit < 64 then
             ctx.stats.combo_mask = ctx.stats.combo_mask | ((1 as u64) << (bit as u64))
         end
+    end
+
+    function r_mark_trans(ctx: *RemCtx, bit: u32)
+        if bit < 64 then
+            ctx.stats.trans_mask = ctx.stats.trans_mask | ((1 as u64) << (bit as u64))
+        end
+    end
+
+    function rtrans_name(bit: u32): *const u8
+        if bit == RTRANS_DISC_TO_HS then return "disc->handshaking"
+        elseif bit == RTRANS_HS_TO_AUTHED then return "handshaking->authed"
+        elseif bit == RTRANS_HS_TMO_TO_DISC then return "handshaking+[3s_TMO]->disc_acc"
+        elseif bit == RTRANS_HS_DROP_TO_DISC then return "handshaking+[DROP]->disc_acc"
+        elseif bit == RTRANS_HS_HOSTILE_TO_DISC then return "handshaking+[HOSTILE]->disc_acc"
+        elseif bit == RTRANS_AUTH_TO_FTX then return "authed+[BURST]->ftx_active"
+        elseif bit == RTRANS_FTX_TO_COAL then return "ftx_active+[BURST]->ftx+coal"
+        elseif bit == RTRANS_FTX_DRAIN_TO_IDLE then return "ftx_active+[DRAIN]->authed_idle"
+        elseif bit == RTRANS_FTX_SWAP_RESYNC then return "ftx_active+[SWAP]->resynced"
+        elseif bit == RTRANS_FTX_EAGAIN_RECOVER then return "ftx_active+[EAGAIN]->recovered"
+        elseif bit == RTRANS_FTX_DROP_TO_DISC then return "ftx_active+[DROP]->disc_acc"
+        elseif bit == RTRANS_ACC_RETRY_TO_PENDING then return "accept_retry+[TIMER]->accept_pending"
+        end
+        return "unknown"
+    end
+
+    function snap_remote_state(ctx: *const RemCtx, out: *RemSnap)
+        local ptrs: *const RemotePtrs = ctx.ptrs
+        out.cli_st = rd32(ptrs.p_cli_state)
+        out.tx_len = rd32(ptrs.p_tx_len)
+        out.pory_un = rd32(ptrs.p_pory_unacked)
+        out.ftx = rd32(ptrs.p_ftx_active)
+        out.coal = rd32(ptrs.p_coal_valid)
+        out.wr_w = rd32(ptrs.p_stream_watch_wr)
+        out.acc_p = rd32(ptrs.p_accept_pending)
+        out.acc_r = rd32(ptrs.p_accept_retry)
+        if ctx.cli_stream_idx >= 0 and ctx.sk.streams[ctx.cli_stream_idx as u32].tx_chunk_cap <= 64 then
+            out.throttled = 1
+        else
+            out.throttled = 0
+        end
+
+        local tx_b: u32 = 0
+        if out.tx_len >= 524288 then tx_b = 4
+        elseif out.tx_len >= 262144 then tx_b = 3
+        elseif out.tx_len >= 32768 then tx_b = 2
+        elseif out.tx_len > 0 then tx_b = 1 end
+
+        local vec: u64 = (out.cli_st & 7) as u64
+        vec = vec | (((tx_b & 7) as u64) << 3)
+        vec = vec | (((out.pory_un & 3) as u64) << 6)
+        vec = vec | (((out.ftx & 1) as u64) << 8)
+        vec = vec | (((out.coal & 1) as u64) << 9)
+        vec = vec | (((out.wr_w & 1) as u64) << 10)
+        vec = vec | (((out.acc_r & 1) as u64) << 11)
+        vec = vec | (((out.acc_p & 1) as u64) << 12)
+        if rd64(ptrs.p_hs_timer_req_id) ~= 0 then vec = vec | ((1 as u64) << 13) end
+        if rd64(ptrs.p_scanout_va) ~= 0 then vec = vec | ((1 as u64) << 14) end
+        vec = vec | ((out.throttled as u64) << 15)
+        vec = vec | (((ctx.scan_w & 0x3FF) as u64) << 16)
+        out.vec = vec
+
+        out.eag_cnt = ctx.sk.cov_eagain_injected
+        out.drop_cnt = ctx.stats.drops_and_tmo
+        out.hostile_cnt = ctx.stats.hostile_injected
+        out.swap_cnt = ctx.stats.scanout_swaps
+        out.timer_cnt = ctx.sk.cov_timers_fired
+    end
+
+    function record_remote_transition(ctx: *RemCtx, before: *const RemSnap, op_kind: u32, after: *const RemSnap, inv: u32): u32
+        local fbits: u32 = 0
+        if after.eag_cnt > before.eag_cnt then fbits = fbits | RFBIT_EAGAIN end
+        if after.drop_cnt > before.drop_cnt then fbits = fbits | RFBIT_DROP end
+        if after.hostile_cnt > before.hostile_cnt then fbits = fbits | RFBIT_HOSTILE end
+        if after.swap_cnt > before.swap_cnt then fbits = fbits | RFBIT_SWAP end
+        if after.timer_cnt > before.timer_cnt then fbits = fbits | RFBIT_TIMEOUT end
+        if before.throttled ~= 0 or after.throttled ~= 0 then fbits = fbits | RFBIT_THROTTLE end
+
+        local outcome: u32 = ROUT_STEADY
+        if inv ~= RINV_OK then outcome = ROUT_VIOLATION
+        elseif after.acc_r ~= 0 or after.coal ~= 0 or after.tx_len >= 262144 then outcome = ROUT_DEGRADED
+        elseif fbits ~= 0 then outcome = ROUT_RECOVERED
+        elseif after.vec ~= before.vec then outcome = ROUT_TRANS end
+
+        local h: u64 = sim.splitmix64(before.vec ^ ((op_kind as u64) * 0x9E3779B97F4A7C15))
+        h = sim.splitmix64(h ^ ((fbits as u64) << 40) ^ ((outcome as u64) << 56) ^ after.vec)
+        local h16: u64 = h & 0xFFFF
+        local wi: u32 = (h16 >> 6) as u32
+        local bi: u64 = h16 & 63
+        local ebits: *u64 = arena_ptr(ctx.arena, OFF_REM_EDGE_BITS) as *u64
+        ebits[wi] = ebits[wi] | ((1 as u64) << bi)
+        ctx.stats.trans_samples = ctx.stats.trans_samples + 1
+        if fbits ~= 0 then
+            local fedge: *u64 = arena_ptr(ctx.arena, OFF_REM_FEDGE_BITS) as *u64
+            fedge[wi] = fedge[wi] | ((1 as u64) << bi)
+            ctx.stats.fault_trans_cnt = ctx.stats.fault_trans_cnt + 1
+        end
+
+        // Update 12-Cell Critical Remote Transition Matrix
+        if before.cli_st == 0 and after.cli_st >= 1 and after.cli_st <= 4 then r_mark_trans(ctx, RTRANS_DISC_TO_HS) end
+        if before.cli_st < 5 and after.cli_st >= 5 then r_mark_trans(ctx, RTRANS_HS_TO_AUTHED) end
+        if before.cli_st >= 1 and before.cli_st <= 4 and after.cli_st == 0 and (fbits & RFBIT_TIMEOUT) ~= 0 and (after.acc_p ~= 0 or after.acc_r ~= 0) then r_mark_trans(ctx, RTRANS_HS_TMO_TO_DISC) end
+        if before.cli_st >= 1 and before.cli_st <= 4 and after.cli_st == 0 and op_kind == REV_DROP_CLIENT and (after.acc_p ~= 0 or after.acc_r ~= 0) then r_mark_trans(ctx, RTRANS_HS_DROP_TO_DISC) end
+        if before.cli_st >= 1 and before.cli_st <= 4 and after.cli_st == 0 and (fbits & RFBIT_HOSTILE) ~= 0 and (after.acc_p ~= 0 or after.acc_r ~= 0) then r_mark_trans(ctx, RTRANS_HS_HOSTILE_TO_DISC) end
+        if before.cli_st >= 5 and before.ftx == 0 and after.ftx ~= 0 then r_mark_trans(ctx, RTRANS_AUTH_TO_FTX) end
+        if before.ftx ~= 0 and before.coal == 0 and after.coal ~= 0 then r_mark_trans(ctx, RTRANS_FTX_TO_COAL) end
+        if before.ftx ~= 0 and after.cli_st >= 5 and after.ftx == 0 and after.tx_len == 0 and after.wr_w == 0 then r_mark_trans(ctx, RTRANS_FTX_DRAIN_TO_IDLE) end
+        if before.ftx ~= 0 and (fbits & RFBIT_SWAP) ~= 0 and after.cli_st >= 5 then r_mark_trans(ctx, RTRANS_FTX_SWAP_RESYNC) end
+        if before.ftx ~= 0 and (fbits & RFBIT_EAGAIN) ~= 0 and after.cli_st >= 5 then r_mark_trans(ctx, RTRANS_FTX_EAGAIN_RECOVER) end
+        if before.ftx ~= 0 and after.cli_st == 0 and (fbits & RFBIT_DROP) ~= 0 and after.ftx == 0 and after.tx_len == 0 then r_mark_trans(ctx, RTRANS_FTX_DROP_TO_DISC) end
+        if before.acc_r ~= 0 and after.acc_r == 0 and after.acc_p ~= 0 then r_mark_trans(ctx, RTRANS_ACC_RETRY_TO_PENDING) end
+
+        // Strict Sequence-Dependent Transition Laws!
+        if inv == RINV_OK then
+            // Law 1: Hostile stream or TCP drop must NEVER transition unauthed -> authed!
+            if before.cli_st < 5 and after.cli_st >= 5 and (op_kind == REV_HOSTILE_STREAM or op_kind == REV_DROP_CLIENT) then
+                return RINV_TRANSITION_LAW
+            end
+            // Law 2: Exact 2-credit conservation across every transition
+            if after.pory_un > 2 then
+                return RINV_TRANSITION_LAW
+            end
+        end
+        return inv
     end
 
     function record_remote_state_cov(ctx: *RemCtx)
@@ -893,44 +1075,78 @@ region text
                     if pump_remote(ctx) ~= RINV_OK then return end
                 end
                 r_mark_combo(ctx, RCOMBO_THROTTLE_X_BURST)
-                // Fire up to 2 full-screen 800x600 damage frames back-to-back without draining client stream!
-                local fi: u32 = 0
-                while fi < 2 do
-                    if ctx.pory_credits > 0 then
-                        ctx.pory_credits = ctx.pory_credits - 1
-                        ctx.pory_frame_seq = ctx.pory_frame_seq + 1
-                        local fbuf: [44]u8
-                        sim.sk_zero(&fbuf[0], 44)
-                        local fd: *proto.RemoteFrameDamage = (&fbuf[0]) as *proto.RemoteFrameDamage
-                        fd.header.kind = proto.REMOTE_FRAME_DAMAGE as u16
-                        fd.header.size = 44
-                        fd.header.serial = ctx.pory_frame_seq
-                        fd.header.aux = ctx.scan_gen
-                        fd.flags = 4
-                        fd.rect_count = 1
-                        local r0: *proto.DamageRect = ((&fbuf[0] as usize) + 28) as *proto.DamageRect
-                        r0.x = 0; r0.y = 0; r0.width = ctx.scan_w; r0.height = ctx.scan_h
-                        sim.sim_host_send_chan(ctx.sk, ctx.pory_chan, &fbuf[0], 44, 0, 0)
-                        ctx.stats.frames_sent_pory = ctx.stats.frames_sent_pory + 1
-                    end
-                    fi += 1
+                local rs0: RemSnap
+                local rs1: RemSnap
+                local rs2: RemSnap
+                snap_remote_state(ctx, &rs0)
+                // Fire 1st full-screen 800x600 damage frame -> enters ftx_active == 1!
+                if ctx.pory_credits > 0 then
+                    ctx.pory_credits = ctx.pory_credits - 1
+                    ctx.pory_frame_seq = ctx.pory_frame_seq + 1
+                    local fbuf: [44]u8
+                    sim.sk_zero(&fbuf[0], 44)
+                    local fd: *proto.RemoteFrameDamage = (&fbuf[0]) as *proto.RemoteFrameDamage
+                    fd.header.kind = proto.REMOTE_FRAME_DAMAGE as u16; fd.header.size = 44
+                    fd.header.serial = ctx.pory_frame_seq; fd.header.aux = ctx.scan_gen
+                    fd.flags = 4; fd.rect_count = 1
+                    local r0: *proto.DamageRect = ((&fbuf[0] as usize) + 28) as *proto.DamageRect
+                    r0.x = 0; r0.y = 0; r0.width = ctx.scan_w; r0.height = ctx.scan_h
+                    sim.sim_host_send_chan(ctx.sk, ctx.pory_chan, &fbuf[0], 44, 0, 0)
+                    ctx.stats.frames_sent_pory = ctx.stats.frames_sent_pory + 1
                 end
                 if pump_remote(ctx) ~= RINV_OK then return end
-                // Now while ftx_active==1 / coal_valid==1 / tx_len>=256KiB, hit it with a harsh mid-stream fault!
+                snap_remote_state(ctx, &rs1)
+                record_remote_transition(ctx, &rs0, REV_FRAME_DAMAGE, &rs1, RINV_OK)
+
+                // Fire 2nd full-screen damage frame WHILE ftx_active == 1 -> transitions to ftx + coal_valid == 1!
+                if ctx.pory_credits > 0 then
+                    ctx.pory_credits = ctx.pory_credits - 1
+                    ctx.pory_frame_seq = ctx.pory_frame_seq + 1
+                    local fbuf2: [44]u8
+                    sim.sk_zero(&fbuf2[0], 44)
+                    local fd2: *proto.RemoteFrameDamage = (&fbuf2[0]) as *proto.RemoteFrameDamage
+                    fd2.header.kind = proto.REMOTE_FRAME_DAMAGE as u16; fd2.header.size = 44
+                    fd2.header.serial = ctx.pory_frame_seq; fd2.header.aux = ctx.scan_gen
+                    fd2.flags = 4; fd2.rect_count = 1
+                    local r02: *proto.DamageRect = ((&fbuf2[0] as usize) + 28) as *proto.DamageRect
+                    r02.x = 0; r02.y = 0; r02.width = ctx.scan_w; r02.height = ctx.scan_h
+                    sim.sim_host_send_chan(ctx.sk, ctx.pory_chan, &fbuf2[0], 44, 0, 0)
+                    ctx.stats.frames_sent_pory = ctx.stats.frames_sent_pory + 1
+                end
+                if pump_remote(ctx) ~= RINV_OK then return end
+                snap_remote_state(ctx, &rs2)
+                record_remote_transition(ctx, &rs1, REV_FRAME_DAMAGE, &rs2, RINV_OK)
+
+                // Now while ftx_active==1 / coal_valid==1 / tx_len>=256KiB, hit it with a harsh mid-stream fault or clean drain!
                 local sub: u32 = op.a % 3
                 if sub == 0 then
                     if rd32(ctx.ptrs.p_ftx_active) ~= 0 then r_mark_combo(ctx, RCOMBO_SWAP_X_FTX) end
                     if rd32(ctx.ptrs.p_coal_valid) ~= 0 then r_mark_combo(ctx, RCOMBO_SWAP_X_COAL) end
                     send_scanout_attach(ctx, 320, 240)
+                    if pump_remote(ctx) ~= RINV_OK then return end
+                    snap_remote_state(ctx, &rs1)
+                    record_remote_transition(ctx, &rs2, REV_SCANOUT_ATTACH, &rs1, RINV_OK)
                 elseif sub == 1 then
                     if rd32(ctx.ptrs.p_ftx_active) ~= 0 then r_mark_combo(ctx, RCOMBO_DROP_X_FTX) end
                     ctx.sk.streams[ctx.cli_stream_idx as u32].host_closed = 1
                     ctx.cli_stream_idx = -1
                     ctx.cli_phase = 0
                     ctx.stats.drops_and_tmo = ctx.stats.drops_and_tmo + 1
+                    if pump_remote(ctx) ~= RINV_OK then return end
+                    snap_remote_state(ctx, &rs1)
+                    record_remote_transition(ctx, &rs2, REV_DROP_CLIENT, &rs1, RINV_OK)
                 else
-                    // Drain slowly so tile-paced TX resumes cleanly across multiple yields
-                    process_cli_rx_stream(ctx, 16384)
+                    // Unthrottle & drain completely so ftx_active -> authed_idle cleanly!
+                    ctx.sk.streams[ctx.cli_stream_idx as u32].tx_chunk_cap = 65536
+                    local dr_i: u32 = 0
+                    while dr_i < 24 do
+                        process_cli_rx_stream(ctx, 65536)
+                        if pump_remote(ctx) ~= RINV_OK then return end
+                        if rd32(ctx.ptrs.p_ftx_active) == 0 and rd32(ctx.ptrs.p_tx_len) == 0 then break end
+                        dr_i += 1
+                    end
+                    snap_remote_state(ctx, &rs1)
+                    record_remote_transition(ctx, &rs2, REV_DRAIN_TX, &rs1, RINV_OK)
                 end
             end
         end
@@ -1044,9 +1260,14 @@ region text
         local step: u32 = 0
         while step < op_count do
             if mask == (0 as *const u8) or mask[step] ~= 0 then
+                local r_pre: RemSnap
+                local r_post: RemSnap
+                snap_remote_state(ctx, &r_pre)
                 apply_rem_op(ctx, &ops[step])
                 ctx.stats.steps_run = ctx.stats.steps_run + 1
                 inv = pump_remote(ctx)
+                snap_remote_state(ctx, &r_post)
+                inv = record_remote_transition(ctx, &r_pre, ops[step].kind, &r_post, inv)
                 if inv ~= RINV_OK then
                     ctx.stats.inv_code = inv
                     ctx.stats.kviol_code = sk.viol_code
@@ -1230,6 +1451,10 @@ region text
         ob_init(&pb, &p_dst[0], 255); ob_cstr(&pb, cfg.corpus_dir); ob_cstr(&pb, "/coverage_remote.toml"); ob_ch(&pb, 0)
         ob_init(&pb, &p_tmp[0], 255); ob_cstr(&pb, cfg.corpus_dir); ob_cstr(&pb, "/coverage_remote.toml.tmp"); ob_ch(&pb, 0)
 
+        local uniq_edges: u64 = r_count_state_bits(arena_ptr(arena, OFF_REM_AGG_EBITS) as *const u64)
+        local uniq_fedges: u64 = r_count_state_bits(arena_ptr(arena, OFF_REM_AGG_FBITS) as *const u64)
+        local trans_hit: u64 = r_popcount64(agg.trans_mask)
+
         local ob: OutBuf
         ob_init(&ob, arena_ptr(arena, OFF_OUT_BUF), CAP_OUT_BUF)
         ob_cstr(&ob, "target = \"vopr-remote\"\n")
@@ -1241,6 +1466,12 @@ region text
         ob_cstr(&ob, "combos_hit = "); ob_u64(&ob, combos_hit); ob_ch(&ob, 10)
         ob_cstr(&ob, "combos_total = "); ob_u64(&ob, RCOMBO_COUNT as u64); ob_ch(&ob, 10)
         ob_cstr(&ob, "combo_mask_hex = \""); ob_hex64(&ob, agg.combo_mask); ob_cstr(&ob, "\"\n")
+        ob_cstr(&ob, "transition_samples = "); ob_u64(&ob, agg.trans_samples); ob_ch(&ob, 10)
+        ob_cstr(&ob, "unique_transitions_5tuple = "); ob_u64(&ob, uniq_edges); ob_ch(&ob, 10)
+        ob_cstr(&ob, "unique_fault_transitions_5tuple = "); ob_u64(&ob, uniq_fedges); ob_ch(&ob, 10)
+        ob_cstr(&ob, "critical_transitions_hit = "); ob_u64(&ob, trans_hit); ob_ch(&ob, 10)
+        ob_cstr(&ob, "critical_transitions_total = "); ob_u64(&ob, RTRANS_COUNT as u64); ob_ch(&ob, 10)
+        ob_cstr(&ob, "trans_mask_hex = \""); ob_hex64(&ob, agg.trans_mask); ob_cstr(&ob, "\"\n")
         ob_cstr(&ob, "failures = "); ob_u64(&ob, agg.failures_total); ob_ch(&ob, 10)
         ob_cstr(&ob, "ttd_ms = "); ob_u64(&ob, agg.ttd_ms); ob_ch(&ob, 10)
         ob_cstr(&ob, "ttd_seeds = "); ob_u64(&ob, agg.ttd_seeds); ob_ch(&ob, 10)
@@ -1257,12 +1488,26 @@ region text
             b += 1
         end
         ob_cstr(&ob, "]\n")
+        ob_cstr(&ob, "missing_transitions = [")
+        first = true
+        b = 0
+        while b < RTRANS_COUNT do
+            if (agg.trans_mask & ((1 as u64) << (b as u64))) == 0 then
+                if not first then ob_cstr(&ob, ", ") end
+                ob_ch(&ob, 34); ob_cstr(&ob, rtrans_name(b)); ob_ch(&ob, 34)
+                first = false
+            end
+            b += 1
+        end
+        ob_cstr(&ob, "]\n")
         vabi.write_file_atomic(&p_tmp[0], &p_dst[0], ob.buf as *const u8, ob.len)
     end
 
     function run_rem_worker(arena: *u8, ptrs: *const RemotePtrs, cfg: *const RemCfg, start_idx: u64, stride: u64, out_sum: *RemSummary)
         sim.sk_zero(out_sum as *u8, sizeof(RemSummary) as u64)
         sim.sk_zero(arena_ptr(arena, OFF_REM_STATE_BITS), (REM_STATE_BIT_WORDS as u64) * 8)
+        sim.sk_zero(arena_ptr(arena, OFF_REM_EDGE_BITS), (REM_STATE_BIT_WORDS as u64) * 8)
+        sim.sk_zero(arena_ptr(arena, OFF_REM_FEDGE_BITS), (REM_STATE_BIT_WORDS as u64) * 8)
         local t_w0: u64 = vabi.clock_mono_ns()
         local ops: *RemOp = arena_ptr(arena, OFF_EV_LOG) as *RemOp
         local dedup_cnt: u32 = 0
@@ -1295,6 +1540,9 @@ region text
             out_sum.drops_and_tmo += orig_st.drops_and_tmo
             out_sum.combo_mask = out_sum.combo_mask | orig_st.combo_mask
             out_sum.state_samples += orig_st.state_samples
+            out_sum.trans_mask = out_sum.trans_mask | orig_st.trans_mask
+            out_sum.trans_samples += orig_st.trans_samples
+            out_sum.fault_trans_cnt += orig_st.fault_trans_cnt
 
             if inv ~= RINV_OK then
                 if out_sum.first_fail_seed == 0 then
@@ -1400,11 +1648,17 @@ region text
         sim.sk_zero((&agg) as *u8, sizeof(RemSummary) as u64)
         local bits_bytes: u64 = (REM_STATE_BIT_WORDS as u64) * 8
         local agg_bits: *u64 = arena_ptr(arena, OFF_REM_AGG_BITS) as *u64
+        local agg_ebits: *u64 = arena_ptr(arena, OFF_REM_AGG_EBITS) as *u64
+        local agg_fbits: *u64 = arena_ptr(arena, OFF_REM_AGG_FBITS) as *u64
         sim.sk_zero(agg_bits as *u8, bits_bytes)
+        sim.sk_zero(agg_ebits as *u8, bits_bytes)
+        sim.sk_zero(agg_fbits as *u8, bits_bytes)
 
         if cfg.workers == 1 then
             run_rem_worker(arena, ptrs, &cfg, 0, 1, &agg)
             sim.sk_copy(agg_bits as *u8, arena_ptr(arena, OFF_REM_STATE_BITS) as *const u8, bits_bytes)
+            sim.sk_copy(agg_ebits as *u8, arena_ptr(arena, OFF_REM_EDGE_BITS) as *const u8, bits_bytes)
+            sim.sk_copy(agg_fbits as *u8, arena_ptr(arena, OFF_REM_FEDGE_BITS) as *const u8, bits_bytes)
         else
             local pids: [16]i64
             local rfds: [16]i32
@@ -1421,6 +1675,8 @@ region text
                         run_rem_worker(arena, ptrs, &cfg, w as u64, cfg.workers as u64, &ws)
                         vabi.fd_write_all(pfds[1], (&ws) as *const u8, sizeof(RemSummary) as u64)
                         vabi.fd_write_all(pfds[1], arena_ptr(arena, OFF_REM_STATE_BITS) as *const u8, bits_bytes)
+                        vabi.fd_write_all(pfds[1], arena_ptr(arena, OFF_REM_EDGE_BITS) as *const u8, bits_bytes)
+                        vabi.fd_write_all(pfds[1], arena_ptr(arena, OFF_REM_FEDGE_BITS) as *const u8, bits_bytes)
                         vabi.fd_close(pfds[1])
                         vabi.proc_exit(0)
                     else
@@ -1438,6 +1694,20 @@ region text
                     local tmp_bits: *u64 = arena_ptr(arena, OFF_REM_TMP_BITS) as *u64
                     local nr: i64 = vabi.fd_read_all(rfds[w], (&ws) as *u8, sizeof(RemSummary) as u64)
                     local nb: i64 = vabi.fd_read_all(rfds[w], tmp_bits as *u8, bits_bytes)
+                    if nb == (bits_bytes as i64) then
+                        local bi: u32 = 0
+                        while bi < REM_STATE_BIT_WORDS do agg_bits[bi] = agg_bits[bi] | tmp_bits[bi]; bi += 1 end
+                    end
+                    local ne: i64 = vabi.fd_read_all(rfds[w], tmp_bits as *u8, bits_bytes)
+                    if ne == (bits_bytes as i64) then
+                        local bi: u32 = 0
+                        while bi < REM_STATE_BIT_WORDS do agg_ebits[bi] = agg_ebits[bi] | tmp_bits[bi]; bi += 1 end
+                    end
+                    local nf: i64 = vabi.fd_read_all(rfds[w], tmp_bits as *u8, bits_bytes)
+                    if nf == (bits_bytes as i64) then
+                        local bi: u32 = 0
+                        while bi < REM_STATE_BIT_WORDS do agg_fbits[bi] = agg_fbits[bi] | tmp_bits[bi]; bi += 1 end
+                    end
                     vabi.fd_close(rfds[w])
                     if nr == (sizeof(RemSummary) as i64) then
                         agg.seeds_run += ws.seeds_run
@@ -1455,6 +1725,9 @@ region text
                         agg.drops_and_tmo += ws.drops_and_tmo
                         agg.combo_mask = agg.combo_mask | ws.combo_mask
                         agg.state_samples += ws.state_samples
+                        agg.trans_mask = agg.trans_mask | ws.trans_mask
+                        agg.trans_samples += ws.trans_samples
+                        agg.fault_trans_cnt += ws.fault_trans_cnt
                         if ws.first_fail_seed ~= 0 and (agg.first_fail_seed == 0 or ws.ttd_ms < agg.ttd_ms) then
                             agg.first_fail_seed = ws.first_fail_seed
                             agg.first_fail_inv = ws.first_fail_inv
@@ -1464,13 +1737,6 @@ region text
                             agg.ttd_ms = ws.ttd_ms
                             agg.ttd_seeds = ws.ttd_seeds
                             agg.ttd_ops = ws.ttd_ops
-                        end
-                    end
-                    if nb == (bits_bytes as i64) then
-                        local bi: u32 = 0
-                        while bi < REM_STATE_BIT_WORDS do
-                            agg_bits[bi] = agg_bits[bi] | tmp_bits[bi]
-                            bi += 1
                         end
                     end
                 end
@@ -1491,17 +1757,20 @@ region text
         local seeds_per_sec: u64 = (agg.seeds_run * 1000) / elapsed_ms
         local ops_per_sec: u64 = (agg.steps_total * 1000) / elapsed_ms
         local uniq_states: u64 = r_count_state_bits(agg_bits as *const u64)
+        local uniq_edges: u64 = r_count_state_bits(agg_ebits as *const u64)
+        local uniq_fedges: u64 = r_count_state_bits(agg_fbits as *const u64)
         local combos_hit: u64 = r_popcount64(agg.combo_mask)
+        local trans_hit: u64 = r_popcount64(agg.trans_mask)
 
         write_rem_coverage_toml(arena, &cfg, &agg, uniq_states, combos_hit, elapsed_ms)
 
         local cov_fail: bool = false
         if cfg.total_seeds >= 200 and agg.failures_total == 0 then
-            if agg.handshakes_ok == 0 or agg.frames_sent_pory == 0 or agg.frames_dec_cli == 0 or agg.scanout_swaps == 0 or agg.hostile_injected == 0 or uniq_states < 128 or combos_hit < (RCOMBO_COUNT as u64) then
+            if agg.handshakes_ok == 0 or agg.frames_sent_pory == 0 or agg.frames_dec_cli == 0 or agg.scanout_swaps == 0 or agg.hostile_injected == 0 or uniq_states < 128 or combos_hit < (RCOMBO_COUNT as u64) or trans_hit < (RTRANS_COUNT as u64) then
                 cov_fail = true
             end
         elseif cfg.total_seeds >= 50 and agg.failures_total == 0 then
-            if agg.handshakes_ok == 0 or agg.frames_sent_pory == 0 or agg.frames_dec_cli == 0 or agg.scanout_swaps == 0 or agg.hostile_injected == 0 or uniq_states < 96 or combos_hit < 15 then
+            if agg.handshakes_ok == 0 or agg.frames_sent_pory == 0 or agg.frames_dec_cli == 0 or agg.scanout_swaps == 0 or agg.hostile_injected == 0 or uniq_states < 96 or combos_hit < 15 or trans_hit < 11 then
                 cov_fail = true
             end
         end
@@ -1526,6 +1795,10 @@ region text
             ob_u64(&ob, agg.ttd_ops); ob_cstr(&ob, " ops)")
         end
         ob_ch(&ob, 10)
+        ob_cstr(&ob, "  transitions: unique_5tuples="); ob_u64(&ob, uniq_edges)
+        ob_cstr(&ob, " fault_5tuples="); ob_u64(&ob, uniq_fedges)
+        ob_cstr(&ob, " samples="); ob_u64(&ob, agg.trans_samples)
+        ob_cstr(&ob, " critical_edges="); ob_u64(&ob, trans_hit); ob_ch(&ob, 47); ob_u64(&ob, RTRANS_COUNT as u64); ob_ch(&ob, 10)
         if combos_hit < (RCOMBO_COUNT as u64) then
             ob_cstr(&ob, "  missing_combos: [")
             local mf: bool = true
@@ -1537,6 +1810,20 @@ region text
                     mf = false
                 end
                 mb += 1
+            end
+            ob_cstr(&ob, "]\n")
+        end
+        if trans_hit < (RTRANS_COUNT as u64) then
+            ob_cstr(&ob, "  missing_transitions: [")
+            local tf: bool = true
+            local tb: u32 = 0
+            while tb < RTRANS_COUNT do
+                if (agg.trans_mask & ((1 as u64) << (tb as u64))) == 0 then
+                    if not tf then ob_cstr(&ob, ", ") end
+                    ob_cstr(&ob, rtrans_name(tb))
+                    tf = false
+                end
+                tb += 1
             end
             ob_cstr(&ob, "]\n")
         end

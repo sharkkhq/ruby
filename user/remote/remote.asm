@@ -598,10 +598,10 @@ region text, align=16
     align 4
     queue_tx:
         do
-            let src @ abi.s0, len @ abi.s1, sh @ abi.s2, tail @ abi.s3, cur @ abi.s4
+            let src @ abi.s0, len @ abi.s1, sh @ abi.s2, tail @ abi.s3, cur @ abi.s4, part1 @ abi.s5
             let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
             let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
-            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, align 16
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, abi.s5, align 16
                 src := a0
                 len := a1
                 if len == 0 then
@@ -659,9 +659,9 @@ region text, align=16
 
                 addr @t0, tx_tail
                 tail:32 = mem32[t0]
-                movi @t1, TX_RING_CAP
-                t1 -= tail
-                if len <=u t1 then
+                movi @part1, TX_RING_CAP
+                part1 -= tail
+                if len <=u part1 then
                     addr @a0, tx_ring_buf
                     a0 += tail
                     a1 := src
@@ -673,20 +673,20 @@ region text, align=16
                         tail -= t1
                     end
                 else
-                    // Two-part wrap copy
+                    // Two-part wrap copy (preserve part1 in callee-saved s5 across mem.copy!)
                     addr @a0, tx_ring_buf
                     a0 += tail
                     a1 := src
-                    a2 := t1
+                    a2 := part1
                     invoke mem.copy
-                    src += t1
-                    len -= t1
+                    src += part1
+                    len -= part1
                     addr @a0, tx_ring_buf
                     a1 := src
                     a2 := len
                     invoke mem.copy
                     tail := len
-                    len += t1
+                    len += part1
                 end
 
                 cur += len
