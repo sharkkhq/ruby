@@ -2170,11 +2170,13 @@ region text
             ret
         end
 
-    // pci_raw_claim_locked(arg0=rec_ptr, arg1=raw_didx, arg2=sidx, cpu) -> (ret0=irq_vec, ret1=err)
+    PCI_CLAIM_F_NO_RESET = 1
+
+    // pci_raw_claim_locked(arg0=rec_ptr, arg1=raw_didx, arg2=sidx, arg3=flags, cpu) -> (ret0=irq_vec, ret1=err)
     // Detaches any kernel driver on this BDF, quiesces/resets hardware, routes IRQ, and grants exclusive raw ownership.
     align 4
     contract pci_raw_claim_locked
-        inputs    abi.arg0, abi.arg1, abi.arg2, cpu
+        inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, cpu
         outputs   abi.ret0, abi.ret1
         clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
         stack_max 736
@@ -2182,7 +2184,7 @@ region text
     end
     pci_raw_claim_locked:
         do
-            let in_rec @ abi.arg0, in_rdidx @ abi.arg1, in_sidx @ abi.arg2
+            let in_rec @ abi.arg0, in_rdidx @ abi.arg1, in_sidx @ abi.arg2, in_flags @ abi.arg3
             let rec @ abi.s0, rdidx @ abi.s1, sidx @ abi.s2, bdf @ abi.s3, kdr @ abi.s4
             let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
 
@@ -2191,8 +2193,8 @@ region text
                 rdidx = in_rdidx
                 sidx = in_sidx
                 bdf:32 = mem32[rec + PciRawRec.bdf]
+                mem64[stack + frame.msi_v] = in_flags   // temporarily holds claim flags through Step 2
                 t0 = 0
-                mem64[stack + frame.msi_v] = t0
                 mem64[stack + frame.msi_new] = t0
 
                 t0:32 = mem32[rec + PciRawRec.claimed_raw]
@@ -2293,13 +2295,39 @@ region text
                 end
 
                 // 2. Run hardware quiesce & reset ladder on raw_didx (FLR / PM D3hot->D0 + BAR restore)
-                a0 := rdidx
-                a1 = 0
-                invoke dev_quiesce_reset_locked
-                if r0 ~= err.OK then
-                    r1 := r0
-                    r0 = 0
-                    goto .done
+                // Skip reset for Display Class 0x03 (preserves live UEFI GOP DPLLs, link training & scanout)
+                // or when caller explicitly passed PCI_CLAIM_F_NO_RESET (bit 0 of ca0).
+                t0 = mem64[stack + frame.msi_v]
+                t1 = 0
+                mem64[stack + frame.msi_v] = t1
+                t0 &= PCI_CLAIM_F_NO_RESET
+                t1:32 = mem32[rec + PciRawRec.class_rev]
+                t1 >>= 24
+                if t0 == 0 then
+                    if t1 == 0x03 then
+                        t0 = 1
+                    end
+                end
+                if t0 == 0 then
+                    a0 := rdidx
+                    a1 = 0
+                    invoke dev_quiesce_reset_locked
+                    if r0 ~= err.OK then
+                        r1 := r0
+                        r0 = 0
+                        goto .done
+                    end
+                else
+                    // Ensure CMD_MEM_SPACE (bit 1) is enabled without resetting live display hardware
+                    a0 := bdf
+                    a1 = 0x04
+                    invoke pci_cfg_read32
+                    a2 := r0
+                    a2 &= 0xffff
+                    a2 |= 0x02
+                    a0 := bdf
+                    a1 = 0x04
+                    invoke pci_cfg_write32
                 end
 
                 // 3. Route PCI IRQ (MSI/MSI-X via bitmap allocator on x86_64; GIC SPI on aarch64)
@@ -7691,6 +7719,7 @@ end
                     end
                 when devt.DEV_OP_PCI_CLAIM_RAW then
                     // Detach kernel driver on BDF, quiesce/reset hardware, route IRQ & claim exclusive raw ownership!
+                    // ca0 = flags (bit 0 = PCI_CLAIM_F_NO_RESET)
                     t0:32 = mem32[t1 + lt.DevRec.backend]
                     invoke pci_raw_slot
                     a0 := t0
@@ -7698,6 +7727,7 @@ end
                     invoke session_slot
                     a1:32 = mem32[t0 + DevSession.dev_idx]
                     a2 := sidx
+                    a3 := ca0
                     invoke pci_raw_claim_locked
                     mem64[stack + frame.res_v] = r0
                     mem64[stack + frame.res_e] = r1

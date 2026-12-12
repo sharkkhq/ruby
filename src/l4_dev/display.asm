@@ -13,6 +13,7 @@ import "l1/mmio.asm" as mmio
 import "l1/uaccess.asm" as uacc
 import "l1/serial.asm" as serial
 import "l1/boot_tui.asm" as btui
+import "l1/traps.asm" as traps
 import "l2/pmm.asm" as pmm
 import "l2/vmm.asm" as vmm
 import "l3/core.asm" as core
@@ -146,6 +147,36 @@ region text
                 invoke vmm.vmm_map_mmio
                 if r1 == err.OK then
                     mem64[dr + lt.DevRec.fb_va] = r0
+                    // Register validated 32bpp GOP framebuffer with L1 lockless panic renderer (L4 -> L1 acyclic)
+                    t0:32 = mem32[dr + lt.DevRec.aux2]
+                    if t0:32 == 32 then
+                        a1:32 = mem32[dr + lt.DevRec.block_bytes]       // width
+                        a2:32 = mem32[dr + lt.DevRec.aux0]              // height
+                        t0:32 = mem32[dr + lt.DevRec.aux1]              // pitch
+                        if a1 ~= 0 then
+                            if a2 ~= 0 then
+                                t1 = a1
+                                t1 <<= 2                                // width * 4
+                                if t0 >=u t1 then
+                                    t1 = t0
+                                    t1 *= a2                            // (u64)pitch * (u64)height
+                                    a0 = mem64[dr + lt.DevRec.cap_bytes]
+                                    if t1 <=u a0 then
+                                        let a3 @ abi.arg3, a4 @ abi.arg4
+                                        a0 = mem64[dr + lt.DevRec.fb_va]
+                                        a3 := t0                        // pitch
+                                        addr @t1, disp_gop_format
+                                        t1:32 = mem32[t1]
+                                        a4 = 0
+                                        if t1:32 == bi.FB_FMT_XBGR8888 then
+                                            a4 = 1
+                                        end
+                                        invoke traps.traps_set_panic_fb
+                                    end
+                                end
+                            end
+                        end
+                    end
                     invoke btui.btui_is_verbose
                     if r0 ~= 0 then
                         addr @a0, str_dev_gop

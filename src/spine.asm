@@ -82,6 +82,10 @@ _start:
         let boot_va @ abi.s0, bflags @ abi.s1, r0 @ abi.ret0, r1 @ abi.ret1
 
         boot_va = a0
+        addr @a0, kernel_rx_start
+        addr @a1, kernel_ro_start
+        invoke traps.traps_set_kernel_text
+        a0 := boot_va
         addr @a1, kernel_ro_start
         addr @a2, kernel_rx_start
         a1 -= a2                            // arg1 = rx_bytes

@@ -6,14 +6,165 @@ import "l0/trap_types.asm" as tt
 import "l0/lock_types.asm" as lt
 import "l0/sys_types.asm" as st
 
-region rodata, align=8
 if_arch x86
-    kpanic_s_hdr: byte "\n[KPANIC] vec=", 0
-    kpanic_s_err: byte " err=", 0
-    kpanic_s_rip: byte " rip=", 0
-    kpanic_s_cr2: byte " cr2=", 0
-    kpanic_s_cpu: byte " cpu=", 0
-    kpanic_s_nl:  byte "\n", 0
+    TRAPS_IS_ARM64 = 0
+elseif_arch aarch64
+    TRAPS_IS_ARM64 = 1
+end
+
+struct PanicInfo, layout=c
+    cpu_id:   u64           // +0x00
+    vec_ec:   u64           // +0x08
+    err_esr:  u64           // +0x10
+    pc:       u64           // +0x18
+    addr:     u64           // +0x20
+    sp:       u64           // +0x28
+    bt_cnt:   u64           // +0x30
+    bt:       u64[8]        // +0x38..+0x77
+end
+assert PanicInfo.SIZE == 120
+
+struct PanicFbCtx, layout=c
+    fb_va:    u64           // +0x00
+    w:        u32           // +0x08
+    h:        u32           // +0x0C
+    pitch:    u32           // +0x10
+    scale:    u32           // +0x14
+    col_hdr:  u32           // +0x18
+    col_bg:   u32           // +0x1C
+    col_bdr:  u32           // +0x20
+    col_fg:   u32           // +0x24
+    col_dim:  u32           // +0x28
+    pad:      u32           // +0x2C
+end
+assert PanicFbCtx.SIZE == 48
+
+region rodata, align=8
+    kpanic_bt_hdr:      byte "[KPANIC-BT]", 0
+    kpanic_bt_item:     byte " #", 0
+    kpanic_bt_rva:      byte "=+0x", 0
+    kpanic_bt_nl:       byte "\n", 0
+    kpanic_fb_title:    byte "RUBY KERNEL PANIC", 0
+    kpanic_fb_arch_lbl: byte "ARCH: ", 0
+    kpanic_fb_cpu_lbl:  byte "  CPU : ", 0
+    kpanic_fb_bt_lbl:   byte "BACKTRACE:", 0
+    kpanic_fb_rva_pfx:  byte " +0x", 0
+    kpanic_fb_sp1:      byte " ", 0
+    kpanic_fb_sp2:      byte "  ", 0
+    kpanic_fb_hash:     byte "#", 0
+
+    // Compact 8x8 printable ASCII (0x20..0x7E, 95 glyphs x 8 bytes = 760 bytes) 1bpp bitmap font (MSB=left)
+    panic_font8x8:
+        byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00 // 0x20 ' '
+        byte 0x18,0x3c,0x3c,0x18,0x18,0x00,0x18,0x00 // 0x21 '!'
+        byte 0x66,0x66,0x24,0x00,0x00,0x00,0x00,0x00 // 0x22 '"'
+        byte 0x6c,0x6c,0xfe,0x6c,0xfe,0x6c,0x6c,0x00 // 0x23 '#'
+        byte 0x18,0x3e,0x60,0x3c,0x06,0x7c,0x18,0x00 // 0x24 '$'
+        byte 0x00,0xc6,0xcc,0x18,0x30,0x66,0xc6,0x00 // 0x25 '%'
+        byte 0x38,0x6c,0x38,0x76,0xdc,0xcc,0x76,0x00 // 0x26 '&'
+        byte 0x18,0x18,0x30,0x00,0x00,0x00,0x00,0x00 // 0x27 '''
+        byte 0x0c,0x18,0x30,0x30,0x30,0x18,0x0c,0x00 // 0x28 '('
+        byte 0x30,0x18,0x0c,0x0c,0x0c,0x18,0x30,0x00 // 0x29 ')'
+        byte 0x00,0x66,0x3c,0xff,0x3c,0x66,0x00,0x00 // 0x2A '*'
+        byte 0x00,0x18,0x18,0x7e,0x18,0x18,0x00,0x00 // 0x2B '+'
+        byte 0x00,0x00,0x00,0x00,0x00,0x18,0x18,0x30 // 0x2C ','
+        byte 0x00,0x00,0x00,0x7e,0x00,0x00,0x00,0x00 // 0x2D '-'
+        byte 0x00,0x00,0x00,0x00,0x00,0x18,0x18,0x00 // 0x2E '.'
+        byte 0x06,0x0c,0x18,0x30,0x60,0xc0,0x80,0x00 // 0x2F '/'
+        byte 0x3c,0x66,0x6e,0x76,0x66,0x66,0x3c,0x00 // 0x30 '0'
+        byte 0x18,0x38,0x18,0x18,0x18,0x18,0x7e,0x00 // 0x31 '1'
+        byte 0x3c,0x66,0x06,0x1c,0x30,0x60,0x7e,0x00 // 0x32 '2'
+        byte 0x3c,0x66,0x06,0x1c,0x06,0x66,0x3c,0x00 // 0x33 '3'
+        byte 0x0c,0x1c,0x3c,0x6c,0x7e,0x0c,0x0c,0x00 // 0x34 '4'
+        byte 0x7e,0x60,0x7c,0x06,0x06,0x66,0x3c,0x00 // 0x35 '5'
+        byte 0x3c,0x60,0x7c,0x66,0x66,0x66,0x3c,0x00 // 0x36 '6'
+        byte 0x7e,0x06,0x0c,0x18,0x30,0x30,0x30,0x00 // 0x37 '7'
+        byte 0x3c,0x66,0x66,0x3c,0x66,0x66,0x3c,0x00 // 0x38 '8'
+        byte 0x3c,0x66,0x66,0x3e,0x06,0x0c,0x38,0x00 // 0x39 '9'
+        byte 0x00,0x18,0x18,0x00,0x00,0x18,0x18,0x00 // 0x3A ':'
+        byte 0x00,0x18,0x18,0x00,0x00,0x18,0x18,0x30 // 0x3B ';'
+        byte 0x0c,0x18,0x30,0x60,0x30,0x18,0x0c,0x00 // 0x3C '<'
+        byte 0x00,0x00,0x7e,0x00,0x7e,0x00,0x00,0x00 // 0x3D '='
+        byte 0x30,0x18,0x0c,0x06,0x0c,0x18,0x30,0x00 // 0x3E '>'
+        byte 0x3c,0x66,0x06,0x1c,0x18,0x00,0x18,0x00 // 0x3F '?'
+        byte 0x3c,0x66,0x6e,0x6a,0x6e,0x60,0x3c,0x00 // 0x40 '@'
+        byte 0x18,0x3c,0x66,0x66,0x7e,0x66,0x66,0x00 // 0x41 'A'
+        byte 0x7c,0x66,0x66,0x7c,0x66,0x66,0x7c,0x00 // 0x42 'B'
+        byte 0x3c,0x66,0x60,0x60,0x60,0x66,0x3c,0x00 // 0x43 'C'
+        byte 0x78,0x6c,0x66,0x66,0x66,0x6c,0x78,0x00 // 0x44 'D'
+        byte 0x7e,0x60,0x60,0x7c,0x60,0x60,0x7e,0x00 // 0x45 'E'
+        byte 0x7e,0x60,0x60,0x7c,0x60,0x60,0x60,0x00 // 0x46 'F'
+        byte 0x3c,0x66,0x60,0x6e,0x66,0x66,0x3e,0x00 // 0x47 'G'
+        byte 0x66,0x66,0x66,0x7e,0x66,0x66,0x66,0x00 // 0x48 'H'
+        byte 0x3c,0x18,0x18,0x18,0x18,0x18,0x3c,0x00 // 0x49 'I'
+        byte 0x1e,0x0c,0x0c,0x0c,0x6c,0x6c,0x38,0x00 // 0x4A 'J'
+        byte 0x66,0x6c,0x78,0x70,0x78,0x6c,0x66,0x00 // 0x4B 'K'
+        byte 0x60,0x60,0x60,0x60,0x60,0x60,0x7e,0x00 // 0x4C 'L'
+        byte 0xc6,0xee,0xfe,0xd6,0xc6,0xc6,0xc6,0x00 // 0x4D 'M'
+        byte 0x66,0x76,0x7e,0x7e,0x6e,0x66,0x66,0x00 // 0x4E 'N'
+        byte 0x3c,0x66,0x66,0x66,0x66,0x66,0x3c,0x00 // 0x4F 'O'
+        byte 0x7c,0x66,0x66,0x7c,0x60,0x60,0x60,0x00 // 0x50 'P'
+        byte 0x3c,0x66,0x66,0x66,0x6a,0x6c,0x36,0x00 // 0x51 'Q'
+        byte 0x7c,0x66,0x66,0x7c,0x6c,0x66,0x66,0x00 // 0x52 'R'
+        byte 0x3c,0x66,0x60,0x3c,0x06,0x66,0x3c,0x00 // 0x53 'S'
+        byte 0x7e,0x18,0x18,0x18,0x18,0x18,0x18,0x00 // 0x54 'T'
+        byte 0x66,0x66,0x66,0x66,0x66,0x66,0x3c,0x00 // 0x55 'U'
+        byte 0x66,0x66,0x66,0x66,0x66,0x3c,0x18,0x00 // 0x56 'V'
+        byte 0xc6,0xc6,0xc6,0xd6,0xfe,0xee,0xc6,0x00 // 0x57 'W'
+        byte 0x66,0x66,0x3c,0x18,0x3c,0x66,0x66,0x00 // 0x58 'X'
+        byte 0x66,0x66,0x66,0x3c,0x18,0x18,0x18,0x00 // 0x59 'Y'
+        byte 0x7e,0x06,0x0c,0x18,0x30,0x60,0x7e,0x00 // 0x5A 'Z'
+        byte 0x3c,0x30,0x30,0x30,0x30,0x30,0x3c,0x00 // 0x5B '['
+        byte 0xc0,0x60,0x30,0x18,0x0c,0x06,0x02,0x00 // 0x5C '\'
+        byte 0x3c,0x0c,0x0c,0x0c,0x0c,0x0c,0x3c,0x00 // 0x5D ']'
+        byte 0x18,0x3c,0x66,0x00,0x00,0x00,0x00,0x00 // 0x5E '^'
+        byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0xff // 0x5F '_'
+        byte 0x30,0x18,0x0c,0x00,0x00,0x00,0x00,0x00 // 0x60 '`'
+        byte 0x00,0x00,0x3c,0x06,0x3e,0x66,0x3e,0x00 // 0x61 'a'
+        byte 0x60,0x60,0x7c,0x66,0x66,0x66,0x7c,0x00 // 0x62 'b'
+        byte 0x00,0x00,0x3c,0x66,0x60,0x66,0x3c,0x00 // 0x63 'c'
+        byte 0x06,0x06,0x3e,0x66,0x66,0x66,0x3e,0x00 // 0x64 'd'
+        byte 0x00,0x00,0x3c,0x66,0x7e,0x60,0x3c,0x00 // 0x65 'e'
+        byte 0x1c,0x30,0x7c,0x30,0x30,0x30,0x30,0x00 // 0x66 'f'
+        byte 0x00,0x00,0x3e,0x66,0x66,0x3e,0x06,0x3c // 0x67 'g'
+        byte 0x60,0x60,0x7c,0x66,0x66,0x66,0x66,0x00 // 0x68 'h'
+        byte 0x18,0x00,0x38,0x18,0x18,0x18,0x3c,0x00 // 0x69 'i'
+        byte 0x0c,0x00,0x1c,0x0c,0x0c,0x0c,0x6c,0x38 // 0x6A 'j'
+        byte 0x60,0x60,0x66,0x6c,0x78,0x6c,0x66,0x00 // 0x6B 'k'
+        byte 0x38,0x18,0x18,0x18,0x18,0x18,0x3c,0x00 // 0x6C 'l'
+        byte 0x00,0x00,0xcc,0xfe,0xd6,0xc6,0xc6,0x00 // 0x6D 'm'
+        byte 0x00,0x00,0x7c,0x66,0x66,0x66,0x66,0x00 // 0x6E 'n'
+        byte 0x00,0x00,0x3c,0x66,0x66,0x66,0x3c,0x00 // 0x6F 'o'
+        byte 0x00,0x00,0x7c,0x66,0x66,0x7c,0x60,0x60 // 0x70 'p'
+        byte 0x00,0x00,0x3e,0x66,0x66,0x3e,0x06,0x06 // 0x71 'q'
+        byte 0x00,0x00,0x7c,0x66,0x60,0x60,0x60,0x00 // 0x72 'r'
+        byte 0x00,0x00,0x3e,0x60,0x3c,0x06,0x7c,0x00 // 0x73 's'
+        byte 0x30,0x30,0x7c,0x30,0x30,0x30,0x1c,0x00 // 0x74 't'
+        byte 0x00,0x00,0x66,0x66,0x66,0x66,0x3e,0x00 // 0x75 'u'
+        byte 0x00,0x00,0x66,0x66,0x66,0x3c,0x18,0x00 // 0x76 'v'
+        byte 0x00,0x00,0xc6,0xc6,0xd6,0xfe,0x6c,0x00 // 0x77 'w'
+        byte 0x00,0x00,0x66,0x3c,0x18,0x3c,0x66,0x00 // 0x78 'x'
+        byte 0x00,0x00,0x66,0x66,0x66,0x3e,0x06,0x3c // 0x79 'y'
+        byte 0x00,0x00,0x7e,0x0c,0x18,0x30,0x7e,0x00 // 0x7A 'z'
+        byte 0x0e,0x18,0x18,0x70,0x18,0x18,0x0e,0x00 // 0x7B '{'
+        byte 0x18,0x18,0x18,0x00,0x18,0x18,0x18,0x00 // 0x7C '|'
+        byte 0x70,0x18,0x18,0x0e,0x18,0x18,0x70,0x00 // 0x7D '}'
+        byte 0x76,0xdc,0x00,0x00,0x00,0x00,0x00,0x00 // 0x7E '~'
+    assert ($ - panic_font8x8) == 760
+
+if_arch x86
+    kpanic_s_hdr:      byte "\n[KPANIC] vec=", 0
+    kpanic_s_err:      byte " err=", 0
+    kpanic_s_rip:      byte " rip=", 0
+    kpanic_s_cr2:      byte " cr2=", 0
+    kpanic_s_cpu:      byte " cpu=", 0
+    kpanic_s_nl:       byte "\n", 0
+    kpanic_fb_arch_v:  byte "x86_64", 0
+    kpanic_fb_v0_lbl:  byte "VEC : ", 0
+    kpanic_fb_v1_lbl:  byte "  ERR : ", 0
+    kpanic_fb_pc_lbl:  byte "RIP : ", 0
+    kpanic_fb_ar_lbl:  byte "CR2 : ", 0
+    kpanic_fb_sp_lbl:  byte "RSP : ", 0
     align 8
     // Table of (handler: qword, vec: dword, ist: dword) wired by traps_init_bsp
     x64_idt_gates:
@@ -79,6 +230,12 @@ elseif_arch aarch64
     kpanic_a64_spsr:  byte " spsr=", 0
     kpanic_a64_cpu:   byte " cpu=", 0
     kpanic_a64_nl:    byte "\n", 0
+    kpanic_fb_arch_v: byte "aarch64", 0
+    kpanic_fb_v0_lbl: byte "EC  : ", 0
+    kpanic_fb_v1_lbl: byte "  ESR : ", 0
+    kpanic_fb_pc_lbl: byte "ELR : ", 0
+    kpanic_fb_ar_lbl: byte "FAR : ", 0
+    kpanic_fb_sp_lbl: byte "SP  : ", 0
 end
 end
 
@@ -91,6 +248,15 @@ region bss, nobits, align=16
     timer_eoi_va:    reserve u64
     tlb_req_ptr:     reserve u64
     trap_cb_ptr:     reserve u64
+    panic_lock_word: reserve u32[1]
+    panic_fb_w:      reserve u32[1]
+    panic_fb_h:      reserve u32[1]
+    panic_fb_pitch:  reserve u32[1]
+    panic_fb_bgr:    reserve u32[1]
+    panic_pad0:      reserve u32[1]
+    panic_fb_va:     reserve u64[1]
+    panic_rx_start:  reserve u64[1]
+    panic_rx_end:    reserve u64[1]
 if_arch x86
     idt_table:       reserve u8[256 * 16]
     idtr_kern:       reserve u8[16]
@@ -112,6 +278,56 @@ region text
             let ptr @ abi.arg0, p @ abi.arg1
             addr @p, trap_cb_ptr
             mem64[p] = ptr
+            ret
+        end
+
+    // traps_set_panic_fb(arg0=fb_va, arg1=width, arg2=height, arg3=pitch, arg4=is_bgr)
+    // Stores geometry fields first, then release-stores panic_fb_va LAST.
+    align 4
+    contract traps_set_panic_fb
+        inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
+        outputs   none
+        clobbers  abi.t0
+        stack_max 0
+        stack_net 0
+    end
+    traps_set_panic_fb:
+        do
+            let fb_va @ abi.arg0, w @ abi.arg1, h @ abi.arg2, pitch @ abi.arg3, is_bgr @ abi.arg4
+            let p @ abi.t0
+            addr @p, panic_fb_w
+            mem32[p] = w:32
+            addr @p, panic_fb_h
+            mem32[p] = h:32
+            addr @p, panic_fb_pitch
+            mem32[p] = pitch:32
+            addr @p, panic_fb_bgr
+            mem32[p] = is_bgr:32
+            addr @p, panic_fb_va
+            if_arch x86
+                mov qword [@p], @fb_va
+            elseif_arch aarch64
+                stlr @fb_va, [@p]
+            end
+            ret
+        end
+
+    // traps_set_kernel_text(arg0=rx_start, arg1=rx_end)
+    align 4
+    contract traps_set_kernel_text
+        inputs    abi.arg0, abi.arg1
+        outputs   none
+        clobbers  abi.t0
+        stack_max 0
+        stack_net 0
+    end
+    traps_set_kernel_text:
+        do
+            let rx_start @ abi.arg0, rx_end @ abi.arg1, p @ abi.t0
+            addr @p, panic_rx_start
+            mem64[p] = rx_start
+            addr @p, panic_rx_end
+            mem64[p] = rx_end
             ret
         end
 
@@ -226,6 +442,1175 @@ region text
             r1 = mem64[r1]
             addr @r0, fixup_hit_count
             r0 = mem64[r0]
+            ret
+        end
+
+    // panic_stack_bounds(arg0=cur_sp, cpu) -> (ret0=stk_lo, ret1=stk_hi)
+    // Computes exact valid kernel stack window [stk_lo, stk_hi) without crossing VM_GUARD_BOTH guard pages.
+    align 4
+    contract panic_stack_bounds
+        inputs    abi.arg0, cpu
+        outputs   abi.ret0, abi.ret1
+        clobbers  abi.arg0, abi.arg1, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
+        stack_max 0
+        stack_net 0
+    end
+    panic_stack_bounds:
+        do
+            let cur_sp @ abi.arg0, tmp @ abi.arg1
+            let lo @ abi.ret0, hi @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
+
+            // Require canonical higher-half SP (>= 0xFFFF800000000000)
+            movi @t0, 0xffff800000000000
+            if cur_sp <u t0 then
+                lo = 0
+                hi = 0
+                ret
+            end
+
+            // Align stk_lo down to 8 bytes
+            lo := cur_sp
+            movi @t0, 0xfffffffffffffff8
+            lo &= t0
+
+            // Case A: Thread kstack [kstack_top - 16384, kstack_top)
+            if cpu ~= 0 then
+                t0 = mem64[cpu + tt.CpuLocal.kstack_top]
+                movi @tmp, 16384
+                if t0 >=u tmp then
+                    t1 := t0
+                    t1 -= tmp
+                    if lo >=u t1 then
+                        if lo <u t0 then
+                            hi := t0
+                            ret
+                        end
+                    end
+                end
+
+                // Case B: x86_64 IST1..IST3 (3 x 4 KiB slices starting at arch_ist_stack)
+                t0 = mem64[cpu + tt.CpuLocal.arch_ist_stack]
+                if t0 ~= 0 then
+                    movi @tmp, 12288
+                    t1 := t0
+                    t1 += tmp
+                    if t1 >u t0 then
+                        if lo >=u t0 then
+                            if lo <u t1 then
+                                t1 := lo
+                                t1 -= t0
+                                t1 >>= 12
+                                t1 += 1
+                                t1 <<= 12
+                                hi := t0
+                                hi += t1
+                                ret
+                            end
+                        end
+                    end
+                end
+            end
+
+            // Case C: Early boot fallback — clamp to current 4 KiB page
+            hi := lo
+            movi @t0, 0xfffffffffffff000
+            hi &= t0
+            movi @t0, 4096
+            hi += t0
+            if hi <=u lo then
+                lo = 0
+                hi = 0
+            end
+            ret
+        end
+
+    // panic_collect_bt(arg0=cur_sp, arg1=pc0, arg2=lr0, arg3=out_buf_u64, arg4=max_frames, cpu) -> ret0=count
+    // Call-site-verified bounded backtrace for frameless Sapphire code (zero rbp/x29 chain assumption).
+    align 4
+    contract panic_collect_bt
+        inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, cpu
+        outputs   abi.ret0
+        clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
+        stack_max 96
+        stack_net 0
+    end
+    panic_collect_bt:
+        do
+            let in_sp @ abi.arg0, in_pc0 @ abi.arg1, in_lr0 @ abi.arg2, in_out @ abi.arg3, in_max @ abi.arg4
+            let out @ abi.s0, maxf @ abi.s1, cnt @ abi.s2, last @ abi.s3, rx_lo @ abi.s4
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
+
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(stk_lo: u64, stk_hi: u64, sp_save: u64, lr_save: u64, rx_hi: u64), align 16
+                out = in_out
+                maxf = in_max
+                mem64[stack + frame.sp_save] = in_sp
+                mem64[stack + frame.lr_save] = in_lr0
+                cnt = 0
+                if maxf == 0 then
+                    goto .done
+                end
+
+                // Frame 0 = faulting PC
+                mem64[out] = in_pc0
+                cnt = 1
+                last = in_pc0
+
+                addr @t0, panic_rx_start
+                rx_lo = mem64[t0]
+                addr @t0, panic_rx_end
+                t1 = mem64[t0]
+                mem64[stack + frame.rx_hi] = t1
+                if rx_lo == 0 then
+                    goto .done
+                end
+                t0 := rx_lo
+                t0 += 8
+                if t1 <=u t0 then
+                    goto .done
+                end
+
+                // On aarch64, check lr0 (tf.x[30]) as Frame 1 if it points right after BL/BLR inside kernel .text
+                t0 = TRAPS_IS_ARM64
+                if t0 ~= 0 then
+                    if cnt <u maxf then
+                        a0 = mem64[stack + frame.lr_save]
+                        t0 := rx_lo
+                        t0 += 4
+                        if a0 >=u t0 then
+                            t0 = mem64[stack + frame.rx_hi]
+                            if a0 <u t0 then
+                                t1 := a0
+                                t1 &= 3
+                                if t1 == 0 then
+                                    if a0 ~= last then
+                                        t0 := a0
+                                        t0 -= 4
+                                        t1:32 = mem32[t0]
+                                        a1 := t1
+                                        movi @a2, 0xfc000000
+                                        a1 &= a2
+                                        movi @a2, 0x94000000
+                                        if a1 == a2 then
+                                            mem64[out + cnt * 8] = a0
+                                            cnt += 1
+                                            last = a0
+                                        else
+                                            a1 := t1
+                                            movi @a2, 0xfffffc1f
+                                            a1 &= a2
+                                            movi @a2, 0xd63f0000
+                                            if a1 == a2 then
+                                                mem64[out + cnt * 8] = a0
+                                                cnt += 1
+                                                last = a0
+                                            end
+                                        end
+                                    end
+                                end
+                            end
+                        end
+                    end
+                end
+
+                // Compute exact bounded stack window [stk_lo, stk_hi)
+                a0 = mem64[stack + frame.sp_save]
+                invoke panic_stack_bounds
+                if r0 == 0 then
+                    goto .done
+                end
+                if r0 >=u r1 then
+                    goto .done
+                end
+                mem64[stack + frame.stk_lo] = r0
+                mem64[stack + frame.stk_hi] = r1
+
+                // Scan ascending 8-byte stack slots for call-site-verified return addresses
+                while cnt <u maxf do
+                    a0 = mem64[stack + frame.stk_lo]
+                    a1 = mem64[stack + frame.stk_hi]
+                    t0 := a0
+                    t0 += 8
+                    if t0 >u a1 then
+                        break
+                    end
+                    mem64[stack + frame.stk_lo] = t0
+
+                    // On aarch64, verify stack slot is mapped readable before dereferencing
+                    if_arch x86
+                    elseif_arch aarch64
+                        at s1e1r, @a0
+                        isb
+                        mrs @t0, s3_0_c7_c4_0
+                        tst @t0, 1
+                        b.ne .done
+                    end
+
+                    a1 = mem64[a0]                      // cand
+                    t0 := rx_lo
+                    t0 += 5
+                    if a1 >=u t0 then
+                        t0 = mem64[stack + frame.rx_hi]
+                        if a1 <u t0 then
+                            if a1 ~= last then
+                                a2 = 0
+                                t0 = TRAPS_IS_ARM64
+                                if t0 == 0 then
+                                    // x86_64 1) call rel32: mem8[cand - 5] == 0xE8
+                                    t0 := a1
+                                    t0 -= 5
+                                    t1 = mem8[t0]
+                                    if t1 == 0xe8 then
+                                        a2 = 1
+                                    end
+                                    // x86_64 2) call r/m64: mem8[cand - 2] == 0xFF && (mem8[cand - 1] & 0x38) == 0x10
+                                    if a2 == 0 then
+                                        t0 := a1
+                                        t0 -= 2
+                                        t1 = mem8[t0]
+                                        if t1 == 0xff then
+                                            t0 := a1
+                                            t0 -= 1
+                                            t1 = mem8[t0]
+                                            t1 &= 0x38
+                                            if t1 == 0x10 then
+                                                a2 = 1
+                                            end
+                                        end
+                                    end
+                                    // x86_64 3) REX call r/m64 disp8: (mem8[cand-4] & 0xF0) == 0x40 && mem8[cand-3] == 0xFF && (mem8[cand-2] & 0x38) == 0x10
+                                    if a2 == 0 then
+                                        t0 := a1
+                                        t0 -= 3
+                                        t1 = mem8[t0]
+                                        if t1 == 0xff then
+                                            t0 := a1
+                                            t0 -= 2
+                                            t1 = mem8[t0]
+                                            t1 &= 0x38
+                                            if t1 == 0x10 then
+                                                t0 := a1
+                                                t0 -= 4
+                                                t1 = mem8[t0]
+                                                t1 &= 0xf0
+                                                if t1 == 0x40 then
+                                                    a2 = 1
+                                                end
+                                            end
+                                        end
+                                    end
+                                else
+                                    // aarch64: 4B-aligned and preceding insn is BL or BLR
+                                    t0 := a1
+                                    t0 &= 3
+                                    if t0 == 0 then
+                                        t0 := a1
+                                        t0 -= 4
+                                        t1:32 = mem32[t0]
+                                        a0 := t1
+                                        movi @t0, 0xfc000000
+                                        a0 &= t0
+                                        movi @t0, 0x94000000
+                                        if a0 == t0 then
+                                            a2 = 1
+                                        else
+                                            a0 := t1
+                                            movi @t0, 0xfffffc1f
+                                            a0 &= t0
+                                            movi @t0, 0xd63f0000
+                                            if a0 == t0 then
+                                                a2 = 1
+                                            end
+                                        end
+                                    end
+                                end
+                                if a2 ~= 0 then
+                                    mem64[out + cnt * 8] = a1
+                                    cnt += 1
+                                    last = a1
+                                end
+                            end
+                        end
+                    end
+                end
+            .done:
+                r0 := cnt
+            end
+            ret
+        end
+
+    // panic_fmt_hex(arg0=dst, arg1=val, arg2=ndigits) -> ret0=end_ptr
+    // Formats ndigits (1..16) uppercase hex digits of val into dst with trailing NUL.
+    align 4
+    contract panic_fmt_hex
+        inputs    abi.arg0, abi.arg1, abi.arg2
+        outputs   abi.ret0
+        clobbers  abi.arg0, abi.arg1, abi.arg2, abi.ret0, abi.t0, abi.t1, flags
+        stack_max 0
+        stack_net 0
+    end
+    panic_fmt_hex:
+        do
+            let dst @ abi.arg0, val @ abi.arg1, nd @ abi.arg2
+            let r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
+
+            if nd >u 16 then
+                nd = 16
+            end
+            // Shift val left by (16 - nd) * 4 so top nibble is first digit
+            t0 = 16
+            t0 -= nd
+            t0 <<= 2
+            while t0 ~= 0 do
+                val <<= 4
+                t0 -= 4
+            end
+            while nd ~= 0 do
+                t1 := val
+                t1 >>= 60
+                val <<= 4
+                if t1 <u 10 then
+                    t1 += 48
+                else
+                    t1 += 55
+                end
+                mem8[dst] = t1
+                dst += 1
+                nd -= 1
+            end
+            t0 = 0
+            mem8[dst] = t0
+            r0 := dst
+            ret
+        end
+
+    // panic_swizzle_rgb(arg0=rgb, arg1=is_bgr) -> ret0=px
+    align 4
+    contract panic_swizzle_rgb
+        inputs    abi.arg0, abi.arg1
+        outputs   abi.ret0
+        clobbers  abi.ret0, abi.t0, abi.t1, flags
+        stack_max 0
+        stack_net 0
+    end
+    panic_swizzle_rgb:
+        do
+            let rgb @ abi.arg0, is_bgr @ abi.arg1
+            let r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
+            if is_bgr == 0 then
+                r0 := rgb
+                ret
+            end
+            // Swap R (bits 16..23) and B (bits 0..7) without clobbering rgb before final write to r0
+            t0 := rgb
+            movi @t1, 0x00ff00
+            t0 &= t1
+            t1 := rgb
+            t1 &= 0xff
+            t1 <<= 16
+            t0 |= t1
+            t1 := rgb
+            t1 >>= 16
+            t1 &= 0xff
+            t0 |= t1
+            r0 := t0
+            ret
+        end
+
+    // panic_fb_rect(arg0=ctx, arg1=rx, arg2=ry, arg3=rw, arg4=rh, arg5=col)
+    // Strictly single-register 32-bit stores (mem32[dst] = col:32) -> ESR_EL2.ISV=1 safe!
+    align 4
+    contract panic_fb_rect
+        inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5
+        outputs   none
+        clobbers  abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.t0, abi.t1, flags
+        stack_max 48
+        stack_net 0
+    end
+    panic_fb_rect:
+        do
+            let ctx @ abi.arg0, rx @ abi.arg1, ry @ abi.arg2, rw @ abi.arg3, rh @ abi.arg4, col @ abi.arg5
+            let fb @ abi.s0, pitch @ abi.s1, row_dst @ abi.s2
+            let t0 @ abi.t0, t1 @ abi.t1
+
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, align 16
+                t0:32 = mem32[ctx + PanicFbCtx.w]
+                t1:32 = mem32[ctx + PanicFbCtx.h]
+                if rx >=u t0 then
+                    goto .done
+                end
+                if ry >=u t1 then
+                    goto .done
+                end
+                t0 -= rx
+                if rw >u t0 then
+                    rw := t0
+                end
+                t1 -= ry
+                if rh >u t1 then
+                    rh := t1
+                end
+                if rw == 0 then
+                    goto .done
+                end
+                if rh == 0 then
+                    goto .done
+                end
+
+                fb = mem64[ctx + PanicFbCtx.fb_va]
+                pitch:32 = mem32[ctx + PanicFbCtx.pitch]
+                row_dst := ry
+                row_dst *= pitch
+                row_dst += fb
+                t0 := rx
+                t0 <<= 2
+                row_dst += t0
+
+                while rh ~= 0 do
+                    t0 := row_dst
+                    t1 := rw
+                    while t1 ~= 0 do
+                        mem32[t0] = col:32
+                        t0 += 4
+                        t1 -= 1
+                    end
+                    row_dst += pitch
+                    rh -= 1
+                end
+            .done:
+            end
+            ret
+        end
+
+    // panic_fb_glyph(arg0=ctx, arg1=gx, arg2=gy, arg3=ch, arg4=fg, arg5=bg)
+    // Renders one 8x8 ASCII glyph at ctx.scale (1x or 2x) with strictly single-register 32-bit stores.
+    align 4
+    contract panic_fb_glyph
+        inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5
+        outputs   none
+        clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
+        stack_max 96
+        stack_net 0
+    end
+    panic_fb_glyph:
+        do
+            let in_ctx @ abi.arg0, in_gx @ abi.arg1, in_gy @ abi.arg2, in_ch @ abi.arg3, in_fg @ abi.arg4, in_bg @ abi.arg5
+            let ctx @ abi.s0, gptr @ abi.s1, scale @ abi.s2, row_i @ abi.s3, col_i @ abi.s4
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
+
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(gx: u64, gy: u64, fg: u64, bg: u64, sy: u64, bits: u64), align 16
+                ctx = in_ctx
+                mem64[stack + frame.gx] = in_gx
+                mem64[stack + frame.gy] = in_gy
+                mem64[stack + frame.fg] = in_fg
+                mem64[stack + frame.bg] = in_bg
+
+                t0 := in_ch
+                if t0 <u 0x20 then
+                    t0 = 0x3f
+                elseif t0 >u 0x7e then
+                    t0 = 0x3f
+                end
+                t0 -= 0x20
+                t0 <<= 3
+                addr @gptr, panic_font8x8
+                gptr += t0
+                scale:32 = mem32[ctx + PanicFbCtx.scale]
+
+                row_i = 0
+                while row_i <u 8 do
+                    t0 = mem8[gptr + row_i]
+                    mem64[stack + frame.bits] = t0
+                    t0 = 0
+                    mem64[stack + frame.sy] = t0
+                    while t0 <u scale do
+                        // py = gy + row_i * scale + sy
+                        r0 := row_i
+                        r0 *= scale
+                        r0 += t0
+                        r1 = mem64[stack + frame.gy]
+                        r0 += r1
+                        r1:32 = mem32[ctx + PanicFbCtx.h]
+                        if r0 <u r1 then
+                            // row_base = fb_va + py * pitch
+                            r1:32 = mem32[ctx + PanicFbCtx.pitch]
+                            r0 *= r1
+                            r1 = mem64[ctx + PanicFbCtx.fb_va]
+                            r0 += r1
+                            in_ctx := r0                    // row_base
+                            in_gx = mem64[stack + frame.gx]
+                            in_ch:32 = mem32[ctx + PanicFbCtx.w]
+                            in_fg = mem64[stack + frame.bits]
+                            col_i = 0
+                            while col_i <u 8 do
+                                t1 := in_fg
+                                t1 &= 0x80
+                                in_fg <<= 1
+                                if t1 ~= 0 then
+                                    in_bg = mem64[stack + frame.fg]
+                                else
+                                    in_bg = mem64[stack + frame.bg]
+                                end
+                                in_gy = 0
+                                while in_gy <u scale do
+                                    if in_gx <u in_ch then
+                                        t1 := in_gx
+                                        t1 <<= 2
+                                        t1 += in_ctx
+                                        mem32[t1] = in_bg:32
+                                    end
+                                    in_gx += 1
+                                    in_gy += 1
+                                end
+                                col_i += 1
+                            end
+                        end
+                        t0 = mem64[stack + frame.sy]
+                        t0 += 1
+                        mem64[stack + frame.sy] = t0
+                    end
+                    row_i += 1
+                end
+            end
+            ret
+        end
+
+    // panic_fb_str(arg0=ctx, arg1=x, arg2=y, arg3=cstr, arg4=fg, arg5=bg) -> ret0=next_x
+    align 4
+    contract panic_fb_str
+        inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5
+        outputs   abi.ret0
+        clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
+        stack_max 160
+        stack_net 0
+    end
+    panic_fb_str:
+        do
+            let in_ctx @ abi.arg0, in_x @ abi.arg1, in_y @ abi.arg2, in_s @ abi.arg3, in_fg @ abi.arg4, in_bg @ abi.arg5
+            let ctx @ abi.s0, cur_x @ abi.s1, cur_y @ abi.s2, sptr @ abi.s3, fg @ abi.s4
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let r0 @ abi.ret0, t0 @ abi.t0
+
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(bg: u64), align 16
+                ctx = in_ctx
+                cur_x = in_x
+                cur_y = in_y
+                sptr = in_s
+                fg = in_fg
+                mem64[stack + frame.bg] = in_bg
+
+                while sptr ~= 0 do
+                    a3 = mem8[sptr]
+                    if a3 == 0 then
+                        break
+                    end
+                    a0 := ctx
+                    a1 := cur_x
+                    a2 := cur_y
+                    a4 := fg
+                    a5 = mem64[stack + frame.bg]
+                    invoke panic_fb_glyph
+                    t0:32 = mem32[ctx + PanicFbCtx.scale]
+                    t0 <<= 3
+                    cur_x += t0
+                    sptr += 1
+                end
+                r0 := cur_x
+            end
+            ret
+        end
+
+    // panic_fb_hex(arg0=ctx, arg1=x, arg2=y, arg3=val, arg4=ndigits, arg5=fg) -> ret0=next_x
+    align 4
+    contract panic_fb_hex
+        inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5
+        outputs   abi.ret0
+        clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
+        stack_max 256
+        stack_net 0
+    end
+    panic_fb_hex:
+        do
+            let in_ctx @ abi.arg0, in_x @ abi.arg1, in_y @ abi.arg2, in_val @ abi.arg3, in_nd @ abi.arg4, in_fg @ abi.arg5
+            let ctx @ abi.s0, x @ abi.s1, y @ abi.s2, fg @ abi.s3
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(buf: u8[24]), align 16
+                ctx = in_ctx
+                x = in_x
+                y = in_y
+                fg = in_fg
+                addr_stack @a0, frame.buf
+                a1 := in_val
+                a2 := in_nd
+                invoke panic_fmt_hex
+                a0 := ctx
+                a1 := x
+                a2 := y
+                addr_stack @a3, frame.buf
+                a4 := fg
+                a5:32 = mem32[ctx + PanicFbCtx.col_bg]
+                invoke panic_fb_str
+            end
+            ret
+        end
+
+    // panic_fb_render(arg0=info_ptr)
+    // Lockless, re-entrancy-safe, ESR_EL2.ISV=1 compliant UEFI GOP panic card renderer (stack_max <= 512).
+    align 4
+    contract panic_fb_render
+        inputs    abi.arg0
+        outputs   none
+        clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
+        stack_max 448
+        stack_net 0
+    end
+    panic_fb_render:
+        do
+            let in_info @ abi.arg0
+            let info @ abi.s0, ctx @ abi.s1, px @ abi.s2, py @ abi.s3, row_h @ abi.s4
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
+
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(fbctx: u8[PanicFbCtx.SIZE], panel_x: u64, panel_y: u64, panel_w: u64, panel_h: u64, is_bgr: u64, idx: u64), align 16
+                info = in_info
+                addr_stack @ctx, frame.fbctx
+
+                // Acquire-load panic_fb_va (written last with release ordering)
+                addr @t0, panic_fb_va
+                if_arch x86
+                    mov @a0, qword [@t0]
+                elseif_arch aarch64
+                    ldar @a0, [@t0]
+                end
+
+                // Validate framebuffer VA & geometry (headless / VirtIO-GPU safe!)
+                movi @t0, typ.RUBY_MMIO_BASE
+                if a0 <u t0 then
+                    goto .done
+                end
+                t0 := a0
+                t0 &= 3
+                if t0 ~= 0 then
+                    goto .done
+                end
+                addr @t0, panic_fb_w
+                a1:32 = mem32[t0]
+                addr @t0, panic_fb_h
+                a2:32 = mem32[t0]
+                addr @t0, panic_fb_pitch
+                a3:32 = mem32[t0]
+                addr @t0, panic_fb_bgr
+                a4:32 = mem32[t0]
+                if a1 <u 320 then
+                    goto .done
+                end
+                if a2 <u 200 then
+                    goto .done
+                end
+                t0 := a1
+                t0 <<= 2
+                if a3 <u t0 then
+                    goto .done
+                end
+
+                // On aarch64, verify both first and last pixel VAs translate writable via AT S1E1W before touching MMIO!
+                t0 := a2
+                t0 -= 1
+                t0 *= a3
+                t1 := a1
+                t1 -= 1
+                t1 <<= 2
+                t0 += t1
+                t0 += a0
+                if_arch x86
+                elseif_arch aarch64
+                    at s1e1w, @a0
+                    isb
+                    mrs @t1, s3_0_c7_c4_0
+                    tst @t1, 1
+                    b.ne .done
+                    at s1e1w, @t0
+                    isb
+                    mrs @t1, s3_0_c7_c4_0
+                    tst @t1, 1
+                    b.ne .done
+                end
+
+                // Populate PanicFbCtx + swizzle palette once up front
+                mem64[ctx + PanicFbCtx.fb_va] = a0
+                mem32[ctx + PanicFbCtx.w] = a1:32
+                mem32[ctx + PanicFbCtx.h] = a2:32
+                mem32[ctx + PanicFbCtx.pitch] = a3:32
+                mem64[stack + frame.is_bgr] = a4
+
+                // Choose 2x scale (16x16 glyphs) when screen >= 640x400, else 1x (8x8 glyphs)
+                t0 = 1
+                if a1 >=u 640 then
+                    if a2 >=u 400 then
+                        t0 = 2
+                    end
+                end
+                mem32[ctx + PanicFbCtx.scale] = t0:32
+
+                // Swizzle colors: hdr=#7A1320, bg=#181A20, bdr=#C93B4B, fg=#F5F7FA, dim=#A6B0BF
+                movi @a0, 0x007a1320
+                a1 = mem64[stack + frame.is_bgr]
+                invoke panic_swizzle_rgb
+                mem32[ctx + PanicFbCtx.col_hdr] = r0:32
+
+                movi @a0, 0x00181a20
+                a1 = mem64[stack + frame.is_bgr]
+                invoke panic_swizzle_rgb
+                mem32[ctx + PanicFbCtx.col_bg] = r0:32
+
+                movi @a0, 0x00c93b4b
+                a1 = mem64[stack + frame.is_bgr]
+                invoke panic_swizzle_rgb
+                mem32[ctx + PanicFbCtx.col_bdr] = r0:32
+
+                movi @a0, 0x00f5f7fa
+                a1 = mem64[stack + frame.is_bgr]
+                invoke panic_swizzle_rgb
+                mem32[ctx + PanicFbCtx.col_fg] = r0:32
+
+                movi @a0, 0x00a6b0bf
+                a1 = mem64[stack + frame.is_bgr]
+                invoke panic_swizzle_rgb
+                mem32[ctx + PanicFbCtx.col_dim] = r0:32
+
+                // Compute centered panel geometry
+                t0:32 = mem32[ctx + PanicFbCtx.scale]
+                if t0 == 2 then
+                    a0 = 640
+                    a1 = 368
+                    row_h = 20
+                else
+                    a0 = 320
+                    a1 = 192
+                    row_h = 10
+                end
+                t0:32 = mem32[ctx + PanicFbCtx.w]
+                if a0 >u t0 then
+                    a0 := t0
+                end
+                t1:32 = mem32[ctx + PanicFbCtx.h]
+                if a1 >u t1 then
+                    a1 := t1
+                end
+                mem64[stack + frame.panel_w] = a0
+                mem64[stack + frame.panel_h] = a1
+                t0 -= a0
+                t0 >>= 1
+                mem64[stack + frame.panel_x] = t0
+                t1 -= a1
+                t1 >>= 1
+                mem64[stack + frame.panel_y] = t1
+
+                // Draw outer border (#C93B4B), inner dark slate panel (#181A20), and crimson header bar (#7A1320)
+                a0 := ctx
+                a1 = mem64[stack + frame.panel_x]
+                a2 = mem64[stack + frame.panel_y]
+                a3 = mem64[stack + frame.panel_w]
+                a4 = mem64[stack + frame.panel_h]
+                a5:32 = mem32[ctx + PanicFbCtx.col_bdr]
+                invoke panic_fb_rect
+
+                a0 := ctx
+                a1 = mem64[stack + frame.panel_x]
+                a1 += 2
+                a2 = mem64[stack + frame.panel_y]
+                a2 += 2
+                a3 = mem64[stack + frame.panel_w]
+                a3 -= 4
+                a4 = mem64[stack + frame.panel_h]
+                a4 -= 4
+                a5:32 = mem32[ctx + PanicFbCtx.col_bg]
+                invoke panic_fb_rect
+
+                // Header bar height = row_h + 12 (2x) or row_h + 6 (1x)
+                a0 := ctx
+                a1 = mem64[stack + frame.panel_x]
+                a1 += 2
+                a2 = mem64[stack + frame.panel_y]
+                a2 += 2
+                a3 = mem64[stack + frame.panel_w]
+                a3 -= 4
+                a4 := row_h
+                a4 += 8
+                a5:32 = mem32[ctx + PanicFbCtx.col_hdr]
+                invoke panic_fb_rect
+
+                // Header title: "RUBY KERNEL PANIC"
+                px = mem64[stack + frame.panel_x]
+                px += 16
+                py = mem64[stack + frame.panel_y]
+                py += 6
+                a0 := ctx
+                a1 := px
+                a2 := py
+                addr @a3, kpanic_fb_title
+                a4:32 = mem32[ctx + PanicFbCtx.col_fg]
+                a5:32 = mem32[ctx + PanicFbCtx.col_hdr]
+                invoke panic_fb_str
+
+                // Advance py below header bar
+                py = mem64[stack + frame.panel_y]
+                py += row_h
+                py += 16
+
+                // Row 1: ARCH: <arch>  CPU : <cpu_id>
+                a0 := ctx
+                a1 := px
+                a2 := py
+                addr @a3, kpanic_fb_arch_lbl
+                a4:32 = mem32[ctx + PanicFbCtx.col_dim]
+                a5:32 = mem32[ctx + PanicFbCtx.col_bg]
+                invoke panic_fb_str
+                a1 := r0
+                a0 := ctx
+                a2 := py
+                addr @a3, kpanic_fb_arch_v
+                a4:32 = mem32[ctx + PanicFbCtx.col_fg]
+                a5:32 = mem32[ctx + PanicFbCtx.col_bg]
+                invoke panic_fb_str
+                a1 := r0
+                a0 := ctx
+                a2 := py
+                addr @a3, kpanic_fb_cpu_lbl
+                a4:32 = mem32[ctx + PanicFbCtx.col_dim]
+                a5:32 = mem32[ctx + PanicFbCtx.col_bg]
+                invoke panic_fb_str
+                a1 := r0
+                a0 := ctx
+                a2 := py
+                a3 = mem64[info + PanicInfo.cpu_id]
+                a4 = 4
+                a5:32 = mem32[ctx + PanicFbCtx.col_fg]
+                invoke panic_fb_hex
+                py += row_h
+
+                // Row 2: VEC/EC : <hex8>  ERR/ESR : <hex16>
+                a0 := ctx
+                a1 := px
+                a2 := py
+                addr @a3, kpanic_fb_v0_lbl
+                a4:32 = mem32[ctx + PanicFbCtx.col_dim]
+                a5:32 = mem32[ctx + PanicFbCtx.col_bg]
+                invoke panic_fb_str
+                a1 := r0
+                a0 := ctx
+                a2 := py
+                a3 = mem64[info + PanicInfo.vec_ec]
+                a4 = 8
+                a5:32 = mem32[ctx + PanicFbCtx.col_fg]
+                invoke panic_fb_hex
+                a1 := r0
+                a0 := ctx
+                a2 := py
+                addr @a3, kpanic_fb_v1_lbl
+                a4:32 = mem32[ctx + PanicFbCtx.col_dim]
+                a5:32 = mem32[ctx + PanicFbCtx.col_bg]
+                invoke panic_fb_str
+                a1 := r0
+                a0 := ctx
+                a2 := py
+                a3 = mem64[info + PanicInfo.err_esr]
+                a4 = 16
+                a5:32 = mem32[ctx + PanicFbCtx.col_fg]
+                invoke panic_fb_hex
+                py += row_h
+
+                // Row 3: RIP/ELR : <hex16>
+                a0 := ctx
+                a1 := px
+                a2 := py
+                addr @a3, kpanic_fb_pc_lbl
+                a4:32 = mem32[ctx + PanicFbCtx.col_dim]
+                a5:32 = mem32[ctx + PanicFbCtx.col_bg]
+                invoke panic_fb_str
+                a1 := r0
+                a0 := ctx
+                a2 := py
+                a3 = mem64[info + PanicInfo.pc]
+                a4 = 16
+                a5:32 = mem32[ctx + PanicFbCtx.col_fg]
+                invoke panic_fb_hex
+                py += row_h
+
+                // Row 4: CR2/FAR : <hex16>
+                a0 := ctx
+                a1 := px
+                a2 := py
+                addr @a3, kpanic_fb_ar_lbl
+                a4:32 = mem32[ctx + PanicFbCtx.col_dim]
+                a5:32 = mem32[ctx + PanicFbCtx.col_bg]
+                invoke panic_fb_str
+                a1 := r0
+                a0 := ctx
+                a2 := py
+                a3 = mem64[info + PanicInfo.addr]
+                a4 = 16
+                a5:32 = mem32[ctx + PanicFbCtx.col_fg]
+                invoke panic_fb_hex
+                py += row_h
+
+                // Row 5: RSP/SP  : <hex16>
+                a0 := ctx
+                a1 := px
+                a2 := py
+                addr @a3, kpanic_fb_sp_lbl
+                a4:32 = mem32[ctx + PanicFbCtx.col_dim]
+                a5:32 = mem32[ctx + PanicFbCtx.col_bg]
+                invoke panic_fb_str
+                a1 := r0
+                a0 := ctx
+                a2 := py
+                a3 = mem64[info + PanicInfo.sp]
+                a4 = 16
+                a5:32 = mem32[ctx + PanicFbCtx.col_fg]
+                invoke panic_fb_hex
+                py += row_h
+
+                // Row 6: BACKTRACE:
+                a0 := ctx
+                a1 := px
+                a2 := py
+                addr @a3, kpanic_fb_bt_lbl
+                a4:32 = mem32[ctx + PanicFbCtx.col_dim]
+                a5:32 = mem32[ctx + PanicFbCtx.col_bg]
+                invoke panic_fb_str
+                py += row_h
+
+                // Rows 7..14: #i +0x<rva8>  <full_hex16>
+                t0 = 0
+                mem64[stack + frame.idx] = t0
+                while t0 <u 8 do
+                    t1 = mem64[info + PanicInfo.bt_cnt]
+                    if t0 >=u t1 then
+                        break
+                    end
+                    // "#i"
+                    a0 := ctx
+                    a1 := px
+                    a2 := py
+                    addr @a3, kpanic_fb_hash
+                    a4:32 = mem32[ctx + PanicFbCtx.col_dim]
+                    a5:32 = mem32[ctx + PanicFbCtx.col_bg]
+                    invoke panic_fb_str
+                    a1 := r0
+                    a0 := ctx
+                    a2 := py
+                    a3 = mem64[stack + frame.idx]
+                    a4 = 1
+                    a5:32 = mem32[ctx + PanicFbCtx.col_dim]
+                    invoke panic_fb_hex
+                    // " +0x"
+                    a1 := r0
+                    a0 := ctx
+                    a2 := py
+                    addr @a3, kpanic_fb_rva_pfx
+                    a4:32 = mem32[ctx + PanicFbCtx.col_dim]
+                    a5:32 = mem32[ctx + PanicFbCtx.col_bg]
+                    invoke panic_fb_str
+                    // RVA = addr - panic_rx_start (or raw addr if below rx_start)
+                    a1 := r0
+                    t0 = mem64[stack + frame.idx]
+                    t0 <<= 3
+                    t0 += PanicInfo.bt
+                    a3 = mem64[info + t0]
+                    addr @t1, panic_rx_start
+                    t1 = mem64[t1]
+                    if t1 ~= 0 then
+                        if a3 >=u t1 then
+                            a3 -= t1
+                        end
+                    end
+                    a0 := ctx
+                    a2 := py
+                    a4 = 8
+                    a5:32 = mem32[ctx + PanicFbCtx.col_fg]
+                    invoke panic_fb_hex
+                    // "  <full_hex16>"
+                    a1 := r0
+                    a0 := ctx
+                    a2 := py
+                    addr @a3, kpanic_fb_sp2
+                    a4:32 = mem32[ctx + PanicFbCtx.col_dim]
+                    a5:32 = mem32[ctx + PanicFbCtx.col_bg]
+                    invoke panic_fb_str
+                    a1 := r0
+                    t0 = mem64[stack + frame.idx]
+                    t0 <<= 3
+                    t0 += PanicInfo.bt
+                    a3 = mem64[info + t0]
+                    a0 := ctx
+                    a2 := py
+                    a4 = 16
+                    a5:32 = mem32[ctx + PanicFbCtx.col_dim]
+                    invoke panic_fb_hex
+                    py += row_h
+                    t0 = mem64[stack + frame.idx]
+                    t0 += 1
+                    mem64[stack + frame.idx] = t0
+                end
+
+                // Flush WC framebuffer writes to display scanout
+                if_arch x86
+                    sfence
+                elseif_arch aarch64
+                    dsb sy
+                end
+            .done:
+            end
+            ret
+        end
+
+    // panic_emit_bt_and_fb(arg0=tf_ptr, arg1=uart_ok, cpu)
+    // Collects call-site-verified backtrace, emits [KPANIC-BT] on serial when uart_ok!=0, and renders GOP panic card.
+    align 4
+    contract panic_emit_bt_and_fb
+        inputs    abi.arg0, abi.arg1, cpu
+        outputs   none
+        clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
+        stack_max 688
+        stack_net 0
+    end
+    panic_emit_bt_and_fb:
+        do
+            let in_tf @ abi.arg0, in_uart @ abi.arg1
+            let tf @ abi.s0, uart_ok @ abi.s1, info @ abi.s2, idx @ abi.s3
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4
+            let r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
+
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(pinfo: u8[PanicInfo.SIZE], hbuf: u8[24]), align 16
+                tf = in_tf
+                uart_ok = in_uart
+                addr_stack @info, frame.pinfo
+
+                // Populate PanicInfo from TrapFrame + CpuLocal
+                t0 = 0
+                if cpu ~= 0 then
+                    t0:32 = mem32[cpu + tt.CpuLocal.cpu_id]
+                end
+                mem64[info + PanicInfo.cpu_id] = t0
+
+                t0 = TRAPS_IS_ARM64
+                if t0 == 0 then
+                    t0 = mem64[tf + tt.TrapFrameX64.vector]
+                    mem64[info + PanicInfo.vec_ec] = t0
+                    t0 = mem64[tf + tt.TrapFrameX64.err_code]
+                    mem64[info + PanicInfo.err_esr] = t0
+                    a1 = mem64[tf + tt.TrapFrameX64.rip]
+                    mem64[info + PanicInfo.pc] = a1
+                    t0 = mem64[tf + tt.TrapFrameX64.cr2]
+                    mem64[info + PanicInfo.addr] = t0
+                    a0 = mem64[tf + tt.TrapFrameX64.rsp]
+                    mem64[info + PanicInfo.sp] = a0
+                    a2 = 0
+                else
+                    t0 = mem64[tf + tt.TrapFrameArm64.esr_el1]
+                    mem64[info + PanicInfo.err_esr] = t0
+                    t0 >>= 26
+                    mem64[info + PanicInfo.vec_ec] = t0
+                    a1 = mem64[tf + tt.TrapFrameArm64.elr_el1]
+                    mem64[info + PanicInfo.pc] = a1
+                    t0 = mem64[tf + tt.TrapFrameArm64.far_el1]
+                    mem64[info + PanicInfo.addr] = t0
+                    a0 := tf
+                    a0 += tt.TrapFrameArm64.SIZE
+                    mem64[info + PanicInfo.sp] = a0
+                    a2 = mem64[tf + tt.TrapFrameArm64.x + 240]
+                end
+
+                // Collect up to 8 call-site-verified frames
+                a3 := info
+                a3 += PanicInfo.bt
+                a4 = 8
+                invoke panic_collect_bt
+                mem64[info + PanicInfo.bt_cnt] = r0
+
+                // Emit "[KPANIC-BT] #0=+0x... #1=+0x...\n" on serial if UART is available
+                if uart_ok ~= 0 then
+                    if r0 ~= 0 then
+                        if_arch x86
+                            lea rsi, [rel kpanic_bt_hdr]
+                            call x64_panic_cstr
+                        elseif_arch aarch64
+                            adrp x0, kpanic_bt_hdr
+                            add x0, x0, (kpanic_bt_hdr & 0xfff)
+                            bl a64_panic_cstr
+                        end
+                        idx = 0
+                        while idx <u 8 do
+                            t0 = mem64[info + PanicInfo.bt_cnt]
+                            if idx >=u t0 then
+                                break
+                            end
+                            // " #"
+                            if_arch x86
+                                lea rsi, [rel kpanic_bt_item]
+                                call x64_panic_cstr
+                            elseif_arch aarch64
+                                adrp x0, kpanic_bt_item
+                                add x0, x0, (kpanic_bt_item & 0xfff)
+                                bl a64_panic_cstr
+                            end
+                            // frame index digit
+                            addr_stack @a0, frame.hbuf
+                            a1 := idx
+                            a2 = 1
+                            invoke panic_fmt_hex
+                            addr_stack @a0, frame.hbuf
+                            if_arch x86
+                                mov rsi, rdi
+                                call x64_panic_cstr
+                                lea rsi, [rel kpanic_bt_rva]
+                                call x64_panic_cstr
+                            elseif_arch aarch64
+                                bl a64_panic_cstr
+                                adrp x0, kpanic_bt_rva
+                                add x0, x0, (kpanic_bt_rva & 0xfff)
+                                bl a64_panic_cstr
+                            end
+                            // RVA hex
+                            t0 := idx
+                            t0 <<= 3
+                            t0 += PanicInfo.bt
+                            a1 = mem64[info + t0]
+                            addr @t1, panic_rx_start
+                            t1 = mem64[t1]
+                            if t1 ~= 0 then
+                                if a1 >=u t1 then
+                                    a1 -= t1
+                                end
+                            end
+                            addr_stack @a0, frame.hbuf
+                            a2 = 8
+                            invoke panic_fmt_hex
+                            addr_stack @a0, frame.hbuf
+                            if_arch x86
+                                mov rsi, rdi
+                                call x64_panic_cstr
+                            elseif_arch aarch64
+                                bl a64_panic_cstr
+                            end
+                            idx += 1
+                        end
+                        if_arch x86
+                            lea rsi, [rel kpanic_bt_nl]
+                            call x64_panic_cstr
+                        elseif_arch aarch64
+                            adrp x0, kpanic_bt_nl
+                            add x0, x0, (kpanic_bt_nl & 0xfff)
+                            bl a64_panic_cstr
+                        end
+                    end
+                end
+
+                // Render lockless UEFI GOP panic card (no-op if headless / unmapped)
+                a0 := info
+                invoke panic_fb_render
+            end
             ret
         end
 
@@ -652,10 +2037,17 @@ end
                 end
             end
 
-            // Unhandled fatal kernel exception: broadcast PANIC_HALT IPI, emit crash line, exit QEMU (x64), halt
+            // Unhandled fatal kernel exception: atomic single-winner latch, broadcast PANIC_HALT IPI,
+            // emit [KPANIC] + [KPANIC-BT] serial & lockless GOP panic card, exit QEMU (x64), halt
             if_arch x86
                 cli
                 mov r9, @tf
+                // Atomic 0 -> 1 panic latch: re-entrant faults or peer CPUs skip GOP/serial and halt cleanly
+                lea rax, [rel panic_lock_word]
+                mov ecx, 1
+                xchg dword [rax], ecx
+                test ecx, ecx
+                jnz .panic_x64
                 // Best-effort non-blocking PANIC_HALT IPI to all peer CPUs if LAPIC is active (x2APIC or xAPIC)
                 lea rax, [rel timer_eoi_va]
                 mov rax, qword [rax]
@@ -706,6 +2098,12 @@ end
                 call x64_panic_kv
                 lea rsi, [rel kpanic_s_nl]
                 call x64_panic_cstr
+                // Collect verified backtrace ([KPANIC-BT]) and render GOP panic card BEFORE QEMU exit
+                mov rdi, r9
+                mov rsi, 1
+                push rbp
+                call panic_emit_bt_and_fb
+                pop rbp
                 mov al, typ.KTEST_EXIT_PANIC
                 mov dx, 0xf4
                 out dx, al
@@ -715,6 +2113,15 @@ end
             elseif_arch aarch64
                 msr daifset, 0xf
                 mov x5, @tf
+                // Atomic 0 -> 1 panic latch: re-entrant faults or peer CPUs skip GOP/serial and halt cleanly
+                adrp x10, panic_lock_word
+                add x10, x10, (panic_lock_word & 0xfff)
+                mov w11, 1
+            .a64_plock_cas:
+                ldaxr w12, [x10]
+                cbnz w12, .panic_a64
+                stlxr w13, w11, [x10]
+                cbnz w13, .a64_plock_cas
                 // Best-effort non-blocking PANIC_HALT SGI to peer CPUs if GICv3 is active
                 adrp x10, timer_eoi_va
                 add x10, x10, (timer_eoi_va & 0xfff)
@@ -729,6 +2136,7 @@ end
                 msr icc_sgi1r_el1, x10
                 isb
             .a64_panic_no_ipi:
+                stp x29, x30, [sp, -16]!
                 // Probe early UART fixmap via AT S1E1W before emitting panic line (never recurse on UART_KIND_NONE!)
                 movz x10, 0x0000
                 movk x10, 0xc800, lsl 32
@@ -737,8 +2145,7 @@ end
                 isb
                 mrs x10, s3_0_c7_c4_0                   // PAR_EL1
                 tst x10, 1
-                b.ne .panic_a64
-                stp x29, x30, [sp, -16]!
+                b.ne .a64_panic_no_uart
                 adrp x0, kpanic_a64_hdr
                 add x0, x0, (kpanic_a64_hdr & 0xfff)
                 ldr x1, [x5, tt.TrapFrameArm64.esr_el1]
@@ -766,6 +2173,14 @@ end
                 adrp x0, kpanic_a64_nl
                 add x0, x0, (kpanic_a64_nl & 0xfff)
                 bl a64_panic_cstr
+                mov x0, x5
+                mov x1, 1
+                b .a64_panic_bt_fb
+            .a64_panic_no_uart:
+                mov x0, x5
+                mov x1, 0
+            .a64_panic_bt_fb:
+                bl panic_emit_bt_and_fb
                 ldp x29, x30, [sp], 16
             .panic_a64:
                 wfi
