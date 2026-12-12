@@ -22,3 +22,21 @@ vendor_id = 0x10EC
 device_id = 0                  # 0 = match any Realtek RTL8111/8125/8126 NIC
 binary = "r8169.exe"
 role = "net"
+
+[[drivers]]
+name = "virtio-sound"
+class = 4
+subclass = 1
+vendor_id = 0x1AF4
+device_id = 0x1059
+binary = "audio.exe"
+role = "audio"
+
+[[drivers]]
+name = "intel-hda"
+class = 4
+subclass = 3
+vendor_id = 0
+device_id = 0
+binary = "audio.exe"
+role = "audio"
