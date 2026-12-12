@@ -126,6 +126,7 @@ export const NAT_UI_LOCK_SESSION: u32      = 159
 export const NAT_UI_NET_FETCH: u32         = 160
 export const NAT_UI_SET_KEYMAP: u32        = 161
 export const NAT_UI_GET_KEYMAP: u32        = 162
+export const NAT_UI_IS_POPOVER_OPEN: u32   = 163
 
 // Kahlua value layout mirrors (verified against user/kahlua/kahlua/kahlua_core.hydro)
 const KVAL_NIL: u32   = 0
@@ -1081,6 +1082,10 @@ region text
             runner.press_active = 0
             runner.drag_fired = 0
             runner.press_node_id = -1
+            milotic.on_window_blur(&runner.tree)
+            if runner.tree.need_relayout ~= 0 then
+                runner.need_layout = 1
+            end
         end
         milotic.set_backdrop(&runner.tree, is_backdrop)
         runner.need_resolve = 1
@@ -3400,6 +3405,14 @@ region text
             runner.need_paint = 1
             return 0
 
+        when NAT_UI_IS_POPOVER_OPEN then
+            local open: u32 = 0
+            if runner.tree.popover.visible ~= 0 and runner.tree.popover.anim.closing == 0 then
+                open = 1
+            end
+            kcore.kval_set_bool(arg_slot(vm, nargs, 0) as *u8, open)
+            return 1
+
         when NAT_UI_SHOW_DIALOG then
             if nargs < 1 then return 0 end
             local ds: mtypes.DialogSpec
@@ -4762,7 +4775,9 @@ region text
         runner.press_active = 0
         runner.drag_fired = 0
         runner.press_node_id = -1
-        milotic.on_pointer_button_at(&runner.tree, -10000, -10000, 1, 0, 0)
+        milotic.cancel_active_interaction(&runner.tree)
+        runner.need_resolve = 1
+        runner.need_paint = 1
     end
 
     export function check_drag_hysteresis(runner: *RunnerState, x_pt: i32, y_pt: i32, out_buf: *u8, out_cap: u64): u64

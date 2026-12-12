@@ -532,6 +532,7 @@ region rodata, alloc, align=16
     str_ui_proc_list:         byte "ui_proc_list"
     str_ui_show_popover:      byte "ui_show_popover"
     str_ui_hide_popover:      byte "ui_hide_popover"
+    str_ui_is_popover_open:   byte "ui_is_popover_open"
     str_ui_set_class:         byte "ui_set_class"
     str_ui_launch_args:       byte "ui_launch_args"
     str_fs_read:              byte "fs_read"
@@ -4534,6 +4535,12 @@ region text, exec, align=16
                 invoke kvm.kahlua_vm_register_native
 
                 addr @a0, kahlua_vm
+                addr @a1, str_ui_is_popover_open
+                a2 = 18
+                a3 = rcore.NAT_UI_IS_POPOVER_OPEN
+                invoke kvm.kahlua_vm_register_native
+
+                addr @a0, kahlua_vm
                 addr @a1, str_ui_set_class
                 a2 = 12
                 a3 = rcore.NAT_UI_SET_CLASS
@@ -5675,9 +5682,7 @@ region text, exec, align=16
                     elseif t0:32 == proto.POINTER_LEAVE then
                         addr @a0, runner
                         a0 += rcore.RunnerState.tree
-                        a1 = -1
-                        a2 = -1
-                        invoke milotic.on_pointer_move
+                        invoke milotic.on_pointer_leave
                     elseif t0:32 == proto.POINTER_CANCEL then
                         addr @a0, runner
                         invoke rcore.cancel_tree_pressed

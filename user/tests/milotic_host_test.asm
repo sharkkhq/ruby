@@ -1049,14 +1049,29 @@ test_interaction_suite:
     test eax, eax
     js .fail
 
-    // 4.7: HeaderBar close-left, maximize-right, empty drag-move & 8-edge resize detection
-    // Resize top-left corner (2, 2) -> EDGE_LEFT | EDGE_TOP
+    // 4.7: HeaderBar close-left, maximize-right, empty drag-move & inner viewport clicks NOT stolen as resize
+    // Resize helper still detects top-left corner (2, 2) -> EDGE_LEFT | EDGE_TOP,
+    // while on_pointer_button at (2, 2) does NOT steal clicks as EVENT_BEGIN_RESIZE (Porygon's 8pt outer halo owns resize)
     lea rdi, [rip + ui_tree]
     mov esi, 2
     mov edx, 2
     call milotic.detect_resize_edge
     cmp eax, proto.EDGE_LEFT | proto.EDGE_TOP
     jne .fail
+    lea rdi, [rip + ui_tree]
+    mov esi, 2
+    mov edx, 2
+    mov ecx, 1
+    mov r8d, 1
+    call milotic.on_pointer_button
+    cmp eax, mtypes.EVENT_BEGIN_RESIZE
+    je .fail
+    lea rdi, [rip + ui_tree]
+    mov esi, 2
+    mov edx, 2
+    mov ecx, 1
+    xor r8d, r8d
+    call milotic.on_pointer_button
 
     // Close button click (press + release inside close_rect_pt) -> EVENT_CLOSE_REQUESTED
     mov r13d, dword [rip + ui_tree + mtypes.Tree.close_rect_pt + mtypes.Rect.x]
