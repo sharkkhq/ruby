@@ -31,14 +31,16 @@ const OFF_OUT_BUF:      u64 = 7757824       // 64 KiB stdout/bug.toml scratch
 const CAP_OUT_BUF:      u64 = 65536
 const OFF_DEDUP_SIGS:   u64 = 7823360       // 4096 * 8B = 32 KiB in-memory unique sig hashes
 const OFF_RX_SCRATCH:   u64 = 7856128       // 4 KiB peer drain scratch (keeps AArch64 stack frames tiny)
-const OFF_STATE_BITS:     u64 = 7864320       // 8 KiB = 65536-bit unique reachable state bitmap (worker)
-const OFF_AGG_BITS:       u64 = 7872512       // 8 KiB = 65536-bit merged state bitmap (parent)
-const OFF_TMP_BITS:       u64 = 7880704       // 8 KiB = pipe read scratch (parent)
-const OFF_EDGE_BITS:      u64 = 7888896       // 8 KiB = 65536-bit unique 5-tuple transition bitmap (worker)
-const OFF_AGG_EDGE_BITS:  u64 = 7897088       // 8 KiB = merged 5-tuple transition bitmap (parent)
-const OFF_FEDGE_BITS:     u64 = 7905280       // 8 KiB = 65536-bit unique fault-bearing 5-tuple bitmap (worker)
-const OFF_AGG_FEDGE_BITS: u64 = 7913472       // 8 KiB = merged fault-bearing 5-tuple bitmap (parent)
-const STATE_BIT_WORDS:    u32 = 1024          // 1024 * 64 = 65,536 buckets
+const OFF_STATE_BITS:     u64 = 7864320       // 32 KiB = 262,144-bit unique reachable state bitmap (worker)
+const OFF_AGG_BITS:       u64 = 7897088       // 32 KiB = 262,144-bit merged state bitmap (parent)
+const OFF_EDGE_BITS:      u64 = 7929856       // 256 KiB = 2,097,152-bit unique 5-tuple transition bitmap (worker)
+const OFF_AGG_EDGE_BITS:  u64 = 8192000       // 256 KiB = 2,097,152-bit merged 5-tuple transition bitmap (parent)
+const OFF_FEDGE_BITS:     u64 = 8454144       // 256 KiB = 2,097,152-bit unique fault-bearing 5-tuple bitmap (worker)
+const OFF_AGG_FEDGE_BITS: u64 = 8716288       // 256 KiB = 2,097,152-bit merged fault-bearing 5-tuple bitmap (parent)
+const OFF_TMP_BITS:       u64 = 8978432       // 256 KiB = pipe read scratch (parent, ends at 9,240,576 < 12 MiB)
+const STATE_BIT_WORDS:    u32 = 4096          // 4,096 * 64 = 262,144 state buckets (18-bit hash)
+const EDGE_BIT_WORDS:     u32 = 32768         // 32,768 * 64 = 2,097,152 5-tuple buckets (21-bit hash)
+const EDGE_BITMAP_BITS:   u64 = 2097152
 
 // ---- Fault Bitmask & Recovery Outcome Codes for 5-Tuple (S_before, Op, Fault, S_after, Outcome) ----
 const FBIT_OOM:          u32 = 1 << 0
@@ -48,6 +50,7 @@ const FBIT_HOTPLUG:      u32 = 1 << 3
 const FBIT_HOSTILE:      u32 = 1 << 4
 const FBIT_LOCK_DPMS:    u32 = 1 << 5
 const FBIT_TIMER:        u32 = 1 << 6
+const FBIT_MODESET_FAIL: u32 = 1 << 7
 
 const OUTCOME_STEADY:          u32 = 0
 const OUTCOME_TRANSITIONED:    u32 = 1
@@ -55,28 +58,32 @@ const OUTCOME_RECOVERED_CLEAN: u32 = 2
 const OUTCOME_DEGRADED_SAFE:   u32 = 3
 const OUTCOME_VIOLATION:       u32 = 4
 
-// ---- 20-Cell Critical Porygon Transition Matrix (A --[Op + Fault]--> B, Outcome) ----
-const PTRANS_COUNT:                 u32 = 20
-const PTRANS_IDLE_TO_GRAB_MOVE:     u32 = 0
-const PTRANS_IDLE_TO_GRAB_RESIZE:   u32 = 1
-const PTRANS_IDLE_TO_GRAB_DRAG:     u32 = 2
-const PTRANS_GRAB_TO_SNAP:          u32 = 3
-const PTRANS_GRAB_LOCK_TO_LOCKED:   u32 = 4
-const PTRANS_GRAB_DROP_TO_CLEAN:    u32 = 5
-const PTRANS_OV_LOCK_TO_LOCKED:     u32 = 6
-const PTRANS_ALTTAB_LOCK_TO_LOCKED: u32 = 7
-const PTRANS_LOCKED_TO_DPMS:        u32 = 8
-const PTRANS_DPMS_UNLOCK_TO_NORM:   u32 = 9
-const PTRANS_DPMS_KEY_TO_LOCKED:    u32 = 10
-const PTRANS_INFLIGHT_HP_TO_RPEND:  u32 = 11
-const PTRANS_RPEND_VBL_TO_RESIZED:  u32 = 12
-const PTRANS_HP_OOM_RECOVERED:      u32 = 13
-const PTRANS_SHOT_OOM_RECOVERED:    u32 = 14
-const PTRANS_REM_ATTACH_ACTIVE:     u32 = 15
-const PTRANS_REM_HP_RESYNCED:       u32 = 16
-const PTRANS_REM_STARVE_RECOVERED:  u32 = 17
-const PTRANS_REM_DROP_DETACHED:     u32 = 18
-const PTRANS_CLOSE_GHOST_TO_FREED:  u32 = 19
+// ---- 24-Cell Critical Porygon Transition Matrix (A --[Op + Fault]--> B, Outcome) ----
+const PTRANS_COUNT:                   u32 = 24
+const PTRANS_IDLE_TO_GRAB_MOVE:       u32 = 0
+const PTRANS_IDLE_TO_GRAB_RESIZE:     u32 = 1
+const PTRANS_IDLE_TO_GRAB_DRAG:       u32 = 2
+const PTRANS_GRAB_TO_SNAP:            u32 = 3
+const PTRANS_GRAB_LOCK_TO_LOCKED:     u32 = 4
+const PTRANS_GRAB_DROP_TO_CLEAN:      u32 = 5
+const PTRANS_OV_LOCK_TO_LOCKED:       u32 = 6
+const PTRANS_ALTTAB_LOCK_TO_LOCKED:   u32 = 7
+const PTRANS_LOCKED_TO_DPMS:          u32 = 8
+const PTRANS_DPMS_UNLOCK_TO_NORM:     u32 = 9
+const PTRANS_DPMS_KEY_TO_LOCKED:      u32 = 10
+const PTRANS_INFLIGHT_HP_TO_RPEND:    u32 = 11
+const PTRANS_RPEND_VBL_TO_RESIZED:    u32 = 12
+const PTRANS_HP_OOM_RECOVERED:        u32 = 13
+const PTRANS_SHOT_OOM_RECOVERED:      u32 = 14
+const PTRANS_REM_ATTACH_ACTIVE:       u32 = 15
+const PTRANS_REM_HP_RESYNCED:         u32 = 16
+const PTRANS_REM_STARVE_RECOVERED:    u32 = 17
+const PTRANS_REM_DROP_DETACHED:       u32 = 18
+const PTRANS_CLOSE_GHOST_TO_FREED:    u32 = 19
+const PTRANS_OOM_HEAL_RECOVER:        u32 = 20
+const PTRANS_MODESET_FAIL_PRESENT:    u32 = 21
+const PTRANS_SERVICE_RESTART_RECOVER: u32 = 22
+const PTRANS_QUIESCE_STEADY_STATE:    u32 = 23
 
 // ---- 24-Cell (ActiveState x Fault) Combination Matrix Bits ----
 const PCOMBO_COUNT:             u32 = 24
@@ -166,6 +173,10 @@ const PINV_REMOTE_CREDITS:    u32 = 10  // remote_credits > 2 or non-zero remote
 const PINV_CANARY_PIXEL:      u32 = 11  // settled unlocked scanout rendered all-zero black pixels
 const PINV_POST_CLOSE_LEAK:   u32 = 12  // leaked surface slot after all clients disconnected
 const PINV_TRANSITION_LAW:    u32 = 13  // illegal state transition (lock escape, DPMS wake unlock, or OOM scanout brick)
+const PINV_RECOVERY_OOM:      u32 = 14  // R1: after OOM clears, stalled client/frame presentation failed to recover in bound
+const PINV_RECOVERY_MODESET:  u32 = 15  // R3: after display modeset failure, existing display failed to keep presenting
+const PINV_RECOVERY_RESTART:  u32 = 16  // R4: after service restart/reconnect, remote/client session failed to recover
+const PINV_RECOVERY_STEADY:   u32 = 17  // R5: after all faults cease, leaked resources (VMO/handle/backing/timer) or idle CPU spin
 
 // ---- Deterministic Chaos Event Opcodes ----
 const EV_OPEN_WIN:      u32 = 1
@@ -243,6 +254,8 @@ struct EpisodeStats
     kviol_code:       u32
     fail_step:        u32
     fail_ev_kind:     u32
+    fail_detail:      u64
+    fail_aux:         u64
     steps_run:        u32
     yields:           u32
     frames_composed:  u64
@@ -285,18 +298,23 @@ struct PorySnap
     drop_cnt:     u64
     hostile_cnt:  u64
     timer_cnt:    u64
+    modeset_cnt:  u64
 end
 
 struct EpCtx
-    arena:          *u8
-    ptrs:           *const PorygonPtrs
-    sk:             *sim.SimKernel
-    shell_chan:     u32
-    remote_chan:    i32
-    remote_starve:  u32
-    profile:        u32     // Swarm chaos profile 0..4
-    clients:        [8]SimClient
-    stats:          EpisodeStats
+    arena:             *u8
+    ptrs:              *const PorygonPtrs
+    sk:                *sim.SimKernel
+    shell_chan:        u32
+    remote_chan:       i32
+    remote_starve:     u32
+    profile:           u32     // Swarm chaos profile 0..4
+    baseline_vmos:     u32
+    baseline_handles:  u32
+    remote_attach_cnt: u32
+    remote_damage_cnt: u32
+    clients:           [8]SimClient
+    stats:             EpisodeStats
 end
 
 struct CampaignCfg
@@ -445,6 +463,10 @@ region text
         elseif code == PINV_CANARY_PIXEL then return "CANARY_PIXEL_MISSING"
         elseif code == PINV_POST_CLOSE_LEAK then return "POST_CLOSE_SLOT_OR_HANDLE_LEAK"
         elseif code == PINV_TRANSITION_LAW then return "ILLEGAL_STATE_TRANSITION"
+        elseif code == PINV_RECOVERY_OOM then return "BOUNDED_RECOVERY_OOM_STALLED"
+        elseif code == PINV_RECOVERY_MODESET then return "BOUNDED_RECOVERY_MODESET_BRICKED"
+        elseif code == PINV_RECOVERY_RESTART then return "BOUNDED_RECOVERY_RESTART_LOST"
+        elseif code == PINV_RECOVERY_STEADY then return "BOUNDED_RECOVERY_STEADY_LEAK_OR_SPIN"
         end
         return "UNKNOWN"
     end
@@ -534,10 +556,10 @@ region text
         return c
     end
 
-    function count_state_bits(bits: *const u64): u64
+    function count_bitmap_bits(bits: *const u64, words: u32): u64
         local tot: u64 = 0
         local i: u32 = 0
-        while i < STATE_BIT_WORDS do
+        while i < words do
             tot += popcount64(bits[i])
             i += 1
         end
@@ -577,6 +599,10 @@ region text
         elseif bit == PTRANS_REM_STARVE_RECOVERED then return "remote_starved+[ACK]->flowing"
         elseif bit == PTRANS_REM_DROP_DETACHED then return "remote+[DROP]->detached"
         elseif bit == PTRANS_CLOSE_GHOST_TO_FREED then return "closing_ghost->freed"
+        elseif bit == PTRANS_OOM_HEAL_RECOVER then return "oom_clear->service_recovered"
+        elseif bit == PTRANS_MODESET_FAIL_PRESENT then return "modeset_fail->existing_presents"
+        elseif bit == PTRANS_SERVICE_RESTART_RECOVER then return "service_restart->session_recovered"
+        elseif bit == PTRANS_QUIESCE_STEADY_STATE then return "faults_cease->steady_zero_leak"
         end
         return "unknown"
     end
@@ -654,9 +680,10 @@ region text
         out.drop_cnt = ctx.stats.peer_drops
         out.hostile_cnt = ctx.stats.hostile_msgs
         out.timer_cnt = ctx.sk.cov_timers_fired
+        out.modeset_cnt = ctx.sk.cov_modeset_fails
     end
 
-    // Records 5-tuple (S_before, Op, Fault, S_after, Outcome), marks 20-cell critical edge matrix,
+    // Records 5-tuple (S_before, Op, Fault, S_after, Outcome), marks 24-cell critical edge matrix,
     // and enforces sequence-dependent transition-safety laws! Returns PINV_OK or PINV_TRANSITION_LAW.
     function record_porygon_transition(ctx: *EpCtx, before: *const PorySnap, op_kind: u32, after: *const PorySnap, inv: u32): u32
         local fbits: u32 = 0
@@ -667,6 +694,7 @@ region text
         if after.hostile_cnt > before.hostile_cnt then fbits = fbits | FBIT_HOSTILE end
         if after.locked ~= before.locked or after.dpms ~= before.dpms then fbits = fbits | FBIT_LOCK_DPMS end
         if after.timer_cnt > before.timer_cnt then fbits = fbits | FBIT_TIMER end
+        if after.modeset_cnt > before.modeset_cnt then fbits = fbits | FBIT_MODESET_FAIL end
 
         // Classify Recovery Outcome
         local outcome: u32 = OUTCOME_STEADY
@@ -680,12 +708,12 @@ region text
             outcome = OUTCOME_TRANSITIONED
         end
 
-        // Hash 5-tuple (S_before, Op, Fault, S_after, Outcome) -> 65,536-bit transition edge bitmap!
+        // Hash 5-tuple (S_before, Op, Fault, S_after, Outcome) -> 2,097,152-bit (21-bit) transition edge bitmap!
         local h: u64 = sim.splitmix64(before.vec ^ ((op_kind as u64) * 0x9E3779B97F4A7C15))
         h = sim.splitmix64(h ^ ((fbits as u64) << 40) ^ ((outcome as u64) << 56) ^ after.vec)
-        local h16: u64 = h & 0xFFFF
-        local wi: u32 = (h16 >> 6) as u32
-        local bi: u64 = h16 & 63
+        local h21: u64 = h & 0x1FFFFF
+        local wi: u32 = (h21 >> 6) as u32
+        local bi: u64 = h21 & 63
         local ebits: *u64 = arena_ptr(ctx.arena, OFF_EDGE_BITS) as *u64
         ebits[wi] = ebits[wi] | ((1 as u64) << bi)
         ctx.stats.trans_samples = ctx.stats.trans_samples + 1
@@ -811,10 +839,10 @@ region text
         vec = vec | (((rem_cr & 3) as u64) << 22)
         vec = vec | (((rem_ac & 1) as u64) << 24)
 
-        local h16: u64 = sim.splitmix64(vec) & 0xFFFF
+        local h18: u64 = sim.splitmix64(vec) & 0x3FFFF
         local bits: *u64 = arena_ptr(ctx.arena, OFF_STATE_BITS) as *u64
-        local word_i: u32 = (h16 >> 6) as u32
-        local bit_i: u64 = h16 & 63
+        local word_i: u32 = (h18 >> 6) as u32
+        local bit_i: u64 = h18 & 63
         bits[word_i] = bits[word_i] | ((1 as u64) << bit_i)
         ctx.stats.state_samples = ctx.stats.state_samples + 1
     end
@@ -1153,11 +1181,16 @@ region text
             while sim.sim_host_recv_chan(ctx.sk, rc, rx, 4096, &rlen, &rht) do
                 if rlen >= 16 then
                     local hdr: *const proto.Header = rx as *const proto.Header
-                    if hdr.kind == (proto.REMOTE_FRAME_DAMAGE as u16) and ctx.remote_starve == 0 then
-                        local ack: proto.Header
-                        ack.kind = proto.REMOTE_FRAME_ACK as u16
-                        ack.flags = 0; ack.size = 16; ack.serial = hdr.serial; ack.aux = 0
-                        sim.sim_host_send_chan(ctx.sk, rc, (&ack) as *const u8, 16, 0, 0)
+                    if hdr.kind == (proto.REMOTE_SCANOUT_ATTACH as u16) then
+                        ctx.remote_attach_cnt = ctx.remote_attach_cnt + 1
+                    elseif hdr.kind == (proto.REMOTE_FRAME_DAMAGE as u16) then
+                        ctx.remote_damage_cnt = ctx.remote_damage_cnt + 1
+                        if ctx.remote_starve == 0 then
+                            local ack: proto.Header
+                            ack.kind = proto.REMOTE_FRAME_ACK as u16
+                            ack.flags = 0; ack.size = 16; ack.serial = hdr.serial; ack.aux = 0
+                            sim.sim_host_send_chan(ctx.sk, rc, (&ack) as *const u8, 16, 0, 0)
+                        end
                     end
                 end
             end
@@ -1785,8 +1818,13 @@ region text
             local prev_oom: u32 = sk.fault_oom_pct
             local oom0: u64 = sk.cov_oom_injected
             if (op.c & 1) == 0 then sk.fault_oom_pct = 50 end
-            local nw: u32 = 263 + (op.d % 160)
-            local nh: u32 = 197 + (op.e % 120)
+            // Exercise BOTH valid >= 640x480 atomic-swap resizes (75%) and out-of-range rejections (25%)!
+            local nw: u32 = 640 + (op.d % 640)
+            local nh: u32 = 480 + (op.e % 480)
+            if (op.f & 3) == 0 then
+                nw = 263 + (op.d % 160)
+                nh = 197 + (op.e % 120)
+            end
             sim.sim_host_resize_display(sk, nw, nh)
             if pump_porygon(ctx) ~= PINV_OK then sk.fault_oom_pct = prev_oom; sk.fault_vblank_max_ms = prev_vbl; return end
             snap_porygon_state(ctx, &sb)
@@ -1866,6 +1904,250 @@ region text
         end
     end
 
+    // ========================================================================
+    // Wave 6: Bounded Temporal Recovery & Steady-State Quiescence Verifier
+    //   R1: OOM clears -> stalled client & presentation recover within bound
+    //   R3: Display modeset fails -> existing mode & backing keep presenting
+    //   R4: Service restarts -> remote client reconnects, attaches & receives frames
+    //   R5: All faults cease -> exact zero-leak steady state & 0% idle CPU
+    // ========================================================================
+    function verify_porygon_bounded_recovery(ctx: *EpCtx, seed: u64): u32
+        local sk: *sim.SimKernel = ctx.sk
+        local cbase: u64 = ctx.ptrs.pory_comp_ptr
+        local inv: u32 = PINV_OK
+        local sa: PorySnap
+        local sb: PorySnap
+
+        // 0. Clear all injected faults and ensure unlocked/unblanked desktop
+        sk.faults_armed = 0
+        sk.fault_oom_pct = 0
+        sk.fault_eagain_pct = 0
+        sk.fault_modeset_pct = 0
+        sk.fault_modeset_once = 0
+        sk.fault_vblank_max_ms = 0
+        sk.fault_toctou_pct = 0
+        ctx.remote_starve = 0
+
+        if rd_u32(cbase, CS_LOCKED) ~= 0 or rd_u32(cbase, CS_DPMS_BLANKED) ~= 0 then
+            send_shell_hdr(ctx, proto.SHELL_UNLOCK_RESULT as u16, 0, 0, 0, 0)
+            inv = pump_porygon(ctx)
+            if inv ~= PINV_OK then return inv end
+        end
+
+        // Drain any lingering VBlank / animation / resize_pending before recovery probes (bounded <= 30 * 20ms = 600ms)
+        local pre_i: u32 = 0
+        while pre_i < 30 do
+            if rd_u32(cbase, CS_PRESENT_IN_FLIGHT) == 0 and rd_u32(cbase, CS_RESIZE_PENDING) == 0 and rd_u32(cbase, CS_ANIM_ACTIVE) == 0 then break end
+            sk.now_ns = sk.now_ns + 20000000
+            inv = pump_porygon(ctx)
+            if inv ~= PINV_OK then return inv end
+            pre_i += 1
+        end
+        if rd_u32(cbase, CS_PRESENT_IN_FLIGHT) ~= 0 or rd_u32(cbase, CS_RESIZE_PENDING) ~= 0 or rd_u32(cbase, CS_ANIM_ACTIVE) ~= 0 then
+            ctx.stats.fail_detail = 0x500
+            ctx.stats.fail_aux = ((rd_u32(cbase, CS_PRESENT_IN_FLIGHT) as u64) << 32) | ((rd_u32(cbase, CS_ANIM_ACTIVE) as u64) << 16) | (rd_u32(cbase, CS_RESIZE_PENDING) as u64)
+            return PINV_RECOVERY_STEADY
+        end
+
+        // ---- R1: Memory Recovery (OOM clears -> stalled client & frame presentation recover) ----
+        if sk.cov_oom_injected > 0 or (seed & 1) == 0 then
+            snap_porygon_state(ctx, &sa)
+            local p0: u64 = rd_u64(cbase, CS_PRESENT_SEQ)
+            local sc_slot: i32 = open_synthetic_client(ctx, proto.ROLE_WINDOW as u32, 160, 120, 0xFF44AA66, 0)
+            local ev: devt.InputEvent
+            sim.sk_zero((&ev) as *u8, 48)
+            ev.kind = devt.IN_POINTER_MOVE as u16; ev.flags = devt.PTR_F_ABS as u16
+            ev.c = 3000; ev.d = 11111
+            sim.sim_host_push_input(sk, &ev)
+            local r1_ok: bool = false
+            local r1_i: u32 = 0
+            while r1_i < 12 do
+                inv = pump_porygon(ctx)
+                if inv ~= PINV_OK then return inv end
+                if rd_u64(cbase, CS_SCANOUT_VA) ~= 0 and rd_u64(cbase, CS_PRESENT_SEQ) > p0 then
+                    if sc_slot < 0 or ctx.clients[sc_slot as u32].last_cfg_serial ~= 0 then
+                        r1_ok = true
+                        break
+                    end
+                end
+                sk.now_ns = sk.now_ns + 20000000
+                r1_i += 1
+            end
+            if not r1_ok then return PINV_RECOVERY_OOM end
+            snap_porygon_state(ctx, &sb)
+            mark_trans(ctx, PTRANS_OOM_HEAL_RECOVER)
+            inv = record_porygon_transition(ctx, &sa, EV_OPEN_WIN, &sb, PINV_OK)
+            if inv ~= PINV_OK then return inv end
+        end
+
+        // ---- R3: Display Modeset Failure -> Existing Display Continues Presenting ----
+        if (seed % 3) == 0 or sk.cov_modeset_fails == 0 then
+            // Ensure no present is in flight so handle_display_resize executes synchronously
+            local w_i: u32 = 0
+            while w_i < 8 and rd_u32(cbase, CS_PRESENT_IN_FLIGHT) ~= 0 do
+                sk.now_ns = sk.now_ns + 20000000
+                inv = pump_porygon(ctx)
+                if inv ~= PINV_OK then return inv end
+                w_i += 1
+            end
+            snap_porygon_state(ctx, &sa)
+            local old_w: u32 = rd_u32(cbase, CS_SCREEN_W)
+            local old_h: u32 = rd_u32(cbase, CS_SCREEN_H)
+            local old_va: u64 = rd_u64(cbase, CS_SCANOUT_VA)
+            local mf0: u64 = sk.cov_modeset_fails
+            local nw: u32 = 800
+            local nh: u32 = 600
+            if old_w == 800 and old_h == 600 then nw = 1024; nh = 768 end
+
+            sk.fault_modeset_once = 1
+            sim.sim_host_resize_display(sk, nw, nh)
+            inv = pump_porygon(ctx)
+            if inv ~= PINV_OK then return inv end
+
+            // Verify modeset failure occurred AND existing mode + scanout + exact per-output backings survived intact!
+            if sk.cov_modeset_fails <= mf0 then ctx.stats.fail_detail = 0x301; ctx.stats.fail_aux = (old_w as u64) << 32 | (old_h as u64); return PINV_RECOVERY_MODESET end
+            if rd_u32(cbase, CS_SCREEN_W) ~= old_w or rd_u32(cbase, CS_SCREEN_H) ~= old_h then ctx.stats.fail_detail = 0x302; ctx.stats.fail_aux = (rd_u32(cbase, CS_SCREEN_W) as u64) << 32 | (old_w as u64); return PINV_RECOVERY_MODESET end
+            if rd_u64(cbase, CS_SCANOUT_VA) ~= old_va or old_va == 0 then ctx.stats.fail_detail = 0x303; ctx.stats.fail_aux = rd_u64(cbase, CS_SCANOUT_VA); return PINV_RECOVERY_MODESET end
+            local lb3: u32 = sim.sim_count_live_backings(sk)
+            local oc3: u32 = rd_u32(cbase, CS_OUTPUT_COUNT)
+            if lb3 ~= oc3 then ctx.stats.fail_detail = 0x304; ctx.stats.fail_aux = ((lb3 as u64) << 32) | (oc3 as u64); return PINV_RECOVERY_MODESET end
+
+            // Verify existing display CONTINUES presenting fresh frames cleanly within <= 8 yields!
+            local pm0: u64 = rd_u64(cbase, CS_PRESENT_SEQ)
+            local ev3: devt.InputEvent
+            sim.sk_zero((&ev3) as *u8, 48)
+            ev3.kind = devt.IN_POINTER_MOVE as u16; ev3.flags = devt.PTR_F_ABS as u16
+            ev3.c = 6000; ev3.d = 14444
+            sim.sim_host_push_input(sk, &ev3)
+            local r3_ok: bool = false
+            local r3_i: u32 = 0
+            while r3_i < 8 do
+                inv = pump_porygon(ctx)
+                if inv ~= PINV_OK then return inv end
+                if rd_u64(cbase, CS_PRESENT_SEQ) > pm0 then r3_ok = true; break end
+                sk.now_ns = sk.now_ns + 20000000
+                r3_i += 1
+            end
+            sk.disp_pref_w = old_w
+            sk.disp_pref_h = old_h
+            if not r3_ok then
+                ctx.stats.fail_detail = 0x305
+                ctx.stats.fail_aux = ((rd_u32(cbase, CS_DPMS_BLANKED) as u64) << 48) | ((rd_u32(cbase, CS_LOCKED) as u64) << 40) | ((rd_u32(cbase, CS_PRESENT_IN_FLIGHT) as u64) << 32) | ((rd_u32(cbase, CS_PACE_TIMER_ARMED) as u64) << 24) | ((rd_u32(cbase, CS_GRAB_MODE) as u64) << 16) | (pm0 & 0xFFFF)
+                return PINV_RECOVERY_MODESET
+            end
+            snap_porygon_state(ctx, &sb)
+            mark_trans(ctx, PTRANS_MODESET_FAIL_PRESENT)
+            inv = record_porygon_transition(ctx, &sa, EV_HOTPLUG, &sb, PINV_OK)
+            if inv ~= PINV_OK then return inv end
+        end
+
+        // ---- R4: Service Restart -> Remote Client Recovers Session & Live Frames ----
+        if (seed % 3) == 1 or ctx.remote_chan >= 0 then
+            snap_porygon_state(ctx, &sa)
+            if ctx.remote_chan >= 0 then
+                sim.sim_host_close_chan(sk, ctx.remote_chan as u32)
+                ctx.remote_chan = -1
+                inv = pump_porygon(ctx)
+                if inv ~= PINV_OK then return inv end
+                if rd_u64(cbase, CS_REMOTE_H) ~= 0 then return PINV_RECOVERY_RESTART end
+            end
+            local nrc: i32 = sim.sim_chan_create(sk)
+            if nrc < 0 then return PINV_RECOVERY_RESTART end
+            local att0: u32 = ctx.remote_attach_cnt
+            local dmg0: u32 = ctx.remote_damage_cnt
+            if not send_shell_hdr(ctx, proto.SHELL_SET_REMOTE as u16, 0, 0x3F, typ.OBJ_CHANNEL_END as u32, nrc as u32) then
+                return PINV_RECOVERY_RESTART
+            end
+            ctx.remote_chan = nrc
+            local rh: proto.Header
+            rh.kind = proto.REMOTE_HELLO as u16; rh.flags = 0; rh.size = 16; rh.serial = 99; rh.aux = 0x3F
+            sim.sim_host_send_chan(sk, nrc as u32, (&rh) as *const u8, 16, 0, 0)
+            local ev4: devt.InputEvent
+            sim.sk_zero((&ev4) as *u8, 48)
+            ev4.kind = devt.IN_POINTER_MOVE as u16; ev4.flags = devt.PTR_F_ABS as u16
+            ev4.c = 2000; ev4.d = 18888
+            sim.sim_host_push_input(sk, &ev4)
+            local r4_ok: bool = false
+            local r4_i: u32 = 0
+            while r4_i < 12 do
+                inv = pump_porygon(ctx)
+                if inv ~= PINV_OK then return inv end
+                if rd_u64(cbase, CS_REMOTE_H) ~= 0 and ctx.remote_attach_cnt > att0 and ctx.remote_damage_cnt > dmg0 then
+                    r4_ok = true
+                    break
+                end
+                sk.now_ns = sk.now_ns + 20000000
+                r4_i += 1
+            end
+            if not r4_ok then return PINV_RECOVERY_RESTART end
+            snap_porygon_state(ctx, &sb)
+            mark_trans(ctx, PTRANS_SERVICE_RESTART_RECOVER)
+            inv = record_porygon_transition(ctx, &sa, EV_REMOTE_OP, &sb, PINV_OK)
+            if inv ~= PINV_OK then return inv end
+        end
+
+        // ---- R5: All Faults Cease -> Bounded Drain, Zero-Leak Steady State & 0% Idle CPU ----
+        snap_porygon_state(ctx, &sa)
+        local ci: u32 = 0
+        while ci < MAX_SIM_CLIENTS do
+            if ctx.clients[ci].active ~= 0 then
+                sim.sim_host_close_chan(sk, ctx.clients[ci].chan_idx)
+                ctx.clients[ci].active = 0
+            end
+            ci += 1
+        end
+        if ctx.remote_chan >= 0 then
+            sim.sim_host_close_chan(sk, ctx.remote_chan as u32)
+            ctx.remote_chan = -1
+        end
+        local drain_i: u32 = 0
+        while drain_i < 40 do
+            inv = pump_porygon(ctx)
+            if inv ~= PINV_OK then return inv end
+            local dl2: u64 = sim.sim_next_deadline_ns(sk)
+            if dl2 == 0 or dl2 > (sk.now_ns + 500000000) then break end
+            sk.now_ns = dl2
+            drain_i += 1
+        end
+
+        // Verify ALL surface slots freed + exact steady-state resource bounds!
+        local si: u32 = 0
+        while si < (pstate.MAX_SURFACES as u32) do
+            local sp: *const pstate.SurfaceSlot = slot_ptr(ctx.ptrs.pory_surfaces_ptr, si)
+            if sp.in_use ~= 0 then return PINV_POST_CLOSE_LEAK end
+            si += 1
+        end
+        if rd_u32(cbase, CS_PRESENT_IN_FLIGHT) ~= 0 or rd_u32(cbase, CS_RESIZE_PENDING) ~= 0 then ctx.stats.fail_detail = 0x501; ctx.stats.fail_aux = ((rd_u32(cbase, CS_PRESENT_IN_FLIGHT) as u64) << 32) | (rd_u32(cbase, CS_RESIZE_PENDING) as u64); return PINV_RECOVERY_STEADY end
+        if rd_u32(cbase, CS_ANIM_ACTIVE) ~= 0 or rd_u32(cbase, CS_GRAB_MODE) ~= 0 or rd_u64(cbase, CS_REMOTE_H) ~= 0 then ctx.stats.fail_detail = 0x502; ctx.stats.fail_aux = ((rd_u32(cbase, CS_ANIM_ACTIVE) as u64) << 32) | (rd_u32(cbase, CS_GRAB_MODE) as u64); return PINV_RECOVERY_STEADY end
+        local lb5: u32 = sim.sim_count_live_backings(sk)
+        local oc5: u32 = rd_u32(cbase, CS_OUTPUT_COUNT)
+        if lb5 ~= oc5 then ctx.stats.fail_detail = 0x503; ctx.stats.fail_aux = ((lb5 as u64) << 32) | (oc5 as u64); return PINV_RECOVERY_STEADY end
+        local lv5: u32 = sim.sim_count_live_vmos(sk)
+        if lv5 > (ctx.baseline_vmos + 3) then ctx.stats.fail_detail = 0x504; ctx.stats.fail_aux = ((lv5 as u64) << 32) | (ctx.baseline_vmos as u64); return PINV_RECOVERY_STEADY end
+        local lh5: u32 = sim.sim_count_open_handles(sk)
+        if lh5 > (ctx.baseline_handles + 3) then ctx.stats.fail_detail = 0x505; ctx.stats.fail_aux = ((lh5 as u64) << 32) | (ctx.baseline_handles as u64); return PINV_RECOVERY_STEADY end
+        local lt5: u32 = sim.sim_count_live_timers(sk)
+        if lt5 > 2 then ctx.stats.fail_detail = 0x506; ctx.stats.fail_aux = lt5 as u64; return PINV_RECOVERY_STEADY end
+
+        // 0% Idle CPU Quiescence Audit: +2.5s quiet clock (under 5s idle-lock) -> 0 spurious presents & tickless yields!
+        local idle_p0: u64 = rd_u64(cbase, CS_PRESENT_SEQ)
+        local idle_y0: u64 = sk.total_yields
+        local q_i: u32 = 0
+        while q_i < 5 do
+            sk.now_ns = sk.now_ns + 500000000
+            inv = pump_porygon(ctx)
+            if inv ~= PINV_OK then return inv end
+            q_i += 1
+        end
+        if rd_u64(cbase, CS_PRESENT_SEQ) ~= idle_p0 then ctx.stats.fail_detail = 0x507; ctx.stats.fail_aux = rd_u64(cbase, CS_PRESENT_SEQ) - idle_p0; return PINV_RECOVERY_STEADY end
+        if (sk.total_yields - idle_y0) > 4 then ctx.stats.fail_detail = 0x508; ctx.stats.fail_aux = sk.total_yields - idle_y0; return PINV_RECOVERY_STEADY end
+
+        snap_porygon_state(ctx, &sb)
+        mark_trans(ctx, PTRANS_QUIESCE_STEADY_STATE)
+        inv = record_porygon_transition(ctx, &sa, EV_IDLE_JUMP, &sb, PINV_OK)
+        return inv
+    end
+
     // Runs ONE deterministic episode against REAL unmodified `porygon.asm`!
     function run_porygon_episode(ctx: *EpCtx, seed: u64, ops: *const EvOp, mask: *const u8, op_count: u32): u32
         local arena: *u8 = ctx.arena
@@ -1874,6 +2156,8 @@ region text
         sim.sk_zero((&ctx.clients[0]) as *u8, (8 * sizeof(SimClient)) as u64)
         ctx.remote_chan = -1
         ctx.remote_starve = 0
+        ctx.remote_attach_cnt = 0
+        ctx.remote_damage_cnt = 0
 
         // 1. Cleanly zero Porygon's ENTIRE contiguous BSS + guest coroutine stack (100% reproducible!)
         local bss_len: u64 = ptrs.pory_bss_end - ptrs.pory_bss_start
@@ -1899,6 +2183,7 @@ region text
         sk.fault_vblank_max_ms = ((seed >> 4) & 15) as u32
         sk.fault_oom_pct = ((seed >> 8) % 6) as u32
         sk.fault_eagain_pct = ((seed >> 12) % 8) as u32
+        sk.fault_modeset_pct = ((seed >> 16) % 10) as u32
 
         local shell_chan_i: i32 = sim.sim_chan_create(sk)
         if shell_chan_i < 0 then return PINV_KERNEL_VIOL end
@@ -1919,7 +2204,11 @@ region text
             return inv
         end
 
-        // Arm harsh OOM / ERR_AGAIN faults post-boot!
+        // Snapshot exact post-boot baseline resources for R5 steady-state zero-leak audit!
+        ctx.baseline_vmos = sim.sim_count_live_vmos(sk)
+        ctx.baseline_handles = sim.sim_count_open_handles(sk)
+
+        // Arm harsh OOM / ERR_AGAIN / modeset-fail faults post-boot!
         sk.faults_armed = 1
 
         local step: u32 = 0
@@ -1959,43 +2248,13 @@ region text
             step += 1
         end
 
-        // Post-episode teardown & leak check
+        // Post-episode Wave 6 Bounded Temporal Recovery & Steady-State Quiescence Phase (R1, R3, R4, R5)
         if inv == PINV_OK then
-            sk.faults_armed = 0
-            ctx.remote_starve = 0
-            local ci: u32 = 0
-            while ci < MAX_SIM_CLIENTS do
-                if ctx.clients[ci].active ~= 0 then
-                    sim.sim_host_close_chan(sk, ctx.clients[ci].chan_idx)
-                    ctx.clients[ci].active = 0
-                end
-                ci += 1
-            end
-            if ctx.remote_chan >= 0 then
-                sim.sim_host_close_chan(sk, ctx.remote_chan as u32)
-                ctx.remote_chan = -1
-            end
-            local drain_i: u32 = 0
-            while drain_i < 40 do
-                inv = pump_porygon(ctx)
-                if inv ~= PINV_OK then break end
-                local dl2: u64 = sim.sim_next_deadline_ns(sk)
-                if dl2 == 0 or dl2 > (sk.now_ns + 500000000) then break end
-                sk.now_ns = dl2
-                drain_i += 1
-            end
-            if inv == PINV_OK then
-                local si: u32 = 0
-                while si < (pstate.MAX_SURFACES as u32) do
-                    local sp: *const pstate.SurfaceSlot = slot_ptr(ptrs.pory_surfaces_ptr, si)
-                    if sp.in_use ~= 0 then
-                        inv = PINV_POST_CLOSE_LEAK
-                        ctx.stats.inv_code = inv
-                        ctx.stats.fail_step = op_count
-                        break
-                    end
-                    si += 1
-                end
+            inv = verify_porygon_bounded_recovery(ctx, seed)
+            if inv ~= PINV_OK then
+                ctx.stats.inv_code = inv
+                ctx.stats.kviol_code = sk.viol_code
+                ctx.stats.fail_step = op_count
             end
         end
 
@@ -2195,8 +2454,9 @@ region text
         ob_init(&pb, &p_dst[0], 255); ob_cstr(&pb, cfg.corpus_dir); ob_cstr(&pb, "/coverage_porygon.toml"); ob_ch(&pb, 0)
         ob_init(&pb, &p_tmp[0], 255); ob_cstr(&pb, cfg.corpus_dir); ob_cstr(&pb, "/coverage_porygon.toml.tmp"); ob_ch(&pb, 0)
 
-        local uniq_edges: u64 = count_state_bits(arena_ptr(arena, OFF_AGG_EDGE_BITS) as *const u64)
-        local uniq_fedges: u64 = count_state_bits(arena_ptr(arena, OFF_AGG_FEDGE_BITS) as *const u64)
+        local uniq_edges: u64 = count_bitmap_bits(arena_ptr(arena, OFF_AGG_EDGE_BITS) as *const u64, EDGE_BIT_WORDS)
+        local uniq_fedges: u64 = count_bitmap_bits(arena_ptr(arena, OFF_AGG_FEDGE_BITS) as *const u64, EDGE_BIT_WORDS)
+        local edge_occ_pm: u64 = (uniq_edges * 1000) / EDGE_BITMAP_BITS
         local trans_hit: u64 = popcount64(agg.trans_mask)
 
         local ob: OutBuf
@@ -2213,6 +2473,8 @@ region text
         ob_cstr(&ob, "transition_samples = "); ob_u64(&ob, agg.trans_samples); ob_ch(&ob, 10)
         ob_cstr(&ob, "unique_transitions_5tuple = "); ob_u64(&ob, uniq_edges); ob_ch(&ob, 10)
         ob_cstr(&ob, "unique_fault_transitions_5tuple = "); ob_u64(&ob, uniq_fedges); ob_ch(&ob, 10)
+        ob_cstr(&ob, "edge_bitmap_bits = "); ob_u64(&ob, EDGE_BITMAP_BITS); ob_ch(&ob, 10)
+        ob_cstr(&ob, "edge_occupancy_permille = "); ob_u64(&ob, edge_occ_pm); ob_ch(&ob, 10)
         ob_cstr(&ob, "critical_transitions_hit = "); ob_u64(&ob, trans_hit); ob_ch(&ob, 10)
         ob_cstr(&ob, "critical_transitions_total = "); ob_u64(&ob, PTRANS_COUNT as u64); ob_ch(&ob, 10)
         ob_cstr(&ob, "trans_mask_hex = \""); ob_hex64(&ob, agg.trans_mask); ob_cstr(&ob, "\"\n")
@@ -2254,8 +2516,8 @@ region text
     function run_worker_slice(arena: *u8, ptrs: *const PorygonPtrs, cfg: *const CampaignCfg, start_idx: u64, stride: u64, out_sum: *WorkerSummary)
         sim.sk_zero(out_sum as *u8, sizeof(WorkerSummary) as u64)
         sim.sk_zero(arena_ptr(arena, OFF_STATE_BITS), (STATE_BIT_WORDS as u64) * 8)
-        sim.sk_zero(arena_ptr(arena, OFF_EDGE_BITS), (STATE_BIT_WORDS as u64) * 8)
-        sim.sk_zero(arena_ptr(arena, OFF_FEDGE_BITS), (STATE_BIT_WORDS as u64) * 8)
+        sim.sk_zero(arena_ptr(arena, OFF_EDGE_BITS), (EDGE_BIT_WORDS as u64) * 8)
+        sim.sk_zero(arena_ptr(arena, OFF_FEDGE_BITS), (EDGE_BIT_WORDS as u64) * 8)
         local t_worker_start: u64 = vabi.clock_mono_ns()
         local ops: *EvOp = arena_ptr(arena, OFF_EV_LOG) as *EvOp
         local dedup_cnt: u32 = 0
@@ -2366,6 +2628,8 @@ region text
         // Single-seed deterministic replay + ddmin diagnostic mode
         if replay_mode ~= 0 then
             sim.sk_zero(arena_ptr(arena, OFF_STATE_BITS), (STATE_BIT_WORDS as u64) * 8)
+            sim.sk_zero(arena_ptr(arena, OFF_EDGE_BITS), (EDGE_BIT_WORDS as u64) * 8)
+            sim.sk_zero(arena_ptr(arena, OFF_FEDGE_BITS), (EDGE_BIT_WORDS as u64) * 8)
             local ops: *EvOp = arena_ptr(arena, OFF_EV_LOG) as *EvOp
             local srng: sim.Rng
             sim.rng_seed(&srng, replay_seed ^ 0xA5A55A5AF0F00F0F)
@@ -2397,6 +2661,8 @@ region text
             ob_cstr(&ob, " kviol="); ob_cstr(&ob, kviol_name(orig_st.kviol_code))
             ob_cstr(&ob, " step="); ob_u64(&ob, orig_st.fail_step as u64)
             ob_cstr(&ob, " op="); ob_cstr(&ob, ev_name(orig_st.fail_ev_kind))
+            ob_cstr(&ob, " detail=0x"); ob_hex64(&ob, orig_st.fail_detail)
+            ob_cstr(&ob, " aux=0x"); ob_hex64(&ob, orig_st.fail_aux)
             ob_cstr(&ob, " minimized="); ob_u64(&ob, min_s as u64); ob_ch(&ob, 47); ob_u64(&ob, cfg.steps_per_seed as u64); ob_ch(&ob, 10)
             vabi.write_stderr(ob.buf as *const u8, ob.len)
             return 1
@@ -2405,19 +2671,20 @@ region text
         local t0_ns: u64 = vabi.clock_mono_ns()
         local agg: WorkerSummary
         sim.sk_zero((&agg) as *u8, sizeof(WorkerSummary) as u64)
-        local bits_bytes: u64 = (STATE_BIT_WORDS as u64) * 8
+        local sbits_bytes: u64 = (STATE_BIT_WORDS as u64) * 8
+        local ebits_bytes: u64 = (EDGE_BIT_WORDS as u64) * 8
         local agg_bits: *u64 = arena_ptr(arena, OFF_AGG_BITS) as *u64
         local agg_ebits: *u64 = arena_ptr(arena, OFF_AGG_EDGE_BITS) as *u64
         local agg_fbits: *u64 = arena_ptr(arena, OFF_AGG_FEDGE_BITS) as *u64
-        sim.sk_zero(agg_bits as *u8, bits_bytes)
-        sim.sk_zero(agg_ebits as *u8, bits_bytes)
-        sim.sk_zero(agg_fbits as *u8, bits_bytes)
+        sim.sk_zero(agg_bits as *u8, sbits_bytes)
+        sim.sk_zero(agg_ebits as *u8, ebits_bytes)
+        sim.sk_zero(agg_fbits as *u8, ebits_bytes)
 
         if cfg.workers == 1 then
             run_worker_slice(arena, ptrs, &cfg, 0, 1, &agg)
-            sim.sk_copy(agg_bits as *u8, arena_ptr(arena, OFF_STATE_BITS) as *const u8, bits_bytes)
-            sim.sk_copy(agg_ebits as *u8, arena_ptr(arena, OFF_EDGE_BITS) as *const u8, bits_bytes)
-            sim.sk_copy(agg_fbits as *u8, arena_ptr(arena, OFF_FEDGE_BITS) as *const u8, bits_bytes)
+            sim.sk_copy(agg_bits as *u8, arena_ptr(arena, OFF_STATE_BITS) as *const u8, sbits_bytes)
+            sim.sk_copy(agg_ebits as *u8, arena_ptr(arena, OFF_EDGE_BITS) as *const u8, ebits_bytes)
+            sim.sk_copy(agg_fbits as *u8, arena_ptr(arena, OFF_FEDGE_BITS) as *const u8, ebits_bytes)
         else
             local pids: [16]i64
             local rfds: [16]i32
@@ -2433,9 +2700,9 @@ region text
                         local ws: WorkerSummary
                         run_worker_slice(arena, ptrs, &cfg, w as u64, cfg.workers as u64, &ws)
                         vabi.fd_write_all(pfds[1], (&ws) as *const u8, sizeof(WorkerSummary) as u64)
-                        vabi.fd_write_all(pfds[1], arena_ptr(arena, OFF_STATE_BITS) as *const u8, bits_bytes)
-                        vabi.fd_write_all(pfds[1], arena_ptr(arena, OFF_EDGE_BITS) as *const u8, bits_bytes)
-                        vabi.fd_write_all(pfds[1], arena_ptr(arena, OFF_FEDGE_BITS) as *const u8, bits_bytes)
+                        vabi.fd_write_all(pfds[1], arena_ptr(arena, OFF_STATE_BITS) as *const u8, sbits_bytes)
+                        vabi.fd_write_all(pfds[1], arena_ptr(arena, OFF_EDGE_BITS) as *const u8, ebits_bytes)
+                        vabi.fd_write_all(pfds[1], arena_ptr(arena, OFF_FEDGE_BITS) as *const u8, ebits_bytes)
                         vabi.fd_close(pfds[1])
                         vabi.proc_exit(0)
                     else
@@ -2453,20 +2720,20 @@ region text
                     sim.sk_zero((&ws) as *u8, sizeof(WorkerSummary) as u64)
                     local tmp_bits: *u64 = arena_ptr(arena, OFF_TMP_BITS) as *u64
                     local nr: i64 = vabi.fd_read_all(rfds[w], (&ws) as *u8, sizeof(WorkerSummary) as u64)
-                    local nb: i64 = vabi.fd_read_all(rfds[w], tmp_bits as *u8, bits_bytes)
-                    if nb == (bits_bytes as i64) then
+                    local nb: i64 = vabi.fd_read_all(rfds[w], tmp_bits as *u8, sbits_bytes)
+                    if nb == (sbits_bytes as i64) then
                         local bi: u32 = 0
                         while bi < STATE_BIT_WORDS do agg_bits[bi] = agg_bits[bi] | tmp_bits[bi]; bi += 1 end
                     end
-                    local ne: i64 = vabi.fd_read_all(rfds[w], tmp_bits as *u8, bits_bytes)
-                    if ne == (bits_bytes as i64) then
+                    local ne: i64 = vabi.fd_read_all(rfds[w], tmp_bits as *u8, ebits_bytes)
+                    if ne == (ebits_bytes as i64) then
                         local bi: u32 = 0
-                        while bi < STATE_BIT_WORDS do agg_ebits[bi] = agg_ebits[bi] | tmp_bits[bi]; bi += 1 end
+                        while bi < EDGE_BIT_WORDS do agg_ebits[bi] = agg_ebits[bi] | tmp_bits[bi]; bi += 1 end
                     end
-                    local nf: i64 = vabi.fd_read_all(rfds[w], tmp_bits as *u8, bits_bytes)
-                    if nf == (bits_bytes as i64) then
+                    local nf: i64 = vabi.fd_read_all(rfds[w], tmp_bits as *u8, ebits_bytes)
+                    if nf == (ebits_bytes as i64) then
                         local bi: u32 = 0
-                        while bi < STATE_BIT_WORDS do agg_fbits[bi] = agg_fbits[bi] | tmp_bits[bi]; bi += 1 end
+                        while bi < EDGE_BIT_WORDS do agg_fbits[bi] = agg_fbits[bi] | tmp_bits[bi]; bi += 1 end
                     end
                     vabi.fd_close(rfds[w])
                     if nr == (sizeof(WorkerSummary) as i64) then
@@ -2518,9 +2785,12 @@ region text
         local seeds_per_sec: u64 = (agg.seeds_run * 1000) / elapsed_ms
         local ops_per_sec: u64 = (agg.steps_total * 1000) / elapsed_ms
         local virt_sec: u64 = agg.virtual_ns_total / 1000000000
-        local uniq_states: u64 = count_state_bits(agg_bits as *const u64)
-        local uniq_edges: u64 = count_state_bits(agg_ebits as *const u64)
-        local uniq_fedges: u64 = count_state_bits(agg_fbits as *const u64)
+        local uniq_states: u64 = count_bitmap_bits(agg_bits as *const u64, STATE_BIT_WORDS)
+        local uniq_edges: u64 = count_bitmap_bits(agg_ebits as *const u64, EDGE_BIT_WORDS)
+        local uniq_fedges: u64 = count_bitmap_bits(agg_fbits as *const u64, EDGE_BIT_WORDS)
+        local edge_occ_pm: u64 = (uniq_edges * 1000) / EDGE_BITMAP_BITS
+        local edge_occ_int: u64 = edge_occ_pm / 10
+        local edge_occ_frac: u64 = edge_occ_pm % 10
         local combos_hit: u64 = popcount64(agg.combo_mask)
         local trans_hit: u64 = popcount64(agg.trans_mask)
 
@@ -2563,6 +2833,7 @@ region text
         end
         ob_ch(&ob, 10)
         ob_cstr(&ob, "  transitions: unique_5tuples="); ob_u64(&ob, uniq_edges)
+        ob_cstr(&ob, "/2M ("); ob_u64(&ob, edge_occ_int); ob_ch(&ob, 46); ob_u64(&ob, edge_occ_frac); ob_cstr(&ob, "%)")
         ob_cstr(&ob, " fault_5tuples="); ob_u64(&ob, uniq_fedges)
         ob_cstr(&ob, " samples="); ob_u64(&ob, agg.trans_samples)
         ob_cstr(&ob, " critical_edges="); ob_u64(&ob, trans_hit); ob_ch(&ob, 47); ob_u64(&ob, PTRANS_COUNT as u64); ob_ch(&ob, 10)

@@ -181,6 +181,8 @@ export struct SimKernel
     fault_use_mprotect:  u32        // 1 = enforce real host mprotect(PROT_READ) on RO VMOs
     fault_vblank_max_ms: u32        // 0..16 ms async VBlank completion delay
     fault_toctou_pct:    u32        // 0..100 probability of mid-syscall peer mutation
+    fault_modeset_pct:   u32        // 0..100 probability of ERR_IO on DEV_OP_MODESET_COMMIT
+    fault_modeset_once:  u32        // 1 = force next DEV_OP_MODESET_COMMIT to fail with ERR_IO
 
     // Honest violation latches (NEVER cleared silently!)
     viol_code:           u32
@@ -199,10 +201,13 @@ export struct SimKernel
     cov_chan_recvs:      u64
     cov_hotplugs:        u64
     cov_dpms_toggles:    u64
+    cov_modeset_fails:   u64
 
     // Virtual Display state
-    disp_w:              u32
-    disp_h:              u32
+    disp_w:              u32        // active committed scanout mode width
+    disp_h:              u32        // active committed scanout mode height
+    disp_pref_w:         u32        // latest hotplug preferred mode width (reported by DEV_QUERY)
+    disp_pref_h:         u32        // latest hotplug preferred mode height (reported by DEV_QUERY)
     disp_num_outputs:    u32
     disp_leased:         u32
     disp_dpms_off:       u32
@@ -414,6 +419,17 @@ region text
                 end
                 b += 1
             end
+            if sk.streams[sidx].host_closed ~= 0 then
+                sk.streams[sidx].used = 0
+            end
+        end
+    end
+
+    export function sim_host_close_stream(sk: *SimKernel, sidx: u32)
+        if sidx >= MAX_STREAMS or sk.streams[sidx].used == 0 then return end
+        sk.streams[sidx].host_closed = 1
+        if sk.streams[sidx].guest_closed ~= 0 then
+            sk.streams[sidx].used = 0
         end
     end
 
@@ -444,6 +460,8 @@ region text
         sk.stream_pool_base = stream_pool
         sk.disp_w = disp_w
         sk.disp_h = disp_h
+        sk.disp_pref_w = disp_w
+        sk.disp_pref_h = disp_h
         sk.disp_num_outputs = 1
 
         // Pre-wire deterministic startup slots 0..2 (Self Proc / VmSpace / Job)
@@ -713,8 +731,9 @@ region text
     end
 
     export function sim_host_resize_display(sk: *SimKernel, new_w: u32, new_h: u32)
-        sk.disp_w = new_w
-        sk.disp_h = new_h
+        // Update preferred EDID/hotplug mode only; active scanout disp_w/disp_h updates on DEV_OP_MODESET_COMMIT!
+        sk.disp_pref_w = new_w
+        sk.disp_pref_h = new_h
         sk.disp_hotplug_sig = 1
         sk.cov_hotplugs = sk.cov_hotplugs + 1
     end
@@ -856,6 +875,36 @@ region text
         local i: u32 = 0
         while i < MAX_VMOS do
             if sk.vmos[i].used ~= 0 then c += 1 end
+            i += 1
+        end
+        return c
+    end
+
+    export function sim_count_live_vmo_bytes(sk: *SimKernel): u64
+        local total: u64 = 0
+        local i: u32 = 0
+        while i < MAX_VMOS do
+            if sk.vmos[i].used ~= 0 then total += sk.vmos[i].size_bytes end
+            i += 1
+        end
+        return total
+    end
+
+    export function sim_count_live_backings(sk: *SimKernel): u32
+        local c: u32 = 0
+        local i: u32 = 0
+        while i < MAX_BACKINGS do
+            if sk.backings[i].used ~= 0 then c += 1 end
+            i += 1
+        end
+        return c
+    end
+
+    export function sim_count_live_timers(sk: *SimKernel): u32
+        local c: u32 = 0
+        local i: u32 = 0
+        while i < MAX_TIMERS do
+            if sk.timers[i].used ~= 0 then c += 1 end
             i += 1
         end
         return c
@@ -1189,13 +1238,20 @@ region text
                         out_idx = preq.surf_flags as u32
                     end
                     if out_idx >= (devt.DISP_MAX_OUTPUTS as u32) then out_idx = 0 end
-                    // Mark backing in_flight
+                    // Mark backing in_flight & strictly verify submitted backing is live!
+                    local found_b: bool = false
                     local b: u32 = 0
                     while b < MAX_BACKINGS do
                         if sk.backings[b].used ~= 0 and sk.backings[b].backing_id == bid then
                             sk.backings[b].in_flight = 1
+                            found_b = true
                         end
                         b += 1
+                    end
+                    if bid == 0 or not found_b then
+                        sk.viol_code = KVIOL_SCANOUT_UAF
+                        sk.viol_sys_num = sn
+                        sk.viol_arg0 = bid
                     end
                     // Schedule async VBlank completion
                     local delay_ms: u64 = 1
@@ -1371,11 +1427,11 @@ region text
             sk_zero(di as *u8, 64)
             di.kind = kind
             if kind == (devt.DEV_KIND_DISPLAY as u32) then
-                di.block_bytes = sk.disp_w
-                di.aux0 = sk.disp_h
-                di.aux1 = sk.disp_w * 4
+                di.block_bytes = sk.disp_pref_w
+                di.aux0 = sk.disp_pref_h
+                di.aux1 = sk.disp_pref_w * 4
                 di.aux2 = 32
-                di.cap_bytes = (sk.disp_w as u64) * (sk.disp_h as u64) * 4
+                di.cap_bytes = (sk.disp_pref_w as u64) * (sk.disp_pref_h as u64) * 4
             end
             f.ret1 = err.OK as u64
         elseif sn == (sc.SYS_DEV_LEASE_ACQUIRE as u32) then
@@ -1398,6 +1454,12 @@ region text
                     local mh: u32 = (f.a2 & 0xFFFFFFFF) as u32
                     if mw == 0 or mh == 0 or mw > 8192 or mh > 8192 then
                         f.ret1 = err.ERR_INVAL as u64
+                        return
+                    end
+                    if sk.fault_modeset_once ~= 0 or (sk.faults_armed ~= 0 and rng_pct(&sk.rng, sk.fault_modeset_pct)) then
+                        sk.fault_modeset_once = 0
+                        sk.cov_modeset_fails = sk.cov_modeset_fails + 1
+                        f.ret1 = err.ERR_IO as u64
                         return
                     end
                     sk.disp_w = mw

@@ -42,6 +42,7 @@ KEY_NET             = 20
 KEY_STREAM          = 30
 KEY_HS_TIMER        = 40
 KEY_ACCEPT_RETRY    = 41
+KEY_PORY_ACK_RETRY  = 42
 
 // ---- Client Connection State Machine ----
 CLI_ST_NONE         = 0
@@ -116,7 +117,15 @@ contract pory_ack_one
     inputs    abi.arg0
     outputs   none
     clobbers  abi.volatile_gp, flags
-    stack_max 224
+    stack_max 320
+    stack_net 0
+end
+
+contract flush_pory_acks
+    inputs    none
+    outputs   none
+    clobbers  abi.volatile_gp, flags
+    stack_max 256
     stack_net 0
 end
 
@@ -164,7 +173,7 @@ contract coalesce_damage
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
     outputs   none
     clobbers  abi.volatile_gp, flags
-    stack_max 384
+    stack_max 448
     stack_net 0
 end
 
@@ -482,24 +491,78 @@ region text, align=16
             ret
         end
 
-    // flush_tx() — drains pending TX ring bytes into cli_stream_h without blocking
-    // pory_ack_one(a0=seq) — sends REMOTE_FRAME_ACK to Porygon and decrements pory_unacked
+    // flush_pory_acks() — retries deferred REMOTE_FRAME_ACKs after transient ERR_AGAIN (100% credit conservation, 0% idle CPU)
     align 4
-    pory_ack_one:
+    flush_pory_acks:
         do
-            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2
-            let t0 @ abi.t0, t1 @ abi.t1
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
             frame save abi.lr, align 16
-                a1 := a0
-                addr @t0, pory_unacked
+            .loop:
+                addr @t0, pory_ack_pending
                 t1:32 = mem32[t0]
-                if t1:32 >u 0 then
-                    t1 -= 1
-                    mem32[t0] = t1:32
+                if t1:32 == 0 then
+                    goto .done
                 end
+                addr @t0, pory_ack_seq
+                a1:32 = mem32[t0]
                 a0 = proto.REMOTE_FRAME_ACK
                 a2 = 0
                 invoke send_pory_header
+                if r0 == err.OK then
+                    addr @t0, pory_ack_pending
+                    t1:32 = mem32[t0]
+                    if t1:32 >u 0 then
+                        t1 -= 1
+                        mem32[t0] = t1:32
+                    end
+                    addr @t0, pory_unacked
+                    t1:32 = mem32[t0]
+                    if t1:32 >u 0 then
+                        t1 -= 1
+                        mem32[t0] = t1:32
+                    end
+                    goto .loop
+                end
+                // Channel still backpressured: arm one-shot 16 ms KEY_PORY_ACK_RETRY timer if not armed
+                addr @t0, pory_ack_retry_armed
+                t1:32 = mem32[t0]
+                if t1:32 == 0 then
+                    invoke usys.u_clock_monotonic
+                    movi @t1, 16000000
+                    a2 := r0
+                    a2 += t1
+                    a0 = sc.SYS_PORT_TIMER
+                    addr @t0, port_h
+                    a1 = mem64[t0]
+                    movi @a3, KEY_PORY_ACK_RETRY
+                    a4 = 0
+                    a5 = 0
+                    invoke usys.u_syscall5
+                    if r1 == err.OK then
+                        addr @t0, pory_ack_retry_armed
+                        t1 = 1
+                        mem32[t0] = t1:32
+                    end
+                end
+            .done:
+            end
+            ret
+        end
+
+    // pory_ack_one(a0=seq) — reliably sends REMOTE_FRAME_ACK to Porygon (retries via one-shot timer on ERR_AGAIN!)
+    align 4
+    pory_ack_one:
+        do
+            let a0 @ abi.arg0, t0 @ abi.t0, t1 @ abi.t1
+            frame save abi.lr, align 16
+                addr @t0, pory_ack_seq
+                mem32[t0] = a0:32
+                addr @t0, pory_ack_pending
+                t1:32 = mem32[t0]
+                t1 += 1
+                mem32[t0] = t1:32
+                invoke flush_pory_acks
             end
             ret
         end
@@ -776,11 +839,13 @@ region text, align=16
                 addr @t0, coal_has_rect
                 mem32[t0] = t1:32
 
-                // Restore exact un-ACKed Porygon credits so Porygon never stalls for next client
+                // Restore exact un-ACKed Porygon credits (accounting for any already-queued pory_ack_pending!)
             .ack_drain:
                 addr @t0, pory_unacked
+                a0:32 = mem32[t0]
+                addr @t0, pory_ack_pending
                 t1:32 = mem32[t0]
-                if t1:32 >u 0 then
+                if a0:32 >u t1:32 then
                     addr @t0, last_frame_seq
                     a0:32 = mem32[t0]
                     invoke pory_ack_one
@@ -1510,10 +1575,12 @@ region text, align=16
                     if plen >=u rdes.RdesFrameAck.SIZE then
                         a0:32 = mem32[pay + rdes.RdesFrameAck.frame_seq]
                     end
-                    // Forward ACK to Porygon iff a Porygon damage frame is actually un-ACKed (exact credit conservation)
+                    // Forward ACK to Porygon iff a Porygon damage frame is actually un-ACKed (and not already queued in pory_ack_pending)
                     addr @t0, pory_unacked
+                    a1:32 = mem32[t0]
+                    addr @t0, pory_ack_pending
                     t1:32 = mem32[t0]
-                    if t1:32 >u 0 then
+                    if a1:32 >u t1:32 then
                         invoke pory_ack_one
                     end
                     // Promote any coalesced pending frame now that client credit was returned
@@ -2373,6 +2440,8 @@ region text, align=16
                         t1:32 = mem32[t0]
                         t1 |= proto.REMOTE_DMG_FULL_FRAME
                         mem32[t0] = t1:32
+                        // Immediately promote upgraded coalesced frame if credits & TX headroom allow (prevents idle stall!)
+                        invoke drive_frame_tx
                     end
 
                 when proto.REMOTE_FRAME_DAMAGE then
@@ -2837,6 +2906,11 @@ region text, align=16
                     t1 = 0
                     mem32[t0] = t1:32
                     invoke post_net_accept
+                elseif t1 == KEY_PORY_ACK_RETRY then
+                    addr @t0, pory_ack_retry_armed
+                    t1 = 0
+                    mem32[t0] = t1:32
+                    invoke flush_pory_acks
                 end
                 goto .event_loop
 
@@ -2910,6 +2984,9 @@ region bss, nobits, align=16
     last_frame_seq:        reserve u32[1]
     pending_wait_idle_seq: reserve u32[1]
     pory_unacked:          reserve u32[1]
+    pory_ack_pending:      reserve u32[1]
+    pory_ack_seq:          reserve u32[1]
+    pory_ack_retry_armed:  reserve u32[1]
 
     // Incremental tile-paced TX cursor & superseded-frame coalescer (zero heap)
     ftx_active:            reserve u32[1]
