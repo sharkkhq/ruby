@@ -18,6 +18,10 @@ import "l0/boot_tui.asm" as bt
 import "exe/abi/exe.asm" as gex_abi
 import "std/mem.asm" as mem
 import "std/str.asm" as str
+import "std/toml.asm" as toml
+import "std/enc/codec.asm" as codec
+import "std/crypto/blake2b.asm" as b2b
+import "std/crypto/argon2.asm" as argon2
 import "user/lib/grd1.asm" as grd1
 import "user/lib/system_calls.asm" as usys
 import "user/lib/boot_tui.asm" as btui
@@ -40,6 +44,23 @@ SHARED_STOP     = 16
 SHARED_READY    = 24
 SHARED_SENTINEL = 32
 SHARED_FUTEX    = 64
+
+MAX_USERS           = 8
+ARGON2_WORK_BYTES   = 2097152       // 2 MiB (m_cost = 2048 KiB)
+
+struct UserRecord, layout=c
+    name:           u8[32]          // +0x00
+    display_name:   u8[64]          // +0x20
+    name_len:       u32             // +0x60
+    display_len:    u32             // +0x64
+    role:           u32             // +0x68 (0=standard, 1=admin)
+    auto_login:     u32             // +0x6C (0 or 1)
+    has_password:   u32             // +0x70 (0 or 1)
+    _pad:           u32             // +0x74
+    salt:           u8[16]          // +0x78
+    tag:            u8[32]          // +0x88
+end
+assert UserRecord.SIZE == 0xA8
 
 region rodata, alloc, align=8
 msg_boot:       byte "[OVERSEER] PID 1 online in Ring 3/EL0!\n", 0
@@ -170,7 +191,53 @@ tui_v_headless: byte "headless", 0
 tui_d_desk_skp: byte "serial shell active", 0
 msg_tui_poff:   byte "  ", 0xe2, 0x97, 0x86, " Ruby OS powered off cleanly.\n", 0
 msg_tui_reboot: byte "  ", 0xe2, 0x97, 0x86, " Ruby OS rebooting...\n", 0
+msg_k_logout:   byte "[overseer] session logged out; respawning desktop\n", 0
+str_verb_logout: byte "logout", 0
+str_verb_uinfo:  byte "user_info", 0
+str_verb_auth:   byte "auth ", 0
+str_verb_upw:    byte "user_passwd ", 0
+str_rep_user:    byte "user ", 0
+str_rep_ok_adm:  byte "ok admin ", 0
+str_rep_ok_std:  byte "ok standard ", 0
+str_rep_ok_s:    byte "ok", 0
+str_rep_denied:  byte "denied", 0
+str_rep_wait:    byte "wait ", 0
+str_role_adm:    byte "admin", 0
+str_role_std:    byte "standard", 0
+str_def_uname:   byte "default", 0
+str_def_dname:   byte "Ruby User", 0
+str_users_dir:   byte "Users", 0
+str_users_toml:  byte "Users/users.toml", 0
+str_users_toml_a: byte "/Users/users.toml", 0
+str_dir_home:    byte "Home", 0
+str_dir_docs:    byte "Documents", 0
+str_dir_dl:      byte "Downloads", 0
+str_dir_pics:    byte "Pictures", 0
+str_dir_proj:    byte "Projects", 0
+str_dir_trash:   byte "Trash", 0
+str_dir_set:     byte "Settings", 0
+str_dir_temp:    byte "Temp", 0
+str_dir_vols:    byte "Volumes", 0
+str_dir_apps:    byte "Applications", 0
+str_dir_sys:     byte "System", 0
+str_tk_users:    byte "users", 0
+str_tk_name:     byte "name", 0
+str_tk_disp:     byte "display_name", 0
+str_tk_role:     byte "role", 0
+str_tk_auto:     byte "auto_login", 0
+str_tk_salt:     byte "salt", 0
+str_tk_tag:      byte "tag", 0
+str_tk_hash:     byte "hash", 0
+str_toml_hdr:    byte "[[users]]\nname = \"", 0
+str_toml_disp:   byte "\"\ndisplay_name = \"", 0
+str_toml_role:   byte "\"\nrole = \"", 0
+str_toml_auto_t: byte "\"\nauto_login = true\n", 0
+str_toml_auto_f: byte "\"\nauto_login = false\n", 0
+str_toml_salt:   byte "salt = \"", 0
+str_toml_tag:    byte "\"\ntag = \"", 0
+str_toml_qnl:    byte "\"\n", 0
 emit btui.rodata
+emit codec.rodata
 end
 
 region bss, write, nobits, align=16
@@ -318,6 +385,18 @@ region bss, write, nobits, align=16
     k_ho_ev_buf:           reserve u8[ipc.PortEvent.SIZE]
     k_ho_desc:             reserve u8[ipc.ChanMsgDesc.SIZE]
     k_ho_rx_h:             reserve u64[8]
+    // User Registry & Auth State (raw GFS /Users/users.toml)
+    k_users:               reserve u8[MAX_USERS * UserRecord.SIZE]
+    k_user_count:          reserve u64
+    k_active_user:         reserve u64
+    k_users_on_disk:       reserve u64
+    k_force_greeter:       reserve u64
+    k_auth_fail_count:     reserve u64
+    k_auth_lockout_ns:     reserve u64
+    k_dummy_salt:          reserve u8[16]
+    k_users_toml_buf:      reserve u8[4096]
+    k_ns_bindings:         reserve u8[8 * sproto.NamespaceBinding.SIZE]
+    k_user_path_buf:       reserve u8[128]
 end
 
 region text, exec, align=16
@@ -6570,6 +6649,1708 @@ _start:
             ret
         end
 
+    // ========================================================================
+    // Capability-Native User Registry, Argon2id Auth & Per-User Namespace Views
+    // ========================================================================
+
+    // overseer_buf_append(dst_base, off, cap, src, len) -> ret0 = new_off
+    align 4
+    overseer_buf_append:
+        do
+            let dst @ abi.s0, off @ abi.s1, cap @ abi.s2, n @ abi.s3
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4
+            let r0 @ abi.ret0, t0 @ abi.t0
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, align 16
+                dst := a0
+                off := a1
+                cap := a2
+                n := a4
+                if off >=u cap then
+                    r0 := off
+                    goto .done
+                end
+                t0 := cap
+                t0 -= off
+                if n >u t0 then
+                    n := t0
+                end
+                if n >u 0 then
+                    a0 := dst
+                    a0 += off
+                    a1 := a3
+                    a2 := n
+                    invoke mem.copy
+                    off += n
+                end
+                r0 := off
+            .done:
+            end
+            ret
+        end
+
+    // overseer_fill_rng16(dst_ptr) — fills 16 bytes from DEV_KIND_RNG (or monotonic clock fallback)
+    align 4
+    overseer_fill_rng16:
+        do
+            let dst @ abi.s0
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0
+            frame save abi.lr, abi.s0, align 16
+                dst := a0
+                addr @t0, k_rng_dev_h
+                a1 = mem64[t0]
+                if a1 ~= 0 then
+                    a0 = sc.SYS_DEV_CONTROL
+                    a2 = devt.DEV_OP_RNG_READ
+                    a3 := dst
+                    a4 = 16
+                    a5 = 0
+                    invoke usys.u_syscall5
+                    if r1 == err.OK then
+                        if r0 >=u 16 then
+                            goto .done
+                        end
+                    end
+                end
+                invoke usys.u_clock_monotonic
+                movi @t0, 0x9e3779b97f4a7c15
+                r0 ~= t0
+                mem64[dst + 0] = r0
+                movi @t0, 0xbf58476d1ce4e5b9
+                r0 *= t0
+                mem64[dst + 8] = r0
+            .done:
+            end
+            ret
+        end
+
+    // overseer_ensure_dir(parent_id, name_ptr, name_len) -> ret0 = dir object_id (0 on fail)
+    align 4
+    overseer_ensure_dir:
+        do
+            let pid @ abi.s0, np @ abi.s1, nl @ abi.s2
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, align 16
+                pid := a0
+                np := a1
+                nl := a2
+                addr @t0, k_storage_chan_h
+                a0 = mem64[t0]
+                if a0 == 0 then
+                    r0 = 0
+                    goto .done
+                end
+                addr @a1, k_storage_port
+                a2 := pid
+                a3 := np
+                a4 := nl
+                addr @a5, k_storage_oinfo
+                invoke storage.open_path
+                if r0 == err.OK then
+                    addr @t0, k_storage_oinfo
+                    r0 = mem64[t0 + sproto.ObjectInfo.object_id]
+                    goto .done
+                end
+                addr @t0, k_storage_chan_h
+                a0 = mem64[t0]
+                addr @a1, k_storage_port
+                a2 := pid
+                a3 = sproto.OBJECT_KIND_DIRECTORY
+                a4 := np
+                a5 := nl
+                invoke storage.create_object
+                if r1 ~= err.OK then
+                    r0 = 0
+                end
+            .done:
+            end
+            ret
+        end
+
+    // overseer_ensure_user_dirs(user_idx) — ensures /Users/<Name>/{Home/{Documents,Downloads,Pictures,Projects},Trash,Settings,Temp}
+    align 4
+    overseer_ensure_user_dirs:
+        do
+            let rec @ abi.s0, users_id @ abi.s1, udir_id @ abi.s2, home_id @ abi.s3
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2
+            let r0 @ abi.ret0, t0 @ abi.t0
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, align 16
+                if a0 >=u MAX_USERS then
+                    goto .done
+                end
+                movi @t0, UserRecord.SIZE
+                a0 *= t0
+                addr @rec, k_users
+                rec += a0
+                a2:32 = mem32[rec + UserRecord.name_len]
+                if a2:32 == 0 then
+                    goto .done
+                end
+
+                a0 = 1
+                addr @a1, str_users_dir
+                a2 = 5
+                invoke overseer_ensure_dir
+                users_id := r0
+                if users_id == 0 then
+                    goto .done
+                end
+
+                a0 := users_id
+                a1 := rec
+                a1 += UserRecord.name
+                a2:32 = mem32[rec + UserRecord.name_len]
+                invoke overseer_ensure_dir
+                udir_id := r0
+                if udir_id == 0 then
+                    goto .done
+                end
+
+                a0 := udir_id
+                addr @a1, str_dir_home
+                a2 = 4
+                invoke overseer_ensure_dir
+                home_id := r0
+                if home_id ~= 0 then
+                    a0 := home_id
+                    addr @a1, str_dir_docs
+                    a2 = 9
+                    invoke overseer_ensure_dir
+                    a0 := home_id
+                    addr @a1, str_dir_dl
+                    a2 = 9
+                    invoke overseer_ensure_dir
+                    a0 := home_id
+                    addr @a1, str_dir_pics
+                    a2 = 8
+                    invoke overseer_ensure_dir
+                    a0 := home_id
+                    addr @a1, str_dir_proj
+                    a2 = 8
+                    invoke overseer_ensure_dir
+                end
+
+                a0 := udir_id
+                addr @a1, str_dir_trash
+                a2 = 5
+                invoke overseer_ensure_dir
+                a0 := udir_id
+                addr @a1, str_dir_set
+                a2 = 8
+                invoke overseer_ensure_dir
+                a0 := udir_id
+                addr @a1, str_dir_temp
+                a2 = 4
+                invoke overseer_ensure_dir
+            .done:
+            end
+            ret
+        end
+
+    // overseer_load_users() — reads raw GFS /Users/users.toml via std/toml.asm, or synthesizes default admin user.
+    align 4
+    overseer_load_users:
+        do
+            let flen @ abi.s0, cur @ abi.s1, rec @ abi.s2, i @ abi.s3, at_bol @ abi.s4
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(tp: u8[toml.TomlParser.SIZE], ev: u8[toml.TomlEvent.SIZE], tmp: u8[80]), align 16
+                addr @a0, k_users
+                movi @a1, MAX_USERS * UserRecord.SIZE
+                invoke mem.zero
+                t0 = 0
+                addr @t1, k_user_count
+                mem64[t1] = t0
+                addr @t1, k_active_user
+                mem64[t1] = t0
+                addr @t1, k_users_on_disk
+                mem64[t1] = t0
+                addr @t1, k_force_greeter
+                mem64[t1] = t0
+                addr @t1, k_auth_fail_count
+                mem64[t1] = t0
+                addr @t1, k_auth_lockout_ns
+                mem64[t1] = t0
+
+                addr @a0, k_dummy_salt
+                invoke overseer_fill_rng16
+
+                // Try opening /Users/users.toml from raw root k_storage_chan_h
+                addr @t0, k_storage_chan_h
+                a0 = mem64[t0]
+                if a0 == 0 then
+                    goto .synth_default
+                end
+                addr @a1, k_storage_port
+                a2 = 1
+                addr @a3, str_users_toml
+                a4 = 16
+                addr @a5, k_storage_oinfo
+                invoke storage.open_path
+                if r0 ~= err.OK then
+                    goto .synth_default
+                end
+                addr @t0, k_storage_oinfo
+                flen = mem64[t0 + sproto.ObjectInfo.size_bytes]
+                if flen == 0 then
+                    goto .synth_default
+                end
+                movi @t1, 4096
+                if flen >u t1 then
+                    goto .synth_default
+                end
+                a2 = mem64[t0 + sproto.ObjectInfo.object_id]
+                addr @t0, k_storage_chan_h
+                a0 = mem64[t0]
+                addr @a1, k_storage_port
+                a3 = 0
+                addr @a4, k_users_toml_buf
+                a5 := flen
+                invoke storage.read_file_bytes
+                if r1 ~= err.OK then
+                    goto .synth_default
+                end
+                flen := r0
+
+                // Pre-pass: normalize TOML array-of-tables "[[users]]" -> "[ users ]" for std/toml.asm
+                i = 0
+                at_bol = 1
+                while i <u flen do
+                    addr @t0, k_users_toml_buf
+                    a0 = mem8[t0 + i]
+                    if a0 == 10 then
+                        at_bol = 1
+                        i += 1
+                    elseif at_bol ~= 0 then
+                        if a0 == 32 then
+                            i += 1
+                        elseif a0 == 9 then
+                            i += 1
+                        elseif a0 == '[' then
+                            t1 := i
+                            t1 += 1
+                            if t1 <u flen then
+                                a1 = mem8[t0 + t1]
+                                if a1 == '[' then
+                                    a2 = 32
+                                    mem8[t0 + t1] = a2
+                                    // Replace matching "]]" on same line with " ]"
+                                    t1 += 1
+                                    while t1 <u flen do
+                                        a1 = mem8[t0 + t1]
+                                        if a1 == 10 then
+                                            break
+                                        end
+                                        if a1 == ']' then
+                                            a3 := t1
+                                            a3 += 1
+                                            if a3 <u flen then
+                                                a4 = mem8[t0 + a3]
+                                                if a4 == ']' then
+                                                    mem8[t0 + t1] = a2
+                                                    break
+                                                end
+                                            end
+                                        end
+                                        t1 += 1
+                                    end
+                                end
+                            end
+                            at_bol = 0
+                            i += 1
+                        else
+                            at_bol = 0
+                            i += 1
+                        end
+                    else
+                        i += 1
+                    end
+                end
+
+                // Pull-parse via std/toml.asm
+                addr_stack @a0, frame.tp
+                addr @a1, k_users_toml_buf
+                a2 := flen
+                invoke toml.init
+
+                cur = 0
+                rec = 0
+            .toml_loop:
+                addr_stack @a0, frame.tp
+                addr_stack @a1, frame.ev
+                invoke toml.next
+                if r0 <=s 0 then
+                    goto .toml_done
+                end
+                if r0 == toml.TOML_TABLE then
+                    addr_stack @t0, frame.ev
+                    a0 = mem64[t0 + toml.TomlEvent.key_ptr]
+                    a1 = mem64[t0 + toml.TomlEvent.key_len]
+                    addr @a2, str_tk_users
+                    invoke overseer_streq
+                    if r0 ~= 0 then
+                        if cur <u MAX_USERS then
+                            movi @t0, UserRecord.SIZE
+                            t0 *= cur
+                            addr @rec, k_users
+                            rec += t0
+                            cur += 1
+                        else
+                            rec = 0
+                        end
+                    else
+                        rec = 0
+                    end
+                    goto .toml_loop
+                end
+                if rec == 0 then
+                    goto .toml_loop
+                end
+                if r0 == toml.TOML_KV_BOOL then
+                    addr_stack @t0, frame.ev
+                    a0 = mem64[t0 + toml.TomlEvent.key_ptr]
+                    a1 = mem64[t0 + toml.TomlEvent.key_len]
+                    addr @a2, str_tk_auto
+                    invoke overseer_streq
+                    if r0 ~= 0 then
+                        addr_stack @t0, frame.ev
+                        t1 = mem64[t0 + toml.TomlEvent.int_val]
+                        if t1 ~= 0 then
+                            t1 = 1
+                        end
+                        mem32[rec + UserRecord.auto_login] = t1:32
+                    end
+                    goto .toml_loop
+                end
+                if r0 == toml.TOML_KV_STR then
+                    addr_stack @t0, frame.ev
+                    a0 = mem64[t0 + toml.TomlEvent.val_ptr]
+                    a1 = mem64[t0 + toml.TomlEvent.val_len]
+                    addr_stack @a2, frame.tmp
+                    a3 = 79
+                    invoke toml.unescape
+                    i := r0                     // unescaped value length
+
+                    addr_stack @t0, frame.ev
+                    a0 = mem64[t0 + toml.TomlEvent.key_ptr]
+                    a1 = mem64[t0 + toml.TomlEvent.key_len]
+                    addr @a2, str_tk_name
+                    invoke overseer_streq
+                    if r0 ~= 0 then
+                        if i >u 31 then
+                            i = 31
+                        end
+                        mem32[rec + UserRecord.name_len] = i:32
+                        a0 := rec
+                        a0 += UserRecord.name
+                        addr_stack @a1, frame.tmp
+                        a2 := i
+                        invoke mem.copy
+                        goto .toml_loop
+                    end
+
+                    addr_stack @t0, frame.ev
+                    a0 = mem64[t0 + toml.TomlEvent.key_ptr]
+                    a1 = mem64[t0 + toml.TomlEvent.key_len]
+                    addr @a2, str_tk_disp
+                    invoke overseer_streq
+                    if r0 ~= 0 then
+                        if i >u 63 then
+                            i = 63
+                        end
+                        mem32[rec + UserRecord.display_len] = i:32
+                        a0 := rec
+                        a0 += UserRecord.display_name
+                        addr_stack @a1, frame.tmp
+                        a2 := i
+                        invoke mem.copy
+                        goto .toml_loop
+                    end
+
+                    addr_stack @t0, frame.ev
+                    a0 = mem64[t0 + toml.TomlEvent.key_ptr]
+                    a1 = mem64[t0 + toml.TomlEvent.key_len]
+                    addr @a2, str_tk_role
+                    invoke overseer_streq
+                    if r0 ~= 0 then
+                        addr_stack @a0, frame.tmp
+                        a1 := i
+                        addr @a2, str_role_adm
+                        invoke overseer_streq
+                        mem32[rec + UserRecord.role] = r0:32
+                        goto .toml_loop
+                    end
+
+                    addr_stack @t0, frame.ev
+                    a0 = mem64[t0 + toml.TomlEvent.key_ptr]
+                    a1 = mem64[t0 + toml.TomlEvent.key_len]
+                    addr @a2, str_tk_salt
+                    invoke overseer_streq
+                    if r0 ~= 0 then
+                        if i == 32 then
+                            addr_stack @a0, frame.tmp
+                            a1 = 32
+                            a2 := rec
+                            a2 += UserRecord.salt
+                            a3 = 16
+                            invoke codec.hex_decode
+                        end
+                        goto .toml_loop
+                    end
+
+                    addr_stack @t0, frame.ev
+                    a0 = mem64[t0 + toml.TomlEvent.key_ptr]
+                    a1 = mem64[t0 + toml.TomlEvent.key_len]
+                    addr @a2, str_tk_tag
+                    invoke overseer_streq
+                    if r0 == 0 then
+                        addr_stack @t0, frame.ev
+                        a0 = mem64[t0 + toml.TomlEvent.key_ptr]
+                        a1 = mem64[t0 + toml.TomlEvent.key_len]
+                        addr @a2, str_tk_hash
+                        invoke overseer_streq
+                    end
+                    if r0 ~= 0 then
+                        if i == 64 then
+                            addr_stack @a0, frame.tmp
+                            a1 = 64
+                            a2 := rec
+                            a2 += UserRecord.tag
+                            a3 = 32
+                            invoke codec.hex_decode
+                            if r1 ~= 0 then
+                                if r0 == 32 then
+                                    t1 = 1
+                                    mem32[rec + UserRecord.has_password] = t1:32
+                                end
+                            end
+                        end
+                        goto .toml_loop
+                    end
+                end
+                goto .toml_loop
+
+            .toml_done:
+                if cur == 0 then
+                    goto .synth_default
+                end
+                addr @t0, k_user_count
+                mem64[t0] = cur
+                t1 = 1
+                addr @t0, k_users_on_disk
+                mem64[t0] = t1
+                // Select first user with auto_login != 0, else user 0
+                i = 0
+                while i <u cur do
+                    movi @t0, UserRecord.SIZE
+                    t0 *= i
+                    addr @rec, k_users
+                    rec += t0
+                    t1:32 = mem32[rec + UserRecord.auto_login]
+                    if t1:32 ~= 0 then
+                        addr @t0, k_active_user
+                        mem64[t0] = i
+                        goto .done
+                    end
+                    i += 1
+                end
+                goto .done
+
+            .synth_default:
+                // Fresh disk / CI compatibility: 1 in-memory default admin user (passwordless, auto_login=1)
+                addr @rec, k_users
+                a0 := rec
+                a0 += UserRecord.name
+                addr @a1, str_def_uname
+                a2 = 7
+                invoke mem.copy
+                t0 = 7
+                mem32[rec + UserRecord.name_len] = t0:32
+                a0 := rec
+                a0 += UserRecord.display_name
+                addr @a1, str_def_dname
+                a2 = 9
+                invoke mem.copy
+                t0 = 9
+                mem32[rec + UserRecord.display_len] = t0:32
+                t0 = 1
+                mem32[rec + UserRecord.role] = t0:32
+                mem32[rec + UserRecord.auto_login] = t0:32
+                t0 = 0
+                mem32[rec + UserRecord.has_password] = t0:32
+                t0 = 1
+                addr @t1, k_user_count
+                mem64[t1] = t0
+                t0 = 0
+                addr @t1, k_active_user
+                mem64[t1] = t0
+                addr @t1, k_users_on_disk
+                mem64[t1] = t0
+            .done:
+            end
+            ret
+        end
+
+    // overseer_save_users() -> ret0 = err.OK or error
+    align 4
+    overseer_save_users:
+        do
+            let cnt @ abi.s0, i @ abi.s1, off @ abi.s2, rec @ abi.s3
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(hexbuf: u8[72]), align 16
+                addr @t0, k_storage_chan_h
+                a0 = mem64[t0]
+                if a0 == 0 then
+                    r0 = err.ERR_NOT_FOUND
+                    goto .done
+                end
+                a0 = 1
+                addr @a1, str_users_dir
+                a2 = 5
+                invoke overseer_ensure_dir
+
+                addr @t0, k_user_count
+                cnt = mem64[t0]
+                i = 0
+                off = 0
+                while i <u cnt do
+                    movi @t0, UserRecord.SIZE
+                    t0 *= i
+                    addr @rec, k_users
+                    rec += t0
+
+                    addr @a0, k_users_toml_buf
+                    a1 := off
+                    movi @a2, 4096
+                    addr @a3, str_toml_hdr
+                    a4 = 18
+                    invoke overseer_buf_append
+                    off := r0
+
+                    addr @a0, k_users_toml_buf
+                    a1 := off
+                    movi @a2, 4096
+                    a3 := rec
+                    a3 += UserRecord.name
+                    a4:32 = mem32[rec + UserRecord.name_len]
+                    invoke overseer_buf_append
+                    off := r0
+
+                    addr @a0, k_users_toml_buf
+                    a1 := off
+                    movi @a2, 4096
+                    addr @a3, str_toml_disp
+                    a4 = 18
+                    invoke overseer_buf_append
+                    off := r0
+
+                    addr @a0, k_users_toml_buf
+                    a1 := off
+                    movi @a2, 4096
+                    a3 := rec
+                    a3 += UserRecord.display_name
+                    a4:32 = mem32[rec + UserRecord.display_len]
+                    invoke overseer_buf_append
+                    off := r0
+
+                    addr @a0, k_users_toml_buf
+                    a1 := off
+                    movi @a2, 4096
+                    addr @a3, str_toml_role
+                    a4 = 10
+                    invoke overseer_buf_append
+                    off := r0
+
+                    addr @a0, k_users_toml_buf
+                    a1 := off
+                    movi @a2, 4096
+                    t1:32 = mem32[rec + UserRecord.role]
+                    if t1:32 ~= 0 then
+                        addr @a3, str_role_adm
+                        a4 = 5
+                    else
+                        addr @a3, str_role_std
+                        a4 = 8
+                    end
+                    invoke overseer_buf_append
+                    off := r0
+
+                    addr @a0, k_users_toml_buf
+                    a1 := off
+                    movi @a2, 4096
+                    t1:32 = mem32[rec + UserRecord.auto_login]
+                    if t1:32 ~= 0 then
+                        addr @a3, str_toml_auto_t
+                        a4 = 20
+                    else
+                        addr @a3, str_toml_auto_f
+                        a4 = 21
+                    end
+                    invoke overseer_buf_append
+                    off := r0
+
+                    t1:32 = mem32[rec + UserRecord.has_password]
+                    if t1:32 ~= 0 then
+                        addr @a0, k_users_toml_buf
+                        a1 := off
+                        movi @a2, 4096
+                        addr @a3, str_toml_salt
+                        a4 = 8
+                        invoke overseer_buf_append
+                        off := r0
+
+                        a0 := rec
+                        a0 += UserRecord.salt
+                        a1 = 16
+                        addr_stack @a2, frame.hexbuf
+                        a3 = 64
+                        invoke codec.hex_encode
+
+                        addr @a0, k_users_toml_buf
+                        a1 := off
+                        movi @a2, 4096
+                        addr_stack @a3, frame.hexbuf
+                        a4 = 32
+                        invoke overseer_buf_append
+                        off := r0
+
+                        addr @a0, k_users_toml_buf
+                        a1 := off
+                        movi @a2, 4096
+                        addr @a3, str_toml_tag
+                        a4 = 9
+                        invoke overseer_buf_append
+                        off := r0
+
+                        a0 := rec
+                        a0 += UserRecord.tag
+                        a1 = 32
+                        addr_stack @a2, frame.hexbuf
+                        a3 = 64
+                        invoke codec.hex_encode
+
+                        addr @a0, k_users_toml_buf
+                        a1 := off
+                        movi @a2, 4096
+                        addr_stack @a3, frame.hexbuf
+                        a4 = 64
+                        invoke overseer_buf_append
+                        off := r0
+
+                        addr @a0, k_users_toml_buf
+                        a1 := off
+                        movi @a2, 4096
+                        addr @a3, str_toml_qnl
+                        a4 = 2
+                        invoke overseer_buf_append
+                        off := r0
+                    end
+                    i += 1
+                end
+
+                addr_stack @a0, frame.hexbuf
+                a1 = 72
+                invoke mem.secure_zero
+
+                addr @t0, k_storage_chan_h
+                a0 = mem64[t0]
+                addr @a1, k_storage_port
+                addr @a2, str_users_toml_a
+                a3 = 17
+                addr @a4, k_users_toml_buf
+                a5 := off
+                invoke storage.write_path_atomic
+                if r0 == err.OK then
+                    t1 = 1
+                    addr @t0, k_users_on_disk
+                    mem64[t0] = t1
+                end
+            .done:
+            end
+            ret
+        end
+
+    // overseer_try_add_binding(bcount, mname_ptr, mname_len, path_ptr, path_len, rights) -> ret0 = new_bcount
+    align 4
+    overseer_try_add_binding:
+        do
+            let bcnt @ abi.s0, mnp @ abi.s1, mnl @ abi.s2, rts @ abi.s3, dst @ abi.s4
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, align 16
+                bcnt := a0
+                mnp := a1
+                mnl := a2
+                rts := a5
+                if bcnt >=u sproto.MAX_NAMESPACE_BINDINGS then
+                    r0 := bcnt
+                    goto .done
+                end
+                // open_path(k_storage_chan_h, &k_storage_port, 1, path_ptr, path_len, &k_storage_oinfo)
+                addr @t0, k_storage_chan_h
+                a0 = mem64[t0]
+                addr @a1, k_storage_port
+                a2 = 1
+                addr @a5, k_storage_oinfo
+                invoke storage.open_path
+                if r0 ~= err.OK then
+                    r0 := bcnt
+                    goto .done
+                end
+                addr @t0, k_storage_oinfo
+                t1 = mem16[t0 + sproto.ObjectInfo.kind]
+                if t1 ~= sproto.OBJECT_KIND_DIRECTORY then
+                    r0 := bcnt
+                    goto .done
+                end
+
+                movi @t1, sproto.NamespaceBinding.SIZE
+                t1 *= bcnt
+                addr @dst, k_ns_bindings
+                dst += t1
+                a0 := dst
+                a1 = sproto.NamespaceBinding.SIZE
+                invoke mem.zero
+
+                addr @t0, k_storage_oinfo
+                t1 = mem64[t0 + sproto.ObjectInfo.object_id]
+                mem64[dst + sproto.NamespaceBinding.target_object_id] = t1
+                mem32[dst + sproto.NamespaceBinding.rights] = rts:32
+                mem16[dst + sproto.NamespaceBinding.name_bytes] = mnl
+                a0 := dst
+                a0 += sproto.NamespaceBinding.name
+                a1 := mnp
+                a2 := mnl
+                invoke mem.copy
+
+                bcnt += 1
+                r0 := bcnt
+            .done:
+            end
+            ret
+        end
+
+    // overseer_build_user_subpath(user_rec, sub_ptr, sub_len) -> ret0 = path_len in k_user_path_buf
+    // Formats "Users/<Name>/<sub_ptr>"
+    align 4
+    overseer_build_user_subpath:
+        do
+            let rec @ abi.s0, subp @ abi.s1, subl @ abi.s2, off @ abi.s3
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4
+            let r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, align 16
+                rec := a0
+                subp := a1
+                subl := a2
+                off = 0
+                addr @a0, k_user_path_buf
+                a1 := off
+                a2 = 127
+                addr @a3, str_users_dir
+                a4 = 5
+                invoke overseer_buf_append
+                off := r0
+
+                addr @t0, k_user_path_buf
+                t1 = '/'
+                mem8[t0 + off] = t1
+                off += 1
+
+                addr @a0, k_user_path_buf
+                a1 := off
+                a2 = 127
+                a3 := rec
+                a3 += UserRecord.name
+                a4:32 = mem32[rec + UserRecord.name_len]
+                invoke overseer_buf_append
+                off := r0
+
+                addr @t0, k_user_path_buf
+                t1 = '/'
+                mem8[t0 + off] = t1
+                off += 1
+
+                addr @a0, k_user_path_buf
+                a1 := off
+                a2 = 127
+                a3 := subp
+                a4 := subl
+                invoke overseer_buf_append
+            end
+            ret
+        end
+
+    // overseer_derive_user_namespace() -> ret0 = derived Namespace View ChannelEnd handle (0 on fallback)
+    align 4
+    overseer_derive_user_namespace:
+        do
+            let bcnt @ abi.s0, rw_r @ abi.s1, ro_r @ abi.s2, rec @ abi.s3, on_disk @ abi.s4
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, align 16
+                addr @t0, k_storage_chan_h
+                a0 = mem64[t0]
+                if a0 == 0 then
+                    r0 = 0
+                    goto .done
+                end
+
+                movi @rw_r, typ.RIGHT_READ | typ.RIGHT_WRITE | typ.RIGHT_MAP | typ.RIGHT_EXEC | typ.RIGHT_INSPECT | typ.RIGHT_ENUMERATE | typ.RIGHT_FLUSH
+                movi @ro_r, typ.RIGHT_READ | typ.RIGHT_MAP | typ.RIGHT_EXEC | typ.RIGHT_INSPECT | typ.RIGHT_ENUMERATE
+                bcnt = 0
+
+                addr @t0, k_users_on_disk
+                on_disk = mem64[t0]
+                if on_disk ~= 0 then
+                    addr @t0, k_active_user
+                    a0 = mem64[t0]
+                    invoke overseer_ensure_user_dirs
+                    addr @t0, k_active_user
+                    a0 = mem64[t0]
+                    movi @t0, UserRecord.SIZE
+                    a0 *= t0
+                    addr @rec, k_users
+                    rec += a0
+
+                    // 1. Home -> /Users/<Name>/Home [RW]
+                    a0 := rec
+                    addr @a1, str_dir_home
+                    a2 = 4
+                    invoke overseer_build_user_subpath
+                    a4 := r0
+                    a0 := bcnt
+                    addr @a1, str_dir_home
+                    a2 = 4
+                    addr @a3, k_user_path_buf
+                    a5 := rw_r
+                    invoke overseer_try_add_binding
+                    bcnt := r0
+
+                    // 2. Trash -> /Users/<Name>/Trash [RW]
+                    a0 := rec
+                    addr @a1, str_dir_trash
+                    a2 = 5
+                    invoke overseer_build_user_subpath
+                    a4 := r0
+                    a0 := bcnt
+                    addr @a1, str_dir_trash
+                    a2 = 5
+                    addr @a3, k_user_path_buf
+                    a5 := rw_r
+                    invoke overseer_try_add_binding
+                    bcnt := r0
+
+                    // 3. Settings -> /Users/<Name>/Settings [RW]
+                    a0 := rec
+                    addr @a1, str_dir_set
+                    a2 = 8
+                    invoke overseer_build_user_subpath
+                    a4 := r0
+                    a0 := bcnt
+                    addr @a1, str_dir_set
+                    a2 = 8
+                    addr @a3, k_user_path_buf
+                    a5 := rw_r
+                    invoke overseer_try_add_binding
+                    bcnt := r0
+
+                    // 4. Temp -> /Users/<Name>/Temp [RW]
+                    a0 := rec
+                    addr @a1, str_dir_temp
+                    a2 = 4
+                    invoke overseer_build_user_subpath
+                    a4 := r0
+                    a0 := bcnt
+                    addr @a1, str_dir_temp
+                    a2 = 4
+                    addr @a3, k_user_path_buf
+                    a5 := rw_r
+                    invoke overseer_try_add_binding
+                    bcnt := r0
+                else
+                    // Fresh disk / CI compatibility: bind top-level /Home, /Trash, /Settings, /Temp [RW]
+                    a0 := bcnt
+                    addr @a1, str_dir_home
+                    a2 = 4
+                    addr @a3, str_dir_home
+                    a4 = 4
+                    a5 := rw_r
+                    invoke overseer_try_add_binding
+                    bcnt := r0
+
+                    a0 := bcnt
+                    addr @a1, str_dir_trash
+                    a2 = 5
+                    addr @a3, str_dir_trash
+                    a4 = 5
+                    a5 := rw_r
+                    invoke overseer_try_add_binding
+                    bcnt := r0
+
+                    a0 := bcnt
+                    addr @a1, str_dir_set
+                    a2 = 8
+                    addr @a3, str_dir_set
+                    a4 = 8
+                    a5 := rw_r
+                    invoke overseer_try_add_binding
+                    bcnt := r0
+
+                    a0 := bcnt
+                    addr @a1, str_dir_temp
+                    a2 = 4
+                    addr @a3, str_dir_temp
+                    a4 = 4
+                    a5 := rw_r
+                    invoke overseer_try_add_binding
+                    bcnt := r0
+                end
+
+                // 5. Volumes -> /Volumes [RW]
+                a0 := bcnt
+                addr @a1, str_dir_vols
+                a2 = 7
+                addr @a3, str_dir_vols
+                a4 = 7
+                a5 := rw_r
+                invoke overseer_try_add_binding
+                bcnt := r0
+
+                // 6. Applications -> /Applications [RO]
+                a0 := bcnt
+                addr @a1, str_dir_apps
+                a2 = 12
+                addr @a3, str_dir_apps
+                a4 = 12
+                a5 := ro_r
+                invoke overseer_try_add_binding
+                bcnt := r0
+
+                // 7. System -> /System [RO]
+                a0 := bcnt
+                addr @a1, str_dir_sys
+                a2 = 6
+                addr @a3, str_dir_sys
+                a4 = 6
+                a5 := ro_r
+                invoke overseer_try_add_binding
+                bcnt := r0
+
+                if bcnt == 0 then
+                    r0 = 0
+                    goto .done
+                end
+
+                addr @t0, k_storage_chan_h
+                a0 = mem64[t0]
+                addr @t0, k_storage_port
+                a1 = mem64[t0]
+                addr @a2, k_ns_bindings
+                a3 := bcnt
+                invoke storage.derive_namespace
+                if r0 ~= err.OK then
+                    r0 = 0
+                    goto .done
+                end
+                r0 := r1
+            .done:
+            end
+            ret
+        end
+
+    // overseer_argon2_hash(pwd_ptr, pwd_len, salt_ptr, out_tag_ptr) -> ret0 = 1 ok / 0 fail
+    // Allocates transient 2 MiB work VMO, computes RFC 9106 Argon2id (t=2, m=2048 KiB, p=1),
+    // scrubs work VMO & Argon2Params via mem.secure_zero, unmaps & closes VMO.
+    align 4
+    overseer_argon2_hash:
+        do
+            let pwdp @ abi.s0, pwdl @ abi.s1, saltp @ abi.s2, outp @ abi.s3, vmo_h @ abi.s4, work_va @ abi.s5
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, abi.s5, locals(par: u8[argon2.Argon2Params.SIZE]), align 16
+                pwdp := a0
+                pwdl := a1
+                saltp := a2
+                outp := a3
+                vmo_h = 0
+                work_va = 0
+
+                a0 = sc.SYS_VMOBJ_CREATE
+                movi @a1, H_ROOT_JOB
+                movi @a2, ARGON2_WORK_BYTES
+                a3 = 0
+                a4 = 0
+                a5 = 0
+                invoke usys.u_syscall5
+                if r1 ~= err.OK then
+                    r0 = 0
+                    goto .done
+                end
+                vmo_h := r0
+
+                movi @a0, H_SELF_SPACE
+                a1 = 0
+                a2 := vmo_h
+                a3 = 0
+                movi @a4, ARGON2_WORK_BYTES
+                a5 = mm.VM_PROT_READ | mm.VM_PROT_WRITE
+                invoke usys.u_sys_vm_map
+                if r1 ~= err.OK then
+                    a0 = sc.SYS_HANDLE_CLOSE
+                    a1 := vmo_h
+                    a2 = 0
+                    a3 = 0
+                    a4 = 0
+                    a5 = 0
+                    invoke usys.u_syscall5
+                    r0 = 0
+                    goto .done
+                end
+                work_va := r0
+
+                addr_stack @a0, frame.par
+                a1 = argon2.Argon2Params.SIZE
+                invoke mem.zero
+
+                addr_stack @t0, frame.par
+                mem64[t0 + argon2.Argon2Params.pwd] = pwdp
+                mem32[t0 + argon2.Argon2Params.pwd_len] = pwdl:32
+                t1 = 16
+                mem32[t0 + argon2.Argon2Params.salt_len] = t1:32
+                mem64[t0 + argon2.Argon2Params.salt] = saltp
+                mem64[t0 + argon2.Argon2Params.out] = outp
+                t1 = 32
+                mem32[t0 + argon2.Argon2Params.out_len] = t1:32
+                t1 = 2
+                mem32[t0 + argon2.Argon2Params.t_cost] = t1:32
+                movi @t1, 2048
+                mem32[t0 + argon2.Argon2Params.m_cost] = t1:32
+                t1 = 1
+                mem32[t0 + argon2.Argon2Params.lanes] = t1:32
+                t1 = argon2.ARGON2_ID
+                mem32[t0 + argon2.Argon2Params.type] = t1:32
+
+                addr_stack @a0, frame.par
+                a1 := work_va
+                movi @a2, ARGON2_WORK_BYTES
+                invoke argon2.hash
+                pwdl := r0                  // save result (1=ok, 0=err)
+
+                // Immediately scrub 2 MiB work VMO & stack Argon2Params via mem.secure_zero!
+                a0 := work_va
+                movi @a1, ARGON2_WORK_BYTES
+                invoke mem.secure_zero
+
+                addr_stack @a0, frame.par
+                a1 = argon2.Argon2Params.SIZE
+                invoke mem.secure_zero
+
+                a0 = sc.SYS_VM_UNMAP
+                movi @a1, H_SELF_SPACE
+                a2 := work_va
+                movi @a3, ARGON2_WORK_BYTES
+                a4 = 0
+                a5 = 0
+                invoke usys.u_syscall5
+
+                a0 = sc.SYS_HANDLE_CLOSE
+                a1 := vmo_h
+                a2 = 0
+                a3 = 0
+                a4 = 0
+                a5 = 0
+                invoke usys.u_syscall5
+
+                r0 := pwdl
+            .done:
+            end
+            ret
+        end
+
+    // overseer_ray_reply(buf_ptr, len) — sends reply bytes on k_ray_ctl_h
+    align 4
+    overseer_ray_reply:
+        do
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let t0 @ abi.t0, t1 @ abi.t1
+            frame save abi.lr, align 16
+                addr @t0, k_ray_ctl_h
+                t1 = mem64[t0]
+                if t1 == 0 then
+                    goto .done
+                end
+                addr @t0, k_chan_desc
+                mem64[t0 + ipc.ChanMsgDesc.bytes_ptr] = a0
+                mem32[t0 + ipc.ChanMsgDesc.bytes_len] = a1:32
+                a3 = 0
+                mem64[t0 + ipc.ChanMsgDesc.handles_ptr] = a3
+                mem32[t0 + ipc.ChanMsgDesc.handles_len] = a3:32
+                mem32[t0 + ipc.ChanMsgDesc.flags] = a3:32
+                mem32[t0 + ipc.ChanMsgDesc.pad] = a3:32
+                a0 = sc.SYS_CHAN_SEND
+                a1 := t1
+                addr @a2, k_chan_desc
+                a4 = 0
+                a5 = 0
+                invoke usys.u_syscall5
+            .done:
+            end
+            ret
+        end
+
+    // overseer_handle_ray_ctl(msg_len) -> ret0: 0=continue, 1=sup_exit (poweroff/reboot), 2=logout_respawn
+    align 4
+    overseer_handle_ray_ctl:
+        do
+            let mlen @ abi.s0, off @ abi.s1, rec @ abi.s2, uidx @ abi.s3, p_off @ abi.s4, p_len @ abi.s5
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, abi.s5, locals(tag: u8[32], salt: u8[16], found: u64), align 16
+                mlen := a0
+
+                // 1. "power off"
+                addr @a0, k_msg_buf
+                a1 := mlen
+                addr @a2, str_verb_poff
+                invoke overseer_streq
+                if r0 ~= 0 then
+                    invoke overseer_kill_all_jobs
+                    addr @a0, msg_k_poff
+                    addr @a1, msg_tui_poff
+                    invoke log_tui_shutdown
+                    r0 = 1
+                    goto .done
+                end
+
+                // 2. "reboot"
+                addr @a0, k_msg_buf
+                a1 := mlen
+                addr @a2, str_verb_reboot
+                invoke overseer_streq
+                if r0 ~= 0 then
+                    invoke overseer_kill_all_jobs
+                    addr @a0, msg_k_reboot
+                    addr @a1, msg_tui_reboot
+                    invoke log_tui_shutdown
+                    a0 = sc.SYS_POWER_CONTROL
+                    a1 = sc.POWER_OP_REBOOT
+                    a2 = 0
+                    a3 = 0
+                    a4 = 0
+                    a5 = 0
+                    invoke usys.u_syscall5
+                    r0 = 1
+                    goto .done
+                end
+
+                // 3. "logout"
+                addr @a0, k_msg_buf
+                a1 := mlen
+                addr @a2, str_verb_logout
+                invoke overseer_streq
+                if r0 ~= 0 then
+                    r0 = 2
+                    goto .done
+                end
+
+                // 4. "user_info" -> "user <name>|<display_name>|<role>|<has_pw>|<auto_login>"
+                addr @a0, k_msg_buf
+                a1 := mlen
+                addr @a2, str_verb_uinfo
+                invoke overseer_streq
+                if r0 ~= 0 then
+                    addr @t0, k_active_user
+                    uidx = mem64[t0]
+                    movi @t0, UserRecord.SIZE
+                    t0 *= uidx
+                    addr @rec, k_users
+                    rec += t0
+
+                    off = 0
+                    addr @a0, k_rep_buf
+                    a1 := off
+                    a2 = 248
+                    addr @a3, str_rep_user
+                    a4 = 5
+                    invoke overseer_buf_append
+                    off := r0
+
+                    addr @a0, k_rep_buf
+                    a1 := off
+                    a2 = 248
+                    a3 := rec
+                    a3 += UserRecord.name
+                    a4:32 = mem32[rec + UserRecord.name_len]
+                    invoke overseer_buf_append
+                    off := r0
+
+                    addr @t0, k_rep_buf
+                    t1 = '|'
+                    mem8[t0 + off] = t1
+                    off += 1
+
+                    addr @a0, k_rep_buf
+                    a1 := off
+                    a2 = 248
+                    a3 := rec
+                    a3 += UserRecord.display_name
+                    a4:32 = mem32[rec + UserRecord.display_len]
+                    invoke overseer_buf_append
+                    off := r0
+
+                    addr @t0, k_rep_buf
+                    t1 = '|'
+                    mem8[t0 + off] = t1
+                    off += 1
+
+                    addr @a0, k_rep_buf
+                    a1 := off
+                    a2 = 248
+                    t1:32 = mem32[rec + UserRecord.role]
+                    if t1:32 ~= 0 then
+                        addr @a3, str_role_adm
+                        a4 = 5
+                    else
+                        addr @a3, str_role_std
+                        a4 = 8
+                    end
+                    invoke overseer_buf_append
+                    off := r0
+
+                    addr @t0, k_rep_buf
+                    t1 = '|'
+                    mem8[t0 + off] = t1
+                    off += 1
+
+                    t1:32 = mem32[rec + UserRecord.has_password]
+                    if t1:32 ~= 0 then
+                        t1 = '1'
+                    else
+                        t1 = '0'
+                    end
+                    mem8[t0 + off] = t1
+                    off += 1
+
+                    t1 = '|'
+                    mem8[t0 + off] = t1
+                    off += 1
+
+                    addr @a0, k_force_greeter
+                    a1 = mem64[a0]
+                    t1 = 0
+                    mem64[a0] = t1
+                    if a1 ~= 0 then
+                        t1 = '0'
+                    else
+                        t1:32 = mem32[rec + UserRecord.auto_login]
+                        if t1:32 ~= 0 then
+                            t1 = '1'
+                        else
+                            t1 = '0'
+                        end
+                    end
+                    mem8[t0 + off] = t1
+                    off += 1
+
+                    addr @a0, k_rep_buf
+                    a1 := off
+                    invoke overseer_ray_reply
+                    r0 = 0
+                    goto .done
+                end
+
+                // 5. "auth <user> <pass>"
+                if mlen >=u 5 then
+                    addr @a0, k_msg_buf
+                    a1 = 5
+                    addr @a2, str_verb_auth
+                    invoke overseer_streq
+                    if r0 ~= 0 then
+                        // Non-blocking rate-limit check via SYS_CLOCK_MONOTONIC
+                        invoke usys.u_clock_monotonic
+                        addr @t0, k_auth_lockout_ns
+                        t1 = mem64[t0]
+                        if r0 <u t1 then
+                            t1 -= r0
+                            movi @a0, 999999
+                            t1 += a0
+                            movi @a0, 1000000
+                            // Integer divide t1 / 1000000
+                            a1 = 0
+                            while t1 >=u a0 do
+                                t1 -= a0
+                                a1 += 1
+                            end
+                            if a1 == 0 then
+                                a1 = 1
+                            end
+                            // Scrub k_msg_buf immediately
+                            addr @a0, k_msg_buf
+                            a2 = 256
+                            p_off := a1             // save rem_ms
+                            a1 := a2
+                            invoke mem.secure_zero
+
+                            addr @a0, k_rep_buf
+                            a1 = 0
+                            a2 = 248
+                            addr @a3, str_rep_wait
+                            a4 = 5
+                            invoke overseer_buf_append
+                            off := r0
+                            a0 := p_off
+                            addr @a1, k_rep_buf
+                            a1 += off
+                            invoke overseer_fmt_u64
+                            off += r0
+                            addr @a0, k_rep_buf
+                            a1 := off
+                            invoke overseer_ray_reply
+                            r0 = 0
+                            goto .done
+                        end
+
+                        // Split <user> and <pass> at first space after index 5
+                        off = 5
+                        while off <u mlen do
+                            addr @t0, k_msg_buf
+                            a0 = mem8[t0 + off]
+                            if a0 == ' ' then
+                                break
+                            end
+                            off += 1
+                        end
+                        // ulen = off - 5
+                        a3 := off
+                        a3 -= 5
+                        if off <u mlen then
+                            p_off := off
+                            p_off += 1
+                            p_len := mlen
+                            p_len -= p_off
+                        else
+                            p_off := mlen
+                            p_len = 0
+                        end
+
+                        // Look up user by name (or active user if empty)
+                        t0 = 0
+                        mem64[stack + frame.found] = t0
+                        uidx = 0
+                        if a3 == 0 then
+                            addr @t0, k_active_user
+                            uidx = mem64[t0]
+                            t1 = 1
+                            mem64[stack + frame.found] = t1
+                        else
+                            addr @t0, k_user_count
+                            a4 = mem64[t0]
+                            a5 = 0
+                            while a5 <u a4 do
+                                movi @t0, UserRecord.SIZE
+                                t0 *= a5
+                                addr @rec, k_users
+                                rec += t0
+                                a0 = mem32[rec + UserRecord.name_len]
+                                if a0 == a3 then
+                                    addr @a0, k_msg_buf
+                                    a0 += 5
+                                    a1 := rec
+                                    a1 += UserRecord.name
+                                    a2 := a3
+                                    invoke mem.ct_eq
+                                    if r0 ~= 0 then
+                                        uidx := a5
+                                        t1 = 1
+                                        mem64[stack + frame.found] = t1
+                                        break
+                                    end
+                                end
+                                a5 += 1
+                            end
+                        end
+
+                        movi @t0, UserRecord.SIZE
+                        t0 *= uidx
+                        addr @rec, k_users
+                        rec += t0
+
+                        // Passwordless user fast-path
+                        t0 = mem64[stack + frame.found]
+                        if t0 ~= 0 then
+                            t1:32 = mem32[rec + UserRecord.has_password]
+                            if t1:32 == 0 then
+                                addr @a0, k_msg_buf
+                                a1 = 256
+                                invoke mem.secure_zero
+                                goto .auth_ok
+                            end
+                        end
+
+                        // Anti-enumeration: always run Argon2id even if user not found (using k_dummy_salt)
+                        addr @a0, k_msg_buf
+                        a0 += p_off
+                        a1 := p_len
+                        t0 = mem64[stack + frame.found]
+                        if t0 ~= 0 then
+                            a2 := rec
+                            a2 += UserRecord.salt
+                        else
+                            addr @a2, k_dummy_salt
+                        end
+                        addr_stack @a3, frame.tag
+                        invoke overseer_argon2_hash
+                        p_off := r0                 // 1 if hash succeeded
+
+                        // Constant-time tag comparison
+                        a4 = 0
+                        t0 = mem64[stack + frame.found]
+                        if t0 ~= 0 then
+                            if p_off ~= 0 then
+                                addr_stack @a0, frame.tag
+                                a1 := rec
+                                a1 += UserRecord.tag
+                                a2 = 32
+                                invoke mem.ct_eq
+                                a4 := r0
+                            end
+                        end
+
+                        // IMMEDIATELY scrub tag & k_msg_buf via mem.secure_zero!
+                        addr_stack @a0, frame.tag
+                        a1 = 32
+                        invoke mem.secure_zero
+                        addr @a0, k_msg_buf
+                        a1 = 256
+                        invoke mem.secure_zero
+
+                        if a4 ~= 0 then
+                            goto .auth_ok
+                        end
+
+                        // Auth denied -> increment fail counter & arm exponential backoff after 3 failures
+                        addr @t0, k_auth_fail_count
+                        t1 = mem64[t0]
+                        t1 += 1
+                        mem64[t0] = t1
+                        if t1 >=u 3 then
+                            a1 = 1
+                            if t1 == 4 then
+                                a1 = 2
+                            elseif t1 >=u 5 then
+                                a1 = 4
+                            end
+                            p_off := a1
+                            invoke usys.u_clock_monotonic
+                            movi @t1, 1000000000
+                            t1 *= p_off
+                            t1 += r0
+                            addr @t0, k_auth_lockout_ns
+                            mem64[t0] = t1
+                        end
+                        addr @a0, str_rep_denied
+                        a1 = 6
+                        invoke overseer_ray_reply
+                        r0 = 0
+                        goto .done
+
+                    .auth_ok:
+                        t0 = 0
+                        addr @t1, k_auth_fail_count
+                        mem64[t1] = t0
+                        addr @t1, k_auth_lockout_ns
+                        mem64[t1] = t0
+                        addr @t1, k_active_user
+                        mem64[t1] = uidx
+
+                        addr @a0, k_rep_buf
+                        a1 = 0
+                        a2 = 248
+                        t1:32 = mem32[rec + UserRecord.role]
+                        if t1:32 ~= 0 then
+                            addr @a3, str_rep_ok_adm
+                            a4 = 9
+                        else
+                            addr @a3, str_rep_ok_std
+                            a4 = 12
+                        end
+                        invoke overseer_buf_append
+                        off := r0
+
+                        addr @a0, k_rep_buf
+                        a1 := off
+                        a2 = 248
+                        a3 := rec
+                        a3 += UserRecord.display_name
+                        a4:32 = mem32[rec + UserRecord.display_len]
+                        invoke overseer_buf_append
+                        off := r0
+
+                        addr @a0, k_rep_buf
+                        a1 := off
+                        invoke overseer_ray_reply
+                        r0 = 0
+                        goto .done
+                    end
+                end
+
+                // 6. "user_passwd <old_pw>|<new_pw>"
+                if mlen >=u 12 then
+                    addr @a0, k_msg_buf
+                    a1 = 12
+                    addr @a2, str_verb_upw
+                    invoke overseer_streq
+                    if r0 ~= 0 then
+                        // Find '|' separator
+                        off = 12
+                        while off <u mlen do
+                            addr @t0, k_msg_buf
+                            a0 = mem8[t0 + off]
+                            if a0 == '|' then
+                                break
+                            end
+                            off += 1
+                        end
+                        if off >=u mlen then
+                            addr @a0, k_msg_buf
+                            a1 = 256
+                            invoke mem.secure_zero
+                            addr @a0, str_rep_denied
+                            a1 = 6
+                            invoke overseer_ray_reply
+                            r0 = 0
+                            goto .done
+                        end
+                        // old_pw = k_msg_buf[12..off], new_pw = k_msg_buf[off+1..mlen]
+                        p_off := off
+                        p_off += 1
+                        p_len := mlen
+                        p_len -= p_off
+
+                        addr @t0, k_active_user
+                        uidx = mem64[t0]
+                        movi @t0, UserRecord.SIZE
+                        t0 *= uidx
+                        addr @rec, k_users
+                        rec += t0
+
+                        // Verify old password if user already has one
+                        t1:32 = mem32[rec + UserRecord.has_password]
+                        if t1:32 ~= 0 then
+                            addr @a0, k_msg_buf
+                            a0 += 12
+                            a1 := off
+                            a1 -= 12
+                            a2 := rec
+                            a2 += UserRecord.salt
+                            addr_stack @a3, frame.tag
+                            invoke overseer_argon2_hash
+                            a4 = 0
+                            if r0 ~= 0 then
+                                addr_stack @a0, frame.tag
+                                a1 := rec
+                                a1 += UserRecord.tag
+                                a2 = 32
+                                invoke mem.ct_eq
+                                a4 := r0
+                            end
+                            addr_stack @a0, frame.tag
+                            a1 = 32
+                            invoke mem.secure_zero
+                            if a4 == 0 then
+                                addr @a0, k_msg_buf
+                                a1 = 256
+                                invoke mem.secure_zero
+                                addr @a0, str_rep_denied
+                                a1 = 6
+                                invoke overseer_ray_reply
+                                r0 = 0
+                                goto .done
+                            end
+                        end
+
+                        if p_len == 0 then
+                            t0 = 0
+                            mem32[rec + UserRecord.has_password] = t0:32
+                            a0 := rec
+                            a0 += UserRecord.salt
+                            a1 = 48
+                            invoke mem.secure_zero
+                        else
+                            addr_stack @a0, frame.salt
+                            invoke overseer_fill_rng16
+                            addr @a0, k_msg_buf
+                            a0 += p_off
+                            a1 := p_len
+                            addr_stack @a2, frame.salt
+                            addr_stack @a3, frame.tag
+                            invoke overseer_argon2_hash
+                            if r0 == 0 then
+                                addr_stack @a0, frame.salt
+                                a1 = 16
+                                invoke mem.secure_zero
+                                addr_stack @a0, frame.tag
+                                a1 = 32
+                                invoke mem.secure_zero
+                                addr @a0, k_msg_buf
+                                a1 = 256
+                                invoke mem.secure_zero
+                                addr @a0, str_rep_denied
+                                a1 = 6
+                                invoke overseer_ray_reply
+                                r0 = 0
+                                goto .done
+                            end
+                            a0 := rec
+                            a0 += UserRecord.salt
+                            addr_stack @a1, frame.salt
+                            a2 = 16
+                            invoke mem.copy
+                            a0 := rec
+                            a0 += UserRecord.tag
+                            addr_stack @a1, frame.tag
+                            a2 = 32
+                            invoke mem.copy
+                            t0 = 1
+                            mem32[rec + UserRecord.has_password] = t0:32
+                        end
+
+                        // Scrub secret stack & rx buffers before disk write
+                        addr_stack @a0, frame.salt
+                        a1 = 16
+                        invoke mem.secure_zero
+                        addr_stack @a0, frame.tag
+                        a1 = 32
+                        invoke mem.secure_zero
+                        addr @a0, k_msg_buf
+                        a1 = 256
+                        invoke mem.secure_zero
+
+                        a0 := uidx
+                        invoke overseer_ensure_user_dirs
+                        invoke overseer_save_users
+                        if r0 == err.OK then
+                            addr @a0, str_rep_ok_s
+                            a1 = 2
+                            invoke overseer_ray_reply
+                        else
+                            addr @a0, str_rep_denied
+                            a1 = 6
+                            invoke overseer_ray_reply
+                        end
+                        r0 = 0
+                        goto .done
+                    end
+                end
+
+                r0 = 0
+            .done:
+            end
+            ret
+        end
+
     // overseer_close_h_array(arg0=arr_ptr, arg1=start_idx, arg2=end_idx)
     align 4
     overseer_close_h_array:
@@ -9142,6 +10923,9 @@ _start:
                     invoke con_write_verbose
                 end
             .gfs_boot_done:
+                // Load capability-native user registry from raw GFS /Users/users.toml (or synthesize default admin)
+                invoke overseer_load_users
+
                 // Boot TUI Stage 5 (GeodeFS Storage) completion -> 75%
                 addr @t0, k_storage_chan_h
                 t1 = mem64[t0]
@@ -9562,26 +11346,34 @@ _start:
                         addr @a2, quota_buf
                         invoke usys.u_syscall5
 
-                        // Use pre-wired escrowed Storage Protocol v1 ChannelEnd for emerald.exe Slot 6 (fallback derive_root)!
+                        // Derive per-user 7-mount Namespace View for emerald.exe Slot 6 (fallback escrowed/derive_root on minimal test disks)!
                         addr @t0, k_ray_gfs_cli
                         t1 = 0
                         mem64[t0] = t1
-                        addr @a0, k_stor_ray_cli_h
-                        a1 = mem64[a0]
-                        if a1 ~= 0 then
-                            mem64[t0] = a1
-                            mem64[a0] = t1
+                        invoke overseer_derive_user_namespace
+                        if r0 ~= 0 then
+                            addr @t0, k_ray_gfs_cli
+                            mem64[t0] = r0
                         else
-                            addr @t0, k_storage_chan_h
-                            a0 = mem64[t0]
-                            if a0 ~= 0 then
-                                addr @a1, k_storage_port
-                                a2 = 1
-                                movi @a3, typ.RIGHT_READ | typ.RIGHT_WRITE | typ.RIGHT_ENUMERATE | typ.RIGHT_INSPECT | typ.RIGHT_FLUSH
-                                invoke storage.derive_root
-                                if r1 == err.OK then
-                                    addr @t0, k_ray_gfs_cli
-                                    mem64[t0] = r0
+                            addr @t0, k_ray_gfs_cli
+                            t1 = 0
+                            addr @a0, k_stor_ray_cli_h
+                            a1 = mem64[a0]
+                            if a1 ~= 0 then
+                                mem64[t0] = a1
+                                mem64[a0] = t1
+                            else
+                                addr @t0, k_storage_chan_h
+                                a0 = mem64[t0]
+                                if a0 ~= 0 then
+                                    addr @a1, k_storage_port
+                                    a2 = 1
+                                    movi @a3, typ.RIGHT_READ | typ.RIGHT_WRITE | typ.RIGHT_ENUMERATE | typ.RIGHT_INSPECT | typ.RIGHT_FLUSH
+                                    invoke storage.derive_root
+                                    if r1 == err.OK then
+                                        addr @t0, k_ray_gfs_cli
+                                        mem64[t0] = r0
+                                    end
                                 end
                             end
                         end
@@ -10069,34 +11861,71 @@ _start:
                         r_e := r0
                         movi @t1, 0xffffffff
                         r_e &= t1
-                        addr @a0, k_msg_buf
-                        a1 := r_e
-                        addr @a2, str_verb_poff
-                        invoke overseer_streq
-                        if r0 ~= 0 then
-                            invoke overseer_kill_all_jobs
-                            addr @a0, msg_k_poff
-                            addr @a1, msg_tui_poff
-                            invoke log_tui_shutdown
+                        a0 := r_e
+                        invoke overseer_handle_ray_ctl
+                        if r0 == 1 then
                             goto .sup_exit
-                        end
-                        addr @a0, k_msg_buf
-                        a1 := r_e
-                        addr @a2, str_verb_reboot
-                        invoke overseer_streq
-                        if r0 ~= 0 then
+                        elseif r0 == 2 then
+                            // Clean session logout: unbind shell (key=1), emerald (key=7), agent (key=6) BEFORE killing Jobs
+                            // so shell.exe termination NEVER triggers .sup_exit system power-off!
+                            addr @t0, k_proc_h
+                            a0 = mem64[t0]
+                            a1 = 1
+                            invoke overseer_unbind_proc
+                            addr @t0, k_ray_proc_h
+                            a0 = mem64[t0]
+                            a1 = 7
+                            invoke overseer_unbind_proc
+                            addr @t0, k_agent_proc_h
+                            a0 = mem64[t0]
+                            a1 = 6
+                            invoke overseer_unbind_proc
+
                             invoke overseer_kill_all_jobs
-                            addr @a0, msg_k_reboot
-                            addr @a1, msg_tui_reboot
-                            invoke log_tui_shutdown
-                            a0 = sc.SYS_POWER_CONTROL
-                            a1 = sc.POWER_OP_REBOOT
-                            a2 = 0
-                            a3 = 0
-                            a4 = 0
-                            a5 = 0
-                            invoke usys.u_syscall5
-                            goto .sup_exit
+
+                            // Reset restart counter & revoke Display + Input leases so respawned Porygon acquires them cleanly!
+                            t1 = 0
+                            addr @t0, k_restarts
+                            mem64[t0] = t1
+
+                            addr @t0, k_disp_dev_h
+                            a1 = mem64[t0]
+                            if a1 ~= 0 then
+                                a0 = sc.SYS_DEV_LEASE_REVOKE
+                                a2 = 0
+                                a3 = 0
+                                a4 = 0
+                                a5 = 0
+                                invoke usys.u_syscall5
+                            end
+                            addr @t0, k_in_dev_h
+                            a1 = mem64[t0]
+                            if a1 ~= 0 then
+                                a0 = sc.SYS_DEV_LEASE_REVOKE
+                                a2 = 0
+                                a3 = 0
+                                a4 = 0
+                                a5 = 0
+                                invoke usys.u_syscall5
+                            end
+
+                            // If active user has a password, signal Emerald to start locked in greeter mode!
+                            addr @t0, k_active_user
+                            a0 = mem64[t0]
+                            movi @t1, UserRecord.SIZE
+                            a0 *= t1
+                            addr @t0, k_users
+                            t0 += a0
+                            t1:32 = mem32[t0 + UserRecord.has_password]
+                            if t1:32 ~= 0 then
+                                t1 = 1
+                                addr @t0, k_force_greeter
+                                mem64[t0] = t1
+                            end
+
+                            addr @a0, msg_k_logout
+                            invoke log_cstr
+                            goto .spawn_shell
                         end
                     end
                     goto .sup_loop
@@ -10615,6 +12444,10 @@ _start:
 
 emit mem.text
 emit str.text
+emit toml.text
+emit codec.text
+emit b2b.text
+emit argon2.text
 emit grd1.text
 emit usys.text
 emit btui.text
