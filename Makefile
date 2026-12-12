@@ -23,7 +23,6 @@ SAPPHIRE      ?= $(_SAPPHIRE_DEFAULT)
 KYOGRE        ?= $(SAPPHIRE)
 HYDRO         ?= $(_HYDRO_DEFAULT)
 SAPPHIRE_ROOT ?= $(patsubst %/,%,$(dir $(KYOGRE)))
-PYTHON      ?= python3
 LD          ?= ld
 QEMU_X64    ?= qemu-system-x86_64
 QEMU_ARM64  ?= qemu-system-aarch64
@@ -41,11 +40,15 @@ _HOST_ARCH := x86_64
 endif
 ifeq ($(_HOST_OS),Darwin)
 HOST_ABI ?= darwin_a64
+_PYTHON_DEFAULT := $(firstword $(wildcard /opt/homebrew/bin/python3 /usr/local/bin/python3) python3)
 else ifeq ($(_HOST_ARCH),aarch64)
 HOST_ABI ?= aapcs64
+_PYTHON_DEFAULT := python3
 else
 HOST_ABI ?= sysv_x64
+_PYTHON_DEFAULT := python3
 endif
+PYTHON      ?= $(_PYTHON_DEFAULT)
 
 KERNEL_X64   := $(BUILD_DIR)/ruby-x64.exe
 KERNEL_ARM64 := $(BUILD_DIR)/ruby-arm64.exe
@@ -388,11 +391,7 @@ $(HTTP_ARM64): user/http/http.asm user/http/http_core.asm user/lib/system_calls.
 	$(BUILD_USER_ARM64)
 
 $(ROOTS_RPKI): tools/mkroots.py | $(BUILD_DIR)
-	@if [ -f /etc/ssl/certs/ca-certificates.crt ]; then \
-		$(PYTHON) tools/mkroots.py --pem /etc/ssl/certs/ca-certificates.crt --emit-rpki $@; \
-	else \
-		$(PYTHON) tools/mkroots.py --emit-rpki $@; \
-	fi
+	$(PYTHON) tools/mkroots.py --emit-rpki $@
 
 $(STORAGE_X64): user/gfs/service/storage.asm user/gfs/service/storage_server.asm $(wildcard user/gfs/core/*.asm) $(wildcard user/gfs/protocol/*.asm) $(wildcard user/gfs/shim/*.asm) user/lib/system_calls.asm user/lib/console_messages.asm $(wildcard src/l0_abi/*.asm) | $(BUILD_DIR)
 	$(BUILD_USER_X64)
@@ -1060,8 +1059,7 @@ test-tls: check direct initrd
 
 test-http: user/http/http_core.asm | $(BUILD_DIR)
 	$(KYOGRE) check --emit exe --no-simd --contracts --target sysv_x64,aapcs64 -I . user/http/http.asm
-	$(KYOGRE) build --target $(HOST_ABI) --emit obj -I . -I $(SAPPHIRE_ROOT) -o $(BUILD_DIR)/http_host_test.o user/http/host_test.asm
-	$(LD) -o $(BUILD_DIR)/http_host_test $(BUILD_DIR)/http_host_test.o
+	$(call BUILD_HOST_TEST,$(BUILD_DIR)/http_host_test,user/http/host_test.asm)
 	./$(BUILD_DIR)/http_host_test
 
 test-audio: user/drivers/audio/audio_core.asm | $(BUILD_DIR)

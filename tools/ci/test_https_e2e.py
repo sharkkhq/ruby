@@ -394,12 +394,13 @@ def main() -> int:
                     p.kill()
                     p.wait(timeout=3.0)
 
-            # ---- Boot 2: WITHOUT VirtIO-RNG -> MUST fail closed ("TLS requires hardware entropy") ----
+            # ---- Boot 2: WITHOUT VirtIO-RNG -> kernel bare-metal CSPRNG fallback (Wave K4) still completes TLS 1.3 ----
             cmd_norng = qemu_cmd("x86_64") + [
                 "-M", "q35", "-cpu", "qemu64,+smep,+smap,+nx",
                 "-smp", "4", "-m", "256M",
                 "-kernel", "build/ruby-pvh.elf",
                 "-initrd", str(test_initrd),
+                "-append", "--verbose",
                 "-netdev", "user,id=net0",
                 "-device", "virtio-net-pci,netdev=net0,disable-legacy=on",
                 "-device", "isa-debug-exit,iobase=0xf4,iosize=0x04",
@@ -410,6 +411,10 @@ def main() -> int:
             try:
                 fd = p.stdout.fileno()
                 ok, out = read_until(fd, "ruby> ", out, timeout=8.0)
+                if not ok:
+                    raise RuntimeError("boot 2 did not reach ruby> prompt")
+                if "[DEV] Bare-metal CSPRNG RNG online" not in out:
+                    raise RuntimeError("boot 2 did not bring bare-metal CSPRNG RNG online")
                 pos = len(out)
                 p.stdin.write(
                     f"ai setup https://10.0.2.2:{srv.port}/v1/chat/completions gpt-tls sk-tls-key ruby.test\n".encode()
@@ -417,18 +422,18 @@ def main() -> int:
                 p.stdin.flush()
                 ok, out = read_since(fd, pos, "mode=https", out, timeout=5.0)
                 pos = len(out)
-                p.stdin.write(b"ai no entropy\n")
+                p.stdin.write(b"ai csprng fallback\n")
                 p.stdin.flush()
-                ok, out = read_since(fd, pos, "TLS requires hardware entropy", out, timeout=5.0)
+                ok, out = read_since(fd, pos, "Hello over direct TLS 1.3!", out, timeout=8.0)
                 if not ok:
-                    raise RuntimeError("missing VirtIO-RNG did not fail closed with 'TLS requires hardware entropy'")
+                    raise RuntimeError("bare-metal CSPRNG RNG fallback failed direct TLS 1.3 handshake")
                 p.stdin.write(b"power off\n")
                 p.stdin.flush()
                 rc = p.wait(timeout=5.0)
                 if rc != 33:
                     raise RuntimeError(f"boot 2 expected rc=33, got {rc}")
             except Exception:
-                print("--- HTTPS Boot 2 (no RNG) serial ---")
+                print("--- HTTPS Boot 2 (bare-metal CSPRNG RNG) serial ---")
                 print(out.replace("\r", ""))
                 raise
             finally:
@@ -441,7 +446,7 @@ def main() -> int:
     elapsed_ms = (time.monotonic() - t0) * 1000.0
     print(
         f"[HTTPS E2E PASS] x86_64 ({elapsed_ms:.1f} ms): bare-metal QEMU direct RFC 8446 TLS 1.3 SSE + "
-        f"VirtIO-RNG entropy + wrong-SNI/bare-IP/no-RNG fail-closed OK!"
+        f"VirtIO-RNG & bare-metal CSPRNG entropy + wrong-SNI/bare-IP fail-closed OK!"
     )
     return 0
 

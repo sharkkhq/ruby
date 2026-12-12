@@ -342,19 +342,17 @@ region text
     // Test 4: Real JPEG -> QOI (`to-qoi` + `probe_image` + `verify_image`)
     // ========================================================================
 
-    function test_jpeg_to_qoi(bufs: *TestBuffers): u64
-        local label: *const u8 = "jpeg_to_qoi (assets/emerald/wallpapers/local/a4.jpg)"
-        local path: *const u8 = "assets/emerald/wallpapers/local/a4.jpg"
+    function test_jpeg_file_to_qoi(bufs: *TestBuffers, label: *const u8, path: *const u8, exp_w: u32, exp_h: u32): u64
         local rlen: i64 = io.read_entire_file(path, bufs.in_buf, bufs.in_cap)
         if rlen <= 0 then
-            return fail(label, "failed to read a4.jpg")
+            return fail(label, "failed to read JPEG file")
         end
 
         local info: img.ImageInfo
         if img.probe_image(bufs.in_buf as *const u8, rlen as u64, &info) ~= img.OK then
             return fail(label, "probe_image failed on JPEG")
         end
-        if info.format ~= img.FMT_JPEG or info.width ~= 1500 or info.height ~= 1000 or info.channels ~= 3 then
+        if info.format ~= img.FMT_JPEG or info.width ~= exp_w or info.height ~= exp_h or info.channels ~= 3 then
             return fail(label, "unexpected JPEG metadata")
         end
 
@@ -391,6 +389,24 @@ region text
         end
 
         pass(label)
+        return 0
+    end
+
+    function test_jpeg_to_qoi(bufs: *TestBuffers): u64
+        local rc: u64 = test_jpeg_file_to_qoi(
+            bufs,
+            "jpeg_to_qoi (user/tools/gimg/tests/fixture_16x16.jpg)",
+            "user/tools/gimg/tests/fixture_16x16.jpg",
+            16, 16
+        )
+        if rc ~= 0 then
+            return rc
+        end
+        // Also exercise optional local high-res wallpaper if present on disk
+        local local_path: *const u8 = "assets/emerald/wallpapers/local/a4.jpg"
+        if io.read_entire_file(local_path, bufs.in_buf, bufs.in_cap) > 0 then
+            return test_jpeg_file_to_qoi(bufs, "jpeg_to_qoi (assets/emerald/wallpapers/local/a4.jpg)", local_path, 1500, 1000)
+        end
         return 0
     end
 

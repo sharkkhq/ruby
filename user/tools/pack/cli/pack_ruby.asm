@@ -96,8 +96,8 @@ contract alloc_rw_vmo
 end
 
 contract alloc_scratch_vmo
-    inputs    none
-    outputs   abi.ret0, abi.ret1, abi.arg2
+    inputs    abi.arg0
+    outputs   abi.ret0, abi.ret1
     clobbers  abi.volatile_gp, flags
     stack_max 160
     stack_net 0
@@ -367,14 +367,15 @@ region text, exec, align=16
             ret
         end
 
-    // alloc_scratch_vmo() -> (ret0=va, ret1=vmo_h, arg2=sz) or (0, 0, 0)
+    // alloc_scratch_vmo(arg0=size_out_ptr) -> (ret0=va, ret1=vmo_h) or (0, 0), writes *size_out_ptr = sz
     align 4
     alloc_scratch_vmo:
         do
-            let sz @ abi.s0
-            let a0 @ abi.arg0, a2 @ abi.arg2
+            let sz @ abi.s0, out_p @ abi.s1
+            let a0 @ abi.arg0
             let r0 @ abi.ret0, r1 @ abi.ret1
-            frame save abi.lr, abi.s0, align 16
+            frame save abi.lr, abi.s0, abi.s1, align 16
+                out_p := a0
                 movi @sz, SCRATCH_PREF_BYTES
                 a0 := sz
                 invoke alloc_rw_vmo
@@ -386,7 +387,9 @@ region text, exec, align=16
                         sz = 0
                     end
                 end
-                a2 := sz
+                if out_p ~= 0 then
+                    mem64[out_p] = sz
+                end
             end
             ret
         end
@@ -874,7 +877,7 @@ region text, exec, align=16
             let ch_h @ abi.s0, in_va @ abi.s1, in_len @ abi.s2, scr_vmo @ abi.s3, scr_va @ abi.s4, scr_sz @ abi.s5
             let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4
             let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0
-            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, abi.s5, locals(info: u8[bundle.AppInfo.SIZE], st_code: u64), align 16
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, abi.s5, locals(info: u8[bundle.AppInfo.SIZE], st_code: u64, scr_sz_out: u64), align 16
                 ch_h := a0
                 in_va := a1
                 in_len := a2
@@ -883,6 +886,7 @@ region text, exec, align=16
                 a1 = bundle.AppInfo.SIZE
                 invoke grd1.zero_bytes
 
+                addr_stack @a0, frame.scr_sz_out
                 invoke alloc_scratch_vmo
                 if r0 == 0 then
                     a0 := ch_h
@@ -895,7 +899,7 @@ region text, exec, align=16
                 end
                 scr_va := r0
                 scr_vmo := r1
-                scr_sz := a2
+                scr_sz = mem64[stack + frame.scr_sz_out]
 
                 a0 := in_va
                 a1 := in_len
@@ -937,7 +941,7 @@ region text, exec, align=16
             let ch_h @ abi.s0, req_p @ abi.s1, scr_vmo @ abi.s2, scr_va @ abi.s3, scr_sz @ abi.s4
             let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
             let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
-            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(sp: u8[bundle.ScaffoldAppParams.SIZE], info: u8[bundle.AppInfo.SIZE], out_vmo: u64, out_va: u64, out_sz: u64, st_code: u64), align 16
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(sp: u8[bundle.ScaffoldAppParams.SIZE], info: u8[bundle.AppInfo.SIZE], out_vmo: u64, out_va: u64, out_sz: u64, st_code: u64, scr_sz_out: u64), align 16
                 ch_h := a0
                 req_p := a1
                 t0 = 0
@@ -949,6 +953,7 @@ region text, exec, align=16
                 a1 = bundle.AppInfo.SIZE
                 invoke grd1.zero_bytes
 
+                addr_stack @a0, frame.scr_sz_out
                 invoke alloc_scratch_vmo
                 if r0 == 0 then
                     a0 := ch_h
@@ -961,7 +966,7 @@ region text, exec, align=16
                 end
                 scr_va := r0
                 scr_vmo := r1
-                scr_sz := a2
+                scr_sz = mem64[stack + frame.scr_sz_out]
 
                 movi @a0, SCAFFOLD_OUT_BYTES
                 mem64[stack + frame.out_sz] = a0
@@ -1065,7 +1070,7 @@ region text, exec, align=16
             let ch_h @ abi.s0, in_va @ abi.s1, in_len @ abi.s2, scr_vmo @ abi.s3, scr_va @ abi.s4, scr_sz @ abi.s5
             let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
             let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
-            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, abi.s5, locals(pp: u8[bundle.PackAppParams.SIZE], info: u8[bundle.AppInfo.SIZE], out_vmo: u64, out_va: u64, out_sz: u64, st_code: u64), align 16
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, abi.s5, locals(pp: u8[bundle.PackAppParams.SIZE], info: u8[bundle.AppInfo.SIZE], out_vmo: u64, out_va: u64, out_sz: u64, st_code: u64, scr_sz_out: u64), align 16
                 ch_h := a0
                 in_va := a1
                 in_len := a2
@@ -1078,6 +1083,7 @@ region text, exec, align=16
                 a1 = bundle.AppInfo.SIZE
                 invoke grd1.zero_bytes
 
+                addr_stack @a0, frame.scr_sz_out
                 invoke alloc_scratch_vmo
                 if r0 == 0 then
                     a0 := ch_h
@@ -1090,7 +1096,7 @@ region text, exec, align=16
                 end
                 scr_va := r0
                 scr_vmo := r1
-                scr_sz := a2
+                scr_sz = mem64[stack + frame.scr_sz_out]
 
                 a0 := in_len
                 movi @t0, PACK_OUT_HEADROOM

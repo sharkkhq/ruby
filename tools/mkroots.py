@@ -37,6 +37,15 @@ FALLBACK_SYSTEM_ROOTS = [
     Path("/usr/share/ca-certificates/mozilla/DigiCert_Global_Root_G2.crt"),
 ]
 
+SYSTEM_CA_BUNDLES = [
+    Path("/etc/ssl/certs/ca-certificates.crt"),
+    Path("/etc/ssl/cert.pem"),
+    Path("/opt/homebrew/etc/ca-certificates/cert.pem"),
+    Path("/opt/homebrew/etc/openssl@3/cert.pem"),
+    Path("/usr/local/etc/openssl@3/cert.pem"),
+    Path("/etc/pki/tls/certs/ca-bundle.crt"),
+]
+
 PEM_CERT_RE = re.compile(
     r"-----BEGIN CERTIFICATE-----\s*([A-Za-z0-9+/=\s]+?)\s*-----END CERTIFICATE-----",
     re.DOTALL,
@@ -314,16 +323,27 @@ def main() -> int:
 
     pem_paths = list(args.pem)
     if not pem_paths:
-        for p in DEFAULT_SYSTEM_ROOTS:
-            if p.is_file():
-                pem_paths.append(p)
+        if args.emit_rpki is not None and emit_asm_path is None:
+            for p in SYSTEM_CA_BUNDLES:
+                if p.is_file():
+                    pem_paths.append(p)
+                    break
+        if not pem_paths:
+            for p in DEFAULT_SYSTEM_ROOTS:
+                if p.is_file():
+                    pem_paths.append(p)
         if not pem_paths:
             for p in FALLBACK_SYSTEM_ROOTS:
                 if p.is_file():
                     pem_paths.append(p)
         if not pem_paths:
+            for p in SYSTEM_CA_BUNDLES:
+                if p.is_file():
+                    pem_paths.append(p)
+                    break
+        if not pem_paths:
             print(
-                "error: no --pem files provided and no default system roots found in /etc/ssl/certs/",
+                "error: no --pem files provided and no default system roots found in /etc/ssl/certs/ or system CA bundles",
                 file=sys.stderr,
             )
             return 1
