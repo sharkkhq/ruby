@@ -3743,6 +3743,7 @@ region text
         lua_set_tbl_bool(vm, st_tbl, "locked", bool_u32((sh.flags & (proto.REMOTE_SNAP_LOCKED as u32)) ~= 0))
         lua_set_tbl_bool(vm, st_tbl, "overview", bool_u32((sh.flags & (proto.REMOTE_SNAP_OVERVIEW as u32)) ~= 0))
         lua_set_tbl_bool(vm, st_tbl, "dpms", bool_u32((sh.flags & (proto.REMOTE_SNAP_DPMS as u32)) ~= 0))
+        lua_set_tbl_bool(vm, st_tbl, "anim_active", bool_u32((sh.flags & (proto.REMOTE_SNAP_ANIM_ACTIVE as u32)) ~= 0))
         lua_set_tbl_int(vm, st_tbl, "frame_seq", sh.frame_seq as i64)
         lua_set_tbl_int(vm, st_tbl, "frames_received", conn.frames_received as i64)
         lua_set_tbl_int(vm, st_tbl, "fault_acks_held", conn.fault_acks_held as i64)

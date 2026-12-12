@@ -72,6 +72,7 @@ REMOTE_ARM64     := $(BUILD_DIR)/arm64/remote.exe
 REMOTE_TOOL      := $(BUILD_DIR)/remote-tool
 VOPR_PORYGON     := $(BUILD_DIR)/vopr-porygon
 VOPR_REMOTE      := $(BUILD_DIR)/vopr-remote
+VOPR_SWARM       := $(BUILD_DIR)/vopr-swarm
 ROOTS_RPKI       := $(BUILD_DIR)/roots.rpki
 STORAGE_X64      := $(BUILD_DIR)/x64/storage.exe
 STORAGE_ARM64    := $(BUILD_DIR)/arm64/storage.exe
@@ -208,7 +209,7 @@ export SAPPHIRE KYOGRE HYDRO HOST_ABI OVMF_CODE OVMF_VARS AAVMF_CODE AAVMF_VARS 
 
 KAHLUA_SENTINEL  := user/kahlua/kahlua/lib.asm
 
-.PHONY: all doctor check-toolchain update-status kernel direct uefi user initrd check lint wx run run-gui fonts icons test-gfx test-font test-glyf test-gimg test-pack test-gcheck test-signer test-drivers test-baremetal-drivers test-igb test-r8169 test-xhci-usb test-disp-intel test-audio test-fat32 test-volumes test-fullstack-driver-swap test-iommu test-live-update test-vex test-phase1 test-milotic test-porygon test-emerald test-console test-kahlua test-ai test-network test-http test-live-llm test-gfs test-gfs-unit test-gfs-exec test-remote-unit test-remote test-remote-diff test-emerald-fuzz test-vopr-fast vopr-burn test-tls test-panes test-reclaim test-hw-stress test-sec test-update-kernel test-k3 test-k4-baremetal test-m0 test-m0-neg test-m1 test-m2 test-m3 test-m4 test-m5 test-m6 test-m7 clean
+.PHONY: all doctor check-toolchain update-status kernel direct uefi user initrd check lint wx run run-gui fonts icons test-gfx test-font test-glyf test-gimg test-pack test-gcheck test-signer test-drivers test-baremetal-drivers test-igb test-r8169 test-xhci-usb test-disp-intel test-audio test-fat32 test-volumes test-fullstack-driver-swap test-iommu test-live-update test-vex test-phase1 test-milotic test-porygon test-emerald test-console test-kahlua test-ai test-network test-http test-live-llm test-gfs test-gfs-unit test-gfs-exec test-remote-unit test-remote test-remote-diff test-emerald-fuzz test-vopr-fast vopr-burn test-vopr-swarm vopr-burn-all test-tls test-panes test-reclaim test-hw-stress test-sec test-update-kernel test-k3 test-k4-baremetal test-m0 test-m0-neg test-m1 test-m2 test-m3 test-m4 test-m5 test-m6 test-m7 clean
 
 all: kernel direct uefi initrd $(HELLO_X64) $(HELLO_ARM64) $(INFO_X64) $(INFO_ARM64)
 
@@ -568,6 +569,12 @@ $(VOPR_REMOTE): tools/vopr/vopr_remote_host.asm tools/vopr/vopr_remote.asm tools
 	$(KYOGRE) build --target $(HOST_ABI) -I tools/vopr/shim -I . -m $@.map -o $@ $<
 	@if [ "$(HOST_ABI)" = "darwin_a64" ]; then codesign -s - -f -i $(notdir $@) $@ >/dev/null 2>&1; fi
 	@chmod +x $@
+
+tools/vopr/swarm_core.asm: tools/vopr/swarm_core.hydro tools/vopr/swarm_abi.asm
+	$(HYDRO) compile -t portable -I . -I $(SAPPHIRE_ROOT) $< -o $@
+
+$(VOPR_SWARM): tools/vopr/swarm_host.asm tools/vopr/swarm_core.asm tools/vopr/swarm_abi.asm | $(BUILD_DIR)
+	$(BUILD_HOST_BIN)
 
 $(SIGNER_X64): user/signer/signer.asm $(wildcard exe/*.asm exe/abi/*.asm) user/lib/system_calls.asm $(wildcard src/l0_abi/*.asm) $(GCHECK_TOOL) | $(BUILD_DIR)
 	$(BUILD_USER_X64)
@@ -1269,9 +1276,12 @@ test-emerald-fuzz: $(REMOTE_TOOL) direct initrd $(DISK_IMG_X64) $(DISK_IMG_ARM64
 	sleep 1.0; \
 	./$(REMOTE_TOOL) fuzz --seed $(FUZZ_SEED) --steps $(FUZZ_STEPS) --port 17076
 
-VOPR_WORKERS ?= 10
-VOPR_SEEDS   ?= 1000
-VOPR_STEPS   ?= 100
+VOPR_WORKERS  ?= 10
+VOPR_SEEDS    ?= 1000
+VOPR_STEPS    ?= 100
+SWARM_SLOTS   ?= 4
+SWARM_EPISODES ?= 8
+SWARM_STEPS   ?= 30
 
 test-vopr-fast: $(VOPR_PORYGON) $(VOPR_REMOTE)
 	./$(VOPR_PORYGON) --seeds 100 --steps 80 --workers $(VOPR_WORKERS)
@@ -1280,6 +1290,11 @@ test-vopr-fast: $(VOPR_PORYGON) $(VOPR_REMOTE)
 vopr-burn: $(VOPR_PORYGON) $(VOPR_REMOTE)
 	./$(VOPR_PORYGON) --seeds $(VOPR_SEEDS) --steps $(VOPR_STEPS) --workers $(VOPR_WORKERS)
 	./$(VOPR_REMOTE)  --seeds $(VOPR_SEEDS) --steps $(VOPR_STEPS) --workers $(VOPR_WORKERS)
+
+test-vopr-swarm: $(VOPR_SWARM) $(REMOTE_TOOL) $(GFS_TOOL) direct initrd $(DISK_IMG_X64) $(DISK_IMG_ARM64)
+	./$(VOPR_SWARM) --slots $(SWARM_SLOTS) --episodes $(SWARM_EPISODES) --steps $(SWARM_STEPS)
+
+vopr-burn-all: vopr-burn test-vopr-swarm
 
 test-tls: check direct initrd
 	$(PYTHON) tools/ci/test_tls_host.py

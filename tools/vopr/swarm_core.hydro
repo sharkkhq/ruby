@@ -1,0 +1,818 @@
+// tools/vopr/swarm_core.hydro — Zero-Python Multi-Core QEMU Chaos Swarm Orchestrator (Tier 2 VOPR-Emerald)
+// Runs parallel QEMU VMs (`aarch64` HVF + `x86_64` TCG) on APFS CoW `clonefile` scratch GFS disks,
+// drives full-stack Kahlua chaos scenarios (`vopr_desktop_chaos.lua`, `vopr_idle_audit.lua`,
+// `vopr_transport_faults.lua`, `remote-tool fuzz`), tests sudden `SIGKILL` GFS crash-consistency
+// (`gfs-tool verify` + cold reboot survival), scans serial logs for panics, enforces zero-orphan
+// process-group cleanup (`kill(-pgid, SIGKILL)`), and writes unified atomic `status.toml` + `bugs/<sig>/bug.toml`.
+
+import "tools/vopr/swarm_abi.asm" as sabi
+
+export const SWARM_ARENA_BYTES: u64 = 4194304 // 4 MiB BSS arena
+
+const OFF_LOG_BUF:    u64 = 0                 // 512 KiB serial/tool log read buffer
+const CAP_LOG_BUF:    u64 = 524288
+const OFF_OUT_BUF:    u64 = 524288            // 64 KiB stdout/status/bug.toml scratch
+const CAP_OUT_BUF:    u64 = 65536
+const OFF_STR_ARENA:  u64 = 589824            // 16 KiB argv string scratch per spawn
+const OFF_SLOT_BASE:  u64 = 606208            // 8 * 8192 B slot states
+
+const MAX_SLOTS:      u32 = 8
+const ARCH_AARCH64:   u32 = 0
+const ARCH_X86_64:    u32 = 1
+
+// Failure Kinds (Honest, Zero Concealment)
+const F_NONE:         u32 = 0
+const F_PANIC:        u32 = 1
+const F_BOOT_TIMEOUT: u32 = 2
+const F_SCENARIO:     u32 = 3
+const F_GFS_CORRUPT:  u32 = 4
+const F_REBOOT_FAIL:  u32 = 5
+const F_SPAWN_ERR:    u32 = 6
+
+// Scenarios
+const SCEN_DESKTOP:   u32 = 0
+const SCEN_IDLE:      u32 = 1
+const SCEN_FAULTS:    u32 = 2
+const SCEN_FUZZ:      u32 = 3
+
+struct SwarmCfg
+    master_seed:    u64
+    total_episodes: u32
+    slots:          u32
+    steps:          u32
+    arch_mode:      u32     // 0=mixed (3 arm64 + 1 x64), 1=aarch64 only, 2=x86_64 only
+    crash_gfs:      u32     // 1 = run SIGKILL GFS crash-consistency + verify + reboot on every 2nd episode
+    base_port:      u32
+    out_dir:        *const u8
+    qemu_a64:       *const u8
+    qemu_x64:       *const u8
+end
+
+struct SlotState
+    slot_idx:       u32
+    busy:           u32
+    ep_idx:         u32
+    arch:           u32
+    scen:           u32
+    w_px:           u32
+    h_px:           u32
+    ram_mb:         u32
+    smp:            u32
+    port:           u32
+    do_gfs_crash:   u32
+    phase:          u32     // 0=idle, 1=booting, 2=running_scen, 3=gfs_verify, 4=rebooting
+    ep_seed:        u64
+    phase_start_ns: u64
+    qemu_pid:       i64
+    tool_pid:       i64
+    fail_kind:      u32
+    pad0:           u32
+    dir_path:       [192]u8
+    disk_path:      [224]u8
+    serial_path:    [224]u8
+    tool_log_path:  [224]u8
+end
+
+struct SwarmTotals
+    episodes_done:   u32
+    episodes_passed: u32
+    episodes_failed: u32
+    unique_bugs:     u32
+    panics:          u32
+    boot_timeouts:   u32
+    scen_fails:      u32
+    gfs_checks_ok:   u32
+    gfs_corrupts:    u32
+    reboots_ok:      u32
+end
+
+struct OutBuf
+    buf: *u8
+    len: u64
+    cap: u64
+end
+
+region text
+
+    function arena_ptr(arena: *u8, off: u64): *u8
+        return ((arena as usize) + (off as usize)) as *u8
+    end
+
+    function slot_ptr(arena: *u8, idx: u32): *SlotState
+        return arena_ptr(arena, OFF_SLOT_BASE + ((idx as u64) * 2048)) as *SlotState
+    end
+
+    function zero_mem(p: *u8, n: u64)
+        local i: u64 = 0
+        while i < n do p[i] = 0; i += 1 end
+    end
+
+    function splitmix64(x: u64): u64
+        local z: u64 = x + 0x9E3779B97F4A7C15
+        z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9
+        z = (z ^ (z >> 27)) * 0x94D049BB133111EB
+        return z ^ (z >> 31)
+    end
+
+    function cstr_eq(a: *const u8, b: *const u8): bool
+        local i: u64 = 0
+        while true do
+            if a[i] ~= b[i] then return false end
+            if a[i] == 0 then return true end
+            i += 1
+        end
+        return false
+    end
+
+    function parse_u64(s: *const u8, out: *u64): bool
+        if s == (0 as *const u8) or s[0] == 0 then return false end
+        local v: u64 = 0
+        local i: u64 = 0
+        while s[i] ~= 0 do
+            local c: u8 = s[i]
+            if c < 48 or c > 57 then return false end
+            v = (v * 10) + ((c - 48) as u64)
+            i += 1
+        end
+        out[0] = v
+        return true
+    end
+
+    function buf_contains(hay: *const u8, hlen: u64, needle: *const u8): bool
+        local nlen: u64 = 0
+        while needle[nlen] ~= 0 do nlen += 1 end
+        if nlen == 0 or nlen > hlen then return false end
+        local limit: u64 = hlen - nlen
+        local i: u64 = 0
+        while i <= limit do
+            local j: u64 = 0
+            while j < nlen and hay[i + j] == needle[j] do j += 1 end
+            if j == nlen then return true end
+            i += 1
+        end
+        return false
+    end
+
+    function ob_init(ob: *OutBuf, buf: *u8, cap: u64)
+        ob.buf = buf; ob.len = 0; ob.cap = cap
+    end
+
+    function ob_ch(ob: *OutBuf, c: u8)
+        if ob.len < ob.cap then ob.buf[ob.len] = c; ob.len += 1 end
+    end
+
+    function ob_cstr(ob: *OutBuf, s: *const u8)
+        local i: u64 = 0
+        while s[i] ~= 0 and ob.len < ob.cap do
+            ob.buf[ob.len] = s[i]; ob.len += 1; i += 1
+        end
+    end
+
+    function ob_u64(ob: *OutBuf, v: u64)
+        if v == 0 then ob_ch(ob, 48); return end
+        local tmp: [24]u8
+        local n: u64 = 0
+        local cur: u64 = v
+        while cur > 0 do
+            tmp[n] = (48 + (cur % 10)) as u8
+            n += 1; cur = cur / 10
+        end
+        while n > 0 do n -= 1; ob_ch(ob, tmp[n]) end
+    end
+
+    function ob_hex64(ob: *OutBuf, v: u64)
+        local hex: *const u8 = "0123456789abcdef"
+        local sh: i32 = 60
+        while sh >= 0 do
+            ob_ch(ob, hex[((v >> (sh as u64)) & 15) as usize])
+            sh -= 4
+        end
+    end
+
+    function arch_name(a: u32): *const u8
+        if a == ARCH_AARCH64 then return "aarch64" end
+        return "x86_64"
+    end
+
+    function scen_name(s: u32): *const u8
+        if s == SCEN_DESKTOP then return "vopr_desktop_chaos"
+        elseif s == SCEN_IDLE then return "vopr_idle_audit"
+        elseif s == SCEN_FAULTS then return "vopr_transport_faults"
+        end
+        return "remote_fuzz"
+    end
+
+    function fail_name(f: u32): *const u8
+        if f == F_NONE then return "NONE"
+        elseif f == F_PANIC then return "KERNEL_PANIC"
+        elseif f == F_BOOT_TIMEOUT then return "BOOT_TIMEOUT"
+        elseif f == F_SCENARIO then return "SCENARIO_ASSERT_FAIL"
+        elseif f == F_GFS_CORRUPT then return "GFS_CRASH_CORRUPT"
+        elseif f == F_REBOOT_FAIL then return "POST_CRASH_REBOOT_FAIL"
+        end
+        return "SPAWN_ERR"
+    end
+
+    // ---- Argv String Arena Builder ----
+
+    function push_arg_str(pool: *u8, used: *u64, s: *const u8): *const u8
+        local start: u64 = used[0]
+        local dst: *u8 = ((pool as usize) + (start as usize)) as *u8
+        local i: u64 = 0
+        while s[i] ~= 0 do dst[i] = s[i]; i += 1 end
+        dst[i] = 0
+        used[0] = start + i + 1
+        return dst as *const u8
+    end
+
+    function push_arg_u64(pool: *u8, used: *u64, v: u64): *const u8
+        local start: u64 = used[0]
+        local dst: *u8 = ((pool as usize) + (start as usize)) as *u8
+        local ob: OutBuf
+        ob_init(&ob, dst, 32)
+        ob_u64(&ob, v); ob_ch(&ob, 0)
+        used[0] = start + ob.len
+        return dst as *const u8
+    end
+
+    // ---- Spawners (QEMU VM, Kahlua Scenario / Fuzz Tool, GFS Verifier) ----
+
+    function spawn_qemu_for_slot(arena: *u8, cfg: *const SwarmCfg, st: *SlotState, envp: **const u8): i64
+        local pool: *u8 = arena_ptr(arena, OFF_STR_ARENA)
+        local used: u64 = 0
+        local argv: [48]*const u8
+        local ac: u32 = 0
+
+        if st.arch == ARCH_AARCH64 then
+            argv[ac] = cfg.qemu_a64; ac += 1
+            argv[ac] = "-M"; ac += 1; argv[ac] = "virt,gic-version=3"; ac += 1
+            argv[ac] = "-accel"; ac += 1; argv[ac] = "hvf"; ac += 1
+            argv[ac] = "-cpu"; ac += 1; argv[ac] = "host"; ac += 1
+        else
+            argv[ac] = cfg.qemu_x64; ac += 1
+            argv[ac] = "-M"; ac += 1; argv[ac] = "q35"; ac += 1
+            argv[ac] = "-accel"; ac += 1; argv[ac] = "tcg,tb-size=64"; ac += 1
+            argv[ac] = "-cpu"; ac += 1; argv[ac] = "qemu64,+smep,+smap,+nx"; ac += 1
+        end
+
+        argv[ac] = "-smp"; ac += 1
+        argv[ac] = push_arg_u64(pool, &used, st.smp as u64); ac += 1
+
+        // "-m <ram_mb>M"
+        local m_start: u64 = used
+        local mob: OutBuf
+        ob_init(&mob, ((pool as usize) + (m_start as usize)) as *u8, 32)
+        ob_u64(&mob, st.ram_mb as u64); ob_ch(&mob, 77); ob_ch(&mob, 0)
+        used += mob.len
+        argv[ac] = "-m"; ac += 1
+        argv[ac] = ((pool as usize) + (m_start as usize)) as *const u8; ac += 1
+
+        argv[ac] = "-kernel"; ac += 1
+        if st.arch == ARCH_AARCH64 then
+            argv[ac] = "build/Image"; ac += 1
+        else
+            argv[ac] = "build/ruby-pvh.elf"; ac += 1
+        end
+        argv[ac] = "-initrd"; ac += 1
+        if st.arch == ARCH_AARCH64 then
+            argv[ac] = "build/initrd-arm64.img"; ac += 1
+        else
+            argv[ac] = "build/initrd-x64.img"; ac += 1
+        end
+        argv[ac] = "-append"; ac += 1
+        argv[ac] = "--verbose --remote-dev"; ac += 1
+
+        // "-drive if=none,id=gfs0,format=raw,file=<disk_path>,cache=writeback"
+        local d_start: u64 = used
+        local dob: OutBuf
+        ob_init(&dob, ((pool as usize) + (d_start as usize)) as *u8, 320)
+        ob_cstr(&dob, "if=none,id=gfs0,format=raw,file=")
+        ob_cstr(&dob, &st.disk_path[0])
+        ob_cstr(&dob, ",cache=writeback"); ob_ch(&dob, 0)
+        used += dob.len
+        argv[ac] = "-drive"; ac += 1
+        argv[ac] = ((pool as usize) + (d_start as usize)) as *const u8; ac += 1
+        argv[ac] = "-device"; ac += 1; argv[ac] = "virtio-blk-pci,drive=gfs0,disable-legacy=on"; ac += 1
+
+        argv[ac] = "-object"; ac += 1; argv[ac] = "rng-random,id=rng0,filename=/dev/urandom"; ac += 1
+        argv[ac] = "-device"; ac += 1; argv[ac] = "virtio-rng-pci,rng=rng0,disable-legacy=on"; ac += 1
+
+        // "-netdev user,id=net0,hostfwd=tcp:127.0.0.1:<port>-:7070"
+        local n_start: u64 = used
+        local nob: OutBuf
+        ob_init(&nob, ((pool as usize) + (n_start as usize)) as *u8, 128)
+        ob_cstr(&nob, "user,id=net0,hostfwd=tcp:127.0.0.1:")
+        ob_u64(&nob, st.port as u64)
+        ob_cstr(&nob, "-:7070"); ob_ch(&nob, 0)
+        used += nob.len
+        argv[ac] = "-netdev"; ac += 1
+        argv[ac] = ((pool as usize) + (n_start as usize)) as *const u8; ac += 1
+        argv[ac] = "-device"; ac += 1; argv[ac] = "virtio-net-pci,netdev=net0,disable-legacy=on"; ac += 1
+
+        // Exotic VirtIO-GPU geometry!
+        local g_start: u64 = used
+        local gob: OutBuf
+        ob_init(&gob, ((pool as usize) + (g_start as usize)) as *u8, 128)
+        ob_cstr(&gob, "virtio-gpu-pci,xres="); ob_u64(&gob, st.w_px as u64)
+        ob_cstr(&gob, ",yres="); ob_u64(&gob, st.h_px as u64)
+        ob_cstr(&gob, ",edid=on,disable-legacy=on"); ob_ch(&gob, 0)
+        used += gob.len
+        argv[ac] = "-device"; ac += 1
+        argv[ac] = ((pool as usize) + (g_start as usize)) as *const u8; ac += 1
+        argv[ac] = "-device"; ac += 1; argv[ac] = "virtio-keyboard-pci,disable-legacy=on"; ac += 1
+        argv[ac] = "-device"; ac += 1; argv[ac] = "virtio-tablet-pci,disable-legacy=on"; ac += 1
+        if st.arch == ARCH_X86_64 then
+            argv[ac] = "-device"; ac += 1; argv[ac] = "isa-debug-exit,iobase=0xf4,iosize=0x04"; ac += 1
+        end
+
+        local s_start: u64 = used
+        local sob: OutBuf
+        ob_init(&sob, ((pool as usize) + (s_start as usize)) as *u8, 280)
+        ob_cstr(&sob, "file:"); ob_cstr(&sob, &st.serial_path[0]); ob_ch(&sob, 0)
+        used += sob.len
+        argv[ac] = "-serial"; ac += 1
+        argv[ac] = ((pool as usize) + (s_start as usize)) as *const u8; ac += 1
+        argv[ac] = "-display"; ac += 1; argv[ac] = "none"; ac += 1
+        argv[ac] = "-no-reboot"; ac += 1
+        argv[ac] = 0 as *const u8
+
+        return sabi.spawn_pgrp(&argv[0], envp, 0 as *const u8)
+    end
+
+    function spawn_scenario_for_slot(arena: *u8, cfg: *const SwarmCfg, st: *SlotState, envp: **const u8): i64
+        local pool: *u8 = arena_ptr(arena, OFF_STR_ARENA)
+        local used: u64 = 0
+        local argv: [16]*const u8
+        local ac: u32 = 0
+
+        argv[ac] = "build/remote-tool"; ac += 1
+        if st.scen == SCEN_FUZZ then
+            argv[ac] = "fuzz"; ac += 1
+            argv[ac] = "--seed"; ac += 1
+            argv[ac] = push_arg_u64(pool, &used, st.ep_seed); ac += 1
+            argv[ac] = "--steps"; ac += 1
+            argv[ac] = push_arg_u64(pool, &used, cfg.steps as u64); ac += 1
+        else
+            argv[ac] = "run"; ac += 1
+            if st.scen == SCEN_DESKTOP then
+                argv[ac] = "user/remote/scenarios/vopr_desktop_chaos.lua"; ac += 1
+            elseif st.scen == SCEN_IDLE then
+                argv[ac] = "user/remote/scenarios/vopr_idle_audit.lua"; ac += 1
+            else
+                argv[ac] = "user/remote/scenarios/vopr_transport_faults.lua"; ac += 1
+            end
+        end
+        argv[ac] = "--port"; ac += 1
+        argv[ac] = push_arg_u64(pool, &used, st.port as u64); ac += 1
+        argv[ac] = 0 as *const u8
+
+        return sabi.spawn_pgrp(&argv[0], envp, &st.tool_log_path[0])
+    end
+
+    function spawn_gfs_verify(st: *SlotState, envp: **const u8): i64
+        local argv: [8]*const u8
+        argv[0] = "build/gfs-tool"
+        argv[1] = "verify"
+        argv[2] = &st.disk_path[0]
+        argv[3] = 0 as *const u8
+        return sabi.spawn_pgrp(&argv[0], envp, &st.tool_log_path[0])
+    end
+
+    function stop_slot_procs(st: *SlotState)
+        if st.tool_pid > 0 then
+            sabi.kill_pgrp(st.tool_pid, 9)
+            local dummy: i32 = 0
+            sabi.wait_pid(st.tool_pid, &dummy, 0)
+            st.tool_pid = -1
+        end
+        if st.qemu_pid > 0 then
+            sabi.kill_pgrp(st.qemu_pid, 9)
+            local dummy2: i32 = 0
+            sabi.wait_pid(st.qemu_pid, &dummy2, 0)
+            st.qemu_pid = -1
+        end
+    end
+
+    // ---- Serial Log Scanner (Zero Blind Spots on Kernel Panics) ----
+
+    function scan_serial(arena: *u8, st: *const SlotState): u32
+        // Returns: 0 = booting, 1 = online, 2 = KERNEL PANIC detected!
+        local lbuf: *u8 = arena_ptr(arena, OFF_LOG_BUF)
+        local n: i64 = sabi.read_file_head(&st.serial_path[0], lbuf, CAP_LOG_BUF - 1)
+        if n <= 0 then return 0 end
+        local un: u64 = n as u64
+        if buf_contains(lbuf as *const u8, un, "PANIC") or buf_contains(lbuf as *const u8, un, "KERNEL FATAL") or buf_contains(lbuf as *const u8, un, "UNHANDLED EXCEPTION") or buf_contains(lbuf as *const u8, un, "DOUBLE FAULT") then
+            return 2
+        end
+        if buf_contains(lbuf as *const u8, un, "remote.exe online") then
+            return 1
+        end
+        return 0
+    end
+
+    // ---- Atomic Unified Bug Corpus & Live status.toml Writer ----
+
+    function compute_swarm_sig(arch: u32, scen: u32, fkind: u32): u64
+        local key: [64]u8
+        local ob: OutBuf
+        ob_init(&ob, &key[0], 64)
+        ob_cstr(&ob, "swarm|")
+        ob_cstr(&ob, arch_name(arch)); ob_ch(&ob, 124)
+        ob_cstr(&ob, scen_name(scen)); ob_ch(&ob, 124)
+        ob_cstr(&ob, fail_name(fkind))
+        local h: [32]u8
+        sabi.sha256(&key[0], ob.len, &h[0])
+        local res: u64 = 0
+        local i: u64 = 0
+        while i < 8 do res = (res << 8) | (h[i] as u64); i += 1 end
+        return res
+    end
+
+    function record_swarm_bug(arena: *u8, cfg: *const SwarmCfg, st: *const SlotState, totals: *SwarmTotals)
+        local sig: u64 = compute_swarm_sig(st.arch, st.scen, st.fail_kind)
+        local p_bugs: [256]u8
+        local pb: OutBuf
+        ob_init(&pb, &p_bugs[0], 255)
+        ob_cstr(&pb, cfg.out_dir); ob_cstr(&pb, "/bugs"); ob_ch(&pb, 0)
+        sabi.mkdir_one(&p_bugs[0])
+
+        local p_dir: [256]u8
+        ob_init(&pb, &p_dir[0], 255)
+        ob_cstr(&pb, cfg.out_dir); ob_cstr(&pb, "/bugs/"); ob_hex64(&pb, sig); ob_ch(&pb, 0)
+        sabi.mkdir_one(&p_dir[0])
+
+        local p_dst: [256]u8
+        ob_init(&pb, &p_dst[0], 255)
+        ob_cstr(&pb, &p_dir[0]); ob_cstr(&pb, "/bug.toml"); ob_ch(&pb, 0)
+        if sabi.file_exists(&p_dst[0]) then return end
+        totals.unique_bugs += 1
+
+        local p_tmp: [256]u8
+        ob_init(&pb, &p_tmp[0], 255)
+        ob_cstr(&pb, &p_dir[0]); ob_cstr(&pb, "/bug.toml.tmp"); ob_ch(&pb, 0)
+
+        local ob: OutBuf
+        ob_init(&ob, arena_ptr(arena, OFF_OUT_BUF), CAP_OUT_BUF)
+        ob_cstr(&ob, "signature = \""); ob_hex64(&ob, sig); ob_cstr(&ob, "\"\n")
+        ob_cstr(&ob, "tier = \"tier2-qemu-swarm\"\n")
+        ob_cstr(&ob, "arch = \""); ob_cstr(&ob, arch_name(st.arch)); ob_cstr(&ob, "\"\n")
+        ob_cstr(&ob, "scenario = \""); ob_cstr(&ob, scen_name(st.scen)); ob_cstr(&ob, "\"\n")
+        ob_cstr(&ob, "failure = \""); ob_cstr(&ob, fail_name(st.fail_kind)); ob_cstr(&ob, "\"\n")
+        ob_cstr(&ob, "seed = "); ob_u64(&ob, st.ep_seed); ob_ch(&ob, 10)
+        ob_cstr(&ob, "geom = \""); ob_u64(&ob, st.w_px as u64); ob_ch(&ob, 120); ob_u64(&ob, st.h_px as u64); ob_cstr(&ob, "\"\n")
+        ob_cstr(&ob, "ram_mb = "); ob_u64(&ob, st.ram_mb as u64); ob_ch(&ob, 10)
+        ob_cstr(&ob, "smp = "); ob_u64(&ob, st.smp as u64); ob_ch(&ob, 10)
+        ob_cstr(&ob, "serial_log = \""); ob_cstr(&ob, &st.serial_path[0]); ob_cstr(&ob, "\"\n")
+        ob_cstr(&ob, "tool_log = \""); ob_cstr(&ob, &st.tool_log_path[0]); ob_cstr(&ob, "\"\n")
+        sabi.write_file_atomic(&p_tmp[0], &p_dst[0], ob.buf as *const u8, ob.len)
+
+        // Also preserve serial.log & tool.log copies inside bug directory
+        local p_ser: [256]u8
+        ob_init(&pb, &p_ser[0], 255)
+        ob_cstr(&pb, &p_dir[0]); ob_cstr(&pb, "/serial.log"); ob_ch(&pb, 0)
+        sabi.clone_disk(&st.serial_path[0], &p_ser[0])
+
+        local p_tl: [256]u8
+        ob_init(&pb, &p_tl[0], 255)
+        ob_cstr(&pb, &p_dir[0]); ob_cstr(&pb, "/tool.log"); ob_ch(&pb, 0)
+        sabi.clone_disk(&st.tool_log_path[0], &p_tl[0])
+    end
+
+    function write_status_toml(arena: *u8, cfg: *const SwarmCfg, totals: *const SwarmTotals, elapsed_ms: u64)
+        local p_dst: [256]u8
+        local p_tmp: [256]u8
+        local pb: OutBuf
+        ob_init(&pb, &p_dst[0], 255); ob_cstr(&pb, cfg.out_dir); ob_cstr(&pb, "/status.toml"); ob_ch(&pb, 0)
+        ob_init(&pb, &p_tmp[0], 255); ob_cstr(&pb, cfg.out_dir); ob_cstr(&pb, "/status.toml.tmp"); ob_ch(&pb, 0)
+
+        local ob: OutBuf
+        ob_init(&ob, arena_ptr(arena, OFF_OUT_BUF), CAP_OUT_BUF)
+        ob_cstr(&ob, "episodes_target = "); ob_u64(&ob, cfg.total_episodes as u64); ob_ch(&ob, 10)
+        ob_cstr(&ob, "episodes_done = "); ob_u64(&ob, totals.episodes_done as u64); ob_ch(&ob, 10)
+        ob_cstr(&ob, "episodes_passed = "); ob_u64(&ob, totals.episodes_passed as u64); ob_ch(&ob, 10)
+        ob_cstr(&ob, "episodes_failed = "); ob_u64(&ob, totals.episodes_failed as u64); ob_ch(&ob, 10)
+        ob_cstr(&ob, "unique_bugs = "); ob_u64(&ob, totals.unique_bugs as u64); ob_ch(&ob, 10)
+        ob_cstr(&ob, "panics = "); ob_u64(&ob, totals.panics as u64); ob_ch(&ob, 10)
+        ob_cstr(&ob, "boot_timeouts = "); ob_u64(&ob, totals.boot_timeouts as u64); ob_ch(&ob, 10)
+        ob_cstr(&ob, "gfs_checks_ok = "); ob_u64(&ob, totals.gfs_checks_ok as u64); ob_ch(&ob, 10)
+        ob_cstr(&ob, "gfs_corrupts = "); ob_u64(&ob, totals.gfs_corrupts as u64); ob_ch(&ob, 10)
+        ob_cstr(&ob, "reboots_ok = "); ob_u64(&ob, totals.reboots_ok as u64); ob_ch(&ob, 10)
+        ob_cstr(&ob, "elapsed_ms = "); ob_u64(&ob, elapsed_ms); ob_ch(&ob, 10)
+        sabi.write_file_atomic(&p_tmp[0], &p_dst[0], ob.buf as *const u8, ob.len)
+    end
+
+    // ---- Episode Assignment & State Machine ----
+
+    function start_episode_on_slot(arena: *u8, cfg: *const SwarmCfg, st: *SlotState, ep_idx: u32, envp: **const u8)
+        st.busy = 1
+        st.ep_idx = ep_idx
+        st.fail_kind = F_NONE
+        st.qemu_pid = -1
+        st.tool_pid = -1
+        st.ep_seed = splitmix64(cfg.master_seed ^ ((ep_idx as u64) * 0x9E3779B97F4A7C15))
+
+        // Select arch: mixed = 3 aarch64 HVF + 1 x86_64 TCG (slot 3 or every 4th episode)
+        if cfg.arch_mode == 1 then st.arch = ARCH_AARCH64
+        elseif cfg.arch_mode == 2 then st.arch = ARCH_X86_64
+        else
+            if (st.slot_idx % 4) == 3 then st.arch = ARCH_X86_64 else st.arch = ARCH_AARCH64 end
+        end
+
+        st.scen = ep_idx % 4
+        // Exotic VirtIO-GPU geometry matrix
+        local gpick: u64 = (st.ep_seed >> 8) % 6
+        if gpick == 0 then st.w_px = 640; st.h_px = 480
+        elseif gpick == 1 then st.w_px = 800; st.h_px = 600
+        elseif gpick == 2 then st.w_px = 1024; st.h_px = 768
+        elseif gpick == 3 then st.w_px = 1280; st.h_px = 800
+        elseif gpick == 4 then st.w_px = 1440; st.h_px = 900
+        else st.w_px = 1920; st.h_px = 1080 end
+
+        // Tight RAM & SMP matrix
+        local rpick: u64 = (st.ep_seed >> 16) % 3
+        if rpick == 0 then st.ram_mb = 256
+        elseif rpick == 1 then st.ram_mb = 384
+        else st.ram_mb = 512 end
+        if st.arch == ARCH_AARCH64 then
+            st.smp = 1 + (((st.ep_seed >> 24) & 1) as u32)
+        else
+            st.smp = 1 // 1-vCPU TCG for fast & deterministic x86_64 chaos
+        end
+
+        // Enable SIGKILL GFS crash-consistency + reboot check when --crash-gfs is set
+        if cfg.crash_gfs ~= 0 and (ep_idx % 2) == 0 then st.do_gfs_crash = 1 else st.do_gfs_crash = 0 end
+
+        // APFS instant CoW clonefile of clean base GFS disk!
+        local src_disk: *const u8 = "build/ruby_disk_arm64.img"
+        if st.arch == ARCH_X86_64 then src_disk = "build/ruby_disk.img" end
+        sabi.unlink_file(&st.serial_path[0])
+        sabi.unlink_file(&st.tool_log_path[0])
+        if sabi.clone_disk(src_disk, &st.disk_path[0]) < 0 then
+            st.fail_kind = F_SPAWN_ERR
+            st.phase = 0
+            return
+        end
+
+        st.qemu_pid = spawn_qemu_for_slot(arena, cfg, st, envp)
+        if st.qemu_pid <= 0 then
+            st.fail_kind = F_SPAWN_ERR
+            st.phase = 0
+            return
+        end
+        st.phase = 1
+        st.phase_start_ns = sabi.clock_mono_ns()
+    end
+
+    function finish_episode(arena: *u8, cfg: *const SwarmCfg, st: *SlotState, totals: *SwarmTotals)
+        stop_slot_procs(st)
+        totals.episodes_done += 1
+        if st.fail_kind == F_NONE then
+            totals.episodes_passed += 1
+        else
+            totals.episodes_failed += 1
+            if st.fail_kind == F_PANIC then totals.panics += 1
+            elseif st.fail_kind == F_BOOT_TIMEOUT then totals.boot_timeouts += 1
+            elseif st.fail_kind == F_SCENARIO then totals.scen_fails += 1
+            elseif st.fail_kind == F_GFS_CORRUPT then totals.gfs_corrupts += 1 end
+            record_swarm_bug(arena, cfg, st, totals)
+        end
+
+        // Live progress line (concise & transparent)
+        local ob: OutBuf
+        ob_init(&ob, arena_ptr(arena, OFF_OUT_BUF), CAP_OUT_BUF)
+        if st.fail_kind == F_NONE then ob_cstr(&ob, "[SWARM PASS] ") else ob_cstr(&ob, "[SWARM FAIL] ") end
+        ob_cstr(&ob, "ep="); ob_u64(&ob, st.ep_idx as u64)
+        ob_cstr(&ob, " slot="); ob_u64(&ob, st.slot_idx as u64)
+        ob_cstr(&ob, " arch="); ob_cstr(&ob, arch_name(st.arch))
+        ob_cstr(&ob, " geom="); ob_u64(&ob, st.w_px as u64); ob_ch(&ob, 120); ob_u64(&ob, st.h_px as u64)
+        ob_cstr(&ob, " ram="); ob_u64(&ob, st.ram_mb as u64); ob_ch(&ob, 77)
+        ob_cstr(&ob, " smp="); ob_u64(&ob, st.smp as u64)
+        ob_cstr(&ob, " scen="); ob_cstr(&ob, scen_name(st.scen))
+        if st.do_gfs_crash ~= 0 then ob_cstr(&ob, " +gfs_sigkill") end
+        if st.fail_kind ~= F_NONE then
+            ob_cstr(&ob, " err="); ob_cstr(&ob, fail_name(st.fail_kind))
+        end
+        ob_ch(&ob, 10)
+        sabi.write_stdout(ob.buf as *const u8, ob.len)
+
+        st.busy = 0
+        st.phase = 0
+    end
+
+    export function run_vopr_swarm(argc: i64, argv: **const u8, envp: **const u8, arena: *u8): i64
+        local cfg: SwarmCfg
+        cfg.master_seed = 1337
+        cfg.total_episodes = 4
+        cfg.slots = 4
+        cfg.steps = 30
+        cfg.arch_mode = 0
+        cfg.crash_gfs = 1
+        cfg.base_port = 17100
+        cfg.out_dir = "build/vopr/swarm"
+        cfg.qemu_a64 = "/opt/homebrew/bin/qemu-system-aarch64"
+        cfg.qemu_x64 = "/opt/homebrew/bin/qemu-system-x86_64"
+        if not sabi.file_exists(cfg.qemu_a64) then cfg.qemu_a64 = "/usr/bin/qemu-system-aarch64" end
+        if not sabi.file_exists(cfg.qemu_x64) then cfg.qemu_x64 = "/usr/bin/qemu-system-x86_64" end
+
+        local i: i64 = 1
+        while i < argc do
+            local a: *const u8 = argv[i]
+            if cstr_eq(a, "--slots") and (i + 1) < argc then
+                local v: u64 = 4
+                i += 1; parse_u64(argv[i], &v)
+                if v < 1 then v = 1 end
+                if v > (MAX_SLOTS as u64) then v = MAX_SLOTS as u64 end
+                cfg.slots = v as u32
+            elseif cstr_eq(a, "--episodes") and (i + 1) < argc then
+                local v: u64 = 4
+                i += 1; parse_u64(argv[i], &v)
+                cfg.total_episodes = v as u32
+            elseif cstr_eq(a, "--steps") and (i + 1) < argc then
+                local v: u64 = 30
+                i += 1; parse_u64(argv[i], &v)
+                cfg.steps = v as u32
+            elseif cstr_eq(a, "--seed") and (i + 1) < argc then
+                i += 1; parse_u64(argv[i], &cfg.master_seed)
+            elseif cstr_eq(a, "--arch") and (i + 1) < argc then
+                i += 1
+                if cstr_eq(argv[i], "aarch64") then cfg.arch_mode = 1
+                elseif cstr_eq(argv[i], "x86_64") then cfg.arch_mode = 2
+                else cfg.arch_mode = 0 end
+            elseif cstr_eq(a, "--no-crash-gfs") then
+                cfg.crash_gfs = 0
+            elseif cstr_eq(a, "--out") and (i + 1) < argc then
+                i += 1; cfg.out_dir = argv[i]
+            end
+            i += 1
+        end
+
+        // Ensure output & per-slot directories exist
+        sabi.mkdir_one("build/vopr")
+        sabi.mkdir_one(cfg.out_dir)
+
+        local s: u32 = 0
+        while s < cfg.slots do
+            local st: *SlotState = slot_ptr(arena, s)
+            zero_mem(st as *u8, sizeof(SlotState) as u64)
+            st.slot_idx = s
+            st.port = cfg.base_port + s
+            st.qemu_pid = -1
+            st.tool_pid = -1
+            local pb: OutBuf
+            ob_init(&pb, &st.dir_path[0], 191); ob_cstr(&pb, cfg.out_dir); ob_cstr(&pb, "/slot_"); ob_u64(&pb, s as u64); ob_ch(&pb, 0)
+            sabi.mkdir_one(&st.dir_path[0])
+            ob_init(&pb, &st.disk_path[0], 223); ob_cstr(&pb, &st.dir_path[0]); ob_cstr(&pb, "/disk.img"); ob_ch(&pb, 0)
+            ob_init(&pb, &st.serial_path[0], 223); ob_cstr(&pb, &st.dir_path[0]); ob_cstr(&pb, "/serial.log"); ob_ch(&pb, 0)
+            ob_init(&pb, &st.tool_log_path[0], 223); ob_cstr(&pb, &st.dir_path[0]); ob_cstr(&pb, "/tool.log"); ob_ch(&pb, 0)
+            s += 1
+        end
+
+        local t0_ns: u64 = sabi.clock_mono_ns()
+        local totals: SwarmTotals
+        zero_mem((&totals) as *u8, sizeof(SwarmTotals) as u64)
+        local next_ep: u32 = 0
+
+        // Main event-driven non-blocking supervisor loop
+        while totals.episodes_done < cfg.total_episodes do
+            local now_ns: u64 = sabi.clock_mono_ns()
+            s = 0
+            while s < cfg.slots do
+                local st: *SlotState = slot_ptr(arena, s)
+                if st.busy == 0 then
+                    if next_ep < cfg.total_episodes then
+                        start_episode_on_slot(arena, &cfg, st, next_ep, envp)
+                        next_ep += 1
+                        if st.fail_kind ~= F_NONE then
+                            finish_episode(arena, &cfg, st, &totals)
+                        end
+                    end
+                else
+                    // Always check QEMU health + serial panic FIRST!
+                    if st.phase == 1 or st.phase == 2 or st.phase == 4 then
+                        local ser: u32 = scan_serial(arena, st)
+                        if ser == 2 then
+                            st.fail_kind = F_PANIC
+                            finish_episode(arena, &cfg, st, &totals)
+                            s += 1; continue
+                        end
+                        local qst: i32 = 0
+                        local qret: i64 = sabi.wait_pid(st.qemu_pid, &qst, 1) // WNOHANG
+                        if qret == st.qemu_pid then
+                            st.qemu_pid = -1
+                            st.fail_kind = F_PANIC
+                            finish_episode(arena, &cfg, st, &totals)
+                            s += 1; continue
+                        end
+
+                        if st.phase == 1 then
+                            // Booting -> wait for "remote.exe online" (45s timeout for TCG, 25s for HVF)
+                            local tmo_ns: u64 = 25000000000
+                            if st.arch == ARCH_X86_64 then tmo_ns = 45000000000 end
+                            if ser == 1 then
+                                // Settle 600ms then launch scenario!
+                                sabi.sleep_ms(600)
+                                st.tool_pid = spawn_scenario_for_slot(arena, &cfg, st, envp)
+                                if st.tool_pid <= 0 then
+                                    st.fail_kind = F_SPAWN_ERR
+                                    finish_episode(arena, &cfg, st, &totals)
+                                else
+                                    st.phase = 2
+                                    st.phase_start_ns = sabi.clock_mono_ns()
+                                end
+                            elseif (now_ns - st.phase_start_ns) > tmo_ns then
+                                st.fail_kind = F_BOOT_TIMEOUT
+                                finish_episode(arena, &cfg, st, &totals)
+                            end
+                        elseif st.phase == 2 then
+                            // Scenario / fuzz running -> poll completion (90s timeout)
+                            local tst: i32 = 0
+                            local tret: i64 = sabi.wait_pid(st.tool_pid, &tst, 1)
+                            if tret == st.tool_pid then
+                                st.tool_pid = -1
+                                if tst ~= 0 then
+                                    st.fail_kind = F_SCENARIO
+                                    finish_episode(arena, &cfg, st, &totals)
+                                elseif st.do_gfs_crash ~= 0 then
+                                    // SUDDEN SIGKILL mid-session -> GFS crash-consistency check!
+                                    sabi.kill_pgrp(st.qemu_pid, 9)
+                                    local dummy: i32 = 0
+                                    sabi.wait_pid(st.qemu_pid, &dummy, 0)
+                                    st.qemu_pid = -1
+                                    st.tool_pid = spawn_gfs_verify(st, envp)
+                                    st.phase = 3
+                                    st.phase_start_ns = sabi.clock_mono_ns()
+                                else
+                                    finish_episode(arena, &cfg, st, &totals)
+                                end
+                            elseif (now_ns - st.phase_start_ns) > 90000000000 then
+                                st.fail_kind = F_SCENARIO
+                                finish_episode(arena, &cfg, st, &totals)
+                            end
+                        elseif st.phase == 4 then
+                            // Post-SIGKILL cold reboot survival check!
+                            local tmo2_ns: u64 = 30000000000
+                            if st.arch == ARCH_X86_64 then tmo2_ns = 45000000000 end
+                            if ser == 1 then
+                                totals.reboots_ok += 1
+                                finish_episode(arena, &cfg, st, &totals)
+                            elseif (now_ns - st.phase_start_ns) > tmo2_ns then
+                                st.fail_kind = F_REBOOT_FAIL
+                                finish_episode(arena, &cfg, st, &totals)
+                            end
+                        end
+                    elseif st.phase == 3 then
+                        // gfs-tool verify running on SIGKILL'd disk image!
+                        local vst: i32 = 0
+                        local vret: i64 = sabi.wait_pid(st.tool_pid, &vst, 1)
+                        if vret == st.tool_pid then
+                            st.tool_pid = -1
+                            if vst ~= 0 then
+                                st.fail_kind = F_GFS_CORRUPT
+                                finish_episode(arena, &cfg, st, &totals)
+                            else
+                                totals.gfs_checks_ok += 1
+                                // Cold reboot QEMU on the surviving SIGKILL'd GFS disk!
+                                sabi.unlink_file(&st.serial_path[0])
+                                st.qemu_pid = spawn_qemu_for_slot(arena, &cfg, st, envp)
+                                if st.qemu_pid <= 0 then
+                                    st.fail_kind = F_SPAWN_ERR
+                                    finish_episode(arena, &cfg, st, &totals)
+                                else
+                                    st.phase = 4
+                                    st.phase_start_ns = sabi.clock_mono_ns()
+                                end
+                            end
+                        elseif (now_ns - st.phase_start_ns) > 30000000000 then
+                            st.fail_kind = F_GFS_CORRUPT
+                            finish_episode(arena, &cfg, st, &totals)
+                        end
+                    end
+                end
+                s += 1
+            end
+
+            local el_ms: u64 = (sabi.clock_mono_ns() - t0_ns) / 1000000
+            write_status_toml(arena, &cfg, &totals, el_ms)
+            sabi.sleep_ms(100)
+        end
+
+        local final_ms: u64 = (sabi.clock_mono_ns() - t0_ns) / 1000000
+        write_status_toml(arena, &cfg, &totals, final_ms)
+
+        local ob: OutBuf
+        ob_init(&ob, arena_ptr(arena, OFF_OUT_BUF), CAP_OUT_BUF)
+        if totals.episodes_failed > 0 then ob_cstr(&ob, "[VOPR-SWARM FAIL] ") else ob_cstr(&ob, "[VOPR-SWARM PASS] ") end
+        ob_cstr(&ob, "episodes="); ob_u64(&ob, totals.episodes_done as u64)
+        ob_cstr(&ob, " passed="); ob_u64(&ob, totals.episodes_passed as u64)
+        ob_cstr(&ob, " failed="); ob_u64(&ob, totals.episodes_failed as u64)
+        ob_cstr(&ob, " unique="); ob_u64(&ob, totals.unique_bugs as u64)
+        ob_cstr(&ob, " gfs_ok="); ob_u64(&ob, totals.gfs_checks_ok as u64)
+        ob_cstr(&ob, " reboots_ok="); ob_u64(&ob, totals.reboots_ok as u64)
+        ob_cstr(&ob, " ms="); ob_u64(&ob, final_ms); ob_ch(&ob, 10)
+        sabi.write_stdout(ob.buf as *const u8, ob.len)
+
+        if totals.episodes_failed > 0 then return 1 end
+        return 0
+    end
+
+end

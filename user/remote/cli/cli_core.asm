@@ -22575,10 +22575,39 @@ lua_build_state_table:
             a2 = mem64[stack + frame.e2]
             invoke lua_set_tbl_bool
             t0 := r_s0
+            mem64[stack + frame.e0] = t0
+            t0 := r_s3
+            mem64[stack + frame.e1] = t0
+            addr.near @t0, _hstr_18201
+            mem64[stack + frame.e2] = t0
+            t0 = mem64[stack + frame.l6]
+            t0 += 68
+            t0 = mem32[t0]
+            mem64[stack + frame.e3] = t0
+            t0 = 8
+            t0:32 := t0:32
+            t1 := t0
+            t0 = mem64[stack + frame.e3]
+            t0 &= t1
+            t1 = 0
+            if t0 ~= t1 then
+                t0 = 1
+            else
+                t0 = 0
+            end
+            a0 := t0
+            invoke bool_u32
+            t0 := r0
+            a3 := t0
+            a0 = mem64[stack + frame.e0]
+            a1 = mem64[stack + frame.e1]
+            a2 = mem64[stack + frame.e2]
+            invoke lua_set_tbl_bool
+            t0 := r_s0
             a0 := t0
             t0 := r_s3
             a1 := t0
-            addr.near @t0, _hstr_18201
+            addr.near @t0, _hstr_18218
             a2 := t0
             t0 = mem64[stack + frame.l6]
             t0 += 72
@@ -22589,7 +22618,7 @@ lua_build_state_table:
             a0 := t0
             t0 := r_s3
             a1 := t0
-            addr.near @t0, _hstr_18211
+            addr.near @t0, _hstr_18228
             a2 := t0
             t0 = mem64[stack + frame.l2]
             t0 += 36
@@ -22600,7 +22629,7 @@ lua_build_state_table:
             a0 := t0
             t0 := r_s3
             a1 := t0
-            addr.near @t0, _hstr_18221
+            addr.near @t0, _hstr_18238
             a2 := t0
             t0 = mem64[stack + frame.l2]
             t0 += 64
@@ -22611,7 +22640,7 @@ lua_build_state_table:
             a0 := t0
             t0 := r_s3
             a1 := t0
-            addr.near @t0, _hstr_18231
+            addr.near @t0, _hstr_18248
             a2 := t0
             t0 = mem64[stack + frame.l2]
             t0 += 68
@@ -22622,7 +22651,7 @@ lua_build_state_table:
             a0 := t0
             t0 := r_s3
             a1 := t0
-            addr.near @t0, _hstr_18241
+            addr.near @t0, _hstr_18258
             a2 := t0
             addr_stack @t0, frame.l10
             mem64[stack + frame.e0] = t0
@@ -22717,7 +22746,7 @@ lua_build_state_table:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_18351
+            addr.near @t0, _hstr_18368
             a2 := t0
             t0 := r_s2
             t0 = mem32[t0]
@@ -22727,7 +22756,7 @@ lua_build_state_table:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_18361
+            addr.near @t0, _hstr_18378
             a2 := t0
             t0 := r_s2
             t0 += 4
@@ -22738,7 +22767,7 @@ lua_build_state_table:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_18371
+            addr.near @t0, _hstr_18388
             a2 := t0
             t0 := r_s2
             t0 += 8
@@ -22749,7 +22778,7 @@ lua_build_state_table:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_18381
+            addr.near @t0, _hstr_18398
             a2 := t0
             t0 := r_s2
             t0 += 24
@@ -22760,7 +22789,7 @@ lua_build_state_table:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_18391
+            addr.near @t0, _hstr_18408
             a2 := t0
             t0 := r_s2
             t0 += 28
@@ -22771,7 +22800,7 @@ lua_build_state_table:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_18401
+            addr.near @t0, _hstr_18418
             a2 := t0
             t0 := r_s2
             t0 += 32
@@ -22782,7 +22811,7 @@ lua_build_state_table:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_18411
+            addr.near @t0, _hstr_18428
             a2 := t0
             t0 := r_s2
             t0 += 36
@@ -22793,7 +22822,7 @@ lua_build_state_table:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_18421
+            addr.near @t0, _hstr_18438
             a2 := t0
             t0 := r_s2
             t0 += 20
@@ -22804,7 +22833,7 @@ lua_build_state_table:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_18431
+            addr.near @t0, _hstr_18448
             a2 := t0
             t0 := r_s2
             t0 += 12
@@ -22815,7 +22844,7 @@ lua_build_state_table:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_18441
+            addr.near @t0, _hstr_18458
             a2 := t0
             t0 := r_s2
             t0 += 16
@@ -22826,7 +22855,7 @@ lua_build_state_table:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_18451
+            addr.near @t0, _hstr_18468
             a2 := t0
             t0 := r_s2
             t0 += 44
@@ -22842,7 +22871,7 @@ lua_build_state_table:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_18463
+            addr.near @t0, _hstr_18480
             a2 := t0
             t0 := r_s2
             t0 += 76
@@ -22904,7 +22933,7 @@ lua_build_state_table:
             a0 := t0
             t0 := r_s3
             a1 := t0
-            addr.near @t0, _hstr_18528
+            addr.near @t0, _hstr_18545
             a2 := t0
             t0 = 7
             a3 := t0
@@ -23031,7 +23060,7 @@ lua_host_dispatch:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_18662
+            addr.near @t0, _hstr_18679
             a2 := t0
             invoke lua_ret_nil_err
             goto .ret
@@ -23076,7 +23105,7 @@ lua_host_dispatch:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_18694
+            addr.near @t0, _hstr_18711
             a2 := t0
             invoke lua_ret_nil_err
             goto .ret
@@ -23122,7 +23151,7 @@ lua_host_dispatch:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_18740
+            addr.near @t0, _hstr_18757
             a2 := t0
             invoke lua_ret_nil_err
             goto .ret
@@ -23154,7 +23183,7 @@ lua_host_dispatch:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_18762
+            addr.near @t0, _hstr_18779
             a2 := t0
             invoke lua_ret_nil_err
             goto .ret
@@ -23410,7 +23439,7 @@ lua_host_dispatch:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_18968
+            addr.near @t0, _hstr_18985
             a2 := t0
             invoke lua_ret_nil_err
             goto .ret
@@ -23505,7 +23534,7 @@ lua_host_dispatch:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_19036
+            addr.near @t0, _hstr_19053
             a2 := t0
             invoke lua_ret_nil_err
             goto .ret
@@ -23530,7 +23559,7 @@ lua_host_dispatch:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_19055
+            addr.near @t0, _hstr_19072
             a2 := t0
             invoke lua_ret_nil_err
             goto .ret
@@ -23554,7 +23583,7 @@ lua_host_dispatch:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_19078
+            addr.near @t0, _hstr_19095
             a2 := t0
             invoke lua_ret_nil_err
             goto .ret
@@ -23568,7 +23597,7 @@ lua_host_dispatch:
             a0 := t0
             t0 = mem64[stack + frame.l28]
             a1 := t0
-            addr.near @t0, _hstr_19091
+            addr.near @t0, _hstr_19108
             a2 := t0
             addr_stack @t0, frame.l27
             t0 += 16
@@ -23579,7 +23608,7 @@ lua_host_dispatch:
             a0 := t0
             t0 = mem64[stack + frame.l28]
             a1 := t0
-            addr.near @t0, _hstr_19101
+            addr.near @t0, _hstr_19118
             a2 := t0
             addr_stack @t0, frame.l27
             t0 += 20
@@ -23590,7 +23619,7 @@ lua_host_dispatch:
             a0 := t0
             t0 = mem64[stack + frame.l28]
             a1 := t0
-            addr.near @t0, _hstr_19111
+            addr.near @t0, _hstr_19128
             a2 := t0
             addr_stack @t0, frame.l27
             t0 += 24
@@ -23601,7 +23630,7 @@ lua_host_dispatch:
             a0 := t0
             t0 = mem64[stack + frame.l28]
             a1 := t0
-            addr.near @t0, _hstr_19121
+            addr.near @t0, _hstr_19138
             a2 := t0
             addr_stack @t0, frame.l27
             t0 += 28
@@ -23613,7 +23642,7 @@ lua_host_dispatch:
             a0 := t0
             t0 = mem64[stack + frame.l28]
             a1 := t0
-            addr.near @t0, _hstr_19133
+            addr.near @t0, _hstr_19150
             a2 := t0
             addr_stack @t0, frame.l27
             t0 += 32
@@ -24796,7 +24825,7 @@ lua_host_dispatch:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_20020
+            addr.near @t0, _hstr_20037
             a2 := t0
             invoke lua_ret_nil_err
             goto .ret
@@ -24841,7 +24870,7 @@ lua_host_dispatch:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_20057
+            addr.near @t0, _hstr_20074
             a2 := t0
             invoke lua_ret_nil_err
             goto .ret
@@ -24951,7 +24980,7 @@ lua_host_dispatch:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_20150
+            addr.near @t0, _hstr_20167
             a2 := t0
             invoke lua_ret_nil_err
             goto .ret
@@ -24980,7 +25009,7 @@ lua_host_dispatch:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_20175
+            addr.near @t0, _hstr_20192
             a2 := t0
             invoke lua_ret_nil_err
             goto .ret
@@ -25040,7 +25069,7 @@ lua_host_dispatch:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_20221
+            addr.near @t0, _hstr_20238
             a2 := t0
             invoke lua_ret_nil_err
             goto .ret
@@ -25111,7 +25140,7 @@ lua_host_dispatch:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_20268
+            addr.near @t0, _hstr_20285
             a2 := t0
             invoke lua_ret_nil_err
             goto .ret
@@ -25132,7 +25161,7 @@ lua_host_dispatch:
             invoke out_init
             addr_stack @t0, frame.l88
             a0 := t0
-            addr.near @t0, _hstr_20291
+            addr.near @t0, _hstr_20308
             a1 := t0
             invoke out_cstr
             addr_stack @t0, frame.l88
@@ -25152,7 +25181,7 @@ lua_host_dispatch:
             invoke out_u64
             addr_stack @t0, frame.l88
             a0 := t0
-            addr.near @t0, _hstr_20319
+            addr.near @t0, _hstr_20336
             a1 := t0
             invoke out_cstr
             t0 := r_s3
@@ -25253,7 +25282,7 @@ lua_host_dispatch:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_20408
+            addr.near @t0, _hstr_20425
             a2 := t0
             invoke lua_ret_nil_err
             goto .ret
@@ -25512,7 +25541,7 @@ lua_host_dispatch:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_20627
+            addr.near @t0, _hstr_20644
             a2 := t0
             invoke lua_ret_nil_err
             goto .ret
@@ -25546,7 +25575,7 @@ lua_host_dispatch:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_20653
+            addr.near @t0, _hstr_20670
             a2 := t0
             invoke lua_ret_nil_err
             goto .ret
@@ -25768,7 +25797,7 @@ lua_host_dispatch:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_20822
+            addr.near @t0, _hstr_20839
             a2 := t0
             invoke lua_ret_nil_err
             goto .ret
@@ -25791,7 +25820,7 @@ lua_host_dispatch:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_20839
+            addr.near @t0, _hstr_20856
             a2 := t0
             invoke lua_ret_nil_err
             goto .ret
@@ -25860,7 +25889,7 @@ lua_host_dispatch:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_20903
+            addr.near @t0, _hstr_20920
             a2 := t0
             invoke lua_ret_nil_err
             goto .ret
@@ -26096,7 +26125,7 @@ lua_host_dispatch:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_21099
+            addr.near @t0, _hstr_21116
             a2 := t0
             invoke lua_ret_nil_err
             goto .ret
@@ -26128,7 +26157,7 @@ lua_host_dispatch:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_21128
+            addr.near @t0, _hstr_21145
             a2 := t0
             invoke lua_ret_nil_err
             goto .ret
@@ -26510,477 +26539,477 @@ append_desktop_lua_prelude:
             r_s0 := a0
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21489
+            addr.near @t0, _hstr_21506
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21494
+            addr.near @t0, _hstr_21511
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21499
+            addr.near @t0, _hstr_21516
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21504
+            addr.near @t0, _hstr_21521
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21509
+            addr.near @t0, _hstr_21526
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21514
+            addr.near @t0, _hstr_21531
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21519
+            addr.near @t0, _hstr_21536
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21524
+            addr.near @t0, _hstr_21541
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21529
+            addr.near @t0, _hstr_21546
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21534
+            addr.near @t0, _hstr_21551
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21539
+            addr.near @t0, _hstr_21556
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21544
+            addr.near @t0, _hstr_21561
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21549
+            addr.near @t0, _hstr_21566
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21554
+            addr.near @t0, _hstr_21571
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21559
+            addr.near @t0, _hstr_21576
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21564
+            addr.near @t0, _hstr_21581
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21569
+            addr.near @t0, _hstr_21586
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21574
+            addr.near @t0, _hstr_21591
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21579
+            addr.near @t0, _hstr_21596
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21584
+            addr.near @t0, _hstr_21601
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21589
+            addr.near @t0, _hstr_21606
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21594
+            addr.near @t0, _hstr_21611
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21599
+            addr.near @t0, _hstr_21616
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21604
+            addr.near @t0, _hstr_21621
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21609
+            addr.near @t0, _hstr_21626
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21614
+            addr.near @t0, _hstr_21631
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21619
+            addr.near @t0, _hstr_21636
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21624
+            addr.near @t0, _hstr_21641
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21629
+            addr.near @t0, _hstr_21646
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21634
+            addr.near @t0, _hstr_21651
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21639
+            addr.near @t0, _hstr_21656
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21644
+            addr.near @t0, _hstr_21661
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21649
+            addr.near @t0, _hstr_21666
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21654
+            addr.near @t0, _hstr_21671
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21659
+            addr.near @t0, _hstr_21676
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21664
+            addr.near @t0, _hstr_21681
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21669
+            addr.near @t0, _hstr_21686
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21674
+            addr.near @t0, _hstr_21691
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21679
+            addr.near @t0, _hstr_21696
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21684
+            addr.near @t0, _hstr_21701
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21689
+            addr.near @t0, _hstr_21706
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21694
+            addr.near @t0, _hstr_21711
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21699
+            addr.near @t0, _hstr_21716
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21704
+            addr.near @t0, _hstr_21721
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21709
+            addr.near @t0, _hstr_21726
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21714
+            addr.near @t0, _hstr_21731
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21719
+            addr.near @t0, _hstr_21736
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21724
+            addr.near @t0, _hstr_21741
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21729
+            addr.near @t0, _hstr_21746
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21734
+            addr.near @t0, _hstr_21751
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21739
+            addr.near @t0, _hstr_21756
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21744
+            addr.near @t0, _hstr_21761
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21749
+            addr.near @t0, _hstr_21766
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21754
+            addr.near @t0, _hstr_21771
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21759
+            addr.near @t0, _hstr_21776
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21764
+            addr.near @t0, _hstr_21781
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21769
+            addr.near @t0, _hstr_21786
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21774
+            addr.near @t0, _hstr_21791
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21779
+            addr.near @t0, _hstr_21796
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21784
+            addr.near @t0, _hstr_21801
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21789
+            addr.near @t0, _hstr_21806
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21794
+            addr.near @t0, _hstr_21811
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21799
+            addr.near @t0, _hstr_21816
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21804
+            addr.near @t0, _hstr_21821
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21809
+            addr.near @t0, _hstr_21826
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21814
+            addr.near @t0, _hstr_21831
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21819
+            addr.near @t0, _hstr_21836
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21824
+            addr.near @t0, _hstr_21841
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21829
+            addr.near @t0, _hstr_21846
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21834
+            addr.near @t0, _hstr_21851
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21839
+            addr.near @t0, _hstr_21856
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21844
+            addr.near @t0, _hstr_21861
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21849
+            addr.near @t0, _hstr_21866
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21854
+            addr.near @t0, _hstr_21871
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21859
+            addr.near @t0, _hstr_21876
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21864
+            addr.near @t0, _hstr_21881
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21869
+            addr.near @t0, _hstr_21886
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21874
+            addr.near @t0, _hstr_21891
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21879
+            addr.near @t0, _hstr_21896
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21884
+            addr.near @t0, _hstr_21901
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21889
+            addr.near @t0, _hstr_21906
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21894
+            addr.near @t0, _hstr_21911
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21899
+            addr.near @t0, _hstr_21916
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21904
+            addr.near @t0, _hstr_21921
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21909
+            addr.near @t0, _hstr_21926
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21914
+            addr.near @t0, _hstr_21931
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21919
+            addr.near @t0, _hstr_21936
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21924
+            addr.near @t0, _hstr_21941
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21929
+            addr.near @t0, _hstr_21946
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21934
+            addr.near @t0, _hstr_21951
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21939
+            addr.near @t0, _hstr_21956
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21944
+            addr.near @t0, _hstr_21961
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21949
+            addr.near @t0, _hstr_21966
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21954
+            addr.near @t0, _hstr_21971
             a1 := t0
             invoke out_cstr
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_21959
+            addr.near @t0, _hstr_21976
             a1 := t0
             invoke out_cstr
         .ret:
@@ -27067,175 +27096,175 @@ init_lua_vm_with_desktop:
             invoke kahlua.kahlua_set_host_dispatch
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_22046
+            addr.near @t0, _hstr_22063
             a1 := t0
             t0 = 100
             a2 := t0
             invoke lua_reg_nat
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_22052
+            addr.near @t0, _hstr_22069
             a1 := t0
             t0 = 101
             a2 := t0
             invoke lua_reg_nat
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_22058
+            addr.near @t0, _hstr_22075
             a1 := t0
             t0 = 102
             a2 := t0
             invoke lua_reg_nat
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_22064
+            addr.near @t0, _hstr_22081
             a1 := t0
             t0 = 103
             a2 := t0
             invoke lua_reg_nat
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_22070
+            addr.near @t0, _hstr_22087
             a1 := t0
             t0 = 104
             a2 := t0
             invoke lua_reg_nat
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_22076
+            addr.near @t0, _hstr_22093
             a1 := t0
             t0 = 105
             a2 := t0
             invoke lua_reg_nat
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_22082
+            addr.near @t0, _hstr_22099
             a1 := t0
             t0 = 106
             a2 := t0
             invoke lua_reg_nat
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_22088
+            addr.near @t0, _hstr_22105
             a1 := t0
             t0 = 107
             a2 := t0
             invoke lua_reg_nat
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_22094
+            addr.near @t0, _hstr_22111
             a1 := t0
             t0 = 108
             a2 := t0
             invoke lua_reg_nat
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_22100
+            addr.near @t0, _hstr_22117
             a1 := t0
             t0 = 109
             a2 := t0
             invoke lua_reg_nat
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_22106
+            addr.near @t0, _hstr_22123
             a1 := t0
             t0 = 110
             a2 := t0
             invoke lua_reg_nat
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_22112
+            addr.near @t0, _hstr_22129
             a1 := t0
             t0 = 111
             a2 := t0
             invoke lua_reg_nat
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_22118
+            addr.near @t0, _hstr_22135
             a1 := t0
             t0 = 112
             a2 := t0
             invoke lua_reg_nat
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_22124
+            addr.near @t0, _hstr_22141
             a1 := t0
             t0 = 113
             a2 := t0
             invoke lua_reg_nat
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_22130
+            addr.near @t0, _hstr_22147
             a1 := t0
             t0 = 114
             a2 := t0
             invoke lua_reg_nat
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_22136
+            addr.near @t0, _hstr_22153
             a1 := t0
             t0 = 115
             a2 := t0
             invoke lua_reg_nat
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_22142
+            addr.near @t0, _hstr_22159
             a1 := t0
             t0 = 116
             a2 := t0
             invoke lua_reg_nat
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_22148
+            addr.near @t0, _hstr_22165
             a1 := t0
             t0 = 117
             a2 := t0
             invoke lua_reg_nat
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_22154
+            addr.near @t0, _hstr_22171
             a1 := t0
             t0 = 118
             a2 := t0
             invoke lua_reg_nat
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_22160
+            addr.near @t0, _hstr_22177
             a1 := t0
             t0 = 119
             a2 := t0
             invoke lua_reg_nat
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_22166
+            addr.near @t0, _hstr_22183
             a1 := t0
             t0 = 120
             a2 := t0
             invoke lua_reg_nat
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_22172
+            addr.near @t0, _hstr_22189
             a1 := t0
             t0 = 121
             a2 := t0
             invoke lua_reg_nat
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_22178
+            addr.near @t0, _hstr_22195
             a1 := t0
             t0 = 122
             a2 := t0
             invoke lua_reg_nat
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_22184
+            addr.near @t0, _hstr_22201
             a1 := t0
             t0 = 123
             a2 := t0
             invoke lua_reg_nat
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_22190
+            addr.near @t0, _hstr_22207
             a1 := t0
             t0 = 124
             a2 := t0
@@ -27414,10 +27443,10 @@ cmd_run_lua:
             t0 = mem32[t0]
             t1 = 1
             if t0 <u t1 then
-            addr.near @t0, _hstr_22379
+            addr.near @t0, _hstr_22396
             a0 := t0
             invoke print_stderr
-            addr.near @t0, _hstr_22383
+            addr.near @t0, _hstr_22400
             a0 := t0
             invoke print_stderr
             t0 = 1
@@ -27445,7 +27474,7 @@ cmd_run_lua:
             t0 = mem64[stack + frame.l9]
             movi @t1, 524288
             if t0 >=u t1 then
-            addr.near @t0, _hstr_22412
+            addr.near @t0, _hstr_22429
             a0 := t0
             invoke print_stderr
             t0 = 1
@@ -27476,7 +27505,7 @@ cmd_run_lua:
             t0 = mem64[stack + frame.l10]
             t1 = 0
             if t0 <s t1 then
-            addr.near @t0, _hstr_22440
+            addr.near @t0, _hstr_22457
             a0 := t0
             invoke print_stderr
             t0 = 1
@@ -27510,7 +27539,7 @@ cmd_run_lua:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
-            addr.near @t0, _hstr_22473
+            addr.near @t0, _hstr_22490
             a0 := t0
             invoke print_stderr
             t0 = 1
@@ -27543,7 +27572,7 @@ cmd_run_lua:
             mem64[stack + frame.l14] = t0
             t0 = mem64[stack + frame.l6]
             if t0 ~= 0 then
-            addr.near @t0, _hstr_22513
+            addr.near @t0, _hstr_22530
             mem64[stack + frame.l14] = t0
             end
             t0 := r_s0
@@ -27655,7 +27684,7 @@ cmd_run_lua:
             invoke kahlua.kahlua_val_set_table
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_22601
+            addr.near @t0, _hstr_22618
             a1 := t0
             t0 = 3
             a2 := t0
@@ -27725,12 +27754,12 @@ cmd_run_lua:
             t0 = mem8[t0]
             t1 = 10
             if t0 ~= t1 then
-            addr.near @t0, _hstr_22676
+            addr.near @t0, _hstr_22693
             a0 := t0
             invoke print_stderr
             end
             else
-            addr.near @t0, _hstr_22682
+            addr.near @t0, _hstr_22699
             a0 := t0
             invoke print_stderr
             end
@@ -27761,61 +27790,61 @@ print_usage:
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         frame save abi.lr, align 16
-            addr.near @t0, _hstr_22708
+            addr.near @t0, _hstr_22725
             a0 := t0
             invoke print_stderr
-            addr.near @t0, _hstr_22712
+            addr.near @t0, _hstr_22729
             a0 := t0
             invoke print_stderr
-            addr.near @t0, _hstr_22716
+            addr.near @t0, _hstr_22733
             a0 := t0
             invoke print_stderr
-            addr.near @t0, _hstr_22720
+            addr.near @t0, _hstr_22737
             a0 := t0
             invoke print_stderr
-            addr.near @t0, _hstr_22724
+            addr.near @t0, _hstr_22741
             a0 := t0
             invoke print_stderr
-            addr.near @t0, _hstr_22728
+            addr.near @t0, _hstr_22745
             a0 := t0
             invoke print_stderr
-            addr.near @t0, _hstr_22732
+            addr.near @t0, _hstr_22749
             a0 := t0
             invoke print_stderr
-            addr.near @t0, _hstr_22736
+            addr.near @t0, _hstr_22753
             a0 := t0
             invoke print_stderr
-            addr.near @t0, _hstr_22740
+            addr.near @t0, _hstr_22757
             a0 := t0
             invoke print_stderr
-            addr.near @t0, _hstr_22744
+            addr.near @t0, _hstr_22761
             a0 := t0
             invoke print_stderr
-            addr.near @t0, _hstr_22748
+            addr.near @t0, _hstr_22765
             a0 := t0
             invoke print_stderr
-            addr.near @t0, _hstr_22752
+            addr.near @t0, _hstr_22769
             a0 := t0
             invoke print_stderr
-            addr.near @t0, _hstr_22756
+            addr.near @t0, _hstr_22773
             a0 := t0
             invoke print_stderr
-            addr.near @t0, _hstr_22760
+            addr.near @t0, _hstr_22777
             a0 := t0
             invoke print_stderr
-            addr.near @t0, _hstr_22764
+            addr.near @t0, _hstr_22781
             a0 := t0
             invoke print_stderr
-            addr.near @t0, _hstr_22768
+            addr.near @t0, _hstr_22785
             a0 := t0
             invoke print_stderr
-            addr.near @t0, _hstr_22772
+            addr.near @t0, _hstr_22789
             a0 := t0
             invoke print_stderr
-            addr.near @t0, _hstr_22776
+            addr.near @t0, _hstr_22793
             a0 := t0
             invoke print_stderr
-            addr.near @t0, _hstr_22780
+            addr.near @t0, _hstr_22797
             a0 := t0
             invoke print_stderr
         .ret:
@@ -27853,14 +27882,14 @@ run_cli:
             r_s4 := t0
             t0 := r_s4
             a0 := t0
-            addr.near @t0, _hstr_22816
+            addr.near @t0, _hstr_22833
             a1 := t0
             invoke cstr_eq
             t0 := r0
             mem64[stack + frame.l5] = t0
             t0 := r_s4
             a0 := t0
-            addr.near @t0, _hstr_22822
+            addr.near @t0, _hstr_22839
             a1 := t0
             invoke cstr_eq
             t0 := r0
@@ -27869,7 +27898,7 @@ run_cli:
             end
             t0 := r_s4
             a0 := t0
-            addr.near @t0, _hstr_22826
+            addr.near @t0, _hstr_22843
             a1 := t0
             invoke cstr_eq
             t0 := r0
@@ -27924,7 +27953,7 @@ run_cli:
             mem32[t1] = t0
             t0 := r_s4
             a0 := t0
-            addr.near @t0, _hstr_22866
+            addr.near @t0, _hstr_22883
             a1 := t0
             invoke cstr_eq
             t0 := r0
@@ -27938,7 +27967,7 @@ run_cli:
             else
             t0 := r_s4
             a0 := t0
-            addr.near @t0, _hstr_22875
+            addr.near @t0, _hstr_22892
             a1 := t0
             invoke cstr_eq
             t0 := r0
@@ -28037,7 +28066,7 @@ run_cli:
             r_s1 := t0
             t0 := r_s1
             a0 := t0
-            addr.near @t0, _hstr_22964
+            addr.near @t0, _hstr_22981
             a1 := t0
             invoke cstr_eq
             t0 := r0
@@ -28049,7 +28078,7 @@ run_cli:
             else
             t0 := r_s1
             a0 := t0
-            addr.near @t0, _hstr_22975
+            addr.near @t0, _hstr_22992
             a1 := t0
             invoke cstr_eq
             t0 := r0
@@ -28058,7 +28087,7 @@ run_cli:
             end
             t0 := r_s1
             a0 := t0
-            addr.near @t0, _hstr_22979
+            addr.near @t0, _hstr_22996
             a1 := t0
             invoke cstr_eq
             t0 := r0
@@ -28068,7 +28097,7 @@ run_cli:
             t0 += 1
             t1 := r_s2
             if t0 >=s t1 then
-            addr.near @t0, _hstr_22990
+            addr.near @t0, _hstr_23007
             a0 := t0
             invoke print_stderr
             t0 = 1
@@ -28092,7 +28121,7 @@ run_cli:
             t0 = mem64[stack + frame.l11]
             t1 = 0
             if t0 <s t1 then
-            addr.near @t0, _hstr_23011
+            addr.near @t0, _hstr_23028
             a0 := t0
             invoke print_stderr
             t0 = 1
@@ -28108,7 +28137,7 @@ run_cli:
             else
             t0 := r_s1
             a0 := t0
-            addr.near @t0, _hstr_23025
+            addr.near @t0, _hstr_23042
             a1 := t0
             invoke cstr_eq
             t0 := r0
@@ -28117,7 +28146,7 @@ run_cli:
             t0 += 1
             t1 := r_s2
             if t0 >=s t1 then
-            addr.near @t0, _hstr_23035
+            addr.near @t0, _hstr_23052
             a0 := t0
             invoke print_stderr
             t0 = 1
@@ -28141,7 +28170,7 @@ run_cli:
             t0 = mem64[stack + frame.l12]
             t1 = 0
             if t0 <s t1 then
-            addr.near @t0, _hstr_23056
+            addr.near @t0, _hstr_23073
             a0 := t0
             invoke print_stderr
             t0 = 1
@@ -28158,7 +28187,7 @@ run_cli:
             else
             t0 := r_s1
             a0 := t0
-            addr.near @t0, _hstr_23070
+            addr.near @t0, _hstr_23087
             a1 := t0
             invoke cstr_eq
             t0 := r0
@@ -28167,7 +28196,7 @@ run_cli:
             end
             t0 := r_s1
             a0 := t0
-            addr.near @t0, _hstr_23074
+            addr.near @t0, _hstr_23091
             a1 := t0
             invoke cstr_eq
             t0 := r0
@@ -28177,7 +28206,7 @@ run_cli:
             t0 += 1
             t1 := r_s2
             if t0 >=s t1 then
-            addr.near @t0, _hstr_23085
+            addr.near @t0, _hstr_23102
             a0 := t0
             invoke print_stderr
             t0 = 1
@@ -28229,7 +28258,7 @@ run_cli:
             end
             .L383:
             if t0 ~= 0 then
-            addr.near @t0, _hstr_23115
+            addr.near @t0, _hstr_23132
             a0 := t0
             invoke print_stderr
             t0 = 1
@@ -28246,7 +28275,7 @@ run_cli:
             else
             t0 := r_s1
             a0 := t0
-            addr.near @t0, _hstr_23129
+            addr.near @t0, _hstr_23146
             a1 := t0
             invoke cstr_eq
             t0 := r0
@@ -28255,7 +28284,7 @@ run_cli:
             t0 += 1
             t1 := r_s2
             if t0 >=s t1 then
-            addr.near @t0, _hstr_23139
+            addr.near @t0, _hstr_23156
             a0 := t0
             invoke print_stderr
             t0 = 1
@@ -28307,7 +28336,7 @@ run_cli:
             end
             .L385:
             if t0 ~= 0 then
-            addr.near @t0, _hstr_23169
+            addr.near @t0, _hstr_23186
             a0 := t0
             invoke print_stderr
             t0 = 1
@@ -28324,7 +28353,7 @@ run_cli:
             else
             t0 := r_s1
             a0 := t0
-            addr.near @t0, _hstr_23183
+            addr.near @t0, _hstr_23200
             a1 := t0
             invoke cstr_eq
             t0 := r0
@@ -28332,7 +28361,7 @@ run_cli:
             else
             t0 := r_s1
             a0 := t0
-            addr.near @t0, _hstr_23188
+            addr.near @t0, _hstr_23205
             a1 := t0
             invoke cstr_eq
             t0 := r0
@@ -28390,7 +28419,7 @@ run_cli:
             end
             .L387:
             if t0 ~= 0 then
-            addr.near @t0, _hstr_23224
+            addr.near @t0, _hstr_23241
             a0 := t0
             invoke print_stderr
             t0 = 1
@@ -28407,7 +28436,7 @@ run_cli:
             else
             t0 := r_s1
             a0 := t0
-            addr.near @t0, _hstr_23238
+            addr.near @t0, _hstr_23255
             a1 := t0
             invoke cstr_eq
             t0 := r0
@@ -28454,7 +28483,7 @@ run_cli:
             end
             .L389:
             if t0 ~= 0 then
-            addr.near @t0, _hstr_23270
+            addr.near @t0, _hstr_23287
             a0 := t0
             invoke print_stderr
             t0 = 1
@@ -28471,7 +28500,7 @@ run_cli:
             else
             t0 := r_s1
             a0 := t0
-            addr.near @t0, _hstr_23284
+            addr.near @t0, _hstr_23301
             a1 := t0
             invoke cstr_eq
             t0 := r0
@@ -28518,7 +28547,7 @@ run_cli:
             end
             .L390:
             if t0 ~= 0 then
-            addr.near @t0, _hstr_23316
+            addr.near @t0, _hstr_23333
             a0 := t0
             invoke print_stderr
             t0 = 1
@@ -28535,7 +28564,7 @@ run_cli:
             else
             t0 := r_s1
             a0 := t0
-            addr.near @t0, _hstr_23330
+            addr.near @t0, _hstr_23347
             a1 := t0
             invoke cstr_eq
             t0 := r0
@@ -28571,7 +28600,7 @@ run_cli:
                 t0 = 0
             end
             if t0 ~= 0 then
-            addr.near @t0, _hstr_23358
+            addr.near @t0, _hstr_23375
             a0 := t0
             invoke print_stderr
             t0 = 1
@@ -28588,7 +28617,7 @@ run_cli:
             else
             t0 := r_s1
             a0 := t0
-            addr.near @t0, _hstr_23372
+            addr.near @t0, _hstr_23389
             a1 := t0
             invoke cstr_eq
             t0 := r0
@@ -28624,7 +28653,7 @@ run_cli:
                 t0 = 0
             end
             if t0 ~= 0 then
-            addr.near @t0, _hstr_23400
+            addr.near @t0, _hstr_23417
             a0 := t0
             invoke print_stderr
             t0 = 1
@@ -28640,7 +28669,7 @@ run_cli:
             else
             t0 := r_s1
             a0 := t0
-            addr.near @t0, _hstr_23412
+            addr.near @t0, _hstr_23429
             a1 := t0
             invoke cstr_eq
             t0 := r0
@@ -28687,7 +28716,7 @@ run_cli:
             end
             .L391:
             if t0 ~= 0 then
-            addr.near @t0, _hstr_23444
+            addr.near @t0, _hstr_23461
             a0 := t0
             invoke print_stderr
             t0 = 1
@@ -28703,7 +28732,7 @@ run_cli:
             else
             t0 := r_s1
             a0 := t0
-            addr.near @t0, _hstr_23456
+            addr.near @t0, _hstr_23473
             a1 := t0
             invoke cstr_eq
             t0 := r0
@@ -28734,7 +28763,7 @@ run_cli:
             else
             t0 := r_s1
             a0 := t0
-            addr.near @t0, _hstr_23479
+            addr.near @t0, _hstr_23496
             a1 := t0
             invoke cstr_eq
             t0 := r0
@@ -28845,7 +28874,7 @@ run_cli:
             .L380:
             t0 := r_s4
             a0 := t0
-            addr.near @t0, _hstr_23568
+            addr.near @t0, _hstr_23585
             a1 := t0
             invoke cstr_eq
             t0 := r0
@@ -28859,7 +28888,7 @@ run_cli:
             else
             t0 := r_s4
             a0 := t0
-            addr.near @t0, _hstr_23578
+            addr.near @t0, _hstr_23595
             a1 := t0
             invoke cstr_eq
             t0 := r0
@@ -28873,7 +28902,7 @@ run_cli:
             else
             t0 := r_s4
             a0 := t0
-            addr.near @t0, _hstr_23589
+            addr.near @t0, _hstr_23606
             a1 := t0
             invoke cstr_eq
             t0 := r0
@@ -28887,7 +28916,7 @@ run_cli:
             else
             t0 := r_s4
             a0 := t0
-            addr.near @t0, _hstr_23600
+            addr.near @t0, _hstr_23617
             a1 := t0
             invoke cstr_eq
             t0 := r0
@@ -28901,7 +28930,7 @@ run_cli:
             else
             t0 := r_s4
             a0 := t0
-            addr.near @t0, _hstr_23611
+            addr.near @t0, _hstr_23628
             a1 := t0
             invoke cstr_eq
             t0 := r0
@@ -28915,7 +28944,7 @@ run_cli:
             else
             t0 := r_s4
             a0 := t0
-            addr.near @t0, _hstr_23622
+            addr.near @t0, _hstr_23639
             a1 := t0
             invoke cstr_eq
             t0 := r0
@@ -28929,7 +28958,7 @@ run_cli:
             else
             t0 := r_s4
             a0 := t0
-            addr.near @t0, _hstr_23633
+            addr.near @t0, _hstr_23650
             a1 := t0
             invoke cstr_eq
             t0 := r0
@@ -28943,7 +28972,7 @@ run_cli:
             else
             t0 := r_s4
             a0 := t0
-            addr.near @t0, _hstr_23644
+            addr.near @t0, _hstr_23661
             a1 := t0
             invoke cstr_eq
             t0 := r0
@@ -28957,7 +28986,7 @@ run_cli:
             else
             t0 := r_s4
             a0 := t0
-            addr.near @t0, _hstr_23655
+            addr.near @t0, _hstr_23672
             a1 := t0
             invoke cstr_eq
             t0 := r0
@@ -28971,7 +29000,7 @@ run_cli:
             else
             t0 := r_s4
             a0 := t0
-            addr.near @t0, _hstr_23666
+            addr.near @t0, _hstr_23683
             a1 := t0
             invoke cstr_eq
             t0 := r0
@@ -28985,7 +29014,7 @@ run_cli:
             else
             t0 := r_s4
             a0 := t0
-            addr.near @t0, _hstr_23677
+            addr.near @t0, _hstr_23694
             a1 := t0
             invoke cstr_eq
             t0 := r0
@@ -28999,7 +29028,7 @@ run_cli:
             else
             t0 := r_s4
             a0 := t0
-            addr.near @t0, _hstr_23688
+            addr.near @t0, _hstr_23705
             a1 := t0
             invoke cstr_eq
             t0 := r0
@@ -29013,7 +29042,7 @@ run_cli:
             else
             t0 := r_s4
             a0 := t0
-            addr.near @t0, _hstr_23699
+            addr.near @t0, _hstr_23716
             a1 := t0
             invoke cstr_eq
             t0 := r0
@@ -29027,7 +29056,7 @@ run_cli:
             else
             t0 := r_s4
             a0 := t0
-            addr.near @t0, _hstr_23710
+            addr.near @t0, _hstr_23727
             a1 := t0
             invoke cstr_eq
             t0 := r0
@@ -29041,7 +29070,7 @@ run_cli:
             else
             t0 := r_s4
             a0 := t0
-            addr.near @t0, _hstr_23721
+            addr.near @t0, _hstr_23738
             a1 := t0
             invoke cstr_eq
             t0 := r0
@@ -29695,499 +29724,501 @@ _hstr_18167:
 _hstr_18184:
     byte "dpms", 0
 _hstr_18201:
+    byte "anim_active", 0
+_hstr_18218:
     byte "frame_seq", 0
-_hstr_18211:
+_hstr_18228:
     byte "frames_received", 0
-_hstr_18221:
+_hstr_18238:
     byte "fault_acks_held", 0
-_hstr_18231:
+_hstr_18248:
     byte "fault_recv_chunks", 0
-_hstr_18241:
+_hstr_18258:
     byte "state_hash", 0
-_hstr_18351:
+_hstr_18368:
     byte "id", 0
-_hstr_18361:
+_hstr_18378:
     byte "role", 0
-_hstr_18371:
+_hstr_18388:
     byte "workspace", 0
-_hstr_18381:
+_hstr_18398:
     byte "x", 0
-_hstr_18391:
+_hstr_18408:
     byte "y", 0
-_hstr_18401:
+_hstr_18418:
     byte "w", 0
-_hstr_18411:
+_hstr_18428:
     byte "h", 0
-_hstr_18421:
+_hstr_18438:
     byte "z", 0
-_hstr_18431:
+_hstr_18448:
     byte "states", 0
-_hstr_18441:
+_hstr_18458:
     byte "flags", 0
-_hstr_18451:
+_hstr_18468:
     byte "title", 0
-_hstr_18463:
+_hstr_18480:
     byte "app_id", 0
-_hstr_18528:
+_hstr_18545:
     byte "windows", 0
-_hstr_18662:
+_hstr_18679:
     byte "invalid host IPv4", 0
-_hstr_18694:
+_hstr_18711:
     byte "invalid port", 0
-_hstr_18740:
+_hstr_18757:
     byte "max concurrent sessions (4) reached", 0
-_hstr_18762:
+_hstr_18779:
     byte "failed to connect to RDES1 server", 0
-_hstr_18968:
+_hstr_18985:
     byte "not connected", 0
-_hstr_19036:
+_hstr_19053:
     byte "not connected", 0
-_hstr_19055:
+_hstr_19072:
     byte "HIT_REQ failed", 0
-_hstr_19078:
+_hstr_19095:
     byte "OOM", 0
-_hstr_19091:
+_hstr_19108:
     byte "surface_id", 0
-_hstr_19101:
+_hstr_19118:
     byte "role", 0
-_hstr_19111:
+_hstr_19128:
     byte "halo_edges", 0
-_hstr_19121:
+_hstr_19138:
     byte "local_x", 0
-_hstr_19133:
+_hstr_19150:
     byte "local_y", 0
-_hstr_20020:
+_hstr_20037:
     byte "not connected", 0
-_hstr_20057:
+_hstr_20074:
     byte "wait-idle failed", 0
-_hstr_20150:
+_hstr_20167:
     byte "not connected", 0
-_hstr_20175:
+_hstr_20192:
     byte "invalid path", 0
-_hstr_20221:
+_hstr_20238:
     byte "failed to receive frame", 0
-_hstr_20268:
+_hstr_20285:
     byte "invalid framebuffer dimensions", 0
-_hstr_20291:
+_hstr_20308:
     byte "P6", 10, 0
-_hstr_20319:
+_hstr_20336:
     byte 10, "255", 10, 0
-_hstr_20408:
+_hstr_20425:
     byte "failed to write PPM", 0
-_hstr_20627:
+_hstr_20644:
     byte "not connected", 0
-_hstr_20653:
+_hstr_20670:
     byte "CLIP_GET failed", 0
-_hstr_20822:
-    byte "not connected", 0
 _hstr_20839:
+    byte "not connected", 0
+_hstr_20856:
     byte "SNAP_REQ failed", 0
-_hstr_20903:
+_hstr_20920:
     byte "HIT_REQ failed", 0
-_hstr_21099:
+_hstr_21116:
     byte "invalid path", 0
-_hstr_21128:
+_hstr_21145:
     byte "read failed", 0
-_hstr_21489:
+_hstr_21506:
     byte "local _connect,_close,_drop_tcp,_is_conn = _rdes_connect,_rdes_close,_rdes_drop_tcp,_rdes_is_connected", 10, 0
-_hstr_21494:
+_hstr_21511:
     byte "local _state,_hit,_move,_button,_click = _rdes_state,_rdes_hit,_rdes_move,_rdes_button,_rdes_click", 10, 0
-_hstr_21499:
+_hstr_21516:
     byte "local _drag,_scroll,_key,_type,_rel_all = _rdes_drag,_rdes_scroll,_rdes_key,_rdes_type,_rdes_release_all", 10, 0
-_hstr_21504:
+_hstr_21521:
     byte "local _wait_idle,_shot,_cset,_cget,_fault = _rdes_wait_idle,_rdes_screenshot,_rdes_clip_set,_rdes_clip_get,_rdes_set_fault", 10, 0
-_hstr_21509:
+_hstr_21526:
     byte "local _inv,_sleep,_now,_rf,_wf,_defs = _rdes_check_inv,_rdes_sleep_ms,_rdes_now_ms,_rdes_read_file,_rdes_write_file,_rdes_defaults", 10, 0
-_hstr_21514:
+_hstr_21531:
     byte "_rdes_connect=nil;_rdes_close=nil;_rdes_drop_tcp=nil;_rdes_is_connected=nil", 10, 0
-_hstr_21519:
+_hstr_21536:
     byte "_rdes_state=nil;_rdes_hit=nil;_rdes_move=nil;_rdes_button=nil;_rdes_click=nil", 10, 0
-_hstr_21524:
+_hstr_21541:
     byte "_rdes_drag=nil;_rdes_scroll=nil;_rdes_key=nil;_rdes_type=nil;_rdes_release_all=nil", 10, 0
-_hstr_21529:
+_hstr_21546:
     byte "_rdes_wait_idle=nil;_rdes_screenshot=nil;_rdes_clip_set=nil;_rdes_clip_get=nil;_rdes_set_fault=nil", 10, 0
-_hstr_21534:
+_hstr_21551:
     byte "_rdes_check_inv=nil;_rdes_sleep_ms=nil;_rdes_now_ms=nil;_rdes_read_file=nil;_rdes_write_file=nil;_rdes_defaults=nil", 10, 0
-_hstr_21539:
+_hstr_21556:
     byte "local Session = {}", 10, "Session.__index = Session", 10, 0
-_hstr_21544:
+_hstr_21561:
     byte "function Session:is_connected() return self._id ~= nil and _is_conn(self._id) end", 10, 0
-_hstr_21549:
+_hstr_21566:
     byte "function Session:close() if self._id then _close(self._id); self._id = nil end end", 10, 0
-_hstr_21554:
+_hstr_21571:
     byte "function Session:drop_tcp() if self._id then _drop_tcp(self._id); self._id = nil end end", 10, 0
-_hstr_21559:
+_hstr_21576:
     byte "function Session:reconnect() if self._id then _close(self._id); self._id = nil end; local id,err = _connect(self.host, self.port); if not id then return nil,err end; self._id = id; return self end", 10, 0
-_hstr_21564:
+_hstr_21581:
     byte "function Session:state() return _state(self._id) end", 10, 0
-_hstr_21569:
+_hstr_21586:
     byte "function Session:state_hash() local st,err = _state(self._id); if not st then return nil,err end; return st.state_hash end", 10, 0
-_hstr_21574:
+_hstr_21591:
     byte "function Session:hit(x,y) return _hit(self._id, x, y) end", 10, 0
-_hstr_21579:
+_hstr_21596:
     byte "function Session:move(x,y) return _move(self._id, x, y) end", 10, 0
-_hstr_21584:
+_hstr_21601:
     byte "function Session:button(btn,down) return _button(self._id, btn or 1, down) end", 10, 0
-_hstr_21589:
+_hstr_21606:
     byte "function Session:click(x,y,btn) return _click(self._id, x, y, btn or 1) end", 10, 0
-_hstr_21594:
+_hstr_21611:
     byte "function Session:drag(x0,y0,x1,y1,steps) return _drag(self._id, x0, y0, x1, y1, steps or 8) end", 10, 0
-_hstr_21599:
+_hstr_21616:
     byte "function Session:scroll(x,y,dy,dx) return _scroll(self._id, x, y, dy, dx or 0) end", 10, 0
-_hstr_21604:
+_hstr_21621:
     byte "function Session:key(code,mods,down) local e=-1; if down==true then e=1 elseif down==false then e=0 end; return _key(self._id, code, mods or 0, e) end", 10, 0
-_hstr_21609:
+_hstr_21626:
     byte "function Session:type(text) return _type(self._id, text) end", 10, 0
-_hstr_21614:
+_hstr_21631:
     byte "function Session:release_all() return _rel_all(self._id) end", 10, 0
-_hstr_21619:
+_hstr_21636:
     byte "function Session:wait_idle(ms) return _wait_idle(self._id, ms or self.timeout_ms) end", 10, 0
-_hstr_21624:
+_hstr_21641:
     byte "function Session:screenshot(path) return _shot(self._id, path) end", 10, 0
-_hstr_21629:
+_hstr_21646:
     byte "function Session:clipboard_set(t) return _cset(self._id, t) end", 10, 0
-_hstr_21634:
+_hstr_21651:
     byte "function Session:clipboard_get() return _cget(self._id) end", 10, 0
-_hstr_21639:
+_hstr_21656:
     byte "function Session:check_invariants(x,y) if x ~= nil and y ~= nil then return _inv(self._id, x, y) end; return _inv(self._id) end", 10, 0
-_hstr_21644:
+_hstr_21661:
     byte "function Session:assert_invariants(x,y) local ok,rsn = self:check_invariants(x,y); if not ok then error('invariant failed: ' .. tostring(rsn)) end; return true end", 10, 0
-_hstr_21649:
+_hstr_21666:
     byte "function Session:set_fault(opts) opts = opts or {}; return _fault(self._id, opts.slow_chunk or 0, opts.slow_delay_ms or 0, opts.ack_delay_ms or 0, opts.hold_ack == true) end", 10, 0
-_hstr_21654:
+_hstr_21671:
     byte "function Session:find_window(q) local st = self:state(); if not st then return nil end; for _,w in ipairs(st.windows) do if w.title == q or w.app_id == q then return w end end; return nil end", 10, 0
-_hstr_21659:
+_hstr_21676:
     byte "function Session:wait_for_window(q, ms) local deadline = _now() + (ms or 3000); while _now() <= deadline do local w = self:find_window(q); if w then return w end; _sleep(40) end; return nil end", 10, 0
-_hstr_21664:
+_hstr_21681:
     byte "function Session:run_op(op) local k = op.op; if k=='click' then return self:click(op.x,op.y,op.btn) elseif k=='drag' then return self:drag(op.x0,op.y0,op.x1,op.y1,op.steps) elseif k=='scroll' then return self:scroll(op.x,op.y,op.dy,op.dx) elseif k=='key' t", "hen return self:key(op.code,op.mods,op.down) elseif k=='type' then return self:type(op.text) elseif k=='move' then return self:move(op.x,op.y) elseif k=='button' then return self:button(op.btn,op.down) elseif k=='sleep' then _sleep(op.ms or 20); return tru", "e elseif k=='release_all' then return self:release_all() end; error('unknown op: '..tostring(k)) end", 10, 0
-_hstr_21669:
+_hstr_21686:
     byte "desktop = {}", 10, 0
-_hstr_21674:
+_hstr_21691:
     byte "desktop.KEY = { ESC=0x29, TAB=0x2B, ENTER=0x28, SPACE=0x2C, S=0x16, RIGHT=0x4F, LEFT=0x50, DOWN=0x51, UP=0x52 }", 10, 0
-_hstr_21679:
+_hstr_21696:
     byte "desktop.MOD = { SHIFT=1, CTRL=2, ALT=4, SUPER=16 }", 10, 0
-_hstr_21684:
+_hstr_21701:
     byte "desktop.sleep_ms = _sleep; desktop.now_ms = _now; desktop.read_file = _rf; desktop.write_file = _wf", 10, 0
-_hstr_21689:
+_hstr_21706:
     byte "function desktop.connect(host, port) local dh,dp,dt = _defs(); host = host or dh; port = port or dp; local id,err = _connect(host, port); if not id then return nil,err end; return setmetatable({_id=id, host=host, port=port, timeout_ms=dt}, Session) end", 10, 0
-_hstr_21694:
+_hstr_21711:
     byte "local _default_sess = nil", 10, "local function _def() if not _default_sess or not _default_sess:is_connected() then local s,err = desktop.connect(); if not s then error(err) end; _default_sess = s end; return _default_sess end", 10, 0
-_hstr_21699:
+_hstr_21716:
     byte "for _,m in ipairs({'state','state_hash','hit','move','button','click','drag','scroll','key','type','release_all','wait_idle','screenshot','clipboard_set','clipboard_get','check_invariants','assert_invariants','set_fault','drop_tcp','reconnect','find_window", "','wait_for_window','run_op'}) do desktop[m] = function(...) return _def()[m](_def(), ...) end end", 10, 0
-_hstr_21704:
+_hstr_21721:
     byte "function desktop.close() if _default_sess then _default_sess:close(); _default_sess = nil end end", 10, 0
-_hstr_21709:
+_hstr_21726:
     byte "function desktop.minimize(ops, fails_fn)", 10, 0
-_hstr_21714:
+_hstr_21731:
     byte "  local cur = {}; for i=1,#ops do cur[i] = ops[i] end", 10, 0
-_hstr_21719:
+_hstr_21736:
     byte "  local gran = 2; local probes = 0", 10, 0
-_hstr_21724:
+_hstr_21741:
     byte "  while #cur >= 2 do", 10, 0
-_hstr_21729:
+_hstr_21746:
     byte "    local reduced = false", 10, 0
-_hstr_21734:
+_hstr_21751:
     byte "    if gran <= 4 then", 10, 0
-_hstr_21739:
+_hstr_21756:
     byte "      for c=0,gran-1 do", 10, 0
-_hstr_21744:
+_hstr_21761:
     byte "        local lo = (c * #cur) // gran + 1; local hi = ((c + 1) * #cur) // gran", 10, 0
-_hstr_21749:
+_hstr_21766:
     byte "        local sub = {}; for i=lo,hi do sub[#sub+1] = cur[i] end", 10, 0
-_hstr_21754:
+_hstr_21771:
     byte "        if #sub > 0 and #sub < #cur then", 10, 0
-_hstr_21759:
+_hstr_21776:
     byte "          probes = probes + 1", 10, 0
-_hstr_21764:
+_hstr_21781:
     byte "          if fails_fn(sub) then cur = sub; gran = 2; reduced = true; break end", 10, 0
-_hstr_21769:
+_hstr_21786:
     byte "        end", 10, 0
-_hstr_21774:
+_hstr_21791:
     byte "      end", 10, 0
-_hstr_21779:
+_hstr_21796:
     byte "    end", 10, 0
-_hstr_21784:
+_hstr_21801:
     byte "    if not reduced then", 10, 0
-_hstr_21789:
+_hstr_21806:
     byte "      local c = 0", 10, 0
-_hstr_21794:
+_hstr_21811:
     byte "      while c < gran do", 10, 0
-_hstr_21799:
+_hstr_21816:
     byte "        local lo = (c * #cur) // gran + 1; local hi = ((c + 1) * #cur) // gran", 10, 0
-_hstr_21804:
+_hstr_21821:
     byte "        local sub = {}; for i=1,#cur do if i < lo or i > hi then sub[#sub+1] = cur[i] end end", 10, 0
-_hstr_21809:
+_hstr_21826:
     byte "        if #sub > 0 and #sub < #cur then", 10, 0
-_hstr_21814:
+_hstr_21831:
     byte "          probes = probes + 1", 10, 0
-_hstr_21819:
+_hstr_21836:
     byte "          if fails_fn(sub) then cur = sub; if gran > 2 then gran = gran - 1 end; if gran > #cur then gran = #cur end; reduced = true else c = c + 1 end", 10, 0
-_hstr_21824:
+_hstr_21841:
     byte "        else c = c + 1 end", 10, 0
-_hstr_21829:
+_hstr_21846:
     byte "      end", 10, 0
-_hstr_21834:
+_hstr_21851:
     byte "    end", 10, 0
-_hstr_21839:
+_hstr_21856:
     byte "    if not reduced then if gran >= #cur then break end; gran = gran * 2; if gran > #cur then gran = #cur end end", 10, 0
-_hstr_21844:
+_hstr_21861:
     byte "  end", 10, 0
-_hstr_21849:
+_hstr_21866:
     byte "  return cur, probes", 10, 0
-_hstr_21854:
+_hstr_21871:
     byte "end", 10, 0
-_hstr_21859:
+_hstr_21876:
     byte "function desktop.diff(a, b, ops, opts)", 10, 0
-_hstr_21864:
+_hstr_21881:
     byte "  opts = opts or {}; local retries = opts.converge_retries or 8", 10, 0
-_hstr_21869:
+_hstr_21886:
     byte "  local function check_pair(step)", 10, 0
-_hstr_21874:
+_hstr_21891:
     byte "    for r=0,retries do", 10, 0
-_hstr_21879:
+_hstr_21896:
     byte "      assert(a:wait_idle(), 'A wait_idle failed'); assert(b:wait_idle(), 'B wait_idle failed')", 10, 0
-_hstr_21884:
+_hstr_21901:
     byte "      local sa, sb = assert(a:state()), assert(b:state())", 10, 0
-_hstr_21889:
+_hstr_21906:
     byte "      local oa, ra = a:check_invariants(); local ob, rb = b:check_invariants()", 10, 0
-_hstr_21894:
+_hstr_21911:
     byte "      if oa and ob and sa.state_hash == sb.state_hash then return true, sa.state_hash end", 10, 0
-_hstr_21899:
+_hstr_21916:
     byte "      if r == retries then return false, {step=step, inv_a=ra, inv_b=rb, hash_a=sa.state_hash, hash_b=sb.state_hash, state_a=sa, state_b=sb} end", 10, 0
-_hstr_21904:
+_hstr_21921:
     byte "      _sleep(35)", 10, 0
-_hstr_21909:
+_hstr_21926:
     byte "    end", 10, 0
-_hstr_21914:
+_hstr_21931:
     byte "  end", 10, 0
-_hstr_21919:
+_hstr_21936:
     byte "  local ok0, info0 = check_pair(0); if not ok0 then return false, info0 end", 10, 0
-_hstr_21924:
+_hstr_21941:
     byte "  local last_hash = info0", 10, 0
-_hstr_21929:
+_hstr_21946:
     byte "  for idx,op in ipairs(ops) do", 10, 0
-_hstr_21934:
+_hstr_21951:
     byte "    assert(a:run_op(op), 'A op failed at '..idx); assert(b:run_op(op), 'B op failed at '..idx)", 10, 0
-_hstr_21939:
+_hstr_21956:
     byte "    local ok, info = check_pair(idx); if not ok then return false, info end", 10, 0
-_hstr_21944:
+_hstr_21961:
     byte "    last_hash = info", 10, 0
-_hstr_21949:
+_hstr_21966:
     byte "  end", 10, 0
-_hstr_21954:
+_hstr_21971:
     byte "  return true, {steps=#ops, hashes_matched=#ops+1, final_hash=last_hash}", 10, 0
-_hstr_21959:
+_hstr_21976:
     byte "end", 10, 0
-_hstr_22046:
+_hstr_22063:
     byte "_rdes_connect", 0
-_hstr_22052:
+_hstr_22069:
     byte "_rdes_close", 0
-_hstr_22058:
+_hstr_22075:
     byte "_rdes_drop_tcp", 0
-_hstr_22064:
+_hstr_22081:
     byte "_rdes_is_connected", 0
-_hstr_22070:
+_hstr_22087:
     byte "_rdes_state", 0
-_hstr_22076:
+_hstr_22093:
     byte "_rdes_hit", 0
-_hstr_22082:
+_hstr_22099:
     byte "_rdes_move", 0
-_hstr_22088:
+_hstr_22105:
     byte "_rdes_button", 0
-_hstr_22094:
+_hstr_22111:
     byte "_rdes_click", 0
-_hstr_22100:
+_hstr_22117:
     byte "_rdes_drag", 0
-_hstr_22106:
+_hstr_22123:
     byte "_rdes_scroll", 0
-_hstr_22112:
+_hstr_22129:
     byte "_rdes_key", 0
-_hstr_22118:
+_hstr_22135:
     byte "_rdes_type", 0
-_hstr_22124:
+_hstr_22141:
     byte "_rdes_release_all", 0
-_hstr_22130:
+_hstr_22147:
     byte "_rdes_wait_idle", 0
-_hstr_22136:
+_hstr_22153:
     byte "_rdes_screenshot", 0
-_hstr_22142:
+_hstr_22159:
     byte "_rdes_clip_set", 0
-_hstr_22148:
+_hstr_22165:
     byte "_rdes_clip_get", 0
-_hstr_22154:
+_hstr_22171:
     byte "_rdes_set_fault", 0
-_hstr_22160:
+_hstr_22177:
     byte "_rdes_check_inv", 0
-_hstr_22166:
+_hstr_22183:
     byte "_rdes_sleep_ms", 0
-_hstr_22172:
+_hstr_22189:
     byte "_rdes_now_ms", 0
-_hstr_22178:
+_hstr_22195:
     byte "_rdes_read_file", 0
-_hstr_22184:
+_hstr_22201:
     byte "_rdes_write_file", 0
-_hstr_22190:
+_hstr_22207:
     byte "_rdes_defaults", 0
-_hstr_22379:
+_hstr_22396:
     byte "usage: remote-tool run <script.lua> [--host <ip>] [--port <p>] [--fuel <N>] [-- args...]", 10, 0
-_hstr_22383:
+_hstr_22400:
     byte "       remote-tool -e <lua_code> [--host <ip>] [--port <p>]", 10, 0
-_hstr_22412:
+_hstr_22429:
     byte "error: inline Lua code exceeds buffer", 10, 0
-_hstr_22440:
+_hstr_22457:
     byte "error: failed to read Lua script file", 10, 0
-_hstr_22473:
+_hstr_22490:
     byte "error: failed to initialize Kahlua Lua 5.5 VM", 10, 0
-_hstr_22513:
+_hstr_22530:
     byte "-e", 0
-_hstr_22601:
+_hstr_22618:
     byte "arg", 0
-_hstr_22676:
+_hstr_22693:
     byte 10, 0
-_hstr_22682:
+_hstr_22699:
     byte "error: Kahlua script failed", 10, 0
-_hstr_22708:
+_hstr_22725:
     byte "usage: remote-tool <command> [args...] [options]", 10, 0
-_hstr_22712:
+_hstr_22729:
     byte "commands:", 10, 0
-_hstr_22716:
+_hstr_22733:
     byte "  self-test", 10, 0
-_hstr_22720:
+_hstr_22737:
     byte "  state [--host 127.0.0.1] [--port 7070]", 10, 0
-_hstr_22724:
+_hstr_22741:
     byte "  hit <x> <y>", 10, 0
-_hstr_22728:
+_hstr_22745:
     byte "  screenshot <out.ppm>", 10, 0
-_hstr_22732:
+_hstr_22749:
     byte "  click <x> <y> [--button 1|2|3]", 10, 0
-_hstr_22736:
+_hstr_22753:
     byte "  drag <x0> <y0> <x1> <y1> [--steps 8]", 10, 0
-_hstr_22740:
+_hstr_22757:
     byte "  scroll <x> <y> <dy>", 10, 0
-_hstr_22744:
+_hstr_22761:
     byte "  key <hid_code> [--mods <m>]", 10, 0
-_hstr_22748:
+_hstr_22765:
     byte "  type <ascii>", 10, 0
-_hstr_22752:
+_hstr_22769:
     byte "  wait-idle [--timeout 2000]", 10, 0
-_hstr_22756:
+_hstr_22773:
     byte "  fuzz [--seed 1] [--steps 50] [--trace <out.jsonl>]", 10, 0
-_hstr_22760:
+_hstr_22777:
     byte "  replay <trace.jsonl> [--host 127.0.0.1] [--port 7070]", 10, 0
-_hstr_22764:
+_hstr_22781:
     byte "  minimize <trace.jsonl> [--out <min.jsonl>] [--host 127.0.0.1] [--port 7070]", 10, 0
-_hstr_22768:
+_hstr_22785:
     byte "  diff --port-a <p1> --port-b <p2> [--seed 1] [--steps 30] [--trace <file>]", 10, 0
-_hstr_22772:
+_hstr_22789:
     byte "  fault-test [--host 127.0.0.1] [--port 7070]", 10, 0
-_hstr_22776:
+_hstr_22793:
     byte "  run <script.lua> [--host 127.0.0.1] [--port 7070] [--fuel N] [-- args...]", 10, 0
-_hstr_22780:
+_hstr_22797:
     byte "  -e <lua_code> [--host 127.0.0.1] [--port 7070]", 10, 0
-_hstr_22816:
+_hstr_22833:
     byte "run", 0
-_hstr_22822:
+_hstr_22839:
     byte "-e", 0
-_hstr_22826:
+_hstr_22843:
     byte "eval", 0
-_hstr_22866:
+_hstr_22883:
     byte "fuzz", 0
-_hstr_22875:
+_hstr_22892:
     byte "diff", 0
-_hstr_22964:
+_hstr_22981:
     byte "--", 0
-_hstr_22975:
+_hstr_22992:
     byte "--host", 0
-_hstr_22979:
+_hstr_22996:
     byte "--host-a", 0
-_hstr_22990:
+_hstr_23007:
     byte "error: --host requires a value", 10, 0
-_hstr_23011:
+_hstr_23028:
     byte "error: invalid --host IPv4 address", 10, 0
-_hstr_23025:
+_hstr_23042:
     byte "--host-b", 0
-_hstr_23035:
+_hstr_23052:
     byte "error: --host-b requires a value", 10, 0
-_hstr_23056:
+_hstr_23073:
     byte "error: invalid --host-b IPv4 address", 10, 0
-_hstr_23070:
+_hstr_23087:
     byte "--port", 0
-_hstr_23074:
+_hstr_23091:
     byte "--port-a", 0
-_hstr_23085:
+_hstr_23102:
     byte "error: --port requires a value", 10, 0
-_hstr_23115:
+_hstr_23132:
     byte "error: invalid --port", 10, 0
-_hstr_23129:
+_hstr_23146:
     byte "--port-b", 0
-_hstr_23139:
+_hstr_23156:
     byte "error: --port-b requires a value", 10, 0
-_hstr_23169:
+_hstr_23186:
     byte "error: invalid --port-b", 10, 0
-_hstr_23183:
+_hstr_23200:
     byte "--dev", 0
-_hstr_23188:
+_hstr_23205:
     byte "--button", 0
-_hstr_23224:
+_hstr_23241:
     byte "error: --button must be 1, 2, or 3", 10, 0
-_hstr_23238:
+_hstr_23255:
     byte "--steps", 0
-_hstr_23270:
+_hstr_23287:
     byte "error: invalid --steps", 10, 0
-_hstr_23284:
+_hstr_23301:
     byte "--mods", 0
-_hstr_23316:
+_hstr_23333:
     byte "error: invalid --mods", 10, 0
-_hstr_23330:
+_hstr_23347:
     byte "--timeout", 0
-_hstr_23358:
+_hstr_23375:
     byte "error: invalid --timeout", 10, 0
-_hstr_23372:
+_hstr_23389:
     byte "--seed", 0
-_hstr_23400:
+_hstr_23417:
     byte "error: invalid --seed", 10, 0
-_hstr_23412:
+_hstr_23429:
     byte "--fuel", 0
-_hstr_23444:
+_hstr_23461:
     byte "error: invalid --fuel", 10, 0
-_hstr_23456:
+_hstr_23473:
     byte "--trace", 0
-_hstr_23479:
+_hstr_23496:
     byte "--out", 0
-_hstr_23568:
+_hstr_23585:
     byte "self-test", 0
-_hstr_23578:
+_hstr_23595:
     byte "state", 0
-_hstr_23589:
+_hstr_23606:
     byte "hit", 0
-_hstr_23600:
+_hstr_23617:
     byte "screenshot", 0
-_hstr_23611:
+_hstr_23628:
     byte "click", 0
-_hstr_23622:
+_hstr_23639:
     byte "drag", 0
-_hstr_23633:
+_hstr_23650:
     byte "scroll", 0
-_hstr_23644:
+_hstr_23661:
     byte "key", 0
-_hstr_23655:
+_hstr_23672:
     byte "type", 0
-_hstr_23666:
+_hstr_23683:
     byte "wait-idle", 0
-_hstr_23677:
+_hstr_23694:
     byte "fuzz", 0
-_hstr_23688:
+_hstr_23705:
     byte "replay", 0
-_hstr_23699:
+_hstr_23716:
     byte "minimize", 0
-_hstr_23710:
+_hstr_23727:
     byte "diff", 0
-_hstr_23721:
+_hstr_23738:
     byte "fault-test", 0
 end
 // @hydro-provenance v1
 // @hydro-tool ver=0.1.0 commit=dev blake3=d36aede07cca47b82e1e6ec5704d67e412a661781a11ed64830b6f5fc709d29e target=portable
-// @hydro-input kind=hydro path=cli_core.hydro ver=0.0.0 blake3=91f78b92b25a159afb81be736cb6a66e347f57486b2273ae0a4e473d7cc4082d
+// @hydro-input kind=hydro path=cli_core.hydro ver=0.0.0 blake3=d04ea8fce8ebfc8fec61ac81e9fcc628b10eee1848d82f2e347d98e52ed4351e
 // @hydro-input kind=asm path=host_io.asm ver=0.0.0 blake3=d1c1cb95aa6a23597fc3355377af32c9492bb2532ad4871a84409a4e745a65a6
 // @hydro-input kind=asm path=std/abi/linux.asm ver=1.0.0 blake3=5eb1359f6282540833b14300655d5fd335c8f5942cb6d9476b5e6257b0993c30
 // @hydro-input kind=asm path=std/compress/lz4.asm ver=1.0.0 blake3=f9710cb2c21b467afeb5f24c662e91ded05df3586a7453bf81110cefefc8f9ad
