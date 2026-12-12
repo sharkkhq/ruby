@@ -3,9 +3,11 @@
 // Pre-wired handles from overseer:
 //   Slot 0 = Self Proc, Slot 1 = Self VmSpace, Slot 2 = Owning Job,
 //   Slot 3 = DEV_KIND_NET (OBJ_DEVICE NetQueue) OR standalone NET1 microdriver (OBJ_CHANNEL_END),
-//   Slot 4 = App ByteStream (roles 1/2) OR H_NETD_CTL0 ChannelEnd (roles 0/100),
-//   Slot 5 = optional H_NETD_CTL1 ChannelEnd (roles 0/100),
-//   Slot 6 = optional H_NETD_HANDOVER ChannelEnd (roles 0/100; live baton-pass control channel)
+//   Slot 4 = App ByteStream (roles 1/2) OR H_NETD_CTL0 ChannelEnd (roles 0/100; agent.exe),
+//   Slot 5 = optional H_NETD_CTL1 ChannelEnd (roles 0/100; shell.exe),
+//   Slot 6 = optional H_NETD_HANDOVER ChannelEnd (roles 0/100; live baton-pass control channel),
+//   Slot 7 = optional H_NETD_CTL2 ChannelEnd (roles 0/100; http.exe / emerald.exe broker),
+//   Slot 8 = optional H_NETD_LOG ByteStream (roles 0/100; DHCP bound logging)
 // Entry arg (arg0):
 //   0   = Production Client Service (QEMU SLIRP IP 10.0.2.15, GW 10.0.2.2, DNS 10.0.2.3):
 //         RFC 1071 IPv4/TCP/UDP + ARP + 32-socket Client TCP + 8-slot UDP DNS-A & SNTP over network_messages.asm!
@@ -86,7 +88,8 @@ H_SELF_JOB      = pcon.H_SLOT_SELF_JOB
 H_NET_DEV       = pcon.H_NETD_DEV
 H_APP_STREAM    = (1 << 16) | 4
 H_NETD_HANDOVER = (1 << 16) | 6
-H_NETD_LOG      = (1 << 16) | 7
+H_NETD_CTL2     = (1 << 16) | 7
+H_NETD_LOG      = (1 << 16) | 8
 
 ROLE_STANDBY    = 100
 
@@ -97,14 +100,26 @@ IP_GUEST_B_LE = 0x0202000a
 // Role 0 Port event keys & timing constants
 KEY_RX          = 100
 KEY_TX          = 200
-KEY_CTL0        = 400
-KEY_CTL1        = 401
 KEY_HANDOVER    = 402
 KEY_TICK        = 500
 KEY_NET_CHAN_RX_POLL = 501                      // on-demand NET1 RX poll timer (active sockets/UDP/DHCP only)
 KEY_DHCP_TIMER  = 502                           // one-shot DHCPv4 retry / lease renewal timer
 KEY_NET_CHAN_SYNC   = 1                         // net_chan_port_h binding key for H_NET_DEV
-KEY_SOCK_BASE   = 600
+KEY_SOCK_BASE   = 600                           // 600..631 (TCP_MAX_SOCKS == 32)
+KEY_CTL_BASE    = 700                           // 700..715 (MAX_NET_CLIENTS == 16; zero collision!)
+
+// Multi-client table & per-client quota constants
+MAX_NET_CLIENTS      = 16                       // 0..2 pre-wired escrowed system clients, 3..15 dynamic clients
+NET_DYN_CLI_FIRST    = 3
+NET_DYN_CLI_COUNT    = 13                       // MAX_NET_CLIENTS - NET_DYN_CLI_FIRST
+CLI_FLAG_ACTIVE      = 1                        // BIT 0: client slot active
+CLI_FLAG_CAN_MINT    = 2                        // BIT 1: permitted to call NETD_OP_OPEN_CLIENT
+CLI_FLAG_ESCROWED    = 4                        // BIT 2: pre-wired escrowed system client
+CLI_SYS_SOCK_QUOTA   = 16                       // TCP socket quota for escrowed system clients (0..2)
+CLI_DYN_SOCK_DEFAULT = 4                        // default TCP socket quota for dynamic clients (arg0 == 0)
+CLI_DYN_SOCK_MAX     = 8                        // maximum TCP socket quota for dynamic clients (clamped 1..8)
+MAX_UDP_PER_SYS_CLI  = 4                        // concurrent UDP slots per escrowed system client
+MAX_UDP_PER_DYN_CLI  = 2                        // concurrent UDP slots per dynamic client
 RTO_NS          = 250000000                 // 250 ms RTO
 TICK_NS         = 50000000                  // 50 ms tick timer
 DHCP_CLIENT_PORT = 68
@@ -129,11 +144,11 @@ NET_CHAN_MAX_FRAME  = 1518
 NET_CHAN_RX_BURST   = 16                        // max NET1 RX frames drained per active poll wakeup
 RETX_BUF_STRIDE = 1536                      // >= TCP_MSS (1400)
 STREAM_CAP      = 65536                     // 64 KiB ByteStream ring capacity
-UDP_MAX_SLOTS   = 8                         // concurrent in-flight UDP (DNS/SNTP) requests
+UDP_MAX_SLOTS   = 16                        // concurrent in-flight UDP (DNS/SNTP) requests
 UDP_PAY_STRIDE  = 512                       // per-slot UDP request payload buffer
-HO_BLOB_VMO_SZ  = 4096                      // 1 page >= 48 + 32 + 32*16 + 32*96 = 3664 B
+HO_BLOB_VMO_SZ  = 4096                      // 1 page >= 48 + 32 + 32*16 + 32*96 + 13 = 3677 B
 HO_BLOB_MAX_SZ  = 65536                     // upper bound on RO HandoverBlob map length
-HO_MAX_HANDLES  = 64                        // up to 2 handles per TcpSock (stream_h + optional client_h)
+HO_MAX_HANDLES  = 96                        // up to 64 TcpSock ByteStreams + 13 dynamic client ChannelEnds (<= 96)
 
 struct UdpSlot, layout=c
     deadline_ns: u64                        // +0x00  RTO deadline (0 = no timer)
@@ -175,16 +190,21 @@ region bss, write, nobits, align=16
     rx_copy_buf: reserve u8[2048]           // copy-out RX frame so DMA RX buffer can be reposted BEFORE any TX!
 
     // Role 0 TCP/UDP/ARP/Control state
-    arp_tbl:     reserve u8[tcp.ArpEntry.SIZE * tcp.ARP_CAP]
-    tcp_socks:   reserve u8[tcp.TcpSock.SIZE * tcp.TCP_MAX_SOCKS]
-    retx_bufs:   reserve u8[RETX_BUF_STRIDE * tcp.TCP_MAX_SOCKS]
-    cli_active:  reserve u8[4]              // [0]=CTL0 active, [1]=CTL1 active
-    ctl_rx_buf:  reserve u8[4096]
-    ctl_rx_hnd:  reserve u64[8]
-    ctl_tx_buf:  reserve u8[64]             // >= NetRespHdr(24) + NetStatusPayload(16) = 40 B
-    chan_desc:   reserve u8[ipc.ChanMsgDesc.SIZE]
-    grant_one:   reserve u8[st.HandleGrant.SIZE]
-    stream_ends: reserve u64[2]
+    arp_tbl:        reserve u8[tcp.ArpEntry.SIZE * tcp.ARP_CAP]
+    tcp_socks:      reserve u8[tcp.TcpSock.SIZE * tcp.TCP_MAX_SOCKS]
+    retx_bufs:      reserve u8[RETX_BUF_STRIDE * tcp.TCP_MAX_SOCKS]
+    cli_handles:    reserve u64[MAX_NET_CLIENTS]
+    cli_flags:      reserve u8[MAX_NET_CLIENTS]
+    cli_sock_quota: reserve u8[MAX_NET_CLIENTS]
+    cli_sock_used:  reserve u8[MAX_NET_CLIENTS]
+    cli_udp_used:   reserve u8[MAX_NET_CLIENTS]
+    ctl_rx_buf:     reserve u8[4096]
+    ctl_rx_hnd:     reserve u64[8]
+    ctl_tx_buf:     reserve u8[64]              // >= NetRespHdr(24) + NetStatusPayload(16) = 40 B
+    chan_desc:      reserve u8[ipc.ChanMsgDesc.SIZE]
+    grant_one:      reserve u8[st.HandleGrant.SIZE]
+    stream_ends:    reserve u64[2]
+    chan_ends:      reserve u64[2]
     tcp_bargs:   reserve u8[tcp.TcpBuildArgs.SIZE]
     tcp_parsed:  reserve u8[tcp.TcpParsed.SIZE]
     udp_bargs:   reserve u8[tcp.UdpBuildArgs.SIZE]
@@ -1207,15 +1227,94 @@ region text, exec, align=16
             ret
         end
 
-    // cli_handle(arg0=cli_idx) -> ret0=H_NETD_CTL0 or H_NETD_CTL1
+    // cli_handle(arg0=cli_idx) -> ret0=cli_handles[cli_idx] (or 0 if out of range)
     align 4
     cli_handle:
         do
-            let cli @ abi.arg0, r0 @ abi.ret0
-            if cli == 0 then
-                movi @r0, pcon.H_NETD_CTL0
+            let cli @ abi.arg0, r0 @ abi.ret0, t0 @ abi.t0
+            if cli >=u MAX_NET_CLIENTS then
+                r0 = 0
+                ret
+            end
+            addr @t0, cli_handles
+            r0 = mem64[t0 + cli * 8]
+            ret
+        end
+
+    // cli_is_active(arg0=cli_idx) -> ret0=1 if cli_idx < MAX_NET_CLIENTS, ACTIVE, and handle != 0, else 0
+    align 4
+    cli_is_active:
+        do
+            let cli @ abi.arg0, r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
+            if cli >=u MAX_NET_CLIENTS then
+                r0 = 0
+                ret
+            end
+            addr @t0, cli_flags
+            t1 = mem8[t0 + cli]
+            t1 &= CLI_FLAG_ACTIVE
+            if t1 == 0 then
+                r0 = 0
+                ret
+            end
+            addr @t0, cli_handles
+            t1 = mem64[t0 + cli * 8]
+            if t1 == 0 then
+                r0 = 0
+                ret
+            end
+            r0 = 1
+            ret
+        end
+
+    // cli_dec_sock(arg0=cli_idx) — saturating decrement of cli_sock_used[cli_idx]
+    align 4
+    cli_dec_sock:
+        do
+            let cli @ abi.arg0, t0 @ abi.t0, t1 @ abi.t1
+            if cli <u MAX_NET_CLIENTS then
+                addr @t0, cli_sock_used
+                t1 = mem8[t0 + cli]
+                if t1 >u 0 then
+                    t1 -= 1
+                    mem8[t0 + cli] = t1
+                end
+            end
+            ret
+        end
+
+    // cli_dec_udp(arg0=cli_idx) — saturating decrement of cli_udp_used[cli_idx]
+    align 4
+    cli_dec_udp:
+        do
+            let cli @ abi.arg0, t0 @ abi.t0, t1 @ abi.t1
+            if cli <u MAX_NET_CLIENTS then
+                addr @t0, cli_udp_used
+                t1 = mem8[t0 + cli]
+                if t1 >u 0 then
+                    t1 -= 1
+                    mem8[t0 + cli] = t1
+                end
+            end
+            ret
+        end
+
+    // cli_udp_limit(arg0=cli_idx) -> ret0=MAX_UDP_PER_SYS_CLI (4) for escrowed clients, else MAX_UDP_PER_DYN_CLI (2)
+    align 4
+    cli_udp_limit:
+        do
+            let cli @ abi.arg0, r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
+            if cli >=u MAX_NET_CLIENTS then
+                r0 = 0
+                ret
+            end
+            addr @t0, cli_flags
+            t1 = mem8[t0 + cli]
+            t1 &= CLI_FLAG_ESCROWED
+            if t1 ~= 0 then
+                r0 = MAX_UDP_PER_SYS_CLI
             else
-                movi @r0, pcon.H_NETD_CTL1
+                r0 = MAX_UDP_PER_DYN_CLI
             end
             ret
         end
@@ -1937,13 +2036,17 @@ region text, exec, align=16
                 aux_v = a4
                 mem64[stack + frame.mh_s] = a5
 
-                addr @t0, cli_active
-                t1 = mem8[t0 + cli]
-                if t1 == 0 then
+                a0 := cli
+                invoke cli_is_active
+                if r0 == 0 then
                     t0 = mem64[stack + frame.mh_s]
                     if t0 ~= 0 then
                         a0 = sc.SYS_HANDLE_CLOSE
                         a1 := t0
+                        a2 = 0
+                        a3 = 0
+                        a4 = 0
+                        a5 = 0
                         invoke usys.u_syscall5
                     end
                     goto .resp_done
@@ -2019,9 +2122,9 @@ region text, exec, align=16
             frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, align 16
                 cli = a0
                 rid_v = a1
-                addr @t0, cli_active
-                t1 = mem8[t0 + cli]
-                if t1 == 0 then
+                a0 := cli
+                invoke cli_is_active
+                if r0 == 0 then
                     goto .st_done
                 end
 
@@ -2209,6 +2312,11 @@ region text, exec, align=16
                     t1 = 0
                     mem64[sk + tcp.TcpSock.stream_h] = t1
                 end
+                t0:32 = mem32[sk + tcp.TcpSock.state]
+                if t0:32 ~= tcp.TcpState__Closed then
+                    a0 = mem8[sk + tcp.TcpSock.owner_cli]
+                    invoke cli_dec_sock
+                end
                 t1 = tcp.TcpState__Closed
                 mem32[sk + tcp.TcpSock.state] = t1:32
                 t1 = 0
@@ -2219,21 +2327,36 @@ region text, exec, align=16
             ret
         end
 
-    // cli_on_peer_closed(arg0=cli_idx) — sends RST for all sockets owned by cli, clears UDP op, closes ctl handle
+    // cli_on_peer_closed(arg0=cli_idx) — sends RST for all sockets owned by cli, clears UDP ops, unbinds & closes ctl handle
     align 4
     cli_on_peer_closed:
         do
-            let cli @ abi.s0, idx @ abi.s1, sk @ abi.s2
-            let a0 @ abi.arg0, a1 @ abi.arg1
+            let cli @ abi.s0, idx @ abi.s1, sk @ abi.s2, ctl_h @ abi.s3
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
             let r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
-            frame save abi.lr, abi.s0, abi.s1, abi.s2, align 16
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, align 16
                 cli = a0
-                addr @t0, cli_active
+                if cli >=u MAX_NET_CLIENTS then
+                    goto .cpc_done
+                end
+                addr @t0, cli_flags
                 t1 = mem8[t0 + cli]
+                t1 &= CLI_FLAG_ACTIVE
                 if t1 == 0 then
                     goto .cpc_done
                 end
+
+                addr @t0, cli_handles
+                ctl_h = mem64[t0 + cli * 8]
                 t1 = 0
+                mem64[t0 + cli * 8] = t1
+                addr @t0, cli_flags
+                mem8[t0 + cli] = t1
+                addr @t0, cli_sock_quota
+                mem8[t0 + cli] = t1
+                addr @t0, cli_sock_used
+                mem8[t0 + cli] = t1
+                addr @t0, cli_udp_used
                 mem8[t0 + cli] = t1
 
                 idx = 0
@@ -2270,11 +2393,26 @@ region text, exec, align=16
                     idx += 1
                 end
 
-                a0 := cli
-                invoke cli_handle
-                a1 := r0
-                a0 = sc.SYS_HANDLE_CLOSE
-                invoke usys.u_syscall5
+                if ctl_h ~= 0 then
+                    // Unbind from port_h BEFORE closing handle (prevents Port CQ credit leak!)
+                    a0 = sc.SYS_PORT_BIND
+                    addr @t0, port_h
+                    a1 = mem64[t0]
+                    a2 := ctl_h
+                    a3 = 0
+                    movi @a4, KEY_CTL_BASE
+                    a4 += cli
+                    a5 = ipc.PORT_BIND_UNBIND
+                    invoke usys.u_syscall5
+
+                    a0 = sc.SYS_HANDLE_CLOSE
+                    a1 := ctl_h
+                    a2 = 0
+                    a3 = 0
+                    a4 = 0
+                    a5 = 0
+                    invoke usys.u_syscall5
+                end
             .cpc_done:
             end
             ret
@@ -2615,6 +2753,22 @@ region text, exec, align=16
 
                 // -- OP 1: NETD_OP_CONNECT(ipv4_be, port) --
                 if req_op == pnet.NETD_OP_CONNECT then
+                    // Enforce per-client TCP socket quota
+                    addr @t0, cli_sock_used
+                    t1 = mem8[t0 + cli]
+                    addr @a0, cli_sock_quota
+                    a1 = mem8[a0 + cli]
+                    if t1 >=u a1 then
+                        a0 := cli
+                        a1 := req_op
+                        a2 := req_id
+                        a3 = err.ERR_BUSY
+                        a4 = 0
+                        a5 = 0
+                        invoke ctl_send_resp
+                        goto .msg_done
+                    end
+
                     idx = 0
                     while idx <u tcp.TCP_MAX_SOCKS do
                         a0 := idx
@@ -2668,6 +2822,10 @@ region text, exec, align=16
                     mem64[idx + tcp.TcpSock.client_h] = t1
                     mem8[idx + tcp.TcpSock.owner_cli] = cli
                     mem32[idx + tcp.TcpSock.req_id] = req_id:32
+                    addr @t0, cli_sock_used
+                    t1 = mem8[t0 + cli]
+                    t1 += 1
+                    mem8[t0 + cli] = t1
 
                     invoke next_ephem_port
                     mem16[idx + tcp.TcpSock.local_port] = r0
@@ -2751,6 +2909,20 @@ region text, exec, align=16
                         invoke ctl_send_resp
                         goto .msg_done
                     end
+                    a0 := cli
+                    invoke cli_udp_limit
+                    addr @t0, cli_udp_used
+                    t1 = mem8[t0 + cli]
+                    if t1 >=u r0 then
+                        a0 := cli
+                        a1 := req_op
+                        a2 := req_id
+                        a3 = err.ERR_BUSY
+                        a4 = 0
+                        a5 = 0
+                        invoke ctl_send_resp
+                        goto .msg_done
+                    end
                     idx = 0
                     while idx <u UDP_MAX_SLOTS do
                         a0 := idx
@@ -2817,6 +2989,10 @@ region text, exec, align=16
                     mem32[t0 + UdpSlot.req_id] = req_id:32
                     t1 = 1
                     mem8[t0 + UdpSlot.op] = t1
+                    addr @t0, cli_udp_used
+                    t1 = mem8[t0 + cli]
+                    t1 += 1
+                    mem8[t0 + cli] = t1
 
                     a0 = sc.SYS_CLOCK_MONOTONIC
                     invoke usys.u_syscall5
@@ -2833,6 +3009,20 @@ region text, exec, align=16
 
                 // -- OP 3: NETD_OP_SNTP_TIME --
                 if req_op == pnet.NETD_OP_SNTP_TIME then
+                    a0 := cli
+                    invoke cli_udp_limit
+                    addr @t0, cli_udp_used
+                    t1 = mem8[t0 + cli]
+                    if t1 >=u r0 then
+                        a0 := cli
+                        a1 := req_op
+                        a2 := req_id
+                        a3 = err.ERR_BUSY
+                        a4 = 0
+                        a5 = 0
+                        invoke ctl_send_resp
+                        goto .msg_done
+                    end
                     idx = 0
                     while idx <u UDP_MAX_SLOTS do
                         a0 := idx
@@ -2886,6 +3076,10 @@ region text, exec, align=16
                     mem32[t0 + UdpSlot.req_id] = req_id:32
                     t1 = 2
                     mem8[t0 + UdpSlot.op] = t1
+                    addr @t0, cli_udp_used
+                    t1 = mem8[t0 + cli]
+                    t1 += 1
+                    mem8[t0 + cli] = t1
 
                     a0 = sc.SYS_CLOCK_MONOTONIC
                     invoke usys.u_syscall5
@@ -2955,6 +3149,8 @@ region text, exec, align=16
                                     mem8[r0 + UdpSlot.arp_wait] = t1
                                     mem64[r0 + UdpSlot.deadline_ns] = t1
                                     a0 := cli
+                                    invoke cli_dec_udp
+                                    a0 := cli
                                     a1 := req_op
                                     a2 := req_id
                                     a3 = err.OK
@@ -2974,6 +3170,144 @@ region text, exec, align=16
                     a3 = err.ERR_NOT_FOUND
                     a4 = 0
                     a5 = 0
+                    invoke ctl_send_resp
+                    goto .msg_done
+                end
+
+                // -- OP 6: NETD_OP_OPEN_CLIENT(arg0 = max_sockets: 0->4, clamped 1..8) -> moves 1 ChannelEnd, aux0=cli_idx --
+                if req_op == pnet.NETD_OP_OPEN_CLIENT then
+                    // Require CLI_FLAG_CAN_MINT (reject dynamic .app clients with ERR_ACCESS!)
+                    addr @t0, cli_flags
+                    t1 = mem8[t0 + cli]
+                    t1 &= CLI_FLAG_CAN_MINT
+                    if t1 == 0 then
+                        a0 := cli
+                        a1 := req_op
+                        a2 := req_id
+                        a3 = err.ERR_ACCESS
+                        a4 = 0
+                        a5 = 0
+                        invoke ctl_send_resp
+                        goto .msg_done
+                    end
+
+                    // Clamp requested socket quota (0 -> default 4, > 8 -> 8)
+                    addr @t0, ctl_rx_buf
+                    t1:32 = mem32[t0 + pnet.NetReqHdr.arg0]
+                    if t1:32 == 0 then
+                        t1 = CLI_DYN_SOCK_DEFAULT
+                    elseif t1:32 >u CLI_DYN_SOCK_MAX then
+                        t1 = CLI_DYN_SOCK_MAX
+                    end
+                    mem64[stack + frame.tgt_id] = t1
+
+                    // Allocate free dynamic client slot c in [NET_DYN_CLI_FIRST .. MAX_NET_CLIENTS)
+                    idx = NET_DYN_CLI_FIRST
+                    while idx <u MAX_NET_CLIENTS do
+                        addr @t0, cli_flags
+                        t1 = mem8[t0 + idx]
+                        t1 &= CLI_FLAG_ACTIVE
+                        if t1 == 0 then
+                            break
+                        end
+                        idx += 1
+                    end
+                    if idx >=u MAX_NET_CLIENTS then
+                        a0 := cli
+                        a1 := req_op
+                        a2 := req_id
+                        a3 = err.ERR_BUSY
+                        a4 = 0
+                        a5 = 0
+                        invoke ctl_send_resp
+                        goto .msg_done
+                    end
+
+                    // Create ChannelEnd pair (capacity 16): chan_ends[0]=srv_h, chan_ends[1]=cli_h
+                    a0 = sc.SYS_CHAN_CREATE
+                    movi @a1, H_SELF_JOB
+                    a2 = 16
+                    a3 = 0
+                    addr @a4, chan_ends
+                    a5 = 0
+                    invoke usys.u_syscall5
+                    if r1 ~= err.OK then
+                        a3 := r1
+                        a0 := cli
+                        a1 := req_op
+                        a2 := req_id
+                        a4 = 0
+                        a5 = 0
+                        invoke ctl_send_resp
+                        goto .msg_done
+                    end
+
+                    // Bind srv_h to port_h with KEY_CTL_BASE + idx
+                    a0 = sc.SYS_PORT_BIND
+                    addr @t0, port_h
+                    a1 = mem64[t0]
+                    addr @t0, chan_ends
+                    a2 = mem64[t0 + 0]
+                    a3 = ipc.SIG_READABLE | ipc.SIG_PEER_CLOSED
+                    movi @a4, KEY_CTL_BASE
+                    a4 += idx
+                    a5 = 0
+                    invoke usys.u_syscall5
+                    if r1 ~= err.OK then
+                        mem64[stack + frame.sk_s] = r1
+                        addr @t0, chan_ends
+                        a1 = mem64[t0 + 0]
+                        if a1 ~= 0 then
+                            a0 = sc.SYS_HANDLE_CLOSE
+                            a2 = 0
+                            a3 = 0
+                            a4 = 0
+                            a5 = 0
+                            invoke usys.u_syscall5
+                        end
+                        addr @t0, chan_ends
+                        a1 = mem64[t0 + 8]
+                        if a1 ~= 0 then
+                            a0 = sc.SYS_HANDLE_CLOSE
+                            a2 = 0
+                            a3 = 0
+                            a4 = 0
+                            a5 = 0
+                            invoke usys.u_syscall5
+                        end
+                        a0 := cli
+                        a1 := req_op
+                        a2 := req_id
+                        a3 = mem64[stack + frame.sk_s]
+                        a4 = 0
+                        a5 = 0
+                        invoke ctl_send_resp
+                        goto .msg_done
+                    end
+
+                    // Commit dynamic client slot & reply moving cli_h via GRANT_MOVE!
+                    addr @t0, chan_ends
+                    t1 = mem64[t0 + 0]
+                    addr @a0, cli_handles
+                    mem64[a0 + idx * 8] = t1
+                    t1 = CLI_FLAG_ACTIVE
+                    addr @a0, cli_flags
+                    mem8[a0 + idx] = t1
+                    t1 = mem64[stack + frame.tgt_id]
+                    addr @a0, cli_sock_quota
+                    mem8[a0 + idx] = t1
+                    t1 = 0
+                    addr @a0, cli_sock_used
+                    mem8[a0 + idx] = t1
+                    addr @a0, cli_udp_used
+                    mem8[a0 + idx] = t1
+
+                    a5 = mem64[t0 + 8]
+                    a0 := cli
+                    a1 := req_op
+                    a2 := req_id
+                    a3 = err.OK
+                    a4 := idx
                     invoke ctl_send_resp
                     goto .msg_done
                 end
@@ -3002,9 +3336,9 @@ region text, exec, align=16
                 cli = a0
                 ev_sig = a1
 
-                addr @t0, cli_active
-                t1 = mem8[t0 + cli]
-                if t1 == 0 then
+                a0 := cli
+                invoke cli_is_active
+                if r0 == 0 then
                     goto .ev_done
                 end
 
@@ -3017,9 +3351,9 @@ region text, exec, align=16
                 end
 
             .drain_loop:
-                addr @t0, cli_active
-                t1 = mem8[t0 + cli]
-                if t1 == 0 then
+                a0 := cli
+                invoke cli_is_active
+                if r0 == 0 then
                     goto .ev_done
                 end
 
@@ -3259,9 +3593,68 @@ region text, exec, align=16
             ret
         end
 
+    // ho_probe_escrowed_cli(arg0=cli_idx, arg1=handle) — probes pre-wired escrowed slot via SYS_HANDLE_INSPECT & binds if OBJ_CHANNEL_END
+    align 4
+    ho_probe_escrowed_cli:
+        do
+            let cli @ abi.s0, h @ abi.s1
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
+            frame save abi.lr, abi.s0, abi.s1, align 16
+                cli := a0
+                h := a1
+
+                t1 = 0
+                addr @t0, cli_handles
+                mem64[t0 + cli * 8] = t1
+                addr @t0, cli_flags
+                mem8[t0 + cli] = t1
+                addr @t0, cli_sock_quota
+                mem8[t0 + cli] = t1
+
+                a0 = sc.SYS_HANDLE_INSPECT
+                a1 := h
+                a2 = 0
+                a3 = 0
+                a4 = 0
+                a5 = 0
+                invoke usys.u_syscall5
+                if r1 ~= err.OK then
+                    goto .pec_done
+                end
+                t0 := r0
+                t0 &= 0xffff
+                if t0 ~= typ.OBJ_CHANNEL_END then
+                    goto .pec_done
+                end
+
+                a0 = sc.SYS_PORT_BIND
+                addr @t0, port_h
+                a1 = mem64[t0]
+                a2 := h
+                a3 = ipc.SIG_READABLE | ipc.SIG_PEER_CLOSED
+                movi @a4, KEY_CTL_BASE
+                a4 += cli
+                a5 = 0
+                invoke usys.u_syscall5
+                if r1 == err.OK then
+                    addr @t0, cli_handles
+                    mem64[t0 + cli * 8] = h
+                    t1 = CLI_FLAG_ACTIVE | CLI_FLAG_CAN_MINT | CLI_FLAG_ESCROWED
+                    addr @t0, cli_flags
+                    mem8[t0 + cli] = t1
+                    t1 = CLI_SYS_SOCK_QUOTA
+                    addr @t0, cli_sock_quota
+                    mem8[t0 + cli] = t1
+                end
+            .pec_done:
+            end
+            ret
+        end
+
     // ho_bind_client_handles(arg0=probe_ctl_slots)
-    // If probe_ctl_slots != 0, probes/binds CTL0 & CTL1 and records cli_active[0..1].
-    // Otherwise re-binds CTL0/CTL1 only when cli_active[0/1] != 0. Always binds active established sockets!
+    // If probe_ctl_slots != 0, probes/binds escrowed CTL0/CTL1/CTL2 (Slots 4/5/7) and binds active dynamic clients 3..15.
+    // Otherwise re-binds all active clients 0..15. Always binds active established TCP sockets!
     align 4
     ho_bind_client_handles:
         do
@@ -3271,68 +3664,41 @@ region text, exec, align=16
             frame save abi.lr, abi.s0, abi.s1, abi.s2, align 16
                 probe = a0
 
-                // Bind H_NETD_CTL0 (Slot 4 -> KEY_CTL0)
                 if probe ~= 0 then
-                    a0 = sc.SYS_PORT_BIND
-                    addr @t0, port_h
-                    a1 = mem64[t0]
-                    movi @a2, pcon.H_NETD_CTL0
-                    a3 = ipc.SIG_READABLE | ipc.SIG_PEER_CLOSED
-                    movi @a4, KEY_CTL0
-                    a5 = 0
-                    invoke usys.u_syscall5
-                    addr @t0, cli_active
-                    if r1 == err.OK then
-                        t1 = 1
-                    else
-                        t1 = 0
-                    end
-                    mem8[t0 + 0] = t1
+                    a0 = 0
+                    movi @a1, pcon.H_NETD_CTL0
+                    invoke ho_probe_escrowed_cli
+
+                    a0 = 1
+                    movi @a1, pcon.H_NETD_CTL1
+                    invoke ho_probe_escrowed_cli
+
+                    a0 = 2
+                    movi @a1, H_NETD_CTL2
+                    invoke ho_probe_escrowed_cli
+
+                    idx = NET_DYN_CLI_FIRST
                 else
-                    addr @t0, cli_active
-                    t1 = mem8[t0 + 0]
-                    if t1 ~= 0 then
-                        a0 = sc.SYS_PORT_BIND
-                        addr @t0, port_h
-                        a1 = mem64[t0]
-                        movi @a2, pcon.H_NETD_CTL0
-                        a3 = ipc.SIG_READABLE | ipc.SIG_PEER_CLOSED
-                        movi @a4, KEY_CTL0
-                        a5 = 0
-                        invoke usys.u_syscall5
-                    end
+                    idx = 0
                 end
 
-                // Bind H_NETD_CTL1 (Slot 5 -> KEY_CTL1)
-                if probe ~= 0 then
-                    a0 = sc.SYS_PORT_BIND
-                    addr @t0, port_h
-                    a1 = mem64[t0]
-                    movi @a2, pcon.H_NETD_CTL1
-                    a3 = ipc.SIG_READABLE | ipc.SIG_PEER_CLOSED
-                    movi @a4, KEY_CTL1
-                    a5 = 0
-                    invoke usys.u_syscall5
-                    addr @t0, cli_active
-                    if r1 == err.OK then
-                        t1 = 1
-                    else
-                        t1 = 0
-                    end
-                    mem8[t0 + 1] = t1
-                else
-                    addr @t0, cli_active
-                    t1 = mem8[t0 + 1]
-                    if t1 ~= 0 then
+                while idx <u MAX_NET_CLIENTS do
+                    a0 := idx
+                    invoke cli_is_active
+                    if r0 ~= 0 then
+                        a0 := idx
+                        invoke cli_handle
+                        a2 := r0
                         a0 = sc.SYS_PORT_BIND
                         addr @t0, port_h
                         a1 = mem64[t0]
-                        movi @a2, pcon.H_NETD_CTL1
                         a3 = ipc.SIG_READABLE | ipc.SIG_PEER_CLOSED
-                        movi @a4, KEY_CTL1
+                        movi @a4, KEY_CTL_BASE
+                        a4 += idx
                         a5 = 0
                         invoke usys.u_syscall5
                     end
+                    idx += 1
                 end
 
                 // Bind all active established TCP socket ByteStreams (client_h == 0 && stream_h != 0)
@@ -3365,7 +3731,7 @@ region text, exec, align=16
             ret
         end
 
-    // ho_unbind_client_handles() — unbinds CTL0, CTL1, and active TcpSock.stream_h using PORT_BIND_UNBIND
+    // ho_unbind_client_handles() — unbinds all active clients 0..15 and active TcpSock.stream_h using PORT_BIND_UNBIND
     align 4
     ho_unbind_client_handles:
         do
@@ -3373,29 +3739,24 @@ region text, exec, align=16
             let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
             let r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
             frame save abi.lr, abi.s0, abi.s1, align 16
-                addr @t0, cli_active
-                t1 = mem8[t0 + 0]
-                if t1 ~= 0 then
-                    a0 = sc.SYS_PORT_BIND
-                    addr @t0, port_h
-                    a1 = mem64[t0]
-                    movi @a2, pcon.H_NETD_CTL0
-                    a3 = 0
-                    movi @a4, KEY_CTL0
-                    a5 = ipc.PORT_BIND_UNBIND
-                    invoke usys.u_syscall5
-                end
-                addr @t0, cli_active
-                t1 = mem8[t0 + 1]
-                if t1 ~= 0 then
-                    a0 = sc.SYS_PORT_BIND
-                    addr @t0, port_h
-                    a1 = mem64[t0]
-                    movi @a2, pcon.H_NETD_CTL1
-                    a3 = 0
-                    movi @a4, KEY_CTL1
-                    a5 = ipc.PORT_BIND_UNBIND
-                    invoke usys.u_syscall5
+                idx = 0
+                while idx <u MAX_NET_CLIENTS do
+                    a0 := idx
+                    invoke cli_is_active
+                    if r0 ~= 0 then
+                        a0 := idx
+                        invoke cli_handle
+                        a2 := r0
+                        a0 = sc.SYS_PORT_BIND
+                        addr @t0, port_h
+                        a1 = mem64[t0]
+                        a3 = 0
+                        movi @a4, KEY_CTL_BASE
+                        a4 += idx
+                        a5 = ipc.PORT_BIND_UNBIND
+                        invoke usys.u_syscall5
+                    end
+                    idx += 1
                 end
 
                 idx = 0
@@ -3522,21 +3883,20 @@ region text, exec, align=16
                     idx += 1
                 end
 
-                addr @t0, cli_active
-                t1 = mem8[t0 + 0]
-                if t1 ~= 0 then
-                    a0 = sc.SYS_HANDLE_CLOSE
-                    movi @a1, pcon.H_NETD_CTL0
-                    a2 = 0
-                    invoke usys.u_syscall5
-                end
-                addr @t0, cli_active
-                t1 = mem8[t0 + 1]
-                if t1 ~= 0 then
-                    a0 = sc.SYS_HANDLE_CLOSE
-                    movi @a1, pcon.H_NETD_CTL1
-                    a2 = 0
-                    invoke usys.u_syscall5
+                idx = 0
+                while idx <u MAX_NET_CLIENTS do
+                    addr @t0, cli_handles
+                    a1 = mem64[t0 + idx * 8]
+                    if a1 ~= 0 then
+                        t1 = 0
+                        mem64[t0 + idx * 8] = t1
+                        addr @t0, cli_flags
+                        mem8[t0 + idx] = t1
+                        a0 = sc.SYS_HANDLE_CLOSE
+                        a2 = 0
+                        invoke usys.u_syscall5
+                    end
+                    idx += 1
                 end
                 addr @t0, ho_ctl_h
                 t1 = mem64[t0]
@@ -3594,7 +3954,7 @@ region text, exec, align=16
             let ep @ abi.s0, blob_h @ abi.s1, blob_va @ abi.s2, idx @ abi.s3, cnt @ abi.s4
             let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
             let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
-            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(arp_cnt: u64, tcp_cnt: u64, sh_cnt: u64, tot_b: u64, fail_e: u64, sent_h: u64, dst_p: u64, sk_p: u64, ev_sig: u64), align 16
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(arp_cnt: u64, tcp_cnt: u64, sh_cnt: u64, tot_b: u64, fail_e: u64, sent_h: u64, dst_p: u64, sk_p: u64, ev_sig: u64, dyn_mask: u64), align 16
                 ep = a0
                 blob_h = 0
                 blob_va = 0
@@ -3604,6 +3964,7 @@ region text, exec, align=16
                 mem64[stack + frame.sh_cnt] = t0
                 mem64[stack + frame.tot_b] = t0
                 mem64[stack + frame.fail_e] = t0
+                mem64[stack + frame.dyn_mask] = t0
 
                 // Clear quiesced RX completion tracker
                 addr @a0, ho_quiesced_rx
@@ -3744,6 +4105,54 @@ region text, exec, align=16
                 end
                 mem64[stack + frame.tcp_cnt] = cnt
 
+                // 4b. Append cli_sock_quota[3..15] (13 B) & dup active dynamic client ChannelEnds (cli = 3..15)
+                a0 = mem64[stack + frame.dst_p]
+                addr @a1, cli_sock_quota
+                a1 += NET_DYN_CLI_FIRST
+                a2 = NET_DYN_CLI_COUNT
+                invoke mem.copy
+                t0 = mem64[stack + frame.dst_p]
+                t0 += NET_DYN_CLI_COUNT
+                mem64[stack + frame.dst_p] = t0
+
+                idx = NET_DYN_CLI_FIRST
+                while idx <u MAX_NET_CLIENTS do
+                    a0 := idx
+                    invoke cli_is_active
+                    if r0 ~= 0 then
+                        a0 := idx
+                        invoke cli_handle
+                        a1 := r0
+                        a0 = sc.SYS_HANDLE_DUP
+                        movi @a2, typ.RIGHT_ALL
+                        a3 = 0
+                        a4 = 0
+                        a5 = 0
+                        invoke usys.u_syscall5
+                        if r1 ~= err.OK then
+                            mem64[stack + frame.fail_e] = r1
+                            goto .prep_fail
+                        end
+                        t0 = mem64[stack + frame.sh_cnt]
+                        addr @t1, ho_sock_hnds
+                        mem64[t1 + t0 * 8] = r0
+                        t0 += 1
+                        mem64[stack + frame.sh_cnt] = t0
+
+                        t0 = 1
+                        if_arch x86
+                            mov ecx, @idx:32
+                            shl @t0, cl
+                        elseif_arch aarch64
+                            lsl @t0, @t0, @idx
+                        end
+                        t1 = mem64[stack + frame.dyn_mask]
+                        t1 |= t0
+                        mem64[stack + frame.dyn_mask] = t1
+                    end
+                    idx += 1
+                end
+
                 // 5. Populate NetHandoverHeader at blob_va + 48
                 t0 = blob_va
                 t0 += handover.HandoverBlobHeader.SIZE
@@ -3788,8 +4197,9 @@ region text, exec, align=16
                 mem16[blob_va + handover.HandoverBlobHeader.ver_major] = a0
                 a0 = handover.HANDOVER_VER_MINOR
                 mem16[blob_va + handover.HandoverBlobHeader.ver_minor] = a0
-                a0 = 0
+                a0 = mem64[stack + frame.dyn_mask]
                 mem16[blob_va + handover.HandoverBlobHeader.flags] = a0
+                a0 = 0
                 mem32[blob_va + handover.HandoverBlobHeader._pad] = a0:32
                 mem64[blob_va + handover.HandoverBlobHeader.epoch] = ep
                 mem64[blob_va + handover.HandoverBlobHeader.payload_bytes] = t1
@@ -4203,7 +4613,7 @@ region text, exec, align=16
             let blob_h @ abi.s0, blob_va @ abi.s1, map_len @ abi.s2, idx @ abi.s3, have_h @ abi.s4
             let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
             let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
-            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(act_ep: u64, act_aux: u64, val_len: u64, arp_cnt: u64, tcp_cnt: u64, need_h: u64, mhcnt: u64, cur_h: u64), align 16
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(act_ep: u64, act_aux: u64, val_len: u64, arp_cnt: u64, tcp_cnt: u64, need_h: u64, mhcnt: u64, cur_h: u64, dyn_mask: u64, need_cli: u64, need_tot: u64, has_q: u64, base_pay: u64), align 16
                 blob_h = 0
                 blob_va = 0
                 map_len = 0
@@ -4211,6 +4621,11 @@ region text, exec, align=16
                 t0 = 0
                 mem64[stack + frame.act_ep] = t0
                 mem64[stack + frame.need_h] = t0
+                mem64[stack + frame.dyn_mask] = t0
+                mem64[stack + frame.need_cli] = t0
+                mem64[stack + frame.need_tot] = t0
+                mem64[stack + frame.has_q] = t0
+                mem64[stack + frame.base_pay] = t0
 
                 // 1. Verify Slot 6 H_NETD_HANDOVER is a live OBJ_CHANNEL_END
                 a0 = sc.SYS_HANDLE_INSPECT
@@ -4411,6 +4826,15 @@ region text, exec, align=16
                     goto .sb_fail_inval
                 end
 
+                // Validate dynamic client bitmask (bits 3..15 only; bits 0..2 must be 0!)
+                t0 = mem16[blob_va + handover.HandoverBlobHeader.flags]
+                t1 := t0
+                t1 &= 7
+                if t1 ~= 0 then
+                    goto .sb_fail_inval
+                end
+                mem64[stack + frame.dyn_mask] = t0
+
                 // Validate NetHandoverHeader payload geometry strictly (zero wraparound/truncation)
                 t0 = mem64[blob_va + handover.HandoverBlobHeader.payload_bytes]
                 if t0 <u handover.NetHandoverHeader.SIZE then
@@ -4429,7 +4853,7 @@ region text, exec, align=16
                 mem64[stack + frame.arp_cnt] = a1
                 mem64[stack + frame.tcp_cnt] = a2
 
-                // exp_pay = 32 + arp_cnt*16 + tcp_cnt*96
+                // base_pay = 32 + arp_cnt*16 + tcp_cnt*96; new blobs append cli_sock_quota[3..15] (+13 B)
                 a3 := a1
                 movi @t1, tcp.ArpEntry.SIZE
                 a3 *= t1
@@ -4438,7 +4862,20 @@ region text, exec, align=16
                 a4 *= t1
                 a3 += a4
                 a3 += handover.NetHandoverHeader.SIZE
-                if t0 ~= a3 then
+                mem64[stack + frame.base_pay] = a3
+                a4 := a3
+                a4 += NET_DYN_CLI_COUNT
+                if t0 == a4 then
+                    t1 = 1
+                    mem64[stack + frame.has_q] = t1
+                elseif t0 == a3 then
+                    t1 = mem64[stack + frame.dyn_mask]
+                    if t1 ~= 0 then
+                        goto .sb_fail_inval
+                    end
+                    t1 = 0
+                    mem64[stack + frame.has_q] = t1
+                else
                     goto .sb_fail_inval
                 end
 
@@ -4523,6 +4960,35 @@ region text, exec, align=16
                     invoke mem.copy
                 end
 
+                // Reset client table & restore dynamic client socket quotas (cli_sock_quota[3..15]) if present
+                addr @a0, cli_handles
+                a1 = MAX_NET_CLIENTS * 8
+                invoke mem.zero
+                addr @a0, cli_flags
+                a1 = MAX_NET_CLIENTS
+                invoke mem.zero
+                addr @a0, cli_sock_quota
+                a1 = MAX_NET_CLIENTS
+                invoke mem.zero
+                addr @a0, cli_sock_used
+                a1 = MAX_NET_CLIENTS
+                invoke mem.zero
+                addr @a0, cli_udp_used
+                a1 = MAX_NET_CLIENTS
+                invoke mem.zero
+
+                t0 = mem64[stack + frame.has_q]
+                if t0 ~= 0 then
+                    addr @a0, cli_sock_quota
+                    a0 += NET_DYN_CLI_FIRST
+                    a1 = blob_va
+                    a1 += handover.HandoverBlobHeader.SIZE
+                    t1 = mem64[stack + frame.base_pay]
+                    a1 += t1
+                    a2 = NET_DYN_CLI_COUNT
+                    invoke mem.copy
+                end
+
                 // Unmap & close HandoverBlob VmObj now that state is copied!
                 a0 = sc.SYS_VM_UNMAP
                 movi @a1, H_SELF_SPACE
@@ -4569,9 +5035,35 @@ region text, exec, align=16
                     goto .sb_cnt_need
                 end
 
-                // Receive companion HO_OP_ACTIVATE messages if more ByteStream handles are needed
-            .sb_more_hnds:
+                // Count required dynamic client ChannelEnd handles from dyn_mask (bits 3..15)
+                a0 = 0
+                idx = NET_DYN_CLI_FIRST
+                while idx <u MAX_NET_CLIENTS do
+                    t0 = 1
+                    if_arch x86
+                        mov ecx, @idx:32
+                        shl @t0, cl
+                    elseif_arch aarch64
+                        lsl @t0, @t0, @idx
+                    end
+                    t1 = mem64[stack + frame.dyn_mask]
+                    t1 &= t0
+                    if t1 ~= 0 then
+                        a0 += 1
+                    end
+                    idx += 1
+                end
+                mem64[stack + frame.need_cli] = a0
                 t0 = mem64[stack + frame.need_h]
+                t0 += a0
+                if t0 >u HO_MAX_HANDLES then
+                    goto .sb_fail_inval
+                end
+                mem64[stack + frame.need_tot] = t0
+
+                // Receive companion HO_OP_ACTIVATE messages if more handles are needed
+            .sb_more_hnds:
+                t0 = mem64[stack + frame.need_tot]
                 if have_h <u t0 then
                     invoke ho_recv_one
                     if r1 ~= err.OK then
@@ -4631,6 +5123,10 @@ region text, exec, align=16
                                 have_h += 1
                             else
                                 a0 = sc.SYS_HANDLE_CLOSE
+                                a2 = 0
+                                a3 = 0
+                                a4 = 0
+                                a5 = 0
                                 invoke usys.u_syscall5
                             end
                         end
@@ -4640,7 +5136,7 @@ region text, exec, align=16
                     goto .sb_more_hnds
                 end
 
-                // Validate ALL required handles are OBJ_BYTE_STREAM before attaching any!
+                // Validate [0 .. need_h) as OBJ_BYTE_STREAM and [need_h .. need_tot) as OBJ_CHANNEL_END!
                 idx = 0
             .sb_val_hnds:
                 t0 = mem64[stack + frame.need_h]
@@ -4665,7 +5161,30 @@ region text, exec, align=16
                     goto .sb_val_hnds
                 end
 
-                // Attach validated ByteStream handles to restored TcpSock records in order
+            .sb_val_cli_hnds:
+                t0 = mem64[stack + frame.need_tot]
+                if idx <u t0 then
+                    addr @t0, ho_sock_hnds
+                    a1 = mem64[t0 + idx * 8]
+                    a0 = sc.SYS_HANDLE_INSPECT
+                    a2 = 0
+                    a3 = 0
+                    a4 = 0
+                    a5 = 0
+                    invoke usys.u_syscall5
+                    if r1 ~= err.OK then
+                        goto .sb_fail_inval
+                    end
+                    t0 = r0
+                    t0 &= 0xffff
+                    if t0 ~= typ.OBJ_CHANNEL_END then
+                        goto .sb_fail_inval
+                    end
+                    idx += 1
+                    goto .sb_val_cli_hnds
+                end
+
+                // Attach validated ByteStream handles to restored TcpSock records & recount cli_sock_used[]!
                 t0 = 0
                 mem64[stack + frame.cur_h] = t0
                 idx = 0
@@ -4699,9 +5218,55 @@ region text, exec, align=16
                             a0 += 1
                             mem64[stack + frame.cur_h] = a0
                         end
+                        a0 = mem8[a3 + tcp.TcpSock.owner_cli]
+                        if a0 <u MAX_NET_CLIENTS then
+                            addr @a1, cli_sock_used
+                            t1 = mem8[a1 + a0]
+                            t1 += 1
+                            mem8[a1 + a0] = t1
+                        end
                     end
                     idx += 1
                     goto .sb_attach_hnds
+                end
+
+                // Attach validated dynamic client ChannelEnds to exact cli indices 3..15!
+                idx = NET_DYN_CLI_FIRST
+                while idx <u MAX_NET_CLIENTS do
+                    t0 = 1
+                    if_arch x86
+                        mov ecx, @idx:32
+                        shl @t0, cl
+                    elseif_arch aarch64
+                        lsl @t0, @t0, @idx
+                    end
+                    t1 = mem64[stack + frame.dyn_mask]
+                    t1 &= t0
+                    if t1 ~= 0 then
+                        a0 = mem64[stack + frame.cur_h]
+                        addr @a1, ho_sock_hnds
+                        t1 = mem64[a1 + a0 * 8]
+                        a2 = 0
+                        mem64[a1 + a0 * 8] = a2
+                        addr @a1, cli_handles
+                        mem64[a1 + idx * 8] = t1
+                        a0 += 1
+                        mem64[stack + frame.cur_h] = a0
+
+                        t1 = CLI_FLAG_ACTIVE
+                        addr @a1, cli_flags
+                        mem8[a1 + idx] = t1
+
+                        addr @a1, cli_sock_quota
+                        t1 = mem8[a1 + idx]
+                        if t1 == 0 then
+                            t1 = CLI_DYN_SOCK_DEFAULT
+                        elseif t1 >u CLI_DYN_SOCK_MAX then
+                            t1 = CLI_DYN_SOCK_MAX
+                        end
+                        mem8[a1 + idx] = t1
+                    end
+                    idx += 1
                 end
 
                 // Close any surplus unused handles cleanly
@@ -4977,10 +5542,12 @@ region text, exec, align=16
                                                                 end
                                                             end
 
-                                                            // 6) Socket closed -> close stream_h
+                                                            // 6) Socket closed -> close stream_h & decrement owner_cli quota
                                                             t0 = acts
                                                             t0 &= tcp.ACT_SOCK_CLOSED
                                                             if t0 ~= 0 then
+                                                                a0 = mem8[sk + tcp.TcpSock.owner_cli]
+                                                                invoke cli_dec_sock
                                                                 t1 = mem64[sk + tcp.TcpSock.stream_h]
                                                                 if t1 ~= 0 then
                                                                     a0 = sc.SYS_HANDLE_CLOSE
@@ -5080,6 +5647,8 @@ region text, exec, align=16
                                                                 mem8[sk + UdpSlot.arp_wait] = t1
                                                                 mem64[sk + UdpSlot.deadline_ns] = t1
                                                                 a0 = mem8[sk + UdpSlot.cli]
+                                                                invoke cli_dec_udp
+                                                                a0 = mem8[sk + UdpSlot.cli]
                                                                 a1 = pnet.NETD_OP_DNS_A
                                                                 a2:32 = mem32[sk + UdpSlot.req_id]
                                                                 a3 = err.OK
@@ -5100,6 +5669,8 @@ region text, exec, align=16
                                                                 mem8[sk + UdpSlot.op] = t1
                                                                 mem8[sk + UdpSlot.arp_wait] = t1
                                                                 mem64[sk + UdpSlot.deadline_ns] = t1
+                                                                a0 = mem8[sk + UdpSlot.cli]
+                                                                invoke cli_dec_udp
                                                                 a0 = mem8[sk + UdpSlot.cli]
                                                                 a1 = pnet.NETD_OP_SNTP_TIME
                                                                 a2:32 = mem32[sk + UdpSlot.req_id]
@@ -5206,7 +5777,7 @@ region text, exec, align=16
                         end
                     end
 
-                    // Probe optional Slot 7 H_NETD_LOG (OBJ_BYTE_STREAM) for DHCP bound logging
+                    // Probe optional Slot 8 H_NETD_LOG (OBJ_BYTE_STREAM) for DHCP bound logging
                     addr @t0, log_stream_h
                     t1 = 0
                     mem64[t0] = t1
@@ -5227,7 +5798,7 @@ region text, exec, align=16
                         end
                     end
 
-                    // Bind H_NETD_CTL0 (Slot 4 -> KEY_CTL0) and optionally H_NETD_CTL1 (Slot 5 -> KEY_CTL1)
+                    // Probe & bind escrowed system clients (Slots 4/5/7 -> KEY_CTL_BASE + 0..2)
                     a0 = 1
                     invoke ho_bind_client_handles
 
@@ -5293,22 +5864,18 @@ region text, exec, align=16
                     end
                 end
 
-                // ---- Event 2: Control Channels H_NETD_CTL0 (KEY_CTL0 == 400) & H_NETD_CTL1 (KEY_CTL1 == 401) ----
-                movi @t0, KEY_CTL0
-                if t1 == t0 then
-                    addr @t0, ev_buf
-                    a1 = mem64[t0 + ipc.PortEvent.result0]
-                    a0 = 0
-                    invoke handle_ctl_event
-                    goto .r0_loop
-                end
-                movi @t0, KEY_CTL1
-                if t1 == t0 then
-                    addr @t0, ev_buf
-                    a1 = mem64[t0 + ipc.PortEvent.result0]
-                    a0 = 1
-                    invoke handle_ctl_event
-                    goto .r0_loop
+                // ---- Event 2: Control Channels (KEY_CTL_BASE..KEY_CTL_BASE+MAX_NET_CLIENTS-1 == 700..715) ----
+                movi @t0, KEY_CTL_BASE
+                if t1 >=u t0 then
+                    idx = t1
+                    idx -= t0
+                    if idx <u MAX_NET_CLIENTS then
+                        addr @t0, ev_buf
+                        a1 = mem64[t0 + ipc.PortEvent.result0]
+                        a0 := idx
+                        invoke handle_ctl_event
+                        goto .r0_loop
+                    end
                 end
 
                 // ---- Event 2b: Live Handover Control Channel H_NETD_HANDOVER (KEY_HANDOVER == 402) ----
@@ -5393,6 +5960,8 @@ region text, exec, align=16
                                     mem32[sk + tcp.TcpSock.retx_count] = t0:32
                                     if t0:32 >u tcp.TCP_RETX_MAX then
                                         // Max retries exceeded -> timeout!
+                                        a0 = mem8[sk + tcp.TcpSock.owner_cli]
+                                        invoke cli_dec_sock
                                         t1 = tcp.TcpState__Closed
                                         mem32[sk + tcp.TcpSock.state] = t1:32
                                         t1 = 0
@@ -5494,6 +6063,8 @@ region text, exec, align=16
                                         mem8[sk + UdpSlot.op] = t1
                                         mem8[sk + UdpSlot.arp_wait] = t1
                                         mem64[sk + UdpSlot.deadline_ns] = t1
+                                        a0 = mem8[sk + UdpSlot.cli]
+                                        invoke cli_dec_udp
                                         t0 = mem64[stack + frame.tmp_v]
                                         if t0 == 1 then
                                             a1 = pnet.NETD_OP_DNS_A

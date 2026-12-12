@@ -432,6 +432,8 @@ region bss, write, nobits, align=16
     k_net_prev_img_h:      reserve u64
     k_net_escrow_a_h:      reserve u64
     k_net_escrow_s_h:      reserve u64
+    k_net_escrow_h_h:      reserve u64
+    k_net_http_cli_h:      reserve u64
     k_net_ho_h:            reserve u64
     k_net_blob_h:          reserve u64
     k_net_blob_len:        reserve u64
@@ -442,7 +444,7 @@ region bss, write, nobits, align=16
     k_ho_msg_tx:           reserve u8[handover.HandoverControlMsg.SIZE]
     k_ho_msg_rx:           reserve u8[handover.HandoverControlMsg.SIZE]
     k_ho_grants:           reserve u8[8 * st.HandleGrant.SIZE]
-    k_ho_sock_h:           reserve u64[64]
+    k_ho_sock_h:           reserve u64[96]
     k_ho_ev_buf:           reserve u8[ipc.PortEvent.SIZE]
     k_ho_desc:             reserve u8[ipc.ChanMsgDesc.SIZE]
     k_ho_rx_h:             reserve u64[8]
@@ -6305,6 +6307,10 @@ _start:
                 invoke overseer_close_h
                 addr @a0, k_net_escrow_s_h
                 invoke overseer_close_h
+                addr @a0, k_net_escrow_h_h
+                invoke overseer_close_h
+                addr @a0, k_net_http_cli_h
+                invoke overseer_close_h
                 addr @a0, k_net_blob_h
                 invoke overseer_close_h
                 t1 = 0
@@ -9720,7 +9726,7 @@ _start:
                 mem64[t0 + st.JobQuotaDesc.mem_limit] = r0
                 t1 = 100
                 mem32[t0 + st.JobQuotaDesc.cpu_weight] = t1:32
-                t1 = 64
+                t1 = 192
                 mem32[t0 + st.JobQuotaDesc.max_handles] = t1:32
                 t1 = 0
                 mem64[t0 + st.JobQuotaDesc.cpu_mask] = t1
@@ -9734,11 +9740,12 @@ _start:
                     goto .fail
                 end
 
-                // HandleGrant[4]:
+                // HandleGrant[4..5]:
                 //   Slot 3 = k_net_dev_h      (GRANT_DUP)
-                //   Slot 4 = k_net_escrow_a_h (GRANT_DUP — escrowed!)
-                //   Slot 5 = k_net_escrow_s_h (GRANT_DUP — escrowed!)
+                //   Slot 4 = k_net_escrow_a_h (GRANT_DUP — escrowed agent CTL0)
+                //   Slot 5 = k_net_escrow_s_h (GRANT_DUP — escrowed shell CTL1)
                 //   Slot 6 = ho_svc           (GRANT_MOVE — H_NETD_HANDOVER)
+                //   Slot 7 = k_net_escrow_h_h (GRANT_DUP — escrowed http/broker CTL2, when present)
                 addr @t0, grants_buf
                 addr @a0, k_net_dev_h
                 t1 = mem64[a0]
@@ -9786,11 +9793,26 @@ _start:
                 t1 = 0
                 mem32[t0 + st.HandleGrant.pad] = t1:32
 
+                a1 = 4
+                addr @a0, k_net_escrow_h_h
+                t1 = mem64[a0]
+                if t1 ~= 0 then
+                    t0 += st.HandleGrant.SIZE
+                    mem64[t0 + st.HandleGrant.src_handle] = t1
+                    t1 = 7
+                    mem32[t0 + st.HandleGrant.dst_slot] = t1:32
+                    movi @t1, typ.RIGHT_ALL
+                    mem32[t0 + st.HandleGrant.rights_mask] = t1:32
+                    t1 = 0
+                    mem32[t0 + st.HandleGrant.flags] = t1:32
+                    mem32[t0 + st.HandleGrant.pad] = t1:32
+                    a1 = 5
+                end
+
                 addr @t0, desc_buf
                 addr @t1, grants_buf
                 mem64[t0 + st.ProcSpawnDesc.grants_ptr] = t1
-                t1 = 4
-                mem32[t0 + st.ProcSpawnDesc.grants_len] = t1:32
+                mem32[t0 + st.ProcSpawnDesc.grants_len] = a1:32
                 t1 = 0
                 mem32[t0 + st.ProcSpawnDesc.flags] = t1:32
                 mem64[t0 + st.ProcSpawnDesc.entry_arg] = earg
@@ -10004,7 +10026,7 @@ _start:
                     a5 = mem64[a3 + a4]
                     a0 = 0
                     mem64[a3 + a4] = a0
-                    if sock_got <u 64 then
+                    if sock_got <u 96 then
                         addr @a3, k_ho_sock_h
                         a4 := sock_got
                         a4 <<= 3
@@ -10064,7 +10086,7 @@ _start:
                         a5 = mem64[a3 + a4]
                         a0 = 0
                         mem64[a3 + a4] = a0
-                        if sock_got <u 64 then
+                        if sock_got <u 96 then
                             addr @a3, k_ho_sock_h
                             a4 := sock_got
                             a4 <<= 3
@@ -12171,6 +12193,10 @@ _start:
                 mem64[t0] = t1
                 addr @t0, k_net_escrow_s_h
                 mem64[t0] = t1
+                addr @t0, k_net_escrow_h_h
+                mem64[t0] = t1
+                addr @t0, k_net_http_cli_h
+                mem64[t0] = t1
                 addr @t0, k_net_ho_h
                 mem64[t0] = t1
                 addr @t0, k_net_blob_h
@@ -12589,6 +12615,36 @@ _start:
                         addr @t0, k_net_escrow_s_h
                         mem64[t0] = r_e
 
+                        // Create channel pair 3: (k_net_http_cli_h, k_net_escrow_h_h) for http.exe / broker Slot 7
+                        a0 = sc.SYS_CHAN_CREATE
+                        movi @a1, H_ROOT_JOB
+                        a2 = 16
+                        a3 = 0
+                        addr @a4, m5_ends
+                        invoke usys.u_syscall5
+                        if r1 ~= err.OK then
+                            a0 = sc.SYS_HANDLE_CLOSE
+                            a1 := r_b
+                            a2 = 0
+                            invoke usys.u_syscall5
+                            a0 = sc.SYS_HANDLE_CLOSE
+                            a1 := r_d
+                            a2 = 0
+                            invoke usys.u_syscall5
+                            addr @a0, k_net_escrow_a_h
+                            invoke overseer_close_h
+                            addr @a0, k_net_escrow_s_h
+                            invoke overseer_close_h
+                            goto .netd_done
+                        end
+                        addr @t0, m5_ends
+                        t1 = mem64[t0 + 0]                  // k_net_http_cli_h -> held in overseer BSS for http.exe
+                        addr @a0, k_net_http_cli_h
+                        mem64[a0] = t1
+                        t1 = mem64[t0 + 8]                  // k_net_escrow_h_h -> escrowed network.exe Slot 7 (CTL2)
+                        addr @a0, k_net_escrow_h_h
+                        mem64[a0] = t1
+
                         addr @t0, k_netd_img_h
                         a0 = mem64[t0]
                         a1 = 0
@@ -12610,13 +12666,19 @@ _start:
                         else
                             a0 = sc.SYS_HANDLE_CLOSE
                             a1 := r_b
+                            a2 = 0
                             invoke usys.u_syscall5
                             a0 = sc.SYS_HANDLE_CLOSE
                             a1 := r_d
+                            a2 = 0
                             invoke usys.u_syscall5
                             addr @a0, k_net_escrow_a_h
                             invoke overseer_close_h
                             addr @a0, k_net_escrow_s_h
+                            invoke overseer_close_h
+                            addr @a0, k_net_escrow_h_h
+                            invoke overseer_close_h
+                            addr @a0, k_net_http_cli_h
                             invoke overseer_close_h
                         end
                     end

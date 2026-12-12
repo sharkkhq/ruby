@@ -1,6 +1,6 @@
 // user/lib/network_messages.asm — Frozen netd v2 Client Service Control Protocol (0 bytes emitted)
-// Spoken over per-client ChannelEnds granted by overseer (netd Slot 4 = agent, Slot 5 = shell).
-// Every request echoes (version, op, req_id) in NetRespHdr; CONNECT moves 1 ByteStream handle on OK.
+// Spoken over per-client ChannelEnds granted by overseer (Slots 4/5/7) or minted via OPEN_CLIENT.
+// Every request echoes (version, op, req_id) in NetRespHdr; CONNECT moves 1 ByteStream, OPEN_CLIENT moves 1 ChannelEnd.
 
 NETD_PROTO_MAGIC    = 0x4E455444            // "NETD"
 NETD_PROTO_VERSION  = 2
@@ -11,6 +11,7 @@ NETD_OP_DNS_A       = 2                     // resolve ASCII hostname payload ->
 NETD_OP_SNTP_TIME   = 3                     // query Unix epoch seconds via UDP SNTP (ipv4_be/port override if nonzero) -> aux0
 NETD_OP_STATUS      = 4                     // query netd link/MAC/IP -> 16B NetStatusPayload follows NetRespHdr
 NETD_OP_CANCEL      = 5                     // cancel pending req_id (in arg0) for requesting client
+NETD_OP_OPEN_CLIENT = 6                     // mint dynamic client ChannelEnd (arg0=max_sockets: 0->4, clamped 1..8) -> moves 1 ChannelEnd, aux0=cli_idx
 
 struct NetReqHdr, layout=c
     magic:      u32                         // +0x00  NETD_PROTO_MAGIC
@@ -20,7 +21,7 @@ struct NetReqHdr, layout=c
     port:       u16                         // +0x0C  TCP/UDP destination port (host byte order)
     flags:      u16                         // +0x0E  reserved (0)
     ipv4_be:    u32                         // +0x10  IPv4 address in network byte order (0=default)
-    arg0:       u32                         // +0x14  target req_id for CANCEL / aux
+    arg0:       u32                         // +0x14  target req_id (CANCEL) / max_sockets (OPEN_CLIENT) / aux
 end
 assert NetReqHdr.SIZE == 24
 
@@ -30,7 +31,7 @@ struct NetRespHdr, layout=c
     op:         u16                         // +0x06  echoed NETD_OP_*
     req_id:     u32                         // +0x08  echoed caller req_id
     status:     i32                         // +0x0C  canonical Ruby error code (0=OK, <0=ERR_*)
-    aux0:       u64                         // +0x10  ipv4_be / unix_epoch_sec / sock_idx
+    aux0:       u64                         // +0x10  ipv4_be / unix_epoch_sec / sock_idx / cli_idx
 end
 assert NetRespHdr.SIZE == 24
 
