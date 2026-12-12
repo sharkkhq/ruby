@@ -496,7 +496,39 @@ def run_virtio_gpu_suite(arch: str, save_dir: str | None) -> None:
             dark_wp = px(dw, dp, 40, 200)
             if dark_wp[0] + dark_wp[1] + dark_wp[2] >= wp_px[0] + wp_px[1] + wp_px[2]:
                 raise RuntimeError(f"Dark wallpaper did not darken: light={wp_px} dark={dark_wp}")
-            print(f"  [PASS 5/8] Wingull Quick Settings switched live to Dark + Purple (dark_wp={dark_wp})")
+
+            def _bright_ink_count(img_w: int, img_pix: bytes, x0: int, y0: int, x1: int, y1: int) -> int:
+                cnt = 0
+                for yy in range(y0, y1):
+                    for xx in range(x0, x1):
+                        r, g, b = px(img_w, img_pix, xx, yy)
+                        if r + g + b >= 450:
+                            cnt += 1
+                return cnt
+
+            apps_ink_100 = _bright_ink_count(dw, dp, 12, 4, 130, 24)
+            # Click "Larger" (130%) text scale pill in Quick Settings Row 6 (x=748+16+160+38=962, y=32+258+12=302)
+            pos = len(out)
+            qmp.click(962, 302, w, h)
+            ok, out = read_since(fd, pos, "text_scale=2", out, timeout=8.0)
+            if not ok:
+                raise RuntimeError(f"Quick Settings Larger text_scale=2 did not apply\n--- serial tail ---\n{out[pos:]}")
+            time.sleep(0.45)
+            ppm_qs_ts = os.path.join(td, "06b_text_scale_larger.ppm")
+            qmp.screendump(ppm_qs_ts)
+            if save_dir:
+                save_ppm_as_png(ppm_qs_ts, os.path.join(save_dir, "06b_text_scale_larger.png"))
+            tsw, tsh, tsp = parse_ppm(ppm_qs_ts)
+            apps_ink_130 = _bright_ink_count(tsw, tsp, 12, 4, 130, 24)
+            if apps_ink_130 <= apps_ink_100:
+                raise RuntimeError(
+                    f"Text scaling (130%) did not increase rendered glyph ink in Wingull bar: "
+                    f"default={apps_ink_100} px vs larger={apps_ink_130} px"
+                )
+            print(
+                f"  [PASS 5/8] Wingull Quick Settings switched live to Dark + Purple + Larger 130% text "
+                f"(dark_wp={dark_wp}, apps_ink={apps_ink_100}->{apps_ink_130} px)"
+            )
 
             # Close Quick Settings popover by clicking top-right indicator again
             qmp.click(985, 14, w, h)
@@ -578,7 +610,9 @@ def run_virtio_gpu_suite(arch: str, save_dir: str | None) -> None:
                 raise RuntimeError(f"Onboarding.app unexpectedly re-launched after onboarding_complete=true!\n--- serial ---\n{out2}")
             if "[porygon] appearance theme=1 accent=1" not in out2:
                 raise RuntimeError(f"Persisted Dark+Purple appearance not restored from /Settings/desktop.toml!\n--- serial ---\n{out2}")
-            print("  [PASS 9/9] Second boot skipped Onboarding.app & restored persisted /Settings/desktop.toml (Dark + Purple)")
+            if "text_scale=2" not in out2:
+                raise RuntimeError(f"Persisted text_scale=2 not restored from /Settings/desktop.toml!\n--- serial ---\n{out2}")
+            print("  [PASS 9/9] Second boot skipped Onboarding.app & restored persisted /Settings/desktop.toml (Dark + Purple + Larger 130% text)")
         finally:
             if p2.poll() is None:
                 p2.kill()
