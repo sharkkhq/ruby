@@ -124,7 +124,109 @@ app = {
         return ui_show_toast(m)
     end,
     every = function(self, ms, fn_name) return ui_set_interval(ms, fn_name) end,
+    lock = function(self) return ui_lock_session() end,
     close = function(self) return ui_close() end,
+}
+
+local function _split_pipe(s)
+    local out = {}
+    local n = 0
+    local pos = 1
+    local len = #s
+    while true do
+        local sep = string.find(s, "|", pos, true)
+        n = n + 1
+        if sep then
+            out[n] = string.sub(s, pos, sep - 1)
+            pos = sep + 1
+        else
+            out[n] = string.sub(s, pos, len)
+            break
+        end
+    end
+    return out
+end
+
+local function _bad_user_arg(s)
+    if type(s) ~= "string" then return false end
+    return string.find(s, "|", 1, true) ~= nil or string.find(s, "\n", 1, true) ~= nil or string.find(s, "\r", 1, true) ~= nil
+end
+
+function ui_user_info()
+    local st, rep = __user_op(0, "")
+    if st ~= 0 or type(rep) ~= "string" or #rep == 0 then return nil end
+    local f = _split_pipe(rep)
+    return {
+        name = f[1] or "",
+        display_name = f[2] or "",
+        role = f[3] or "standard",
+        has_password = (f[4] == "1"),
+        auto_login = (f[5] == "1"),
+    }
+end
+
+function ui_user_list()
+    local out = {}
+    local st, rep = __user_op(3, "")
+    if st ~= 0 or type(rep) ~= "string" or #rep == 0 then return out end
+    local n = 0
+    local pos = 1
+    local len = #rep
+    while pos <= len do
+        local nl = string.find(rep, "\n", pos, true)
+        local line
+        if nl then
+            line = string.sub(rep, pos, nl - 1)
+            pos = nl + 1
+        else
+            line = string.sub(rep, pos, len)
+            pos = len + 1
+        end
+        if #line > 0 then
+            local f = _split_pipe(line)
+            n = n + 1
+            out[n] = {
+                name = f[1] or "",
+                display_name = f[2] or "",
+                role = f[3] or "standard",
+                has_password = (f[4] == "1"),
+            }
+        end
+    end
+    return out
+end
+
+function ui_user_passwd(old_pw, new_pw)
+    local o = tostring(old_pw or "")
+    local n = tostring(new_pw or "")
+    if _bad_user_arg(o) or _bad_user_arg(n) or (#o + #n + 1 > 243) then
+        return false, "invalid"
+    end
+    local st, rep = __user_op(1, o .. "|" .. n)
+    if st == 0 then return true, nil end
+    if st < 0 then return false, "timeout" end
+    return false, (type(rep) == "string" and #rep > 0) and rep or "denied"
+end
+
+function ui_user_create(name, display, role, pw)
+    local u = tostring(name or "")
+    local d = tostring(display or "")
+    local r = tostring(role or "standard")
+    local p = tostring(pw or "")
+    if _bad_user_arg(u) or _bad_user_arg(d) or _bad_user_arg(r) or _bad_user_arg(p) or (#u + #d + #r + #p + 3 > 243) then
+        return false, "invalid"
+    end
+    local st, rep = __user_op(2, u .. "|" .. d .. "|" .. r .. "|" .. p)
+    if st == 0 then return true, nil end
+    if st < 0 then return false, "timeout" end
+    return false, (type(rep) == "string" and #rep > 0) and rep or "denied"
+end
+
+users = {
+    info = function(self) return ui_user_info() end,
+    list = function(self) return ui_user_list() end,
+    set_password = function(self, old_pw, new_pw) return ui_user_passwd(old_pw, new_pw) end,
+    create = function(self, name, display, role, pw) return ui_user_create(name, display, role, pw) end,
 }
 
 window = {

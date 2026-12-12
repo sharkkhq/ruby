@@ -188,6 +188,7 @@ SHELL_LOCK_SESSION     = 223                    // Emerald -> Porygon: LockSessi
 SHELL_UNLOCK_ATTEMPT   = 224                    // Porygon -> Emerald: UnlockAttemptMsg (username + password bytes)
 SHELL_UNLOCK_RESULT    = 225                    // Emerald -> Porygon: Header (aux: 0=unlock, 1=error, 2=rate-limited; serial=cooldown_ms)
 SHELL_LOG_OUT          = 226                    // Wingull / Porygon lock screen -> Emerald: clean session logout / switch user
+SHELL_USER_OP          = 227                    // Settings -> Emerald -> Overseer -> Settings: UserOpMsg (info/passwd/create/list)
 
 // ---- Display Info Flags (DisplayInfoMsg.flags) ----
 DISPLAY_FLAG_HAS_EDID  = 0x0001
@@ -511,3 +512,11 @@ struct UnlockAttemptMsg, layout=c
     password:          u8[72]                   // +0x38 UTF-8 password bytes (scrubbed immediately by sender)
 end
 assert UnlockAttemptMsg.SIZE == 128
+
+struct UserOpMsg, layout=c
+    header:            Header                   // +0x00 (16 B; aux = subop: 0=info, 1=set_password, 2=create_user, 3=list_users)
+    arg_len:           u32                      // +0x10 0..251
+    status:            i32                      // +0x14 0=ok, 1=denied, 2=invalid/exists
+    payload:           u8[252]                  // +0x18 UTF-8 request args or reply body (scrubbed immediately when carrying secrets)
+end
+assert UserOpMsg.SIZE == 276

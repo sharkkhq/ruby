@@ -196,11 +196,15 @@ str_verb_logout: byte "logout", 0
 str_verb_uinfo:  byte "user_info", 0
 str_verb_auth:   byte "auth ", 0
 str_verb_upw:    byte "user_passwd ", 0
+str_verb_ucreate: byte "user_create ", 0
+str_verb_ulist:  byte "user_list", 0
 str_rep_user:    byte "user ", 0
 str_rep_ok_adm:  byte "ok admin ", 0
 str_rep_ok_std:  byte "ok standard ", 0
 str_rep_ok_s:    byte "ok", 0
 str_rep_denied:  byte "denied", 0
+str_rep_exists:  byte "exists", 0
+str_rep_invalid: byte "invalid", 0
 str_rep_wait:    byte "wait ", 0
 str_role_adm:    byte "admin", 0
 str_role_std:    byte "standard", 0
@@ -8345,7 +8349,504 @@ _start:
                     end
                 end
 
+                // 7. "user_list" -> newline-separated "<name>|<display>|<role>|<has_pw>"
+                addr @a0, k_msg_buf
+                a1 := mlen
+                addr @a2, str_verb_ulist
+                invoke overseer_streq
+                if r0 ~= 0 then
+                    invoke overseer_handle_user_list
+                    r0 = 0
+                    goto .done
+                end
+
+                // 8. "user_create <name>|<display>|<role>|<pw>"
+                if mlen >=u 12 then
+                    addr @a0, k_msg_buf
+                    a1 = 12
+                    addr @a2, str_verb_ucreate
+                    invoke overseer_streq
+                    if r0 ~= 0 then
+                        a0 := mlen
+                        invoke overseer_handle_user_create
+                        r0 = 0
+                        goto .done
+                    end
+                end
+
                 r0 = 0
+            .done:
+            end
+            ret
+        end
+
+    // overseer_handle_user_list() — replies with newline-separated "<name>|<display>|<role>|<has_pw>" (never exposes salts/hashes)
+    align 4
+    overseer_handle_user_list:
+        do
+            let off @ abi.s0, uidx @ abi.s1, ucnt @ abi.s2, rec @ abi.s3
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4
+            let r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, align 16
+                off = 0
+                uidx = 0
+                addr @t0, k_user_count
+                ucnt = mem64[t0]
+                if ucnt >u MAX_USERS then
+                    ucnt = MAX_USERS
+                end
+                while uidx <u ucnt do
+                    if uidx >u 0 then
+                        if off <u 251 then
+                            addr @t0, k_rep_buf
+                            t1 = 10
+                            mem8[t0 + off] = t1
+                            off += 1
+                        end
+                    end
+                    movi @t0, UserRecord.SIZE
+                    t0 *= uidx
+                    addr @rec, k_users
+                    rec += t0
+
+                    addr @a0, k_rep_buf
+                    a1 := off
+                    a2 = 251
+                    a3 := rec
+                    a3 += UserRecord.name
+                    a4:32 = mem32[rec + UserRecord.name_len]
+                    invoke overseer_buf_append
+                    off := r0
+
+                    if off <u 251 then
+                        addr @t0, k_rep_buf
+                        t1 = '|'
+                        mem8[t0 + off] = t1
+                        off += 1
+                    end
+
+                    addr @a0, k_rep_buf
+                    a1 := off
+                    a2 = 251
+                    a3 := rec
+                    a3 += UserRecord.display_name
+                    a4:32 = mem32[rec + UserRecord.display_len]
+                    invoke overseer_buf_append
+                    off := r0
+
+                    if off <u 251 then
+                        addr @t0, k_rep_buf
+                        t1 = '|'
+                        mem8[t0 + off] = t1
+                        off += 1
+                    end
+
+                    addr @a0, k_rep_buf
+                    a1 := off
+                    a2 = 251
+                    t1:32 = mem32[rec + UserRecord.role]
+                    if t1:32 ~= 0 then
+                        addr @a3, str_role_adm
+                        a4 = 5
+                    else
+                        addr @a3, str_role_std
+                        a4 = 8
+                    end
+                    invoke overseer_buf_append
+                    off := r0
+
+                    if off <u 251 then
+                        addr @t0, k_rep_buf
+                        t1 = '|'
+                        mem8[t0 + off] = t1
+                        off += 1
+                    end
+
+                    if off <u 251 then
+                        addr @t0, k_rep_buf
+                        t1:32 = mem32[rec + UserRecord.has_password]
+                        if t1:32 ~= 0 then
+                            t1 = '1'
+                        else
+                            t1 = '0'
+                        end
+                        mem8[t0 + off] = t1
+                        off += 1
+                    end
+
+                    uidx += 1
+                end
+                addr @a0, k_rep_buf
+                a1 := off
+                invoke overseer_ray_reply
+            end
+            ret
+        end
+
+    // overseer_handle_user_create(mlen) — admin-only user creation + provisioning + atomic users.toml save
+    align 4
+    overseer_handle_user_create:
+        do
+            let mlen @ abi.s0, p1 @ abi.s1, p2 @ abi.s2, p3 @ abi.s3, rec @ abi.s4, uidx @ abi.s5
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4
+            let r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, abi.s5, locals(salt: u8[16], tag: u8[32], role_v: u64, nlen: u64, dlen: u64, plen: u64), align 16
+                mlen := a0
+
+                // 1. Verify active user has role == 1 (admin)
+                addr @t0, k_active_user
+                t1 = mem64[t0]
+                movi @a0, UserRecord.SIZE
+                a0 *= t1
+                addr @rec, k_users
+                rec += a0
+                a1:32 = mem32[rec + UserRecord.role]
+                if a1:32 == 0 then
+                    goto .reply_denied
+                end
+
+                // 2. Check user_count < MAX_USERS
+                addr @t0, k_user_count
+                uidx = mem64[t0]
+                if uidx >=u MAX_USERS then
+                    goto .reply_exists
+                end
+
+                // 3. Parse 3 '|' separators in k_msg_buf[12..mlen)
+                p1 = 12
+                while p1 <u mlen do
+                    addr @t0, k_msg_buf
+                    a0 = mem8[t0 + p1]
+                    if a0 == '|' then
+                        break
+                    end
+                    p1 += 1
+                end
+                if p1 >=u mlen then
+                    goto .reply_invalid
+                end
+
+                p2 := p1
+                p2 += 1
+                while p2 <u mlen do
+                    addr @t0, k_msg_buf
+                    a0 = mem8[t0 + p2]
+                    if a0 == '|' then
+                        break
+                    end
+                    p2 += 1
+                end
+                if p2 >=u mlen then
+                    goto .reply_invalid
+                end
+
+                p3 := p2
+                p3 += 1
+                while p3 <u mlen do
+                    addr @t0, k_msg_buf
+                    a0 = mem8[t0 + p3]
+                    if a0 == '|' then
+                        break
+                    end
+                    p3 += 1
+                end
+                if p3 >=u mlen then
+                    goto .reply_invalid
+                end
+
+                // Compute field lengths
+                a0 := p1
+                a0 -= 12
+                mem64[stack + frame.nlen] = a0
+                if a0 == 0 then
+                    goto .reply_invalid
+                end
+                if a0 >u 31 then
+                    goto .reply_invalid
+                end
+
+                a1 := p2
+                a1 -= p1
+                a1 -= 1
+                mem64[stack + frame.dlen] = a1
+                if a1 == 0 then
+                    goto .reply_invalid
+                end
+                if a1 >u 63 then
+                    goto .reply_invalid
+                end
+
+                a2 := mlen
+                a2 -= p3
+                a2 -= 1
+                mem64[stack + frame.plen] = a2
+                if a2 >u 71 then
+                    goto .reply_invalid
+                end
+
+                // 4. Validate name characters: [a-z0-9_-]
+                a3 = 12
+                while a3 <u p1 do
+                    addr @t0, k_msg_buf
+                    a4 = mem8[t0 + a3]
+                    t1 = 0
+                    if a4 >=u 'a' then
+                        if a4 <=u 'z' then
+                            t1 = 1
+                        end
+                    end
+                    if a4 >=u '0' then
+                        if a4 <=u '9' then
+                            t1 = 1
+                        end
+                    end
+                    if a4 == '_' then
+                        t1 = 1
+                    elseif a4 == '-' then
+                        t1 = 1
+                    end
+                    if t1 == 0 then
+                        goto .reply_invalid
+                    end
+                    a3 += 1
+                end
+
+                // 5. Validate display_name characters: printable, no '"' or '\'
+                a3 := p1
+                a3 += 1
+                while a3 <u p2 do
+                    addr @t0, k_msg_buf
+                    a4 = mem8[t0 + a3]
+                    if a4 <u 0x20 then
+                        goto .reply_invalid
+                    end
+                    if a4 == '"' then
+                        goto .reply_invalid
+                    end
+                    if a4 == 92 then
+                        goto .reply_invalid
+                    end
+                    a3 += 1
+                end
+
+                // 6. Parse role field [p2+1..p3)
+                a1 := p3
+                a1 -= p2
+                a1 -= 1
+                a2 = 0
+                if a1 == 0 then
+                    a2 = 0
+                elseif a1 == 1 then
+                    addr @t0, k_msg_buf
+                    a3 := p2
+                    a3 += 1
+                    a4 = mem8[t0 + a3]
+                    if a4 == '1' then
+                        a2 = 1
+                    elseif a4 == '0' then
+                        a2 = 0
+                    else
+                        goto .reply_invalid
+                    end
+                else
+                    addr @a0, k_msg_buf
+                    a0 += p2
+                    a0 += 1
+                    addr @a2, str_role_adm
+                    invoke overseer_streq
+                    if r0 ~= 0 then
+                        a2 = 1
+                    else
+                        addr @a0, k_msg_buf
+                        a0 += p2
+                        a0 += 1
+                        a1 := p3
+                        a1 -= p2
+                        a1 -= 1
+                        addr @a2, str_role_std
+                        invoke overseer_streq
+                        if r0 ~= 0 then
+                            a2 = 0
+                        else
+                            goto .reply_invalid
+                        end
+                    end
+                end
+                mem64[stack + frame.role_v] = a2
+
+                // 7. Check duplicate username across 0..<uidx
+                a4 = 0
+                while a4 <u uidx do
+                    movi @t0, UserRecord.SIZE
+                    t0 *= a4
+                    addr @rec, k_users
+                    rec += t0
+                    a0:32 = mem32[rec + UserRecord.name_len]
+                    a1 = mem64[stack + frame.nlen]
+                    if a0 == a1 then
+                        a0 := rec
+                        a0 += UserRecord.name
+                        addr @a1, k_msg_buf
+                        a1 += 12
+                        a2 = mem64[stack + frame.nlen]
+                        // Save loop counter a4 across call using p2 (done with p2? No, p2 is used below? Wait: we only need p1, p3, nlen, dlen, plen, role_v!)
+                        // Use t0? No, save a4 in rec? Actually p2 is no longer needed!
+                        p2 := a4
+                        invoke mem.ct_eq
+                        a4 := p2
+                        if r0 ~= 0 then
+                            goto .reply_exists
+                        end
+                    end
+                    a4 += 1
+                end
+
+                // 8. Populate new UserRecord at k_users[uidx]
+                movi @t0, UserRecord.SIZE
+                t0 *= uidx
+                addr @rec, k_users
+                rec += t0
+                a0 := rec
+                movi @a1, UserRecord.SIZE
+                invoke mem.zero
+
+                a0 := rec
+                a0 += UserRecord.name
+                addr @a1, k_msg_buf
+                a1 += 12
+                a2 = mem64[stack + frame.nlen]
+                invoke mem.copy
+                a0 = mem64[stack + frame.nlen]
+                mem32[rec + UserRecord.name_len] = a0:32
+
+                a0 := rec
+                a0 += UserRecord.display_name
+                addr @a1, k_msg_buf
+                a1 += p1
+                a1 += 1
+                a2 = mem64[stack + frame.dlen]
+                invoke mem.copy
+                a0 = mem64[stack + frame.dlen]
+                mem32[rec + UserRecord.display_len] = a0:32
+
+                a0 = mem64[stack + frame.role_v]
+                mem32[rec + UserRecord.role] = a0:32
+                a0 = 0
+                mem32[rec + UserRecord.auto_login] = a0:32
+
+                // 9. Hash password via Argon2id if non-empty
+                a1 = mem64[stack + frame.plen]
+                if a1 >u 0 then
+                    addr_stack @a0, frame.salt
+                    invoke overseer_fill_rng16
+                    addr @a0, k_msg_buf
+                    a0 += p3
+                    a0 += 1
+                    a1 = mem64[stack + frame.plen]
+                    addr_stack @a2, frame.salt
+                    addr_stack @a3, frame.tag
+                    invoke overseer_argon2_hash
+                    if r0 == 0 then
+                        a0 := rec
+                        movi @a1, UserRecord.SIZE
+                        invoke mem.secure_zero
+                        goto .reply_denied
+                    end
+                    a0 := rec
+                    a0 += UserRecord.salt
+                    addr_stack @a1, frame.salt
+                    a2 = 16
+                    invoke mem.copy
+                    a0 := rec
+                    a0 += UserRecord.tag
+                    addr_stack @a1, frame.tag
+                    a2 = 32
+                    invoke mem.copy
+                    a0 = 1
+                    mem32[rec + UserRecord.has_password] = a0:32
+                end
+
+                // 10. Scrub all secret buffers before disk write
+                addr_stack @a0, frame.salt
+                a1 = 16
+                invoke mem.secure_zero
+                addr_stack @a0, frame.tag
+                a1 = 32
+                invoke mem.secure_zero
+                addr @a0, k_msg_buf
+                a1 = 256
+                invoke mem.secure_zero
+
+                // 11. Commit user_count, provision user dirs, atomically write /Users/users.toml
+                a0 := uidx
+                a0 += 1
+                addr @t0, k_user_count
+                mem64[t0] = a0
+
+                a0 := uidx
+                invoke overseer_ensure_user_dirs
+                invoke overseer_save_users
+                if r0 ~= err.OK then
+                    addr @t0, k_user_count
+                    mem64[t0] = uidx
+                    a0 := rec
+                    movi @a1, UserRecord.SIZE
+                    invoke mem.secure_zero
+                    addr @a0, str_rep_denied
+                    a1 = 6
+                    invoke overseer_ray_reply
+                    goto .done
+                end
+
+                addr @a0, str_rep_ok_s
+                a1 = 2
+                invoke overseer_ray_reply
+                goto .done
+
+            .reply_denied:
+                addr_stack @a0, frame.salt
+                a1 = 16
+                invoke mem.secure_zero
+                addr_stack @a0, frame.tag
+                a1 = 32
+                invoke mem.secure_zero
+                addr @a0, k_msg_buf
+                a1 = 256
+                invoke mem.secure_zero
+                addr @a0, str_rep_denied
+                a1 = 6
+                invoke overseer_ray_reply
+                goto .done
+
+            .reply_exists:
+                addr_stack @a0, frame.salt
+                a1 = 16
+                invoke mem.secure_zero
+                addr_stack @a0, frame.tag
+                a1 = 32
+                invoke mem.secure_zero
+                addr @a0, k_msg_buf
+                a1 = 256
+                invoke mem.secure_zero
+                addr @a0, str_rep_exists
+                a1 = 6
+                invoke overseer_ray_reply
+                goto .done
+
+            .reply_invalid:
+                addr_stack @a0, frame.salt
+                a1 = 16
+                invoke mem.secure_zero
+                addr_stack @a0, frame.tag
+                a1 = 32
+                invoke mem.secure_zero
+                addr @a0, k_msg_buf
+                a1 = 256
+                invoke mem.secure_zero
+                addr @a0, str_rep_invalid
+                a1 = 7
+                invoke overseer_ray_reply
+
             .done:
             end
             ret

@@ -119,6 +119,8 @@ export const NAT_DATA_REPLY_FILE: u32      = 154
 export const NAT_READER_READ: u32          = 155
 export const NAT_READER_LOAD_MEDIA: u32    = 156
 export const NAT_READER_CLOSE: u32         = 157
+export const NAT_USER_OP: u32              = 158
+export const NAT_UI_LOCK_SESSION: u32      = 159
 
 // Kahlua value layout mirrors (verified against user/kahlua/kahlua/kahlua_core.hydro)
 const KVAL_NIL: u32   = 0
@@ -5151,6 +5153,20 @@ region text
         end
         local vm: *VmView = vm_ptr as *VmView
         return resolve_node_arg(&runner.tree, arg_slot(vm, nargs, arg_idx))
+    end
+
+    export function push_user_op_result(vm_ptr: *u8, nargs: u32, status: i64, ptr: *const u8, len: u64): i64
+        local vm: *VmView = vm_ptr as *VmView
+        kcore.kval_set_int(arg_slot(vm, nargs, 0) as *u8, status)
+        if (ptr as u64) ~= 0 and len > 0 then
+            local s: *u8 = kcore.kstr_new(vm_ptr, ptr, len)
+            if (s as u64) ~= 0 then
+                kcore.kval_set_str(arg_slot(vm, nargs, 1) as *u8, s)
+                return 2
+            end
+        end
+        kcore.kval_set_nil(arg_slot(vm, nargs, 1) as *u8)
+        return 2
     end
 
 end

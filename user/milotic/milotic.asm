@@ -347,6 +347,22 @@ contract reload_chooser_dir
     stack_net 0
 end
 
+contract os_user_op_rpc
+    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
+    outputs   abi.ret0, abi.ret1
+    clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
+    stack_max 1024
+    stack_net 0
+end
+
+contract os_lock_session
+    inputs    none
+    outputs   abi.ret0
+    clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
+    stack_max 512
+    stack_net 0
+end
+
 contract host_dispatch
     inputs    abi.arg0, abi.arg1, abi.arg2
     outputs   abi.ret0
@@ -499,6 +515,8 @@ region rodata, alloc, align=16
     str_reader_read:          byte "__reader_read"
     str_reader_load_media:    byte "__reader_load_media"
     str_reader_close:         byte "__reader_close"
+    str_user_op:              byte "__user_op"
+    str_ui_lock_session:      byte "ui_lock_session"
     str_sdk_xfer_data:        byte "__sdk_xfer_data"
     str_wp_day:               byte "default:day"
     str_wp_night:             byte "default:night"
@@ -3284,6 +3302,194 @@ region text, exec, align=16
             ret
         end
 
+    // os_user_op_rpc(subop=arg0, req_ptr=arg1, req_len=arg2, rep_buf=arg3, timeout_ms=arg4)
+    // -> (status=ret0: 0=ok, 1=denied, 2=invalid/exists, -1=timeout; rep_len=ret1)
+    align 4
+    os_user_op_rpc:
+        do
+            let subop @ abi.s0, rep_p @ abi.s1, dline @ abi.s2, sh @ abi.s3, st_v @ abi.s4, alen @ abi.s5
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, abi.s5, locals(tx: u8[proto.UserOpMsg.SIZE]), align 16
+                subop := a0
+                rep_p := a3
+                dline := a4             // temporarily hold timeout_ms
+                st_v := a1              // temporarily hold req_ptr
+                alen := a2              // temporarily hold req_len
+
+                addr @t0, rstate
+                sh = mem64[t0 + RuntimeState.settings_h]
+                if sh == 0 then
+                    r0 = 1
+                    r1 = 0
+                    goto .done
+                end
+
+                if alen >u 251 then
+                    r0 = 2
+                    r1 = 0
+                    goto .done
+                end
+
+                addr_stack @a0, frame.tx
+                movi @a1, proto.UserOpMsg.SIZE
+                invoke mem.zero
+
+                addr_stack @t0, frame.tx
+                t1 = proto.SHELL_USER_OP
+                mem16[t0 + proto.UserOpMsg.header + proto.Header.kind] = t1
+                mem32[t0 + proto.UserOpMsg.header + proto.Header.aux] = subop:32
+                mem32[t0 + proto.UserOpMsg.arg_len] = alen:32
+
+                if alen >u 0 then
+                    if st_v ~= 0 then
+                        addr_stack @a0, frame.tx
+                        a0 += proto.UserOpMsg.payload
+                        a1 := st_v
+                        a2 := alen
+                        invoke mem.copy
+                    end
+                end
+
+                a0 := sh
+                addr_stack @a1, frame.tx
+                movi @a2, proto.UserOpMsg.SIZE
+                a3 = 0
+                invoke window.send_raw
+                st_v := r0
+
+                // Immediately scrub stack tx buffer via mem.secure_zero!
+                addr_stack @a0, frame.tx
+                movi @a1, proto.UserOpMsg.SIZE
+                invoke mem.secure_zero
+
+                if st_v ~= err.OK then
+                    r0 = 1
+                    r1 = 0
+                    goto .done
+                end
+
+                // Compute absolute monotonic deadline_ns = now + timeout_ms * 1_000_000
+                invoke usys.u_clock_monotonic
+                movi @t0, 1000000
+                dline *= t0
+                dline += r0
+
+            .rx_loop:
+                a0 := sh
+                addr @a1, ev_rx_buf
+                movi @a2, ipc.CHAN_MAX_MSG_BYTES
+                a3 = 0
+                invoke window.receive_event
+                t0 = err.ERR_AGAIN
+                if r1 == t0 then
+                    a0 := sh
+                    movi @a1, ipc.SIG_READABLE | ipc.SIG_PEER_CLOSED
+                    a2 := dline
+                    invoke storage.wait_channel_signal_deadline
+                    t0 = err.ERR_TIMED_OUT
+                    if r0 == t0 then
+                        movi @r0, -1
+                        r1 = 0
+                        goto .done
+                    end
+                    if r0 ~= err.OK then
+                        r0 = 1
+                        r1 = 0
+                        goto .done
+                    end
+                    goto .rx_loop
+                end
+                if r1 ~= err.OK then
+                    r0 = 1
+                    r1 = 0
+                    goto .done
+                end
+
+                alen := r0              // received byte length
+                if alen >=u proto.UserOpMsg.SIZE then
+                    addr @t0, ev_rx_buf
+                    a0 = mem16[t0 + proto.UserOpMsg.header + proto.Header.kind]
+                    if a0 == proto.SHELL_USER_OP then
+                        a1:32 = mem32[t0 + proto.UserOpMsg.header + proto.Header.aux]
+                        if a1:32 == subop:32 then
+                            st_v:32 = mem32[t0 + proto.UserOpMsg.status]
+                            alen:32 = mem32[t0 + proto.UserOpMsg.arg_len]
+                            if alen >u 251 then
+                                alen = 251
+                            end
+                            if alen >u 0 then
+                                if rep_p ~= 0 then
+                                    a0 := rep_p
+                                    addr @a1, ev_rx_buf
+                                    a1 += proto.UserOpMsg.payload
+                                    a2 := alen
+                                    invoke mem.copy
+                                end
+                            end
+                            addr @a0, ev_rx_buf
+                            movi @a1, proto.UserOpMsg.SIZE
+                            invoke mem.secure_zero
+                            r0 := st_v
+                            r1 := alen
+                            goto .done
+                        end
+                    end
+                end
+
+                // Drain interleaved SHELL_SET_PREFS / SHELL_DISPLAY_INFO cleanly
+                addr @a0, runner
+                addr @a1, ev_rx_buf
+                a2 := alen
+                invoke rcore.apply_live_prefs
+                goto .rx_loop
+
+            .done:
+            end
+            ret
+        end
+
+    // os_lock_session() -> ret0 = 1 on success, 0 otherwise
+    align 4
+    os_lock_session:
+        do
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+            let r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
+            frame save abi.lr, locals(lreq: u8[proto.LockSessionRequest.SIZE]), align 16
+                addr @t0, rstate
+                t1 = mem64[t0 + RuntimeState.settings_h]
+                if t1 == 0 then
+                    r0 = 0
+                    goto .done
+                end
+                addr_stack @a0, frame.lreq
+                movi @a1, proto.LockSessionRequest.SIZE
+                invoke mem.zero
+
+                addr_stack @t0, frame.lreq
+                t1 = proto.SHELL_LOCK_SESSION
+                mem16[t0 + proto.LockSessionRequest.header + proto.Header.kind] = t1
+                t1 = proto.LockSessionRequest.SIZE
+                mem32[t0 + proto.LockSessionRequest.header + proto.Header.size] = t1:32
+                t1 = 0
+                mem32[t0 + proto.LockSessionRequest.header + proto.Header.aux] = t1:32
+
+                addr @t0, rstate
+                a0 = mem64[t0 + RuntimeState.settings_h]
+                addr_stack @a1, frame.lreq
+                movi @a2, proto.LockSessionRequest.SIZE
+                a3 = 0
+                invoke window.send_raw
+                if r0 == err.OK then
+                    r0 = 1
+                else
+                    r0 = 0
+                end
+            .done:
+            end
+            ret
+        end
+
     // host_dispatch(vm_ptr=arg0, nat_id=arg1, nargs=arg2) -> nret=ret0
     // Invoked synchronously by Kahlua VM via rt.rt_host_call for all registered `ui_*` & `fs_*` natives.
     align 4
@@ -3855,6 +4061,50 @@ region text, exec, align=16
                     invoke rcore.push_bool_result
                     nret := r0
 
+                elseif nid:32 == rcore.NAT_USER_OP then
+                    a0 := vmp
+                    a1 := nargs
+                    a2 = 0
+                    a3 = 0
+                    invoke rcore.extract_int_arg
+                    p1_l := r0
+                    a0 := vmp
+                    a1 := nargs
+                    a2 = 1
+                    addr @a3, dir_path_buf
+                    a4 = 243
+                    invoke rcore.extract_str_arg
+                    p2_l := r0
+                    a0 := p1_l
+                    addr @a1, dir_path_buf
+                    a2 := p2_l
+                    addr @a3, dir_path_buf2
+                    movi @a4, 8500
+                    invoke os_user_op_rpc
+                    p1_l := r0
+                    p2_l := r1
+                    addr @a0, dir_path_buf
+                    a1 = 256
+                    invoke mem.secure_zero
+                    a0 := vmp
+                    a1 := nargs
+                    a2 := p1_l
+                    addr @a3, dir_path_buf2
+                    a4 := p2_l
+                    invoke rcore.push_user_op_result
+                    nret := r0
+                    addr @a0, dir_path_buf2
+                    a1 = 256
+                    invoke mem.secure_zero
+
+                elseif nid:32 == rcore.NAT_UI_LOCK_SESSION then
+                    invoke os_lock_session
+                    a2 := r0
+                    a0 := vmp
+                    a1 := nargs
+                    invoke rcore.push_bool_result
+                    nret := r0
+
                 else
                     addr @a0, runner
                     a1 := vmp
@@ -4226,6 +4476,18 @@ region text, exec, align=16
                 addr @a1, str_reader_close
                 a2 = 14
                 a3 = rcore.NAT_READER_CLOSE
+                invoke kvm.kahlua_vm_register_native
+
+                addr @a0, kahlua_vm
+                addr @a1, str_user_op
+                a2 = 9
+                a3 = rcore.NAT_USER_OP
+                invoke kvm.kahlua_vm_register_native
+
+                addr @a0, kahlua_vm
+                addr @a1, str_ui_lock_session
+                a2 = 15
+                a3 = rcore.NAT_UI_LOCK_SESSION
                 invoke kvm.kahlua_vm_register_native
 
                 addr @a0, kahlua_vm
