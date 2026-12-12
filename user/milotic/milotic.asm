@@ -63,16 +63,45 @@ KEY_TOAST_TIMER  = 2
 KEY_SETTINGS     = 3
 KEY_APP_TIMER    = 4
 KEY_ANIM_TIMER   = 5
+KEY_DATA_RX_0    = 10
+KEY_DATA_RX_1    = 11
+KEY_DATA_TO_0    = 12
+KEY_DATA_TO_1    = 13
 
-ANIM_FRAME_NS    = 16000000
-KAHLUA_OUT_CAP   = 2048
-CALLBACK_BUF_CAP = 512
-TOAST_TIMEOUT_NS = 3000000000
-TELEM_CPUS_CAP   = 128
+ANIM_FRAME_NS           = 16000000
+KAHLUA_OUT_CAP          = 2048
+CALLBACK_BUF_CAP        = 1536
+TOAST_TIMEOUT_NS        = 3000000000
+TELEM_CPUS_CAP          = 128
+MAX_INFLIGHT_TRANSFERS  = 2
+MAX_READERS             = 4
+DATA_XFER_TIMEOUT_NS    = 5000000000
+UNTRUSTED_FS_TIMEOUT_NS = 2000000000
+FS_READ_MAX_BYTES       = 262144
+READER_KIND_NONE        = 0
+READER_KIND_FILE        = 1
+READER_KIND_VMO         = 2
 
 // ============================================================================
 // OS Runtime State (small BSS; large arenas live in private RW VmObjs)
 // ============================================================================
+
+struct InflightTransfer, layout=c
+    rx_h:                u64            // +0x00 (0 = slot free)
+    timer_id:            u64            // +0x08 active 5s timeout timer req_id
+    req_tag:             u64            // +0x10 Lua request tag
+end
+assert InflightTransfer.SIZE == 24
+
+struct OpenReader, layout=c
+    kind:                u32            // +0x00 0=free, 1=STORAGE_FILE, 2=VMO_RO
+    _pad0:               u32            // +0x04
+    handle:              u64            // +0x08 OBJ_CHANNEL_END or OBJ_VMOBJ
+    size_bytes:          u64            // +0x10 verified byte size
+    map_va:              u64            // +0x18 mapped RO VA (for VMO_RO)
+    map_len:             u64            // +0x20 page-aligned mapped len (for VMO_RO)
+end
+assert OpenReader.SIZE == 40
 
 struct RuntimeState, layout=c
     pool:                rt.SurfacePool // +0x00  (368 B: backing VmObj, old pool, native_w/h, cursor, frame pacing, prev_dirty_rects)
@@ -108,8 +137,11 @@ struct RuntimeState, layout=c
     anim_timer_is_long:  u32            // +0x138 1 if armed delay > ANIM_FRAME_NS (e.g. tooltip hover wait)
     _pad1:               u32            // +0x13C
     anim_timer_deadline: u64            // +0x140 monotonic deadline of active KEY_ANIM_TIMER
+    pending_send_tx:     u64            // +0x250 active tx_end handle during __sdk_fulfill_offer
+    xfers:               u8[MAX_INFLIGHT_TRANSFERS * InflightTransfer.SIZE]
+    readers:             u8[MAX_READERS * OpenReader.SIZE]
 end
-assert RuntimeState.SIZE == 0x250
+assert RuntimeState.SIZE == 0x328
 
 // ============================================================================
 // Machine-Checked Dual-Arch Contracts (100% Local Routine Coverage)
@@ -179,11 +211,99 @@ contract os_fs_copy
     stack_net 0
 end
 
+contract os_fs_read
+    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+    outputs   abi.ret0
+    clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
+    stack_max 8192
+    stack_net 0
+end
+
+contract os_fs_write
+    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+    outputs   abi.ret0
+    clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
+    stack_max 8192
+    stack_net 0
+end
+
+contract os_fs_stat
+    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+    outputs   abi.ret0
+    clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
+    stack_max 7680
+    stack_net 0
+end
+
+contract os_decode_media_from_mem
+    inputs    abi.arg0, abi.arg1, abi.arg2
+    outputs   abi.ret0
+    clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
+    stack_max 2048
+    stack_net 0
+end
+
 contract os_load_media
     inputs    abi.arg0, abi.arg1, abi.arg2
     outputs   abi.ret0
     clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
-    stack_max 7168
+    stack_max 7680
+    stack_net 0
+end
+
+contract os_data_request
+    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+    outputs   abi.ret0
+    clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
+    stack_max 2048
+    stack_net 0
+end
+
+contract os_data_reply_inline
+    inputs    abi.arg0, abi.arg1
+    outputs   abi.ret0
+    clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
+    stack_max 6144
+    stack_net 0
+end
+
+contract os_data_reply_file
+    inputs    abi.arg0, abi.arg1
+    outputs   abi.ret0
+    clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
+    stack_max 8192
+    stack_net 0
+end
+
+contract os_reader_read
+    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
+    outputs   abi.ret0
+    clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
+    stack_max 9216
+    stack_net 0
+end
+
+contract os_reader_load_media
+    inputs    abi.arg0, abi.arg1
+    outputs   abi.ret0
+    clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
+    stack_max 9216
+    stack_net 0
+end
+
+contract os_reader_close
+    inputs    abi.arg0
+    outputs   abi.ret0
+    clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
+    stack_max 512
+    stack_net 0
+end
+
+contract handle_data_rx_event
+    inputs    abi.arg0, abi.arg1
+    outputs   none
+    clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
+    stack_max 9216
     stack_net 0
 end
 
@@ -231,7 +351,7 @@ contract host_dispatch
     inputs    abi.arg0, abi.arg1, abi.arg2
     outputs   abi.ret0
     clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
-    stack_max 9216
+    stack_max 12288
     stack_net 0
 end
 
@@ -316,6 +436,10 @@ region rodata, alloc, align=16
         incbin "assets/emerald/styles/system.css"
     sys_css_end:
 
+    sdk_lua_start:
+        incbin "user/milotic/sdk.lua"
+    sdk_lua_end:
+
     // Kahlua host native names
     str_ui_set_text:       byte "ui_set_text"
     str_ui_set_value:      byte "ui_set_value"
@@ -363,6 +487,19 @@ region rodata, alloc, align=16
     str_ui_show_popover:      byte "ui_show_popover"
     str_ui_hide_popover:      byte "ui_hide_popover"
     str_ui_set_class:         byte "ui_set_class"
+    str_ui_launch_args:       byte "ui_launch_args"
+    str_fs_read:              byte "fs_read"
+    str_fs_write:             byte "fs_write"
+    str_fs_stat:              byte "fs_stat"
+    str_data_offer:           byte "__data_offer"
+    str_drag_legacy:          byte "__drag_legacy"
+    str_data_request:         byte "__data_request"
+    str_data_reply_inline:    byte "__data_reply_inline"
+    str_data_reply_file:      byte "__data_reply_file"
+    str_reader_read:          byte "__reader_read"
+    str_reader_load_media:    byte "__reader_load_media"
+    str_reader_close:         byte "__reader_close"
+    str_sdk_xfer_data:        byte "__sdk_xfer_data"
     str_wp_day:               byte "default:day"
     str_wp_night:             byte "default:night"
     str_wp_solid:             byte "default:solid"
@@ -1158,6 +1295,413 @@ region text, exec, align=16
             ret
         end
 
+    // os_fs_read(path_ptr, path_len, vm_ptr, nargs) -> nret (1: string or nil)
+    align 4
+    os_fs_read:
+        do
+            let vm_p @ abi.s0, nargs_v @ abi.s1, p_ptr @ abi.s2, p_len @ abi.s3, fsize @ abi.s4, nret @ abi.s5
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
+
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, abi.s5, locals(vmo_h: u64, map_va: u64, map_len: u64, info: u8[sproto.ObjectInfo.SIZE]), align 16
+                vm_p := a2
+                nargs_v:32 := a3:32
+                fsize = 0
+                nret = 1
+                t0 = 0
+                mem64[stack + frame.vmo_h] = t0
+                mem64[stack + frame.map_va] = t0
+                mem64[stack + frame.map_len] = t0
+
+                addr @t0, rstate
+                t1 = mem64[t0 + RuntimeState.storage_h]
+                if t1 == 0 then
+                    goto .push_nil
+                end
+
+                invoke storage.strip_slashes
+                p_ptr := r0
+                p_len := r1
+                if p_len == 0 then
+                    goto .push_nil
+                end
+
+                addr @t0, rstate
+                a0 = mem64[t0 + RuntimeState.storage_h]
+                a1 := t0
+                a1 += RuntimeState.fs_port_h
+                a2 = 0
+                a3 := p_ptr
+                a4 := p_len
+                addr_stack @a5, frame.info
+                invoke storage.open_path
+                if r0 ~= err.OK then
+                    goto .push_nil
+                end
+
+                addr_stack @t0, frame.info
+                t1 = mem16[t0 + sproto.ObjectInfo.kind]
+                if t1 ~= sproto.OBJECT_KIND_FILE then
+                    goto .push_nil
+                end
+                fsize = mem64[t0 + sproto.ObjectInfo.size_bytes]
+                movi @t1, FS_READ_MAX_BYTES
+                if fsize >u t1 then
+                    goto .push_nil
+                end
+                if fsize == 0 then
+                    a0 := vm_p
+                    a1 := nargs_v
+                    addr @a2, str_fs_read
+                    a3 = 0
+                    invoke rcore.push_str_result
+                    nret := r0
+                    goto .done
+                end
+
+                a2 = mem64[t0 + sproto.ObjectInfo.object_id]
+                addr @t1, rstate
+                a0 = mem64[t1 + RuntimeState.storage_h]
+                a1 := t1
+                a1 += RuntimeState.fs_port_h
+                addr_stack @a3, frame.vmo_h
+                invoke storage.map_file_as_memory
+                if r0 ~= err.OK then
+                    goto .push_nil
+                end
+
+                t0 := fsize
+                t0 += 4095
+                movi @t1, typ.PAGE_MASK
+                t0 &= t1
+                mem64[stack + frame.map_len] = t0
+
+                movi @a0, proto.HANDLE_SELF_SPACE
+                a1 = 0
+                a2 = mem64[stack + frame.vmo_h]
+                a3 = 0
+                a4 := t0
+                a5 = mm.VM_PROT_READ
+                invoke usys.u_sys_vm_map
+                if r1 ~= err.OK then
+                    goto .push_nil
+                end
+                mem64[stack + frame.map_va] = r0
+
+                a2 := r0
+                a0 := vm_p
+                a1 := nargs_v
+                a3 := fsize
+                invoke rcore.push_str_result
+                nret := r0
+                goto .cleanup
+
+            .push_nil:
+                a0 := vm_p
+                a1 := nargs_v
+                a2 = 0
+                a3 = 0
+                invoke rcore.push_str_result
+                nret := r0
+
+            .cleanup:
+                a0 = mem64[stack + frame.vmo_h]
+                a1 = mem64[stack + frame.map_va]
+                a2 = mem64[stack + frame.map_len]
+                invoke rt.free_vmo
+            .done:
+                r0 := nret
+            end
+            ret
+        end
+
+    // os_fs_write(path_ptr, path_len, data_ptr, data_len) -> ret0 = 1 ok, 0 fail
+    align 4
+    os_fs_write:
+        do
+            let dptr @ abi.s0, dlen @ abi.s1, ok @ abi.s2
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
+
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, align 16
+                dptr := a2
+                dlen := a3
+                ok = 0
+
+                addr @t0, rstate
+                t1 = mem64[t0 + RuntimeState.storage_h]
+                if t1 == 0 then
+                    goto .done
+                end
+
+                invoke storage.strip_slashes
+                if r1 == 0 then
+                    goto .done
+                end
+                a3 := r1
+                a2 := r0
+
+                addr @t0, rstate
+                a0 = mem64[t0 + RuntimeState.storage_h]
+                a1 := t0
+                a1 += RuntimeState.fs_port_h
+                a4 := dptr
+                a5 := dlen
+                invoke storage.write_path_atomic
+                if r0 == err.OK then
+                    ok = 1
+                end
+            .done:
+                r0 := ok
+            end
+            ret
+        end
+
+    // os_fs_stat(path_ptr, path_len, vm_ptr, nargs) -> nret (1: table or nil)
+    align 4
+    os_fs_stat:
+        do
+            let vm_p @ abi.s0, nargs_v @ abi.s1
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
+
+            frame save abi.lr, abi.s0, abi.s1, locals(info: u8[sproto.ObjectInfo.SIZE]), align 16
+                vm_p := a2
+                nargs_v:32 := a3:32
+
+                addr @t0, rstate
+                t1 = mem64[t0 + RuntimeState.storage_h]
+                if t1 == 0 then
+                    goto .fail
+                end
+
+                invoke storage.strip_slashes
+                a3 := r0
+                a4 := r1
+                addr @t0, rstate
+                a0 = mem64[t0 + RuntimeState.storage_h]
+                a1 := t0
+                a1 += RuntimeState.fs_port_h
+                a2 = 0
+                addr_stack @a5, frame.info
+                invoke storage.open_path
+                if r0 ~= err.OK then
+                    goto .fail
+                end
+
+                addr_stack @t0, frame.info
+                t1 = mem16[t0 + sproto.ObjectInfo.kind]
+                if t1 == sproto.OBJECT_KIND_DIRECTORY then
+                    a3 = 1
+                    a4 = mem64[t0 + sproto.ObjectInfo.subtree_logical_bytes]
+                else
+                    a3 = 0
+                    a4 = mem64[t0 + sproto.ObjectInfo.size_bytes]
+                end
+                a5 = mem64[t0 + sproto.ObjectInfo.modified_nanoseconds]
+                a0 := vm_p
+                a1 := nargs_v
+                a2 = 1
+                invoke rcore.push_stat_result
+                goto .done
+
+            .fail:
+                a0 := vm_p
+                a1 := nargs_v
+                a2 = 0
+                a3 = 0
+                a4 = 0
+                a5 = 0
+                invoke rcore.push_stat_result
+            .done:
+            end
+            ret
+        end
+
+    // os_decode_media_from_mem(node_id: i32, src_ptr, src_len) -> ret0 = 1 ok, 0 fail
+    // Shared transactional header-sized pixel + transient scratch VMO decode path for os_load_media & os_reader_load_media.
+    align 4
+    os_decode_media_from_mem:
+        do
+            let nid @ abi.s0, src_p @ abi.s1, src_l @ abi.s2, ok @ abi.s3
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
+
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(pix_bytes: u64, scr_bytes: u64, new_pix_h: u64, new_pix_va: u64, scr_h: u64, scr_va: u64, mspec: u8[rcore.MediaDecodeSpec.SIZE]), align 16
+                nid := a0
+                src_p := a1
+                src_l := a2
+                ok = 0
+                t0 = 0
+                mem64[stack + frame.pix_bytes] = t0
+                mem64[stack + frame.scr_bytes] = t0
+                mem64[stack + frame.new_pix_h] = t0
+                mem64[stack + frame.new_pix_va] = t0
+                mem64[stack + frame.scr_h] = t0
+                mem64[stack + frame.scr_va] = t0
+
+                if nid <s 0 then
+                    goto .done
+                end
+                if src_p == 0 then
+                    goto .done
+                end
+                if src_l == 0 then
+                    goto .done
+                end
+
+                // 1. Probe exact header-sized pixel VMO & transient scratch VMO requirements
+                a0 := src_p
+                a1 := src_l
+                addr_stack @a2, frame.pix_bytes
+                addr_stack @a3, frame.scr_bytes
+                invoke rcore.probe_media_alloc
+                if r0 == 0 then
+                    goto .cleanup
+                end
+
+                // 2. Transactional pixel VMO allocation (with tight Job-quota evict-old-and-retry fallback)
+                a0 = mem64[stack + frame.pix_bytes]
+                invoke rt.alloc_rw_vmo
+                if r0 == 0 then
+                    addr @t0, rstate
+                    t1 = mem64[t0 + RuntimeState.media_vmo_h]
+                    if t1 == 0 then
+                        goto .cleanup
+                    end
+                    addr @a1, runner
+                    a2 = mtypes.MEDIA_KIND_NONE
+                    mem32[a1 + rcore.RunnerState.media_kind] = a2:32
+                    a2 = -1
+                    mem32[a1 + rcore.RunnerState.media_node_id] = a2:32
+                    a2 = 0
+                    mem32[a1 + rcore.RunnerState.media_w] = a2:32
+                    mem32[a1 + rcore.RunnerState.media_h] = a2:32
+                    mem64[a1 + rcore.RunnerState.media_ptr] = a2
+                    mem64[a1 + rcore.RunnerState.media_len] = a2
+                    a2 = 1
+                    mem32[a1 + rcore.RunnerState.tree + mtypes.Tree.dirty_full] = a2:32
+                    mem32[a1 + rcore.RunnerState.need_paint] = a2:32
+
+                    a0 := t1
+                    a1 = mem64[t0 + RuntimeState.media_va]
+                    a2 = mem64[t0 + RuntimeState.media_bytes]
+                    t1 = 0
+                    mem64[t0 + RuntimeState.media_vmo_h] = t1
+                    mem64[t0 + RuntimeState.media_va] = t1
+                    mem64[t0 + RuntimeState.media_bytes] = t1
+                    invoke rt.free_vmo
+
+                    a0 = mem64[stack + frame.pix_bytes]
+                    invoke rt.alloc_rw_vmo
+                    if r0 == 0 then
+                        goto .cleanup
+                    end
+                end
+                mem64[stack + frame.new_pix_va] = r0
+                mem64[stack + frame.new_pix_h] = r1
+
+                // 3. Optional transient decode scratch VMO (always freed immediately after decode!)
+                a0 = mem64[stack + frame.scr_bytes]
+                if a0 ~= 0 then
+                    invoke rt.alloc_rw_vmo
+                    if r0 == 0 then
+                        addr @t0, rstate
+                        t1 = mem64[t0 + RuntimeState.media_vmo_h]
+                        if t1 == 0 then
+                            goto .cleanup
+                        end
+                        addr @a1, runner
+                        a2 = mtypes.MEDIA_KIND_NONE
+                        mem32[a1 + rcore.RunnerState.media_kind] = a2:32
+                        a2 = -1
+                        mem32[a1 + rcore.RunnerState.media_node_id] = a2:32
+                        a2 = 0
+                        mem32[a1 + rcore.RunnerState.media_w] = a2:32
+                        mem32[a1 + rcore.RunnerState.media_h] = a2:32
+                        mem64[a1 + rcore.RunnerState.media_ptr] = a2
+                        mem64[a1 + rcore.RunnerState.media_len] = a2
+                        a2 = 1
+                        mem32[a1 + rcore.RunnerState.tree + mtypes.Tree.dirty_full] = a2:32
+                        mem32[a1 + rcore.RunnerState.need_paint] = a2:32
+
+                        a0 := t1
+                        a1 = mem64[t0 + RuntimeState.media_va]
+                        a2 = mem64[t0 + RuntimeState.media_bytes]
+                        t1 = 0
+                        mem64[t0 + RuntimeState.media_vmo_h] = t1
+                        mem64[t0 + RuntimeState.media_va] = t1
+                        mem64[t0 + RuntimeState.media_bytes] = t1
+                        invoke rt.free_vmo
+
+                        a0 = mem64[stack + frame.scr_bytes]
+                        invoke rt.alloc_rw_vmo
+                        if r0 == 0 then
+                            goto .cleanup
+                        end
+                    end
+                    mem64[stack + frame.scr_va] = r0
+                    mem64[stack + frame.scr_h] = r1
+                end
+
+                // 4. Decode PNG / QOI / JPEG / VEX / GRD1 icon.vex via runner_core
+                addr_stack @a1, frame.mspec
+                mem32[a1 + rcore.MediaDecodeSpec.node_id] = nid:32
+                t0 = 0
+                mem32[a1 + rcore.MediaDecodeSpec._pad0] = t0:32
+                mem64[a1 + rcore.MediaDecodeSpec.src_ptr] = src_p
+                mem64[a1 + rcore.MediaDecodeSpec.src_len] = src_l
+                t0 = mem64[stack + frame.new_pix_va]
+                mem64[a1 + rcore.MediaDecodeSpec.dst_ptr] = t0
+                t0 = mem64[stack + frame.pix_bytes]
+                mem64[a1 + rcore.MediaDecodeSpec.dst_cap] = t0
+                t0 = mem64[stack + frame.scr_va]
+                mem64[a1 + rcore.MediaDecodeSpec.scratch_ptr] = t0
+                t0 = mem64[stack + frame.scr_bytes]
+                mem64[a1 + rcore.MediaDecodeSpec.scratch_cap] = t0
+
+                addr @a0, runner
+                invoke rcore.decode_loaded_media
+                ok := r0
+
+                // 5. Commit new pixel VMO on success
+                if ok ~= 0 then
+                    addr @t0, rstate
+                    a0 = mem64[t0 + RuntimeState.media_vmo_h]
+                    a1 = mem64[t0 + RuntimeState.media_va]
+                    a2 = mem64[t0 + RuntimeState.media_bytes]
+                    t1 = mem64[stack + frame.new_pix_h]
+                    mem64[t0 + RuntimeState.media_vmo_h] = t1
+                    t1 = mem64[stack + frame.new_pix_va]
+                    mem64[t0 + RuntimeState.media_va] = t1
+                    t1 = mem64[stack + frame.pix_bytes]
+                    mem64[t0 + RuntimeState.media_bytes] = t1
+                    t1 = 0
+                    mem64[stack + frame.new_pix_h] = t1
+                    if a0 ~= 0 then
+                        invoke rt.free_vmo
+                    end
+                end
+
+            .cleanup:
+                a0 = mem64[stack + frame.scr_h]
+                if a0 ~= 0 then
+                    a1 = mem64[stack + frame.scr_va]
+                    a2 = mem64[stack + frame.scr_bytes]
+                    invoke rt.free_vmo
+                end
+                a0 = mem64[stack + frame.new_pix_h]
+                if a0 ~= 0 then
+                    a1 = mem64[stack + frame.new_pix_va]
+                    a2 = mem64[stack + frame.pix_bytes]
+                    invoke rt.free_vmo
+                end
+            .done:
+                r0 := ok
+            end
+            ret
+        end
+
     // os_load_media(node_id: i32, path_ptr, path_len) -> ret0 = 1 ok, 0 fail
     // Reads a .png, .qoi, .jpg, .vex, .app (GRD1), or .app/ directory bundle's icon.vex via Storage Protocol v1,
     // probes exact header-sized pixel + transient scratch VMO requirements, and transactionally decodes.
@@ -1169,7 +1713,7 @@ region text, exec, align=16
             let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
             let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
 
-            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(vmo_h: u64, map_va: u64, map_len: u64, pix_bytes: u64, scr_bytes: u64, new_pix_h: u64, new_pix_va: u64, scr_h: u64, scr_va: u64, info: u8[sproto.ObjectInfo.SIZE], mspec: u8[rcore.MediaDecodeSpec.SIZE]), align 16
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(vmo_h: u64, map_va: u64, map_len: u64, info: u8[sproto.ObjectInfo.SIZE]), align 16
                 nid := a0
                 p_ptr := a1
                 p_len := a2
@@ -1179,12 +1723,6 @@ region text, exec, align=16
                 mem64[stack + frame.vmo_h] = t0
                 mem64[stack + frame.map_va] = t0
                 mem64[stack + frame.map_len] = t0
-                mem64[stack + frame.pix_bytes] = t0
-                mem64[stack + frame.scr_bytes] = t0
-                mem64[stack + frame.new_pix_h] = t0
-                mem64[stack + frame.new_pix_va] = t0
-                mem64[stack + frame.scr_h] = t0
-                mem64[stack + frame.scr_va] = t0
 
                 if nid <s 0 then
                     goto .done
@@ -1307,155 +1845,14 @@ region text, exec, align=16
                 end
                 mem64[stack + frame.map_va] = r0
 
-                // 3. Probe exact header-sized pixel VMO & transient scratch VMO requirements
-                a0 := r0
-                a1 := fsize
-                addr_stack @a2, frame.pix_bytes
-                addr_stack @a3, frame.scr_bytes
-                invoke rcore.probe_media_alloc
-                if r0 == 0 then
-                    goto .cleanup
-                end
-
-                // 4. Transactional pixel VMO allocation (with tight Job-quota evict-old-and-retry fallback)
-                a0 = mem64[stack + frame.pix_bytes]
-                invoke rt.alloc_rw_vmo
-                if r0 == 0 then
-                    addr @t0, rstate
-                    t1 = mem64[t0 + RuntimeState.media_vmo_h]
-                    if t1 == 0 then
-                        goto .cleanup
-                    end
-                    addr @a1, runner
-                    a2 = mtypes.MEDIA_KIND_NONE
-                    mem32[a1 + rcore.RunnerState.media_kind] = a2:32
-                    a2 = -1
-                    mem32[a1 + rcore.RunnerState.media_node_id] = a2:32
-                    a2 = 0
-                    mem32[a1 + rcore.RunnerState.media_w] = a2:32
-                    mem32[a1 + rcore.RunnerState.media_h] = a2:32
-                    mem64[a1 + rcore.RunnerState.media_ptr] = a2
-                    mem64[a1 + rcore.RunnerState.media_len] = a2
-                    a2 = 1
-                    mem32[a1 + rcore.RunnerState.tree + mtypes.Tree.dirty_full] = a2:32
-                    mem32[a1 + rcore.RunnerState.need_paint] = a2:32
-
-                    a0 := t1
-                    a1 = mem64[t0 + RuntimeState.media_va]
-                    a2 = mem64[t0 + RuntimeState.media_bytes]
-                    t1 = 0
-                    mem64[t0 + RuntimeState.media_vmo_h] = t1
-                    mem64[t0 + RuntimeState.media_va] = t1
-                    mem64[t0 + RuntimeState.media_bytes] = t1
-                    invoke rt.free_vmo
-
-                    a0 = mem64[stack + frame.pix_bytes]
-                    invoke rt.alloc_rw_vmo
-                    if r0 == 0 then
-                        goto .cleanup
-                    end
-                end
-                mem64[stack + frame.new_pix_va] = r0
-                mem64[stack + frame.new_pix_h] = r1
-
-                // 5. Optional transient decode scratch VMO (always freed immediately after decode!)
-                a0 = mem64[stack + frame.scr_bytes]
-                if a0 ~= 0 then
-                    invoke rt.alloc_rw_vmo
-                    if r0 == 0 then
-                        addr @t0, rstate
-                        t1 = mem64[t0 + RuntimeState.media_vmo_h]
-                        if t1 == 0 then
-                            goto .cleanup
-                        end
-                        addr @a1, runner
-                        a2 = mtypes.MEDIA_KIND_NONE
-                        mem32[a1 + rcore.RunnerState.media_kind] = a2:32
-                        a2 = -1
-                        mem32[a1 + rcore.RunnerState.media_node_id] = a2:32
-                        a2 = 0
-                        mem32[a1 + rcore.RunnerState.media_w] = a2:32
-                        mem32[a1 + rcore.RunnerState.media_h] = a2:32
-                        mem64[a1 + rcore.RunnerState.media_ptr] = a2
-                        mem64[a1 + rcore.RunnerState.media_len] = a2
-                        a2 = 1
-                        mem32[a1 + rcore.RunnerState.tree + mtypes.Tree.dirty_full] = a2:32
-                        mem32[a1 + rcore.RunnerState.need_paint] = a2:32
-
-                        a0 := t1
-                        a1 = mem64[t0 + RuntimeState.media_va]
-                        a2 = mem64[t0 + RuntimeState.media_bytes]
-                        t1 = 0
-                        mem64[t0 + RuntimeState.media_vmo_h] = t1
-                        mem64[t0 + RuntimeState.media_va] = t1
-                        mem64[t0 + RuntimeState.media_bytes] = t1
-                        invoke rt.free_vmo
-
-                        a0 = mem64[stack + frame.scr_bytes]
-                        invoke rt.alloc_rw_vmo
-                        if r0 == 0 then
-                            goto .cleanup
-                        end
-                    end
-                    mem64[stack + frame.scr_va] = r0
-                    mem64[stack + frame.scr_h] = r1
-                end
-
-                // 6. Decode PNG / QOI / JPEG / VEX / GRD1 icon.vex via runner_core with separate pixel & scratch buffers
-                addr_stack @a1, frame.mspec
-                mem32[a1 + rcore.MediaDecodeSpec.node_id] = nid:32
-                t0 = 0
-                mem32[a1 + rcore.MediaDecodeSpec._pad0] = t0:32
-                t0 = mem64[stack + frame.map_va]
-                mem64[a1 + rcore.MediaDecodeSpec.src_ptr] = t0
-                mem64[a1 + rcore.MediaDecodeSpec.src_len] = fsize
-                t0 = mem64[stack + frame.new_pix_va]
-                mem64[a1 + rcore.MediaDecodeSpec.dst_ptr] = t0
-                t0 = mem64[stack + frame.pix_bytes]
-                mem64[a1 + rcore.MediaDecodeSpec.dst_cap] = t0
-                t0 = mem64[stack + frame.scr_va]
-                mem64[a1 + rcore.MediaDecodeSpec.scratch_ptr] = t0
-                t0 = mem64[stack + frame.scr_bytes]
-                mem64[a1 + rcore.MediaDecodeSpec.scratch_cap] = t0
-
-                addr @a0, runner
-                invoke rcore.decode_loaded_media
+                // 3. Shared transactional header-sized pixel + transient scratch VMO decode
+                a1 := r0
+                a0 := nid
+                a2 := fsize
+                invoke os_decode_media_from_mem
                 ok := r0
 
-                // 7. Commit new pixel VMO (and release old media VMO if still present) on success
-                if ok ~= 0 then
-                    addr @t0, rstate
-                    a0 = mem64[t0 + RuntimeState.media_vmo_h]
-                    a1 = mem64[t0 + RuntimeState.media_va]
-                    a2 = mem64[t0 + RuntimeState.media_bytes]
-                    t1 = mem64[stack + frame.new_pix_h]
-                    mem64[t0 + RuntimeState.media_vmo_h] = t1
-                    t1 = mem64[stack + frame.new_pix_va]
-                    mem64[t0 + RuntimeState.media_va] = t1
-                    t1 = mem64[stack + frame.pix_bytes]
-                    mem64[t0 + RuntimeState.media_bytes] = t1
-                    t1 = 0
-                    mem64[stack + frame.new_pix_h] = t1
-                    if a0 ~= 0 then
-                        invoke rt.free_vmo
-                    end
-                end
-
             .cleanup:
-                // ALWAYS free transient decode scratch VMO if allocated
-                a0 = mem64[stack + frame.scr_h]
-                if a0 ~= 0 then
-                    a1 = mem64[stack + frame.scr_va]
-                    a2 = mem64[stack + frame.scr_bytes]
-                    invoke rt.free_vmo
-                end
-                // Free uncommitted pixel VMO on failure (zero VMO leak on corrupt images)
-                a0 = mem64[stack + frame.new_pix_h]
-                if a0 ~= 0 then
-                    a1 = mem64[stack + frame.new_pix_va]
-                    a2 = mem64[stack + frame.pix_bytes]
-                    invoke rt.free_vmo
-                end
                 // Unmap & close source file RO VMO
                 a0 = mem64[stack + frame.vmo_h]
                 a1 = mem64[stack + frame.map_va]
@@ -1463,6 +1860,914 @@ region text, exec, align=16
                 invoke rt.free_vmo
             .done:
                 r0 := ok
+            end
+            ret
+        end
+
+    // ---- Non-Blocking Async Lazy DataOffer & Zero-Copy Reader Engine (DT-M4) ----
+
+    // os_data_request(offer_id, mime_ptr, mime_len, req_tag) -> ret0 = 1 ok, 0 busy/error
+    align 4
+    os_data_request:
+        do
+            let oid @ abi.s0, mp @ abi.s1, ml @ abi.s2, rtag @ abi.s3, slot_i @ abi.s4, rx_h @ abi.s5
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
+
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, abi.s5, locals(pair: u64[2], tx_h: u64, deadline: u64), align 16
+                oid := a0
+                mp := a1
+                ml := a2
+                rtag := a3
+                rx_h = 0
+                t0 = 0
+                mem64[stack + frame.tx_h] = t0
+
+                if oid == 0 then
+                    goto .fail
+                end
+                if mp == 0 then
+                    goto .fail
+                end
+                if ml == 0 then
+                    goto .fail
+                end
+
+                // 1. Find free InflightTransfer slot (0..MAX_INFLIGHT_TRANSFERS-1)
+                slot_i = 0
+            .find_slot:
+                if slot_i >=u MAX_INFLIGHT_TRANSFERS then
+                    goto .fail
+                end
+                t0 := slot_i
+                t1 = InflightTransfer.SIZE
+                t0 *= t1
+                addr @t1, rstate
+                t1 += RuntimeState.xfers
+                t1 += t0
+                t0 = mem64[t1 + InflightTransfer.rx_h]
+                if t0 == 0 then
+                    goto .got_slot
+                end
+                slot_i += 1
+                goto .find_slot
+
+            .got_slot:
+                // 2. Create 1-slot direct peer-to-peer channel pair (tx_end, rx_end)
+                a0 = sc.SYS_CHAN_CREATE
+                movi @a1, proto.HANDLE_SELF_JOB
+                a2 = 1
+                a3 = 0
+                addr_stack @a4, frame.pair
+                a5 = 0
+                invoke usys.u_syscall5
+                if r1 ~= err.OK then
+                    goto .fail
+                end
+
+                addr_stack @t0, frame.pair
+                t1 = mem64[t0 + 0]
+                mem64[stack + frame.tx_h] = t1
+                rx_h = mem64[t0 + 8]
+
+                // 3. Send MSG_DATA_REQUEST moving tx_end (attenuated to RIGHT_WRITE | RIGHT_TRANSFER)
+                movi @a0, proto.HANDLE_WINDOW
+                a1 := oid
+                a2 := mp
+                a3:32 := ml:32
+                a4 = mem64[stack + frame.tx_h]
+                invoke window.send_data_request
+                if r0 ~= err.OK then
+                    // Close both ends on send error
+                    a1 = mem64[stack + frame.tx_h]
+                    if a1 ~= 0 then
+                        a0 = sc.SYS_HANDLE_CLOSE
+                        a2 = 0
+                        a3 = 0
+                        a4 = 0
+                        a5 = 0
+                        invoke usys.u_syscall5
+                    end
+                    if rx_h ~= 0 then
+                        a0 = sc.SYS_HANDLE_CLOSE
+                        a1 := rx_h
+                        a2 = 0
+                        a3 = 0
+                        a4 = 0
+                        a5 = 0
+                        invoke usys.u_syscall5
+                    end
+                    goto .fail
+                end
+                t0 = 0
+                mem64[stack + frame.tx_h] = t0          // moved atomically to Porygon -> source
+
+                // 4. Bind rx_end to rstate.port_h with KEY_DATA_RX_0 + slot_i
+                a0 = sc.SYS_PORT_BIND
+                addr @t0, rstate
+                a1 = mem64[t0 + RuntimeState.port_h]
+                a2 := rx_h
+                a3 = ipc.SIG_READABLE | ipc.SIG_PEER_CLOSED
+                a4 := slot_i
+                a4 += KEY_DATA_RX_0
+                a5 = 0
+                invoke usys.u_syscall5
+                if r1 ~= err.OK then
+                    a0 = sc.SYS_HANDLE_CLOSE
+                    a1 := rx_h
+                    a2 = 0
+                    a3 = 0
+                    a4 = 0
+                    a5 = 0
+                    invoke usys.u_syscall5
+                    goto .fail
+                end
+
+                // 5. Arm 5-second one-shot timeout timer (KEY_DATA_TO_0 + slot_i)
+                invoke usys.u_clock_monotonic
+                movi @t0, DATA_XFER_TIMEOUT_NS
+                r0 += t0
+                mem64[stack + frame.deadline] = r0
+
+                a0 = sc.SYS_PORT_TIMER
+                addr @t0, rstate
+                a1 = mem64[t0 + RuntimeState.port_h]
+                a2 = mem64[stack + frame.deadline]
+                a3 := slot_i
+                a3 += KEY_DATA_TO_0
+                a4 = 0
+                a5 = 0
+                invoke usys.u_syscall5
+                if r1 ~= err.OK then
+                    r0 = 0
+                end
+
+                // 6. Commit InflightTransfer slot
+                t0 := slot_i
+                t1 = InflightTransfer.SIZE
+                t0 *= t1
+                addr @t1, rstate
+                t1 += RuntimeState.xfers
+                t1 += t0
+                mem64[t1 + InflightTransfer.rx_h] = rx_h
+                mem64[t1 + InflightTransfer.timer_id] = r0
+                mem64[t1 + InflightTransfer.req_tag] = rtag
+                r0 = 1
+                goto .done
+
+            .fail:
+                r0 = 0
+            .done:
+            end
+            ret
+        end
+
+    // os_data_reply_inline(data_ptr, data_len) -> ret0 = 1 ok, 0 fail
+    // Sends DATA_MODE_INLINE payload to rstate.pending_send_tx and closes pending_send_tx.
+    align 4
+    os_data_reply_inline:
+        do
+            let tx_h @ abi.s0, ok @ abi.s1
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let r0 @ abi.ret0, t0 @ abi.t0
+
+            frame save abi.lr, abi.s0, abi.s1, align 16
+                ok = 0
+                addr @t0, rstate
+                tx_h = mem64[t0 + RuntimeState.pending_send_tx]
+                if tx_h == 0 then
+                    goto .done
+                end
+                a2:32 := a1:32
+                a1 := a0
+                a0 := tx_h
+                invoke window.send_data_payload_inline
+                if r0 == err.OK then
+                    ok = 1
+                end
+
+                addr @t0, rstate
+                a1 = 0
+                mem64[t0 + RuntimeState.pending_send_tx] = a1
+                a0 = sc.SYS_HANDLE_CLOSE
+                a1 := tx_h
+                a2 = 0
+                a3 = 0
+                a4 = 0
+                a5 = 0
+                invoke usys.u_syscall5
+            .done:
+                r0 := ok
+            end
+            ret
+        end
+
+    // os_data_reply_file(path_ptr, path_len) -> ret0 = 1 ok, 0 fail
+    // Zero-copy 2 GiB file transfer: derives an attenuated single-file RO Storage ChannelEnd and moves it directly to peer!
+    align 4
+    os_data_reply_file:
+        do
+            let tx_h @ abi.s0, p_ptr @ abi.s1, p_len @ abi.s2, fsize @ abi.s3, der_ch @ abi.s4, ok @ abi.s5
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
+
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, abi.s5, locals(info: u8[sproto.ObjectInfo.SIZE]), align 16
+                ok = 0
+                der_ch = 0
+                addr @t0, rstate
+                tx_h = mem64[t0 + RuntimeState.pending_send_tx]
+                if tx_h == 0 then
+                    goto .done
+                end
+                t1 = mem64[t0 + RuntimeState.storage_h]
+                if t1 == 0 then
+                    goto .close_tx
+                end
+
+                invoke storage.strip_slashes
+                p_ptr := r0
+                p_len := r1
+                if p_len == 0 then
+                    goto .close_tx
+                end
+
+                // 1. Resolve file via storage.open_path
+                addr @t0, rstate
+                a0 = mem64[t0 + RuntimeState.storage_h]
+                a1 := t0
+                a1 += RuntimeState.fs_port_h
+                a2 = 0
+                a3 := p_ptr
+                a4 := p_len
+                addr_stack @a5, frame.info
+                invoke storage.open_path
+                if r0 ~= err.OK then
+                    goto .close_tx
+                end
+
+                addr_stack @t0, frame.info
+                t1 = mem16[t0 + sproto.ObjectInfo.kind]
+                if t1 ~= sproto.OBJECT_KIND_FILE then
+                    goto .close_tx
+                end
+                fsize = mem64[t0 + sproto.ObjectInfo.size_bytes]
+                a2 = mem64[t0 + sproto.ObjectInfo.object_id]
+
+                // 2. Mint attenuated single-file RO Storage ChannelEnd via storage.derive_root
+                addr @t0, rstate
+                a0 = mem64[t0 + RuntimeState.storage_h]
+                a1 := t0
+                a1 += RuntimeState.fs_port_h
+                movi @a3, typ.RIGHT_READ | typ.RIGHT_INSPECT
+                invoke storage.derive_root
+                if r1 ~= err.OK then
+                    goto .close_tx
+                end
+                der_ch := r0
+                if der_ch == 0 then
+                    goto .close_tx
+                end
+
+                // 3. Move derived RO Storage ChannelEnd directly to peer (0 bytes copied!)
+                a0 := tx_h
+                a1 = proto.DATA_MODE_STORAGE_FILE
+                a2 := fsize
+                a3 := der_ch
+                movi @a4, typ.RIGHT_READ | typ.RIGHT_WRITE | typ.RIGHT_TRANSFER
+                invoke window.send_data_payload_handle
+                if r0 == err.OK then
+                    der_ch = 0          // moved atomically to peer
+                    ok = 1
+                end
+
+            .close_tx:
+                if der_ch ~= 0 then
+                    a0 = sc.SYS_HANDLE_CLOSE
+                    a1 := der_ch
+                    a2 = 0
+                    a3 = 0
+                    a4 = 0
+                    a5 = 0
+                    invoke usys.u_syscall5
+                end
+                addr @t0, rstate
+                t1 = 0
+                mem64[t0 + RuntimeState.pending_send_tx] = t1
+                a0 = sc.SYS_HANDLE_CLOSE
+                a1 := tx_h
+                a2 = 0
+                a3 = 0
+                a4 = 0
+                a5 = 0
+                invoke usys.u_syscall5
+            .done:
+                r0 := ok
+            end
+            ret
+        end
+
+    // os_reader_read(rid, off, req_len, vm_ptr, nargs) -> nret (1: string or nil)
+    align 4
+    os_reader_read:
+        do
+            let rptr @ abi.s0, off_v @ abi.s1, rlen @ abi.s2, vm_p @ abi.s3, nargs_v @ abi.s4
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
+
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, align 16
+                off_v := a1
+                rlen := a2
+                vm_p := a3
+                nargs_v:32 := a4:32
+
+                if a0 <s 1 then
+                    goto .push_nil
+                end
+                if a0 >s MAX_READERS then
+                    goto .push_nil
+                end
+                t0 := a0
+                t0 -= 1
+                t1 = OpenReader.SIZE
+                t0 *= t1
+                addr @rptr, rstate
+                rptr += RuntimeState.readers
+                rptr += t0
+
+                t0:32 = mem32[rptr + OpenReader.kind]
+                if t0:32 == READER_KIND_NONE then
+                    goto .push_nil
+                end
+                if off_v <s 0 then
+                    goto .push_nil
+                end
+                if rlen <=s 0 then
+                    goto .push_nil
+                end
+                t1 = mem64[rptr + OpenReader.size_bytes]
+                if off_v >=u t1 then
+                    // EOF -> return empty string ""
+                    a0 := vm_p
+                    a1 := nargs_v
+                    addr @a2, str_reader_read
+                    a3 = 0
+                    invoke rcore.push_str_result
+                    goto .done
+                end
+                t1 -= off_v
+                if rlen >u t1 then
+                    rlen := t1
+                end
+
+                if t0:32 == READER_KIND_FILE then
+                    movi @t1, 3840
+                    if rlen >u t1 then
+                        rlen := t1
+                    end
+                    a0 = mem64[rptr + OpenReader.handle]
+                    addr @t0, rstate
+                    a1 = mem64[t0 + RuntimeState.port_h]
+                    a2 := off_v
+                    addr @a3, dir_list_buf
+                    a4 := rlen
+                    movi @a5, UNTRUSTED_FS_TIMEOUT_NS
+                    invoke storage.read_untrusted_file_chunk
+                    if r0 ~= err.OK then
+                        goto .push_nil
+                    end
+                    a3 := r1
+                    a0 := vm_p
+                    a1 := nargs_v
+                    addr @a2, dir_list_buf
+                    invoke rcore.push_str_result
+                    goto .done
+                elseif t0:32 == READER_KIND_VMO then
+                    t0 = mem64[rptr + OpenReader.map_va]
+                    if t0 == 0 then
+                        goto .push_nil
+                    end
+                    movi @t1, 65536
+                    if rlen >u t1 then
+                        rlen := t1
+                    end
+                    a2 := t0
+                    a2 += off_v
+                    a0 := vm_p
+                    a1 := nargs_v
+                    a3 := rlen
+                    invoke rcore.push_str_result
+                    goto .done
+                end
+
+            .push_nil:
+                a0 := vm_p
+                a1 := nargs_v
+                a2 = 0
+                a3 = 0
+                invoke rcore.push_str_result
+            .done:
+            end
+            ret
+        end
+
+    // os_reader_load_media(rid, node_id) -> ret0 = 1 ok, 0 fail
+    // Renders a received RO_STORAGE_FILE or RO_VMO directly into a <vector> media node (0 bytes through Lua heap!).
+    align 4
+    os_reader_load_media:
+        do
+            let rptr @ abi.s0, nid @ abi.s1, fsize @ abi.s2, tmp_h @ abi.s3, tmp_va @ abi.s4, ok @ abi.s5
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
+
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, abi.s5, locals(tmp_len: u64), align 16
+                nid := a1
+                ok = 0
+                tmp_h = 0
+                tmp_va = 0
+                t0 = 0
+                mem64[stack + frame.tmp_len] = t0
+
+                if nid <s 0 then
+                    goto .done
+                end
+                if a0 <s 1 then
+                    goto .done
+                end
+                if a0 >s MAX_READERS then
+                    goto .done
+                end
+                t0 := a0
+                t0 -= 1
+                t1 = OpenReader.SIZE
+                t0 *= t1
+                addr @rptr, rstate
+                rptr += RuntimeState.readers
+                rptr += t0
+
+                t0:32 = mem32[rptr + OpenReader.kind]
+                fsize = mem64[rptr + OpenReader.size_bytes]
+                if fsize == 0 then
+                    goto .done
+                end
+                movi @t1, rt.MAX_ASSET_BYTES
+                if fsize >u t1 then
+                    goto .done
+                end
+
+                if t0:32 == READER_KIND_VMO then
+                    a1 = mem64[rptr + OpenReader.map_va]
+                    if a1 == 0 then
+                        goto .done
+                    end
+                    a0 := nid
+                    a2 := fsize
+                    invoke os_decode_media_from_mem
+                    ok := r0
+                elseif t0:32 == READER_KIND_FILE then
+                    t0 := fsize
+                    t0 += 4095
+                    movi @t1, typ.PAGE_MASK
+                    t0 &= t1
+                    mem64[stack + frame.tmp_len] = t0
+                    a0 := t0
+                    invoke rt.alloc_rw_vmo
+                    if r0 == 0 then
+                        goto .done
+                    end
+                    tmp_va := r0
+                    tmp_h := r1
+
+                    a0 = mem64[rptr + OpenReader.handle]
+                    addr @t0, rstate
+                    a1 = mem64[t0 + RuntimeState.port_h]
+                    a2 = 0
+                    a3 := tmp_va
+                    a4 := fsize
+                    movi @a5, UNTRUSTED_FS_TIMEOUT_NS
+                    invoke storage.read_untrusted_file_chunk
+                    if r0 == err.OK then
+                        if r1 >u 0 then
+                            a2 := r1
+                            a0 := nid
+                            a1 := tmp_va
+                            invoke os_decode_media_from_mem
+                            ok := r0
+                        end
+                    end
+
+                    a0 := tmp_h
+                    a1 := tmp_va
+                    a2 = mem64[stack + frame.tmp_len]
+                    invoke rt.free_vmo
+                end
+            .done:
+                r0 := ok
+            end
+            ret
+        end
+
+    // os_reader_close(rid) -> ret0 = 1 ok, 0 fail
+    align 4
+    os_reader_close:
+        do
+            let rptr @ abi.s0
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
+
+            frame save abi.lr, abi.s0, align 16
+                if a0 <s 1 then
+                    r0 = 0
+                    goto .done
+                end
+                if a0 >s MAX_READERS then
+                    r0 = 0
+                    goto .done
+                end
+                t0 := a0
+                t0 -= 1
+                t1 = OpenReader.SIZE
+                t0 *= t1
+                addr @rptr, rstate
+                rptr += RuntimeState.readers
+                rptr += t0
+
+                t0:32 = mem32[rptr + OpenReader.kind]
+                if t0:32 == READER_KIND_NONE then
+                    r0 = 0
+                    goto .done
+                end
+                if t0:32 == READER_KIND_VMO then
+                    a0 = mem64[rptr + OpenReader.handle]
+                    a1 = mem64[rptr + OpenReader.map_va]
+                    a2 = mem64[rptr + OpenReader.map_len]
+                    invoke rt.free_vmo
+                elseif t0:32 == READER_KIND_FILE then
+                    a1 = mem64[rptr + OpenReader.handle]
+                    if a1 ~= 0 then
+                        a0 = sc.SYS_HANDLE_CLOSE
+                        a2 = 0
+                        a3 = 0
+                        a4 = 0
+                        a5 = 0
+                        invoke usys.u_syscall5
+                    end
+                end
+                a0 := rptr
+                a1 = OpenReader.SIZE
+                invoke mem.zero
+                r0 = 1
+            .done:
+            end
+            ret
+        end
+
+    // handle_data_rx_event(slot_idx, is_timeout)
+    // Processes completed or timed-out non-blocking DataOffer transfers on KEY_DATA_RX_i / KEY_DATA_TO_i.
+    align 4
+    handle_data_rx_event:
+        do
+            let rx_h @ abi.s0, rtag @ abi.s1, rx_obj @ abi.s2, mode_v @ abi.s3, tot_b @ abi.s4, rid @ abi.s5
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
+
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, abi.s5, locals(is_to: u64, tid: u64, blen: u64, mva: u64, mlen: u64), align 16
+                mem64[stack + frame.is_to] = a1
+                rx_obj = 0
+                rid = 0
+
+                if a0 >=u MAX_INFLIGHT_TRANSFERS then
+                    goto .done
+                end
+                t0 := a0
+                t1 = InflightTransfer.SIZE
+                t0 *= t1
+                addr @t1, rstate
+                t1 += RuntimeState.xfers
+                t1 += t0
+
+                rx_h = mem64[t1 + InflightTransfer.rx_h]
+                if rx_h == 0 then
+                    goto .done
+                end
+                t0 = mem64[t1 + InflightTransfer.timer_id]
+                mem64[stack + frame.tid] = t0
+                rtag = mem64[t1 + InflightTransfer.req_tag]
+
+                // Clear transfer slot immediately before invoking Lua (re-entrancy safe!)
+                t0 = 0
+                mem64[t1 + InflightTransfer.rx_h] = t0
+                mem64[t1 + InflightTransfer.timer_id] = t0
+                mem64[t1 + InflightTransfer.req_tag] = t0
+
+                // Cancel 5s timeout timer if this was a data-ready wakeup
+                t0 = mem64[stack + frame.is_to]
+                if t0 == 0 then
+                    a2 = mem64[stack + frame.tid]
+                    if a2 ~= 0 then
+                        a0 = sc.SYS_PORT_CANCEL
+                        addr @t1, rstate
+                        a1 = mem64[t1 + RuntimeState.port_h]
+                        a3 = 0
+                        a4 = 0
+                        a5 = 0
+                        invoke usys.u_syscall5
+                    end
+                else
+                    // Timeout: close rx_h and report error to Lua
+                    a0 = sc.SYS_HANDLE_CLOSE
+                    a1 := rx_h
+                    a2 = 0
+                    a3 = 0
+                    a4 = 0
+                    a5 = 0
+                    invoke usys.u_syscall5
+                    goto .report_err
+                end
+
+                // Read 1-shot MSG_DATA_PAYLOAD from rx_h and close rx_h
+                a0 := rx_h
+                addr @a1, ev_rx_buf
+                movi @a2, ipc.CHAN_MAX_MSG_BYTES
+                addr @a3, rx_handle
+                invoke window.receive_event
+                mem64[stack + frame.blen] = r0
+                mode_v := r1
+
+                a0 = sc.SYS_HANDLE_CLOSE
+                a1 := rx_h
+                a2 = 0
+                a3 = 0
+                a4 = 0
+                a5 = 0
+                invoke usys.u_syscall5
+
+                addr @t0, rx_handle
+                rx_obj = mem64[t0]
+                t1 = 0
+                mem64[t0] = t1
+
+                if mode_v ~= err.OK then
+                    goto .report_err
+                end
+                t0 = mem64[stack + frame.blen]
+                if t0 <u proto.DataPayloadHeader.SIZE then
+                    goto .report_err
+                end
+                addr @t0, ev_rx_buf
+                t1 = mem16[t0 + proto.Header.kind]
+                if t1 ~= proto.MSG_DATA_PAYLOAD then
+                    goto .report_err
+                end
+
+                mode_v:32 = mem32[t0 + proto.Header.aux]
+                tot_b = mem64[t0 + proto.DataPayloadHeader.total_bytes]
+
+                if mode_v:32 == proto.DATA_MODE_INLINE then
+                    // Close any unexpected handle
+                    if rx_obj ~= 0 then
+                        a0 = sc.SYS_HANDLE_CLOSE
+                        a1 := rx_obj
+                        a2 = 0
+                        a3 = 0
+                        a4 = 0
+                        a5 = 0
+                        invoke usys.u_syscall5
+                        rx_obj = 0
+                    end
+                    t0 = mem64[stack + frame.blen]
+                    t0 -= proto.DataPayloadHeader.SIZE
+                    if tot_b <u t0 then
+                        t0 := tot_b
+                    end
+                    // Binary-safe direct Kahlua string push via kstr_new (ZERO cb_buf escaping!)
+                    addr @a0, kahlua_vm
+                    addr @a1, str_sdk_xfer_data
+                    a2 = 15
+                    addr @a3, ev_rx_buf
+                    a3 += proto.DataPayloadHeader.SIZE
+                    a4 := t0
+                    invoke rcore.set_vm_global_bytes
+
+                    a0 := rtag
+                    a1 = 1
+                    a2 = 0
+                    a3 = 0
+                    addr @a4, cb_buf
+                    movi @a5, CALLBACK_BUF_CAP
+                    invoke rcore.format_transfer_done_callback
+                    if r0 ~= 0 then
+                        a1 := r0
+                        addr @a0, cb_buf
+                        movi @a2, rcore.KAHLUA_CALLBACK_FUEL
+                        invoke eval_kahlua_checked
+                    end
+                    goto .done
+
+                elseif mode_v:32 == proto.DATA_MODE_STORAGE_FILE then
+                    if rx_obj == 0 then
+                        goto .report_err
+                    end
+                    // Inspect rx_obj -> must be OBJ_CHANNEL_END
+                    a0 = sc.SYS_HANDLE_INSPECT
+                    a1 := rx_obj
+                    a2 = 0
+                    a3 = 0
+                    a4 = 0
+                    a5 = 0
+                    invoke usys.u_syscall5
+                    if r1 ~= err.OK then
+                        goto .report_err
+                    end
+                    r0 &= 0xFFFF
+                    if r0 ~= typ.OBJ_CHANNEL_END then
+                        goto .report_err
+                    end
+
+                    // Verify real file size via bounded 2 s untrusted RPC
+                    a0 := rx_obj
+                    addr @t0, rstate
+                    a1 = mem64[t0 + RuntimeState.port_h]
+                    movi @a2, UNTRUSTED_FS_TIMEOUT_NS
+                    invoke storage.inspect_untrusted_file_size
+                    if r0 ~= err.OK then
+                        goto .report_err
+                    end
+                    tot_b := r1
+
+                    // Allocate free OpenReader slot (1..MAX_READERS)
+                    rid = 1
+                .find_fr:
+                    if rid >u MAX_READERS then
+                        goto .report_err
+                    end
+                    t0 := rid
+                    t0 -= 1
+                    t1 = OpenReader.SIZE
+                    t0 *= t1
+                    addr @t1, rstate
+                    t1 += RuntimeState.readers
+                    t1 += t0
+                    t0:32 = mem32[t1 + OpenReader.kind]
+                    if t0:32 == READER_KIND_NONE then
+                        t0 = READER_KIND_FILE
+                        mem32[t1 + OpenReader.kind] = t0:32
+                        mem64[t1 + OpenReader.handle] = rx_obj
+                        mem64[t1 + OpenReader.size_bytes] = tot_b
+                        t0 = 0
+                        mem64[t1 + OpenReader.map_va] = t0
+                        mem64[t1 + OpenReader.map_len] = t0
+                        rx_obj = 0
+                        goto .notify_file
+                    end
+                    rid += 1
+                    goto .find_fr
+
+                .notify_file:
+                    a0 := rtag
+                    a1 = 2
+                    a2 := rid
+                    a3 := tot_b
+                    addr @a4, cb_buf
+                    movi @a5, CALLBACK_BUF_CAP
+                    invoke rcore.format_transfer_done_callback
+                    if r0 ~= 0 then
+                        a1 := r0
+                        addr @a0, cb_buf
+                        movi @a2, rcore.KAHLUA_CALLBACK_FUEL
+                        invoke eval_kahlua_checked
+                    end
+                    goto .done
+
+                elseif mode_v:32 == proto.DATA_MODE_VMO_RO then
+                    if rx_obj == 0 then
+                        goto .report_err
+                    end
+                    // Verify OBJ_VMOBJ AND VMO_F_SEALED_RO (proving write_maps == 0!)
+                    a0 = sc.SYS_HANDLE_INSPECT
+                    a1 := rx_obj
+                    a2 = 0
+                    a3 = 0
+                    a4 = 0
+                    a5 = 0
+                    invoke usys.u_syscall5
+                    if r1 ~= err.OK then
+                        goto .report_err
+                    end
+                    t0 := r0
+                    t0 &= 0xFFFF
+                    if t0 ~= typ.OBJ_VMOBJ then
+                        goto .report_err
+                    end
+                    t0 := r0
+                    t0 >>= 48
+                    t0 &= mm.VMO_F_SEALED_RO
+                    if t0 == 0 then
+                        goto .report_err
+                    end
+
+                    // Map RO if non-empty and within MAX_ASSET_BYTES
+                    t0 = 0
+                    mem64[stack + frame.mva] = t0
+                    mem64[stack + frame.mlen] = t0
+                    if tot_b >u 0 then
+                        movi @t1, rt.MAX_ASSET_BYTES
+                        if tot_b >u t1 then
+                            goto .report_err
+                        end
+                        t0 := tot_b
+                        t0 += 4095
+                        movi @t1, typ.PAGE_MASK
+                        t0 &= t1
+                        mem64[stack + frame.mlen] = t0
+
+                        movi @a0, proto.HANDLE_SELF_SPACE
+                        a1 = 0
+                        a2 := rx_obj
+                        a3 = 0
+                        a4 := t0
+                        a5 = mm.VM_PROT_READ
+                        invoke usys.u_sys_vm_map
+                        if r1 ~= err.OK then
+                            goto .report_err
+                        end
+                        mem64[stack + frame.mva] = r0
+                    end
+
+                    // Allocate free OpenReader slot (1..MAX_READERS)
+                    rid = 1
+                .find_vr:
+                    if rid >u MAX_READERS then
+                        a0 := rx_obj
+                        a1 = mem64[stack + frame.mva]
+                        a2 = mem64[stack + frame.mlen]
+                        invoke rt.free_vmo
+                        rx_obj = 0
+                        goto .report_err
+                    end
+                    t0 := rid
+                    t0 -= 1
+                    t1 = OpenReader.SIZE
+                    t0 *= t1
+                    addr @t1, rstate
+                    t1 += RuntimeState.readers
+                    t1 += t0
+                    t0:32 = mem32[t1 + OpenReader.kind]
+                    if t0:32 == READER_KIND_NONE then
+                        t0 = READER_KIND_VMO
+                        mem32[t1 + OpenReader.kind] = t0:32
+                        mem64[t1 + OpenReader.handle] = rx_obj
+                        mem64[t1 + OpenReader.size_bytes] = tot_b
+                        t0 = mem64[stack + frame.mva]
+                        mem64[t1 + OpenReader.map_va] = t0
+                        t0 = mem64[stack + frame.mlen]
+                        mem64[t1 + OpenReader.map_len] = t0
+                        rx_obj = 0
+                        goto .notify_vmo
+                    end
+                    rid += 1
+                    goto .find_vr
+
+                .notify_vmo:
+                    a0 := rtag
+                    a1 = 3
+                    a2 := rid
+                    a3 := tot_b
+                    addr @a4, cb_buf
+                    movi @a5, CALLBACK_BUF_CAP
+                    invoke rcore.format_transfer_done_callback
+                    if r0 ~= 0 then
+                        a1 := r0
+                        addr @a0, cb_buf
+                        movi @a2, rcore.KAHLUA_CALLBACK_FUEL
+                        invoke eval_kahlua_checked
+                    end
+                    goto .done
+                end
+
+            .report_err:
+                if rx_obj ~= 0 then
+                    a0 = sc.SYS_HANDLE_CLOSE
+                    a1 := rx_obj
+                    a2 = 0
+                    a3 = 0
+                    a4 = 0
+                    a5 = 0
+                    invoke usys.u_syscall5
+                end
+                a0 := rtag
+                a1 = 0
+                a2 = 0
+                a3 = 0
+                addr @a4, cb_buf
+                movi @a5, CALLBACK_BUF_CAP
+                invoke rcore.format_transfer_done_callback
+                if r0 ~= 0 then
+                    a1 := r0
+                    addr @a0, cb_buf
+                    movi @a2, rcore.KAHLUA_CALLBACK_FUEL
+                    invoke eval_kahlua_checked
+                end
+            .done:
             end
             ret
         end
@@ -1748,7 +3053,7 @@ region text, exec, align=16
     align 4
     flush_pending_ipc:
         do
-            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4
             let t0 @ abi.t0, t1 @ abi.t1
 
             frame save abi.lr, locals(nreq: u8[proto.NotifyMessage.SIZE], preq: u8[proto.PrefsRequest.SIZE]), align 16
@@ -1815,19 +3120,29 @@ region text, exec, align=16
                     invoke window.send_appearance
                 end
 
-                // 4. SHELL_LAUNCH_APP via window.send_launch_app
+                // 4. SHELL_LAUNCH_APP / SHELL_LAUNCH_APP_ARGS via window.send_launch_app[_args]
                 addr @t0, runner
                 t1:32 = mem32[t0 + rcore.RunnerState.launch_pending]
                 if t1:32 ~= 0 then
                     t1 = 0
                     mem32[t0 + rcore.RunnerState.launch_pending] = t1:32
+                    a4:32 = mem32[t0 + rcore.RunnerState.launch_arg_out_len]
                     a2:32 = mem32[t0 + rcore.RunnerState.launch_len]
                     a1 := t0
                     movi @t1, rcore.RunnerState.launch_buf
                     a1 += t1
-                    addr @t0, rstate
-                    a0 = mem64[t0 + RuntimeState.settings_h]
-                    invoke window.send_launch_app
+                    if a4:32 ~= 0 then
+                        a3 := t0
+                        movi @t1, rcore.RunnerState.launch_arg_out
+                        a3 += t1
+                        addr @t0, rstate
+                        a0 = mem64[t0 + RuntimeState.settings_h]
+                        invoke window.send_launch_app_args
+                    else
+                        addr @t0, rstate
+                        a0 = mem64[t0 + RuntimeState.settings_h]
+                        invoke window.send_launch_app
+                    end
                 end
 
                 // 5. SHELL_NOTIFY via window.send_notify
@@ -1977,7 +3292,7 @@ region text, exec, align=16
             let vmp @ abi.s0, nid @ abi.s1, nargs @ abi.s2, nret @ abi.s3, p1_l @ abi.s4, p2_l @ abi.s5
             let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
             let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
-            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, abi.s5, locals(vol_sum: u8[rcore.StorageVolumeSummary.SIZE], vol_info: u8[sproto.VolumeInfo.SIZE], root_info: u8[sproto.ObjectInfo.SIZE]), align 16
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, abi.s5, locals(vol_sum: u8[rcore.StorageVolumeSummary.SIZE], vol_info: u8[sproto.VolumeInfo.SIZE], root_info: u8[sproto.ObjectInfo.SIZE], offer_req: u8[proto.DataOfferRequest.SIZE]), align 16
                 vmp := a0
                 nid:32 := a1:32
                 nargs:32 := a2:32
@@ -2306,6 +3621,240 @@ region text, exec, align=16
                     invoke rcore.push_proc_list_result
                     nret := r0
 
+                elseif nid:32 == rcore.NAT_FS_READ then
+                    a0 := vmp
+                    a1 := nargs
+                    a2 = 0
+                    addr @a3, dir_path_buf
+                    movi @a4, 1023
+                    invoke rcore.extract_str_arg
+                    a1 := r0
+                    addr @a0, dir_path_buf
+                    a2 := vmp
+                    a3 := nargs
+                    invoke os_fs_read
+                    nret := r0
+
+                elseif nid:32 == rcore.NAT_FS_WRITE then
+                    a0 := vmp
+                    a1 := nargs
+                    a2 = 0
+                    addr @a3, dir_path_buf
+                    movi @a4, 1023
+                    invoke rcore.extract_str_arg
+                    p1_l := r0
+                    a0 := vmp
+                    a1 := nargs
+                    a2 = 1
+                    invoke rcore.extract_str_span
+                    a3 := r1
+                    a2 := r0
+                    addr @a0, dir_path_buf
+                    a1 := p1_l
+                    invoke os_fs_write
+                    a2 := r0
+                    a0 := vmp
+                    a1 := nargs
+                    invoke rcore.push_bool_result
+                    nret := r0
+
+                elseif nid:32 == rcore.NAT_FS_STAT then
+                    a0 := vmp
+                    a1 := nargs
+                    a2 = 0
+                    addr @a3, dir_path_buf
+                    movi @a4, 1023
+                    invoke rcore.extract_str_arg
+                    a1 := r0
+                    addr @a0, dir_path_buf
+                    a2 := vmp
+                    a3 := nargs
+                    invoke os_fs_stat
+                    nret := r0
+
+                elseif nid:32 == rcore.NAT_DATA_OFFER then
+                    addr @a0, runner
+                    a1 := vmp
+                    a2 := nargs
+                    addr_stack @a3, frame.offer_req
+                    invoke rcore.build_data_offer_request
+                    p1_l = 0
+                    if r0 ~= 0 then
+                        movi @a0, proto.HANDLE_WINDOW
+                        addr_stack @a1, frame.offer_req
+                        invoke window.send_data_offer
+                        if r0 == err.OK then
+                            p1_l = 1
+                        end
+                    end
+                    a0 := vmp
+                    a1 := nargs
+                    a2 := p1_l
+                    invoke rcore.push_bool_result
+                    nret := r0
+
+                elseif nid:32 == rcore.NAT_DRAG_LEGACY then
+                    a0 := vmp
+                    a1 := nargs
+                    a2 = 0
+                    a3 = 0
+                    invoke rcore.extract_int_arg
+                    p1_l := r0
+                    a0 := vmp
+                    a1 := nargs
+                    a2 = 1
+                    addr @a3, dir_path_buf
+                    movi @a4, 255
+                    invoke rcore.extract_str_arg
+                    p2_l := r0
+                    a2 = 0
+                    if p1_l ~= 0 then
+                        if p2_l ~= 0 then
+                            addr @t0, runner
+                            a1:32 = mem32[t0 + rcore.RunnerState.press_serial]
+                            addr @a0, runner
+                            invoke rcore.cancel_tree_pressed
+                            movi @a0, proto.HANDLE_WINDOW
+                            addr @t0, runner
+                            a1:32 = mem32[t0 + rcore.RunnerState.press_serial]
+                            a2:32 := p1_l:32
+                            addr @a3, dir_path_buf
+                            a4:32 := p2_l:32
+                            invoke window.begin_drag
+                            if r0 == err.OK then
+                                a2 = 1
+                            else
+                                a2 = 0
+                            end
+                        end
+                    end
+                    a0 := vmp
+                    a1 := nargs
+                    invoke rcore.push_bool_result
+                    nret := r0
+
+                elseif nid:32 == rcore.NAT_DATA_REQUEST then
+                    a0 := vmp
+                    a1 := nargs
+                    a2 = 0
+                    a3 = 0
+                    invoke rcore.extract_int_arg
+                    p1_l := r0
+                    a0 := vmp
+                    a1 := nargs
+                    a2 = 1
+                    addr @a3, dir_path_buf
+                    movi @a4, 31
+                    invoke rcore.extract_str_arg
+                    p2_l := r0
+                    a0 := vmp
+                    a1 := nargs
+                    a2 = 2
+                    a3 = 0
+                    invoke rcore.extract_int_arg
+                    a3 := r0
+                    a0 := p1_l
+                    addr @a1, dir_path_buf
+                    a2 := p2_l
+                    invoke os_data_request
+                    a2 := r0
+                    a0 := vmp
+                    a1 := nargs
+                    invoke rcore.push_bool_result
+                    nret := r0
+
+                elseif nid:32 == rcore.NAT_DATA_REPLY_INLINE then
+                    a0 := vmp
+                    a1 := nargs
+                    a2 = 0
+                    invoke rcore.extract_str_span
+                    a0 := r0
+                    a1 := r1
+                    invoke os_data_reply_inline
+                    a2 := r0
+                    a0 := vmp
+                    a1 := nargs
+                    invoke rcore.push_bool_result
+                    nret := r0
+
+                elseif nid:32 == rcore.NAT_DATA_REPLY_FILE then
+                    a0 := vmp
+                    a1 := nargs
+                    a2 = 0
+                    addr @a3, dir_path_buf
+                    movi @a4, 1023
+                    invoke rcore.extract_str_arg
+                    a1 := r0
+                    addr @a0, dir_path_buf
+                    invoke os_data_reply_file
+                    a2 := r0
+                    a0 := vmp
+                    a1 := nargs
+                    invoke rcore.push_bool_result
+                    nret := r0
+
+                elseif nid:32 == rcore.NAT_READER_READ then
+                    a0 := vmp
+                    a1 := nargs
+                    a2 = 0
+                    a3 = 0
+                    invoke rcore.extract_int_arg
+                    p1_l := r0
+                    a0 := vmp
+                    a1 := nargs
+                    a2 = 1
+                    a3 = 0
+                    invoke rcore.extract_int_arg
+                    p2_l := r0
+                    a0 := vmp
+                    a1 := nargs
+                    a2 = 2
+                    movi @a3, 3840
+                    invoke rcore.extract_int_arg
+                    a2 := r0
+                    a0 := p1_l
+                    a1 := p2_l
+                    a3 := vmp
+                    a4 := nargs
+                    invoke os_reader_read
+                    nret := r0
+
+                elseif nid:32 == rcore.NAT_READER_LOAD_MEDIA then
+                    a0 := vmp
+                    a1 := nargs
+                    a2 = 0
+                    a3 = 0
+                    invoke rcore.extract_int_arg
+                    p1_l := r0
+                    addr @a0, runner
+                    a1 := vmp
+                    a2 := nargs
+                    a3 = 1
+                    invoke rcore.extract_media_node_arg
+                    a1 := r0
+                    a0 := p1_l
+                    invoke os_reader_load_media
+                    a3 := r0
+                    addr @a0, runner
+                    a1 := vmp
+                    a2 := nargs
+                    invoke rcore.push_media_result
+                    nret := r0
+
+                elseif nid:32 == rcore.NAT_READER_CLOSE then
+                    a0 := vmp
+                    a1 := nargs
+                    a2 = 0
+                    a3 = 0
+                    invoke rcore.extract_int_arg
+                    a0 := r0
+                    invoke os_reader_close
+                    a2 := r0
+                    a0 := vmp
+                    a1 := nargs
+                    invoke rcore.push_bool_result
+                    nret := r0
+
                 else
                     addr @a0, runner
                     a1 := vmp
@@ -2605,6 +4154,78 @@ region text, exec, align=16
                 addr @a1, str_ui_set_class
                 a2 = 12
                 a3 = rcore.NAT_UI_SET_CLASS
+                invoke kvm.kahlua_vm_register_native
+
+                addr @a0, kahlua_vm
+                addr @a1, str_ui_launch_args
+                a2 = 14
+                a3 = rcore.NAT_UI_LAUNCH_ARGS
+                invoke kvm.kahlua_vm_register_native
+
+                addr @a0, kahlua_vm
+                addr @a1, str_fs_read
+                a2 = 7
+                a3 = rcore.NAT_FS_READ
+                invoke kvm.kahlua_vm_register_native
+
+                addr @a0, kahlua_vm
+                addr @a1, str_fs_write
+                a2 = 8
+                a3 = rcore.NAT_FS_WRITE
+                invoke kvm.kahlua_vm_register_native
+
+                addr @a0, kahlua_vm
+                addr @a1, str_fs_stat
+                a2 = 7
+                a3 = rcore.NAT_FS_STAT
+                invoke kvm.kahlua_vm_register_native
+
+                addr @a0, kahlua_vm
+                addr @a1, str_data_offer
+                a2 = 12
+                a3 = rcore.NAT_DATA_OFFER
+                invoke kvm.kahlua_vm_register_native
+
+                addr @a0, kahlua_vm
+                addr @a1, str_drag_legacy
+                a2 = 13
+                a3 = rcore.NAT_DRAG_LEGACY
+                invoke kvm.kahlua_vm_register_native
+
+                addr @a0, kahlua_vm
+                addr @a1, str_data_request
+                a2 = 14
+                a3 = rcore.NAT_DATA_REQUEST
+                invoke kvm.kahlua_vm_register_native
+
+                addr @a0, kahlua_vm
+                addr @a1, str_data_reply_inline
+                a2 = 19
+                a3 = rcore.NAT_DATA_REPLY_INLINE
+                invoke kvm.kahlua_vm_register_native
+
+                addr @a0, kahlua_vm
+                addr @a1, str_data_reply_file
+                a2 = 17
+                a3 = rcore.NAT_DATA_REPLY_FILE
+                invoke kvm.kahlua_vm_register_native
+
+                addr @a0, kahlua_vm
+                addr @a1, str_reader_read
+                a2 = 13
+                a3 = rcore.NAT_READER_READ
+                invoke kvm.kahlua_vm_register_native
+
+                addr @a0, kahlua_vm
+                addr @a1, str_reader_load_media
+                a2 = 19
+                a3 = rcore.NAT_READER_LOAD_MEDIA
+                invoke kvm.kahlua_vm_register_native
+
+                addr @a0, kahlua_vm
+                addr @a1, str_reader_close
+                a2 = 14
+                a3 = rcore.NAT_READER_CLOSE
                 invoke kvm.kahlua_vm_register_native
 
                 addr @a0, kahlua_vm
@@ -3337,6 +4958,18 @@ region text, exec, align=16
                         if r0 ~= mtypes.EVENT_NONE then
                             invoke dispatch_kahlua_callback
                         end
+                        addr @a0, runner
+                        a1 := lx
+                        a2 := ly
+                        addr @a3, cb_buf
+                        movi @a4, CALLBACK_BUF_CAP
+                        invoke rcore.check_drag_hysteresis
+                        if r0 ~= 0 then
+                            a1 := r0
+                            addr @a0, cb_buf
+                            movi @a2, rcore.KAHLUA_CALLBACK_FUEL
+                            invoke eval_kahlua_checked
+                        end
                     elseif t0:32 == proto.POINTER_ENTER then
                         addr @a0, runner
                         a0 += rcore.RunnerState.tree
@@ -3349,6 +4982,9 @@ region text, exec, align=16
                         a1 = -1
                         a2 = -1
                         invoke milotic.on_pointer_move
+                    elseif t0:32 == proto.POINTER_CANCEL then
+                        addr @a0, runner
+                        invoke rcore.cancel_tree_pressed
                     elseif t0:32 == proto.POINTER_SCROLL then
                         addr @a0, runner
                         a1 := lx
@@ -3356,6 +4992,12 @@ region text, exec, align=16
                         a3 = smem32[bufp + proto.PointerEvent.scroll_y]
                         invoke rcore.on_scroll
                     elseif t0:32 == proto.POINTER_DOWN then
+                        addr @a0, runner
+                        a1 := lx
+                        a2 := ly
+                        a3:32 = mem32[bufp + proto.PointerEvent.button]
+                        a4:32 = mem32[bufp + proto.PointerEvent.press_serial]
+                        invoke rcore.on_pointer_down_track
                         invoke usys.u_clock_monotonic
                         a0 := r0
                         movi @a1, 1000000
@@ -3369,10 +5011,14 @@ region text, exec, align=16
                         a4 = 1
                         invoke milotic.on_pointer_button_at
                         if r0 == mtypes.EVENT_BEGIN_MOVE then
+                            addr @a0, runner
+                            invoke rcore.on_pointer_up_clear
                             movi @a0, proto.HANDLE_WINDOW
                             a1:32 = mem32[bufp + proto.PointerEvent.press_serial]
                             invoke window.begin_move
                         elseif r0 == mtypes.EVENT_BEGIN_RESIZE then
+                            addr @a0, runner
+                            invoke rcore.on_pointer_up_clear
                             movi @a0, proto.HANDLE_WINDOW
                             a1:32 = mem32[bufp + proto.PointerEvent.press_serial]
                             addr @t0, runner
@@ -3386,6 +5032,8 @@ region text, exec, align=16
                             invoke dispatch_kahlua_callback
                         end
                     elseif t0:32 == proto.POINTER_UP then
+                        addr @a0, runner
+                        invoke rcore.on_pointer_up_clear
                         invoke usys.u_clock_monotonic
                         a0 := r0
                         movi @a1, 1000000
@@ -3607,6 +5255,77 @@ region text, exec, align=16
                         end
                     end
 
+                elseif kind == proto.EVENT_DATA_OFFER then
+                    if blen >=u proto.DataOfferEvent.SIZE then
+                        addr @a0, runner
+                        a1 := bufp
+                        addr @a2, cb_buf
+                        movi @a3, CALLBACK_BUF_CAP
+                        invoke rcore.store_data_offer_event
+                        if r0 ~= 0 then
+                            a1 := r0
+                            addr @a0, cb_buf
+                            movi @a2, rcore.KAHLUA_CALLBACK_FUEL
+                            invoke eval_kahlua_checked
+                        end
+                    end
+
+                elseif kind == proto.EVENT_DROP then
+                    if blen >=u proto.DropEvent.SIZE then
+                        lx := bufp
+                        lx += proto.DropEvent.SIZE
+                        ly := blen
+                        ly -= proto.DropEvent.SIZE
+                        t0:32 = mem32[bufp + proto.DropEvent.payload_len]
+                        if t0 <u ly then
+                            ly := t0
+                        end
+                        a0 := bufp
+                        a1 := lx
+                        a2 := ly
+                        addr @a3, cb_buf
+                        movi @a4, CALLBACK_BUF_CAP
+                        invoke rcore.format_legacy_drop_callback
+                        if r0 ~= 0 then
+                            a1 := r0
+                            addr @a0, cb_buf
+                            movi @a2, rcore.KAHLUA_CALLBACK_FUEL
+                            invoke eval_kahlua_checked
+                        end
+                    end
+
+                elseif kind == proto.EVENT_DATA_SEND then
+                    if blen >=u proto.DataSendEvent.SIZE then
+                        if rxh ~= 0 then
+                            addr @t0, rstate
+                            mem64[t0 + RuntimeState.pending_send_tx] = rxh
+                            rxh = 0
+                            a0 := bufp
+                            addr @a1, cb_buf
+                            movi @a2, CALLBACK_BUF_CAP
+                            invoke rcore.format_data_send_callback
+                            if r0 ~= 0 then
+                                a1 := r0
+                                addr @a0, cb_buf
+                                movi @a2, rcore.KAHLUA_CALLBACK_FUEL
+                                invoke eval_kahlua_checked
+                            end
+                            // Always close unfulfilled pending_send_tx so peer wakes with SIG_PEER_CLOSED!
+                            addr @t0, rstate
+                            a1 = mem64[t0 + RuntimeState.pending_send_tx]
+                            if a1 ~= 0 then
+                                t1 = 0
+                                mem64[t0 + RuntimeState.pending_send_tx] = t1
+                                a0 = sc.SYS_HANDLE_CLOSE
+                                a2 = 0
+                                a3 = 0
+                                a4 = 0
+                                a5 = 0
+                                invoke usys.u_syscall5
+                            end
+                        end
+                    end
+
                 elseif kind == proto.EVENT_CLOSE_REQUESTED then
                     movi @a0, proto.HANDLE_WINDOW
                     invoke window.close
@@ -3795,6 +5514,15 @@ region text, exec, align=16
             a3:32 = mem32[t0 + RuntimeState.extra_kind]
             invoke rcore.init
 
+            // 3b. Consume optional Slot 10 HANDLE_LAUNCH_ARGS (closed immediately after copy)
+            addr @a0, runner
+            movi @t0, rcore.RunnerState.launch_arg
+            a0 += t0
+            a1 = 255
+            invoke rt.read_launch_arg
+            addr @t0, runner
+            mem32[t0 + rcore.RunnerState.launch_arg_len] = r0:32
+
             // 4. Map Slot 4 (HANDLE_FONTS: fonts.glyf) and initialize FontService
             movi @a0, proto.HANDLE_FONTS
             movi @a1, rt.MAGIC_GLYF
@@ -3906,7 +5634,16 @@ region text, exec, align=16
 
             invoke register_kahlua_bindings
 
-            // 9. Evaluate bundle's main.lua (initializes handlers & live initial state)
+            // 9a. Evaluate embedded RO Milotic Lua App SDK prelude (sdk.lua)
+            addr @a0, sdk_lua_start
+            addr @a1, sdk_lua_end
+            a1 -= a0
+            if a1 ~= 0 then
+                movi @a2, rcore.KAHLUA_INIT_FUEL
+                invoke eval_kahlua_checked
+            end
+
+            // 9b. Evaluate bundle's main.lua (initializes handlers & live initial state)
             addr @t0, bfiles
             a0 = mem64[t0 + rcore.BundleFiles.script_ptr]
             a1 = mem64[t0 + rcore.BundleFiles.script_len]
@@ -3917,10 +5654,10 @@ region text, exec, align=16
                 end
             end
 
-            // 10. Create single Port (cap 16) and bind Slot 3 (HANDLE_WINDOW)
+            // 10. Create single Port (cap 32) and bind Slot 3 (HANDLE_WINDOW)
             a0 = sc.SYS_PORT_CREATE
             movi @a1, proto.HANDLE_SELF_JOB
-            a2 = 16
+            a2 = 32
             a3 = 0
             a4 = 0
             a5 = 0
@@ -4120,6 +5857,36 @@ region text, exec, align=16
                             a4 = 0
                             a5 = 0
                             invoke usys.u_syscall5
+                        end
+                    end
+                elseif key == KEY_DATA_RX_0 then
+                    a0 = 0
+                    a1 = 0
+                    invoke handle_data_rx_event
+                elseif key == KEY_DATA_RX_1 then
+                    a0 = 1
+                    a1 = 0
+                    invoke handle_data_rx_event
+                elseif key == KEY_DATA_TO_0 then
+                    a0 = mem64[ev_ptr + ipc.PortEvent.req_id]
+                    addr @t0, rstate
+                    t1 = mem64[t0 + RuntimeState.xfers + InflightTransfer.timer_id]
+                    if t1 ~= 0 then
+                        if a0 == t1 then
+                            a0 = 0
+                            a1 = 1
+                            invoke handle_data_rx_event
+                        end
+                    end
+                elseif key == KEY_DATA_TO_1 then
+                    a0 = mem64[ev_ptr + ipc.PortEvent.req_id]
+                    addr @t0, rstate
+                    t1 = mem64[t0 + RuntimeState.xfers + InflightTransfer.SIZE + InflightTransfer.timer_id]
+                    if t1 ~= 0 then
+                        if a0 == t1 then
+                            a0 = 1
+                            a1 = 1
+                            invoke handle_data_rx_event
                         end
                     end
                 end

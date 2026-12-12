@@ -107,6 +107,18 @@ export const NAT_UI_PROC_LIST: u32         = 142
 export const NAT_UI_SHOW_POPOVER: u32      = 143
 export const NAT_UI_HIDE_POPOVER: u32      = 144
 export const NAT_UI_SET_CLASS: u32         = 145
+export const NAT_UI_LAUNCH_ARGS: u32       = 146
+export const NAT_FS_READ: u32              = 147
+export const NAT_FS_WRITE: u32             = 148
+export const NAT_FS_STAT: u32              = 149
+export const NAT_DATA_OFFER: u32           = 150
+export const NAT_DRAG_LEGACY: u32          = 151
+export const NAT_DATA_REQUEST: u32         = 152
+export const NAT_DATA_REPLY_INLINE: u32    = 153
+export const NAT_DATA_REPLY_FILE: u32      = 154
+export const NAT_READER_READ: u32          = 155
+export const NAT_READER_LOAD_MEDIA: u32    = 156
+export const NAT_READER_CLOSE: u32         = 157
 
 // Kahlua value layout mirrors (verified against user/kahlua/kahlua/kahlua_core.hydro)
 const KVAL_NIL: u32   = 0
@@ -296,6 +308,30 @@ export struct RunnerState
     toast_place:          mtypes.MenuPlaceSpec
     toast_box_pt:         mtypes.Rect
     _pad2:                u32
+    launch_arg_len:       u32
+    launch_arg_out_len:   u32
+    self_surface_id:      u32
+    press_active:         u32
+    drag_fired:           u32
+    press_serial:         u32
+    press_x_pt:           i32
+    press_y_pt:           i32
+    press_node_id:        i32
+    local_clip_offer_active: u32
+    local_drag_offer_active: u32
+    clip_source_sid:      u32
+    clip_types_len:       u32
+    drop_source_sid:      u32
+    drop_x_pt:            i32
+    drop_y_pt:            i32
+    drop_types_len:       u32
+    _pad3:                u32
+    clip_offer_id:        u64
+    drop_offer_id:        u64
+    launch_arg:           [256]u8
+    launch_arg_out:       [256]u8
+    clip_offer_types:     [264]u8
+    drop_offer_types:     [264]u8
 end
 
 export struct StorageVolumeSummary
@@ -629,6 +665,30 @@ region text
         runner.toast_box_pt.w = 0
         runner.toast_box_pt.h = 0
         runner._pad2 = 0
+        runner.launch_arg_len = 0
+        runner.launch_arg_out_len = 0
+        runner.self_surface_id = 0
+        runner.press_active = 0
+        runner.drag_fired = 0
+        runner.press_serial = 0
+        runner.press_x_pt = 0
+        runner.press_y_pt = 0
+        runner.press_node_id = -1
+        runner.local_clip_offer_active = 0
+        runner.local_drag_offer_active = 0
+        runner.clip_source_sid = 0
+        runner.clip_types_len = 0
+        runner.drop_source_sid = 0
+        runner.drop_x_pt = 0
+        runner.drop_y_pt = 0
+        runner.drop_types_len = 0
+        runner._pad3 = 0
+        runner.clip_offer_id = 0
+        runner.drop_offer_id = 0
+        runner.launch_arg[0] = 0
+        runner.launch_arg_out[0] = 0
+        runner.clip_offer_types[0] = 0
+        runner.drop_offer_types[0] = 0
 
         // Partition the 1.50 MiB caller-provided RW arena into 16B-aligned pools
         local cur: u64 = align16(arena_base)
@@ -801,6 +861,9 @@ region text
         local _unused_fonts: u64 = fonts as u64
 
         local rm: u32 = 0
+        if ev.header.aux ~= 0 then
+            runner.self_surface_id = ev.header.aux
+        end
         if (ev.flags & (proto.CFG_FLAG_REDUCE_MOTION as u32)) ~= 0 then
             rm = 1
         end
@@ -1012,6 +1075,9 @@ region text
             runner.states |= (proto.STATE_FOCUSED as u32)
         else
             runner.states &= (~(proto.STATE_FOCUSED as u32))
+            runner.press_active = 0
+            runner.drag_fired = 0
+            runner.press_node_id = -1
         end
         milotic.set_backdrop(&runner.tree, is_backdrop)
         runner.need_resolve = 1
@@ -1604,6 +1670,7 @@ region text
         p = buf_append(out_buf, p, out_cap, "if type(on_clipboard_data) == \"function\" then on_clipboard_data(\"", 65)
         p = buf_append_lua_escaped(out_buf, p, out_cap, &runner.clip_in_buf[0], runner.clip_in_len as u64)
         p = buf_append(out_buf, p, out_cap, "\") end", 6)
+        if p >= out_cap then return 0 end
         return p
     end
 
@@ -1616,6 +1683,7 @@ region text
         p = buf_append_byte(out_buf, p, out_cap, ',')
         p = buf_append_i64(out_buf, p, out_cap, runner.scale_q16 as i64)
         p = buf_append(out_buf, p, out_cap, ") end", 5)
+        if p >= out_cap then return 0 end
         return p
     end
 
@@ -1626,6 +1694,7 @@ region text
         p = buf_append_byte(out_buf, p, out_cap, ',')
         p = buf_append_i64(out_buf, p, out_cap, runner.log_h as i64)
         p = buf_append(out_buf, p, out_cap, ") end", 5)
+        if p >= out_cap then return 0 end
         return p
     end
 
@@ -1652,6 +1721,7 @@ region text
         p = buf_append_byte(out_buf, p, out_cap, ',')
         p = buf_append_i64(out_buf, p, out_cap, runner.live_reduce_motion as i64)
         p = buf_append(out_buf, p, out_cap, ") end", 5)
+        if p >= out_cap then return 0 end
         return p
     end
 
@@ -1842,6 +1912,7 @@ region text
         end
 
         p = buf_append(out_buf, p, out_cap, ") end", 5)
+        if p >= out_cap then return 0 end
         return p
     end
 
@@ -3558,8 +3629,29 @@ region text
             if n > 63 then n = 63 end
             copy_bytes(&runner.launch_buf[0], pp, n)
             runner.launch_len = n as u32
+            runner.launch_arg_out_len = 0
+            if nargs >= 2 then
+                local ap, al = extract_str(arg_slot(vm, nargs, 1))
+                if (ap as u64) ~= 0 and al > 0 then
+                    local na: u64 = al
+                    if na > 255 then na = 255 end
+                    copy_bytes(&runner.launch_arg_out[0], ap, na)
+                    runner.launch_arg_out_len = na as u32
+                end
+            end
             runner.launch_pending = 1
             return 0
+
+        when NAT_UI_LAUNCH_ARGS then
+            if runner.launch_arg_len > 0 then
+                local s: *u8 = kcore.kstr_new(vm_ptr, &runner.launch_arg[0], runner.launch_arg_len as u64)
+                if (s as u64) ~= 0 then
+                    kcore.kval_set_str(arg_slot(vm, nargs, 0) as *u8, s)
+                    return 1
+                end
+            end
+            kcore.kval_set_nil(arg_slot(vm, nargs, 0) as *u8)
+            return 1
 
         when NAT_UI_NOTIFY then
             if nargs < 1 then return 0 end
@@ -4711,6 +4803,354 @@ region text
         kcore.kval_set_table(arg_slot(vm, nargs, 0) as *u8, arr)
         kcore.gc_pop_roots(vm_ptr, 1)
         return 1
+    end
+
+    // ========================================================================
+    // 6 pt Drag Hysteresis, Lazy DataOffer & Reader Marshalling (DT-M4)
+    // ========================================================================
+
+    export function on_pointer_down_track(runner: *RunnerState, x_pt: i32, y_pt: i32, button: u32, press_serial: u32)
+        if button == 1 then
+            runner.press_active = 1
+            runner.drag_fired = 0
+            runner.press_serial = press_serial
+            runner.press_x_pt = x_pt
+            runner.press_y_pt = y_pt
+            runner.press_node_id = milotic.hit_test(&runner.tree, x_pt, y_pt)
+        end
+    end
+
+    export function on_pointer_up_clear(runner: *RunnerState)
+        runner.press_active = 0
+        runner.drag_fired = 0
+        runner.press_node_id = -1
+    end
+
+    export function cancel_tree_pressed(runner: *RunnerState)
+        runner.press_active = 0
+        runner.drag_fired = 0
+        runner.press_node_id = -1
+        milotic.on_pointer_button_at(&runner.tree, -10000, -10000, 1, 0, 0)
+    end
+
+    export function check_drag_hysteresis(runner: *RunnerState, x_pt: i32, y_pt: i32, out_buf: *u8, out_cap: u64): u64
+        if runner.press_active == 0 or runner.drag_fired ~= 0 then
+            return 0
+        end
+        local dx: i32 = x_pt - runner.press_x_pt
+        if dx < 0 then dx = -dx end
+        local dy: i32 = y_pt - runner.press_y_pt
+        if dy < 0 then dy = -dy end
+        if dx < 6 and dy < 6 then
+            return 0
+        end
+        runner.drag_fired = 1
+
+        local id_ptr: *const u8 = ""
+        local id_len: u64 = 0
+        local cur: i32 = runner.press_node_id
+        local steps: u32 = 0
+        while cur >= 0 and (cur as u32) < runner.tree.node_count and steps < 64 do
+            local n: *const mtypes.Node = mtypes.node_const(&runner.tree, cur)
+            if n.id.len > 0 then
+                id_ptr = mtypes.span_ptr(&runner.tree, &n.id)
+                id_len = n.id.len as u64
+                break
+            end
+            cur = n.parent
+            steps += 1
+        end
+
+        local p: u64 = 0
+        p = buf_append(out_buf, p, out_cap, "if type(on_drag_start) == \"function\" then on_drag_start(\"", 57)
+        p = buf_append_lua_escaped(out_buf, p, out_cap, id_ptr, id_len)
+        p = buf_append(out_buf, p, out_cap, "\", ", 3)
+        p = buf_append_i64(out_buf, p, out_cap, x_pt as i64)
+        p = buf_append(out_buf, p, out_cap, ", ", 2)
+        p = buf_append_i64(out_buf, p, out_cap, y_pt as i64)
+        p = buf_append(out_buf, p, out_cap, ") end", 5)
+        if p >= out_cap then return 0 end
+        return p
+    end
+
+    export function build_data_offer_request(runner: *RunnerState, vm_ptr: *u8, nargs: u32, out_req: *proto.DataOfferRequest): u32
+        if nargs < 2 or (out_req as u64) == 0 then
+            return 0
+        end
+        local vm: *VmView = vm_ptr as *VmView
+        local kind_i, ok_k = extract_int(arg_slot(vm, nargs, 0))
+        if not ok_k or (kind_i ~= (proto.OFFER_CLIPBOARD as i64) and kind_i ~= (proto.OFFER_DRAG as i64)) then
+            return 0
+        end
+        local csv_p, csv_l = extract_str(arg_slot(vm, nargs, 1))
+        if (csv_p as u64) == 0 or csv_l == 0 then
+            return 0
+        end
+
+        local raw: *u8 = out_req as *u8
+        for i in 0 ..< sizeof(proto.DataOfferRequest) do
+            raw[i] = 0
+        end
+
+        local tcnt: u32 = 0
+        local pos: u64 = 0
+        while pos < csv_l and tcnt < (proto.MAX_OFFER_TYPES as u32) do
+            while pos < csv_l and (csv_p[pos] == ',' or csv_p[pos] == ' ') do
+                pos += 1
+            end
+            local start: u64 = pos
+            while pos < csv_l and csv_p[pos] ~= ',' do
+                pos += 1
+            end
+            local end_i: u64 = pos
+            while end_i > start and csv_p[end_i - 1] == ' ' do
+                end_i -= 1
+            end
+            local mlen: u64 = end_i - start
+            if mlen > 0 then
+                if mlen > 31 then mlen = 31 end
+                local slot_off: u64 = (tcnt as u64) * 32
+                copy_bytes(&out_req.types[slot_off], &csv_p[start], mlen)
+                tcnt += 1
+            end
+        end
+        if tcnt == 0 then
+            return 0
+        end
+
+        if nargs >= 3 then
+            local ip, il = extract_str(arg_slot(vm, nargs, 2))
+            if (ip as u64) ~= 0 and il > 0 then
+                local c: u64 = il
+                if c > 31 then c = 31 end
+                copy_bytes(&out_req.ghost_icon[0], ip, c)
+            end
+        end
+        if nargs >= 4 then
+            local lp, ll = extract_str(arg_slot(vm, nargs, 3))
+            if (lp as u64) ~= 0 and ll > 0 then
+                local c: u64 = ll
+                if c > 63 then c = 63 end
+                copy_bytes(&out_req.ghost_label[0], lp, c)
+            end
+        end
+
+        out_req.header.kind = proto.MSG_DATA_OFFER as u16
+        out_req.header.flags = 0
+        out_req.header.size = sizeof(proto.DataOfferRequest) as u32
+        out_req.header.aux = kind_i as u32
+        out_req.type_count = tcnt
+        out_req.reserved = 0
+
+        if kind_i == (proto.OFFER_DRAG as i64) then
+            out_req.header.serial = runner.press_serial
+            runner.local_drag_offer_active = 1
+            cancel_tree_pressed(runner)
+        else
+            out_req.header.serial = 0
+            runner.local_clip_offer_active = 1
+        end
+        return 1
+    end
+
+    export function store_data_offer_event(runner: *RunnerState, ev: *const proto.DataOfferEvent, out_buf: *u8, out_cap: u64): u64
+        local csv: [264]u8
+        local csv_len: u64 = 0
+        local tcnt: u32 = ev.type_count
+        if tcnt > (proto.MAX_OFFER_TYPES as u32) then
+            tcnt = proto.MAX_OFFER_TYPES as u32
+        end
+        for i in 0 ..< tcnt do
+            local off: u64 = (i as u64) * 32
+            local mlen: u64 = 0
+            while mlen < 31 and ev.types[off + mlen] ~= 0 do
+                mlen += 1
+            end
+            if mlen > 0 then
+                if csv_len > 0 then
+                    csv_len = buf_append_byte(&csv[0], csv_len, 263, ',')
+                end
+                csv_len = buf_append(&csv[0], csv_len, 263, &ev.types[off], mlen)
+            end
+        end
+        csv[csv_len] = 0
+
+        local is_local: bool = (ev.source_surface_id ~= 0 and ev.source_surface_id == runner.self_surface_id)
+        local p: u64 = 0
+
+        if ev.header.aux == (proto.OFFER_DRAG as u32) then
+            local x_pt: i32 = ev.x_q8 >> 8
+            local y_pt: i32 = ev.y_q8 >> 8
+            runner.drop_offer_id = ev.offer_id
+            runner.drop_source_sid = ev.source_surface_id
+            runner.drop_x_pt = x_pt
+            runner.drop_y_pt = y_pt
+            copy_bytes(&runner.drop_offer_types[0], &csv[0], csv_len)
+            runner.drop_offer_types[csv_len] = 0
+            runner.drop_types_len = csv_len as u32
+
+            p = buf_append(out_buf, p, out_cap, "if type(__sdk_on_drop_offer) == \"function\" then __sdk_on_drop_offer(", 68)
+            p = buf_append_i64(out_buf, p, out_cap, ev.offer_id as i64)
+            p = buf_append(out_buf, p, out_cap, ", \"", 3)
+            p = buf_append_lua_escaped(out_buf, p, out_cap, &csv[0], csv_len)
+            p = buf_append(out_buf, p, out_cap, "\", ", 3)
+            p = buf_append_i64(out_buf, p, out_cap, x_pt as i64)
+            p = buf_append(out_buf, p, out_cap, ", ", 2)
+            p = buf_append_i64(out_buf, p, out_cap, y_pt as i64)
+            if is_local then
+                p = buf_append(out_buf, p, out_cap, ", true) end", 11)
+            else
+                p = buf_append(out_buf, p, out_cap, ", false) end", 12)
+            end
+        elseif ev.header.aux == (proto.OFFER_CLIPBOARD as u32) then
+            runner.clip_offer_id = ev.offer_id
+            runner.clip_source_sid = ev.source_surface_id
+            copy_bytes(&runner.clip_offer_types[0], &csv[0], csv_len)
+            runner.clip_offer_types[csv_len] = 0
+            runner.clip_types_len = csv_len as u32
+
+            p = buf_append(out_buf, p, out_cap, "if type(__sdk_on_clip_offer) == \"function\" then __sdk_on_clip_offer(", 68)
+            p = buf_append_i64(out_buf, p, out_cap, ev.offer_id as i64)
+            p = buf_append(out_buf, p, out_cap, ", \"", 3)
+            p = buf_append_lua_escaped(out_buf, p, out_cap, &csv[0], csv_len)
+            if is_local then
+                p = buf_append(out_buf, p, out_cap, "\", true) end", 12)
+            else
+                p = buf_append(out_buf, p, out_cap, "\", false) end", 13)
+            end
+        else
+            return 0
+        end
+        if p >= out_cap then return 0 end
+        return p
+    end
+
+    export function format_legacy_drop_callback(ev: *const proto.DropEvent, payload_ptr: *const u8, payload_len: u64, out_buf: *u8, out_cap: u64): u64
+        local x_pt: i32 = ev.x_q8 >> 8
+        local y_pt: i32 = ev.y_q8 >> 8
+        local p: u64 = 0
+        p = buf_append(out_buf, p, out_cap, "if type(__sdk_on_legacy_drop) == \"function\" then __sdk_on_legacy_drop(", 70)
+        p = buf_append_i64(out_buf, p, out_cap, ev.kind as i64)
+        p = buf_append(out_buf, p, out_cap, ", \"", 3)
+        if (payload_ptr as u64) ~= 0 and payload_len > 0 then
+            p = buf_append_lua_escaped(out_buf, p, out_cap, payload_ptr, payload_len)
+        end
+        p = buf_append(out_buf, p, out_cap, "\", ", 3)
+        p = buf_append_i64(out_buf, p, out_cap, x_pt as i64)
+        p = buf_append(out_buf, p, out_cap, ", ", 2)
+        p = buf_append_i64(out_buf, p, out_cap, y_pt as i64)
+        p = buf_append(out_buf, p, out_cap, ") end", 5)
+        if p >= out_cap then return 0 end
+        return p
+    end
+
+    export function format_data_send_callback(ev: *const proto.DataSendEvent, out_buf: *u8, out_cap: u64): u64
+        local mlen: u64 = 0
+        while mlen < 31 and ev.mime_type[mlen] ~= 0 do
+            mlen += 1
+        end
+        if mlen == 0 then
+            return 0
+        end
+        local p: u64 = 0
+        p = buf_append(out_buf, p, out_cap, "if type(__sdk_fulfill_offer) == \"function\" then __sdk_fulfill_offer(", 68)
+        p = buf_append_i64(out_buf, p, out_cap, ev.offer_id as i64)
+        p = buf_append(out_buf, p, out_cap, ", \"", 3)
+        p = buf_append_lua_escaped(out_buf, p, out_cap, &ev.mime_type[0], mlen)
+        p = buf_append(out_buf, p, out_cap, "\") end", 6)
+        if p >= out_cap then return 0 end
+        return p
+    end
+
+    // mode_kind: 0 = error, 1 = inline (uses __sdk_xfer_data global), 2 = file, 3 = vmo
+    export function format_transfer_done_callback(req_tag: u64, mode_kind: u32, val1: i64, val2: i64, out_buf: *u8, out_cap: u64): u64
+        local p: u64 = 0
+        p = buf_append(out_buf, p, out_cap, "if type(__sdk_on_transfer_done) == \"function\" then __sdk_on_transfer_done(", 74)
+        p = buf_append_i64(out_buf, p, out_cap, req_tag as i64)
+        if mode_kind == 1 then
+            p = buf_append(out_buf, p, out_cap, ", \"inline\", __sdk_xfer_data, nil) end; __sdk_xfer_data = nil", 60)
+        elseif mode_kind == 2 then
+            p = buf_append(out_buf, p, out_cap, ", \"file\", ", 10)
+            p = buf_append_i64(out_buf, p, out_cap, val1)
+            p = buf_append(out_buf, p, out_cap, ", ", 2)
+            p = buf_append_i64(out_buf, p, out_cap, val2)
+            p = buf_append(out_buf, p, out_cap, ") end", 5)
+        elseif mode_kind == 3 then
+            p = buf_append(out_buf, p, out_cap, ", \"vmo\", ", 9)
+            p = buf_append_i64(out_buf, p, out_cap, val1)
+            p = buf_append(out_buf, p, out_cap, ", ", 2)
+            p = buf_append_i64(out_buf, p, out_cap, val2)
+            p = buf_append(out_buf, p, out_cap, ") end", 5)
+        else
+            p = buf_append(out_buf, p, out_cap, ", \"error\", nil, \"closed_or_timeout\") end", 40)
+        end
+        if p >= out_cap then return 0 end
+        return p
+    end
+
+    export function set_vm_global_bytes(vm_ptr: *u8, name_ptr: *const u8, name_len: u64, data_ptr: *const u8, data_len: u64): u32
+        if (vm_ptr as u64) == 0 then return 0 end
+        local vm: *VmView = vm_ptr as *VmView
+        if (vm.env as u64) == 0 then return 0 end
+        set_table_str_field(vm_ptr, vm.env, name_ptr, name_len, data_ptr, data_len)
+        return 1
+    end
+
+    export function push_str_result(vm_ptr: *u8, nargs: u32, ptr: *const u8, len: u64): i64
+        local vm: *VmView = vm_ptr as *VmView
+        if (ptr as u64) == 0 then
+            kcore.kval_set_nil(arg_slot(vm, nargs, 0) as *u8)
+            return 1
+        end
+        local s: *u8 = kcore.kstr_new(vm_ptr, ptr, len)
+        if (s as u64) ~= 0 then
+            kcore.kval_set_str(arg_slot(vm, nargs, 0) as *u8, s)
+        else
+            kcore.kval_set_nil(arg_slot(vm, nargs, 0) as *u8)
+        end
+        return 1
+    end
+
+    export function push_stat_result(vm_ptr: *u8, nargs: u32, ok: u32, is_dir: u32, size_bytes: u64, modified_ns: i64): i64
+        local vm: *VmView = vm_ptr as *VmView
+        if ok == 0 then
+            kcore.kval_set_nil(arg_slot(vm, nargs, 0) as *u8)
+            return 1
+        end
+        local tbl: *u8 = kcore.ktable_new(vm_ptr, 0, 6)
+        if (tbl as u64) == 0 then
+            kcore.kval_set_nil(arg_slot(vm, nargs, 0) as *u8)
+            return 1
+        end
+        kcore.gc_push_root(vm_ptr, tbl)
+        set_table_bool_field(vm_ptr, tbl, "is_dir", 6, is_dir)
+        set_table_int_field(vm_ptr, tbl, "size", 4, size_bytes as i64)
+        set_table_int_field(vm_ptr, tbl, "modified_ns", 11, modified_ns)
+        if is_dir ~= 0 then
+            set_table_str_field(vm_ptr, tbl, "kind", 4, "dir", 3)
+        else
+            set_table_str_field(vm_ptr, tbl, "kind", 4, "file", 4)
+        end
+        kcore.kval_set_table(arg_slot(vm, nargs, 0) as *u8, tbl)
+        kcore.gc_pop_roots(vm_ptr, 1)
+        return 1
+    end
+
+    export function extract_str_span(vm_ptr: *u8, nargs: u32, arg_idx: u32): (u64, u64)
+        if arg_idx >= nargs then
+            return 0, 0
+        end
+        local vm: *VmView = vm_ptr as *VmView
+        local sp, sl = extract_str(arg_slot(vm, nargs, arg_idx))
+        return sp as u64, sl
+    end
+
+    export function extract_media_node_arg(runner: *const RunnerState, vm_ptr: *u8, nargs: u32, arg_idx: u32): i32
+        if arg_idx >= nargs then
+            return -1
+        end
+        local vm: *VmView = vm_ptr as *VmView
+        return resolve_node_arg(&runner.tree, arg_slot(vm, nargs, arg_idx))
     end
 
 end
