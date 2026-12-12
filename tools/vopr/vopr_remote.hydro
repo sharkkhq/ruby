@@ -1,0 +1,1253 @@
+// tools/vopr/vopr_remote.hydro — TigerBeetle-VOPR-Style Harsh Deterministic RDES1 Remote Server Simulator
+// Runs REAL unmodified `user/remote/remote.asm` inside `tools/vopr/sim_kernel.hydro`:
+//   - Genuine Noise_IK_25519_ChaChaPoly_SHA256 handshakes + AEAD encrypted RDES1 frames
+//   - Slow-reader stream backpressure (`tx_chunk_cap = 1..4096` + `ERR_AGAIN` storms)
+//   - Rapid Porygon `REMOTE_FRAME_DAMAGE` bursts -> tests 1 MiB tile-paced TX ring + coalescer + 2-credit ACK conservation
+//   - Mid-frame `REMOTE_SCANOUT_ATTACH` hotplug swaps while `ftx_active == 1` & `coal_valid == 1`
+//   - AEAD tag bitflips, truncated records, oversized frames, handshake timeout storms, abrupt peer drops
+//   - 8 white-box invariants asserted at EVERY `SYS_PORT_WAIT` yield + Zeller `ddmin` + atomic `bug.toml` corpus
+
+import "src/l0_abi/types.asm" as typ
+import "src/l0_abi/ipc_types.asm" as ipc
+import "std/crypto/x25519.asm" as x25519
+import "std/crypto/noise.asm" as noise
+import "user/lib/network_messages.asm" as pnet
+import "user/lib/emerald/protocol.asm" as proto
+import "user/remote/rdes_proto.asm" as rdes
+import "user/remote/rdes_core.asm" as core
+import "tools/vopr/vopr_hooks.asm" as vhooks
+import "tools/vopr/vopr_abi.asm" as vabi
+import "tools/vopr/sim_kernel.hydro" as sim
+
+export const VOPR_REMOTE_ARENA_BYTES: u64 = 12582912
+
+const OFF_SIM_KERNEL:   u64 = 0
+const OFF_CHAN_POOL:    u64 = 262144        // 6 MiB ChanDir[80]
+const OFF_STREAM_POOL:  u64 = 6553600       // 1 MiB Stream[16]
+const OFF_GUEST_STACK:  u64 = 7602176       // 128 KiB guest coroutine stack
+const CAP_GUEST_STACK:  u64 = 131072
+const OFF_EV_LOG:       u64 = 7733248       // 512 * 32B schedule
+const OFF_DD_MASK:      u64 = 7749632       // 4 KiB ddmin mask
+const OFF_DD_TMP:       u64 = 7753728       // 4 KiB ddmin tmp
+const OFF_OUT_BUF:      u64 = 7757824       // 64 KiB stdout/bug.toml scratch
+const CAP_OUT_BUF:      u64 = 65536
+const OFF_DEDUP_SIGS:   u64 = 7823360       // 4096 * 8B unique sig hashes
+const OFF_RX_SCRATCH:   u64 = 7856128       // 4 KiB channel drain scratch
+const OFF_CLI_TX_BUF:   u64 = 7860224       // 64 KiB client -> server byte queue
+const OFF_CLI_RX_BUF:   u64 = 7925760       // 512 KiB server -> client stream accumulator
+const CAP_CLI_RX_BUF:   u64 = 524288
+const OFF_CLI_PT_BUF:   u64 = 8450048       // 384 KiB decrypted plaintext scratch
+const CAP_CLI_PT_BUF:   u64 = 393216
+
+const MAX_EV_OPS:       u32 = 512
+const MAX_DEDUP_SIGS:   u32 = 4096
+const TX_RING_CAP:      u32 = 1048576       // remote.asm TX_RING_CAP
+const KEY_HS_TIMER:     u64 = 40            // remote.asm KEY_HS_TIMER
+
+// ---- 8 White-Box Invariant Codes ----
+const RINV_OK:                u32 = 0
+const RINV_KERNEL_VIOL:       u32 = 1   // livelock, RO VMO corrupt, guest exit, bad syscall ABI
+const RINV_TX_RING_OOB:       u32 = 2   // tx_len > TX_RING_CAP or dirty state while cli_state == 0
+const RINV_PORY_UNACKED_OOB:  u32 = 3   // pory_unacked > 2 (credit conservation violation!)
+const RINV_FTX_COAL_ORPHAN:   u32 = 4   // ftx_active or coal_valid active when unauthenticated or scanout_va == 0
+const RINV_HS_TIMER_LEAK:     u32 = 5   // hs_timer_req_id disagrees with virtual kernel KEY_HS_TIMER or cli_state
+const RINV_WR_WATCH_MISMATCH: u32 = 6   // stream_watch_wr != 0 when tx_len == 0 && ftx_active == 0 (0% idle breach!)
+const RINV_SCANOUT_MAP_BAD:   u32 = 7   // (scanout_vmo_h == 0) != (scanout_va == 0)
+const RINV_ACCEPT_STARVED:    u32 = 8   // listener_ready != 0 && cli_state == 0 && accept_pending == 0
+
+// ---- Chaos Event Opcodes ----
+const REV_CONNECT_IK:      u32 = 1  // Accept new TCP stream + send real Noise_IK msg1 (possibly trickled!)
+const REV_TRICKLE_RX:      u32 = 2  // Push next 1..64 bytes of client->server stream queue
+const REV_DRAIN_TX:        u32 = 3  // Client reads 1..8192 bytes from server->client stream & decrypts frames
+const REV_SCANOUT_ATTACH:  u32 = 4  // Porygon sends REMOTE_SCANOUT_ATTACH (new geometry + new RO VMO!)
+const REV_FRAME_DAMAGE:    u32 = 5  // Porygon fires 1..3 REMOTE_FRAME_DAMAGE bursts (respecting 2-credit pacing)
+const REV_CLIENT_FRAME:    u32 = 6  // Authenticated client sends encrypted INPUT / SNAP / HIT / CLIP / PING / WAIT_IDLE
+const REV_CLIENT_ACK:      u32 = 7  // Authenticated client sends encrypted RDES_OP_FRAME_ACK
+const REV_HOSTILE_STREAM:  u32 = 8  // AEAD tag bitflip / truncated frame / oversized cipher_len / bad magic
+const REV_THROTTLE_TX:     u32 = 9  // Mutate slow-reader `tx_chunk_cap` (1..4096 bytes)
+const REV_DROP_CLIENT:     u32 = 10 // Abrupt TCP FIN/RST mid-handshake or mid-tile-TX
+const REV_CLOCK_JUMP:      u32 = 11 // Jump virtual clock (+100ms..+4000ms -> triggers 3s handshake timeout!)
+
+export struct RemotePtrs
+    remote_entry:       u64
+    remote_bss_start:   u64
+    remote_bss_end:     u64
+    p_cli_stream_h:     u64
+    p_hs_timer_req_id:  u64
+    p_scanout_vmo_h:    u64
+    p_scanout_va:       u64
+    p_listener_ready:   u64
+    p_accept_pending:   u64
+    p_cli_state:        u64
+    p_stream_watch_wr:  u64
+    p_tx_len:           u64
+    p_pory_unacked:     u64
+    p_ftx_active:       u64
+    p_coal_valid:       u64
+    fn_syscall:         u64
+    fn_clock_mono:      u64
+    fn_clock_rt:        u64
+end
+
+struct RemOp
+    kind: u32
+    a:    u32
+    b:    u32
+    c:    u32
+    d:    u32
+    e:    u32
+    f:    u32
+    g:    u32
+end
+
+struct RemStats
+    inv_code:          u32
+    kviol_code:        u32
+    fail_step:         u32
+    fail_ev_kind:      u32
+    steps_run:         u32
+    yields:            u32
+    handshakes_ok:     u64
+    frames_sent_pory:  u64
+    frames_acked_pory: u64
+    frames_dec_cli:    u64
+    scanout_swaps:     u64
+    hostile_injected:  u64
+    eagain_injected:   u64
+    drops_and_tmo:     u64
+    virtual_ns:        u64
+end
+
+struct RemCtx
+    arena:          *u8
+    ptrs:           *const RemotePtrs
+    sk:             *sim.SimKernel
+    pory_chan:      u32
+    net_chan:       u32
+    cfg_vmo:        i32
+    scan_vmo:       i32
+    scan_w:         u32
+    scan_h:         u32
+    scan_gen:       u32
+    pory_frame_seq: u32
+    pory_credits:   u32
+    pending_acc_id: u32
+    has_acc_req:    u32
+    cli_stream_idx: i32
+    cli_phase:      u32     // 0=none, 1=ik_wait_msg2, 2=authed
+    cli_tx_off:     u32
+    cli_tx_len:     u32
+    cli_rx_len:     u32
+    cli_seq:        u16
+    pad0:           u16
+    srv_sk:         [32]u8
+    srv_pk:         [32]u8
+    cli_sk:         [32]u8
+    cli_pk:         [32]u8
+    cli_ns:         noise.NoiseState
+    cli_tx_c:       noise.NoiseCipher
+    cli_rx_c:       noise.NoiseCipher
+    stats:          RemStats
+end
+
+struct RemCfg
+    master_seed:    u64
+    total_seeds:    u64
+    steps_per_seed: u32
+    workers:        u32
+    corpus_dir:     *const u8
+end
+
+struct RemSummary
+    seeds_run:         u64
+    steps_total:       u64
+    failures_total:    u64
+    unique_bugs:       u64
+    virtual_ns_total:  u64
+    handshakes_ok:     u64
+    frames_sent_pory:  u64
+    frames_acked_pory: u64
+    frames_dec_cli:    u64
+    scanout_swaps:     u64
+    hostile_injected:  u64
+    eagain_injected:   u64
+    drops_and_tmo:     u64
+    first_fail_seed:   u64
+    first_fail_inv:    u32
+    first_fail_kviol:  u32
+    first_fail_step:   u32
+    first_fail_min:    u32
+end
+
+struct OutBuf
+    buf: *u8
+    len: u64
+    cap: u64
+end
+
+region text
+
+    function arena_ptr(arena: *u8, off: u64): *u8
+        return ((arena as usize) + (off as usize)) as *u8
+    end
+
+    function rd32(addr_v: u64): u32
+        local p: *const u32 = (addr_v as usize) as *const u32
+        return p[0]
+    end
+
+    function rd64(addr_v: u64): u64
+        local p: *const u64 = (addr_v as usize) as *const u64
+        return p[0]
+    end
+
+    function cstr_eq(a: *const u8, b: *const u8): bool
+        local i: u64 = 0
+        while true do
+            if a[i] ~= b[i] then return false end
+            if a[i] == 0 then return true end
+            i += 1
+        end
+        return false
+    end
+
+    function parse_u64(s: *const u8, out: *u64): bool
+        if s == (0 as *const u8) or s[0] == 0 then return false end
+        local v: u64 = 0
+        local i: u64 = 0
+        while s[i] ~= 0 do
+            local c: u8 = s[i]
+            if c < 48 or c > 57 then return false end
+            v = (v * 10) + ((c - 48) as u64)
+            i += 1
+        end
+        out[0] = v
+        return true
+    end
+
+    function ob_init(ob: *OutBuf, buf: *u8, cap: u64)
+        ob.buf = buf; ob.len = 0; ob.cap = cap
+    end
+
+    function ob_ch(ob: *OutBuf, c: u8)
+        if ob.len < ob.cap then ob.buf[ob.len] = c; ob.len += 1 end
+    end
+
+    function ob_cstr(ob: *OutBuf, s: *const u8)
+        local i: u64 = 0
+        while s[i] ~= 0 and ob.len < ob.cap do
+            ob.buf[ob.len] = s[i]; ob.len += 1; i += 1
+        end
+    end
+
+    function ob_u64(ob: *OutBuf, v: u64)
+        if v == 0 then ob_ch(ob, 48); return end
+        local tmp: [24]u8
+        local n: u64 = 0
+        local cur: u64 = v
+        while cur > 0 do
+            tmp[n] = (48 + (cur % 10)) as u8
+            n += 1; cur = cur / 10
+        end
+        while n > 0 do n -= 1; ob_ch(ob, tmp[n]) end
+    end
+
+    function ob_hex64(ob: *OutBuf, v: u64)
+        local hex: *const u8 = "0123456789abcdef"
+        local sh: i32 = 60
+        while sh >= 0 do
+            ob_ch(ob, hex[((v >> (sh as u64)) & 15) as usize])
+            sh -= 4
+        end
+    end
+
+    function rinv_name(code: u32): *const u8
+        if code == RINV_OK then return "OK"
+        elseif code == RINV_KERNEL_VIOL then return "KERNEL_VIOLATION"
+        elseif code == RINV_TX_RING_OOB then return "TX_RING_OR_IDLE_STATE_OOB"
+        elseif code == RINV_PORY_UNACKED_OOB then return "PORY_UNACKED_CREDITS_OOB"
+        elseif code == RINV_FTX_COAL_ORPHAN then return "FTX_OR_COALESCER_ORPHAN"
+        elseif code == RINV_HS_TIMER_LEAK then return "HANDSHAKE_TIMER_LEAK"
+        elseif code == RINV_WR_WATCH_MISMATCH then return "WRITABLE_WATCH_IDLE_BREACH"
+        elseif code == RINV_SCANOUT_MAP_BAD then return "SCANOUT_VMO_VA_MISMATCH"
+        elseif code == RINV_ACCEPT_STARVED then return "LISTENER_ACCEPT_STARVED"
+        end
+        return "UNKNOWN"
+    end
+
+    function kviol_name(code: u32): *const u8
+        if code == sim.KVIOL_NONE then return "NONE"
+        elseif code == sim.KVIOL_LIVELOCK_SPIN then return "LIVELOCK_ZERO_IDLE_SPIN"
+        elseif code == sim.KVIOL_VM_MAP_BAD_ABI then return "SYSCALL_BAD_ABI"
+        elseif code == sim.KVIOL_SCANOUT_UAF then return "SCANOUT_VMO_USE_AFTER_FREE"
+        elseif code == sim.KVIOL_RO_VMO_CORRUPTED then return "RO_VMO_CONTENT_CORRUPTED"
+        elseif code == sim.KVIOL_GUEST_EXITED then return "GUEST_EXITED_UNEXPECTEDLY"
+        elseif code == sim.KVIOL_UNHANDLED_SYSCALL then return "UNHANDLED_SYSCALL"
+        end
+        return "UNKNOWN"
+    end
+
+    function rev_name(k: u32): *const u8
+        if k == REV_CONNECT_IK then return "connect_ik"
+        elseif k == REV_TRICKLE_RX then return "trickle_rx"
+        elseif k == REV_DRAIN_TX then return "drain_tx"
+        elseif k == REV_SCANOUT_ATTACH then return "scanout_attach"
+        elseif k == REV_FRAME_DAMAGE then return "frame_damage"
+        elseif k == REV_CLIENT_FRAME then return "client_frame"
+        elseif k == REV_CLIENT_ACK then return "client_ack"
+        elseif k == REV_HOSTILE_STREAM then return "hostile_stream"
+        elseif k == REV_THROTTLE_TX then return "throttle_tx"
+        elseif k == REV_DROP_CLIENT then return "drop_client"
+        elseif k == REV_CLOCK_JUMP then return "clock_jump"
+        end
+        return "noop"
+    end
+
+    // ========================================================================
+    // 8 White-Box Invariants Asserted at EVERY SYS_PORT_WAIT Yield of remote.asm
+    // ========================================================================
+
+    function check_remote_invariants(sk: *sim.SimKernel, ptrs: *const RemotePtrs): u32
+        if sk.viol_code ~= sim.KVIOL_NONE then return RINV_KERNEL_VIOL end
+        if not sim.sim_verify_ro_vmos(sk) then return RINV_KERNEL_VIOL end
+
+        local cli_st: u32 = rd32(ptrs.p_cli_state)
+        local tx_len: u32 = rd32(ptrs.p_tx_len)
+        local pory_un: u32 = rd32(ptrs.p_pory_unacked)
+        local ftx: u32 = rd32(ptrs.p_ftx_active)
+        local coal: u32 = rd32(ptrs.p_coal_valid)
+        local wr_w: u32 = rd32(ptrs.p_stream_watch_wr)
+        local lready: u32 = rd32(ptrs.p_listener_ready)
+        local acc_p: u32 = rd32(ptrs.p_accept_pending)
+        local cli_h: u64 = rd64(ptrs.p_cli_stream_h)
+        local hs_tid: u64 = rd64(ptrs.p_hs_timer_req_id)
+        local sc_vmo: u64 = rd64(ptrs.p_scanout_vmo_h)
+        local sc_va: u64 = rd64(ptrs.p_scanout_va)
+
+        // 1. TX ring bounds & zero-leak disconnected hygiene
+        if tx_len > TX_RING_CAP then return RINV_TX_RING_OOB end
+        if cli_st == 0 then
+            if cli_h ~= 0 or tx_len ~= 0 or ftx ~= 0 or coal ~= 0 or wr_w ~= 0 then
+                return RINV_TX_RING_OOB
+            end
+        end
+
+        // 2. Exact 2-credit Porygon ACK conservation
+        if pory_un > 2 then return RINV_PORY_UNACKED_OOB end
+
+        // 3. Tile-paced TX & coalescer only active when authenticated with valid scanout
+        if ftx ~= 0 or coal ~= 0 then
+            if cli_st < 5 or sc_va == 0 then return RINV_FTX_COAL_ORPHAN end
+        end
+
+        // 4. Handshake timer hygiene (zero leaked timers -> 0% idle CPU!)
+        local kern_hs_t: u32 = sim.sim_count_timers_for_key(sk, KEY_HS_TIMER)
+        if (hs_tid ~= 0 and kern_hs_t == 0) or (hs_tid == 0 and kern_hs_t > 0) then
+            return RINV_HS_TIMER_LEAK
+        end
+        if (cli_st == 0 or cli_st >= 5) and hs_tid ~= 0 then
+            return RINV_HS_TIMER_LEAK
+        end
+
+        // 5. SIG_WRITABLE watch hygiene (must NOT stay armed when TX is empty & no frame in flight!)
+        if wr_w ~= 0 and tx_len == 0 and ftx == 0 then
+            return RINV_WR_WATCH_MISMATCH
+        end
+
+        // 6. Scanout VMO/VA pairing
+        if (sc_vmo == 0 and sc_va ~= 0) or (sc_vmo ~= 0 and sc_va == 0) then
+            return RINV_SCANOUT_MAP_BAD
+        end
+
+        // 7. Listener accept liveness
+        if lready ~= 0 and cli_st == 0 and acc_p == 0 then
+            return RINV_ACCEPT_STARVED
+        end
+
+        return RINV_OK
+    end
+
+    // ========================================================================
+    // Simulated Peers (netd v2 + Porygon HANDLE_REMOTE + Real Noise_IK Client)
+    // ========================================================================
+
+    function queue_cli_bytes(ctx: *RemCtx, src: *const u8, len: u32)
+        local buf: *u8 = arena_ptr(ctx.arena, OFF_CLI_TX_BUF)
+        if (ctx.cli_tx_len + len) > 65536 then return end
+        sim.sk_copy(((buf as usize) + (ctx.cli_tx_len as usize)) as *u8, src, len as u64)
+        ctx.cli_tx_len = ctx.cli_tx_len + len
+    end
+
+    function flush_cli_tx_chunk(ctx: *RemCtx, max_bytes: u32)
+        if ctx.cli_stream_idx < 0 or ctx.cli_tx_off >= ctx.cli_tx_len then return end
+        local avail: u32 = ctx.cli_tx_len - ctx.cli_tx_off
+        local n: u32 = avail
+        if n > max_bytes then n = max_bytes end
+        local buf: *const u8 = arena_ptr(ctx.arena, OFF_CLI_TX_BUF) as *const u8
+        local pushed: u32 = sim.sim_host_stream_push(ctx.sk, ctx.cli_stream_idx as u32, ((buf as usize) + (ctx.cli_tx_off as usize)) as *const u8, n)
+        ctx.cli_tx_off = ctx.cli_tx_off + pushed
+        if ctx.cli_tx_off >= ctx.cli_tx_len then
+            ctx.cli_tx_off = 0
+            ctx.cli_tx_len = 0
+        end
+    end
+
+    function send_cli_encrypted(ctx: *RemCtx, opcode: u8, payload: *const u8, plen: u32)
+        if ctx.cli_phase ~= 2 then return end
+        ctx.cli_seq = ctx.cli_seq + 1
+        local pt_s: *u8 = arena_ptr(ctx.arena, OFF_CLI_PT_BUF)
+        local rec_s: [512]u8
+        local args: core.SealFrameArgs
+        args.payload = payload
+        args.pt_scratch = pt_s
+        args.out_record = &rec_s[0]
+        args.payload_len = plen
+        args.out_cap = 512
+        args.opcode = opcode
+        args.flags = 0
+        args.seq = ctx.cli_seq
+        args.pad0 = 0
+        local rlen: u32 = core.seal_frame(&ctx.cli_tx_c, &args)
+        if rlen > 0 then
+            queue_cli_bytes(ctx, &rec_s[0], rlen)
+        end
+    end
+
+    function process_cli_rx_stream(ctx: *RemCtx, max_read: u32)
+        if ctx.cli_stream_idx < 0 then return end
+        local rbuf: *u8 = arena_ptr(ctx.arena, OFF_CLI_RX_BUF)
+        local cap_left: u32 = (CAP_CLI_RX_BUF as u32) - ctx.cli_rx_len
+        if cap_left > 0 then
+            local want: u32 = max_read
+            if want > cap_left then want = cap_left end
+            local got: u32 = sim.sim_host_stream_pop(ctx.sk, ctx.cli_stream_idx as u32, ((rbuf as usize) + (ctx.cli_rx_len as usize)) as *u8, want)
+            ctx.cli_rx_len = ctx.cli_rx_len + got
+        end
+
+        // Parse Noise_IK msg2 or AEAD RDES1 records from rbuf[0..cli_rx_len)
+        while true do
+            if ctx.cli_phase == 1 then
+                // Expect [len: u16 LE][msg2 bytes]
+                if ctx.cli_rx_len < 2 then break end
+                local mlen: u32 = (rbuf[0] as u32) | ((rbuf[1] as u32) << 8)
+                if (2 + mlen) > ctx.cli_rx_len then break end
+                local dummy_pt: [64]u8
+                local pt_out: usize, ok: bool = noise.read_message(&ctx.cli_ns, ((rbuf as usize) + 2) as *const u8, mlen as usize, &dummy_pt[0], 64)
+                local rem: u32 = ctx.cli_rx_len - (2 + mlen)
+                if rem > 0 then sim.sk_copy(rbuf, ((rbuf as usize) + ((2 + mlen) as usize)) as *const u8, rem as u64) end
+                ctx.cli_rx_len = rem
+                if ok then
+                    noise.split(&ctx.cli_ns, &ctx.cli_tx_c, &ctx.cli_rx_c)
+                    ctx.cli_phase = 2
+                    ctx.stats.handshakes_ok = ctx.stats.handshakes_ok + 1
+                else
+                    ctx.cli_phase = 0
+                    break
+                end
+            elseif ctx.cli_phase == 2 then
+                // Expect [cipher_len: u32 LE][ciphertext]
+                if ctx.cli_rx_len < 4 then break end
+                local clen: u32 = (rbuf[0] as u32) | ((rbuf[1] as u32) << 8) | ((rbuf[2] as u32) << 16) | ((rbuf[3] as u32) << 24)
+                if clen == 0 or clen > (rdes.RDES_MAX_CIPHER_LEN as u32) then
+                    ctx.cli_rx_len = 0
+                    break
+                end
+                if (4 + clen) > ctx.cli_rx_len then break end
+                local hdr: rdes.RdesFrameHdr
+                local pt_buf: *u8 = arena_ptr(ctx.arena, OFF_CLI_PT_BUF)
+                local pt_len: i32 = core.open_frame(&ctx.cli_rx_c, ((rbuf as usize) + 4) as *const u8, clen, pt_buf, CAP_CLI_PT_BUF as u32, &hdr)
+                local rem2: u32 = ctx.cli_rx_len - (4 + clen)
+                if rem2 > 0 then sim.sk_copy(rbuf, ((rbuf as usize) + ((4 + clen) as usize)) as *const u8, rem2 as u64) end
+                ctx.cli_rx_len = rem2
+                if pt_len >= 0 then
+                    ctx.stats.frames_dec_cli = ctx.stats.frames_dec_cli + 1
+                end
+            else
+                break
+            end
+        end
+    end
+
+    function send_scanout_attach(ctx: *RemCtx, w: u32, h: u32)
+        local bytes: u64 = (w as u64) * (h as u64) * 4
+        if bytes < 4096 then bytes = 4096 end
+        local vidx: i32 = sim.sim_vmo_create(ctx.sk, bytes, 0)
+        if vidx < 0 then return end
+        // Fill with non-zero varied pixel pattern so QOI/LZ4/RAW tile encoders exercise real data
+        local px: *u32 = (ctx.sk.vmos[vidx as u32].host_va as usize) as *u32
+        local total: u64 = (w as u64) * (h as u64)
+        local k: u64 = 0
+        while k < total do
+            px[k] = 0xFF000000 | (((k * 2654435761) >> 8) as u32 & 0x00FFFFFF)
+            k += 1
+        end
+        sim.sim_vmo_seal_and_hash(ctx.sk, vidx as u32)
+        ctx.scan_vmo = vidx
+        ctx.scan_w = w
+        ctx.scan_h = h
+        ctx.scan_gen = ctx.scan_gen + 1
+
+        local msg: proto.RemoteScanoutAttach
+        sim.sk_zero((&msg) as *u8, 40)
+        msg.header.kind = proto.REMOTE_SCANOUT_ATTACH as u16
+        msg.header.size = 40
+        msg.header.serial = ctx.scan_gen
+        msg.width = w
+        msg.height = h
+        msg.stride_bytes = w * 4
+        msg.scale_q16 = 65536
+        msg.pixel_format = proto.PIXEL_XRGB8888 as u32
+        sim.sim_host_send_chan(ctx.sk, ctx.pory_chan, (&msg) as *const u8, 40, typ.OBJ_VMOBJ as u32, vidx as u32)
+        ctx.stats.scanout_swaps = ctx.stats.scanout_swaps + 1
+    end
+
+    function drain_sim_peers(ctx: *RemCtx)
+        local rx: *u8 = arena_ptr(ctx.arena, OFF_RX_SCRATCH)
+        local rlen: u32 = 0
+        local rht: u32 = 0
+
+        // 1. Drain netd v2 requests from remote.asm
+        while sim.sim_host_recv_chan(ctx.sk, ctx.net_chan, rx, 4096, &rlen, &rht) do
+            if rlen >= 24 then
+                local req: *const pnet.NetReqHdr = rx as *const pnet.NetReqHdr
+                if req.op == (pnet.NETD_OP_LISTEN as u16) then
+                    local resp: pnet.NetRespHdr
+                    sim.sk_zero((&resp) as *u8, 24)
+                    resp.magic = pnet.NETD_PROTO_MAGIC as u32
+                    resp.version = pnet.NETD_PROTO_VERSION as u16
+                    resp.op = pnet.NETD_OP_LISTEN as u16
+                    resp.req_id = req.req_id
+                    resp.status = 0
+                    resp.aux0 = 1
+                    sim.sim_host_send_chan(ctx.sk, ctx.net_chan, (&resp) as *const u8, 24, 0, 0)
+                elseif req.op == (pnet.NETD_OP_ACCEPT as u16) then
+                    ctx.pending_acc_id = req.req_id
+                    ctx.has_acc_req = 1
+                end
+            end
+        end
+
+        // 2. Drain Porygon HANDLE_REMOTE messages from remote.asm
+        while sim.sim_host_recv_chan(ctx.sk, ctx.pory_chan, rx, 4096, &rlen, &rht) do
+            if rlen >= 16 then
+                local hdr: *const proto.Header = rx as *const proto.Header
+                if hdr.kind == (proto.REMOTE_HELLO as u16) then
+                    send_scanout_attach(ctx, 263, 197)
+                elseif hdr.kind == (proto.REMOTE_FRAME_ACK as u16) then
+                    if ctx.pory_credits < 2 then ctx.pory_credits = ctx.pory_credits + 1 end
+                    ctx.stats.frames_acked_pory = ctx.stats.frames_acked_pory + 1
+                elseif hdr.kind == (proto.REMOTE_STATE_SNAPSHOT_REQ as u16) then
+                    local sh: proto.RemoteSnapshotHeader
+                    sim.sk_zero((&sh) as *u8, 80)
+                    sh.header.kind = proto.REMOTE_STATE_SNAPSHOT_RESP as u16
+                    sh.header.size = 80
+                    sh.header.serial = hdr.serial
+                    sh.logical_w = ctx.scan_w; sh.logical_h = ctx.scan_h
+                    sh.native_w = ctx.scan_w; sh.native_h = ctx.scan_h
+                    sh.scale_q16 = 65536; sh.workspace_count = 1
+                    sim.sim_host_send_chan(ctx.sk, ctx.pory_chan, (&sh) as *const u8, 80, 0, 0)
+                elseif hdr.kind == (proto.REMOTE_HIT_TEST_REQ as u16) then
+                    local hr: proto.RemoteHitTestResp
+                    sim.sk_zero((&hr) as *u8, 36)
+                    hr.header.kind = proto.REMOTE_HIT_TEST_RESP as u16
+                    hr.header.size = 36
+                    hr.header.serial = hdr.serial
+                    sim.sim_host_send_chan(ctx.sk, ctx.pory_chan, (&hr) as *const u8, 36, 0, 0)
+                elseif hdr.kind == (proto.REMOTE_WAIT_IDLE_REQ as u16) then
+                    local wr: proto.Header
+                    wr.kind = proto.REMOTE_WAIT_IDLE_RESP as u16
+                    wr.flags = 0; wr.size = 16; wr.serial = hdr.serial; wr.aux = ctx.pory_frame_seq
+                    sim.sim_host_send_chan(ctx.sk, ctx.pory_chan, (&wr) as *const u8, 16, 0, 0)
+                end
+            end
+        end
+    end
+
+    function pump_remote(ctx: *RemCtx): u32
+        local round: u32 = 0
+        while round < 32 do
+            drain_sim_peers(ctx)
+            local ready: u32 = sim.sim_collect_ready_events(ctx.sk)
+            if ready == 0 then break end
+            vabi.coro_switch(&ctx.sk.host_ctx[0], &ctx.sk.guest_ctx[0])
+            ctx.stats.yields = ctx.stats.yields + 1
+            local inv: u32 = check_remote_invariants(ctx.sk, ctx.ptrs)
+            if inv ~= RINV_OK then return inv end
+            round += 1
+        end
+        return RINV_OK
+    end
+
+    function start_new_ik_client(ctx: *RemCtx, seed_a: u32, chunk_cap: u32, trickle_now: u32)
+        if ctx.has_acc_req == 0 then return end
+        if ctx.cli_stream_idx >= 0 then
+            ctx.sk.streams[ctx.cli_stream_idx as u32].host_closed = 1
+            ctx.cli_stream_idx = -1
+        end
+        local sidx: i32 = sim.sim_stream_create(ctx.sk, chunk_cap)
+        if sidx < 0 then return end
+        ctx.cli_stream_idx = sidx
+        ctx.cli_phase = 1
+        ctx.cli_tx_off = 0
+        ctx.cli_tx_len = 0
+        ctx.cli_rx_len = 0
+        ctx.cli_seq = 0
+        ctx.has_acc_req = 0
+
+        // Deliver NETD_OP_ACCEPT response with moved ByteStream handle
+        local resp: pnet.NetRespHdr
+        sim.sk_zero((&resp) as *u8, 24)
+        resp.magic = pnet.NETD_PROTO_MAGIC as u32
+        resp.version = pnet.NETD_PROTO_VERSION as u16
+        resp.op = pnet.NETD_OP_ACCEPT as u16
+        resp.req_id = ctx.pending_acc_id
+        resp.status = 0
+        resp.aux0 = 0x7F000001
+        sim.sim_host_send_chan(ctx.sk, ctx.net_chan, (&resp) as *const u8, 24, typ.OBJ_BYTE_STREAM as u32, sidx as u32)
+
+        // Build genuine Noise_IK msg1 + RdesHelloHdr
+        local e_priv: [32]u8
+        core.fill_dev_key(&e_priv[0], seed_a | 0x33000000)
+        core.init_noise_client_ik(&ctx.cli_ns, &ctx.cli_sk[0], &e_priv[0], &ctx.srv_pk[0])
+        local msg1: [160]u8
+        local dummy: [1]u8
+        dummy[0] = 0
+        local m1_len: usize, m1_ok: bool = noise.write_message(&ctx.cli_ns, &dummy[0], 0, &msg1[0], 160)
+        if m1_ok then
+            local hello: rdes.RdesHelloHdr
+            hello.magic_lo = rdes.RDES_MAGIC_LO as u32
+            hello.magic_hi = rdes.RDES_MAGIC_HI as u32
+            hello.mode = rdes.RDES_MODE_IK as u8
+            hello.flags = 0
+            hello.msg_len = m1_len as u16
+            queue_cli_bytes(ctx, (&hello) as *const u8, 12)
+            queue_cli_bytes(ctx, &msg1[0], m1_len as u32)
+            flush_cli_tx_chunk(ctx, trickle_now)
+        end
+    end
+
+    function apply_rem_op(ctx: *RemCtx, op: *const RemOp)
+        local k: u32 = op.kind
+
+        if k == REV_CONNECT_IK then
+            local cap_v: u32 = 16 + (op.b % 4096)
+            local trick: u32 = 4 + (op.c % 140)
+            if (op.d & 3) == 0 then trick = 200 end
+            start_new_ik_client(ctx, op.a, cap_v, trick)
+        elseif k == REV_TRICKLE_RX then
+            local n: u32 = 1 + (op.a % 256)
+            flush_cli_tx_chunk(ctx, n)
+        elseif k == REV_DRAIN_TX then
+            local n: u32 = 16 + (op.a % 16384)
+            process_cli_rx_stream(ctx, n)
+        elseif k == REV_SCANOUT_ATTACH then
+            local m: u32 = op.a % 5
+            if m == 0 then send_scanout_attach(ctx, 263, 197)
+            elseif m == 1 then send_scanout_attach(ctx, 320, 240)
+            elseif m == 2 then send_scanout_attach(ctx, 411, 293)
+            elseif m == 3 then send_scanout_attach(ctx, 640, 480)
+            else send_scanout_attach(ctx, 800, 600) end
+        elseif k == REV_FRAME_DAMAGE then
+            if ctx.pory_credits > 0 and ctx.scan_w > 0 then
+                ctx.pory_credits = ctx.pory_credits - 1
+                ctx.pory_frame_seq = ctx.pory_frame_seq + 1
+                local buf: [28 + 32]u8
+                sim.sk_zero(&buf[0], 60)
+                local fd: *proto.RemoteFrameDamage = (&buf[0]) as *proto.RemoteFrameDamage
+                fd.header.kind = proto.REMOTE_FRAME_DAMAGE as u16
+                fd.header.serial = ctx.pory_frame_seq
+                fd.header.aux = ctx.scan_gen
+                fd.flags = (op.a & 7)
+                local rc: u32 = 1 + (op.b % 2)
+                fd.rect_count = rc as u16
+                fd.header.size = 28 + (rc * 16)
+                local r0: *proto.DamageRect = ((&buf[0] as usize) + 28) as *proto.DamageRect
+                local x0: u32 = op.c % ctx.scan_w
+                local y0: u32 = op.d % ctx.scan_h
+                r0.x = x0; r0.y = y0
+                r0.width = ctx.scan_w - x0
+                r0.height = ctx.scan_h - y0
+                if rc >= 2 then
+                    local r1: *proto.DamageRect = ((&buf[0] as usize) + 44) as *proto.DamageRect
+                    r1.x = 0; r1.y = 0; r1.width = ctx.scan_w; r1.height = ctx.scan_h
+                end
+                sim.sim_host_send_chan(ctx.sk, ctx.pory_chan, &buf[0], fd.header.size, 0, 0)
+                ctx.stats.frames_sent_pory = ctx.stats.frames_sent_pory + 1
+            end
+        elseif k == REV_CLIENT_FRAME then
+            if ctx.cli_phase == 2 then
+                local sub: u32 = op.a % 5
+                local pay: [32]u8
+                sim.sk_zero(&pay[0], 32)
+                if sub == 0 then
+                    send_cli_encrypted(ctx, rdes.RDES_OP_SNAP_REQ as u8, &pay[0], 0)
+                elseif sub == 1 then
+                    send_cli_encrypted(ctx, rdes.RDES_OP_HIT_REQ as u8, &pay[0], 8)
+                elseif sub == 2 then
+                    pay[0] = (1 + (op.b % 6)) as u8
+                    send_cli_encrypted(ctx, rdes.RDES_OP_INPUT as u8, &pay[0], 16)
+                elseif sub == 3 then
+                    send_cli_encrypted(ctx, rdes.RDES_OP_PING as u8, &pay[0], 0)
+                else
+                    send_cli_encrypted(ctx, rdes.RDES_OP_WAIT_IDLE as u8, &pay[0], 4)
+                end
+                flush_cli_tx_chunk(ctx, 512)
+            end
+        elseif k == REV_CLIENT_ACK then
+            if ctx.cli_phase == 2 then
+                local ack: [8]u8
+                sim.sk_zero(&ack[0], 8)
+                ack[0] = (ctx.pory_frame_seq & 255) as u8
+                ack[1] = ((ctx.pory_frame_seq >> 8) & 255) as u8
+                send_cli_encrypted(ctx, rdes.RDES_OP_FRAME_ACK as u8, &ack[0], 4)
+                flush_cli_tx_chunk(ctx, 128)
+            end
+        elseif k == REV_HOSTILE_STREAM then
+            if ctx.cli_stream_idx >= 0 then
+                ctx.stats.hostile_injected = ctx.stats.hostile_injected + 1
+                local junk: [48]u8
+                local g: u32 = 0
+                while g < 48 do junk[g] = ((op.b + g * 53) & 255) as u8; g += 1 end
+                local sub: u32 = op.a % 3
+                if sub == 0 then
+                    // Oversized record length (> RDES_MAX_CIPHER_LEN)
+                    junk[0] = 0xFF; junk[1] = 0xFF; junk[2] = 0xFF; junk[3] = 0x7F
+                elseif sub == 1 then
+                    // Zero-length record or bogus AEAD tag
+                    junk[0] = 24; junk[1] = 0; junk[2] = 0; junk[3] = 0
+                end
+                local slen: u32 = 4 + (op.c % 44)
+                sim.sim_host_stream_push(ctx.sk, ctx.cli_stream_idx as u32, &junk[0], slen)
+            end
+        elseif k == REV_THROTTLE_TX then
+            if ctx.cli_stream_idx >= 0 then
+                local cap_v: u32 = 1 + (op.a % 1024)
+                ctx.sk.streams[ctx.cli_stream_idx as u32].tx_chunk_cap = cap_v
+            end
+        elseif k == REV_DROP_CLIENT then
+            if ctx.cli_stream_idx >= 0 then
+                ctx.sk.streams[ctx.cli_stream_idx as u32].host_closed = 1
+                ctx.cli_stream_idx = -1
+                ctx.cli_phase = 0
+                ctx.stats.drops_and_tmo = ctx.stats.drops_and_tmo + 1
+            end
+        elseif k == REV_CLOCK_JUMP then
+            local ms: u64 = 100 + ((op.a as u64) % 4000)
+            ctx.sk.now_ns = ctx.sk.now_ns + (ms * 1000000)
+            if ms >= 3000 then ctx.stats.drops_and_tmo = ctx.stats.drops_and_tmo + 1 end
+        end
+    end
+
+    function gen_rem_schedule(rng: *sim.Rng, ops: *RemOp, count: u32)
+        local i: u32 = 0
+        while i < count do
+            sim.sk_zero((&ops[i]) as *u8, sizeof(RemOp) as u64)
+            if i == 0 then
+                ops[i].kind = REV_CONNECT_IK
+                ops[i].a = sim.rng_next(rng) as u32
+                ops[i].b = 256
+                ops[i].c = 200
+                ops[i].d = 0
+            elseif i == 1 then
+                ops[i].kind = REV_DRAIN_TX; ops[i].a = 4096
+            elseif i == 2 then
+                ops[i].kind = REV_FRAME_DAMAGE; ops[i].a = 4; ops[i].b = 1
+            else
+                local pick: u64 = sim.rng_range(rng, 11)
+                ops[i].kind = (pick + 1) as u32
+                ops[i].a = sim.rng_next(rng) as u32
+                ops[i].b = sim.rng_next(rng) as u32
+                ops[i].c = sim.rng_next(rng) as u32
+                ops[i].d = sim.rng_next(rng) as u32
+                ops[i].e = sim.rng_next(rng) as u32
+                ops[i].f = sim.rng_next(rng) as u32
+                ops[i].g = sim.rng_next(rng) as u32
+            end
+            i += 1
+        end
+    end
+
+    function run_remote_episode(ctx: *RemCtx, seed: u64, ops: *const RemOp, mask: *const u8, op_count: u32): u32
+        local arena: *u8 = ctx.arena
+        local ptrs: *const RemotePtrs = ctx.ptrs
+        sim.sk_zero((&ctx.stats) as *u8, sizeof(RemStats) as u64)
+        ctx.scan_vmo = -1; ctx.scan_w = 0; ctx.scan_h = 0; ctx.scan_gen = 0
+        ctx.pory_frame_seq = 0; ctx.pory_credits = 2
+        ctx.has_acc_req = 0; ctx.pending_acc_id = 0
+        ctx.cli_stream_idx = -1; ctx.cli_phase = 0
+        ctx.cli_tx_off = 0; ctx.cli_tx_len = 0; ctx.cli_rx_len = 0; ctx.cli_seq = 0
+
+        // 1. Cleanly zero remote.asm BSS + guest coroutine stack
+        local bss_len: u64 = ptrs.remote_bss_end - ptrs.remote_bss_start
+        sim.sk_zero((ptrs.remote_bss_start as usize) as *u8, bss_len)
+        local gstack: *u8 = arena_ptr(arena, OFF_GUEST_STACK)
+        sim.sk_zero(gstack, CAP_GUEST_STACK)
+
+        // 2. Init virtual kernel & deterministic dev keys
+        local sk: *sim.SimKernel = arena_ptr(arena, OFF_SIM_KERNEL) as *sim.SimKernel
+        ctx.sk = sk
+        sim.sim_init(sk, seed, (arena_ptr(arena, OFF_CHAN_POOL) as usize) as u64, (arena_ptr(arena, OFF_STREAM_POOL) as usize) as u64, 263, 197)
+        if (seed & 7) == 0 then sk.fault_use_mprotect = 1 end
+        sk.fault_eagain_pct = ((seed >> 8) % 15) as u32  // harsh 0..14% ERR_AGAIN stream/chan backpressure!
+
+        local pory_ci: i32 = sim.sim_chan_create(sk)
+        local net_ci: i32 = sim.sim_chan_create(sk)
+        local cfg_vi: i32 = sim.sim_vmo_create(sk, 4096, 0)
+        if pory_ci < 0 or net_ci < 0 or cfg_vi < 0 then return RINV_KERNEL_VIOL end
+        ctx.pory_chan = pory_ci as u32
+        ctx.net_chan = net_ci as u32
+        ctx.cfg_vmo = cfg_vi
+
+        // Populate sealed RO RemoteConfigVmo (dev_mode = 1 with exact RDES1 dev Noise_IK keys)
+        core.fill_dev_key(&ctx.srv_sk[0], rdes.RDES_DEV_SRV_KEY_SEED as u32)
+        x25519.pubkey(&ctx.srv_pk[0], &ctx.srv_sk[0])
+        core.fill_dev_key(&ctx.cli_sk[0], rdes.RDES_DEV_CLI_KEY_SEED as u32)
+        x25519.pubkey(&ctx.cli_pk[0], &ctx.cli_sk[0])
+
+        local cfgp: *proto.RemoteConfigVmo = (sk.vmos[cfg_vi as u32].host_va as usize) as *proto.RemoteConfigVmo
+        sim.sk_zero(cfgp as *u8, 192)
+        cfgp.magic = proto.REMOTE_CFG_MAGIC as u32
+        cfgp.version = proto.REMOTE_CFG_VERSION as u32
+        cfgp.flags = 3 // bit0=enabled | bit1=dev_mode
+        cfgp.port = 7070
+        cfgp.cap_mask = (proto.REMOTE_CAP_VIEW | proto.REMOTE_CAP_INPUT | proto.REMOTE_CAP_INSPECT | proto.REMOTE_CAP_CLIPBOARD | proto.REMOTE_CAP_UNLOCK) as u32
+        sim.sk_copy(&cfgp.host_sk[0], &ctx.srv_sk[0], 32)
+        sim.sim_vmo_seal_and_hash(sk, cfg_vi as u32)
+
+        sim.sim_wire_remote_slots(sk, ctx.pory_chan, ctx.net_chan, cfg_vi as u32)
+        vhooks.set_hooks((sk as usize) as u64, ptrs.fn_syscall, ptrs.fn_clock_mono, ptrs.fn_clock_rt)
+
+        // Boot remote.asm until first SYS_PORT_WAIT, then pump NETD_OP_LISTEN + REMOTE_HELLO
+        vabi.coro_init(&sk.guest_ctx[0], ((gstack as usize) as u64) + CAP_GUEST_STACK, ptrs.remote_entry, 0)
+        vabi.coro_switch(&sk.host_ctx[0], &sk.guest_ctx[0])
+        ctx.stats.yields = ctx.stats.yields + 1
+
+        local inv: u32 = pump_remote(ctx)
+        if inv ~= RINV_OK then
+            ctx.stats.inv_code = inv; ctx.stats.kviol_code = sk.viol_code; ctx.stats.fail_step = 0
+            sim.sim_cleanup(sk)
+            return inv
+        end
+
+        sk.faults_armed = 1
+
+        local step: u32 = 0
+        while step < op_count do
+            if mask == (0 as *const u8) or mask[step] ~= 0 then
+                apply_rem_op(ctx, &ops[step])
+                ctx.stats.steps_run = ctx.stats.steps_run + 1
+                inv = pump_remote(ctx)
+                if inv ~= RINV_OK then
+                    ctx.stats.inv_code = inv
+                    ctx.stats.kviol_code = sk.viol_code
+                    ctx.stats.fail_step = step
+                    ctx.stats.fail_ev_kind = ops[step].kind
+                    break
+                end
+            end
+            step += 1
+        end
+
+        ctx.stats.eagain_injected = sk.cov_eagain_injected
+        ctx.stats.virtual_ns = sk.now_ns - 1000000000
+        sim.sim_cleanup(sk)
+        return inv
+    end
+
+    // ---- Deduplication, ddmin Shrinker & Atomic bug.toml Writer ----
+
+    function compute_sig(inv: u32, kviol: u32): u64
+        local key: [32]u8
+        local ob: OutBuf
+        ob_init(&ob, &key[0], 32)
+        ob_cstr(&ob, "rem|")
+        ob_u64(&ob, inv as u64); ob_ch(&ob, 124)
+        ob_u64(&ob, kviol as u64)
+        local h: [32]u8
+        vabi.sha256(&key[0], ob.len, &h[0])
+        local res: u64 = 0
+        local i: u64 = 0
+        while i < 8 do res = (res << 8) | (h[i] as u64); i += 1 end
+        return res
+    end
+
+    function dd_cnt(m: *const u8, n: u32): u32
+        local c: u32 = 0
+        local i: u32 = 0
+        while i < n do if m[i] ~= 0 then c += 1 end; i += 1 end
+        return c
+    end
+
+    function dd_build(src: *const u8, dst: *u8, total: u32, gran: u32, chunk: u32, comp: u32): u32
+        local active: u32 = dd_cnt(src, total)
+        local lo: u32 = (chunk * active) / gran
+        local hi: u32 = ((chunk + 1) * active) / gran
+        local seen: u32 = 0
+        local out_c: u32 = 0
+        local i: u32 = 0
+        while i < total do
+            if src[i] ~= 0 then
+                local in_c: bool = (seen >= lo and seen < hi)
+                local keep: bool = false
+                if comp == 0 then keep = in_c else keep = not in_c end
+                if keep then dst[i] = 1; out_c += 1 else dst[i] = 0 end
+                seen += 1
+            else
+                dst[i] = 0
+            end
+            i += 1
+        end
+        return out_c
+    end
+
+    function minimize_rem_seed(ctx: *RemCtx, seed: u64, ops: *const RemOp, op_count: u32, want_inv: u32, want_kv: u32): u32
+        local cur: *u8 = arena_ptr(ctx.arena, OFF_DD_MASK)
+        local tmp: *u8 = arena_ptr(ctx.arena, OFF_DD_TMP)
+        local i: u32 = 0
+        while i < op_count do cur[i] = 1; i += 1 end
+        local active: u32 = op_count
+        local gran: u32 = 2
+        local probes: u32 = 0
+        while active >= 2 and probes < 100 do
+            local reduced: bool = false
+            local c: u32 = 0
+            if gran <= 4 then
+                while c < gran and probes < 100 do
+                    local cnt: u32 = dd_build(cur as *const u8, tmp, op_count, gran, c, 0)
+                    if cnt > 0 and cnt < active then
+                        probes += 1
+                        local r: u32 = run_remote_episode(ctx, seed, ops, tmp as *const u8, op_count)
+                        if r == want_inv and ctx.stats.kviol_code == want_kv then
+                            sim.sk_copy(cur, tmp as *const u8, op_count as u64)
+                            active = cnt; gran = 2; reduced = true; break
+                        end
+                    end
+                    c += 1
+                end
+            end
+            if not reduced then
+                c = 0
+                while c < gran and probes < 100 do
+                    local cnt: u32 = dd_build(cur as *const u8, tmp, op_count, gran, c, 1)
+                    if cnt > 0 and cnt < active then
+                        probes += 1
+                        local r: u32 = run_remote_episode(ctx, seed, ops, tmp as *const u8, op_count)
+                        if r == want_inv and ctx.stats.kviol_code == want_kv then
+                            sim.sk_copy(cur, tmp as *const u8, op_count as u64)
+                            active = cnt
+                            if gran > 2 then gran -= 1 end
+                            if gran > active then gran = active end
+                            reduced = true
+                        else
+                            c += 1
+                        end
+                    else
+                        c += 1
+                    end
+                end
+            end
+            if not reduced then
+                if gran >= active then break end
+                gran = gran * 2
+                if gran > active then gran = active end
+            end
+        end
+        return active
+    end
+
+    function write_rem_bug(arena: *u8, cfg: *const RemCfg, sig: u64, seed: u64, st: *const RemStats, min_s: u32)
+        vabi.mkdir_one(cfg.corpus_dir)
+        local p_bugs: [256]u8
+        local pb: OutBuf
+        ob_init(&pb, &p_bugs[0], 255)
+        ob_cstr(&pb, cfg.corpus_dir); ob_cstr(&pb, "/bugs"); ob_ch(&pb, 0)
+        vabi.mkdir_one(&p_bugs[0])
+        local p_dir: [256]u8
+        ob_init(&pb, &p_dir[0], 255)
+        ob_cstr(&pb, cfg.corpus_dir); ob_cstr(&pb, "/bugs/"); ob_hex64(&pb, sig); ob_ch(&pb, 0)
+        vabi.mkdir_one(&p_dir[0])
+        local p_dst: [256]u8
+        ob_init(&pb, &p_dst[0], 255)
+        ob_cstr(&pb, &p_dir[0]); ob_cstr(&pb, "/bug.toml"); ob_ch(&pb, 0)
+        if vabi.file_exists(&p_dst[0]) then return end
+        local p_tmp: [256]u8
+        ob_init(&pb, &p_tmp[0], 255)
+        ob_cstr(&pb, &p_dir[0]); ob_cstr(&pb, "/bug.toml.tmp"); ob_ch(&pb, 0)
+
+        local ops: *const RemOp = arena_ptr(arena, OFF_EV_LOG) as *const RemOp
+        local ob: OutBuf
+        ob_init(&ob, arena_ptr(arena, OFF_OUT_BUF), CAP_OUT_BUF)
+        ob_cstr(&ob, "signature = \""); ob_hex64(&ob, sig); ob_cstr(&ob, "\"\n")
+        ob_cstr(&ob, "target = \"vopr-remote\"\n")
+        ob_cstr(&ob, "seed = "); ob_u64(&ob, seed); ob_ch(&ob, 10)
+        ob_cstr(&ob, "invariant = \""); ob_cstr(&ob, rinv_name(st.inv_code)); ob_cstr(&ob, "\"\n")
+        ob_cstr(&ob, "kernel_viol = \""); ob_cstr(&ob, kviol_name(st.kviol_code)); ob_cstr(&ob, "\"\n")
+        ob_cstr(&ob, "fail_step = "); ob_u64(&ob, st.fail_step as u64); ob_ch(&ob, 10)
+        ob_cstr(&ob, "fail_op = \""); ob_cstr(&ob, rev_name(st.fail_ev_kind)); ob_cstr(&ob, "\"\n")
+        ob_cstr(&ob, "orig_steps = "); ob_u64(&ob, cfg.steps_per_seed as u64); ob_ch(&ob, 10)
+        ob_cstr(&ob, "min_steps = "); ob_u64(&ob, min_s as u64); ob_ch(&ob, 10)
+        ob_cstr(&ob, "repro = \"./build/vopr-remote --replay-seed "); ob_u64(&ob, seed); ob_cstr(&ob, "\"\n")
+        ob_cstr(&ob, "min_ops = [")
+        local mask: *const u8 = arena_ptr(arena, OFF_DD_MASK) as *const u8
+        local first: bool = true
+        local i: u32 = 0
+        while i < cfg.steps_per_seed do
+            if mask[i] ~= 0 then
+                if not first then ob_cstr(&ob, ", ") end
+                ob_ch(&ob, 34); ob_cstr(&ob, rev_name(ops[i].kind)); ob_ch(&ob, 34)
+                first = false
+            end
+            i += 1
+        end
+        ob_cstr(&ob, "]\n")
+        vabi.write_file_atomic(&p_tmp[0], &p_dst[0], ob.buf as *const u8, ob.len)
+    end
+
+    function dedup_rem(arena: *u8, sig: u64, count: *u32): bool
+        local tbl: *u64 = arena_ptr(arena, OFF_DEDUP_SIGS) as *u64
+        local n: u32 = count[0]
+        local i: u32 = 0
+        while i < n do if tbl[i] == sig then return true end; i += 1 end
+        if n < MAX_DEDUP_SIGS then tbl[n] = sig; count[0] = n + 1 end
+        return false
+    end
+
+    function run_rem_worker(arena: *u8, ptrs: *const RemotePtrs, cfg: *const RemCfg, start_idx: u64, stride: u64, out_sum: *RemSummary)
+        sim.sk_zero(out_sum as *u8, sizeof(RemSummary) as u64)
+        local ops: *RemOp = arena_ptr(arena, OFF_EV_LOG) as *RemOp
+        local dedup_cnt: u32 = 0
+        local ctx: RemCtx
+        ctx.arena = arena
+        ctx.ptrs = ptrs
+
+        local run_idx: u64 = start_idx
+        while run_idx < cfg.total_seeds do
+            local seed: u64 = sim.splitmix64(cfg.master_seed ^ (run_idx * 0x9E3779B97F4A7C15))
+            local srng: sim.Rng
+            sim.rng_seed(&srng, seed ^ 0x5A5AA5A50F0FF0F0)
+            gen_rem_schedule(&srng, ops, cfg.steps_per_seed)
+
+            local inv: u32 = run_remote_episode(&ctx, seed, ops as *const RemOp, 0 as *const u8, cfg.steps_per_seed)
+            local orig_st: RemStats
+            sim.sk_copy((&orig_st) as *u8, (&ctx.stats) as *const u8, sizeof(RemStats) as u64)
+
+            out_sum.seeds_run += 1
+            out_sum.steps_total += orig_st.steps_run as u64
+            out_sum.virtual_ns_total += orig_st.virtual_ns
+            out_sum.handshakes_ok += orig_st.handshakes_ok
+            out_sum.frames_sent_pory += orig_st.frames_sent_pory
+            out_sum.frames_acked_pory += orig_st.frames_acked_pory
+            out_sum.frames_dec_cli += orig_st.frames_dec_cli
+            out_sum.scanout_swaps += orig_st.scanout_swaps
+            out_sum.hostile_injected += orig_st.hostile_injected
+            out_sum.eagain_injected += orig_st.eagain_injected
+            out_sum.drops_and_tmo += orig_st.drops_and_tmo
+
+            if inv ~= RINV_OK then
+                out_sum.failures_total += 1
+                local sig: u64 = compute_sig(inv, orig_st.kviol_code)
+                if not dedup_rem(arena, sig, &dedup_cnt) then
+                    out_sum.unique_bugs += 1
+                    local min_s: u32 = minimize_rem_seed(&ctx, seed, ops as *const RemOp, cfg.steps_per_seed, inv, orig_st.kviol_code)
+                    write_rem_bug(arena, cfg, sig, seed, &orig_st, min_s)
+                    if out_sum.first_fail_seed == 0 then
+                        out_sum.first_fail_seed = seed
+                        out_sum.first_fail_inv = inv
+                        out_sum.first_fail_kviol = orig_st.kviol_code
+                        out_sum.first_fail_step = orig_st.fail_step
+                        out_sum.first_fail_min = min_s
+                    end
+                end
+            end
+            run_idx += stride
+        end
+    end
+
+    export function run_vopr_remote(argc: i64, argv: **const u8, arena: *u8, ptrs: *const RemotePtrs): i64
+        local cfg: RemCfg
+        cfg.master_seed = 4242
+        cfg.total_seeds = 200
+        cfg.steps_per_seed = 80
+        cfg.workers = 1
+        cfg.corpus_dir = "build/vopr"
+
+        local replay_mode: u32 = 0
+        local replay_seed: u64 = 0
+
+        local i: i64 = 1
+        while i < argc do
+            local a: *const u8 = argv[i]
+            if cstr_eq(a, "--seeds") and (i + 1) < argc then
+                i += 1; parse_u64(argv[i], &cfg.total_seeds)
+            elseif cstr_eq(a, "--steps") and (i + 1) < argc then
+                local sv: u64 = 80
+                i += 1; parse_u64(argv[i], &sv)
+                if sv > (MAX_EV_OPS as u64) then sv = MAX_EV_OPS as u64 end
+                cfg.steps_per_seed = sv as u32
+            elseif cstr_eq(a, "--workers") and (i + 1) < argc then
+                local wv: u64 = 1
+                i += 1; parse_u64(argv[i], &wv)
+                if wv < 1 then wv = 1 end
+                if wv > 16 then wv = 16 end
+                cfg.workers = wv as u32
+            elseif cstr_eq(a, "--seed") and (i + 1) < argc then
+                i += 1; parse_u64(argv[i], &cfg.master_seed)
+            elseif cstr_eq(a, "--replay-seed") and (i + 1) < argc then
+                i += 1; parse_u64(argv[i], &replay_seed); replay_mode = 1
+            elseif cstr_eq(a, "--corpus") and (i + 1) < argc then
+                i += 1; cfg.corpus_dir = argv[i]
+            end
+            i += 1
+        end
+
+        if replay_mode ~= 0 then
+            local ops: *RemOp = arena_ptr(arena, OFF_EV_LOG) as *RemOp
+            local srng: sim.Rng
+            sim.rng_seed(&srng, replay_seed ^ 0x5A5AA5A50F0FF0F0)
+            gen_rem_schedule(&srng, ops, cfg.steps_per_seed)
+            local ctx: RemCtx
+            ctx.arena = arena; ctx.ptrs = ptrs
+            local inv: u32 = run_remote_episode(&ctx, replay_seed, ops as *const RemOp, 0 as *const u8, cfg.steps_per_seed)
+            local orig_st: RemStats
+            sim.sk_copy((&orig_st) as *u8, (&ctx.stats) as *const u8, sizeof(RemStats) as u64)
+            local ob: OutBuf
+            ob_init(&ob, arena_ptr(arena, OFF_OUT_BUF), CAP_OUT_BUF)
+            if inv == RINV_OK then
+                ob_cstr(&ob, "[VOPR-REMOTE REPLAY PASS] seed="); ob_u64(&ob, replay_seed)
+                ob_cstr(&ob, " hs="); ob_u64(&ob, orig_st.handshakes_ok)
+                ob_cstr(&ob, " dec="); ob_u64(&ob, orig_st.frames_dec_cli); ob_ch(&ob, 10)
+                vabi.write_stdout(ob.buf as *const u8, ob.len)
+                return 0
+            end
+            local min_s: u32 = minimize_rem_seed(&ctx, replay_seed, ops as *const RemOp, cfg.steps_per_seed, inv, orig_st.kviol_code)
+            local sig: u64 = compute_sig(inv, orig_st.kviol_code)
+            write_rem_bug(arena, &cfg, sig, replay_seed, &orig_st, min_s)
+            ob_cstr(&ob, "[VOPR-REMOTE REPLAY FAIL] seed="); ob_u64(&ob, replay_seed)
+            ob_cstr(&ob, " sig="); ob_hex64(&ob, sig)
+            ob_cstr(&ob, " inv="); ob_cstr(&ob, rinv_name(inv))
+            ob_cstr(&ob, " kviol="); ob_cstr(&ob, kviol_name(orig_st.kviol_code))
+            ob_cstr(&ob, " step="); ob_u64(&ob, orig_st.fail_step as u64)
+            ob_cstr(&ob, " op="); ob_cstr(&ob, rev_name(orig_st.fail_ev_kind))
+            ob_cstr(&ob, " minimized="); ob_u64(&ob, min_s as u64); ob_ch(&ob, 47); ob_u64(&ob, cfg.steps_per_seed as u64); ob_ch(&ob, 10)
+            vabi.write_stderr(ob.buf as *const u8, ob.len)
+            return 1
+        end
+
+        local t0_ns: u64 = vabi.clock_mono_ns()
+        local agg: RemSummary
+        sim.sk_zero((&agg) as *u8, sizeof(RemSummary) as u64)
+
+        if cfg.workers == 1 then
+            run_rem_worker(arena, ptrs, &cfg, 0, 1, &agg)
+        else
+            local pids: [16]i64
+            local rfds: [16]i32
+            local w: u32 = 0
+            while w < cfg.workers do
+                local pfds: [2]i32
+                if vabi.pipe_open(&pfds[0]) < 0 then
+                    pids[w] = -1; rfds[w] = -1
+                else
+                    local pid: i64 = vabi.proc_fork()
+                    if pid == 0 then
+                        vabi.fd_close(pfds[0])
+                        local ws: RemSummary
+                        run_rem_worker(arena, ptrs, &cfg, w as u64, cfg.workers as u64, &ws)
+                        vabi.fd_write_all(pfds[1], (&ws) as *const u8, sizeof(RemSummary) as u64)
+                        vabi.fd_close(pfds[1])
+                        vabi.proc_exit(0)
+                    else
+                        vabi.fd_close(pfds[1])
+                        pids[w] = pid; rfds[w] = pfds[0]
+                    end
+                end
+                w += 1
+            end
+            w = 0
+            while w < cfg.workers do
+                if rfds[w] >= 0 then
+                    local ws: RemSummary
+                    sim.sk_zero((&ws) as *u8, sizeof(RemSummary) as u64)
+                    local nr: i64 = vabi.fd_read_all(rfds[w], (&ws) as *u8, sizeof(RemSummary) as u64)
+                    vabi.fd_close(rfds[w])
+                    if nr == (sizeof(RemSummary) as i64) then
+                        agg.seeds_run += ws.seeds_run
+                        agg.steps_total += ws.steps_total
+                        agg.failures_total += ws.failures_total
+                        agg.unique_bugs += ws.unique_bugs
+                        agg.virtual_ns_total += ws.virtual_ns_total
+                        agg.handshakes_ok += ws.handshakes_ok
+                        agg.frames_sent_pory += ws.frames_sent_pory
+                        agg.frames_acked_pory += ws.frames_acked_pory
+                        agg.frames_dec_cli += ws.frames_dec_cli
+                        agg.scanout_swaps += ws.scanout_swaps
+                        agg.hostile_injected += ws.hostile_injected
+                        agg.eagain_injected += ws.eagain_injected
+                        agg.drops_and_tmo += ws.drops_and_tmo
+                        if agg.first_fail_seed == 0 and ws.first_fail_seed ~= 0 then
+                            agg.first_fail_seed = ws.first_fail_seed
+                            agg.first_fail_inv = ws.first_fail_inv
+                            agg.first_fail_kviol = ws.first_fail_kviol
+                            agg.first_fail_step = ws.first_fail_step
+                            agg.first_fail_min = ws.first_fail_min
+                        end
+                    end
+                end
+                if pids[w] > 0 then
+                    local st_w: i32 = 0
+                    vabi.proc_waitpid(pids[w], &st_w, 0)
+                    if (st_w & 0x7F) ~= 0 then
+                        agg.failures_total += 1
+                        agg.unique_bugs += 1
+                    end
+                end
+                w += 1
+            end
+        end
+
+        local elapsed_ms: u64 = (vabi.clock_mono_ns() - t0_ns) / 1000000
+        if elapsed_ms == 0 then elapsed_ms = 1 end
+        local seeds_per_sec: u64 = (agg.seeds_run * 1000) / elapsed_ms
+        local ops_per_sec: u64 = (agg.steps_total * 1000) / elapsed_ms
+
+        local cov_fail: bool = false
+        if cfg.total_seeds >= 50 and agg.failures_total == 0 then
+            if agg.handshakes_ok == 0 or agg.frames_sent_pory == 0 or agg.frames_dec_cli == 0 or agg.scanout_swaps == 0 or agg.hostile_injected == 0 then
+                cov_fail = true
+            end
+        end
+
+        local ob: OutBuf
+        ob_init(&ob, arena_ptr(arena, OFF_OUT_BUF), CAP_OUT_BUF)
+        if agg.failures_total > 0 then ob_cstr(&ob, "[VOPR-REMOTE FAIL] ")
+        elseif cov_fail then ob_cstr(&ob, "[VOPR-REMOTE COVERAGE FLOOR FAIL] ")
+        else ob_cstr(&ob, "[VOPR-REMOTE PASS] ") end
+        ob_cstr(&ob, "seeds="); ob_u64(&ob, agg.seeds_run)
+        ob_cstr(&ob, " workers="); ob_u64(&ob, cfg.workers as u64)
+        ob_cstr(&ob, " ops="); ob_u64(&ob, agg.steps_total)
+        ob_cstr(&ob, " ms="); ob_u64(&ob, elapsed_ms)
+        ob_cstr(&ob, " ("); ob_u64(&ob, seeds_per_sec); ob_cstr(&ob, " seeds/s, "); ob_u64(&ob, ops_per_sec); ob_cstr(&ob, " ops/s)")
+        ob_cstr(&ob, " failures="); ob_u64(&ob, agg.failures_total)
+        ob_cstr(&ob, " unique="); ob_u64(&ob, agg.unique_bugs); ob_ch(&ob, 10)
+        ob_cstr(&ob, "  coverage: hs_ok="); ob_u64(&ob, agg.handshakes_ok)
+        ob_cstr(&ob, " pory_frames="); ob_u64(&ob, agg.frames_sent_pory)
+        ob_cstr(&ob, " pory_acks="); ob_u64(&ob, agg.frames_acked_pory)
+        ob_cstr(&ob, " cli_dec="); ob_u64(&ob, agg.frames_dec_cli)
+        ob_cstr(&ob, " swaps="); ob_u64(&ob, agg.scanout_swaps)
+        ob_cstr(&ob, " hostile="); ob_u64(&ob, agg.hostile_injected)
+        ob_cstr(&ob, " eagain="); ob_u64(&ob, agg.eagain_injected)
+        ob_cstr(&ob, " drops_tmo="); ob_u64(&ob, agg.drops_and_tmo); ob_ch(&ob, 10)
+        if agg.first_fail_seed ~= 0 then
+            ob_cstr(&ob, "  first_bug: seed="); ob_u64(&ob, agg.first_fail_seed)
+            ob_cstr(&ob, " inv="); ob_cstr(&ob, rinv_name(agg.first_fail_inv))
+            ob_cstr(&ob, " kviol="); ob_cstr(&ob, kviol_name(agg.first_fail_kviol))
+            ob_cstr(&ob, " step="); ob_u64(&ob, agg.first_fail_step as u64)
+            ob_cstr(&ob, " min_steps="); ob_u64(&ob, agg.first_fail_min as u64); ob_ch(&ob, 10)
+        end
+        vabi.write_stdout(ob.buf as *const u8, ob.len)
+
+        if agg.failures_total > 0 or cov_fail then return 1 end
+        return 0
+    end
+
+end
