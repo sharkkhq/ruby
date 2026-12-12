@@ -3,7 +3,7 @@
 //
 // Namespace-local plain-English API (`import "user/lib/emerald/runtime.asm" as rt`):
 //   Callers emitting `rt.text` must also emit `mem.text`, `usys.text`, and `window.text`.
-//   rt.SurfacePool (struct, 368 B)
+//   rt.SurfacePool (struct, 376 B)
 //   rt.AnimTimer (struct, 24 B)
 //   rt.free_vmo(vmo_h, vmo_va, vmo_bytes)
 //   rt.alloc_rw_vmo(size_bytes) -> (va, vmo_h)
@@ -16,6 +16,7 @@
 //   rt.pool_sync_back_slot(pool_ptr) -> (slot_idx, slot_va)
 //   rt.pool_mark_presented(pool_ptr, slot_idx, now_ns)
 //   rt.pool_present(pool_ptr, win_ch, slot_idx, config_serial, dmg_ptr, dmg_cnt) -> status
+//   rt.pool_on_frame_shown_serial(pool_ptr, shown_serial)
 //   rt.pool_on_frame_shown(pool_ptr)
 //   rt.anim_timer_init(t)
 //   rt.anim_timer_sync(t, port_h, key, now_ns, delay_ns) -> status
@@ -49,7 +50,7 @@ MAX_SURFACE_DIM   = 16384                       // 16384x16384 px overflow ceili
 LOG_CSTR_MAX_LEN  = 4096                        // bounded log_cstr scan limit
 FRAME_WATCHDOG_NS = 100000000                   // 100 ms defensive frame-shown watchdog
 
-// ---- Canonical Double-Buffered RO-VMO Surface Pool State (368 bytes) ----
+// ---- Canonical Double-Buffered RO-VMO Surface Pool State (376 bytes) ----
 struct SurfacePool, layout=c
     vmo_h:            u64                       // +0x00  active backing VmObj handle
     vmo_va:           u64                       // +0x08  mapped RW VA of active 2-slot pool
@@ -72,12 +73,15 @@ struct SurfacePool, layout=c
     prev_dirty_full:  u32                       // +0x68  1 => next pool_sync_back_slot copies full surface
     prev_dirty_count: u32                       // +0x6C  0..16 valid DamageRect entries in prev_dirty_rects
     prev_dirty_rects: proto.DamageRect[16]      // +0x70  previous presented frame's damage rects (256 B)
+    frame_pending_serial: u32                   // +0x170 serial of most recent MSG_PRESENT awaiting EVENT_FRAME_SHOWN
+    _pad0:            u32                       // +0x174 8-byte struct tail padding
 end
-assert SurfacePool.SIZE == 368
+assert SurfacePool.SIZE == 376
 assert SurfacePool.ALIGN == 8
 assert SurfacePool.prev_dirty_full == 104
 assert SurfacePool.prev_dirty_count == 108
 assert SurfacePool.prev_dirty_rects == 112
+assert SurfacePool.frame_pending_serial == 368
 
 // ---- Canonical One-Shot Port Timer State (24 bytes, align 8) ----
 struct AnimTimer, layout=c
@@ -178,6 +182,14 @@ contract pool_mark_presented
     stack_net 0
 end
 
+// hydro: function pool_on_frame_shown_serial(pool: *SurfacePool, shown_serial: u32)
+contract pool_on_frame_shown_serial
+    inputs    abi.arg0, abi.arg1
+    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, abi.syscall_clobbers, flags
+    stack_max 64
+    stack_net 0
+end
+
 // hydro: function pool_on_frame_shown(pool: *SurfacePool)
 contract pool_on_frame_shown
     inputs    abi.arg0
@@ -225,7 +237,7 @@ end
 contract sync_cursor
     inputs    abi.arg0, abi.arg1, abi.arg2
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, abi.syscall_clobbers, flags
-    stack_max 256
+    stack_max 320
     stack_net 0
 end
 
@@ -1017,15 +1029,26 @@ region text, align=16
             ret
         end
 
-    // pool_on_frame_shown(pool_ptr)
-    // Clears frame_pending on EVENT_FRAME_SHOWN and retires old_vmo once >= old_vmo_gen is shown.
+    // pool_on_frame_shown_serial(pool_ptr, shown_serial: u32)
+    // Clears frame_pending on EVENT_FRAME_SHOWN and retires old_vmo once >= old_vmo_gen is shown,
+    // ignoring stale events whose shown_serial precedes frame_pending_serial (wrapping-safe).
+    // shown_serial == 0 acts as an unconditional legacy clear.
     align 4
-    pool_on_frame_shown:
+    pool_on_frame_shown_serial:
         do
-            let a0 @ abi.arg0
+            let a0 @ abi.arg0, a1 @ abi.arg1
             let t0 @ abi.t0, t1 @ abi.t1
             if a0 == 0 then
                 ret
+            end
+            if a1:32 ~= 0 then
+                t0:32 = mem32[a0 + SurfacePool.frame_pending_serial]
+                t1:32 := a1:32
+                t1:32 -= t0:32
+                movi @t0, 0x80000000
+                if t1:32 >=u t0:32 then
+                    ret
+                end
             end
             t0 = 0
             mem32[a0 + SurfacePool.frame_pending] = t0:32
@@ -1045,10 +1068,20 @@ region text, align=16
             ret
         end
 
+    // pool_on_frame_shown(pool_ptr)
+    // Legacy wrapper around pool_on_frame_shown_serial(pool_ptr, 0).
+    align 4
+    pool_on_frame_shown:
+        do
+            let a1 @ abi.arg1
+            a1 = 0
+            tail_invoke pool_on_frame_shown_serial
+        end
+
     // pool_present(pool_ptr, win_ch, slot_idx, config_serial, dmg_ptr, dmg_cnt) -> status
     // Forces full-frame present (dmg_cnt=0) when fresh_pool != 0, increments frame_seq,
-    // invokes window.present_damage, and commits frame_seq + pool_mark_presented + prev_dirty_*
-    // ONLY on err.OK. On failure, marks prev_dirty_full = 1 without flipping cur_slot.
+    // invokes window.present_damage, and commits frame_seq + frame_pending_serial + pool_mark_presented
+    // + prev_dirty_* ONLY on err.OK. On failure, marks prev_dirty_full = 1 without flipping cur_slot.
     align 4
     pool_present:
         do
@@ -1087,6 +1120,7 @@ region text, align=16
 
                 if st_r == err.OK then
                     mem32[pool_r + SurfacePool.frame_seq] = seq_r:32
+                    mem32[pool_r + SurfacePool.frame_pending_serial] = seq_r:32
                     invoke usys.u_clock_monotonic
                     a2 := r0
                     a0 := pool_r
@@ -1262,12 +1296,14 @@ region text, align=16
         end
 
     // sync_cursor(pool_ptr, win_channel, desired_cursor)
-    // Sends window.set_cursor only when desired_cursor differs from pool.last_cursor.
+    // Sends window.set_cursor only when desired_cursor differs from pool.last_cursor,
+    // and commits pool.last_cursor ONLY on err.OK so ERR_WOULD_BLOCK retries cleanly.
     align 4
     sync_cursor:
         do
+            let pool_r @ abi.s0, cur_r @ abi.s1
             let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2
-            let t0 @ abi.t0
+            let r0 @ abi.ret0, t0 @ abi.t0
             if a0 == 0 then
                 ret
             end
@@ -1278,10 +1314,17 @@ region text, align=16
             if t0:32 == a2:32 then
                 ret
             end
-            mem32[a0 + SurfacePool.last_cursor] = a2:32
-            a0 := a1
-            a1 := a2
-            tail_invoke window.set_cursor
+            frame save abi.lr, abi.s0, abi.s1, align 16
+                pool_r := a0
+                cur_r:32 := a2:32
+                a0 := a1
+                a1:32 := cur_r:32
+                invoke window.set_cursor
+                if r0 == err.OK then
+                    mem32[pool_r + SurfacePool.last_cursor] = cur_r:32
+                end
+            end
+            ret
         end
 
     // read_launch_arg(out_buf: *u8, out_cap: u64) -> copied_len: u64

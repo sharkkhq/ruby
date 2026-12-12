@@ -105,7 +105,7 @@ end
 assert OpenReader.SIZE == 40
 
 struct RuntimeState, layout=c
-    pool:                rt.SurfacePool // +0x00  (368 B: backing VmObj, old pool, native_w/h, cursor, frame pacing, prev_dirty_rects)
+    pool:                rt.SurfacePool // +0x00  (376 B: backing VmObj, old pool, native_w/h, cursor, frame pacing, prev_dirty_rects, pending_serial)
     port_h:              u64            // +0x68
     toast_timer_id:      u64            // +0x70
     arena_vmo_h:         u64            // +0x78  1.50 MiB Milotic arenas VmObj
@@ -145,7 +145,7 @@ struct RuntimeState, layout=c
     _pad2:               u32            // +0x32C
     volumes_h:           u64            // +0x330 optional /Volumes OSP v1 ChannelEnd (Slot 11)
 end
-assert RuntimeState.SIZE == 0x338
+assert RuntimeState.SIZE == 0x340
 
 // ============================================================================
 // Machine-Checked Dual-Arch Contracts (100% Local Routine Coverage)
@@ -355,7 +355,7 @@ contract sync_cursor_if_changed
     inputs    none
     outputs   none
     clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
-    stack_max 256
+    stack_max 320
     stack_net 0
 end
 
@@ -5468,6 +5468,9 @@ region text, exec, align=16
                     addr_stack @a4, frame.dmgs
                     a5:32 := out_n:32
                     invoke rt.pool_present
+                    if r0 ~= err.OK then
+                        goto .done
+                    end
                 end
                 goto .clear_and_done
 
@@ -5503,6 +5506,9 @@ region text, exec, align=16
                 a4 = 0
                 a5 = 0
                 invoke rt.pool_present
+                if r0 ~= err.OK then
+                    goto .done
+                end
 
             .clear_and_done:
                 addr @a0, runner
@@ -5612,7 +5618,8 @@ region text, exec, align=16
 
                 elseif kind == proto.EVENT_FRAME_SHOWN then
                     addr @a0, rstate
-                    invoke rt.pool_on_frame_shown
+                    a1:32 = mem32[bufp + proto.Header.serial]
+                    invoke rt.pool_on_frame_shown_serial
 
                 elseif kind == proto.EVENT_BUFFER_RELEASED then
                     addr @a0, rstate
