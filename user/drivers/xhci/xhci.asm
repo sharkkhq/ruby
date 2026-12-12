@@ -1,6 +1,6 @@
 // user/drivers/xhci/xhci.asm — Standalone Dual-Arch Bare-Metal xHCI USB 3.x/2.0 PCIe Microdriver
-// Serves INP1 (OP_INFO=1, OP_PING_CMD=2, OP_ENUMERATE=3, OP_MSC_READ=4) over Slot 4 (H_DRV_CLIENT)
-// using raw PCIe handle Slot 3 (H_DRV_PCI).
+// Serves INP1 (OP_INFO=1, OP_PING_CMD=2, OP_ENUMERATE=3, OP_MSC_READ=4, OP_MSC_WRITE=5,
+// OP_MSC_FLUSH=6, OP_HOTPLUG_POLL=7) over Slot 4 (H_DRV_CLIENT) using raw PCIe handle Slot 3 (H_DRV_PCI).
 // Drives real xHCI Extended Capabilities (USBLEGSUP BIOS->OS handover, Supported Protocol USB2/USB3),
 // 32B/64B Context Size (HCCPARAMS1.CSZ), Scratchpads (up to 1023), Command/Event/Transfer Rings,
 // full USB 2.0/3.x Enumeration (std/usb/desc.asm), HID Report Descriptor Parsing (std/usb/hid.asm),
@@ -65,16 +65,16 @@ XHCI_MAX_HID_DESC_BYTES = 1024
 // Single 68-page (272 KiB) slab DmaBuf: every xHCI object sits inside 1 physical 4 KiB page!
 SLAB_PAGE_INPUT_CTX     = 0                     // Shared Input Context (<= 33 * 64 = 2112 B)
 SLAB_PAGE_CTRL_BUF      = 1                     // Shared Control/Descriptor/HID bounce (4 KiB)
-SLAB_PAGE_BULK_BUF      = 2                     // Shared BOT CBW(+0x000)/CSW(+0x040)/Data(+0x080)
+SLAB_PAGE_BULK_BUF      = 2                     // Shared BOT CBW(+0x000)/CSW(+0x040)
 SLAB_DEV_CTX_BASE       = 3                     // Pages 3..18: Device Context for slots 1..16
 SLAB_EP0_RING_BASE      = 19                    // Pages 19..34: EP0 Transfer Ring for slots 1..16
 SLAB_BULK_IN_BASE       = 35                    // Pages 35..50: Bulk IN Ring for slots 1..16
 SLAB_BULK_OUT_BASE      = 51                    // Pages 51..66: Bulk OUT Ring for slots 1..16
+SLAB_PAGE_BULK_DATA     = 67                    // Full 4 KiB BOT sector DMA bounce buffer (4Kn safe, 0x000..0xFFF)
 SLAB_TOTAL_PAGES        = 68
 
 BULK_CBW_OFF            = 0x000
 BULK_CSW_OFF            = 0x040
-BULK_DATA_OFF           = 0x080
 
 // BOT (USB Mass Storage Bulk-Only Transport) signatures
 BOT_CBW_SIG             = 0x43425355            // "USBC" LE
@@ -98,6 +98,9 @@ DRV_XHCI_OP_INFO        = 1
 DRV_XHCI_OP_PING_CMD    = 2
 DRV_XHCI_OP_ENUMERATE   = 3
 DRV_XHCI_OP_MSC_READ    = 4
+DRV_XHCI_OP_MSC_WRITE   = 5
+DRV_XHCI_OP_MSC_FLUSH   = 6
+DRV_XHCI_OP_HOTPLUG_POLL = 7
 
 struct DrvXhciReq, layout=c
     magic:      u32                             // +0x00 DRV_XHCI_MAGIC
@@ -168,7 +171,8 @@ struct UsbDevRec, layout=c
     msc_blocks:      u64                        // +0x20 SCSI READ_CAPACITY total blocks
     bulk_in_dci:     u8                         // +0x28 Bulk IN Device Context Index
     bulk_out_dci:    u8                         // +0x29 Bulk OUT Device Context Index
-    _pad:            u8[22]                     // +0x2A..0x3F
+    msc_iface_num:   u8                         // +0x2A bInterfaceNumber of MSC BOT interface
+    _pad:            u8[21]                     // +0x2B..0x3F
 end
 assert UsbDevRec.SIZE == 64
 
@@ -239,6 +243,9 @@ region bss, write, nobits, align=16
     g_ev_ccs:           reserve u32
     g_last_cc:          reserve u32
     g_bot_tag:          reserve u32
+    g_last_sense_key:   reserve u32
+    g_port_changed_mask: reserve u32
+    g_port_csc_latched: reserve u32
 
     // Supported Protocol table (indexed 1..XHCI_MAX_PORTS_CAP)
     g_port_proto:       reserve u8[XHCI_MAX_PORTS_CAP + 4]
@@ -265,7 +272,7 @@ region bss, write, nobits, align=16
 
     // IPC & Handover buffers
     g_ev:               reserve u8[ipc.PortEvent.SIZE]
-    g_req_buf:          reserve u8[64]
+    g_req_buf:          reserve u8[640]
     g_resp_buf:         reserve u8[640]
     g_ho_msg:           reserve u8[handover.HandoverControlMsg.SIZE]
     g_ho_h:             reserve u64[8]
@@ -403,11 +410,35 @@ contract xhci_bulk_xfer
     stack_net 0
 end
 
+contract xhci_check_dev_lost
+    inputs    abi.arg0
+    outputs   abi.ret0
+    clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
+    stack_max 640
+    stack_net 0
+end
+
+contract xhci_reset_clear_ep
+    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+    outputs   abi.ret0
+    clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
+    stack_max 768
+    stack_net 0
+end
+
+contract xhci_bot_reset_recovery
+    inputs    abi.arg0
+    outputs   abi.ret0
+    clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
+    stack_max 896
+    stack_net 0
+end
+
 contract xhci_bot_cmd
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
     outputs   abi.ret0
     clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
-    stack_max 768
+    stack_max 1152
     stack_net 0
 end
 
@@ -415,7 +446,7 @@ contract xhci_bot_cmd_retry
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
     outputs   abi.ret0
     clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
-    stack_max 896
+    stack_max 1408
     stack_net 0
 end
 
@@ -447,7 +478,7 @@ contract xhci_probe_msc
     inputs    abi.arg0
     outputs   abi.ret0
     clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
-    stack_max 1024
+    stack_max 1664
     stack_net 0
 end
 
@@ -455,7 +486,7 @@ contract xhci_enumerate_device
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
     outputs   abi.ret0, abi.ret1
     clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
-    stack_max 1920
+    stack_max 2432
     stack_net 0
 end
 
@@ -463,7 +494,7 @@ contract xhci_enumerate_hub
     inputs    abi.arg0
     outputs   abi.ret0
     clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
-    stack_max 2176
+    stack_max 2688
     stack_net 0
 end
 
@@ -471,7 +502,15 @@ contract xhci_enumerate_all
     inputs    none
     outputs   abi.ret0
     clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
-    stack_max 2304
+    stack_max 2816
+    stack_net 0
+end
+
+contract xhci_find_msc_dev
+    inputs    none
+    outputs   abi.ret0, abi.ret1
+    clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
+    stack_max 2944
     stack_net 0
 end
 
@@ -479,7 +518,23 @@ contract xhci_msc_read_sector
     inputs    abi.arg0, abi.arg1
     outputs   abi.ret0
     clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
-    stack_max 2560
+    stack_max 3072
+    stack_net 0
+end
+
+contract xhci_msc_write_sector
+    inputs    abi.arg0, abi.arg1
+    outputs   abi.ret0
+    clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
+    stack_max 3072
+    stack_net 0
+end
+
+contract xhci_msc_flush
+    inputs    none
+    outputs   abi.ret0
+    clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
+    stack_max 3072
     stack_net 0
 end
 
@@ -527,7 +582,7 @@ contract xhci_handle_client
     inputs    none
     outputs   abi.ret0
     clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
-    stack_max 2816
+    stack_max 3328
     stack_net 0
 end
 
@@ -551,7 +606,7 @@ contract _start
     inputs    abi.arg0
     outputs   none
     clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
-    stack_max 3072
+    stack_max 3584
     stack_net 0
 end
 
@@ -715,6 +770,60 @@ region text, exec, align=16
                 mem32[t0] = ccs_s:32
 
                 invoke xhci_write_erdp
+
+                // Latch interrupt-driven Port Status Change Event (TRB type 34) into g_port_changed_mask
+                // and clear RW1C PORTSC_CHANGE_BITS while preserving PORTSC_PRESERVE_MASK (0% idle CPU!)
+                t0:32 = mem32[out_s + usb_xhci.Trb.control]
+                t0 >>= 10
+                t0 &= 0x3f
+                if t0 == usb_xhci.TRB_PORT_STATUS_EVT then
+                    t1 = mem64[out_s + usb_xhci.Trb.param]
+                    t1 >>= 24
+                    t1 &= 0xff
+                    if t1 >=u 1 then
+                        if t1 <=u XHCI_MAX_PORTS_CAP then
+                            a0 = 1
+                            a3 := t1
+                            a3 -= 1
+                            if_arch x86
+                                shl @a0, cl
+                            elseif_arch aarch64
+                                lsl @a0, @a0, @a3
+                            end
+                            addr @t0, g_port_changed_mask
+                            a1:32 = mem32[t0]
+                            a1 |= a0
+                            mem32[t0] = a1:32
+
+                            addr @t0, g_op_base
+                            t0 = mem64[t0]
+                            if t0 ~= 0 then
+                                t1 -= 1
+                                t1 <<= 4
+                                t1 += usb_xhci.OP_PORTS_BASE
+                                t0 += t1
+                                invoke drv.mmio_barrier
+                                a1:32 = mem32[t0]
+                                a2 := a1
+                                movi @a3, usb_xhci.PORTSC_CSC
+                                a2 &= a3
+                                if a2 ~= 0 then
+                                    addr @a2, g_port_csc_latched
+                                    a3:32 = mem32[a2]
+                                    a3 |= a0
+                                    mem32[a2] = a3:32
+                                end
+                                movi @a2, PORTSC_PRESERVE_MASK
+                                a1 &= a2
+                                movi @a2, PORTSC_CHANGE_BITS
+                                a1 |= a2
+                                mem32[t0] = a1:32
+                                invoke drv.mmio_barrier
+                            end
+                        end
+                    end
+                end
+
                 r0 = 1
             .done:
             end
@@ -1516,9 +1625,10 @@ region text, exec, align=16
             ret
         end
 
-    // xhci_bulk_xfer(arg0=slot_id, arg1=dci, arg2=ring_ptr, arg3=bulk_page_off, arg4=len_and_dir) -> (ret0=actual, ret1=err)
+    // xhci_bulk_xfer(arg0=slot_id, arg1=dci, arg2=ring_ptr, arg3=slab_byte_off, arg4=len_and_dir) -> (ret0=actual_or_cc, ret1=err)
+    // arg3: byte offset within g_slab (page_idx = off >> 12, page_off = off & 0xFFF; single-page, no 64 KiB crossing).
     // arg4: bits[31:0] = byte_len, bit 32 = 1 for IN (Bulk IN), 0 for OUT (Bulk OUT).
-    // Uses SLAB_PAGE_BULK_BUF + bulk_page_off.
+    // On err.ERR_IO, ret0 holds the xHCI Transfer Event completion code (also stored in g_last_cc).
     align 4
     xhci_bulk_xfer:
         do
@@ -1538,10 +1648,13 @@ region text, exec, align=16
                 dir_s >>= 32
                 dir_s &= 1
 
+                addr @t0, g_last_cc
+                t1 = 0
+                mem32[t0] = t1:32
+
                 addr @t0, g_slab_dma
                 a0 = mem64[t0]
-                movi @a1, SLAB_PAGE_BULK_BUF * typ.PAGE_SIZE
-                a1 += off_s
+                a1 := off_s
                 a2 := len_s
                 if dir_s ~= 0 then
                     a3 = devt.DMA_SYNC_FOR_CPU
@@ -1550,11 +1663,15 @@ region text, exec, align=16
                 end
                 invoke drv.dmabuf_sync
 
-                // Push Normal TRB (type=1, IOC=1, ISP=1 on IN)
+                // Push Normal TRB (type=1, IOC=1, ISP=1 on IN) using per-page IOVA table
                 a0 := rng_s
-                addr @t0, g_slab_iova
-                a1 = mem64[t0 + SLAB_PAGE_BULK_BUF * 8]
-                a1 += off_s
+                t0 := off_s
+                t0 >>= typ.PAGE_SHIFT
+                addr @t1, g_slab_iova
+                a1 = mem64[t1 + t0 * 8]
+                t0 := off_s
+                t0 &= (typ.PAGE_SIZE - 1)
+                a1 += t0
                 a2 := len_s
                 a3 = (usb_xhci.TRB_NORMAL << 10) | TRB_FLAG_IOC
                 if dir_s ~= 0 then
@@ -1590,7 +1707,6 @@ region text, exec, align=16
                 mem32[t0] = r0:32
                 if r0 ~= usb_xhci.CC_SUCCESS then
                     if r0 ~= usb_xhci.CC_SHORT_PKT then
-                        r0 = 0
                         r1 = err.ERR_IO
                         goto .done
                     end
@@ -1599,8 +1715,7 @@ region text, exec, align=16
                 if dir_s ~= 0 then
                     addr @t0, g_slab_dma
                     a0 = mem64[t0]
-                    movi @a1, SLAB_PAGE_BULK_BUF * typ.PAGE_SIZE
-                    a1 += off_s
+                    a1 := off_s
                     a2 := len_s
                     a3 = devt.DMA_SYNC_FOR_CPU
                     invoke drv.dmabuf_sync
@@ -1622,9 +1737,286 @@ region text, exec, align=16
             ret
         end
 
+    // xhci_check_dev_lost(arg0=dev_rec_ptr) -> ret0=err.OK or err.ERR_DEVICE_LOST
+    // Checks root port PORTSC.CCS==0 or PORTSC.CSC!=0 (or latched CSC). On surprise removal:
+    // marks dev.msc_ready=0, clears PORTSC RW1C bits, issues TRB_DISABLE_SLOT(10), zeroes DCBAA[slot], returns ERR_DEVICE_LOST.
+    align 4
+    xhci_check_dev_lost:
+        do
+            let dev_s @ abi.s0, pid_s @ abi.s1, slot_s @ abi.s2, reg_s @ abi.s3, psc_s @ abi.s4, mask_s @ abi.s5
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+            let r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
+
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, abi.s5, align 16
+                dev_s := a0
+                pid_s = mem8[dev_s + UsbDevRec.port_id]
+                slot_s = mem8[dev_s + UsbDevRec.slot_id]
+
+                if pid_s == 0 then
+                    r0 = err.ERR_DEVICE_LOST
+                    goto .done
+                end
+                if pid_s >u XHCI_MAX_PORTS_CAP then
+                    r0 = err.ERR_DEVICE_LOST
+                    goto .done
+                end
+
+                addr @t0, g_op_base
+                reg_s = mem64[t0]
+                if reg_s == 0 then
+                    r0 = err.ERR_DEVICE_LOST
+                    goto .done
+                end
+                t1 := pid_s
+                t1 -= 1
+                t1 <<= 4
+                t1 += usb_xhci.OP_PORTS_BASE
+                reg_s += t1
+
+                mask_s = 1
+                a3 := pid_s
+                a3 -= 1
+                if_arch x86
+                    shl @mask_s, cl
+                elseif_arch aarch64
+                    lsl @mask_s, @mask_s, @a3
+                end
+
+                invoke drv.mmio_barrier
+                psc_s:32 = mem32[reg_s]
+
+                t0 := psc_s
+                t0 &= usb_xhci.PORTSC_CCS
+                if t0 == 0 then
+                    goto .lost
+                end
+                t0 := psc_s
+                movi @t1, usb_xhci.PORTSC_CSC
+                t0 &= t1
+                if t0 ~= 0 then
+                    goto .lost
+                end
+                addr @t0, g_port_csc_latched
+                t1:32 = mem32[t0]
+                t1 &= mask_s
+                if t1 ~= 0 then
+                    goto .lost
+                end
+
+                r0 = err.OK
+                goto .done
+
+            .lost:
+                // Mark MSC device unavailable
+                t0 = mem8[dev_s + UsbDevRec.msc_ready]
+                if t0 ~= 0 then
+                    t1 = 0
+                    mem8[dev_s + UsbDevRec.msc_ready] = t1
+                    addr @t0, g_msc_count
+                    t1:32 = mem32[t0]
+                    if t1 ~= 0 then
+                        t1 -= 1
+                        mem32[t0] = t1:32
+                    end
+                end
+
+                // Clear latched CSC bit for this port
+                addr @t0, g_port_csc_latched
+                t1:32 = mem32[t0]
+                a0 := mask_s
+                movi @a1, 0xffffffff
+                a0 ^= a1
+                t1 &= a0
+                mem32[t0] = t1:32
+
+                // Clear PORTSC RW1C change bits while preserving PORTSC_PRESERVE_MASK
+                t0 := psc_s
+                movi @t1, PORTSC_PRESERVE_MASK
+                t0 &= t1
+                movi @t1, PORTSC_CHANGE_BITS
+                t0 |= t1
+                mem32[reg_s] = t0:32
+                invoke drv.mmio_barrier
+
+                // Issue TRB_DISABLE_SLOT (10) & zero DCBAA[slot_id]
+                if slot_s ~= 0 then
+                    if slot_s <=u XHCI_MAX_SLOTS_CAP then
+                        a0 = 0
+                        a1 = 0
+                        a2 := slot_s
+                        a2 <<= 24
+                        movi @t1, (usb_xhci.TRB_DISABLE_SLOT << 10)
+                        a2 |= t1
+                        a3 = 0
+                        invoke xhci_submit_cmd
+
+                        addr @t0, g_dcbaa_va
+                        t0 = mem64[t0]
+                        t1 = 0
+                        mem64[t0 + slot_s * 8] = t1
+
+                        addr @t0, g_dcbaa_dma
+                        a0 = mem64[t0]
+                        a1 = 0
+                        movi @a2, typ.PAGE_SIZE
+                        a3 = devt.DMA_SYNC_FOR_DEV
+                        invoke drv.dmabuf_sync
+
+                        t1 = 0
+                        mem8[dev_s + UsbDevRec.slot_id] = t1
+                    end
+                end
+
+                r0 = err.ERR_DEVICE_LOST
+            .done:
+            end
+            ret
+        end
+
+    // xhci_reset_clear_ep(arg0=slot_id, arg1=dci, arg2=ep_addr, arg3=ring_ptr) -> ret0=err
+    // Recovers a stalled/halted endpoint: TRB_RESET_EP(14, TSP=0) -> re-init ring -> TRB_SET_TR_DEQ(16, iova|1)
+    // -> EP0 CLEAR_FEATURE(ENDPOINT_HALT).
+    align 4
+    xhci_reset_clear_ep:
+        do
+            let slot_s @ abi.s0, dci_s @ abi.s1, ep_s @ abi.s2, rng_s @ abi.s3, pg_s @ abi.s4
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
+
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, align 16
+                slot_s := a0
+                dci_s := a1
+                ep_s := a2
+                rng_s := a3
+                pg_s:32 = mem32[rng_s + XhciRing.page_idx]
+
+                // 1. TRB_RESET_EP (14, TSP=0)
+                a0 = 0
+                a1 = 0
+                a2 := slot_s
+                a2 <<= 24
+                t0 := dci_s
+                t0 <<= 16
+                a2 |= t0
+                movi @t1, (usb_xhci.TRB_RESET_EP << 10)
+                a2 |= t1
+                a3 = 0
+                invoke xhci_submit_cmd
+                if r1 ~= err.OK then
+                    // If endpoint was Running rather than Halted, transition Running -> Stopped via TRB_STOP_EP (15)
+                    a0 = 0
+                    a1 = 0
+                    a2 := slot_s
+                    a2 <<= 24
+                    t0 := dci_s
+                    t0 <<= 16
+                    a2 |= t0
+                    movi @t1, (usb_xhci.TRB_STOP_EP << 10)
+                    a2 |= t1
+                    a3 = 0
+                    invoke xhci_submit_cmd
+                end
+
+                // 2. Re-init Transfer Ring (enq_idx=0, pcs=1)
+                a0 := rng_s
+                a1 := pg_s
+                invoke xhci_ring_init
+
+                // 3. TRB_SET_TR_DEQ (16) with ring_iova | 1 (DCS=1)
+                addr @t0, g_slab_iova
+                a0 = mem64[t0 + pg_s * 8]
+                a0 |= 1
+                a1 = 0
+                a2 := slot_s
+                a2 <<= 24
+                t0 := dci_s
+                t0 <<= 16
+                a2 |= t0
+                movi @t1, (usb_xhci.TRB_SET_TR_DEQ << 10)
+                a2 |= t1
+                a3 = 0
+                invoke xhci_submit_cmd
+
+                // 4. EP0 CLEAR_FEATURE(ENDPOINT_HALT=0): bmReq=0x02, bReq=0x01, wVal=0, wIdx=ep_addr, wLen=0
+                a0 := slot_s
+                movi @a1, 0x00000102
+                t0 := ep_s
+                t0 &= 0xff
+                t0 <<= 32
+                a1 |= t0
+                a2 = 0
+                a3 = 0
+                invoke xhci_ctrl_xfer
+                r0 := r1
+            end
+            ret
+        end
+
+    // xhci_bot_reset_recovery(arg0=dev_rec_ptr) -> ret0=err
+    // Full USB MSC BOT 1.0 Reset Recovery: Bulk-Only Mass Storage Reset (0x21/0xFF/wIdx=msc_iface_num)
+    // followed by TRB_RESET_EP + TRB_SET_TR_DEQ + CLEAR_FEATURE(ENDPOINT_HALT) on both Bulk IN and Bulk OUT.
+    align 4
+    xhci_bot_reset_recovery:
+        do
+            let dev_s @ abi.s0, slot_s @ abi.s1
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0
+
+            frame save abi.lr, abi.s0, abi.s1, align 16
+                dev_s := a0
+                invoke xhci_check_dev_lost
+                if r0 ~= err.OK then
+                    goto .done
+                end
+
+                slot_s = mem8[dev_s + UsbDevRec.slot_id]
+
+                // 1. BOT Mass Storage Reset: bmReq=0x21, bReq=0xFF, wVal=0, wIdx=msc_iface_num, wLen=0
+                a0 := slot_s
+                movi @a1, 0x0000ff21
+                t0 = mem8[dev_s + UsbDevRec.msc_iface_num]
+                t0 <<= 32
+                a1 |= t0
+                a2 = 0
+                a3 = 0
+                invoke xhci_ctrl_xfer
+                if r1 ~= err.OK then
+                    a0 := dev_s
+                    invoke xhci_check_dev_lost
+                    if r0 ~= err.OK then
+                        goto .done
+                    end
+                end
+
+                // 2. Recover Bulk IN endpoint
+                a0 := slot_s
+                a1 = mem8[dev_s + UsbDevRec.bulk_in_dci]
+                a2 = mem8[dev_s + UsbDevRec.bulk_in_ep]
+                a2 |= 0x80
+                addr @a3, g_bin_rings
+                t0 := slot_s
+                t0 <<= 4
+                a3 += t0
+                invoke xhci_reset_clear_ep
+
+                // 3. Recover Bulk OUT endpoint
+                a0 := slot_s
+                a1 = mem8[dev_s + UsbDevRec.bulk_out_dci]
+                a2 = mem8[dev_s + UsbDevRec.bulk_out_ep]
+                addr @a3, g_bout_rings
+                t0 := slot_s
+                t0 <<= 4
+                a3 += t0
+                invoke xhci_reset_clear_ep
+            .done:
+            end
+            ret
+        end
+
     // xhci_bot_cmd(arg0=dev_rec_ptr, arg1=cdb_ptr, arg2=cdb_len, arg3=data_len, arg4=dir_in) -> ret0=err
-    // Executes a single USB Mass Storage Bulk-Only Transport transaction: CBW (31B) -> [Data] -> CSW (13B).
-    // Returns err.OK (0) on CSW status==0, err.ERR_AGAIN if CSW status==1 (Check Condition), or negative error.
+    // Executes a single USB Mass Storage Bulk-Only Transport transaction: CBW (31B) -> [Data on Page 67] -> CSW (13B).
+    // Performs surprise-removal checks (ERR_DEVICE_LOST), data-stage stall clear, CSW stall retry, and full BOT Reset Recovery.
+    // Returns err.OK (0) on CSW status==0, err.ERR_AGAIN if CSW status==1 (Check Condition), ERR_DEVICE_LOST, or ERR_IO.
     align 4
     xhci_bot_cmd:
         do
@@ -1632,13 +2024,17 @@ region text, exec, align=16
             let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4
             let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
 
-            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, abi.s5, locals(tag_v: u64, bulk_va: u64), align 16
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, abi.s5, locals(tag_v: u64, bulk_va: u64, csw_tries: u64), align 16
                 dev_s := a0
                 cdb_s := a1
                 clen_s := a2
                 dlen_s := a3
                 dir_s := a4
                 slot_s = mem8[dev_s + UsbDevRec.slot_id]
+                if slot_s == 0 then
+                    r0 = err.ERR_DEVICE_LOST
+                    goto .done
+                end
 
                 addr @t0, g_slab_va
                 t0 = mem64[t0]
@@ -1646,7 +2042,7 @@ region text, exec, align=16
                 t0 += t1
                 mem64[stack + frame.bulk_va] = t0
 
-                // Zero CBW (32B) and CSW (16B) areas
+                // Zero CBW (0x000..0x03F) and CSW (0x040..0x07F) areas on Page 2
                 a0 := t0
                 a1 = 0x80
                 invoke mem.zero
@@ -1682,22 +2078,21 @@ region text, exec, align=16
                 a2 := clen_s
                 invoke mem.copy
 
-                // 1. Send 31-byte CBW on Bulk OUT
+                // 1. Send 31-byte CBW on Bulk OUT (Page 2 + BULK_CBW_OFF)
                 a0 := slot_s
                 a1 = mem8[dev_s + UsbDevRec.bulk_out_dci]
                 addr @a2, g_bout_rings
                 t0 := slot_s
                 t0 <<= 4
                 a2 += t0
-                a3 = BULK_CBW_OFF
+                movi @a3, (SLAB_PAGE_BULK_BUF * typ.PAGE_SIZE) + BULK_CBW_OFF
                 a4 = BOT_CBW_SIZE                       // dir=0 (OUT)
                 invoke xhci_bulk_xfer
                 if r1 ~= err.OK then
-                    r0 := r1
-                    goto .done
+                    goto .bot_reset_fail
                 end
 
-                // 2. Optional Data Stage
+                // 2. Optional Data Stage (Page 67 = SLAB_PAGE_BULK_DATA, offset 0x000, full 4 KiB 4Kn safe!)
                 if dlen_s ~= 0 then
                     a0 := slot_s
                     if dir_s ~= 0 then
@@ -1706,7 +2101,7 @@ region text, exec, align=16
                         t0 := slot_s
                         t0 <<= 4
                         a2 += t0
-                        a3 = BULK_DATA_OFF
+                        movi @a3, SLAB_PAGE_BULK_DATA * typ.PAGE_SIZE
                         a4 := dlen_s
                         t0 = 1
                         t0 <<= 32
@@ -1717,32 +2112,86 @@ region text, exec, align=16
                         t0 := slot_s
                         t0 <<= 4
                         a2 += t0
-                        a3 = BULK_DATA_OFF
+                        movi @a3, SLAB_PAGE_BULK_DATA * typ.PAGE_SIZE
                         a4 := dlen_s                    // dir=0 (OUT)
                     end
                     invoke xhci_bulk_xfer
                     if r1 ~= err.OK then
-                        r0 := r1
-                        goto .done
+                        if r0 == usb_xhci.CC_STALL then
+                            // Check surprise removal first before clearing data endpoint stall
+                            a0 := dev_s
+                            invoke xhci_check_dev_lost
+                            if r0 ~= err.OK then
+                                goto .done
+                            end
+                            // Clear halted data endpoint (TRB_RESET_EP + ring_init + TRB_SET_TR_DEQ + CLEAR_FEATURE)
+                            a0 := slot_s
+                            if dir_s ~= 0 then
+                                a1 = mem8[dev_s + UsbDevRec.bulk_in_dci]
+                                a2 = mem8[dev_s + UsbDevRec.bulk_in_ep]
+                                a2 |= 0x80
+                                addr @a3, g_bin_rings
+                            else
+                                a1 = mem8[dev_s + UsbDevRec.bulk_out_dci]
+                                a2 = mem8[dev_s + UsbDevRec.bulk_out_ep]
+                                addr @a3, g_bout_rings
+                            end
+                            t0 := slot_s
+                            t0 <<= 4
+                            a3 += t0
+                            invoke xhci_reset_clear_ep
+                            if r0 ~= err.OK then
+                                goto .bot_reset_fail
+                            end
+                            // Proceed to Stage 3 to read CSW
+                        else
+                            goto .bot_reset_fail
+                        end
                     end
                 end
 
-                // 3. Receive 13-byte CSW on Bulk IN
+                // 3. Receive 13-byte CSW on Bulk IN (Page 2 + BULK_CSW_OFF); retry once on first CSW stall
+                t0 = 0
+                mem64[stack + frame.csw_tries] = t0
+            .csw_read:
                 a0 := slot_s
                 a1 = mem8[dev_s + UsbDevRec.bulk_in_dci]
                 addr @a2, g_bin_rings
                 t0 := slot_s
                 t0 <<= 4
                 a2 += t0
-                a3 = BULK_CSW_OFF
+                movi @a3, (SLAB_PAGE_BULK_BUF * typ.PAGE_SIZE) + BULK_CSW_OFF
                 a4 = BOT_CSW_SIZE
                 t0 = 1
                 t0 <<= 32
                 a4 |= t0                                // dir=1 (IN)
                 invoke xhci_bulk_xfer
                 if r1 ~= err.OK then
-                    r0 := r1
-                    goto .done
+                    if r0 == usb_xhci.CC_STALL then
+                        t0 = mem64[stack + frame.csw_tries]
+                        if t0 == 0 then
+                            t0 = 1
+                            mem64[stack + frame.csw_tries] = t0
+                            a0 := dev_s
+                            invoke xhci_check_dev_lost
+                            if r0 ~= err.OK then
+                                goto .done
+                            end
+                            a0 := slot_s
+                            a1 = mem8[dev_s + UsbDevRec.bulk_in_dci]
+                            a2 = mem8[dev_s + UsbDevRec.bulk_in_ep]
+                            a2 |= 0x80
+                            addr @a3, g_bin_rings
+                            t0 := slot_s
+                            t0 <<= 4
+                            a3 += t0
+                            invoke xhci_reset_clear_ep
+                            if r0 == err.OK then
+                                goto .csw_read
+                            end
+                        end
+                    end
+                    goto .bot_reset_fail
                 end
 
                 // Verify CSW signature ("USBS"), tag, and status
@@ -1751,30 +2200,46 @@ region text, exec, align=16
                 t1:32 = mem32[t0 + 0]
                 movi @a0, BOT_CSW_SIG
                 if t1:32 ~= a0:32 then
-                    r0 = err.ERR_IO
-                    goto .done
+                    goto .bot_reset_fail
                 end
                 t1:32 = mem32[t0 + 4]
                 a0 = mem64[stack + frame.tag_v]
                 if t1:32 ~= a0:32 then
-                    r0 = err.ERR_IO
-                    goto .done
+                    goto .bot_reset_fail
                 end
                 t1 = mem8[t0 + 12]                      // bCSWStatus
                 if t1 == 0 then
                     r0 = err.OK
+                    goto .done
                 elseif t1 == 1 then
-                    r0 = err.ERR_AGAIN                  // SCSI Command Failed / Unit Attention
-                else
-                    r0 = err.ERR_IO
+                    r0 = err.ERR_AGAIN                  // SCSI Command Failed / Check Condition
+                    goto .done
                 end
+
+            .bot_reset_fail:
+                // Surprise-removal check first (returns ERR_DEVICE_LOST with zero retries if unplugged)
+                a0 := dev_s
+                invoke xhci_check_dev_lost
+                if r0 ~= err.OK then
+                    goto .done
+                end
+                // Full BOT Mass Storage Reset + Bulk IN/OUT endpoint recovery
+                a0 := dev_s
+                invoke xhci_bot_reset_recovery
+                t0 = err.ERR_DEVICE_LOST
+                if r0 == t0 then
+                    goto .done
+                end
+                r0 = err.ERR_IO
             .done:
             end
             ret
         end
 
     // xhci_bot_cmd_retry(arg0=dev_rec_ptr, arg1=cdb_ptr, arg2=cdb_len, arg3=data_len, arg4=dir_in) -> ret0=err
-    // Runs xhci_bot_cmd; on ERR_AGAIN (Unit Attention), runs SCSI REQUEST SENSE (0x03) and retries once.
+    // Runs xhci_bot_cmd; on ERR_AGAIN (Check Condition), runs SCSI REQUEST SENSE (0x03) preserving OUT write payload,
+    // latches g_last_sense_key, maps Sense Key 0x07 (DATA PROTECT) -> ERR_ACCESS, and retries once on Unit Attention/IO.
+    // Returns ERR_DEVICE_LOST immediately with zero retries if device was unplugged.
     align 4
     xhci_bot_cmd_retry:
         do
@@ -1782,20 +2247,57 @@ region text, exec, align=16
             let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4
             let r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
 
-            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(sense_cdb: u8[16]), align 16
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(sense_cdb: u8[16], saved_out: u8[32]), align 16
                 dev_s := a0
                 cdb_s := a1
                 clen_s := a2
                 dlen_s := a3
                 dir_s := a4
 
+                addr @t0, g_last_sense_key
+                t1 = 0
+                mem32[t0] = t1:32
+
                 invoke xhci_bot_cmd
-                t0 = err.ERR_AGAIN
-                if r0 ~= t0 then
+                if r0 == err.OK then
+                    goto .done
+                end
+                t0 = err.ERR_DEVICE_LOST
+                if r0 == t0 then
                     goto .done
                 end
 
-                // Clear Unit Attention via SCSI REQUEST SENSE (0x03, alloc_len=18)
+                t0 = err.ERR_AGAIN
+                if r0 ~= t0 then
+                    // BOT transport error after Reset Recovery: check device still present, then retry once
+                    a0 := dev_s
+                    invoke xhci_check_dev_lost
+                    if r0 ~= err.OK then
+                        goto .done
+                    end
+                    a0 := dev_s
+                    a1 := cdb_s
+                    a2 := clen_s
+                    a3 := dlen_s
+                    a4 := dir_s
+                    invoke xhci_bot_cmd
+                    goto .done
+                end
+
+                // Save first 32 bytes of Page 67 if OUT data stage so REQUEST SENSE does not clobber write payload
+                if dir_s == 0 then
+                    if dlen_s ~= 0 then
+                        addr_stack @a0, frame.saved_out
+                        addr @a1, g_slab_va
+                        a1 = mem64[a1]
+                        movi @t0, SLAB_PAGE_BULK_DATA * typ.PAGE_SIZE
+                        a1 += t0
+                        a2 = 32
+                        invoke mem.copy
+                    end
+                end
+
+                // Clear Unit Attention / inspect Sense Key via SCSI REQUEST SENSE (0x03, alloc_len=18)
                 addr_stack @t0, frame.sense_cdb
                 t1 = 0
                 mem64[t0 + 0] = t1
@@ -1811,14 +2313,90 @@ region text, exec, align=16
                 a3 = 18
                 a4 = 1
                 invoke xhci_bot_cmd
+                t0 = err.ERR_DEVICE_LOST
+                if r0 == t0 then
+                    goto .done
+                end
+                if r0 == err.OK then
+                    addr @t0, g_slab_va
+                    t0 = mem64[t0]
+                    movi @t1, SLAB_PAGE_BULK_DATA * typ.PAGE_SIZE
+                    t0 += t1
+                    t1 = mem8[t0 + 2]
+                    t1 &= 0x0f                          // SCSI Fixed Format Sense Key
+                    addr @t0, g_last_sense_key
+                    mem32[t0] = t1:32
+                end
 
-                // Retry original SCSI command
+                // Restore OUT write payload bytes and sync FOR_DEV before potential retry
+                if dir_s == 0 then
+                    if dlen_s ~= 0 then
+                        addr @a0, g_slab_va
+                        a0 = mem64[a0]
+                        movi @t0, SLAB_PAGE_BULK_DATA * typ.PAGE_SIZE
+                        a0 += t0
+                        addr_stack @a1, frame.saved_out
+                        a2 = 32
+                        invoke mem.copy
+
+                        addr @t0, g_slab_dma
+                        a0 = mem64[t0]
+                        movi @a1, SLAB_PAGE_BULK_DATA * typ.PAGE_SIZE
+                        a2 := dlen_s
+                        a3 = devt.DMA_SYNC_FOR_DEV
+                        invoke drv.dmabuf_sync
+                    end
+                end
+
+                // Map terminal Sense Keys immediately without futile retry
+                addr @t0, g_last_sense_key
+                t1:32 = mem32[t0]
+                if t1 == 0x07 then
+                    r0 = err.ERR_ACCESS                 // DATA PROTECT (write-protected media)
+                    goto .done
+                end
+                if t1 == 0x05 then
+                    r0 = err.ERR_UNSUPPORTED            // ILLEGAL REQUEST (e.g. cacheless flash SYNCHRONIZE_CACHE)
+                    goto .done
+                end
+
+                // Retry original SCSI command once (e.g. after Unit Attention 0x06)
                 a0 := dev_s
                 a1 := cdb_s
                 a2 := clen_s
                 a3 := dlen_s
                 a4 := dir_s
                 invoke xhci_bot_cmd
+                t0 = err.ERR_AGAIN
+                if r0 == t0 then
+                    // Fetch final sense key after second Check Condition
+                    addr_stack @t0, frame.sense_cdb
+                    a0 := dev_s
+                    a1 := t0
+                    a2 = 6
+                    a3 = 18
+                    a4 = 1
+                    invoke xhci_bot_cmd
+                    t0 = err.ERR_DEVICE_LOST
+                    if r0 == t0 then
+                        goto .done
+                    end
+                    if r0 == err.OK then
+                        addr @t0, g_slab_va
+                        t0 = mem64[t0]
+                        movi @t1, SLAB_PAGE_BULK_DATA * typ.PAGE_SIZE
+                        t0 += t1
+                        t1 = mem8[t0 + 2]
+                        t1 &= 0x0f
+                        addr @t0, g_last_sense_key
+                        mem32[t0] = t1:32
+                        if t1 == 0x07 then
+                            r0 = err.ERR_ACCESS
+                            goto .done
+                        end
+                    end
+                    r0 = err.ERR_IO
+                end
             .done:
             end
             ret
@@ -1954,6 +2532,27 @@ region text, exec, align=16
                 invoke xhci_sleep_ns
 
             .port_ready:
+                // Clear any latched CSC bit for this port now that port is freshly reset
+                if pid_s >=u 1 then
+                    if pid_s <=u XHCI_MAX_PORTS_CAP then
+                        a0 = 1
+                        t0 := pid_s
+                        t0 -= 1
+                        let sh_c @ abi.arg3
+                        sh_c := t0
+                        if_arch x86
+                            shl @a0, cl
+                        elseif_arch aarch64
+                            lsl @a0, @a0, @sh_c
+                        end
+                        movi @t1, 0xffffffff
+                        a0 ^= t1
+                        addr @t0, g_port_csc_latched
+                        t1:32 = mem32[t0]
+                        t1 &= a0
+                        mem32[t0] = t1:32
+                    end
+                end
                 invoke drv.mmio_barrier
                 t0:32 = mem32[reg_s]
                 t1 := t0
@@ -2353,13 +2952,13 @@ region text, exec, align=16
                     goto .done
                 end
 
-                // Parse big-endian READ_CAPACITY(10) response at SLAB_PAGE_BULK_BUF + BULK_DATA_OFF
+                // Parse big-endian READ_CAPACITY(10) response at SLAB_PAGE_BULK_DATA (Page 67, offset 0x000)
                 addr @t0, g_slab_va
                 t0 = mem64[t0]
-                movi @t1, (SLAB_PAGE_BULK_BUF * typ.PAGE_SIZE) + BULK_DATA_OFF
+                movi @t1, SLAB_PAGE_BULK_DATA * typ.PAGE_SIZE
                 t0 += t1
 
-                // last_lba = bswap32(data[0..3])
+                // last_lba = bswap32(data[0..3]) -> total_blocks = last_lba + 1
                 a0 = mem8[t0 + 0]
                 a0 <<= 24
                 a1 = mem8[t0 + 1]
@@ -2371,9 +2970,13 @@ region text, exec, align=16
                 a1 = mem8[t0 + 3]
                 a0 |= a1
                 a0 += 1                                 // total blocks = last_lba + 1
-                mem64[dev_s + UsbDevRec.msc_blocks] = a0
+                if a0 == 0 then
+                    r0 = err.ERR_IO
+                    goto .done
+                end
+                a2 := a0                                // save validated total_blocks
 
-                // block_bytes = bswap32(data[4..7])
+                // block_bytes = bswap32(data[4..7]); enforce {512, 1024, 2048, 4096}
                 a0 = mem8[t0 + 4]
                 a0 <<= 24
                 a1 = mem8[t0 + 5]
@@ -2384,6 +2987,19 @@ region text, exec, align=16
                 a0 |= a1
                 a1 = mem8[t0 + 7]
                 a0 |= a1
+                if a0 ~= 512 then
+                    if a0 ~= 1024 then
+                        if a0 ~= 2048 then
+                            movi @t1, 4096
+                            if a0 ~= t1 then
+                                r0 = err.ERR_IO
+                                goto .done
+                            end
+                        end
+                    end
+                end
+
+                mem64[dev_s + UsbDevRec.msc_blocks] = a2
                 mem32[dev_s + UsbDevRec.msc_block_bytes] = a0:32
 
                 t1 = 1
@@ -2837,6 +3453,8 @@ region text, exec, align=16
                                         r0 = mem64[stack + frame.cur_pro]
                                         if r0 == 0x50 then
                                             if a2 == 2 then
+                                                r0 = mem64[stack + frame.cur_ifn]
+                                                mem8[dev_s + UsbDevRec.msc_iface_num] = r0
                                                 r0 := t0
                                                 r0 &= 0x80
                                                 if r0 ~= 0 then
@@ -3275,25 +3893,24 @@ region text, exec, align=16
             ret
         end
 
-    // xhci_msc_read_sector(arg0=lba, arg1=out_512b_va) -> ret0=err
-    // Reads 1 512-byte sector via SCSI READ(10) (0x28) over BOT from the first enumerated MSC device.
+    // xhci_find_msc_dev() -> (ret0=dev_rec_ptr, ret1=err)
+    // Auto-enumerates if needed and returns the first MSC-ready UsbDevRec.
     align 4
-    xhci_msc_read_sector:
+    xhci_find_msc_dev:
         do
-            let lba_s @ abi.s0, dst_s @ abi.s1, i_s @ abi.s2, dev_s @ abi.s3
-            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4
-            let r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
+            let i_s @ abi.s0, dev_s @ abi.s1
+            let a0 @ abi.arg0, a1 @ abi.arg1
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
 
-            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(cdb: u8[16]), align 16
-                lba_s := a0
-                dst_s := a1
-
+            frame save abi.lr, abi.s0, abi.s1, align 16
                 // Auto-enumerate if not yet enumerated (e.g., right after RHO1 live handover!)
                 addr @t0, g_enumerated
                 t1:32 = mem32[t0]
                 if t1 == 0 then
                     invoke xhci_enumerate_all
                     if r0 ~= err.OK then
+                        r1 := r0
+                        r0 = 0
                         goto .done
                     end
                 end
@@ -3316,15 +3933,54 @@ region text, exec, align=16
                     i_s += 1
                 end
                 if dev_s == 0 then
-                    r0 = err.ERR_NOT_FOUND
+                    r0 = 0
+                    r1 = err.ERR_NOT_FOUND
                     goto .done
                 end
+                r0 := dev_s
+                r1 = err.OK
+            .done:
+            end
+            ret
+        end
+
+    // xhci_msc_read_sector(arg0=lba, arg1=out_512b_va) -> ret0=err
+    // Reads 1 logical block (actual msc_block_bytes, clamped <= 4096) via SCSI READ(10) (0x28) into Page 67,
+    // then copies the first 512 bytes to caller destination.
+    align 4
+    xhci_msc_read_sector:
+        do
+            let lba_s @ abi.s0, dst_s @ abi.s1, blk_s @ abi.s2, dev_s @ abi.s3
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
+
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(cdb: u8[16]), align 16
+                lba_s := a0
+                dst_s := a1
+
+                invoke xhci_find_msc_dev
+                if r1 ~= err.OK then
+                    r0 := r1
+                    goto .done
+                end
+                dev_s := r0
 
                 // Bounds check LBA against SCSI READ_CAPACITY blocks
                 t0 = mem64[dev_s + UsbDevRec.msc_blocks]
                 if lba_s >=u t0 then
                     r0 = err.ERR_RANGE
                     goto .done
+                end
+
+                // Use actual validated msc_block_bytes (clamped <= 4096) for dCBWDataTransferLength
+                blk_s:32 = mem32[dev_s + UsbDevRec.msc_block_bytes]
+                if blk_s == 0 then
+                    r0 = err.ERR_IO
+                    goto .done
+                end
+                movi @t1, typ.PAGE_SIZE
+                if blk_s >u t1 then
+                    blk_s := t1
                 end
 
                 // Build 10-byte SCSI READ(10) CDB: 28 00 [LBA32 BE] 00 00 01 00
@@ -3350,22 +4006,159 @@ region text, exec, align=16
                 a0 := dev_s
                 a1 := t0
                 a2 = 10
-                a3 = 512
+                a3 := blk_s
                 a4 = 1                                  // IN
                 invoke xhci_bot_cmd_retry
                 if r0 ~= err.OK then
                     goto .done
                 end
 
-                // Copy 512-byte sector payload to caller destination
+                // Copy 512-byte sector payload from Page 67 (SLAB_PAGE_BULK_DATA) to caller destination
                 a0 := dst_s
                 addr @a1, g_slab_va
                 a1 = mem64[a1]
-                movi @t0, (SLAB_PAGE_BULK_BUF * typ.PAGE_SIZE) + BULK_DATA_OFF
+                movi @t0, SLAB_PAGE_BULK_DATA * typ.PAGE_SIZE
                 a1 += t0
                 a2 = 512
                 invoke mem.copy
                 r0 = err.OK
+            .done:
+            end
+            ret
+        end
+
+    // xhci_msc_write_sector(arg0=lba, arg1=src_512b_va) -> ret0=err
+    // Writes 1 logical block via SCSI WRITE(10) (0x2A, dir=0 OUT) from Page 67 (SLAB_PAGE_BULK_DATA).
+    // Maps SCSI Sense Key 0x07 (DATA PROTECT) to err.ERR_ACCESS.
+    align 4
+    xhci_msc_write_sector:
+        do
+            let lba_s @ abi.s0, src_s @ abi.s1, blk_s @ abi.s2, dev_s @ abi.s3
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
+
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(cdb: u8[16]), align 16
+                lba_s := a0
+                src_s := a1
+
+                invoke xhci_find_msc_dev
+                if r1 ~= err.OK then
+                    r0 := r1
+                    goto .done
+                end
+                dev_s := r0
+
+                t0 = mem64[dev_s + UsbDevRec.msc_blocks]
+                if lba_s >=u t0 then
+                    r0 = err.ERR_RANGE
+                    goto .done
+                end
+
+                blk_s:32 = mem32[dev_s + UsbDevRec.msc_block_bytes]
+                if blk_s == 0 then
+                    r0 = err.ERR_IO
+                    goto .done
+                end
+                movi @t1, typ.PAGE_SIZE
+                if blk_s >u t1 then
+                    blk_s := t1
+                end
+
+                // Zero Page 67 tail when logical block > 512 B (4Kn safety)
+                if blk_s >u 512 then
+                    addr @a0, g_slab_va
+                    a0 = mem64[a0]
+                    movi @t0, SLAB_PAGE_BULK_DATA * typ.PAGE_SIZE
+                    a0 += t0
+                    a1 := blk_s
+                    invoke mem.zero
+                end
+
+                // Copy 512-byte sector payload into SLAB_PAGE_BULK_DATA (Page 67) & sync FOR_DEV
+                addr @a0, g_slab_va
+                a0 = mem64[a0]
+                movi @t0, SLAB_PAGE_BULK_DATA * typ.PAGE_SIZE
+                a0 += t0
+                a1 := src_s
+                a2 = 512
+                invoke mem.copy
+
+                addr @t0, g_slab_dma
+                a0 = mem64[t0]
+                movi @a1, SLAB_PAGE_BULK_DATA * typ.PAGE_SIZE
+                a2 := blk_s
+                a3 = devt.DMA_SYNC_FOR_DEV
+                invoke drv.dmabuf_sync
+
+                // Build 10-byte SCSI WRITE(10) CDB: 2A 00 [LBA32 BE] 00 00 01 00
+                addr_stack @t0, frame.cdb
+                t1 = 0
+                mem64[t0 + 0] = t1
+                mem64[t0 + 8] = t1
+                t1 = 0x2a
+                mem8[t0 + 0] = t1
+                t1 := lba_s
+                t1 >>= 24
+                mem8[t0 + 2] = t1
+                t1 := lba_s
+                t1 >>= 16
+                mem8[t0 + 3] = t1
+                t1 := lba_s
+                t1 >>= 8
+                mem8[t0 + 4] = t1
+                mem8[t0 + 5] = lba_s
+                t1 = 1
+                mem8[t0 + 8] = t1                       // transfer length = 1 block
+
+                a0 := dev_s
+                a1 := t0
+                a2 = 10
+                a3 := blk_s
+                a4 = 0                                  // OUT
+                invoke xhci_bot_cmd_retry
+            .done:
+            end
+            ret
+        end
+
+    // xhci_msc_flush() -> ret0=err
+    // Issues SCSI SYNCHRONIZE_CACHE(10) (0x35, dlen=0, dir=0); treats Sense Key 0x05 (ILLEGAL REQUEST) as err.OK.
+    align 4
+    xhci_msc_flush:
+        do
+            let dev_s @ abi.s0
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
+
+            frame save abi.lr, abi.s0, locals(cdb: u8[16]), align 16
+                invoke xhci_find_msc_dev
+                if r1 ~= err.OK then
+                    r0 := r1
+                    goto .done
+                end
+                dev_s := r0
+
+                // Build 10-byte SCSI SYNCHRONIZE_CACHE(10) CDB: 35 00 00 00 00 00 00 00 00 00
+                addr_stack @t0, frame.cdb
+                t1 = 0
+                mem64[t0 + 0] = t1
+                mem64[t0 + 8] = t1
+                t1 = 0x35
+                mem8[t0 + 0] = t1
+
+                a0 := dev_s
+                a1 := t0
+                a2 = 10
+                a3 = 0
+                a4 = 0
+                invoke xhci_bot_cmd_retry
+                if r0 ~= err.OK then
+                    addr @t0, g_last_sense_key
+                    t1:32 = mem32[t0]
+                    if t1 == 0x05 then
+                        r0 = err.OK                     // Cacheless USB flash drives report ILLEGAL REQUEST
+                    end
+                end
             .done:
             end
             ret
@@ -3414,9 +4207,15 @@ region text, exec, align=16
             let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
 
             frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(tmp_iova: u64), align 16
-                // Reset enumeration flag on every controller re-init
+                // Reset enumeration & hotplug state on every controller re-init
                 t0 = 0
                 addr @t1, g_enumerated
+                mem32[t1] = t0:32
+                addr @t1, g_last_sense_key
+                mem32[t1] = t0:32
+                addr @t1, g_port_changed_mask
+                mem32[t1] = t0:32
+                addr @t1, g_port_csc_latched
                 mem32[t1] = t0:32
 
                 // 1. Verify PCIe class code == 0x0c0330 (xHCI) & claim raw PCIe ownership
@@ -4069,7 +4868,8 @@ region text, exec, align=16
         end
 
     // xhci_handle_client() -> ret0=1 if message handled, 0 if none pending
-    // Speaks INP1: OP_INFO=1 (32B), OP_PING_CMD=2 (32B), OP_ENUMERATE=3 (64B), OP_MSC_READ=4 (32B+512B)
+    // Speaks INP1: OP_INFO=1 (32B), OP_PING_CMD=2 (32B), OP_ENUMERATE=3 (64B), OP_MSC_READ=4 (32B+512B),
+    // OP_MSC_WRITE=5 (req 16B+512B -> resp 32B), OP_MSC_FLUSH=6 (32B), OP_HOTPLUG_POLL=7 (32B+4B mask)
     align 4
     xhci_handle_client:
         do
@@ -4080,7 +4880,7 @@ region text, exec, align=16
             frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, align 16
                 movi @a0, drv.H_DRV_CLIENT
                 addr @a1, g_req_buf
-                a2 = 64
+                movi @a2, 640
                 a3 = 0
                 a4 = 0
                 invoke drv.chan_recv_msg
@@ -4217,6 +5017,51 @@ region text, exec, align=16
                         mem64[t1] = a0
                         rlen_s = DrvXhciResp.SIZE + 512
                     end
+                elseif op_s == DRV_XHCI_OP_MSC_WRITE then
+                    if mlen_s <u DrvXhciReq.SIZE + 512 then
+                        t1 = err.ERR_INVAL
+                        mem32[t0 + DrvXhciResp.status] = t1:32
+                    else
+                        addr @t1, g_req_buf
+                        a0 = mem64[t1 + DrvXhciReq.seq] // seq = LBA
+                        a1 := t1
+                        a1 += DrvXhciReq.SIZE
+                        invoke xhci_msc_write_sector
+                        addr @t0, g_resp_buf
+                        mem32[t0 + DrvXhciResp.status] = r0:32
+                        if r0 == err.OK then
+                            addr @t1, g_reqs
+                            a0 = mem64[t1]
+                            a0 += 1
+                            mem64[t1] = a0
+                        end
+                    end
+                elseif op_s == DRV_XHCI_OP_MSC_FLUSH then
+                    invoke xhci_msc_flush
+                    addr @t0, g_resp_buf
+                    mem32[t0 + DrvXhciResp.status] = r0:32
+                    if r0 == err.OK then
+                        addr @t1, g_reqs
+                        a0 = mem64[t1]
+                        a0 += 1
+                        mem64[t1] = a0
+                    end
+                elseif op_s == DRV_XHCI_OP_HOTPLUG_POLL then
+                    // Drain any ready Event Ring TRBs (0% idle CPU) & atomically read-and-clear g_port_changed_mask
+                    invoke xhci_drain_and_ack_irq
+                    addr @t1, g_port_changed_mask
+                    a0:32 = mem32[t1]
+                    a1 = 0
+                    mem32[t1] = a1:32
+                    addr @t0, g_resp_buf
+                    t1 = err.OK
+                    mem32[t0 + DrvXhciResp.status] = t1:32
+                    mem32[t0 + DrvXhciResp.SIZE] = a0:32
+                    addr @t1, g_reqs
+                    a0 = mem64[t1]
+                    a0 += 1
+                    mem64[t1] = a0
+                    rlen_s = DrvXhciResp.SIZE + 4
                 else
                     t1 = err.ERR_UNSUPPORTED
                     mem32[t0 + DrvXhciResp.status] = t1:32
