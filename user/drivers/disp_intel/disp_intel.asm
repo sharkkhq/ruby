@@ -41,6 +41,8 @@ DRV_DSP_MAGIC           = 0x31505344            // "DSP1" LE
 DRV_DSP_OP_INFO         = 1
 DRV_DSP_OP_GET_EDID     = 2
 DRV_DSP_OP_FLIP         = 3
+DRV_DSP_OP_DPMS         = 4
+DRV_DSP_OP_BACKLIGHT    = 5
 
 DSP_MSG_MAX             = 512
 
@@ -48,7 +50,7 @@ struct DrvDspReq, layout=c
     magic:      u32                             // +0x00 DRV_DSP_MAGIC ("DSP1")
     op:         u16                             // +0x04 DRV_DSP_OP_*
     flags:      u16                             // +0x06 reserved (0)
-    param:      u64                             // +0x08 FLIP: 32-bit GGTT surface addr; INFO/GET_EDID: 0
+    param:      u64                             // +0x08 FLIP: GGTT addr; DPMS: 0|1; BACKLIGHT: 0..100 or 0xFFFFFFFF
     seq:        u64                             // +0x10 caller sequence number
 end
 assert DrvDspReq.SIZE == 24
@@ -67,8 +69,10 @@ struct DrvDspResp, layout=c
     epoch:        u32                           // +0x28 RHO1 handover epoch
     vendor_dev:   u32                           // +0x2C (vendor_id << 16) | device_id
     seq:          u64                           // +0x30 echoed caller sequence number
+    param0:       u32                           // +0x38 BACKLIGHT: current pct (0..100); DPMS: 1=ON / 0=OFF
+    param1:       u32                           // +0x3C BACKLIGHT: bl_kind (0=NONE, 1=DPCD, 2=GEN9_PACKED, 3=SPLIT_32)
 end
-assert DrvDspResp.SIZE == 56
+assert DrvDspResp.SIZE == 64
 
 // ============================================================================
 // Driver BSS State (Zero-Initialized RW)
@@ -171,7 +175,7 @@ contract handle_client
     inputs    none
     outputs   abi.ret0
     clobbers  abi.volatile_gp, flags
-    stack_max 640
+    stack_max 1152
     stack_net 0
 end
 
@@ -195,7 +199,7 @@ contract _start
     inputs    abi.arg0
     outputs   none
     clobbers  abi.volatile_gp, flags
-    stack_max 1216
+    stack_max 1280
     stack_net 0
 end
 
@@ -456,6 +460,10 @@ region text, exec, align=16
                 addr @a0, g_intel
                 invoke intel.probe_edid
 
+                // Auto-probe laptop backlight backend (eDP AUX DPCD or Gen9/Gen11+ PCH PWM; non-fatal)
+                addr @a0, g_intel
+                invoke intel.probe_backlight
+
                 r0 = err.OK
             .done:
             end
@@ -707,6 +715,42 @@ region text, exec, align=16
                         mem32[t0 + DrvDspResp.surf_addr] = a0:32
                         a0:32 = mem32[t1 + intel.IntelState.frame_count]
                         mem32[t0 + DrvDspResp.frame_count] = a0:32
+                        addr @t1, g_reqs
+                        a0 = mem64[t1]
+                        a0 += 1
+                        mem64[t1] = a0
+                    end
+                elseif op_s == DRV_DSP_OP_DPMS then
+                    addr @a0, g_intel
+                    a1 := param_s
+                    invoke intel.intel_set_dpms
+                    addr @t0, g_resp_buf
+                    mem32[t0 + DrvDspResp.status] = r0:32
+                    if r0 == err.OK then
+                        addr @t1, g_intel
+                        a0:32 = mem32[t1 + intel.IntelState.dpms_blanked]
+                        if a0 == 0 then
+                            a0 = 1
+                        else
+                            a0 = 0
+                        end
+                        mem32[t0 + DrvDspResp.param0] = a0:32
+                        addr @t1, g_reqs
+                        a0 = mem64[t1]
+                        a0 += 1
+                        mem64[t1] = a0
+                    end
+                elseif op_s == DRV_DSP_OP_BACKLIGHT then
+                    addr @a0, g_intel
+                    a1 := param_s
+                    invoke intel.intel_set_backlight
+                    addr @t0, g_resp_buf
+                    mem32[t0 + DrvDspResp.status] = r1:32
+                    mem32[t0 + DrvDspResp.param0] = r0:32
+                    addr @t1, g_intel
+                    a0:32 = mem32[t1 + intel.IntelState.bl_kind]
+                    mem32[t0 + DrvDspResp.param1] = a0:32
+                    if r1 == err.OK then
                         addr @t1, g_reqs
                         a0 = mem64[t1]
                         a0 += 1

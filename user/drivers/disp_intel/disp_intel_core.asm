@@ -98,6 +98,35 @@ EDID_SRC_NONE           = 0
 EDID_SRC_DP_AUX         = 1
 EDID_SRC_GMBUS          = 2
 
+// Panel Power Sequencer (PPS) & PCH Backlight PWM Registers (0xC7204, 0xC8250..0xC8258)
+REG_PP_CONTROL          = 0xc7204               // Panel Power Sequencer Control
+PP_CTRL_POWER_TARGET    = 0x00000001            // bit 0: VDD Power State Target (NEVER drop in zero-modeset!)
+PP_CTRL_BACKLIGHT_EN    = 0x00000004            // bit 2: Backlight Enable
+
+REG_BLC_PWM_PCH_CTL1    = 0xc8250               // PCH Backlight PWM Control (bit 31 = PWM_ENABLE)
+REG_BLC_PWM_PCH_CTL2    = 0xc8254               // Gen9 SKL-CML packed: (period << 16) | duty
+REG_BLC_PWM_FREQ        = 0xc8254               // Gen11+/Gen12/Xe/BXT/GLK split: 32-bit PWM period (NEVER clobber!)
+REG_BLC_PWM_DUTY        = 0xc8258               // Gen11+/Gen12/Xe/BXT/GLK split: 32-bit PWM duty
+BLC_PWM_ENABLE          = 0x80000000            // bit 31
+
+// eDP DPCD Backlight Capability & Control Offsets (VESA eDP 1.4b)
+DPCD_EDP_DPCD_REV       = 0x00700               // >= 0x01 for eDP 1.2+
+DPCD_EDP_GENERAL_CAP_1  = 0x00701               // bit 0: TCON_BACKLIGHT_ADJUSTMENT_CAP
+DPCD_EDP_BL_ADJ_CAP     = 0x00702               // bit 1: AUX_SET_CAP, bit 2: BRIGHTNESS_BYTE_COUNT (0=8b, 1=16b)
+EDP_CAP1_TCON_BL_ADJ    = 0x01
+EDP_BL_CAP_AUX_SET      = 0x02
+EDP_BL_CAP_16BIT        = 0x04
+EDP_BL_MODE_MASK        = 0x03
+EDP_BL_MODE_AUX         = 0x02                  // 0b10 = DPCD AUX brightness control active
+
+// Backlight Backend Kinds
+BL_KIND_NONE                = 0
+BL_KIND_EDP_AUX_DPCD        = 1                 // eDP AUX DPCD (0x722 / 0x722..0x723 BE)
+BL_KIND_PCH_PWM_GEN9_PACKED = 2                 // Gen9 SKL/KBL/CFL/WHL/CML packed 16:16 in 0xC8254
+BL_KIND_PCH_PWM_SPLIT_32    = 3                 // BXT/GLK + Gen11/Gen12/Xe split 32-bit 0xC8254/0xC8258
+
+BACKLIGHT_QUERY         = 0xffffffff            // Query current 0..100 brightness without modifying HW
+
 // Bounded Polling & Retry Limits (0% busy-spin; tickless sleep between polls)
 FLIP_MAX_POLLS          = 64
 FLIP_POLL_NS            = 1000000               // 1 ms
@@ -147,10 +176,21 @@ struct IntelState, layout=c
     dpcd_raw:        u8[16]                     // +0x60 DPCD 0x0000..0x000F
     edid_info:       u8[edid.EdidInfo.SIZE]     // +0x70 parsed 88-byte EdidInfo
     edid_raw:        u8[256]                    // +0xC8 raw EDID bytes (Block 0 + optional Ext 1)
+    bl_kind:         u32                        // +0x1C8 BL_KIND_* (0=NONE, 1=DPCD, 2=GEN9_PACKED, 3=SPLIT_32)
+    bl_port:         u32                        // +0x1CC DP AUX port for BL_KIND_EDP_AUX_DPCD
+    bl_16bit:        u32                        // +0x1D0 1 if 16-bit BE DPCD brightness, 0 if 8-bit
+    bl_max:          u32                        // +0x1D4 max raw value (PWM period, 255, or 65535)
+    bl_cur_raw:      u32                        // +0x1D8 current raw brightness duty/level
+    bl_cur_pct:      u32                        // +0x1DC current brightness percentage (0..100)
+    bl_saved_pct:    u32                        // +0x1E0 saved percentage before DPMS OFF (>= 1)
+    dpms_blanked:    u32                        // +0x1E4 1 if DPMS OFF (plane blanked), 0 if ON
+    dpms_saved_pp:   u32                        // +0x1E8 saved PP_CONTROL before DPMS OFF
+    dpms_saved_ctl:  u32                        // +0x1EC saved PLANE_CTL before DPMS OFF
 end
 assert IntelState.edid_info == 0x70
 assert IntelState.edid_raw == 0xc8
-assert IntelState.SIZE == 456
+assert IntelState.bl_kind == 0x1c8
+assert IntelState.SIZE == 496
 
 // ============================================================================
 // Typed Callback Contracts & Public Engine Contracts
@@ -317,6 +357,70 @@ contract probe_edid
     outputs   abi.ret0
     clobbers  abi.volatile_gp, flags
     stack_max 832
+    stack_net 0
+end
+
+contract _udiv64
+    inputs    abi.arg0, abi.arg1
+    outputs   abi.ret0
+    clobbers  abi.volatile_gp, flags
+    stack_max 0
+    stack_net 0
+end
+
+contract is_bxt_glk_device
+    inputs    abi.arg0
+    outputs   abi.ret0
+    clobbers  abi.volatile_gp, flags
+    stack_max 0
+    stack_net 0
+end
+
+contract dp_aux_native_read
+    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
+    outputs   abi.ret0
+    clobbers  abi.volatile_gp, flags
+    stack_max 576
+    stack_net 0
+end
+
+contract dp_aux_native_write
+    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
+    outputs   abi.ret0
+    clobbers  abi.volatile_gp, flags
+    stack_max 576
+    stack_net 0
+end
+
+contract probe_backlight
+    inputs    abi.arg0
+    outputs   abi.ret0
+    clobbers  abi.volatile_gp, flags
+    stack_max 768
+    stack_net 0
+end
+
+contract backlight_set_raw
+    inputs    abi.arg0, abi.arg1
+    outputs   abi.ret0
+    clobbers  abi.volatile_gp, flags
+    stack_max 704
+    stack_net 0
+end
+
+contract intel_set_backlight
+    inputs    abi.arg0, abi.arg1
+    outputs   abi.ret0, abi.ret1
+    clobbers  abi.volatile_gp, flags
+    stack_max 832
+    stack_net 0
+end
+
+contract intel_set_dpms
+    inputs    abi.arg0, abi.arg1
+    outputs   abi.ret0
+    clobbers  abi.volatile_gp, flags
+    stack_max 960
     stack_net 0
 end
 
@@ -1726,6 +1830,722 @@ region text, align=16
                 end
 
                 r0 = err.ERR_NOT_FOUND
+            .done:
+            end
+            ret
+        end
+
+    // ---- 8. Backlight & Safe Zero-Modeset DPMS Helpers ----
+
+    // _udiv64(arg0=num, arg1=den) -> ret0=quot (0 if den == 0)
+    align 4
+    _udiv64:
+        do
+            let num @ abi.arg0, den @ abi.arg1, res @ abi.ret0
+            if den == 0 then
+                res = 0
+                ret
+            end
+            if_arch aarch64
+                udiv @res, @num, @den
+            elseif_arch x86_64
+                mov @res, @num
+                xor edx, edx
+                div @den
+            end
+            ret
+        end
+
+    // is_bxt_glk_device(arg0=device_id) -> ret0=1 if Broxton/Apollo Lake/Gemini Lake, else 0
+    // Distinguishes BXT/GLK (split 32-bit 0xC8254/0xC8258 PWM) from SKL/KBL/CFL/CML (packed 16:16).
+    align 4
+    is_bxt_glk_device:
+        do
+            let dev @ abi.arg0, r0 @ abi.ret0, t0 @ abi.t0
+            dev &= 0xffff
+            movi @t0, 0x5a84
+            if dev == t0 then
+                r0 = 1
+                ret
+            end
+            movi @t0, 0x5a85
+            if dev == t0 then
+                r0 = 1
+                ret
+            end
+            movi @t0, 0x3184
+            if dev == t0 then
+                r0 = 1
+                ret
+            end
+            movi @t0, 0x3185
+            if dev == t0 then
+                r0 = 1
+                ret
+            end
+            r0 = 0
+            ret
+        end
+
+    // dp_aux_native_read(arg0=state*, arg1=port, arg2=dpcd_addr, arg3=out_buf*, arg4=len) -> ret0=err
+    align 4
+    dp_aux_native_read:
+        do
+            let len_s @ abi.s0
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0
+
+            frame save abi.lr, abi.s0, align 16
+                if a0 == 0 then
+                    r0 = err.ERR_INVAL
+                    goto .done
+                end
+                if a3 == 0 then
+                    r0 = err.ERR_INVAL
+                    goto .done
+                end
+                if a4 == 0 then
+                    r0 = err.ERR_INVAL
+                    goto .done
+                end
+                if a4 >u 16 then
+                    r0 = err.ERR_RANGE
+                    goto .done
+                end
+                len_s := a4
+                movi @t0, 0xfffff
+                a2 &= t0
+                movi @t0, dpcd.AUX_NATIVE_READ << 20
+                a2 |= t0
+                a5 = 1
+                invoke dp_aux_xfer
+                if r1 ~= err.OK then
+                    r0 := r1
+                    goto .done
+                end
+                if r0 <u len_s then
+                    r0 = err.ERR_IO
+                    goto .done
+                end
+                r0 = err.OK
+            .done:
+            end
+            ret
+        end
+
+    // dp_aux_native_write(arg0=state*, arg1=port, arg2=dpcd_addr, arg3=val_ptr*, arg4=len) -> ret0=err
+    align 4
+    dp_aux_native_write:
+        do
+            let len_s @ abi.s0
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0
+
+            frame save abi.lr, abi.s0, align 16
+                if a0 == 0 then
+                    r0 = err.ERR_INVAL
+                    goto .done
+                end
+                if a3 == 0 then
+                    r0 = err.ERR_INVAL
+                    goto .done
+                end
+                if a4 == 0 then
+                    r0 = err.ERR_INVAL
+                    goto .done
+                end
+                if a4 >u 16 then
+                    r0 = err.ERR_RANGE
+                    goto .done
+                end
+                len_s := a4
+                movi @t0, 0xfffff
+                a2 &= t0
+                movi @t0, dpcd.AUX_NATIVE_WRITE << 20
+                a2 |= t0
+                a5 = 0
+                invoke dp_aux_xfer
+                if r1 ~= err.OK then
+                    r0 := r1
+                    goto .done
+                end
+                if r0 <u len_s then
+                    r0 = err.ERR_IO
+                    goto .done
+                end
+                r0 = err.OK
+            .done:
+            end
+            ret
+        end
+
+    // ---- 9. probe_backlight(arg0=state*) -> ret0=err ----
+    // Auto-probes backlight backend without disturbing UEFI's active mode:
+    //   1. eDP AUX DPCD (bl_kind=1): DPCD 0x700..0x702 caps + 0x721 mode == 0b10 (AUX active)
+    //   2. PCH PWM Gen9 Packed (bl_kind=2): SKL/KBL/CFL/WHL/CML 0xC8254 (period<<16 | duty)
+    //   3. PCH PWM Split 32-bit (bl_kind=3): BXT/GLK + Gen11/Gen12/Xe 0xC8254 freq / 0xC8258 duty
+    align 4
+    probe_backlight:
+        do
+            let st_s @ abi.s0, port_s @ abi.s1, max_s @ abi.s2, raw_s @ abi.s3, b16_s @ abi.s4
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4
+            let r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
+
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(buf: u8[8]), align 16
+                st_s := a0
+                if st_s == 0 then
+                    r0 = err.ERR_INVAL
+                    goto .done
+                end
+                t0 = mem64[st_s + IntelState.ops]
+                if t0 == 0 then
+                    r0 = err.ERR_INVAL
+                    goto .done
+                end
+
+                // Reset backlight state
+                t0 = 0
+                mem32[st_s + IntelState.bl_kind] = t0:32
+                mem32[st_s + IntelState.bl_port] = t0:32
+                mem32[st_s + IntelState.bl_16bit] = t0:32
+                mem32[st_s + IntelState.bl_max] = t0:32
+                mem32[st_s + IntelState.bl_cur_raw] = t0:32
+                mem32[st_s + IntelState.bl_cur_pct] = t0:32
+                mem32[st_s + IntelState.bl_saved_pct] = t0:32
+
+                // Phase 1: Probe eDP AUX DPCD backlight if display is DP AUX or unprobed (DDI A = port 0)
+                t0:32 = mem32[st_s + IntelState.edid_source]
+                if t0 ~= EDID_SRC_GMBUS then
+                    if t0 == EDID_SRC_DP_AUX then
+                        port_s:32 = mem32[st_s + IntelState.edid_port]
+                    else
+                        port_s = 0
+                    end
+
+                    if port_s <u DP_AUX_MAX_PORTS then
+                        // Read DPCD 0x700 (EDP_DPCD_REV), 0x701 (GENERAL_CAP_1), 0x702 (BL_ADJ_CAP)
+                        a0 := st_s
+                        a1 := port_s
+                        movi @a2, DPCD_EDP_DPCD_REV
+                        addr_stack @a3, frame.buf
+                        a4 = 3
+                        invoke dp_aux_native_read
+                        if r0 == err.OK then
+                            addr_stack @t1, frame.buf
+                            t0 = mem8[t1 + 0]       // 0x700 EDP_DPCD_REV >= 0x01
+                            if t0 >=u 1 then
+                                t0 = mem8[t1 + 1]   // 0x701 bit 0: TCON_BACKLIGHT_ADJUSTMENT_CAP
+                                t0 &= EDP_CAP1_TCON_BL_ADJ
+                                if t0 ~= 0 then
+                                    t0 = mem8[t1 + 2] // 0x702 bit 1: AUX_SET_CAP
+                                    t0 &= EDP_BL_CAP_AUX_SET
+                                    if t0 ~= 0 then
+                                        b16_s = mem8[t1 + 2]
+                                        b16_s &= EDP_BL_CAP_16BIT
+                                        if b16_s ~= 0 then
+                                            b16_s = 1
+                                        end
+
+                                        // Verify UEFI already activated AUX mode in EDP_BACKLIGHT_MODE_SET (0x721)
+                                        // bits 1:0 == 0b10 (do NOT blindly flip UEFI's active PWM/AUX mode!)
+                                        a0 := st_s
+                                        a1 := port_s
+                                        movi @a2, dpcd.EDP_BACKLIGHT_MODE_SET
+                                        addr_stack @a3, frame.buf
+                                        a4 = 1
+                                        invoke dp_aux_native_read
+                                        if r0 == err.OK then
+                                            addr_stack @t1, frame.buf
+                                            t0 = mem8[t1 + 0]
+                                            t0 &= EDP_BL_MODE_MASK
+                                            if t0 == EDP_BL_MODE_AUX then
+                                                // Read current brightness from 0x722 (8-bit) or 0x722..0x723 BE (16-bit)
+                                                a0 := st_s
+                                                a1 := port_s
+                                                movi @a2, dpcd.EDP_BACKLIGHT_BRIGHTNESS_MSB
+                                                addr_stack @a3, frame.buf
+                                                if b16_s ~= 0 then
+                                                    a4 = 2
+                                                else
+                                                    a4 = 1
+                                                end
+                                                invoke dp_aux_native_read
+                                                if r0 == err.OK then
+                                                    addr_stack @t1, frame.buf
+                                                    if b16_s ~= 0 then
+                                                        raw_s = mem8[t1 + 0]
+                                                        raw_s <<= 8
+                                                        t0 = mem8[t1 + 1]
+                                                        raw_s |= t0
+                                                        movi @max_s, 0xffff
+                                                    else
+                                                        raw_s = mem8[t1 + 0]
+                                                        max_s = 0xff
+                                                    end
+
+                                                    t0 = BL_KIND_EDP_AUX_DPCD
+                                                    mem32[st_s + IntelState.bl_kind] = t0:32
+                                                    mem32[st_s + IntelState.bl_port] = port_s:32
+                                                    mem32[st_s + IntelState.bl_16bit] = b16_s:32
+                                                    mem32[st_s + IntelState.bl_max] = max_s:32
+                                                    mem32[st_s + IntelState.bl_cur_raw] = raw_s:32
+                                                    goto .compute_pct
+                                                end
+                                            end
+                                        end
+                                    end
+                                end
+                            end
+                        end
+                    end
+                end
+
+                // Phase 2: PCH PWM Backlight (check BLC_PWM_PCH_CTL1 bit 31 PWM_ENABLE)
+                a0 := st_s
+                movi @a1, REG_BLC_PWM_PCH_CTL1
+                invoke _op_rd32
+                movi @t0, 0xffffffff
+                if r0:32 == t0:32 then
+                    r0 = err.ERR_NOT_FOUND
+                    goto .done
+                end
+                movi @t0, BLC_PWM_ENABLE
+                t0 &= r0
+                if t0 == 0 then
+                    r0 = err.ERR_NOT_FOUND
+                    goto .done
+                end
+
+                // Silicon split: Gen9 SKL/KBL/CFL/WHL/CML packed 16:16 vs BXT/GLK + Gen11+/Gen12/Xe split 32-bit
+                t0:32 = mem32[st_s + IntelState.gen]
+                if t0 == INTEL_DISP_GEN9 then
+                    a0 = mem16[st_s + IntelState.device_id]
+                    invoke is_bxt_glk_device
+                    if r0 == 0 then
+                        // Gen9 Packed: 0xC8254 = (period << 16) | duty
+                        a0 := st_s
+                        movi @a1, REG_BLC_PWM_PCH_CTL2
+                        invoke _op_rd32
+                        movi @t0, 0xffffffff
+                        if r0:32 == t0:32 then
+                            r0 = err.ERR_NOT_FOUND
+                            goto .done
+                        end
+                        max_s := r0
+                        max_s >>= 16
+                        max_s &= 0xffff
+                        if max_s == 0 then
+                            r0 = err.ERR_NOT_FOUND
+                            goto .done
+                        end
+                        raw_s := r0
+                        raw_s &= 0xffff
+                        if raw_s >u max_s then
+                            raw_s := max_s
+                        end
+                        t0 = BL_KIND_PCH_PWM_GEN9_PACKED
+                        mem32[st_s + IntelState.bl_kind] = t0:32
+                        mem32[st_s + IntelState.bl_max] = max_s:32
+                        mem32[st_s + IntelState.bl_cur_raw] = raw_s:32
+                        goto .compute_pct
+                    end
+                end
+
+                // Gen11+/Gen12/Xe/BXT/GLK Split 32-bit: 0xC8254 = BLC_PWM_FREQ, 0xC8258 = BLC_PWM_DUTY
+                a0 := st_s
+                movi @a1, REG_BLC_PWM_FREQ
+                invoke _op_rd32
+                movi @t0, 0xffffffff
+                if r0:32 == t0:32 then
+                    r0 = err.ERR_NOT_FOUND
+                    goto .done
+                end
+                if r0 == 0 then
+                    r0 = err.ERR_NOT_FOUND
+                    goto .done
+                end
+                max_s := r0
+
+                a0 := st_s
+                movi @a1, REG_BLC_PWM_DUTY
+                invoke _op_rd32
+                raw_s := r0
+                if raw_s >u max_s then
+                    raw_s := max_s
+                end
+                t0 = BL_KIND_PCH_PWM_SPLIT_32
+                mem32[st_s + IntelState.bl_kind] = t0:32
+                mem32[st_s + IntelState.bl_max] = max_s:32
+                mem32[st_s + IntelState.bl_cur_raw] = raw_s:32
+
+            .compute_pct:
+                // pct = clamp((raw * 100 + max / 2) / max, 0, 100)
+                a0 := raw_s
+                a1 = 100
+                a0 *= a1
+                t0 := max_s
+                t0 >>= 1
+                a0 += t0
+                a1 := max_s
+                invoke _udiv64
+                if r0 >u 100 then
+                    r0 = 100
+                end
+                mem32[st_s + IntelState.bl_cur_pct] = r0:32
+                if r0 == 0 then
+                    r0 = 1
+                end
+                mem32[st_s + IntelState.bl_saved_pct] = r0:32
+                r0 = err.OK
+            .done:
+            end
+            ret
+        end
+
+    // ---- 10. backlight_set_raw(arg0=state*, arg1=raw_val) -> ret0=err ----
+    // Writes raw hardware brightness/duty directly (allows raw_val == 0 for internal DPMS OFF).
+    align 4
+    backlight_set_raw:
+        do
+            let st_s @ abi.s0, raw_s @ abi.s1, kind_s @ abi.s2, max_s @ abi.s3
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4
+            let r0 @ abi.ret0, t0 @ abi.t0
+
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(buf: u8[8]), align 16
+                st_s := a0
+                raw_s := a1
+                if st_s == 0 then
+                    r0 = err.ERR_INVAL
+                    goto .done
+                end
+
+                kind_s:32 = mem32[st_s + IntelState.bl_kind]
+                max_s:32 = mem32[st_s + IntelState.bl_max]
+                if kind_s == BL_KIND_NONE then
+                    r0 = err.ERR_UNSUPPORTED
+                    goto .done
+                end
+                if max_s == 0 then
+                    r0 = err.ERR_UNSUPPORTED
+                    goto .done
+                end
+                if raw_s >u max_s then
+                    raw_s := max_s
+                end
+
+                if kind_s == BL_KIND_EDP_AUX_DPCD then
+                    t0:32 = mem32[st_s + IntelState.bl_16bit]
+                    addr_stack @a3, frame.buf
+                    if t0 ~= 0 then
+                        // 16-bit big-endian: MSB at 0x722, LSB at 0x723
+                        t0 := raw_s
+                        t0 >>= 8
+                        mem8[a3 + 0] = t0
+                        mem8[a3 + 1] = raw_s
+                        a4 = 2
+                    else
+                        // 8-bit at 0x722
+                        mem8[a3 + 0] = raw_s
+                        a4 = 1
+                    end
+                    a0 := st_s
+                    a1:32 = mem32[st_s + IntelState.bl_port]
+                    movi @a2, dpcd.EDP_BACKLIGHT_BRIGHTNESS_MSB
+                    invoke dp_aux_native_write
+                    if r0 ~= err.OK then
+                        goto .done
+                    end
+                    mem32[st_s + IntelState.bl_cur_raw] = raw_s:32
+                    r0 = err.OK
+                elseif kind_s == BL_KIND_PCH_PWM_GEN9_PACKED then
+                    // Preserve upper 16-bit period; update lower 16-bit duty in 0xC8254
+                    a2 := max_s
+                    a2 <<= 16
+                    t0 := raw_s
+                    t0 &= 0xffff
+                    a2 |= t0
+                    a0 := st_s
+                    movi @a1, REG_BLC_PWM_PCH_CTL2
+                    invoke _op_wr32
+                    mem32[st_s + IntelState.bl_cur_raw] = raw_s:32
+                    r0 = err.OK
+                elseif kind_s == BL_KIND_PCH_PWM_SPLIT_32 then
+                    // Write ONLY 0xC8258 BLC_PWM_DUTY; NEVER clobber 0xC8254 BLC_PWM_FREQ!
+                    a0 := st_s
+                    movi @a1, REG_BLC_PWM_DUTY
+                    a2 := raw_s
+                    invoke _op_wr32
+                    mem32[st_s + IntelState.bl_cur_raw] = raw_s:32
+                    r0 = err.OK
+                else
+                    r0 = err.ERR_UNSUPPORTED
+                end
+            .done:
+            end
+            ret
+        end
+
+    // ---- 11. intel_set_backlight(arg0=state*, arg1=pct) -> (ret0=cur_pct, ret1=err) ----
+    // pct == BACKLIGHT_QUERY (0xFFFFFFFF): returns current 0..100 percentage without touching HW.
+    // pct == 0..100: clamps to safe >= 1% floor (duty >= max(1, period / 100)) so users can NEVER
+    // brick an LCD to 0% black!
+    align 4
+    intel_set_backlight:
+        do
+            let st_s @ abi.s0, pct_s @ abi.s1, max_s @ abi.s2, min_s @ abi.s3, duty_s @ abi.s4
+            let a0 @ abi.arg0, a1 @ abi.arg1, r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0
+
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, align 16
+                st_s := a0
+                pct_s := a1
+                if st_s == 0 then
+                    r0 = 0
+                    r1 = err.ERR_INVAL
+                    goto .done
+                end
+
+                t0:32 = mem32[st_s + IntelState.bl_kind]
+                max_s:32 = mem32[st_s + IntelState.bl_max]
+                if t0 == BL_KIND_NONE then
+                    r0 = 0
+                    r1 = err.ERR_UNSUPPORTED
+                    goto .done
+                end
+                if max_s == 0 then
+                    r0 = 0
+                    r1 = err.ERR_UNSUPPORTED
+                    goto .done
+                end
+
+                // Query sentinel: 0xFFFFFFFF returns current percentage
+                movi @t0, BACKLIGHT_QUERY
+                if pct_s:32 == t0:32 then
+                    r0:32 = mem32[st_s + IntelState.bl_cur_pct]
+                    r1 = err.OK
+                    goto .done
+                end
+
+                // Clamp user percentage to safe [1..100] floor
+                if pct_s == 0 then
+                    pct_s = 1
+                elseif pct_s >u 100 then
+                    pct_s = 100
+                end
+
+                // Compute safe minimum duty = max(1, bl_max / 100)
+                a0 := max_s
+                a1 = 100
+                invoke _udiv64
+                min_s := r0
+                if min_s == 0 then
+                    min_s = 1
+                end
+
+                // Compute duty = clamp((pct * bl_max) / 100, min_duty, bl_max)
+                a0 := pct_s
+                a0 *= max_s
+                a1 = 100
+                invoke _udiv64
+                duty_s := r0
+                if duty_s <u min_s then
+                    duty_s := min_s
+                end
+                if duty_s >u max_s then
+                    duty_s := max_s
+                end
+
+                // If currently DPMS-blanked, save target brightness for DPMS ON without unblanking
+                t0:32 = mem32[st_s + IntelState.dpms_blanked]
+                if t0 ~= 0 then
+                    mem32[st_s + IntelState.bl_cur_pct] = pct_s:32
+                    mem32[st_s + IntelState.bl_saved_pct] = pct_s:32
+                    r0 := pct_s
+                    r1 = err.OK
+                    goto .done
+                end
+
+                a0 := st_s
+                a1 := duty_s
+                invoke backlight_set_raw
+                if r0 ~= err.OK then
+                    r1 := r0
+                    r0:32 = mem32[st_s + IntelState.bl_cur_pct]
+                    goto .done
+                end
+
+                mem32[st_s + IntelState.bl_cur_pct] = pct_s:32
+                mem32[st_s + IntelState.bl_saved_pct] = pct_s:32
+                r0 := pct_s
+                r1 = err.OK
+            .done:
+            end
+            ret
+        end
+
+    // ---- 12. intel_set_dpms(arg0=state*, arg1=enable: 0=OFF, 1=ON) -> ret0=err ----
+    // Safe Zero-Modeset DPMS:
+    //   - NEVER clears PP_CONTROL (0xC7204) bit 0 (POWER_STATE_TARGET) so eDP link training stays alive!
+    //   - Toggles PP_CONTROL bit 2 (BACKLIGHT_ENABLE), raw backlight duty, and Primary PLANE_CTL bit 31.
+    //   - Idempotent: calling OFF twice or ON twice is a clean no-op.
+    align 4
+    intel_set_dpms:
+        do
+            let st_s @ abi.s0, en_s @ abi.s1, poff_s @ abi.s2, pp_s @ abi.s3, pctl_s @ abi.s4
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0
+
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, align 16
+                st_s := a0
+                en_s := a1
+                if st_s == 0 then
+                    r0 = err.ERR_INVAL
+                    goto .done
+                end
+                t0:32 = mem32[st_s + IntelState.pipe_active]
+                if t0 == 0 then
+                    r0 = err.ERR_INVAL
+                    goto .done
+                end
+                poff_s:32 = mem32[st_s + IntelState.active_pipe]
+                if poff_s >=u PIPE_COUNT then
+                    r0 = err.ERR_INVAL
+                    goto .done
+                end
+                poff_s <<= 12
+
+                if en_s == 0 then
+                    // ---- DPMS OFF (Idempotent) ----
+                    t0:32 = mem32[st_s + IntelState.dpms_blanked]
+                    if t0 ~= 0 then
+                        r0 = err.OK
+                        goto .done
+                    end
+
+                    // 1. Save current backlight level (>= 1% floor) & PP_CONTROL & PLANE_CTL
+                    t0:32 = mem32[st_s + IntelState.bl_cur_pct]
+                    if t0 == 0 then
+                        t0 = 1
+                    end
+                    mem32[st_s + IntelState.bl_saved_pct] = t0:32
+
+                    a0 := st_s
+                    movi @a1, REG_PP_CONTROL
+                    invoke _op_rd32
+                    pp_s := r0
+                    mem32[st_s + IntelState.dpms_saved_pp] = pp_s:32
+
+                    a0 := st_s
+                    movi @a1, REG_PLANE_CTL_BASE
+                    a1 += poff_s
+                    invoke _op_rd32
+                    pctl_s := r0
+                    mem32[st_s + IntelState.dpms_saved_ctl] = pctl_s:32
+
+                    // 2. Disable backlight cleanly (raw 0 + clear ONLY PP_CONTROL bit 2 BACKLIGHT_ENABLE,
+                    //    strictly preserving bit 0 POWER_STATE_TARGET and upper unlock bits!)
+                    t0:32 = mem32[st_s + IntelState.bl_kind]
+                    if t0 ~= BL_KIND_NONE then
+                        a0 := st_s
+                        a1 = 0
+                        invoke backlight_set_raw
+                    end
+
+                    movi @t0, 0xffffffff
+                    if pp_s:32 ~= t0:32 then
+                        t0 := pp_s
+                        t0 &= PP_CTRL_BACKLIGHT_EN
+                        if t0 ~= 0 then
+                            a2 := pp_s
+                            movi @t0, 0xfffffffb    // ~PP_CTRL_BACKLIGHT_EN (bit 2 cleared, bit 0 preserved!)
+                            a2 &= t0
+                            a0 := st_s
+                            movi @a1, REG_PP_CONTROL
+                            invoke _op_wr32
+                        end
+                    end
+
+                    // 3. Blank primary plane (PLANE_CTL bit 31 = 0) + latch via PLANE_SURF
+                    a0 := st_s
+                    invoke _op_barrier
+
+                    movi @t0, 0x7fffffff            // ~PLANE_CTL_ENABLE
+                    pctl_s &= t0
+                    a0 := st_s
+                    movi @a1, REG_PLANE_CTL_BASE
+                    a1 += poff_s
+                    a2 := pctl_s
+                    invoke _op_wr32
+
+                    a0 := st_s
+                    movi @a1, REG_PLANE_SURF_BASE
+                    a1 += poff_s
+                    a2:32 = mem32[st_s + IntelState.surf_addr]
+                    invoke _op_wr32
+
+                    mem32[st_s + IntelState.plane_ctl] = pctl_s:32
+                    t0 = 1
+                    mem32[st_s + IntelState.dpms_blanked] = t0:32
+                    r0 = err.OK
+                else
+                    // ---- DPMS ON (Idempotent) ----
+                    t0:32 = mem32[st_s + IntelState.dpms_blanked]
+                    if t0 == 0 then
+                        r0 = err.OK
+                        goto .done
+                    end
+
+                    // 1. Re-enable primary plane (PLANE_CTL bit 31 = 1) + trigger PLANE_SURF latch
+                    a0 := st_s
+                    invoke _op_barrier
+
+                    pctl_s:32 = mem32[st_s + IntelState.dpms_saved_ctl]
+                    movi @t0, PLANE_CTL_ENABLE
+                    pctl_s |= t0
+                    a0 := st_s
+                    movi @a1, REG_PLANE_CTL_BASE
+                    a1 += poff_s
+                    a2 := pctl_s
+                    invoke _op_wr32
+
+                    a0 := st_s
+                    movi @a1, REG_PLANE_SURF_BASE
+                    a1 += poff_s
+                    a2:32 = mem32[st_s + IntelState.surf_addr]
+                    invoke _op_wr32
+                    mem32[st_s + IntelState.plane_ctl] = pctl_s:32
+
+                    // 2. Restore PP_CONTROL bit 2 (BACKLIGHT_ENABLE) if previously set
+                    pp_s:32 = mem32[st_s + IntelState.dpms_saved_pp]
+                    movi @t0, 0xffffffff
+                    if pp_s:32 ~= t0:32 then
+                        t0 := pp_s
+                        t0 &= PP_CTRL_BACKLIGHT_EN
+                        if t0 ~= 0 then
+                            a0 := st_s
+                            movi @a1, REG_PP_CONTROL
+                            invoke _op_rd32
+                            a2 := r0
+                            a2 |= PP_CTRL_BACKLIGHT_EN
+                            a0 := st_s
+                            movi @a1, REG_PP_CONTROL
+                            invoke _op_wr32
+                        end
+                    end
+
+                    // 3. Clear blanked flag and restore saved backlight level (>= 1% floor!)
+                    t0 = 0
+                    mem32[st_s + IntelState.dpms_blanked] = t0:32
+
+                    t0:32 = mem32[st_s + IntelState.bl_kind]
+                    if t0 ~= BL_KIND_NONE then
+                        a1:32 = mem32[st_s + IntelState.bl_saved_pct]
+                        if a1 == 0 then
+                            a1 = 1
+                        end
+                        a0 := st_s
+                        invoke intel_set_backlight
+                    end
+                    r0 = err.OK
+                end
             .done:
             end
             ret

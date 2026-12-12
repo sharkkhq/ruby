@@ -80,21 +80,32 @@ struct SimDisp, layout=c
     gmbus_edid:         u8[256]                 // +0x0D0 GMBUS HDMI/DVI EDID ROM
     aux_edid:           u8[256]                 // +0x1D0 DP AUX EDID ROM
     dpcd_rom:           u8[16]                  // +0x2D0 DPCD 0x0000..0x000F ROM
+
+    // Panel Power Sequencer, PCH Backlight PWM & eDP DPCD 0x700..0x73F State
+    pp_control:         u32                     // +0x2E0 PP_CONTROL (0xC7204)
+    pp_writes:          u32                     // +0x2E4 PP_CONTROL write count
+    blc_ctl1:           u32                     // +0x2E8 BLC_PWM_PCH_CTL1 (0xC8250)
+    blc_ctl2:           u32                     // +0x2EC BLC_PWM_PCH_CTL2 / BLC_PWM_FREQ (0xC8254)
+    blc_duty:           u32                     // +0x2F0 BLC_PWM_DUTY (0xC8258)
+    blc_freq_writes:    u32                     // +0x2F4 0xC8254 write count (must stay 0 on split PWM!)
+    plane_ctl_writes:   u32                     // +0x2F8 PLANE_CTL write count
+    _pad_2fc:           u32                     // +0x2FC
+    dpcd_edp:           u8[64]                  // +0x300 eDP DPCD 0x00700..0x0073F
 end
-assert SimDisp.SIZE == 0x2E0
+assert SimDisp.SIZE == 0x340
 
 struct SimArena, layout=c
     ops:                u8[intel.IntelOps.SIZE]     // +0x000
     state:              u8[intel.IntelState.SIZE]   // +0x020
-    sim:                u8[SimDisp.SIZE]            // +0x1E8
-    edid_buf:           u8[256]                     // +0x4C8
-    edid_info:          u8[edid.EdidInfo.SIZE]      // +0x5C8
-    dpcd_buf:           u8[16]                      // +0x620
-    fail_buf:           u8[16]                      // +0x630
+    sim:                u8[SimDisp.SIZE]            // +0x210
+    edid_buf:           u8[256]                     // +0x550
+    edid_info:          u8[edid.EdidInfo.SIZE]      // +0x650
+    dpcd_buf:           u8[16]                      // +0x6A8
+    fail_buf:           u8[16]                      // +0x6B8
 end
 
 BSS_SIZE = SimArena.SIZE
-MSG_PASS_LEN = 122
+MSG_PASS_LEN = 147
 MSG_FAIL_LEN = 36
 
 // ============================================================================
@@ -225,11 +236,43 @@ contract test_xe_dp_aux_and_dpcd
     stack_net 0
 end
 
+contract test_gen9_packed_pwm_backlight
+    inputs    abi.arg0
+    outputs   none
+    clobbers  abi.volatile_gp, flags
+    stack_max 1024
+    stack_net 0
+end
+
+contract test_split_pwm_tgl_and_bxt
+    inputs    abi.arg0
+    outputs   none
+    clobbers  abi.volatile_gp, flags
+    stack_max 1024
+    stack_net 0
+end
+
+contract test_edp_aux_dpcd_backlight
+    inputs    abi.arg0
+    outputs   none
+    clobbers  abi.volatile_gp, flags
+    stack_max 1024
+    stack_net 0
+end
+
+contract test_safe_zero_modeset_dpms
+    inputs    abi.arg0
+    outputs   none
+    clobbers  abi.volatile_gp, flags
+    stack_max 1152
+    stack_net 0
+end
+
 contract run_all_tests
     inputs    none
     outputs   abi.ret0
     clobbers  abi.volatile_gp, flags
-    stack_max 1280
+    stack_max 1408
     stack_net 0
 end
 
@@ -522,6 +565,28 @@ sim_read32:
             end
         end
 
+        // ---- 4. Panel Power Sequencer & PCH Backlight PWM Registers ----
+        movi @t0, intel.REG_PP_CONTROL
+        if off == t0 then
+            r0:32 = mem32[sim + SimDisp.pp_control]
+            ret
+        end
+        movi @t0, intel.REG_BLC_PWM_PCH_CTL1
+        if off == t0 then
+            r0:32 = mem32[sim + SimDisp.blc_ctl1]
+            ret
+        end
+        movi @t0, intel.REG_BLC_PWM_PCH_CTL2
+        if off == t0 then
+            r0:32 = mem32[sim + SimDisp.blc_ctl2]
+            ret
+        end
+        movi @t0, intel.REG_BLC_PWM_DUTY
+        if off == t0 then
+            r0:32 = mem32[sim + SimDisp.blc_duty]
+            ret
+        end
+
         r0 = 0
         ret
     end
@@ -607,7 +672,7 @@ sim_aux_execute:
                     goto .pack_reply
                 end
 
-                // Reply ACK + DPCD bytes from dpcd_rom[addr_s..]
+                // Reply ACK + DPCD bytes from dpcd_rom[0..15] or dpcd_edp[0x700..0x73F]
                 addr_stack @t1, frame.rx
                 t0 = dpcd.AUX_ACK << 4
                 mem8[t1 + 0] = t0
@@ -619,6 +684,15 @@ sim_aux_execute:
                         movi @a1, SimDisp.dpcd_rom
                         a1 += sim_s
                         a2 = mem8[a1 + a0]
+                    elseif a0 >=u 0x700 then
+                        a0 -= 0x700
+                        if a0 <u 64 then
+                            movi @a1, SimDisp.dpcd_edp
+                            a1 += sim_s
+                            a2 = mem8[a1 + a0]
+                        else
+                            a2 = 0
+                        end
                     else
                         a2 = 0
                     end
@@ -630,6 +704,33 @@ sim_aux_execute:
                 end
                 rx_len := req_len
                 rx_len += 1
+                goto .pack_reply
+            end
+
+            // ---- Dispatch Native Write (eDP DPCD 0x700..0x73F) ----
+            if cmd_s == dpcd.AUX_NATIVE_WRITE then
+                t0 = 0
+                while t0 <u req_len do
+                    a0 := addr_s
+                    a0 += t0
+                    if a0 >=u 0x700 then
+                        a0 -= 0x700
+                        if a0 <u 64 then
+                            addr_stack @t1, frame.tx
+                            a1 := t0
+                            a1 += 4
+                            a2 = mem8[t1 + a1]
+                            movi @a1, SimDisp.dpcd_edp
+                            a1 += sim_s
+                            mem8[a1 + a0] = a2
+                        end
+                    end
+                    t0 += 1
+                end
+                addr_stack @t1, frame.rx
+                t0 = dpcd.AUX_ACK << 4
+                mem8[t1 + 0] = t0
+                rx_len = 1
                 goto .pack_reply
             end
 
@@ -753,9 +854,24 @@ sim_write32:
             movi @t0, 0xffffffff
             val &= t0
 
-            // ---- 1. Pipe PLANE_SURF writes (Pipes 0, 1, 2) ----
+            // ---- 1. Pipe PLANE_CTL & PLANE_SURF writes (Pipes 0, 1, 2) ----
             a3 = 0
             while a3 <u 3 do
+                t0 := a3
+                t0 <<= 12
+                movi @t1, intel.REG_PLANE_CTL_BASE
+                t1 += t0
+                if off == t1 then
+                    t0 := a3
+                    t0 <<= 5
+                    t0 += sim_s
+                    mem32[t0 + SimPipe.plane_ctl] = val:32
+                    t1:32 = mem32[sim_s + SimDisp.plane_ctl_writes]
+                    t1 += 1
+                    mem32[sim_s + SimDisp.plane_ctl_writes] = t1:32
+                    goto .done
+                end
+
                 t0 := a3
                 t0 <<= 12
                 movi @t1, intel.REG_PLANE_SURF_BASE
@@ -776,6 +892,34 @@ sim_write32:
                     goto .done
                 end
                 a3 += 1
+            end
+
+            // ---- 1b. Panel Power Sequencer & PCH Backlight PWM Writes ----
+            movi @t0, intel.REG_PP_CONTROL
+            if off == t0 then
+                mem32[sim_s + SimDisp.pp_control] = val:32
+                t1:32 = mem32[sim_s + SimDisp.pp_writes]
+                t1 += 1
+                mem32[sim_s + SimDisp.pp_writes] = t1:32
+                goto .done
+            end
+            movi @t0, intel.REG_BLC_PWM_PCH_CTL1
+            if off == t0 then
+                mem32[sim_s + SimDisp.blc_ctl1] = val:32
+                goto .done
+            end
+            movi @t0, intel.REG_BLC_PWM_PCH_CTL2
+            if off == t0 then
+                mem32[sim_s + SimDisp.blc_ctl2] = val:32
+                t1:32 = mem32[sim_s + SimDisp.blc_freq_writes]
+                t1 += 1
+                mem32[sim_s + SimDisp.blc_freq_writes] = t1:32
+                goto .done
+            end
+            movi @t0, intel.REG_BLC_PWM_DUTY
+            if off == t0 then
+                mem32[sim_s + SimDisp.blc_duty] = val:32
+                goto .done
             end
 
             // ---- 2. PCH GMBUS Registers ----
@@ -1739,6 +1883,602 @@ test_xe_dp_aux_and_dpcd:
     end
 
 // ============================================================================
+// Suite 4: Gen9 SKL Packed PCH PWM Backlight (0xC8254 16:16 + >= 1% Floor)
+// ============================================================================
+
+align 4
+test_gen9_packed_pwm_backlight:
+    do
+        let arena_s @ abi.s0, st_s @ abi.s1, sim_s @ abi.s2
+        let a0 @ abi.arg0, a1 @ abi.arg1, r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
+
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, align 16
+            arena_s := a0
+            st_s := arena_s
+            movi @t0, SimArena.state
+            st_s += t0
+            sim_s := arena_s
+            movi @t0, SimArena.sim
+            sim_s += t0
+
+            // Skylake 0x1912 -> INTEL_DISP_GEN9 (non-BXT) -> BL_KIND_PCH_PWM_GEN9_PACKED
+            a0 := arena_s
+            movi @a1, 0x1912
+            invoke sim_init_arena
+
+            // UEFI pre-initialized PCH PWM: enabled, period=0x0400 (1024), duty=0x0200 (512 = 50%)
+            movi @t0, intel.BLC_PWM_ENABLE
+            mem32[sim_s + SimDisp.blc_ctl1] = t0:32
+            movi @t0, (0x0400 << 16) | 0x0200
+            mem32[sim_s + SimDisp.blc_ctl2] = t0:32
+
+            a0 := st_s
+            invoke intel.probe_backlight
+            if r0 ~= err.OK then
+                a0 = 400
+                invoke fail_step
+            end
+            t0:32 = mem32[st_s + intel.IntelState.bl_kind]
+            if t0 ~= intel.BL_KIND_PCH_PWM_GEN9_PACKED then
+                a0 = 401
+                invoke fail_step
+            end
+            t0:32 = mem32[st_s + intel.IntelState.bl_max]
+            movi @t1, 1024
+            if t0 ~= t1 then
+                a0 = 402
+                invoke fail_step
+            end
+
+            // Query (0xFFFFFFFF) returns 50% without mutating 0xC8254
+            a0 := st_s
+            movi @a1, intel.BACKLIGHT_QUERY
+            invoke intel.intel_set_backlight
+            if r1 ~= err.OK then
+                a0 = 403
+                invoke fail_step
+            end
+            if r0 ~= 50 then
+                a0 = 404
+                invoke fail_step
+            end
+            t0:32 = mem32[sim_s + SimDisp.blc_freq_writes]
+            if t0 ~= 0 then
+                a0 = 405
+                invoke fail_step
+            end
+
+            // Set 75% -> period 0x0400 preserved in upper 16 bits, duty = (75 * 1024) / 100 = 768 (0x0300)
+            a0 := st_s
+            a1 = 75
+            invoke intel.intel_set_backlight
+            if r1 ~= err.OK then
+                a0 = 406
+                invoke fail_step
+            end
+            if r0 ~= 75 then
+                a0 = 407
+                invoke fail_step
+            end
+            t0:32 = mem32[sim_s + SimDisp.blc_ctl2]
+            movi @t1, (0x0400 << 16) | 768
+            if t0 ~= t1 then
+                a0 = 408
+                invoke fail_step
+            end
+
+            // Set 0% -> MUST clamp to safe >= 1% floor (duty = 1024 / 100 = 10, NEVER 0!)
+            a0 := st_s
+            a1 = 0
+            invoke intel.intel_set_backlight
+            if r1 ~= err.OK then
+                a0 = 409
+                invoke fail_step
+            end
+            if r0 ~= 1 then
+                a0 = 410
+                invoke fail_step
+            end
+            t0:32 = mem32[sim_s + SimDisp.blc_ctl2]
+            movi @t1, (0x0400 << 16) | 10
+            if t0 ~= t1 then
+                a0 = 411
+                invoke fail_step
+            end
+
+            // Set 100% -> duty == period (0x0400)
+            a0 := st_s
+            a1 = 100
+            invoke intel.intel_set_backlight
+            if r1 ~= err.OK then
+                a0 = 412
+                invoke fail_step
+            end
+            t0:32 = mem32[sim_s + SimDisp.blc_ctl2]
+            movi @t1, (0x0400 << 16) | 0x0400
+            if t0 ~= t1 then
+                a0 = 413
+                invoke fail_step
+            end
+        end
+        ret
+    end
+
+// ============================================================================
+// Suite 5: Gen12 TGL & BXT Split 32-bit PCH PWM (0xC8254 Freq NEVER Mutated!)
+// ============================================================================
+
+align 4
+test_split_pwm_tgl_and_bxt:
+    do
+        let arena_s @ abi.s0, st_s @ abi.s1, sim_s @ abi.s2
+        let a0 @ abi.arg0, a1 @ abi.arg1, r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
+
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, align 16
+            arena_s := a0
+            st_s := arena_s
+            movi @t0, SimArena.state
+            st_s += t0
+            sim_s := arena_s
+            movi @t0, SimArena.sim
+            sim_s += t0
+
+            // Part A: Gen12 Tiger Lake (0x9A49) -> BL_KIND_PCH_PWM_SPLIT_32
+            a0 := arena_s
+            movi @a1, 0x9a49
+            invoke sim_init_arena
+
+            movi @t0, intel.BLC_PWM_ENABLE
+            mem32[sim_s + SimDisp.blc_ctl1] = t0:32
+            movi @t0, 120000                    // 32-bit BLC_PWM_FREQ (0xC8254)
+            mem32[sim_s + SimDisp.blc_ctl2] = t0:32
+            movi @t0, 60000                     // 32-bit BLC_PWM_DUTY (0xC8258) = 50%
+            mem32[sim_s + SimDisp.blc_duty] = t0:32
+
+            a0 := st_s
+            invoke intel.probe_backlight
+            if r0 ~= err.OK then
+                a0 = 500
+                invoke fail_step
+            end
+            t0:32 = mem32[st_s + intel.IntelState.bl_kind]
+            if t0 ~= intel.BL_KIND_PCH_PWM_SPLIT_32 then
+                a0 = 501
+                invoke fail_step
+            end
+
+            // Set 25% -> BLC_PWM_DUTY = 30000, BLC_PWM_FREQ (0xC8254) NEVER written!
+            a0 := st_s
+            a1 = 25
+            invoke intel.intel_set_backlight
+            if r1 ~= err.OK then
+                a0 = 502
+                invoke fail_step
+            end
+            if r0 ~= 25 then
+                a0 = 503
+                invoke fail_step
+            end
+            t0:32 = mem32[sim_s + SimDisp.blc_duty]
+            movi @t1, 30000
+            if t0 ~= t1 then
+                a0 = 504
+                invoke fail_step
+            end
+            t0:32 = mem32[sim_s + SimDisp.blc_ctl2]
+            movi @t1, 120000
+            if t0 ~= t1 then
+                a0 = 505
+                invoke fail_step
+            end
+            t0:32 = mem32[sim_s + SimDisp.blc_freq_writes]
+            if t0 ~= 0 then
+                a0 = 506
+                invoke fail_step
+            end
+
+            // Set 0% -> safe >= 1% floor (120000 / 100 = 1200)
+            a0 := st_s
+            a1 = 0
+            invoke intel.intel_set_backlight
+            if r1 ~= err.OK then
+                a0 = 507
+                invoke fail_step
+            end
+            t0:32 = mem32[sim_s + SimDisp.blc_duty]
+            movi @t1, 1200
+            if t0 ~= t1 then
+                a0 = 508
+                invoke fail_step
+            end
+            t0:32 = mem32[sim_s + SimDisp.blc_freq_writes]
+            if t0 ~= 0 then
+                a0 = 509
+                invoke fail_step
+            end
+
+            // Part B: Broxton / Apollo Lake (0x5A84) — Gen9 PCI ID that MUST use SPLIT_32!
+            a0 := arena_s
+            movi @a1, 0x5a84
+            invoke sim_init_arena
+
+            movi @t0, intel.BLC_PWM_ENABLE
+            mem32[sim_s + SimDisp.blc_ctl1] = t0:32
+            movi @t0, 50000
+            mem32[sim_s + SimDisp.blc_ctl2] = t0:32
+            movi @t0, 40000                     // 80%
+            mem32[sim_s + SimDisp.blc_duty] = t0:32
+
+            a0 := st_s
+            invoke intel.probe_backlight
+            if r0 ~= err.OK then
+                a0 = 510
+                invoke fail_step
+            end
+            t0:32 = mem32[st_s + intel.IntelState.bl_kind]
+            if t0 ~= intel.BL_KIND_PCH_PWM_SPLIT_32 then
+                a0 = 511
+                invoke fail_step
+            end
+
+            a0 := st_s
+            a1 = 60
+            invoke intel.intel_set_backlight
+            if r1 ~= err.OK then
+                a0 = 512
+                invoke fail_step
+            end
+            t0:32 = mem32[sim_s + SimDisp.blc_duty]
+            movi @t1, 30000
+            if t0 ~= t1 then
+                a0 = 513
+                invoke fail_step
+            end
+            t0:32 = mem32[sim_s + SimDisp.blc_ctl2]
+            movi @t1, 50000
+            if t0 ~= t1 then
+                a0 = 514
+                invoke fail_step
+            end
+            t0:32 = mem32[sim_s + SimDisp.blc_freq_writes]
+            if t0 ~= 0 then
+                a0 = 515
+                invoke fail_step
+            end
+        end
+        ret
+    end
+
+// ============================================================================
+// Suite 6: eDP AUX DPCD Backlight (8-bit & 16-bit Big-Endian 0x722/0x723)
+// ============================================================================
+
+align 4
+test_edp_aux_dpcd_backlight:
+    do
+        let arena_s @ abi.s0, st_s @ abi.s1, sim_s @ abi.s2, edp_s @ abi.s3
+        let a0 @ abi.arg0, a1 @ abi.arg1, r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0
+
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, align 16
+            arena_s := a0
+            st_s := arena_s
+            movi @t0, SimArena.state
+            st_s += t0
+            sim_s := arena_s
+            movi @t0, SimArena.sim
+            sim_s += t0
+            edp_s := sim_s
+            movi @t0, SimDisp.dpcd_edp
+            edp_s += t0
+
+            // Part A: 8-bit eDP AUX DPCD Backlight on Xe Meteor Lake (0x7D55), Port A (0)
+            a0 := arena_s
+            movi @a1, 0x7d55
+            invoke sim_init_arena
+
+            t0 = 0
+            mem32[sim_s + SimDisp.aux_conn_port] = t0:32
+            t0 = 0x04                           // 0x700 EDP_DPCD_REV = eDP 1.4a
+            mem8[edp_s + 0x00] = t0
+            t0 = intel.EDP_CAP1_TCON_BL_ADJ     // 0x701 bit 0 = TCON_BACKLIGHT_ADJUSTMENT_CAP
+            mem8[edp_s + 0x01] = t0
+            t0 = intel.EDP_BL_CAP_AUX_SET       // 0x702 bit 1 = AUX_SET_CAP, bit 2 = 0 (8-bit)
+            mem8[edp_s + 0x02] = t0
+            t0 = intel.EDP_BL_MODE_AUX          // 0x721 bits 1:0 == 0b10 (AUX active by UEFI)
+            mem8[edp_s + 0x21] = t0
+            t0 = 0x80                           // 0x722 initial brightness = 128 (~50%)
+            mem8[edp_s + 0x22] = t0
+
+            a0 := st_s
+            invoke intel.probe_backlight
+            if r0 ~= err.OK then
+                a0 = 600
+                invoke fail_step
+            end
+            t0:32 = mem32[st_s + intel.IntelState.bl_kind]
+            if t0 ~= intel.BL_KIND_EDP_AUX_DPCD then
+                a0 = 601
+                invoke fail_step
+            end
+            t0:32 = mem32[st_s + intel.IntelState.bl_16bit]
+            if t0 ~= 0 then
+                a0 = 602
+                invoke fail_step
+            end
+            t0:32 = mem32[st_s + intel.IntelState.bl_cur_pct]
+            if t0 ~= 50 then
+                a0 = 603
+                invoke fail_step
+            end
+
+            // Set 100% -> 0x722 == 0xFF
+            a0 := st_s
+            a1 = 100
+            invoke intel.intel_set_backlight
+            if r1 ~= err.OK then
+                a0 = 604
+                invoke fail_step
+            end
+            t0 = mem8[edp_s + 0x22]
+            if t0 ~= 0xff then
+                a0 = 605
+                invoke fail_step
+            end
+
+            // Set 0% -> safe >= 1% floor (255 / 100 = 2)
+            a0 := st_s
+            a1 = 0
+            invoke intel.intel_set_backlight
+            if r1 ~= err.OK then
+                a0 = 606
+                invoke fail_step
+            end
+            t0 = mem8[edp_s + 0x22]
+            if t0 ~= 2 then
+                a0 = 607
+                invoke fail_step
+            end
+
+            // Part B: 16-bit Big-Endian eDP AUX DPCD OLED Panel (MSB at 0x722, LSB at 0x723)
+            t0 = intel.EDP_BL_CAP_AUX_SET | intel.EDP_BL_CAP_16BIT
+            mem8[edp_s + 0x02] = t0
+            t0 = 0x80
+            mem8[edp_s + 0x22] = t0
+            t0 = 0x00
+            mem8[edp_s + 0x23] = t0
+
+            a0 := st_s
+            invoke intel.probe_backlight
+            if r0 ~= err.OK then
+                a0 = 608
+                invoke fail_step
+            end
+            t0:32 = mem32[st_s + intel.IntelState.bl_16bit]
+            if t0 ~= 1 then
+                a0 = 609
+                invoke fail_step
+            end
+            t0:32 = mem32[st_s + intel.IntelState.bl_cur_pct]
+            if t0 ~= 50 then
+                a0 = 610
+                invoke fail_step
+            end
+
+            // Set 25% -> (25 * 65535) / 100 = 16383 = 0x3FFF (MSB 0x3F at 0x722, LSB 0xFF at 0x723)
+            a0 := st_s
+            a1 = 25
+            invoke intel.intel_set_backlight
+            if r1 ~= err.OK then
+                a0 = 611
+                invoke fail_step
+            end
+            t0 = mem8[edp_s + 0x22]
+            if t0 ~= 0x3f then
+                a0 = 612
+                invoke fail_step
+            end
+            t0 = mem8[edp_s + 0x23]
+            if t0 ~= 0xff then
+                a0 = 613
+                invoke fail_step
+            end
+
+            // Set 0% -> safe >= 1% floor: 65535 / 100 = 655 = 0x028F (MSB 0x02, LSB 0x8F)
+            a0 := st_s
+            a1 = 0
+            invoke intel.intel_set_backlight
+            if r1 ~= err.OK then
+                a0 = 614
+                invoke fail_step
+            end
+            t0 = mem8[edp_s + 0x22]
+            if t0 ~= 0x02 then
+                a0 = 615
+                invoke fail_step
+            end
+            t0 = mem8[edp_s + 0x23]
+            if t0 ~= 0x8f then
+                a0 = 616
+                invoke fail_step
+            end
+        end
+        ret
+    end
+
+// ============================================================================
+// Suite 7: Safe Zero-Modeset DPMS OFF/ON (PP_CONTROL bit 0 NEVER Dropped!)
+// ============================================================================
+
+align 4
+test_safe_zero_modeset_dpms:
+    do
+        let arena_s @ abi.s0, st_s @ abi.s1, sim_s @ abi.s2, w_pp @ abi.s3, w_ctl @ abi.s4
+        let a0 @ abi.arg0, a1 @ abi.arg1, r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
+
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, align 16
+            arena_s := a0
+            st_s := arena_s
+            movi @t0, SimArena.state
+            st_s += t0
+            sim_s := arena_s
+            movi @t0, SimArena.sim
+            sim_s += t0
+
+            // Gen12 Alder Lake (0x46A6) with active Pipe A, PP_CONTROL unlock+VDD+BL, split PWM 70%
+            a0 := arena_s
+            movi @a1, 0x46a6
+            invoke sim_init_arena
+
+            movi @t0, intel.PIPECONF_ENABLE | intel.PIPECONF_STATE
+            mem32[sim_s + SimPipe.pipeconf] = t0:32
+            movi @t0, ((1920 - 1) << 16) | (1080 - 1)
+            mem32[sim_s + SimPipe.pipesrc] = t0:32
+            movi @t0, intel.PLANE_CTL_ENABLE | (4 << 24)
+            mem32[sim_s + SimPipe.plane_ctl] = t0:32
+            t0 = 120
+            mem32[sim_s + SimPipe.plane_stride] = t0:32
+            movi @t0, 0x05000000
+            mem32[sim_s + SimPipe.plane_surf] = t0:32
+            mem32[sim_s + SimPipe.plane_surflive] = t0:32
+
+            // PP_CONTROL = 0xABCD0005 (unlock key + BACKLIGHT_ENABLE bit 2 + POWER_STATE_TARGET bit 0)
+            movi @t0, 0xabcd0005
+            mem32[sim_s + SimDisp.pp_control] = t0:32
+            movi @t0, intel.BLC_PWM_ENABLE
+            mem32[sim_s + SimDisp.blc_ctl1] = t0:32
+            movi @t0, 10000
+            mem32[sim_s + SimDisp.blc_ctl2] = t0:32
+            movi @t0, 7000                      // 70%
+            mem32[sim_s + SimDisp.blc_duty] = t0:32
+
+            a0 := st_s
+            invoke intel.discover_gop_pipe
+            if r0 ~= err.OK then
+                a0 = 700
+                invoke fail_step
+            end
+            a0 := st_s
+            invoke intel.probe_backlight
+            if r0 ~= err.OK then
+                a0 = 701
+                invoke fail_step
+            end
+
+            // 1. DPMS OFF: blanks PLANE_CTL bit 31, writes raw duty 0, clears PP_CONTROL bit 2,
+            //    and STRICTLY PRESERVES PP_CONTROL bit 0 (POWER_STATE_TARGET) & unlock key!
+            a0 := st_s
+            a1 = 0
+            invoke intel.intel_set_dpms
+            if r0 ~= err.OK then
+                a0 = 702
+                invoke fail_step
+            end
+
+            t0:32 = mem32[sim_s + SimPipe.plane_ctl]
+            movi @t1, 0x04000000                // PLANE_CTL_ENABLE cleared, format preserved
+            if t0 ~= t1 then
+                a0 = 703
+                invoke fail_step
+            end
+            t0:32 = mem32[sim_s + SimDisp.pp_control]
+            movi @t1, 0xabcd0001                // bit 2 cleared, bit 0 NEVER dropped, 0xABCD0000 preserved!
+            if t0 ~= t1 then
+                a0 = 704
+                invoke fail_step
+            end
+            t0:32 = mem32[sim_s + SimDisp.blc_duty]
+            if t0 ~= 0 then
+                a0 = 705
+                invoke fail_step
+            end
+            t0:32 = mem32[sim_s + SimDisp.plane_surf_writes]
+            if t0 ~= 1 then
+                a0 = 706
+                invoke fail_step
+            end
+
+            // 2. Idempotent double-OFF: MUST be a clean no-op (zero extra MMIO writes!)
+            w_pp:32 = mem32[sim_s + SimDisp.pp_writes]
+            w_ctl:32 = mem32[sim_s + SimDisp.plane_ctl_writes]
+
+            a0 := st_s
+            a1 = 0
+            invoke intel.intel_set_dpms
+            if r0 ~= err.OK then
+                a0 = 707
+                invoke fail_step
+            end
+            t0:32 = mem32[sim_s + SimDisp.pp_writes]
+            if t0 ~= w_pp then
+                a0 = 708
+                invoke fail_step
+            end
+            t0:32 = mem32[sim_s + SimDisp.plane_ctl_writes]
+            if t0 ~= w_ctl then
+                a0 = 709
+                invoke fail_step
+            end
+
+            // 3. DPMS ON: re-enables PLANE_CTL bit 31 + latches PLANE_SURF, restores PP_CONTROL bit 2,
+            //    and restores saved 70% backlight (duty == 7000)!
+            a0 := st_s
+            a1 = 1
+            invoke intel.intel_set_dpms
+            if r0 ~= err.OK then
+                a0 = 710
+                invoke fail_step
+            end
+
+            t0:32 = mem32[sim_s + SimPipe.plane_ctl]
+            movi @t1, intel.PLANE_CTL_ENABLE | (4 << 24)
+            if t0 ~= t1 then
+                a0 = 711
+                invoke fail_step
+            end
+            t0:32 = mem32[sim_s + SimDisp.pp_control]
+            movi @t1, 0xabcd0005
+            if t0 ~= t1 then
+                a0 = 712
+                invoke fail_step
+            end
+            t0:32 = mem32[sim_s + SimDisp.blc_duty]
+            movi @t1, 7000
+            if t0 ~= t1 then
+                a0 = 713
+                invoke fail_step
+            end
+            t0:32 = mem32[sim_s + SimDisp.plane_surf_writes]
+            if t0 ~= 2 then
+                a0 = 714
+                invoke fail_step
+            end
+
+            // 4. Idempotent double-ON: MUST be a clean no-op (zero extra MMIO writes!)
+            w_pp:32 = mem32[sim_s + SimDisp.pp_writes]
+            w_ctl:32 = mem32[sim_s + SimDisp.plane_ctl_writes]
+
+            a0 := st_s
+            a1 = 1
+            invoke intel.intel_set_dpms
+            if r0 ~= err.OK then
+                a0 = 715
+                invoke fail_step
+            end
+            t0:32 = mem32[sim_s + SimDisp.pp_writes]
+            if t0 ~= w_pp then
+                a0 = 716
+                invoke fail_step
+            end
+            t0:32 = mem32[sim_s + SimDisp.plane_ctl_writes]
+            if t0 ~= w_ctl then
+                a0 = 717
+                invoke fail_step
+            end
+        end
+        ret
+    end
+
+// ============================================================================
 // Top-Level Test Runner
 // ============================================================================
 
@@ -1761,6 +2501,18 @@ run_all_tests:
 
             a0 := arena_s
             invoke test_xe_dp_aux_and_dpcd
+
+            a0 := arena_s
+            invoke test_gen9_packed_pwm_backlight
+
+            a0 := arena_s
+            invoke test_split_pwm_tgl_and_bxt
+
+            a0 := arena_s
+            invoke test_edp_aux_dpcd_backlight
+
+            a0 := arena_s
+            invoke test_safe_zero_modeset_dpms
 
             a0 = 1
             addr @a1, msg_pass
@@ -1860,7 +2612,7 @@ name_dpaux:
     byte "RUBY-DPAUX", 0
 
 msg_pass:
-    byte "[DISP_INTEL HOST TEST] ALL 4 SUITES PASSED (PCI_ID Gen9-Xe, Gen9 GOP/Flip, Gen12 GMBUS EDID, Xe DP AUX EDID+DEFER & DPCD)\n"
+    byte "[DISP_INTEL HOST TEST] ALL 8 SUITES PASSED (PCI_ID, GOP/Flip, GMBUS, DP AUX/DPCD, Gen9 Packed PWM, TGL/BXT Split PWM, eDP AUX 8/16b BE, Safe DPMS)\n"
 msg_pass_end:
 assert (msg_pass_end - msg_pass) == MSG_PASS_LEN
 
