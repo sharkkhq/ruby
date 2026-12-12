@@ -1,9 +1,24 @@
-# /boot.toml — Ruby Bare-Metal PID 1 (overseer) Boot Configuration (Spec 12)
+# /boot.toml — Ruby Bare-Metal PID 1 (overseer) Boot Policy (Spec 12)
 # Human-readable TOML is the single configuration format across Ruby & Emerald.
 
-[[service]]
-name = "m4_check"
-program = "/m4_check.exe"
-memory = "64M"
-weight = 100
-restart = "never"
+[policy]
+sig0 = "verify_if_present"     # "verify_if_present" (fail-closed on bad SIG0, allow unsigned dev builds) | "enforce" (require valid SIG0)
+auto_discover_drivers = true
+
+[[drivers]]
+name = "igb"
+class = 2
+subclass = 0
+vendor_id = 0x8086
+device_id = 0                  # 0 = match any Intel IGB/IGC NIC not already claimed by kernel (82576/I350/I210/I225/I226)
+binary = "igb.exe"
+role = "net"
+
+[[drivers]]
+name = "r8169"
+class = 2
+subclass = 0
+vendor_id = 0x10EC
+device_id = 0                  # 0 = match any Realtek RTL8111/8125/8126 NIC
+binary = "r8169.exe"
+role = "net"

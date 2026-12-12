@@ -16,11 +16,17 @@ import "l0/syscalls.asm" as sc
 import "l0/errors.asm" as err
 import "l0/boot_tui.asm" as bt
 import "exe/abi/exe.asm" as gex_abi
+import "exe/exe.asm" as exefmt
 import "std/mem.asm" as mem
 import "std/str.asm" as str
 import "std/toml.asm" as toml
 import "std/enc/codec.asm" as codec
+import "std/hash/crc32c.asm" as crc
 import "std/crypto/blake2b.asm" as b2b
+import "std/crypto/blake3.asm" as blake3
+import "std/crypto/fe25519.asm" as fe
+import "std/crypto/sha512.asm" as s512
+import "std/crypto/ed25519.asm" as ed25519
 import "std/crypto/argon2.asm" as argon2
 import "user/lib/grd1.asm" as grd1
 import "user/lib/system_calls.asm" as usys
@@ -61,6 +67,35 @@ struct UserRecord, layout=c
     tag:            u8[32]          // +0x88
 end
 assert UserRecord.SIZE == 0xA8
+
+SIG0_VERIFY_IF_PRESENT  = 0
+SIG0_ENFORCE            = 1
+MAX_DRIVER_RULES        = 16
+DRIVER_ROLE_NONE        = 0
+DRIVER_ROLE_NET         = 1
+
+struct DriverRule, layout=c
+    name:           u8[32]          // +0x00 NUL-terminated
+    binary:         u8[64]          // +0x20 NUL-terminated
+    name_len:       u32             // +0x60
+    binary_len:     u32             // +0x64
+    pci_class:      u32             // +0x68
+    pci_subclass:   u32             // +0x6C
+    vendor_id:      u32             // +0x70
+    device_id:      u32             // +0x74 (0 = wildcard)
+    role:           u32             // +0x78 DRIVER_ROLE_*
+    _pad:           u32             // +0x7C
+end
+assert DriverRule.SIZE == 0x80
+
+struct BootPolicy, layout=c
+    sig0_mode:      u32             // +0x00 SIG0_VERIFY_IF_PRESENT (0) | SIG0_ENFORCE (1)
+    auto_discover:  u32             // +0x04 0 or 1 (default 1)
+    has_pubkey:     u32             // +0x08 0 or 1 (optional trusted Ed25519 pubkey)
+    rule_count:     u32             // +0x0C number of valid DriverRules [0..MAX_DRIVER_RULES]
+    pubkey:         u8[32]          // +0x10 optional 32-byte trusted Ed25519 pubkey
+end
+assert BootPolicy.SIZE == 0x30
 
 region rodata, alloc, align=8
 msg_boot:       byte "[OVERSEER] PID 1 online in Ring 3/EL0!\n", 0
@@ -240,8 +275,30 @@ str_toml_auto_f: byte "\"\nauto_login = false\n", 0
 str_toml_salt:   byte "salt = \"", 0
 str_toml_tag:    byte "\"\ntag = \"", 0
 str_toml_qnl:    byte "\"\n", 0
+str_boot_toml:   byte "boot.toml", 0
+str_gfs_btoml:   byte "Settings/boot.toml", 0
+str_gfs_drvpfx:  byte "System/Drivers/", 0
+str_tk_policy:   byte "policy", 0
+str_tk_drivers:  byte "drivers", 0
+str_tk_sig0:     byte "sig0", 0
+str_tk_sig0_enf: byte "enforce", 0
+str_tk_sig0_vip: byte "verify_if_present", 0
+str_tk_autodisc: byte "auto_discover_drivers", 0
+str_tk_pubkey:   byte "pubkey", 0
+str_tk_class:    byte "class", 0
+str_tk_subclass: byte "subclass", 0
+str_tk_vid:      byte "vendor_id", 0
+str_tk_did:      byte "device_id", 0
+str_tk_binary:   byte "binary", 0
+str_role_net:    byte "net", 0
+msg_sig0_unsig:  byte "[overseer] SIG0 enforce: REJECTED unsigned binary\n", 0
+msg_sig0_fail:   byte "[overseer] SIG0 verification FAILED\n", 0
+msg_drv_auto:    byte "[overseer] auto-started driver: ", 0
 emit btui.rodata
 emit codec.rodata
+emit crc.rodata
+emit s512.rodata
+emit ed25519.rodata
 end
 
 region bss, write, nobits, align=16
@@ -401,6 +458,13 @@ region bss, write, nobits, align=16
     k_users_toml_buf:      reserve u8[4096]
     k_ns_bindings:         reserve u8[8 * sproto.NamespaceBinding.SIZE]
     k_user_path_buf:       reserve u8[128]
+    // Declarative boot.toml policy, PCIe microdriver rules & net microdriver handles
+    k_boot_policy:         reserve u8[BootPolicy.SIZE]
+    k_driver_rules:        reserve u8[MAX_DRIVER_RULES * DriverRule.SIZE]
+    k_boot_toml_buf:       reserve u8[4096]
+    k_drv_net_job_h:       reserve u64
+    k_drv_net_proc_h:      reserve u64
+    k_drv_net_ho_h:        reserve u64
 end
 
 region text, exec, align=16
@@ -5381,8 +5445,139 @@ _start:
             ret
         end
 
+    // overseer_verify_exe_sig0(arg0=buf_va, arg1=buf_len) -> ret0=err.OK or negative error
+    // TOCTOU-proof EXE1 + SIG0 verification on overseer's private anonymous dst_va copy BEFORE SEAL_EXEC!
+    align 4
+    overseer_verify_exe_sig0:
+        do
+            let buf_va @ abi.s0, buf_len @ abi.s1, sig_p @ abi.s2
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+            let r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, locals(info: u8[exefmt.ExeInfo.SIZE], digest: u8[32]), align 16
+                buf_va := a0
+                buf_len := a1
+
+                // 1. Validate EXE1 container structure & W^X invariants
+                a0 := buf_va
+                a1 := buf_len
+                a2 = 0
+                addr_stack @a3, frame.info
+                invoke exefmt.validate
+                if r0 ~= 0 then
+                    r0 = err.ERR_INVAL
+                    goto .done
+                end
+
+                // 2. Check if SIG0 extension is present
+                addr_stack @t0, frame.info
+                t1:32 = mem32[t0 + exefmt.ExeInfo.sig0_off]
+                if t1:32 ~= 0 then
+                    // SIG0 present: if trusted pubkey configured, run full Ed25519 + key_id + BLAKE3 verify_sig0;
+                    // otherwise verify SIG0 header fields & BLAKE3 content digest consistency (fail-closed if tampered!).
+                    addr @t0, k_boot_policy
+                    a0:32 = mem32[t0 + BootPolicy.has_pubkey]
+                    if a0:32 ~= 0 then
+                        a0 := buf_va
+                        a1 := buf_len
+                        addr @a2, k_boot_policy
+                        a2 += BootPolicy.pubkey
+                        a3 = 0
+                        invoke exefmt.verify_sig0
+                        if r0 ~= 0 then
+                            addr @a0, msg_sig0_fail
+                            invoke log_cstr
+                            r0 = err.ERR_ACCESS
+                            goto .done
+                        end
+                        r0 = err.OK
+                        goto .done
+                    end
+
+                    // Structural & BLAKE3 digest verification (no pinned pubkey configured yet)
+                    addr_stack @t0, frame.info
+                    a0:32 = mem32[t0 + exefmt.ExeInfo.sig0_size]
+                    if a0:32 ~= gex_abi.Sig0Payload.SIZE then
+                        addr @a0, msg_sig0_fail
+                        invoke log_cstr
+                        r0 = err.ERR_ACCESS
+                        goto .done
+                    end
+                    sig_p := buf_va
+                    sig_p += t1
+                    a0 = mem16[sig_p + gex_abi.Sig0Payload.version]
+                    if a0 ~= gex_abi.SIG0_VERSION then
+                        addr @a0, msg_sig0_fail
+                        invoke log_cstr
+                        r0 = err.ERR_ACCESS
+                        goto .done
+                    end
+                    a0 = mem16[sig_p + gex_abi.Sig0Payload.alg_id]
+                    if a0 ~= gex_abi.SIG0_ALG_BLAKE3_ED25519 then
+                        addr @a0, msg_sig0_fail
+                        invoke log_cstr
+                        r0 = err.ERR_ACCESS
+                        goto .done
+                    end
+                    a0 = mem16[sig_p + gex_abi.Sig0Payload._pad]
+                    if a0 ~= 0 then
+                        addr @a0, msg_sig0_fail
+                        invoke log_cstr
+                        r0 = err.ERR_ACCESS
+                        goto .done
+                    end
+                    a0 = mem16[sig_p + gex_abi.Sig0Payload.trust_tier]
+                    if a0 ~= gex_abi.SIG0_TRUST_VENDOR then
+                        if a0 ~= gex_abi.SIG0_TRUST_LOCAL_REBUILD then
+                            addr @a0, msg_sig0_fail
+                            invoke log_cstr
+                            r0 = err.ERR_ACCESS
+                            goto .done
+                        end
+                    end
+
+                    a0 := buf_va
+                    a1 := buf_len
+                    addr_stack @a2, frame.digest
+                    invoke exefmt.compute_sig0_digest
+                    if r0 ~= 0 then
+                        addr @a0, msg_sig0_fail
+                        invoke log_cstr
+                        r0 = err.ERR_ACCESS
+                        goto .done
+                    end
+
+                    addr_stack @a0, frame.digest
+                    a1 := sig_p
+                    a1 += gex_abi.Sig0Payload.content_digest
+                    a2 = 32
+                    invoke mem.ct_eq
+                    if r0 ~= 1 then
+                        addr @a0, msg_sig0_fail
+                        invoke log_cstr
+                        r0 = err.ERR_ACCESS
+                        goto .done
+                    end
+                    r0 = err.OK
+                    goto .done
+                end
+
+                // 3. Unsigned binary: enforce boot.toml sig0 policy
+                addr @t0, k_boot_policy
+                t1:32 = mem32[t0 + BootPolicy.sig0_mode]
+                if t1:32 == SIG0_ENFORCE then
+                    addr @a0, msg_sig0_unsig
+                    invoke log_cstr
+                    r0 = err.ERR_ACCESS
+                    goto .done
+                end
+                r0 = err.OK
+            .done:
+            end
+            ret
+        end
+
     // overseer_load_initrd_gex(arg0=name_cstr) -> ret0=sealed_vmo_h (0 if not found)
-    // Maps Slot 5 RO initrd archive, parses GRD1 table via user/lib/grd1.asm, carves & seals a VmObj!
+    // Maps Slot 5 RO initrd archive, parses GRD1 table via user/lib/grd1.asm, carves, verifies SIG0 & seals a VmObj!
     align 4
     overseer_load_initrd_gex:
         do
@@ -5451,6 +5646,29 @@ _start:
                 a1 = mem64[stack + frame.ent_ptr]
                 a2 := dsz
                 invoke mem.copy
+
+                // TOCTOU-proof EXE1 + SIG0 verification on private anonymous dst_va BEFORE SEAL_EXEC!
+                a0 = mem64[stack + frame.dst_va]
+                a1 := dsz
+                invoke overseer_verify_exe_sig0
+                if r0 ~= err.OK then
+                    a0 = sc.SYS_VM_UNMAP
+                    movi @a1, H_SELF_SPACE
+                    a2 = mem64[stack + frame.dst_va]
+                    a3 = mem64[stack + frame.psz]
+                    a4 = 0
+                    a5 = 0
+                    invoke usys.u_syscall5
+                    a0 = sc.SYS_HANDLE_CLOSE
+                    a1 := vmo_h
+                    a2 = 0
+                    a3 = 0
+                    a4 = 0
+                    a5 = 0
+                    invoke usys.u_syscall5
+                    vmo_h = 0
+                    goto .done
+                end
 
                 a0 = sc.SYS_VM_UNMAP
                 movi @a1, H_SELF_SPACE
@@ -5778,6 +5996,14 @@ _start:
                 a1 = mem64[stack + frame.src_va]
                 a2 = mem64[stack + frame.fbytes]
                 invoke mem.copy
+
+                // TOCTOU-proof EXE1 + SIG0 verification on private anonymous dst_va BEFORE SEAL_EXEC!
+                a0 = mem64[stack + frame.dst_va]
+                a1 = mem64[stack + frame.fbytes]
+                invoke overseer_verify_exe_sig0
+                if r0 ~= err.OK then
+                    goto .fail
+                end
 
                 // 6. Unmap BOTH mappings & close fvmo BEFORE sealing exec_h!
                 a0 = sc.SYS_VM_UNMAP
@@ -10999,6 +11225,830 @@ _start:
             ret
         end
 
+    // overseer_load_boot_policy() — parses /Settings/boot.toml (GFS) or boot.toml (H_INITRD) via std/toml.asm
+    // into static BSS BootPolicy + DriverRule[16] (zero heap). Safe to call both before & after GFS mount!
+    align 4
+    overseer_load_boot_policy:
+        do
+            let flen @ abi.s0, sec @ abi.s1, rec @ abi.s2, i @ abi.s3, at_bol @ abi.s4
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(tp: u8[toml.TomlParser.SIZE], ev: u8[toml.TomlEvent.SIZE], tmp: u8[80], ent_ptr: u64, ent_len: u64, ulen: u64), align 16
+                addr @a0, k_boot_policy
+                movi @a1, BootPolicy.SIZE
+                invoke mem.zero
+                addr @a0, k_driver_rules
+                movi @a1, MAX_DRIVER_RULES * DriverRule.SIZE
+                invoke mem.zero
+
+                // Sensible zero-ceremony defaults: verify_if_present + auto_discover_drivers = true
+                addr @t0, k_boot_policy
+                t1 = SIG0_VERIFY_IF_PRESENT
+                mem32[t0 + BootPolicy.sig0_mode] = t1:32
+                t1 = 1
+                mem32[t0 + BootPolicy.auto_discover] = t1:32
+
+                flen = 0
+
+                // 1. Prefer /Settings/boot.toml from GFS if storage is mounted
+                addr @t0, k_storage_chan_h
+                a0 = mem64[t0]
+                if a0 ~= 0 then
+                    addr @a1, k_storage_port
+                    a2 = 0
+                    addr @a3, str_gfs_btoml
+                    a4 = 18
+                    addr @a5, k_storage_oinfo
+                    invoke storage.open_path
+                    if r0 == err.OK then
+                        addr @t0, k_storage_oinfo
+                        t1 = mem16[t0 + sproto.ObjectInfo.kind]
+                        if t1 == sproto.OBJECT_KIND_FILE then
+                            a5 = mem64[t0 + sproto.ObjectInfo.size_bytes]
+                            if a5 ~= 0 then
+                                movi @t1, 4096
+                                if a5 <=u t1 then
+                                    a2 = mem64[t0 + sproto.ObjectInfo.object_id]
+                                    addr @t0, k_storage_chan_h
+                                    a0 = mem64[t0]
+                                    addr @a1, k_storage_port
+                                    a3 = 0
+                                    addr @a4, k_boot_toml_buf
+                                    invoke storage.read_file_bytes
+                                    if r1 == err.OK then
+                                        if r0 ~= 0 then
+                                            flen := r0
+                                            goto .have_toml
+                                        end
+                                    end
+                                end
+                            end
+                        end
+                    end
+                end
+
+                // 2. Fallback to boot.toml in H_INITRD
+                invoke overseer_ensure_initrd
+                if r0 == 0 then
+                    goto .done
+                end
+                a0 := r0
+                a1 := r1
+                addr @a2, str_boot_toml
+                a3 = 9
+                addr_stack @a4, frame.ent_ptr
+                addr_stack @a5, frame.ent_len
+                invoke grd1.find
+                if r0 == 0 then
+                    goto .done
+                end
+                a2 = mem64[stack + frame.ent_len]
+                if a2 == 0 then
+                    goto .done
+                end
+                movi @t0, 4096
+                if a2 >u t0 then
+                    goto .done
+                end
+                flen := a2
+                addr @a0, k_boot_toml_buf
+                a1 = mem64[stack + frame.ent_ptr]
+                invoke mem.copy
+
+            .have_toml:
+                // Pre-pass: normalize TOML array-of-tables "[[drivers]]" -> "[ drivers ]" for std/toml.asm
+                i = 0
+                at_bol = 1
+                while i <u flen do
+                    addr @t0, k_boot_toml_buf
+                    a0 = mem8[t0 + i]
+                    if a0 == 10 then
+                        at_bol = 1
+                        i += 1
+                    elseif at_bol ~= 0 then
+                        if a0 == 32 then
+                            i += 1
+                        elseif a0 == 9 then
+                            i += 1
+                        elseif a0 == '[' then
+                            t1 := i
+                            t1 += 1
+                            if t1 <u flen then
+                                a1 = mem8[t0 + t1]
+                                if a1 == '[' then
+                                    a2 = 32
+                                    mem8[t0 + t1] = a2
+                                    t1 += 1
+                                    while t1 <u flen do
+                                        a1 = mem8[t0 + t1]
+                                        if a1 == 10 then
+                                            break
+                                        end
+                                        if a1 == ']' then
+                                            a3 := t1
+                                            a3 += 1
+                                            if a3 <u flen then
+                                                a4 = mem8[t0 + a3]
+                                                if a4 == ']' then
+                                                    mem8[t0 + t1] = a2
+                                                    break
+                                                end
+                                            end
+                                        end
+                                        t1 += 1
+                                    end
+                                end
+                            end
+                            at_bol = 0
+                            i += 1
+                        else
+                            at_bol = 0
+                            i += 1
+                        end
+                    else
+                        i += 1
+                    end
+                end
+
+                // Pull-parse via std/toml.asm
+                addr_stack @a0, frame.tp
+                addr @a1, k_boot_toml_buf
+                a2 := flen
+                invoke toml.init
+
+                sec = 0
+                rec = 0
+            .toml_loop:
+                addr_stack @a0, frame.tp
+                addr_stack @a1, frame.ev
+                invoke toml.next
+                if r0 <=s 0 then
+                    goto .done
+                end
+
+                if r0 == toml.TOML_TABLE then
+                    addr_stack @t0, frame.ev
+                    a0 = mem64[t0 + toml.TomlEvent.key_ptr]
+                    a1 = mem64[t0 + toml.TomlEvent.key_len]
+                    addr @a2, str_tk_policy
+                    invoke overseer_streq
+                    if r0 ~= 0 then
+                        sec = 1
+                        rec = 0
+                        goto .toml_loop
+                    end
+                    addr_stack @t0, frame.ev
+                    a0 = mem64[t0 + toml.TomlEvent.key_ptr]
+                    a1 = mem64[t0 + toml.TomlEvent.key_len]
+                    addr @a2, str_tk_drivers
+                    invoke overseer_streq
+                    if r0 ~= 0 then
+                        sec = 2
+                        addr @t0, k_boot_policy
+                        a0:32 = mem32[t0 + BootPolicy.rule_count]
+                        if a0:32 <u MAX_DRIVER_RULES then
+                            movi @t1, DriverRule.SIZE
+                            t1 *= a0
+                            addr @rec, k_driver_rules
+                            rec += t1
+                            a0 += 1
+                            mem32[t0 + BootPolicy.rule_count] = a0:32
+                        else
+                            rec = 0
+                        end
+                        goto .toml_loop
+                    end
+                    sec = 0
+                    rec = 0
+                    goto .toml_loop
+                end
+
+                // [policy] section
+                if sec == 1 then
+                    if r0 == toml.TOML_KV_BOOL then
+                        addr_stack @t0, frame.ev
+                        a0 = mem64[t0 + toml.TomlEvent.key_ptr]
+                        a1 = mem64[t0 + toml.TomlEvent.key_len]
+                        addr @a2, str_tk_autodisc
+                        invoke overseer_streq
+                        if r0 ~= 0 then
+                            addr_stack @t0, frame.ev
+                            t1 = mem64[t0 + toml.TomlEvent.int_val]
+                            addr @t0, k_boot_policy
+                            mem32[t0 + BootPolicy.auto_discover] = t1:32
+                        end
+                        goto .toml_loop
+                    end
+                    if r0 == toml.TOML_KV_STR then
+                        addr_stack @t0, frame.ev
+                        a0 = mem64[t0 + toml.TomlEvent.val_ptr]
+                        a1 = mem64[t0 + toml.TomlEvent.val_len]
+                        addr_stack @a2, frame.tmp
+                        a3 = 72
+                        invoke toml.unescape
+                        mem64[stack + frame.ulen] = r0
+
+                        addr_stack @t0, frame.ev
+                        a0 = mem64[t0 + toml.TomlEvent.key_ptr]
+                        a1 = mem64[t0 + toml.TomlEvent.key_len]
+                        addr @a2, str_tk_sig0
+                        invoke overseer_streq
+                        if r0 ~= 0 then
+                            addr_stack @a0, frame.tmp
+                            a1 = mem64[stack + frame.ulen]
+                            addr @a2, str_tk_sig0_enf
+                            invoke overseer_streq
+                            if r0 ~= 0 then
+                                addr @t0, k_boot_policy
+                                t1 = SIG0_ENFORCE
+                                mem32[t0 + BootPolicy.sig0_mode] = t1:32
+                            else
+                                addr_stack @a0, frame.tmp
+                                a1 = mem64[stack + frame.ulen]
+                                addr @a2, str_tk_sig0_vip
+                                invoke overseer_streq
+                                if r0 ~= 0 then
+                                    addr @t0, k_boot_policy
+                                    t1 = SIG0_VERIFY_IF_PRESENT
+                                    mem32[t0 + BootPolicy.sig0_mode] = t1:32
+                                end
+                            end
+                            goto .toml_loop
+                        end
+
+                        addr_stack @t0, frame.ev
+                        a0 = mem64[t0 + toml.TomlEvent.key_ptr]
+                        a1 = mem64[t0 + toml.TomlEvent.key_len]
+                        addr @a2, str_tk_pubkey
+                        invoke overseer_streq
+                        if r0 ~= 0 then
+                            a1 = mem64[stack + frame.ulen]
+                            if a1 == 64 then
+                                addr_stack @a0, frame.tmp
+                                addr @a2, k_boot_policy
+                                a2 += BootPolicy.pubkey
+                                a3 = 32
+                                invoke codec.hex_decode
+                                if r0 == 32 then
+                                    addr @t0, k_boot_policy
+                                    t1 = 1
+                                    mem32[t0 + BootPolicy.has_pubkey] = t1:32
+                                end
+                            end
+                        end
+                    end
+                    goto .toml_loop
+                end
+
+                // [[drivers]] section
+                if sec == 2 then
+                    if rec == 0 then
+                        goto .toml_loop
+                    end
+                    if r0 == toml.TOML_KV_STR then
+                        addr_stack @t0, frame.ev
+                        a0 = mem64[t0 + toml.TomlEvent.val_ptr]
+                        a1 = mem64[t0 + toml.TomlEvent.val_len]
+                        addr_stack @a2, frame.tmp
+                        a3 = 72
+                        invoke toml.unescape
+                        mem64[stack + frame.ulen] = r0
+
+                        addr_stack @t0, frame.ev
+                        a0 = mem64[t0 + toml.TomlEvent.key_ptr]
+                        a1 = mem64[t0 + toml.TomlEvent.key_len]
+                        addr @a2, str_tk_name
+                        invoke overseer_streq
+                        if r0 ~= 0 then
+                            a2 = mem64[stack + frame.ulen]
+                            if a2 >u 31 then
+                                a2 = 31
+                            end
+                            mem32[rec + DriverRule.name_len] = a2:32
+                            a0 := rec
+                            addr_stack @a1, frame.tmp
+                            invoke mem.copy
+                            t0 = mem32[rec + DriverRule.name_len]
+                            t1 = 0
+                            mem8[rec + t0] = t1
+                            goto .toml_loop
+                        end
+
+                        addr_stack @t0, frame.ev
+                        a0 = mem64[t0 + toml.TomlEvent.key_ptr]
+                        a1 = mem64[t0 + toml.TomlEvent.key_len]
+                        addr @a2, str_tk_binary
+                        invoke overseer_streq
+                        if r0 ~= 0 then
+                            a2 = mem64[stack + frame.ulen]
+                            if a2 >u 63 then
+                                a2 = 63
+                            end
+                            mem32[rec + DriverRule.binary_len] = a2:32
+                            a0 := rec
+                            a0 += DriverRule.binary
+                            addr_stack @a1, frame.tmp
+                            invoke mem.copy
+                            t0 = mem32[rec + DriverRule.binary_len]
+                            t0 += DriverRule.binary
+                            t1 = 0
+                            mem8[rec + t0] = t1
+                            goto .toml_loop
+                        end
+
+                        addr_stack @t0, frame.ev
+                        a0 = mem64[t0 + toml.TomlEvent.key_ptr]
+                        a1 = mem64[t0 + toml.TomlEvent.key_len]
+                        addr @a2, str_tk_role
+                        invoke overseer_streq
+                        if r0 ~= 0 then
+                            addr_stack @a0, frame.tmp
+                            a1 = mem64[stack + frame.ulen]
+                            addr @a2, str_role_net
+                            invoke overseer_streq
+                            if r0 ~= 0 then
+                                t1 = DRIVER_ROLE_NET
+                                mem32[rec + DriverRule.role] = t1:32
+                            end
+                        end
+                        goto .toml_loop
+                    end
+
+                    if r0 == toml.TOML_KV_INT then
+                        addr_stack @t0, frame.ev
+                        a0 = mem64[t0 + toml.TomlEvent.key_ptr]
+                        a1 = mem64[t0 + toml.TomlEvent.key_len]
+                        addr @a2, str_tk_class
+                        invoke overseer_streq
+                        if r0 ~= 0 then
+                            addr_stack @t0, frame.ev
+                            t1 = mem64[t0 + toml.TomlEvent.int_val]
+                            mem32[rec + DriverRule.pci_class] = t1:32
+                            goto .toml_loop
+                        end
+
+                        addr_stack @t0, frame.ev
+                        a0 = mem64[t0 + toml.TomlEvent.key_ptr]
+                        a1 = mem64[t0 + toml.TomlEvent.key_len]
+                        addr @a2, str_tk_subclass
+                        invoke overseer_streq
+                        if r0 ~= 0 then
+                            addr_stack @t0, frame.ev
+                            t1 = mem64[t0 + toml.TomlEvent.int_val]
+                            mem32[rec + DriverRule.pci_subclass] = t1:32
+                            goto .toml_loop
+                        end
+
+                        addr_stack @t0, frame.ev
+                        a0 = mem64[t0 + toml.TomlEvent.key_ptr]
+                        a1 = mem64[t0 + toml.TomlEvent.key_len]
+                        addr @a2, str_tk_vid
+                        invoke overseer_streq
+                        if r0 ~= 0 then
+                            addr_stack @t0, frame.ev
+                            t1 = mem64[t0 + toml.TomlEvent.int_val]
+                            mem32[rec + DriverRule.vendor_id] = t1:32
+                            goto .toml_loop
+                        end
+
+                        addr_stack @t0, frame.ev
+                        a0 = mem64[t0 + toml.TomlEvent.key_ptr]
+                        a1 = mem64[t0 + toml.TomlEvent.key_len]
+                        addr @a2, str_tk_did
+                        invoke overseer_streq
+                        if r0 ~= 0 then
+                            addr_stack @t0, frame.ev
+                            t1 = mem64[t0 + toml.TomlEvent.int_val]
+                            mem32[rec + DriverRule.device_id] = t1:32
+                        end
+                    end
+                end
+                goto .toml_loop
+
+            .done:
+            end
+            ret
+        end
+
+    // overseer_auto_discover_net_driver() — conflict-free DEV_KIND_PCI_RAW microdriver auto-discovery!
+    // Runs ONLY when k_net_dev_h == 0 (no kernel DEV_KIND_NET claimed) and boot.toml auto_discover_drivers == true.
+    // Spawns matching role="net" microdriver in isolated 16 MiB Job with 3-slot driver.asm contract and wires
+    // k_net_dev_h = net1_cli_h so network.exe receives the NET1 channel transparently on Slot 3!
+    align 4
+    overseer_auto_discover_net_driver:
+        do
+            let ord @ abi.s0, pci_h @ abi.s1, rule @ abi.s2, ridx @ abi.s3, rcnt @ abi.s4
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(dinfo: u8[devt.DevInfo.SIZE], pair: u64[2], gpath: u8[96], net1_cli: u64, net1_srv: u64, ho_cli: u64, ho_srv: u64, drv_job: u64, img_h: u64, vid: u64, did: u64, cls: u64, sub: u64), align 16
+                addr @t0, k_net_dev_h
+                t1 = mem64[t0]
+                if t1 ~= 0 then
+                    goto .done
+                end
+                addr @t0, k_boot_policy
+                t1:32 = mem32[t0 + BootPolicy.auto_discover]
+                if t1:32 == 0 then
+                    goto .done
+                end
+                rcnt:32 = mem32[t0 + BootPolicy.rule_count]
+                if rcnt == 0 then
+                    goto .done
+                end
+
+                ord = 0
+                while ord <u 128 do
+                    a0 = sc.SYS_DEV_OPEN
+                    a1 = devt.DEV_KIND_PCI_RAW
+                    a2 := ord
+                    a3 = 0
+                    a4 = 0
+                    a5 = 0
+                    invoke usys.u_syscall5
+                    if r1 ~= err.OK then
+                        break
+                    end
+                    pci_h := r0
+
+                    a0 = sc.SYS_DEV_QUERY
+                    a1 := pci_h
+                    addr_stack @a2, frame.dinfo
+                    a3 = 0
+                    a4 = 0
+                    a5 = 0
+                    invoke usys.u_syscall5
+                    if r1 ~= err.OK then
+                        a0 = sc.SYS_HANDLE_CLOSE
+                        a1 := pci_h
+                        a2 = 0
+                        a3 = 0
+                        a4 = 0
+                        a5 = 0
+                        invoke usys.u_syscall5
+                        ord += 1
+                        continue
+                    end
+
+                    // Extract PCI vendor_id, device_id, class, subclass from DevInfo
+                    addr_stack @t0, frame.dinfo
+                    a0:32 = mem32[t0 + devt.DevInfo.vendor_dev]
+                    t1 := a0
+                    t1 &= 0xFFFF
+                    mem64[stack + frame.vid] = t1
+                    t1 := a0
+                    t1 >>= 16
+                    t1 &= 0xFFFF
+                    mem64[stack + frame.did] = t1
+
+                    a0:32 = mem32[t0 + devt.DevInfo.aux0]
+                    t1 := a0
+                    t1 >>= 24
+                    t1 &= 0xFF
+                    mem64[stack + frame.cls] = t1
+                    t1 := a0
+                    t1 >>= 16
+                    t1 &= 0xFF
+                    mem64[stack + frame.sub] = t1
+
+                    // Match against parsed DriverRule[0..rcnt)
+                    rule = 0
+                    ridx = 0
+                    while ridx <u rcnt do
+                        movi @t0, DriverRule.SIZE
+                        t0 *= ridx
+                        addr @a0, k_driver_rules
+                        a0 += t0
+                        t1:32 = mem32[a0 + DriverRule.role]
+                        if t1:32 == DRIVER_ROLE_NET then
+                            t1:32 = mem32[a0 + DriverRule.binary_len]
+                            if t1:32 ~= 0 then
+                                t1:32 = mem32[a0 + DriverRule.pci_class]
+                                a1 = mem64[stack + frame.cls]
+                                if t1 == a1 then
+                                    t1:32 = mem32[a0 + DriverRule.pci_subclass]
+                                    a1 = mem64[stack + frame.sub]
+                                    if t1 == a1 then
+                                        t1:32 = mem32[a0 + DriverRule.vendor_id]
+                                        a1 = mem64[stack + frame.vid]
+                                        if t1 == a1 then
+                                            t1:32 = mem32[a0 + DriverRule.device_id]
+                                            a1 = mem64[stack + frame.did]
+                                            if t1 == 0 then
+                                                rule := a0
+                                                break
+                                            elseif t1 == a1 then
+                                                rule := a0
+                                                break
+                                            end
+                                        end
+                                    end
+                                end
+                            end
+                        end
+                        ridx += 1
+                    end
+
+                    if rule == 0 then
+                        a0 = sc.SYS_HANDLE_CLOSE
+                        a1 := pci_h
+                        a2 = 0
+                        a3 = 0
+                        a4 = 0
+                        a5 = 0
+                        invoke usys.u_syscall5
+                        ord += 1
+                        continue
+                    end
+
+                    // Load driver binary from H_INITRD, falling back to /System/Drivers/<binary> on GFS
+                    a0 := rule
+                    a0 += DriverRule.binary
+                    invoke overseer_load_initrd_gex
+                    if r0 == 0 then
+                        addr @t0, k_storage_chan_h
+                        t1 = mem64[t0]
+                        if t1 ~= 0 then
+                            addr_stack @a0, frame.gpath
+                            addr @a1, str_gfs_drvpfx
+                            a2 = 15
+                            invoke mem.copy
+                            addr_stack @a0, frame.gpath
+                            a0 += 15
+                            a1 := rule
+                            a1 += DriverRule.binary
+                            a2:32 = mem32[rule + DriverRule.binary_len]
+                            invoke mem.copy
+                            addr_stack @a0, frame.gpath
+                            a1:32 = mem32[rule + DriverRule.binary_len]
+                            a1 += 15
+                            invoke overseer_load_gfs_gex
+                        end
+                    end
+                    if r0 == 0 then
+                        a0 = sc.SYS_HANDLE_CLOSE
+                        a1 := pci_h
+                        a2 = 0
+                        a3 = 0
+                        a4 = 0
+                        a5 = 0
+                        invoke usys.u_syscall5
+                        ord += 1
+                        continue
+                    end
+                    mem64[stack + frame.img_h] = r0
+
+                    t0 = 0
+                    mem64[stack + frame.net1_cli] = t0
+                    mem64[stack + frame.net1_srv] = t0
+                    mem64[stack + frame.ho_cli] = t0
+                    mem64[stack + frame.ho_srv] = t0
+                    mem64[stack + frame.drv_job] = t0
+
+                    // Create NET1 channel pair (net1_cli, net1_srv)
+                    a0 = sc.SYS_CHAN_CREATE
+                    movi @a1, H_ROOT_JOB
+                    a2 = 16
+                    a3 = 0
+                    addr_stack @a4, frame.pair
+                    a5 = 0
+                    invoke usys.u_syscall5
+                    if r1 ~= err.OK then
+                        goto .spawn_fail
+                    end
+                    addr_stack @t0, frame.pair
+                    t1 = mem64[t0 + 0]
+                    mem64[stack + frame.net1_cli] = t1
+                    t1 = mem64[t0 + 8]
+                    mem64[stack + frame.net1_srv] = t1
+
+                    // Create RHO1 handover channel pair (ho_cli, ho_srv)
+                    a0 = sc.SYS_CHAN_CREATE
+                    movi @a1, H_ROOT_JOB
+                    a2 = 16
+                    a3 = 0
+                    addr_stack @a4, frame.pair
+                    a5 = 0
+                    invoke usys.u_syscall5
+                    if r1 ~= err.OK then
+                        goto .spawn_fail
+                    end
+                    addr_stack @t0, frame.pair
+                    t1 = mem64[t0 + 0]
+                    mem64[stack + frame.ho_cli] = t1
+                    t1 = mem64[t0 + 8]
+                    mem64[stack + frame.ho_srv] = t1
+
+                    // Create isolated 16 MiB child Job for the microdriver
+                    a0 = sc.SYS_JOB_CREATE
+                    movi @a1, H_ROOT_JOB
+                    a2 = 0
+                    a3 = 0
+                    a4 = 0
+                    a5 = 0
+                    invoke usys.u_syscall5
+                    if r1 ~= err.OK then
+                        goto .spawn_fail
+                    end
+                    mem64[stack + frame.drv_job] = r0
+
+                    addr @t0, quota_buf
+                    movi @t1, 16777216
+                    mem64[t0 + st.JobQuotaDesc.mem_limit] = t1
+                    t1 = 100
+                    mem32[t0 + st.JobQuotaDesc.cpu_weight] = t1:32
+                    t1 = 64
+                    mem32[t0 + st.JobQuotaDesc.max_handles] = t1:32
+                    t1 = 0
+                    mem64[t0 + st.JobQuotaDesc.cpu_mask] = t1
+                    mem64[t0 + st.JobQuotaDesc.flags] = t1
+                    a0 = sc.SYS_JOB_SET_QUOTA
+                    a1 = mem64[stack + frame.drv_job]
+                    addr @a2, quota_buf
+                    a3 = 0
+                    a4 = 0
+                    a5 = 0
+                    invoke usys.u_syscall5
+                    if r1 ~= err.OK then
+                        goto .spawn_fail
+                    end
+
+                    // Pre-wire exact user/lib/driver.asm 3-slot contract:
+                    //   Slot 3 (H_DRV_PCI):      pci_h    (GRANT_MOVE, RIGHT_ALL)
+                    //   Slot 4 (H_DRV_CLIENT):   net1_srv (GRANT_MOVE, RIGHT_ALL)
+                    //   Slot 5 (H_DRV_HANDOVER): ho_srv   (GRANT_MOVE, RIGHT_ALL)
+                    addr @t0, grants_buf
+                    mem64[t0 + st.HandleGrant.src_handle] = pci_h
+                    t1 = 3
+                    mem32[t0 + st.HandleGrant.dst_slot] = t1:32
+                    movi @t1, typ.RIGHT_ALL
+                    mem32[t0 + st.HandleGrant.rights_mask] = t1:32
+                    t1 = st.GRANT_MOVE
+                    mem32[t0 + st.HandleGrant.flags] = t1:32
+                    t1 = 0
+                    mem32[t0 + st.HandleGrant.pad] = t1:32
+
+                    t0 += st.HandleGrant.SIZE
+                    t1 = mem64[stack + frame.net1_srv]
+                    mem64[t0 + st.HandleGrant.src_handle] = t1
+                    t1 = 4
+                    mem32[t0 + st.HandleGrant.dst_slot] = t1:32
+                    movi @t1, typ.RIGHT_ALL
+                    mem32[t0 + st.HandleGrant.rights_mask] = t1:32
+                    t1 = st.GRANT_MOVE
+                    mem32[t0 + st.HandleGrant.flags] = t1:32
+                    t1 = 0
+                    mem32[t0 + st.HandleGrant.pad] = t1:32
+
+                    t0 += st.HandleGrant.SIZE
+                    t1 = mem64[stack + frame.ho_srv]
+                    mem64[t0 + st.HandleGrant.src_handle] = t1
+                    t1 = 5
+                    mem32[t0 + st.HandleGrant.dst_slot] = t1:32
+                    movi @t1, typ.RIGHT_ALL
+                    mem32[t0 + st.HandleGrant.rights_mask] = t1:32
+                    t1 = st.GRANT_MOVE
+                    mem32[t0 + st.HandleGrant.flags] = t1:32
+                    t1 = 0
+                    mem32[t0 + st.HandleGrant.pad] = t1:32
+
+                    addr @t0, desc_buf
+                    addr @t1, grants_buf
+                    mem64[t0 + st.ProcSpawnDesc.grants_ptr] = t1
+                    t1 = 3
+                    mem32[t0 + st.ProcSpawnDesc.grants_len] = t1:32
+                    t1 = 0
+                    mem32[t0 + st.ProcSpawnDesc.flags] = t1:32
+                    mem64[t0 + st.ProcSpawnDesc.entry_arg] = t1
+                    movi @t1, 65536
+                    mem64[t0 + st.ProcSpawnDesc.stack_bytes] = t1
+                    t1 = 0
+                    mem64[t0 + st.ProcSpawnDesc.bootstrap_vmo] = t1
+                    mem64[t0 + st.ProcSpawnDesc.exception_port] = t1
+                    mem64[t0 + st.ProcSpawnDesc.name_ptr] = rule
+                    t1:32 = mem32[rule + DriverRule.name_len]
+                    mem32[t0 + st.ProcSpawnDesc.name_len] = t1:32
+                    t1 = 0
+                    mem32[t0 + st.ProcSpawnDesc.pad] = t1:32
+
+                    a0 = sc.SYS_PROC_SPAWN
+                    a1 = mem64[stack + frame.drv_job]
+                    a2 = mem64[stack + frame.img_h]
+                    addr @a3, desc_buf
+                    a4 = 0
+                    a5 = 0
+                    invoke usys.u_syscall5
+                    if r1 ~= err.OK then
+                        goto .spawn_fail
+                    end
+
+                    // Spawn succeeded! pci_h, net1_srv, ho_srv were moved to child.
+                    // Close our img_h handle and wire k_net_dev_h = net1_cli for network.exe!
+                    addr @t0, k_drv_net_proc_h
+                    mem64[t0] = r0
+                    t1 = mem64[stack + frame.drv_job]
+                    addr @t0, k_drv_net_job_h
+                    mem64[t0] = t1
+                    t1 = mem64[stack + frame.ho_cli]
+                    addr @t0, k_drv_net_ho_h
+                    mem64[t0] = t1
+                    t1 = mem64[stack + frame.net1_cli]
+                    addr @t0, k_net_dev_h
+                    mem64[t0] = t1
+
+                    a0 = sc.SYS_HANDLE_CLOSE
+                    a1 = mem64[stack + frame.img_h]
+                    a2 = 0
+                    a3 = 0
+                    a4 = 0
+                    a5 = 0
+                    invoke usys.u_syscall5
+
+                    addr @a0, msg_drv_auto
+                    invoke log_cstr
+                    a0 := rule
+                    invoke log_cstr
+                    addr @a0, msg_nl
+                    invoke log_cstr
+                    break
+
+                .spawn_fail:
+                    a0 = sc.SYS_HANDLE_CLOSE
+                    a1 := pci_h
+                    a2 = 0
+                    a3 = 0
+                    a4 = 0
+                    a5 = 0
+                    invoke usys.u_syscall5
+                    a1 = mem64[stack + frame.img_h]
+                    if a1 ~= 0 then
+                        a0 = sc.SYS_HANDLE_CLOSE
+                        a2 = 0
+                        a3 = 0
+                        a4 = 0
+                        a5 = 0
+                        invoke usys.u_syscall5
+                    end
+                    a1 = mem64[stack + frame.net1_cli]
+                    if a1 ~= 0 then
+                        a0 = sc.SYS_HANDLE_CLOSE
+                        a2 = 0
+                        a3 = 0
+                        a4 = 0
+                        a5 = 0
+                        invoke usys.u_syscall5
+                    end
+                    a1 = mem64[stack + frame.net1_srv]
+                    if a1 ~= 0 then
+                        a0 = sc.SYS_HANDLE_CLOSE
+                        a2 = 0
+                        a3 = 0
+                        a4 = 0
+                        a5 = 0
+                        invoke usys.u_syscall5
+                    end
+                    a1 = mem64[stack + frame.ho_cli]
+                    if a1 ~= 0 then
+                        a0 = sc.SYS_HANDLE_CLOSE
+                        a2 = 0
+                        a3 = 0
+                        a4 = 0
+                        a5 = 0
+                        invoke usys.u_syscall5
+                    end
+                    a1 = mem64[stack + frame.ho_srv]
+                    if a1 ~= 0 then
+                        a0 = sc.SYS_HANDLE_CLOSE
+                        a2 = 0
+                        a3 = 0
+                        a4 = 0
+                        a5 = 0
+                        invoke usys.u_syscall5
+                    end
+                    a1 = mem64[stack + frame.drv_job]
+                    if a1 ~= 0 then
+                        a0 = sc.SYS_JOB_KILL
+                        a2 = 0
+                        a3 = 0
+                        a4 = 0
+                        a5 = 0
+                        invoke usys.u_syscall5
+                        a0 = sc.SYS_HANDLE_CLOSE
+                        a1 = mem64[stack + frame.drv_job]
+                        a2 = 0
+                        a3 = 0
+                        a4 = 0
+                        a5 = 0
+                        invoke usys.u_syscall5
+                    end
+                    ord += 1
+                end
+            .done:
+                r0 = 0
+                r1 = 0
+            end
+            ret
+        end
+
     align 4
     run_pid1_overseer:
         do
@@ -11135,6 +12185,15 @@ _start:
                 mem64[t0] = t1
                 addr @t0, k_net_recoveries
                 mem64[t0] = t1
+                addr @t0, k_drv_net_job_h
+                mem64[t0] = t1
+                addr @t0, k_drv_net_proc_h
+                mem64[t0] = t1
+                addr @t0, k_drv_net_ho_h
+                mem64[t0] = t1
+
+                // Load declarative boot.toml policy from initrd (re-checked against GFS /Settings/boot.toml after mount!)
+                invoke overseer_load_boot_policy
 
                 // Pre-carve & cache sealed agent.exe, network.exe, and NX data VMO init.lua from Slot 5 RO initrd!
                 addr @a0, str_agent_gex
@@ -11362,6 +12421,9 @@ _start:
                             addr @a0, msg_k_gfs_ok
                             invoke con_write_verbose
 
+                            // Reload boot.toml from GFS /Settings/boot.toml if present (overrides initrd policy)
+                            invoke overseer_load_boot_policy
+
                             // Boot-from-GFS /System/Services/ (keep k_net_initrd_img_h as immutable recovery fallback!)
                             addr @a0, str_gfs_svc_net
                             a1 = 27
@@ -11426,6 +12488,9 @@ _start:
             .gfs_boot_done:
                 // Load capability-native user registry from raw GFS /Users/users.toml (or synthesize default admin)
                 invoke overseer_load_users
+
+                // Conflict-free DEV_KIND_PCI_RAW microdriver auto-discovery (only when k_net_dev_h == 0)
+                invoke overseer_auto_discover_net_driver
 
                 // Boot TUI Stage 5 (GeodeFS Storage) completion -> 75%
                 addr @t0, k_storage_chan_h
@@ -12939,6 +14004,11 @@ _start:
                 invoke overseer_close_h
                 addr @a0, k_stor_blob_h
                 invoke overseer_close_h
+                addr @a0, k_drv_net_ho_h
+                invoke overseer_close_h
+                addr @a0, k_drv_net_job_h
+                addr @a1, k_drv_net_proc_h
+                invoke overseer_kill_job
             end
             ret
         end
@@ -12947,8 +14017,15 @@ emit mem.text
 emit str.text
 emit toml.text
 emit codec.text
+emit crc.text
 emit b2b.text
+emit blake3.text
+emit fe.text
+emit s512.text
+emit ed25519.text
 emit argon2.text
+emit exefmt.text
+emit exefmt.text_sig0
 emit grd1.text
 emit usys.text
 emit btui.text
