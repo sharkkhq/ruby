@@ -1,0 +1,326 @@
+// user/drivers/audio/audio_core.hydro — Pure Freestanding Multi-Client Audio Mixer, Gain & HDA Graph Engine
+// Compiled by: hydro compile -t portable -I . -I /home/sky/Projects/sapphire user/drivers/audio/audio_core.hydro -o user/drivers/audio/audio_core.asm
+// Zero heap, 100% dual-arch portable (sysv_x64 + aapcs64), TOCTOU-safe, cycle-safe, host-testable.
+
+export const MAX_AUD_STREAMS: u32       = 8
+export const AUD_RING_HEADER_BYTES: u32 = 64
+export const AUD_RING_CAP_FRAMES: u32   = 16368
+export const AUD_PERIOD_FRAMES: u32     = 1024
+
+// Offsets inside AudRingHeader (must match user/lib/audio_messages.asm)
+const RING_OFF_WRITE_IDX: u32           = 24
+const RING_OFF_READ_IDX: u32            = 28
+const RING_OFF_UNDERRUNS: u32           = 32
+
+// Intel HDA Widget Types & Pin Capabilities
+export const HDA_MAX_WIDGETS: u32       = 64
+export const HDA_MAX_CONNS: u32         = 8
+export const HDA_MAX_PATH_NODES: u32    = 8
+
+export const HDA_WTYPE_AUDIO_OUT: u8    = 0     // DAC
+export const HDA_WTYPE_AUDIO_IN: u8     = 1     // ADC
+export const HDA_WTYPE_MIXER: u8        = 2
+export const HDA_WTYPE_SELECTOR: u8     = 3
+export const HDA_WTYPE_PIN: u8          = 4
+
+export const HDA_PIN_CAP_OUT: u32       = 1 << 4
+export const HDA_PIN_CONN_NONE: u8      = 1     // Default Config [31:30] == 0b01: No Physical Connection
+
+// ---- Server-Side Audio Stream Slot (32 bytes, layout=c) ----
+export struct StreamSlot
+    active:       u32                           // +0x00 1 if active, 0 if free
+    owner_client: u32                           // +0x04 client slot index owning this stream
+    ring_va:      *u8                           // +0x08 mapped VA of 64 KiB shared PCM ring VmObj
+    vmo_h:        u64                           // +0x10 VmObj handle in audio.exe
+    read_idx:     u32                           // +0x18 server-authoritative monotonic read cursor
+    stream_id:    u32                           // +0x1C 1-based stream identifier
+end
+const assert(sizeof(StreamSlot) == 32)
+
+// ---- Intel HDA Codec Widget Descriptor (24 bytes, layout=c) ----
+export struct HdaWidget
+    nid:         u8                             // +0x00 node ID
+    wtype:       u8                             // +0x01 HDA_WTYPE_* (bits [23:20] of Audio Widget Caps)
+    conn_count:  u8                             // +0x02 number of valid entries in conns[] (<= 8)
+    pin_conn:    u8                             // +0x03 Default Config [31:30]: 0=Jack, 1=None, 2=Fixed, 3=Both
+    pin_caps:    u32                            // +0x04 Pin Capabilities (param 0x0C)
+    widget_caps: u32                            // +0x08 Audio Widget Capabilities (param 0x09)
+    conns:       [8]u8                          // +0x0C upstream connection list NIDs
+    pad:         u32                            // +0x14
+end
+const assert(sizeof(HdaWidget) == 24)
+
+// ---- Intel HDA Output Path Result (16 bytes, layout=c) ----
+export struct HdaPathResult
+    found:    u32                               // +0x00 1 if valid DAC -> ... -> Pin path found
+    path_len: u32                               // +0x04 node count in nids[] (2..8)
+    nids:     [8]u8                             // +0x08 ordered DAC [0] -> ... -> Pin [path_len - 1]
+end
+const assert(sizeof(HdaPathResult) == 16)
+
+region text
+    // ---- Endian-Safe LE Helpers ----
+    function rd_le32(p: *const u8): u32
+        local b0: u32 = p[0] as u32
+        local b1: u32 = (p[1] as u32) << 8
+        local b2: u32 = (p[2] as u32) << 16
+        local b3: u32 = (p[3] as u32) << 24
+        return b0 | b1 | b2 | b3
+    end
+
+    function wr_le32(p: *u8, v: u32)
+        p[0] = (v & 0xFF) as u8
+        p[1] = ((v >> 8) & 0xFF) as u8
+        p[2] = ((v >> 16) & 0xFF) as u8
+        p[3] = ((v >> 24) & 0xFF) as u8
+    end
+
+    function rd_le_i16(p: *const u8): i32
+        local lo: u32 = p[0] as u32
+        local hi: u32 = (p[1] as u32) << 8
+        local raw: u16 = (lo | hi) as u16
+        local signed16: i16 = raw as i16
+        return signed16 as i32
+    end
+
+    function wr_le_i16(p: *u8, v: i16)
+        local raw: u16 = v as u16
+        p[0] = (raw & 0xFF) as u8
+        p[1] = ((raw >> 8) & 0xFF) as u8
+    end
+
+    // ---- Perceptual Quadratic Master Gain (Q16.16: 0..65536) ----
+    // 0% -> 0, 50% -> 16384 (0.25x = -12 dB), 100% -> 65536 (1.0x = 0 dB); 0 when muted.
+    export function gain_q16(volume_pct: u32, muted: u32): u32
+        if muted ~= 0 then
+            return 0
+        end
+        local v: u32 = volume_pct
+        if v > 100 then
+            v = 100
+        end
+        local sq: u64 = (v as u64) * (v as u64)
+        local scaled: u64 = (sq * 65536) / 10000
+        return scaled as u32
+    end
+
+    // ---- Saturating i32 -> i16 Clamp ([-32768, 32767], never wraps) ----
+    export function saturate_i16(sample: i32): i16
+        if sample > 32767 then
+            return 32767
+        end
+        if sample < -32768 then
+            return -32768
+        end
+        return sample as i16
+    end
+
+    // ---- TOCTOU-Safe Lock-Free Ring Availability Snapshot ----
+    // Snapshots write_idx ONCE and clamps (write_idx - server_read_idx) <= cap_frames.
+    // Defeats malicious clients overwriting write_idx to 0xFFFFFFFF!
+    export function ring_avail_frames(ring_va: *const u8, server_read_idx: u32, cap_frames: u32): u32
+        local write_idx: u32 = rd_le32(&ring_va[RING_OFF_WRITE_IDX])
+        local avail: u32 = write_idx - server_read_idx
+        if avail > cap_frames then
+            avail = cap_frames
+        end
+        return avail
+    end
+
+    // ---- Multi-Stream Saturating Mixer + Perceptual Master Gain ----
+    // Mixes `frames` stereo S16_LE frames from up to `stream_count` (<= 8) active streams into `out_pcm`.
+    // Returns 1 if any stream had audio frames, 0 if all streams are silent/drained (0% idle CPU trigger!).
+    export function mix_period(
+        streams: *StreamSlot,
+        stream_count: u32,
+        out_pcm: *u8,
+        frames: u32,
+        volume_pct: u32,
+        muted: u32
+    ): u32
+        local scount: u32 = stream_count
+        if scount > MAX_AUD_STREAMS then
+            scount = MAX_AUD_STREAMS
+        end
+        local fcount: u32 = frames
+        if fcount > AUD_PERIOD_FRAMES then
+            fcount = AUD_PERIOD_FRAMES
+        end
+
+        local gain: u32 = gain_q16(volume_pct, muted)
+        local take: [8]u32
+        local base_idx: [8]u32
+        local any_audio: u32 = 0
+
+        // Phase 1: Snapshot each active stream's write_idx ONCE (TOCTOU-proof)
+        for s in 0 ..< scount do
+            take[s] = 0
+            base_idx[s] = 0
+            if streams[s].active ~= 0 then
+                local rva: *u8 = streams[s].ring_va
+                if (rva as u64) ~= 0 then
+                    local ridx: u32 = streams[s].read_idx
+                    local avail: u32 = ring_avail_frames(rva, ridx, AUD_RING_CAP_FRAMES)
+                    if avail > fcount then
+                        avail = fcount
+                    end
+                    take[s] = avail
+                    base_idx[s] = ridx % AUD_RING_CAP_FRAMES
+                    if avail > 0 then
+                        any_audio = 1
+                    end
+                end
+            end
+        end
+
+        // Phase 2: Accumulate stereo i32 samples across all active streams, apply gain, saturate to i16
+        for f in 0 ..< fcount do
+            local acc_l: i32 = 0
+            local acc_r: i32 = 0
+
+            for s in 0 ..< scount do
+                if f < take[s] then
+                    local slot: u32 = base_idx[s] + f
+                    if slot >= AUD_RING_CAP_FRAMES then
+                        slot -= AUD_RING_CAP_FRAMES
+                    end
+                    local off: u32 = AUD_RING_HEADER_BYTES + (slot * 4)
+                    local rva: *const u8 = streams[s].ring_va
+                    acc_l += rd_le_i16(&rva[off])
+                    acc_r += rd_le_i16(&rva[off + 2])
+                end
+            end
+
+            // Apply quadratic perceptual master gain (Q16.16) using 64-bit intermediate (no overflow!)
+            local gl: i64 = ((acc_l as i64) * (gain as i64)) >> 16
+            local gr: i64 = ((acc_r as i64) * (gain as i64)) >> 16
+            local out_l: i16 = saturate_i16(gl as i32)
+            local out_r: i16 = saturate_i16(gr as i32)
+
+            local doff: u32 = f * 4
+            wr_le_i16(&out_pcm[doff], out_l)
+            wr_le_i16(&out_pcm[doff + 2], out_r)
+        end
+
+        // Phase 3: Advance server read cursors & publish read_idx / underruns into shared headers
+        for s in 0 ..< scount do
+            if streams[s].active ~= 0 then
+                local rva: *u8 = streams[s].ring_va
+                if (rva as u64) ~= 0 then
+                    if take[s] > 0 then
+                        local new_ridx: u32 = streams[s].read_idx + take[s]
+                        streams[s].read_idx = new_ridx
+                        wr_le32(&rva[RING_OFF_READ_IDX], new_ridx)
+                    else
+                        local ucnt: u32 = rd_le32(&rva[RING_OFF_UNDERRUNS])
+                        wr_le32(&rva[RING_OFF_UNDERRUNS], ucnt + 1)
+                    end
+                end
+            end
+        end
+
+        return any_audio
+    end
+
+    // ---- Internal Helper: Find Widget Index by NID ----
+    function hda_find_idx_by_nid(widgets: *const HdaWidget, n: u32, nid: u8): i32
+        for i in 0 ..< n do
+            if widgets[i].nid == nid then
+                return i as i32
+            end
+        end
+        return -1
+    end
+
+    // ---- Bounded Cycle-Safe HDA Widget Graph BFS ----
+    // Finds shortest path: Audio Output (DAC, type=0) -> [optional Mixer/Selector] -> Output Pin (type=4).
+    // Uses 64-bit visited bitmap over max_nodes <= 64 to defeat malicious or buggy firmware cycles!
+    export function hda_find_output_path(
+        widgets: *const HdaWidget,
+        count: u32,
+        out_path: *HdaPathResult
+    ): u32
+        out_path.found = 0
+        out_path.path_len = 0
+        for k in 0 ..< HDA_MAX_PATH_NODES do
+            out_path.nids[k] = 0
+        end
+
+        local n: u32 = count
+        if n > HDA_MAX_WIDGETS then
+            n = HDA_MAX_WIDGETS
+        end
+        if n == 0 then
+            return 0
+        end
+
+        local queue: [64]u8
+        local child_of: [64]u8
+
+        // Try each Output-capable, physically connected Pin Complex as BFS root (walking upstream to DAC)
+        for pin_i in 0 ..< n do
+            local pw_type: u8 = widgets[pin_i].wtype
+            local pw_caps: u32 = widgets[pin_i].pin_caps
+            local pw_conn: u8 = widgets[pin_i].pin_conn
+
+            if pw_type == HDA_WTYPE_PIN and ((pw_caps & HDA_PIN_CAP_OUT) ~= 0) and pw_conn ~= HDA_PIN_CONN_NONE then
+                local visited: u64 = (1 as u64) << (pin_i as u64)
+                local q_head: u32 = 0
+                local q_tail: u32 = 1
+                queue[0] = pin_i as u8
+                child_of[pin_i] = 0xFF
+
+                while q_head < q_tail do
+                    local cur_idx: u32 = queue[q_head] as u32
+                    q_head += 1
+
+                    local ccnt: u32 = widgets[cur_idx].conn_count as u32
+                    if ccnt > HDA_MAX_CONNS then
+                        ccnt = HDA_MAX_CONNS
+                    end
+
+                    for c in 0 ..< ccnt do
+                        local up_nid: u8 = widgets[cur_idx].conns[c]
+                        local up_i: i32 = hda_find_idx_by_nid(widgets, n, up_nid)
+                        if up_i >= 0 then
+                            local uidx: u32 = up_i as u32
+                            local bit: u64 = (1 as u64) << (uidx as u64)
+                            if (visited & bit) == 0 then
+                                local utype: u8 = widgets[uidx].wtype
+                                if utype == HDA_WTYPE_AUDIO_OUT then
+                                    // Found a DAC! Reconstruct ordered path: DAC -> ... -> Pin
+                                    local plen: u32 = 0
+                                    out_path.nids[plen] = widgets[uidx].nid
+                                    plen += 1
+
+                                    local walk: u32 = cur_idx
+                                    while walk ~= 0xFF and plen < HDA_MAX_PATH_NODES do
+                                        out_path.nids[plen] = widgets[walk].nid
+                                        plen += 1
+                                        walk = child_of[walk] as u32
+                                    end
+
+                                    // Verify path reached the starting Pin within HDA_MAX_PATH_NODES
+                                    if out_path.nids[plen - 1] == widgets[pin_i].nid then
+                                        out_path.found = 1
+                                        out_path.path_len = plen
+                                        return 1
+                                    end
+                                elseif utype == HDA_WTYPE_MIXER or utype == HDA_WTYPE_SELECTOR then
+                                    visited = visited | bit
+                                    if q_tail < HDA_MAX_WIDGETS then
+                                        child_of[uidx] = cur_idx as u8
+                                        queue[q_tail] = uidx as u8
+                                        q_tail += 1
+                                    end
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+
+        return 0
+    end
+end
