@@ -2162,7 +2162,7 @@ end
         end
 
     // test_iommu_hw_active() -> ret0=OK or negative failure code
-    // Verifies architecture-specific hardware IOMMU (1=Intel VT-d on x86_64, 2=ARM SMMUv3 on aarch64) is active with 0 faults.
+    // Verifies architecture-specific hardware IOMMU (1=Intel VT-d or 3=AMD-Vi on x86_64, 2=ARM SMMUv3 on aarch64) is active with 0 faults.
     align 4
     contract test_iommu_hw_active
         inputs    none
@@ -2173,10 +2173,30 @@ end
     end
     test_iommu_hw_active:
         do
-            let r0 @ abi.ret0
+            let a0 @ abi.arg0, r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
             frame save abi.lr, align 16
+                invoke plat.plat_get_info
+                t0:32 = mem32[r0 + pt.PlatformInfo.iommu_flags]
+                t1 = KTEST_IOMMU_EXPECT_KIND
+                movi @a0, pt.PLAT_F_IOMMU_VTD
+                a0 &= t0
+                if a0 ~= 0 then
+                    t1 = iommu.IOMMU_KIND_VTD
+                else
+                    movi @a0, pt.PLAT_F_IOMMU_AMDVI
+                    a0 &= t0
+                    if a0 ~= 0 then
+                        t1 = iommu.IOMMU_KIND_AMDVI
+                    else
+                        movi @a0, pt.PLAT_F_IOMMU_SMMUV3
+                        a0 &= t0
+                        if a0 ~= 0 then
+                            t1 = iommu.IOMMU_KIND_SMMUV3
+                        end
+                    end
+                end
                 invoke iommu.iommu_is_active
-                if r0 ~= KTEST_IOMMU_EXPECT_KIND then
+                if r0 ~= t1 then
                     r0 = -801
                     goto .done
                 end

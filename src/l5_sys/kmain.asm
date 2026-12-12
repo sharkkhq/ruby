@@ -83,6 +83,8 @@ str_d_hw_probe:
     byte "IOMMU ", 0xc2, 0xb7, " PCIe ", 0xc2, 0xb7, " IRQ", 0
 str_d_hw_vtd:
     byte "VT-d + PCIe ECAM", 0
+str_d_hw_amdvi:
+    byte "AMD-Vi + PCIe ECAM", 0
 str_d_hw_smmu:
     byte "SMMUv3 + PCIe ECAM", 0
 str_d_hw_ecam:
@@ -365,6 +367,13 @@ region text
             t1 &= r0
             if t1 ~= 0 then
                 addr @r0, str_d_hw_vtd
+                ret
+            end
+            t1 = iflg
+            movi @r0, pt.PLAT_F_IOMMU_AMDVI
+            t1 &= r0
+            if t1 ~= 0 then
+                addr @r0, str_d_hw_amdvi
                 ret
             end
             t1 = iflg

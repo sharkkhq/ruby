@@ -50,7 +50,7 @@ struct PlatformInfo, layout=c
     fadt_reset_space: u8        // +0x89 ACPI FADT RESET_REG GAS address space ID
     fadt_slp_typa:    u8        // +0x8a ACPI S5 SLP_TYPa value
     fadt_slp_typb:    u8        // +0x8b ACPI S5 SLP_TYPb value
-    pad0:             u32       // +0x8c Reserved alignment padding
+    iommu_devid:      u32       // +0x8c AMD-Vi IVHD PCI DeviceID (bus<<8|dev<<3|func)
     rtc_pa:           u64       // +0x90 Probed PL031 RTC MMIO PA (aarch64 FDT arm,pl031)
     iommu_base:       u64       // +0x98 Primary IOMMU register physical base (DMAR DRHD / IVRS IVHD / SMMUv3)
     iommu_flags:      u32       // +0xa0 PLAT_F_IOMMU_* bitmask
@@ -83,7 +83,7 @@ assert PlatformInfo.fadt_reset_val   == 0x88
 assert PlatformInfo.fadt_reset_space == 0x89
 assert PlatformInfo.fadt_slp_typa    == 0x8a
 assert PlatformInfo.fadt_slp_typb    == 0x8b
-assert PlatformInfo.pad0             == 0x8c
+assert PlatformInfo.iommu_devid      == 0x8c
 assert PlatformInfo.rtc_pa           == 0x90
 assert PlatformInfo.iommu_base       == 0x98
 assert PlatformInfo.iommu_flags      == 0xa0

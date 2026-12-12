@@ -43,6 +43,7 @@ def main() -> int:
     ap.add_argument("--e1000e", action="store_true")
     ap.add_argument("--rng", action="store_true")
     ap.add_argument("--iommu", action="store_true")
+    ap.add_argument("--iommu-kind", default="vtd", choices=("vtd", "amdvi"))
     ap.add_argument("--iommu-aw", type=int, default=None, choices=(39, 48))
     ap.add_argument("--gpu", action="store_true")
     ap.add_argument("--net-listen", default=None)
@@ -133,10 +134,13 @@ def main() -> int:
                     "-no-reboot",
                 ]
                 if args.iommu:
-                    vtd = "intel-iommu,intremap=off"
-                    if args.iommu_aw is not None:
-                        vtd += f",aw-bits={args.iommu_aw}"
-                    cmd += ["-device", vtd]
+                    if args.iommu_kind == "amdvi":
+                        cmd += ["-device", "amd-iommu,intremap=off,dma-remap=on"]
+                    else:
+                        vtd = "intel-iommu,intremap=off"
+                        if args.iommu_aw is not None:
+                            vtd += f",aw-bits={args.iommu_aw}"
+                        cmd += ["-device", vtd]
             else:
                 mach = "virt,gic-version=3,iommu=smmuv3" if args.iommu else "virt,gic-version=3"
                 cmd = qemu_cmd("aarch64") + [

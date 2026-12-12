@@ -734,19 +734,33 @@ region text
                                 if t1 ~= 0 then
                                     a5 = mem64[a2 + 8]  // IVHD IOMMU Base Address
                                     if a5 ~= 0 then
-                                        t0 = mem64[pinfo + pt.PlatformInfo.iommu_base]
+                                        // Require 16 KiB MMIO alignment and matching PCIe segment group
+                                        t0 = a5
+                                        t0 &= 0x3fff
                                         if t0 == 0 then
-                                            mem64[pinfo + pt.PlatformInfo.iommu_base] = a5
+                                            t0 = mem16[a2 + 16]
+                                            t1 = mem16[pinfo + pt.PlatformInfo.ecam_seg]
+                                            if t0 == t1 then
+                                                t0 = mem64[pinfo + pt.PlatformInfo.iommu_base]
+                                                if t0 == 0 then
+                                                    mem64[pinfo + pt.PlatformInfo.iommu_base] = a5
+                                                    t1 = mem16[a2 + 4]      // IVHD PCI DeviceID
+                                                    mem32[pinfo + pt.PlatformInfo.iommu_devid] = t1:32
+                                                end
+                                                // Deduplicate IVHD 0x10/0x11/0x40 blocks for the same physical unit
+                                                if a5 ~= t0 then
+                                                    t0:32 = mem32[pinfo + pt.PlatformInfo.iommu_count]
+                                                    t0:32 += 1
+                                                    mem32[pinfo + pt.PlatformInfo.iommu_count] = t0:32
+                                                end
+                                                t0:32 = mem32[pinfo + pt.PlatformInfo.iommu_flags]
+                                                t0 |= pt.PLAT_F_IOMMU_AMDVI
+                                                mem32[pinfo + pt.PlatformInfo.iommu_flags] = t0:32
+                                                t0 = mem64[pinfo + pt.PlatformInfo.flags]
+                                                t0 |= pt.PLAT_F_IOMMU_AMDVI
+                                                mem64[pinfo + pt.PlatformInfo.flags] = t0
+                                            end
                                         end
-                                        t0:32 = mem32[pinfo + pt.PlatformInfo.iommu_count]
-                                        t0:32 += 1
-                                        mem32[pinfo + pt.PlatformInfo.iommu_count] = t0:32
-                                        t0:32 = mem32[pinfo + pt.PlatformInfo.iommu_flags]
-                                        t0 |= pt.PLAT_F_IOMMU_AMDVI
-                                        mem32[pinfo + pt.PlatformInfo.iommu_flags] = t0:32
-                                        t0 = mem64[pinfo + pt.PlatformInfo.flags]
-                                        t0 |= pt.PLAT_F_IOMMU_AMDVI
-                                        mem64[pinfo + pt.PlatformInfo.flags] = t0
                                     end
                                 end
                             end

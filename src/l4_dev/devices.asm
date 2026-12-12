@@ -1568,7 +1568,7 @@ region text
                     goto .done
                 end
 
-                // Skip PCI Bridge Devices (base class 0x06: Host/ISA/PCI-PCI bridge)
+                // Skip PCI Bridge Devices (base class 0x06) and Hardware IOMMU endpoints (0x0806)
                 a0 := bdf
                 a1 = 0x08
                 invoke pci_cfg_read32
@@ -1577,6 +1577,12 @@ region text
                 t0 >>= 24
                 t0 &= 0xff
                 if t0 == 0x06 then
+                    goto .done
+                end
+                t0 = r0
+                t0 >>= 16
+                t0 &= 0xffff
+                if t0 == 0x0806 then
                     goto .done
                 end
 

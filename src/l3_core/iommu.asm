@@ -21,6 +21,7 @@ import "l2/vmm.asm" as vmm
 IOMMU_NONE          = 0
 IOMMU_KIND_VTD      = 1
 IOMMU_KIND_SMMUV3   = 2
+IOMMU_KIND_AMDVI    = 3
 
 IOMMU_MAX_DOMAINS   = 64                    // domain IDs 1..64 (0 reserved/invalid)
 IOMMU_MAX_EXTENTS   = 64                    // 64 coalescing extents per domain (64 * 16 B = 1 KiB/domain)
@@ -51,6 +52,35 @@ VTD_GSTS_PERSIST    = 0x86800000            // TES | QIES | IRES | CFIS (mask ou
 VTD_CCMD_GLOBAL     = 0xA000000000000000    // ICC(63) | CIRG=01 Global(61)
 VTD_IOTLB_GLOBAL    = 0x9003000000000000    // IVT(63) | IIRG=01 Global(60) | DR(49) | DW(48)
 VTD_IOTLB_DOMAIN    = 0xA003000000000000    // IVT(63) | IIRG=10 Domain(61) | DR(49) | DW(48)
+
+// ---- AMD-Vi v1 Register Offsets, Commands & Descriptor Bits (x86_64, IVRS IVHD) ----
+AMDVI_MMIO_SIZE     = 0x4000                // 16 KiB (Page 0: Base/Ctrl/EFR; Page 2: Head/Tail/Status)
+AMDVI_DEVTAB_BASE   = 0x0000                // Device Table Base Address + Size[8:0] (0x1FF = 2 MiB)
+AMDVI_CMDBUF_BASE   = 0x0008                // Command Buffer Base Address + ComLen[59:56] (8 = 4 KiB)
+AMDVI_EVTLOG_BASE   = 0x0010                // Event Log Base Address + EventLen[59:56] (8 = 4 KiB)
+AMDVI_CTRL_REG      = 0x0018                // Control Register
+AMDVI_EXT_FEAT      = 0x0030                // Extended Feature Register (EFR)
+AMDVI_CMDBUF_HEAD   = 0x2000                // Command Buffer Head Pointer [18:4]
+AMDVI_CMDBUF_TAIL   = 0x2008                // Command Buffer Tail Pointer [18:4]
+AMDVI_EVTLOG_HEAD   = 0x2010                // Event Log Head Pointer [18:4]
+AMDVI_EVTLOG_TAIL   = 0x2018                // Event Log Tail Pointer [18:4]
+AMDVI_STATUS_REG    = 0x2020                // IOMMU Status Register (RW1C: bit0=EvtOverflow)
+
+AMDVI_CTRL_IOMMU_EN  = 1 << 0
+AMDVI_CTRL_EVTLOG_EN = 1 << 2
+AMDVI_CTRL_COHERENT  = 1 << 10
+AMDVI_CTRL_CMDBUF_EN = 1 << 12
+AMDVI_QUEUE_LEN_4K   = 0x0800000000000000   // 256 * 16 B = 4 KiB (ComLen/EventLen = 8)
+AMDVI_PA_MASK        = 0x000ffffffffff000   // 52-bit page-aligned physical address mask
+AMDVI_SEM_PA_MASK    = 0x000ffffffffffff8   // 52-bit 8-byte-aligned semaphore address mask
+AMDVI_DTE_ATTACH_DW0 = 0x6000000000000803   // IW(62) | IR(61) | Mode=4(11:9) | TV(1) | V(0)
+AMDVI_DTE_BLOCK_DW0  = 0x0000000000000003   // V(0)=1 | TV(1)=1 | Mode=0 | IR=0 | IW=0 (blocks all DMA)
+AMDVI_PDE_FLAGS      = 0x6000000000000001   // IW(62) | IR(61) | PR(0)=1 (bit 1 MBZ = 0)
+AMDVI_CMD_WAIT       = 0x1000000000000001   // COMPLETION_WAIT (Opcode=0x1) | Store(bit0)=1
+AMDVI_CMD_INV_DTE    = 0x2000000000000000   // INVALIDATE_DEVTAB_ENTRY (Opcode=0x2)
+AMDVI_CMD_INV_IOTLB  = 0x3000000000000000   // INVALIDATE_IOMMU_PAGES (Opcode=0x3)
+AMDVI_CMD_INV_ALL    = 0x8000000000000000   // INVALIDATE_IOMMU_ALL (Opcode=0x8)
+AMDVI_IOTLB_ALL_DW1  = 0x7ffffffffffff003   // Address=all-1s | PDE(1)=1 | S(0)=1 (entire domain)
 
 // ---- ARM SMMUv3 Register Offsets & Bits (aarch64) ----
 SMMU_MMIO_SIZE      = 0x20000
@@ -112,6 +142,9 @@ region rodata
     str_vtd_cap:    byte " cap=", 0
     str_vtd_ecap:   byte " ecap=", 0
     str_vtd_aw:     byte " aw=", 0
+    str_amdvi_ok:   byte "[IOMMU] AMD-Vi active base=", 0
+    str_amdvi_efr:  byte " efr=", 0
+    str_amdvi_dev:  byte " devid=", 0
     str_smmu_ok:    byte "[IOMMU] ARM SMMUv3 active base=", 0
     str_smmu_idr0:  byte " idr0=", 0
     str_smmu_idr1:  byte " idr1=", 0
@@ -136,6 +169,16 @@ region bss, nobits, align=64
     vtd_coherent:       reserve u32         // ECAP.C (bit 0): 1 = coherent page-table walk, 0 = clflush required
     vtd_root_tbl_pa:    reserve u64
     vtd_pt_ctx_pa:      reserve u64
+
+    // AMD-Vi v1 state (x86_64)
+    amdvi_devtab_pa:    reserve u64         // 2 MiB Device Table (65536 * 32 B; V=0 = 1:1 passthrough)
+    amdvi_cmdbuf_pa:    reserve u64         // 4 KiB Command Buffer (256 * 16 B)
+    amdvi_evtlog_pa:    reserve u64         // 4 KiB Event Log (256 * 16 B)
+    amdvi_sem_pa:       reserve u64         // 4 KiB dedicated COMPLETION_WAIT semaphore page (HHDM)
+    amdvi_sem_seq:      reserve u64         // monotonic COMPLETION_WAIT store token
+    amdvi_efr:          reserve u64         // Extended Feature Register snapshot
+    amdvi_fault_total:  reserve u64         // cumulative drained Event Log + EvtOverflow count
+    amdvi_cmd_tail:     reserve u32         // Command Buffer tail byte offset (0..4080, step 16)
 
     // ARM SMMUv3 state
     smmu_idr0:          reserve u32
@@ -481,7 +524,7 @@ end
             ret
         end
 
-    // iommu_is_active() -> ret0=0 (none), 1 (Intel VT-d), 2 (ARM SMMUv3)
+    // iommu_is_active() -> ret0=0 (none), 1 (Intel VT-d), 2 (ARM SMMUv3), 3 (AMD-Vi)
     align 4
     contract iommu_is_active
         inputs    none
@@ -605,13 +648,104 @@ if_arch x86
             ret
         end
 
-    // iommu_hw_flush_dom_locked(arg0=dom_id [0=global, 1..16=domain-selective])
+    // amdvi_cmd_push_locked(arg0=dw0, arg1=dw1) — enqueues 16-byte AMD-Vi command & rings CmdBufTail
+    align 4
+    contract amdvi_cmd_push_locked
+        inputs    abi.arg0, abi.arg1
+        outputs   none
+        clobbers  abi.arg0, abi.arg1, abi.arg2, abi.ret0, abi.t0, abi.t1, flags
+        stack_max 32
+        stack_net 0
+    end
+    amdvi_cmd_push_locked:
+        do
+            let in_dw0 @ abi.arg0, in_dw1 @ abi.arg1
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, t0 @ abi.t0, t1 @ abi.t1
+            frame save abi.lr, align 16
+                addr @t0, amdvi_cmd_tail
+                a2:32 = mem32[t0]                   // tail byte offset (0..4080, step 16)
+                addr @t0, amdvi_cmdbuf_pa
+                t0 = mem64[t0]
+                movi @t1, typ.RUBY_HHDM_BASE
+                t0 += t1
+                t0 += a2                            // entry_va
+                mem64[t0 + 0] = in_dw0
+                mem64[t0 + 8] = in_dw1
+                a0 := t0
+                a1 = 16
+                invoke iommu_sync_table_range
+
+                // Advance tail = (tail + 16) & 0xFF0 (4 KiB ring = 256 * 16 B)
+                a2 += 16
+                a2 &= 0xff0
+                addr @t0, amdvi_cmd_tail
+                mem32[t0] = a2:32
+
+                addr @t0, iommu_mmio_va
+                a0 = mem64[t0]
+                movi @t0, AMDVI_CMDBUF_TAIL
+                a0 += t0
+                a1 := a2
+                invoke mmio.mmio_write64
+            end
+            ret
+        end
+
+    // amdvi_cmd_wait_locked() -> ret0=err (submits COMPLETION_WAIT and polls dedicated HHDM semaphore page)
+    align 4
+    contract amdvi_cmd_wait_locked
+        inputs    none
+        outputs   abi.ret0
+        clobbers  abi.arg0, abi.arg1, abi.arg2, abi.ret0, abi.t0, abi.t1, flags
+        stack_max 48
+        stack_net 0
+    end
+    amdvi_cmd_wait_locked:
+        do
+            let seq @ abi.s0
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
+            frame save abi.lr, abi.s0, align 16
+                addr @t0, amdvi_sem_seq
+                seq = mem64[t0]
+                seq += 1
+                mem64[t0] = seq
+
+                addr @t0, amdvi_sem_pa
+                a0 = mem64[t0]
+                movi @t1, AMDVI_SEM_PA_MASK
+                a0 &= t1
+                movi @t1, AMDVI_CMD_WAIT
+                a0 |= t1                            // Opcode=0x1 | StoreAddress[51:3] | s=1
+                a1 := seq
+                invoke amdvi_cmd_push_locked
+
+                addr @t0, amdvi_sem_pa
+                a0 = mem64[t0]
+                movi @t1, typ.RUBY_HHDM_BASE
+                a0 += t1
+                movi @a2, IOMMU_SPIN_LIMIT
+                r0 = err.ERR_TIMED_OUT
+                while a2 ~= 0 do
+                    invoke mmio.mb
+                    t0 = mem64[a0]
+                    if t0 == seq then
+                        r0 = err.OK
+                        break
+                    end
+                    invoke atom.spin_hint
+                    a2 -= 1
+                end
+            end
+            ret
+        end
+
+    // iommu_hw_flush_dom_locked(arg0=dom_id [0=global, 1..64=domain-selective])
     align 4
     contract iommu_hw_flush_dom_locked
         inputs    abi.arg0
         outputs   none
         clobbers  abi.arg0, abi.arg1, abi.arg2, abi.ret0, abi.t0, abi.t1, flags
-        stack_max 64
+        stack_max 80
         stack_net 0
     end
     iommu_hw_flush_dom_locked:
@@ -621,6 +755,25 @@ if_arch x86
             let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, r0 @ abi.ret0, t0 @ abi.t0
             frame save abi.lr, abi.s0, abi.s1, align 16
                 dom = in_dom
+                addr @t0, iommu_kind
+                t0:32 = mem32[t0]
+                if t0:32 == IOMMU_KIND_AMDVI then
+                    if dom == 0 then
+                        movi @a0, AMDVI_CMD_INV_ALL
+                        a1 = 0
+                    else
+                        a0 = dom
+                        a0 &= 0xffff
+                        a0 <<= 32
+                        movi @t0, AMDVI_CMD_INV_IOTLB
+                        a0 |= t0
+                        movi @a1, AMDVI_IOTLB_ALL_DW1
+                    end
+                    invoke amdvi_cmd_push_locked
+                    invoke amdvi_cmd_wait_locked
+                    goto .done
+                end
+
                 invoke vtd_wbf_if_needed
                 addr @t0, iommu_mmio_va
                 reg = mem64[t0]
@@ -650,6 +803,7 @@ if_arch x86
                     invoke atom.spin_hint
                     a2 -= 1
                 end
+            .done:
             end
             ret
         end
@@ -660,18 +814,33 @@ if_arch x86
         inputs    abi.arg0, abi.arg1
         outputs   none
         clobbers  abi.arg0, abi.arg1, abi.arg2, abi.ret0, abi.t0, abi.t1, flags
-        stack_max 80
+        stack_max 96
         stack_net 0
     end
     iommu_hw_flush_va_locked:
         do
+            let a0 @ abi.arg0, a1 @ abi.arg1, t0 @ abi.t0
             frame save abi.lr, align 16
-                invoke iommu_hw_flush_dom_locked
+                addr @t0, iommu_kind
+                t0:32 = mem32[t0]
+                if t0:32 == IOMMU_KIND_AMDVI then
+                    a0 &= 0xffff
+                    a0 <<= 32
+                    movi @t0, AMDVI_CMD_INV_IOTLB
+                    a0 |= t0
+                    movi @t0, -4096                 // ~0xFFF
+                    a1 &= t0
+                    a1 |= 2                         // PDE=1, S=0 (single 4 KiB page)
+                    invoke amdvi_cmd_push_locked
+                    invoke amdvi_cmd_wait_locked
+                else
+                    invoke iommu_hw_flush_dom_locked
+                end
             end
             ret
         end
 
-    // iommu_hw_write_leaf_noflush_locked(arg0=leaf_va, arg1=pa, arg2=prot_rw) — writes VT-d leaf PTE + cache clean (no IOTLB flush)
+    // iommu_hw_write_leaf_noflush_locked(arg0=leaf_va, arg1=pa, arg2=prot_rw) — writes VT-d/AMD-Vi leaf PTE + cache clean (no IOTLB flush)
     align 4
     contract iommu_hw_write_leaf_noflush_locked
         inputs    abi.arg0, abi.arg1, abi.arg2
@@ -685,10 +854,23 @@ if_arch x86
             let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2
             let t0 @ abi.t0, t1 @ abi.t1
             frame save abi.lr, align 16
-                t0 = a1                             // pa
-                t1 = a2
-                t1 &= 3                             // bit0=R, bit1=W
-                t0 |= t1
+                addr @t0, iommu_kind
+                t0:32 = mem32[t0]
+                if t0:32 == IOMMU_KIND_AMDVI then
+                    movi @t1, AMDVI_PA_MASK
+                    t0 = a1
+                    t0 &= t1
+                    t1 = a2
+                    t1 &= 3                         // bit0=IR, bit1=IW -> shifted to bits [62:61]
+                    t1 <<= 61
+                    t0 |= t1
+                    t0 |= 1                         // PR=1, NextLevel=0 (4 KiB leaf)
+                else
+                    t0 = a1                         // pa
+                    t1 = a2
+                    t1 &= 3                         // bit0=R, bit1=W
+                    t0 |= t1
+                end
                 mem64[a0] = t0
                 a1 = 8
                 invoke iommu_sync_table_range
@@ -721,29 +903,22 @@ if_arch x86
             ret
         end
 
-    // iommu_hw_init(arg0=plat_info_ptr, cpu) -> ret0=err
+    // vtd_hw_init(arg0=plat_info_ptr, cpu) -> ret0=err
     align 4
-    contract iommu_hw_init
+    contract vtd_hw_init
         inputs    abi.arg0, cpu
         outputs   abi.ret0
         clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
-        stack_max 448
+        stack_max 432
         stack_net 0
     end
-    iommu_hw_init:
+    vtd_hw_init:
         do
             let in_plat @ abi.arg0
             let ipa @ abi.s0, base @ abi.s1, cap @ abi.s2, ecap @ abi.s3, i @ abi.s4
             let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
 
             frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(rt_pa: u64, pt_pa: u64, b0_pa: u64, aw_v: u64), align 16
-                t0:32 = mem32[in_plat + pt.PlatformInfo.iommu_flags]
-                movi @t1, pt.PLAT_F_IOMMU_VTD
-                t0 &= t1
-                if t0 == 0 then
-                    r0 = err.OK
-                    goto .done
-                end
                 ipa = mem64[in_plat + pt.PlatformInfo.iommu_base]
                 if ipa == 0 then
                     r0 = err.OK
@@ -1037,6 +1212,294 @@ if_arch x86
             ret
         end
 
+    // amdvi_hw_init(arg0=plat_info_ptr, cpu) -> ret0=err
+    // Initializes AMD-Vi v1 (IVRS IVHD): enables PCI MEMORY|BUS_MASTER on iommu_devid via ECAM, maps 16 KiB MMIO,
+    // allocates 2 MiB Device Table (V=0 passthrough), 4 KiB CmdBuf/EvtLog/Semaphore, verifies COMPLETION_WAIT, enables IommuEn.
+    align 4
+    contract amdvi_hw_init
+        inputs    abi.arg0, cpu
+        outputs   abi.ret0
+        clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
+        stack_max 432
+        stack_net 0
+    end
+    amdvi_hw_init:
+        do
+            let in_plat @ abi.arg0
+            let pinfo @ abi.s0, ipa @ abi.s1, base @ abi.s2, efr @ abi.s3, devid @ abi.s4
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
+
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, align 16
+                pinfo = in_plat
+                ipa = mem64[pinfo + pt.PlatformInfo.iommu_base]
+                if ipa == 0 then
+                    r0 = err.OK
+                    goto .done
+                end
+                devid:32 = mem32[pinfo + pt.PlatformInfo.iommu_devid]
+                devid &= 0xffff
+
+                // 1. Enable PCI_COMMAND |= 0x06 (MEMORY | BUS_MASTER) on iommu_devid via ECAM before enabling CmdBufEn/IommuEn
+                t0 = mem64[pinfo + pt.PlatformInfo.ecam_pa]
+                if t0 ~= 0 then
+                    if devid ~= 0 then
+                        a0 = devid
+                        a0 <<= 12
+                        a0 += t0
+                        a1 = typ.PAGE_SIZE
+                        a2 = typ.MEM_ATTR_UC
+                        invoke vmm.vmm_map_mmio
+                        if r1 == err.OK then
+                            efr := r0                       // borrow s3 for cfg_va
+                            a0 = efr
+                            a0 += 4                         // PCI_COMMAND
+                            invoke mmio.mmio_read32
+                            a1 := r0
+                            a1 |= 0x06                      // MEMORY (bit 1) | BUS_MASTER (bit 2)
+                            a0 = efr
+                            a0 += 4
+                            invoke mmio.mmio_write32
+                        end
+                    end
+                end
+
+                // 2. Map 16 KiB AMD-Vi MMIO window (MEM_ATTR_UC: Page 0 Base/Ctrl/EFR, Page 2 Head/Tail/Status)
+                a0 := ipa
+                movi @a1, AMDVI_MMIO_SIZE
+                a2 = typ.MEM_ATTR_UC
+                invoke vmm.vmm_map_mmio
+                if r1 ~= err.OK then
+                    r0 := r1
+                    goto .done
+                end
+                base := r0
+                addr @t0, iommu_mmio_va
+                mem64[t0] = base
+
+                // Snapshot EFR (+0x30) for boot telemetry
+                a0 = base
+                a0 += AMDVI_EXT_FEAT
+                invoke mmio.mmio_read64
+                efr := r0
+                addr @t0, amdvi_efr
+                mem64[t0] = efr
+
+                // Disable IOMMU before reconfiguring tables and queues
+                a0 = base
+                a0 += AMDVI_CTRL_REG
+                a1 = 0
+                invoke mmio.mmio_write64
+
+                // 3. Allocate 2 MiB Device Table (order 9 = 512 pages, zeroed => V=0 = 1:1 passthrough)
+                a0 = 9
+                a1 = 1
+                invoke pmm.pmm_alloc_order
+                if r1 ~= err.OK then
+                    r0 := r1
+                    goto .done
+                end
+                addr @t0, amdvi_devtab_pa
+                mem64[t0] = r0
+                movi @t0, typ.RUBY_HHDM_BASE
+                a0 := r0
+                a0 += t0
+                movi @a1, 0x200000
+                invoke mem.zero
+                addr @t0, amdvi_devtab_pa
+                a0 = mem64[t0]
+                movi @t0, typ.RUBY_HHDM_BASE
+                a0 += t0
+                movi @a1, 0x200000
+                invoke iommu_sync_table_range
+
+                // 4. Allocate 4 KiB Command Buffer, 4 KiB Event Log, and 4 KiB dedicated semaphore page
+                a0 = 1
+                invoke pmm.pmm_alloc_zero_page
+                if r1 ~= err.OK then
+                    r0 := r1
+                    goto .done
+                end
+                addr @t0, amdvi_cmdbuf_pa
+                mem64[t0] = r0
+                movi @t0, typ.RUBY_HHDM_BASE
+                a0 := r0
+                a0 += t0
+                a1 = typ.PAGE_SIZE
+                invoke iommu_sync_table_range
+
+                a0 = 1
+                invoke pmm.pmm_alloc_zero_page
+                if r1 ~= err.OK then
+                    r0 := r1
+                    goto .done
+                end
+                addr @t0, amdvi_evtlog_pa
+                mem64[t0] = r0
+                movi @t0, typ.RUBY_HHDM_BASE
+                a0 := r0
+                a0 += t0
+                a1 = typ.PAGE_SIZE
+                invoke iommu_sync_table_range
+
+                a0 = 1
+                invoke pmm.pmm_alloc_zero_page
+                if r1 ~= err.OK then
+                    r0 := r1
+                    goto .done
+                end
+                addr @t0, amdvi_sem_pa
+                mem64[t0] = r0
+                movi @t0, typ.RUBY_HHDM_BASE
+                a0 := r0
+                a0 += t0
+                a1 = typ.PAGE_SIZE
+                invoke iommu_sync_table_range
+
+                t0 = 0
+                addr @t1, amdvi_cmd_tail
+                mem32[t1] = t0:32
+                addr @t1, amdvi_sem_seq
+                mem64[t1] = t0
+                addr @t1, amdvi_fault_total
+                mem64[t1] = t0
+
+                // 5. Program DevTabBase, CmdBufBase, EvtLogBase & zero Head/Tail/Status while Control == 0
+                a0 = base
+                a0 += AMDVI_DEVTAB_BASE
+                addr @t0, amdvi_devtab_pa
+                a1 = mem64[t0]
+                a1 |= 0x1ff                         // Size = (2 MiB / 4 KiB) - 1 = 0x1FF
+                invoke mmio.mmio_write64
+
+                a0 = base
+                a0 += AMDVI_CMDBUF_BASE
+                addr @t0, amdvi_cmdbuf_pa
+                a1 = mem64[t0]
+                movi @t0, AMDVI_QUEUE_LEN_4K
+                a1 |= t0
+                invoke mmio.mmio_write64
+
+                a0 = base
+                a0 += AMDVI_EVTLOG_BASE
+                addr @t0, amdvi_evtlog_pa
+                a1 = mem64[t0]
+                movi @t0, AMDVI_QUEUE_LEN_4K
+                a1 |= t0
+                invoke mmio.mmio_write64
+
+                a0 = base
+                movi @t0, AMDVI_CMDBUF_HEAD
+                a0 += t0
+                a1 = 0
+                invoke mmio.mmio_write64
+                a0 = base
+                movi @t0, AMDVI_CMDBUF_TAIL
+                a0 += t0
+                a1 = 0
+                invoke mmio.mmio_write64
+                a0 = base
+                movi @t0, AMDVI_EVTLOG_HEAD
+                a0 += t0
+                a1 = 0
+                invoke mmio.mmio_write64
+                a0 = base
+                movi @t0, AMDVI_EVTLOG_TAIL
+                a0 += t0
+                a1 = 0
+                invoke mmio.mmio_write64
+                a0 = base
+                movi @t0, AMDVI_STATUS_REG
+                a0 += t0
+                a1 = 0x7                            // RW1C clear EvtOverflow | EvtLogInt | ComWaitInt
+                invoke mmio.mmio_write64
+
+                // 6. Enable IommuEn | EvtLogEn | Coherent | CmdBufEn (DevTab is zeroed V=0 passthrough;
+                //    AMD-Vi requires IommuEn=1 for CmdBufEn to execute INVALIDATE_IOMMU_ALL + COMPLETION_WAIT!)
+                a0 = base
+                a0 += AMDVI_CTRL_REG
+                movi @a1, AMDVI_CTRL_IOMMU_EN | AMDVI_CTRL_EVTLOG_EN | AMDVI_CTRL_COHERENT | AMDVI_CTRL_CMDBUF_EN
+                invoke mmio.mmio_write64
+
+                movi @a0, AMDVI_CMD_INV_ALL
+                a1 = 0
+                invoke amdvi_cmd_push_locked
+                invoke amdvi_cmd_wait_locked
+                if r0 ~= err.OK then
+                    a0 = base
+                    a0 += AMDVI_CTRL_REG
+                    a1 = 0
+                    invoke mmio.mmio_write64
+                    r0 = err.ERR_TIMED_OUT
+                    goto .done
+                end
+
+                // 7. Publish active 4-level AMD-Vi backend
+                t0 = 4
+                addr @t1, vtd_levels
+                mem32[t1] = t0:32
+                t0 = IOMMU_KIND_AMDVI
+                addr @t1, iommu_kind
+                mem32[t1] = t0:32
+                addr @t1, iommu_active
+                mem32[t1] = t0:32
+
+                invoke btui.btui_is_verbose
+                if r0 ~= 0 then
+                    addr @a0, str_amdvi_ok
+                    invoke serial.write_cstr
+                    a0 := ipa
+                    invoke serial.write_hex64
+                    addr @a0, str_amdvi_efr
+                    invoke serial.write_cstr
+                    a0 := efr
+                    invoke serial.write_hex64
+                    addr @a0, str_amdvi_dev
+                    invoke serial.write_cstr
+                    a0 := devid
+                    invoke serial.write_hex64
+                    addr @a0, str_nl
+                    invoke serial.write_cstr
+                end
+
+                r0 = err.OK
+            .done:
+            end
+            ret
+        end
+
+    // iommu_hw_init(arg0=plat_info_ptr, cpu) -> ret0=err
+    // Static runtime dispatch on x86_64: prefers Intel VT-d (DMAR), else AMD-Vi (IVRS).
+    align 4
+    contract iommu_hw_init
+        inputs    abi.arg0, cpu
+        outputs   abi.ret0
+        clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
+        stack_max 448
+        stack_net 0
+    end
+    iommu_hw_init:
+        do
+            let in_plat @ abi.arg0, r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
+            frame save abi.lr, align 16
+                t0:32 = mem32[in_plat + pt.PlatformInfo.iommu_flags]
+                movi @t1, pt.PLAT_F_IOMMU_VTD
+                t1 &= t0
+                if t1 ~= 0 then
+                    invoke vtd_hw_init
+                    goto .done
+                end
+                movi @t1, pt.PLAT_F_IOMMU_AMDVI
+                t1 &= t0
+                if t1 ~= 0 then
+                    invoke amdvi_hw_init
+                    goto .done
+                end
+                r0 = err.OK
+            .done:
+            end
+            ret
+        end
+
     // iommu_hw_attach_locked(arg0=dom_id, arg1=bdf, arg2=root_pt_pa, cpu) -> ret0=err
     align 4
     contract iommu_hw_attach_locked
@@ -1056,6 +1519,53 @@ if_arch x86
                 dom_id = in_dom
                 bdf = in_bdf
                 rpa = in_rpa
+
+                addr @t0, iommu_kind
+                t0:32 = mem32[t0]
+                if t0:32 == IOMMU_KIND_AMDVI then
+                    // AMD-Vi DTE[bdf]: write dw1..dw3 first, then dw0 = (rpa & PA_MASK) | IW|IR|Mode=4|TV|V
+                    addr @t0, amdvi_devtab_pa
+                    a2 = mem64[t0]
+                    movi @t1, typ.RUBY_HHDM_BASE
+                    a2 += t1
+                    t0 = bdf
+                    t0 &= 0xffff
+                    t0 <<= 5                        // bdf * 32
+                    a2 += t0
+                    t1 = dom_id
+                    t1 &= 0xffff
+                    mem64[a2 + 8] = t1              // dw1: DomainID[15:0]
+                    t1 = 0
+                    mem64[a2 + 16] = t1             // dw2
+                    mem64[a2 + 24] = t1             // dw3
+                    movi @t1, AMDVI_PA_MASK
+                    t0 = rpa
+                    t0 &= t1
+                    movi @t1, AMDVI_DTE_ATTACH_DW0
+                    t0 |= t1
+                    mem64[a2 + 0] = t0              // dw0: IW|IR|Mode=4|TV|V
+                    a0 := a2
+                    a1 = 32
+                    invoke iommu_sync_table_range
+
+                    // INVALIDATE_DEVTAB_ENTRY + INVALIDATE_IOTLB_PAGES (all domain) + COMPLETION_WAIT
+                    a0 = bdf
+                    a0 &= 0xffff
+                    movi @t0, AMDVI_CMD_INV_DTE
+                    a0 |= t0
+                    a1 = 0
+                    invoke amdvi_cmd_push_locked
+                    a0 = dom_id
+                    a0 &= 0xffff
+                    a0 <<= 32
+                    movi @t0, AMDVI_CMD_INV_IOTLB
+                    a0 |= t0
+                    movi @a1, AMDVI_IOTLB_ALL_DW1
+                    invoke amdvi_cmd_push_locked
+                    invoke amdvi_cmd_wait_locked
+                    r0 = err.OK
+                    goto .done
+                end
 
                 a1 = bdf
                 a1 >>= 8
@@ -1139,13 +1649,13 @@ if_arch x86
             ret
         end
 
-    // iommu_hw_detach_locked(arg0=dom_id, arg1=bdf) — clears Context Entry (P=0) + flushes Context & IOTLB
+    // iommu_hw_detach_locked(arg0=dom_id, arg1=bdf) — blocks DMA in Context/DTE + flushes caches synchronously
     align 4
     contract iommu_hw_detach_locked
         inputs    abi.arg0, abi.arg1
         outputs   none
         clobbers  abi.arg0, abi.arg1, abi.arg2, abi.ret0, abi.t0, abi.t1, flags
-        stack_max 96
+        stack_max 112
         stack_net 0
     end
     iommu_hw_detach_locked:
@@ -1157,6 +1667,46 @@ if_arch x86
             frame save abi.lr, abi.s0, abi.s1, align 16
                 dom_id = in_dom
                 bdf = in_bdf
+
+                addr @t0, iommu_kind
+                t0:32 = mem32[t0]
+                if t0:32 == IOMMU_KIND_AMDVI then
+                    // NEVER write dw0=0 (V=0 is passthrough!); write V=1,TV=1,Mode=0,IR=0,IW=0 to block ALL DMA!
+                    addr @t0, amdvi_devtab_pa
+                    a2 = mem64[t0]
+                    movi @t1, typ.RUBY_HHDM_BASE
+                    a2 += t1
+                    t0 = bdf
+                    t0 &= 0xffff
+                    t0 <<= 5                        // bdf * 32
+                    a2 += t0
+                    t1 = 0
+                    mem64[a2 + 8] = t1              // dw1 = 0
+                    mem64[a2 + 16] = t1             // dw2 = 0
+                    mem64[a2 + 24] = t1             // dw3 = 0
+                    t1 = AMDVI_DTE_BLOCK_DW0        // V=1 | TV=1 | Mode=0 | IR=0 | IW=0
+                    mem64[a2 + 0] = t1
+                    a0 := a2
+                    a1 = 32
+                    invoke iommu_sync_table_range
+
+                    a0 = bdf
+                    a0 &= 0xffff
+                    movi @t0, AMDVI_CMD_INV_DTE
+                    a0 |= t0
+                    a1 = 0
+                    invoke amdvi_cmd_push_locked
+                    a0 = dom_id
+                    a0 &= 0xffff
+                    a0 <<= 32
+                    movi @t0, AMDVI_CMD_INV_IOTLB
+                    a0 |= t0
+                    movi @a1, AMDVI_IOTLB_ALL_DW1
+                    invoke amdvi_cmd_push_locked
+                    invoke amdvi_cmd_wait_locked
+                    goto .done
+                end
+
                 a1 = bdf
                 a1 >>= 8
                 a1 &= 0xff
@@ -1189,6 +1739,7 @@ if_arch x86
                 invoke vtd_flush_context_global
                 a0 := dom_id
                 invoke iommu_hw_flush_dom_locked
+            .done:
             end
             ret
         end
@@ -1205,12 +1756,63 @@ if_arch x86
     iommu_hw_fault_count:
         do
             let base @ abi.s0, cnt @ abi.s1, i @ abi.s2, nfr @ abi.s3
-            let a0 @ abi.arg0, r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
+            let a0 @ abi.arg0, a1 @ abi.arg1, r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
             frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, align 16
                 cnt = 0
                 addr @t0, iommu_mmio_va
                 base = mem64[t0]
                 if base == 0 then
+                    goto .done
+                end
+                addr @t0, iommu_kind
+                t0:32 = mem32[t0]
+                if t0:32 == IOMMU_KIND_AMDVI then
+                    // Drain AMD-Vi Event Log: head -> tail ((tail - head) >> 4 mod 256) + EvtOverflow RW1C
+                    a0 = base
+                    movi @t0, AMDVI_EVTLOG_HEAD
+                    a0 += t0
+                    invoke mmio.mmio_read64
+                    i := r0
+                    i &= 0xff0
+                    a0 = base
+                    movi @t0, AMDVI_EVTLOG_TAIL
+                    a0 += t0
+                    invoke mmio.mmio_read64
+                    nfr := r0
+                    nfr &= 0xff0
+                    cnt = nfr
+                    cnt -= i
+                    cnt &= 0xff0
+                    cnt >>= 4
+                    if cnt ~= 0 then
+                        a0 = base
+                        movi @t0, AMDVI_EVTLOG_HEAD
+                        a0 += t0
+                        a1 := nfr
+                        invoke mmio.mmio_write64
+                    end
+                    a0 = base
+                    movi @t0, AMDVI_STATUS_REG
+                    a0 += t0
+                    invoke mmio.mmio_read64
+                    r0 &= 1                         // EvtOverflow (bit 0, RW1C)
+                    if r0 ~= 0 then
+                        if cnt == 0 then
+                            cnt = 1
+                        end
+                        a0 = base
+                        movi @t0, AMDVI_STATUS_REG
+                        a0 += t0
+                        a1 = 1
+                        invoke mmio.mmio_write64
+                    end
+                    addr @t0, amdvi_fault_total
+                    t1 = mem64[t0]
+                    if cnt ~= 0 then
+                        t1 += cnt
+                        mem64[t0] = t1
+                    end
+                    cnt := t1
                     goto .done
                 end
                 addr @t0, vtd_nfr
@@ -2651,24 +3253,25 @@ end
             ret
         end
 
-    // iommu_ensure_pt_locked(arg0=tbl_pa, arg1=idx, arg2=drec, cpu) -> (ret0=child_pa, ret1=err)
+    // iommu_ensure_pt_locked(arg0=tbl_pa, arg1=idx, arg2=drec, arg3=next_lvl, cpu) -> (ret0=child_pa, ret1=err)
     // Walks one page-table level, allocating & syncing a zeroed child PT page if absent.
     align 4
     contract iommu_ensure_pt_locked
-        inputs    abi.arg0, abi.arg1, abi.arg2, cpu
+        inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, cpu
         outputs   abi.ret0, abi.ret1
         clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
-        stack_max 224
+        stack_max 240
         stack_net 0
     end
     iommu_ensure_pt_locked:
         do
-            let in_tpa @ abi.arg0, in_idx @ abi.arg1, in_drec @ abi.arg2
-            let ent_va @ abi.s0, drec @ abi.s1, child_pa @ abi.s2
+            let in_tpa @ abi.arg0, in_idx @ abi.arg1, in_drec @ abi.arg2, in_lvl @ abi.arg3
+            let ent_va @ abi.s0, drec @ abi.s1, child_pa @ abi.s2, next_lvl @ abi.s3
             let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
 
-            frame save abi.lr, abi.s0, abi.s1, abi.s2, align 16
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, align 16
                 drec = in_drec
+                next_lvl = in_lvl
                 movi @t0, typ.RUBY_HHDM_BASE
                 ent_va = in_tpa
                 ent_va += t0
@@ -2701,9 +3304,25 @@ end
                 a1 = typ.PAGE_SIZE
                 invoke iommu_sync_table_range
 
-                // Install non-leaf table descriptor (both VT-d R|W and ARM64 Table bits == 0x3!)
-                t0 = child_pa
-                t0 |= 3
+                // Install non-leaf table descriptor:
+                // AMD-Vi: (child_pa & PA_MASK) | IW(62) | IR(61) | NextLevel[11:9] | PR(0), bit 1 MBZ=0
+                // VT-d / SMMUv3: child_pa | 3
+                addr @t0, iommu_kind
+                t0:32 = mem32[t0]
+                if t0:32 == IOMMU_KIND_AMDVI then
+                    movi @t1, AMDVI_PA_MASK
+                    t0 = child_pa
+                    t0 &= t1
+                    movi @t1, AMDVI_PDE_FLAGS
+                    t0 |= t1
+                    t1 = next_lvl
+                    t1 &= 7
+                    t1 <<= 9
+                    t0 |= t1
+                else
+                    t0 = child_pa
+                    t0 |= 3
+                end
                 mem64[ent_va] = t0
                 a0 := ent_va
                 a1 = 8
@@ -2727,21 +3346,21 @@ end
         inputs    abi.arg0, abi.arg1, cpu
         outputs   abi.ret0, abi.ret1
         clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
-        stack_max 256
+        stack_max 272
         stack_net 0
     end
     iommu_walk_ensure_leaf_locked:
         do
             let in_drec @ abi.arg0, in_iova @ abi.arg1
             let drec @ abi.s0, iova @ abi.s1, cur_pa @ abi.s2
-            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
 
             frame save abi.lr, abi.s0, abi.s1, abi.s2, align 16
                 drec = in_drec
                 iova = in_iova
                 cur_pa = mem64[drec + IommuDomain.root_pt_pa]
 
-                // Walk top level (L4 / L0 [47:39]) when 4-level page table is active
+                // Walk top level (L4 / L0 [47:39], next_lvl=3) when 4-level page table is active
                 invoke iommu_hw_pt_levels
                 if r0 == 4 then
                     a0 := cur_pa
@@ -2749,6 +3368,7 @@ end
                     a1 >>= 39
                     a1 &= 0x1ff
                     a2 := drec
+                    a3 = 3
                     invoke iommu_ensure_pt_locked
                     if r1 ~= err.OK then
                         r0 = 0
@@ -2757,12 +3377,13 @@ end
                     cur_pa := r0
                 end
 
-                // Walk L3 / L1 [38:30]
+                // Walk L3 / L1 [38:30], next_lvl=2
                 a0 := cur_pa
                 a1 = iova
                 a1 >>= 30
                 a1 &= 0x1ff
                 a2 := drec
+                a3 = 2
                 invoke iommu_ensure_pt_locked
                 if r1 ~= err.OK then
                     r0 = 0
@@ -2770,12 +3391,13 @@ end
                 end
                 cur_pa := r0
 
-                // Walk L2 [29:21]
+                // Walk L2 [29:21], next_lvl=1
                 a0 := cur_pa
                 a1 = iova
                 a1 >>= 21
                 a1 &= 0x1ff
                 a2 := drec
+                a3 = 1
                 invoke iommu_ensure_pt_locked
                 if r1 ~= err.OK then
                     r0 = 0
