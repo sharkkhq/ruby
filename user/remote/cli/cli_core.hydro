@@ -4,6 +4,7 @@
 
 import "std/crypto/noise.asm" as noise
 import "std/crypto/x25519.asm" as x25519
+import "user/kahlua/kahlua/lib.asm" as kahlua
 import "user/remote/rdes_proto.asm" as rdes
 import "user/remote/rdes_core.hydro" as core
 import "user/lib/emerald/protocol.asm" as proto
@@ -123,6 +124,19 @@ struct Xoshiro256
     s1: u64
     s2: u64
     s3: u64
+end
+
+const MAX_LUA_SESSIONS: u32 = 4
+
+struct LuaBridgeCtx
+    arena:        *u8
+    default_ip:   u32
+    default_port: u16
+    pad0:         u16
+    timeout_ms:   u32
+    pad1:         u32
+    used:         [4]u8
+    pad2:         u32
 end
 
 struct CliOpts
@@ -1414,7 +1428,7 @@ region text
     // Subcommand 1: `self-test` (Offline Unit Test Suite)
     // ========================================================================
 
-    function cmd_self_test(arena: *u8): i64
+    function cmd_self_test(arena: *u8, lua_dispatch_fn: u64): i64
         // ---- Check 1: Full RDES1 Noise_IK Initiator <-> Responder Handshake ----
         local srv_sk: [32]u8
         local srv_pk: [32]u8
@@ -1752,7 +1766,24 @@ region text
             return 1
         end
 
-        print_stdout("[REMOTE UNIT PASS] all 7 checks passed (Noise_IK, peer-auth, AEAD+tamper, QOI-tile, fuzz-oracle, sem-hash, ddmin)\n")
+        // 8. Embedded Kahlua Lua 5.5 + desktop API prelude + desktop.minimize(200 ops -> 2 trigger ops)
+        local vm: *u8 = init_lua_vm_with_desktop(arena, lua_dispatch_fn, DEFAULT_IPV4_BE, DEFAULT_PORT, 2000)
+        if vm == (0 as *u8) then
+            print_stderr("[REMOTE UNIT FAIL] Kahlua VM init/prelude failed\n")
+            return 1
+        end
+        local ltest: *const u8 = "assert(desktop.KEY.ESC==0x29 and desktop.MOD.SUPER==16); local t0=desktop.now_ms(); assert(t0>=0); local ops={}; for i=1,200 do ops[i]={id=i} end; local min_ops,probes=desktop.minimize(ops,function(sub) local a,b=false,false; for _,o in ipairs(sub) do if o.id==37 then a=true elseif o.id==163 then b=true end end; return a and b end); assert(#min_ops==2 and min_ops[1].id==37 and min_ops[2].id==163 and probes<100, 'bad lua ddmin')"
+        local lout: *u8 = arena_ptr(arena, OFF_LUA_OUT)
+        local lolen: u64, lerr: i32 = kahlua.kahlua_eval(vm, ltest, cstr_len(ltest), 50000000, lout, CAP_LUA_OUT)
+        close_all_lua_sessions(arena, vm)
+        kahlua.kahlua_destroy(vm)
+        if lerr ~= 0 then
+            if lolen > 0 then io.write_stderr(lout as *const u8, lolen) end
+            print_stderr("[REMOTE UNIT FAIL] Kahlua desktop API / desktop.minimize self-test failed\n")
+            return 1
+        end
+
+        print_stdout("[REMOTE UNIT PASS] all 8 checks passed (Noise_IK, peer-auth, AEAD+tamper, QOI-tile, fuzz-oracle, sem-hash, ddmin, kahlua-desktop)\n")
         return 0
     end
 
@@ -3532,6 +3563,870 @@ region text
     end
 
     // ========================================================================
+    // Kahlua Lua 5.5 Scripting Engine & General Desktop Control API (`run` / `-e`)
+    // ========================================================================
+
+    const NAT_CONNECT:      u32 = 100
+    const NAT_CLOSE:        u32 = 101
+    const NAT_DROP_TCP:     u32 = 102
+    const NAT_IS_CONNECTED: u32 = 103
+    const NAT_STATE:        u32 = 104
+    const NAT_HIT:          u32 = 105
+    const NAT_MOVE:         u32 = 106
+    const NAT_BUTTON:       u32 = 107
+    const NAT_CLICK:        u32 = 108
+    const NAT_DRAG:         u32 = 109
+    const NAT_SCROLL:       u32 = 110
+    const NAT_KEY:          u32 = 111
+    const NAT_TYPE:         u32 = 112
+    const NAT_RELEASE_ALL:  u32 = 113
+    const NAT_WAIT_IDLE:    u32 = 114
+    const NAT_SCREENSHOT:   u32 = 115
+    const NAT_CLIP_SET:     u32 = 116
+    const NAT_CLIP_GET:     u32 = 117
+    const NAT_SET_FAULT:    u32 = 118
+    const NAT_CHECK_INV:    u32 = 119
+    const NAT_SLEEP_MS:     u32 = 120
+    const NAT_NOW_MS:       u32 = 121
+    const NAT_READ_FILE:    u32 = 122
+    const NAT_WRITE_FILE:   u32 = 123
+    const NAT_DEFAULTS:     u32 = 124
+
+    function lua_session_ptr(arena: *u8, sid: i64): *RdesConn
+        if sid < 1 or sid > (MAX_LUA_SESSIONS as i64) then
+            return 0 as *RdesConn
+        end
+        local off: u64 = OFF_SESSIONS + (((sid - 1) as u64) * (sizeof(RdesConn) as u64))
+        return arena_ptr(arena, off) as *RdesConn
+    end
+
+    function bool_u32(b: bool): u32
+        if b then return 1 end
+        return 0
+    end
+
+    function lua_set_tbl_int(vm: *u8, tbl: *u8, key: *const u8, val: i64)
+        local kv: [16]u8
+        kahlua.kahlua_val_set_int(&kv[0], val)
+        kahlua.kahlua_table_set_cstr(vm, tbl, key, cstr_len(key), &kv[0])
+    end
+
+    function lua_set_tbl_bool(vm: *u8, tbl: *u8, key: *const u8, val: u32)
+        local kv: [16]u8
+        kahlua.kahlua_val_set_bool(&kv[0], val)
+        kahlua.kahlua_table_set_cstr(vm, tbl, key, cstr_len(key), &kv[0])
+    end
+
+    function lua_set_tbl_str(vm: *u8, tbl: *u8, key: *const u8, ptr: *const u8, len: u64)
+        local kv: [16]u8
+        if kahlua.kahlua_val_set_str(vm, &kv[0], ptr, len) then
+            kahlua.kahlua_table_set_cstr(vm, tbl, key, cstr_len(key), &kv[0])
+        end
+    end
+
+    function lua_arg_i64(vm: *u8, base: u32, idx: u32, nargs: u32, defv: i64): i64
+        if idx >= nargs then
+            return defv
+        end
+        local slot: *u8 = kahlua.kahlua_slot_ptr(vm, base + idx)
+        if slot == (0 as *u8) then
+            return defv
+        end
+        local tag: u32 = kahlua.kahlua_val_tag(slot as *const u8)
+        if tag == (kahlua.KAHLUA_TAG_INT as u32) then
+            return kahlua.kahlua_val_as_int(slot as *const u8)
+        end
+        return defv
+    end
+
+    function lua_arg_bool(vm: *u8, base: u32, idx: u32, nargs: u32, defv: bool): bool
+        if idx >= nargs then
+            return defv
+        end
+        local slot: *u8 = kahlua.kahlua_slot_ptr(vm, base + idx)
+        if slot == (0 as *u8) then
+            return defv
+        end
+        local tag: u32 = kahlua.kahlua_val_tag(slot as *const u8)
+        if tag == (kahlua.KAHLUA_TAG_NIL as u32) then
+            return false
+        elseif tag == (kahlua.KAHLUA_TAG_BOOL as u32) then
+            return kahlua.kahlua_val_as_bool(slot as *const u8)
+        elseif tag == (kahlua.KAHLUA_TAG_INT as u32) then
+            return kahlua.kahlua_val_as_int(slot as *const u8) ~= 0
+        end
+        return true
+    end
+
+    function lua_ret_bool(vm: *u8, base: u32, b: bool): i64
+        local slot: *u8 = kahlua.kahlua_slot_ptr(vm, base)
+        if slot ~= (0 as *u8) then
+            local bv: u32 = 0
+            if b then bv = 1 end
+            kahlua.kahlua_val_set_bool(slot, bv)
+        end
+        return 1
+    end
+
+    function lua_ret_int(vm: *u8, base: u32, v: i64): i64
+        local slot: *u8 = kahlua.kahlua_slot_ptr(vm, base)
+        if slot ~= (0 as *u8) then
+            kahlua.kahlua_val_set_int(slot, v)
+        end
+        return 1
+    end
+
+    function lua_ret_nil_err(vm: *u8, base: u32, msg: *const u8): i64
+        local s0: *u8 = kahlua.kahlua_slot_ptr(vm, base)
+        if s0 ~= (0 as *u8) then
+            kahlua.kahlua_val_set_nil(s0)
+        end
+        local s1: *u8 = kahlua.kahlua_slot_ptr(vm, base + 1)
+        if s1 ~= (0 as *u8) then
+            kahlua.kahlua_val_set_str(vm, s1, msg, cstr_len(msg))
+        end
+        return 2
+    end
+
+    function lua_copy_cstr_arg(vm: *u8, base: u32, idx: u32, nargs: u32, dst: *u8, cap: u64): i64
+        if idx >= nargs then
+            return -1
+        end
+        local slot: *u8 = kahlua.kahlua_slot_ptr(vm, base + idx)
+        if slot == (0 as *u8) or kahlua.kahlua_val_tag(slot as *const u8) ~= (kahlua.KAHLUA_TAG_STR as u32) then
+            return -1
+        end
+        local sp: *const u8, sl: u64 = kahlua.kahlua_val_as_str(slot as *const u8)
+        if sp == (0 as *const u8) or sl >= cap then
+            return -1
+        end
+        if sl > 0 then
+            copy_bytes(dst, sp, sl)
+        end
+        dst[sl] = 0
+        return sl as i64
+    end
+
+    function lua_build_state_table(vm: *u8, arena: *u8, conn: *RdesConn, base: u32): i64
+        local slen: u32 = 0
+        if not rpc_snapshot(conn, &slen) then
+            return lua_ret_nil_err(vm, base, "SNAP_REQ failed")
+        end
+        local snap_buf: *const u8 = arena_ptr(arena, OFF_SNAP_BUF) as *const u8
+        local sh: *const proto.RemoteSnapshotHeader = snap_buf as *const proto.RemoteSnapshotHeader
+        local wcount: u32 = sh.window_count
+        if wcount > 32 then wcount = 32 end
+        local max_entries: u32 = (slen - 80) / 108
+        if wcount > max_entries then wcount = max_entries end
+
+        local h32: [32]u8
+        compute_semantic_state_hash(arena, snap_buf, slen, &h32[0])
+        local hex_buf: [68]u8
+        local hob: OutBuf
+        out_init(&hob, &hex_buf[0], 68)
+        out_hex_bytes(&hob, &h32[0], 32)
+
+        local st_tbl: *u8 = kahlua.kahlua_table_new(vm, 0, 16)
+        if st_tbl == (0 as *u8) then
+            return lua_ret_nil_err(vm, base, "OOM")
+        end
+        kahlua.kahlua_gc_push_root(vm, st_tbl)
+
+        lua_set_tbl_int(vm, st_tbl, "logical_w", sh.logical_w as i64)
+        lua_set_tbl_int(vm, st_tbl, "logical_h", sh.logical_h as i64)
+        lua_set_tbl_int(vm, st_tbl, "scale_q16", sh.scale_q16 as i64)
+        lua_set_tbl_int(vm, st_tbl, "active_workspace", sh.active_workspace as i64)
+        lua_set_tbl_int(vm, st_tbl, "workspace_count", sh.workspace_count as i64)
+        lua_set_tbl_int(vm, st_tbl, "focused_id", sh.focused_id as i64)
+        lua_set_tbl_int(vm, st_tbl, "capture_id", sh.capture_id as i64)
+        lua_set_tbl_int(vm, st_tbl, "hover_id", sh.hover_id as i64)
+        lua_set_tbl_bool(vm, st_tbl, "locked", bool_u32((sh.flags & (proto.REMOTE_SNAP_LOCKED as u32)) ~= 0))
+        lua_set_tbl_bool(vm, st_tbl, "overview", bool_u32((sh.flags & (proto.REMOTE_SNAP_OVERVIEW as u32)) ~= 0))
+        lua_set_tbl_bool(vm, st_tbl, "dpms", bool_u32((sh.flags & (proto.REMOTE_SNAP_DPMS as u32)) ~= 0))
+        lua_set_tbl_int(vm, st_tbl, "frame_seq", sh.frame_seq as i64)
+        lua_set_tbl_int(vm, st_tbl, "frames_received", conn.frames_received as i64)
+        lua_set_tbl_int(vm, st_tbl, "fault_acks_held", conn.fault_acks_held as i64)
+        lua_set_tbl_int(vm, st_tbl, "fault_recv_chunks", conn.fault_recv_chunks as i64)
+        lua_set_tbl_str(vm, st_tbl, "state_hash", &hex_buf[0], hob.len)
+
+        local wins_tbl: *u8 = kahlua.kahlua_table_new(vm, wcount, 0)
+        if wins_tbl ~= (0 as *u8) then
+            kahlua.kahlua_gc_push_root(vm, wins_tbl)
+            local i: u32 = 0
+            while i < wcount do
+                local w: *const proto.RemoteWindowEntry = ((snap_buf as usize) + 80 + ((i as usize) * 108)) as *const proto.RemoteWindowEntry
+                local wt: *u8 = kahlua.kahlua_table_new(vm, 0, 12)
+                if wt ~= (0 as *u8) then
+                    kahlua.kahlua_gc_push_root(vm, wt)
+                    local tlen: u64 = w.title_len as u64
+                    if tlen > 32 then tlen = 32 end
+                    local alen: u64 = w.app_id_len as u64
+                    if alen > 32 then alen = 32 end
+                    lua_set_tbl_int(vm, wt, "id", w.surface_id as i64)
+                    lua_set_tbl_int(vm, wt, "role", w.role as i64)
+                    lua_set_tbl_int(vm, wt, "workspace", w.workspace as i64)
+                    lua_set_tbl_int(vm, wt, "x", w.x_pt as i64)
+                    lua_set_tbl_int(vm, wt, "y", w.y_pt as i64)
+                    lua_set_tbl_int(vm, wt, "w", w.w_pt as i64)
+                    lua_set_tbl_int(vm, wt, "h", w.h_pt as i64)
+                    lua_set_tbl_int(vm, wt, "z", w.z_order as i64)
+                    lua_set_tbl_int(vm, wt, "states", w.states as i64)
+                    lua_set_tbl_int(vm, wt, "flags", w.surface_flags as i64)
+                    lua_set_tbl_str(vm, wt, "title", &w.title[0], tlen)
+                    lua_set_tbl_str(vm, wt, "app_id", &w.app_id[0], alen)
+                    local wv: [16]u8
+                    kahlua.kahlua_val_set_table(&wv[0], wt)
+                    kahlua.kahlua_table_set_int(vm, wins_tbl, (i + 1) as i64, &wv[0])
+                    kahlua.kahlua_gc_pop_roots(vm, 1)
+                end
+                i += 1
+            end
+            local wsv: [16]u8
+            kahlua.kahlua_val_set_table(&wsv[0], wins_tbl)
+            kahlua.kahlua_table_set_cstr(vm, st_tbl, "windows", 7, &wsv[0])
+            kahlua.kahlua_gc_pop_roots(vm, 1)
+        end
+
+        local s0: *u8 = kahlua.kahlua_slot_ptr(vm, base)
+        if s0 ~= (0 as *u8) then
+            kahlua.kahlua_val_set_table(s0, st_tbl)
+        end
+        kahlua.kahlua_gc_pop_roots(vm, 1)
+        return 1
+    end
+
+    export function lua_host_dispatch(vm: *u8, native_id: u32, nargs: u32): i64
+        local ctx: *LuaBridgeCtx = ((vm as usize) + 256) as *LuaBridgeCtx
+        local arena: *u8 = ctx.arena
+        local stack_top_p: *const u32 = ((vm as usize) + 136) as *const u32
+        local base: u32 = stack_top_p[0] - nargs
+
+        if native_id == NAT_CONNECT then
+            local ip: u32 = ctx.default_ip
+            local port: u16 = ctx.default_port
+            local hbuf: [64]u8
+            if lua_copy_cstr_arg(vm, base, 0, nargs, &hbuf[0], 64) > 0 then
+                local parsed: i64 = parse_ipv4(&hbuf[0])
+                if parsed < 0 then
+                    return lua_ret_nil_err(vm, base, "invalid host IPv4")
+                end
+                ip = parsed as u32
+            end
+            local pv: i64 = lua_arg_i64(vm, base, 1, nargs, port as i64)
+            if pv <= 0 or pv > 65535 then
+                return lua_ret_nil_err(vm, base, "invalid port")
+            end
+            port = pv as u16
+            // Allocate free session slot (1..MAX_LUA_SESSIONS)
+            local sid: i64 = 0
+            local i: u32 = 0
+            while i < MAX_LUA_SESSIONS do
+                if ctx.used[i] == 0 then
+                    sid = (i + 1) as i64
+                    break
+                end
+                i += 1
+            end
+            if sid == 0 then
+                return lua_ret_nil_err(vm, base, "max concurrent sessions (4) reached")
+            end
+            local conn: *RdesConn = lua_session_ptr(arena, sid)
+            if not client_connect(conn, arena, ip, port) then
+                return lua_ret_nil_err(vm, base, "failed to connect to RDES1 server")
+            end
+            ctx.used[(sid - 1) as u32] = 1
+            return lua_ret_int(vm, base, sid)
+        elseif native_id == NAT_CLOSE then
+            local sid: i64 = lua_arg_i64(vm, base, 0, nargs, 0)
+            local conn: *RdesConn = lua_session_ptr(arena, sid)
+            if conn == (0 as *RdesConn) then return lua_ret_bool(vm, base, false) end
+            client_close(conn)
+            ctx.used[(sid - 1) as u32] = 0
+            return lua_ret_bool(vm, base, true)
+        elseif native_id == NAT_DROP_TCP then
+            local sid: i64 = lua_arg_i64(vm, base, 0, nargs, 0)
+            local conn: *RdesConn = lua_session_ptr(arena, sid)
+            if conn == (0 as *RdesConn) then return lua_ret_bool(vm, base, false) end
+            client_drop_tcp(conn)
+            ctx.used[(sid - 1) as u32] = 0
+            return lua_ret_bool(vm, base, true)
+        elseif native_id == NAT_IS_CONNECTED then
+            local sid: i64 = lua_arg_i64(vm, base, 0, nargs, 0)
+            local conn: *RdesConn = lua_session_ptr(arena, sid)
+            if conn == (0 as *RdesConn) then return lua_ret_bool(vm, base, false) end
+            return lua_ret_bool(vm, base, conn.connected ~= 0)
+        elseif native_id == NAT_STATE then
+            local sid: i64 = lua_arg_i64(vm, base, 0, nargs, 0)
+            local conn: *RdesConn = lua_session_ptr(arena, sid)
+            if conn == (0 as *RdesConn) or conn.connected == 0 then
+                return lua_ret_nil_err(vm, base, "not connected")
+            end
+            return lua_build_state_table(vm, arena, conn, base)
+        elseif native_id == NAT_HIT then
+            local sid: i64 = lua_arg_i64(vm, base, 0, nargs, 0)
+            local x: i32 = lua_arg_i64(vm, base, 1, nargs, 0) as i32
+            local y: i32 = lua_arg_i64(vm, base, 2, nargs, 0) as i32
+            local conn: *RdesConn = lua_session_ptr(arena, sid)
+            if conn == (0 as *RdesConn) or conn.connected == 0 then
+                return lua_ret_nil_err(vm, base, "not connected")
+            end
+            local resp: proto.RemoteHitTestResp
+            if not rpc_hit_test(conn, x, y, &resp) then
+                return lua_ret_nil_err(vm, base, "HIT_REQ failed")
+            end
+            local ht: *u8 = kahlua.kahlua_table_new(vm, 0, 6)
+            if ht == (0 as *u8) then return lua_ret_nil_err(vm, base, "OOM") end
+            kahlua.kahlua_gc_push_root(vm, ht)
+            lua_set_tbl_int(vm, ht, "surface_id", resp.surface_id as i64)
+            lua_set_tbl_int(vm, ht, "role", resp.role as i64)
+            lua_set_tbl_int(vm, ht, "halo_edges", resp.halo_edges as i64)
+            lua_set_tbl_int(vm, ht, "local_x", (resp.local_x_q8 >> 8) as i64)
+            lua_set_tbl_int(vm, ht, "local_y", (resp.local_y_q8 >> 8) as i64)
+            local s0: *u8 = kahlua.kahlua_slot_ptr(vm, base)
+            if s0 ~= (0 as *u8) then kahlua.kahlua_val_set_table(s0, ht) end
+            kahlua.kahlua_gc_pop_roots(vm, 1)
+            return 1
+        elseif native_id == NAT_MOVE then
+            local sid: i64 = lua_arg_i64(vm, base, 0, nargs, 0)
+            local conn: *RdesConn = lua_session_ptr(arena, sid)
+            if conn == (0 as *RdesConn) or conn.connected == 0 then return lua_ret_bool(vm, base, false) end
+            return lua_ret_bool(vm, base, rpc_send_ptr(conn, lua_arg_i64(vm, base, 1, nargs, 0) as i32, lua_arg_i64(vm, base, 2, nargs, 0) as i32))
+        elseif native_id == NAT_BUTTON then
+            local sid: i64 = lua_arg_i64(vm, base, 0, nargs, 0)
+            local conn: *RdesConn = lua_session_ptr(arena, sid)
+            if conn == (0 as *RdesConn) or conn.connected == 0 then return lua_ret_bool(vm, base, false) end
+            local btn: u8 = lua_arg_i64(vm, base, 1, nargs, 1) as u8
+            local down: u16 = 0
+            if lua_arg_bool(vm, base, 2, nargs, true) then down = 1 end
+            return lua_ret_bool(vm, base, rpc_send_btn(conn, btn, down))
+        elseif native_id == NAT_CLICK then
+            local sid: i64 = lua_arg_i64(vm, base, 0, nargs, 0)
+            local conn: *RdesConn = lua_session_ptr(arena, sid)
+            if conn == (0 as *RdesConn) or conn.connected == 0 then return lua_ret_bool(vm, base, false) end
+            local x: i32 = lua_arg_i64(vm, base, 1, nargs, 0) as i32
+            local y: i32 = lua_arg_i64(vm, base, 2, nargs, 0) as i32
+            local btn: u8 = lua_arg_i64(vm, base, 3, nargs, 1) as u8
+            local ok: bool = rpc_send_ptr(conn, x, y)
+            if ok then ok = rpc_send_btn(conn, btn, 1) end
+            if ok then ok = rpc_send_btn(conn, btn, 0) end
+            return lua_ret_bool(vm, base, ok)
+        elseif native_id == NAT_DRAG then
+            local sid: i64 = lua_arg_i64(vm, base, 0, nargs, 0)
+            local conn: *RdesConn = lua_session_ptr(arena, sid)
+            if conn == (0 as *RdesConn) or conn.connected == 0 then return lua_ret_bool(vm, base, false) end
+            local op: OpRecord
+            zero_bytes((&op) as *u8, sizeof(OpRecord) as u64)
+            op.kind = OP_DRAG
+            op.a = lua_arg_i64(vm, base, 1, nargs, 0) as i32
+            op.b = lua_arg_i64(vm, base, 2, nargs, 0) as i32
+            op.c = lua_arg_i64(vm, base, 3, nargs, 0) as i32
+            op.d = lua_arg_i64(vm, base, 4, nargs, 0) as i32
+            op.e = lua_arg_i64(vm, base, 5, nargs, 8) as u32
+            local ox: i32 = 0
+            local oy: i32 = 0
+            return lua_ret_bool(vm, base, exec_op_record(conn, &op, &ox, &oy))
+        elseif native_id == NAT_SCROLL then
+            local sid: i64 = lua_arg_i64(vm, base, 0, nargs, 0)
+            local conn: *RdesConn = lua_session_ptr(arena, sid)
+            if conn == (0 as *RdesConn) or conn.connected == 0 then return lua_ret_bool(vm, base, false) end
+            local x: i32 = lua_arg_i64(vm, base, 1, nargs, 512) as i32
+            local y: i32 = lua_arg_i64(vm, base, 2, nargs, 384) as i32
+            local dy: i32 = lua_arg_i64(vm, base, 3, nargs, -3) as i32
+            local dx: i32 = lua_arg_i64(vm, base, 4, nargs, 0) as i32
+            local ok: bool = rpc_send_ptr(conn, x, y)
+            if ok then ok = rpc_send_scroll(conn, dx, dy) end
+            return lua_ret_bool(vm, base, ok)
+        elseif native_id == NAT_KEY then
+            local sid: i64 = lua_arg_i64(vm, base, 0, nargs, 0)
+            local conn: *RdesConn = lua_session_ptr(arena, sid)
+            if conn == (0 as *RdesConn) or conn.connected == 0 then return lua_ret_bool(vm, base, false) end
+            local code: u16 = lua_arg_i64(vm, base, 1, nargs, 0) as u16
+            local mods: u8 = lua_arg_i64(vm, base, 2, nargs, 0) as u8
+            local edge: i64 = lua_arg_i64(vm, base, 3, nargs, -1)
+            local ok: bool = true
+            if edge < 0 then
+                ok = rpc_send_key(conn, mods, code, 1, 0)
+                if ok then ok = rpc_send_key(conn, mods, code, 0, 0) end
+            else
+                ok = rpc_send_key(conn, mods, code, edge as i32, 0)
+            end
+            return lua_ret_bool(vm, base, ok)
+        elseif native_id == NAT_TYPE then
+            local sid: i64 = lua_arg_i64(vm, base, 0, nargs, 0)
+            local conn: *RdesConn = lua_session_ptr(arena, sid)
+            if conn == (0 as *RdesConn) or conn.connected == 0 then return lua_ret_bool(vm, base, false) end
+            if nargs < 2 then return lua_ret_bool(vm, base, false) end
+            local slot: *u8 = kahlua.kahlua_slot_ptr(vm, base + 1)
+            if slot == (0 as *u8) or kahlua.kahlua_val_tag(slot as *const u8) ~= (kahlua.KAHLUA_TAG_STR as u32) then
+                return lua_ret_bool(vm, base, false)
+            end
+            local sp: *const u8, sl: u64 = kahlua.kahlua_val_as_str(slot as *const u8)
+            local ok: bool = true
+            local k: u64 = 0
+            while k < sl and ok do
+                local ch: u8 = sp[k]
+                local mods: u8 = 0
+                local hid: u16 = ascii_to_hid(ch, &mods)
+                ok = rpc_send_key(conn, mods, hid, 1, ch as u32)
+                if ok then ok = rpc_send_key(conn, mods, hid, 0, 0) end
+                k += 1
+            end
+            return lua_ret_bool(vm, base, ok)
+        elseif native_id == NAT_RELEASE_ALL then
+            local sid: i64 = lua_arg_i64(vm, base, 0, nargs, 0)
+            local conn: *RdesConn = lua_session_ptr(arena, sid)
+            if conn == (0 as *RdesConn) or conn.connected == 0 then return lua_ret_bool(vm, base, false) end
+            return lua_ret_bool(vm, base, rpc_send_release_all(conn))
+        elseif native_id == NAT_WAIT_IDLE then
+            local sid: i64 = lua_arg_i64(vm, base, 0, nargs, 0)
+            local conn: *RdesConn = lua_session_ptr(arena, sid)
+            if conn == (0 as *RdesConn) or conn.connected == 0 then
+                return lua_ret_nil_err(vm, base, "not connected")
+            end
+            local tms: u32 = lua_arg_i64(vm, base, 1, nargs, ctx.timeout_ms as i64) as u32
+            local idle: u32 = 0
+            local fseq: u32 = 0
+            if not rpc_wait_idle(conn, tms, &idle, &fseq) then
+                return lua_ret_nil_err(vm, base, "wait-idle failed")
+            end
+            local s0: *u8 = kahlua.kahlua_slot_ptr(vm, base)
+            if s0 ~= (0 as *u8) then kahlua.kahlua_val_set_bool(s0, bool_u32(idle ~= 0)) end
+            local s1: *u8 = kahlua.kahlua_slot_ptr(vm, base + 1)
+            if s1 ~= (0 as *u8) then kahlua.kahlua_val_set_int(s1, fseq as i64) end
+            return 2
+        elseif native_id == NAT_SCREENSHOT then
+            local sid: i64 = lua_arg_i64(vm, base, 0, nargs, 0)
+            local conn: *RdesConn = lua_session_ptr(arena, sid)
+            if conn == (0 as *RdesConn) or conn.connected == 0 then
+                return lua_ret_nil_err(vm, base, "not connected")
+            end
+            local pbuf: [256]u8
+            if lua_copy_cstr_arg(vm, base, 1, nargs, &pbuf[0], 256) <= 0 then
+                return lua_ret_nil_err(vm, base, "invalid path")
+            end
+            // Ensure at least one full frame has been decoded into OFF_FB_RGBA
+            if conn.frames_received == 0 or conn.fb_w == 0 or conn.fb_h == 0 then
+                local pp: *const u8 = 0 as *const u8
+                local hdr: rdes.RdesFrameHdr
+                if client_recv_until(conn, rdes.RDES_OP_FRAME_END as u8, &pp, &hdr) < 0 then
+                    return lua_ret_nil_err(vm, base, "failed to receive frame")
+                end
+            end
+            local w: u32 = conn.fb_w
+            local h: u32 = conn.fb_h
+            local px_count: u64 = (w as u64) * (h as u64)
+            if w == 0 or h == 0 or (px_count * 4) > CAP_FB_RGBA or (px_count * 3 + 64) > CAP_PPM_BUF then
+                return lua_ret_nil_err(vm, base, "invalid framebuffer dimensions")
+            end
+            local ppm: *u8 = arena_ptr(arena, OFF_PPM_BUF)
+            local ob: OutBuf
+            out_init(&ob, ppm, 64)
+            out_cstr(&ob, "P6\n")
+            out_u64(&ob, w as u64)
+            out_ch(&ob, 32)
+            out_u64(&ob, h as u64)
+            out_cstr(&ob, "\n255\n")
+            local fb: *const u8 = arena_ptr(arena, OFF_FB_RGBA) as *const u8
+            local dst_off: u64 = ob.len
+            local p: u64 = 0
+            while p < px_count do
+                local soff: u64 = p * 4
+                ppm[dst_off + 0] = fb[soff + 0]
+                ppm[dst_off + 1] = fb[soff + 1]
+                ppm[dst_off + 2] = fb[soff + 2]
+                dst_off += 3
+                p += 1
+            end
+            if io.write_entire_file(&pbuf[0], ppm as *const u8, dst_off) ~= (dst_off as i64) then
+                return lua_ret_nil_err(vm, base, "failed to write PPM")
+            end
+            local s0: *u8 = kahlua.kahlua_slot_ptr(vm, base)
+            if s0 ~= (0 as *u8) then kahlua.kahlua_val_set_bool(s0, 1) end
+            local s1: *u8 = kahlua.kahlua_slot_ptr(vm, base + 1)
+            if s1 ~= (0 as *u8) then kahlua.kahlua_val_set_int(s1, w as i64) end
+            local s2: *u8 = kahlua.kahlua_slot_ptr(vm, base + 2)
+            if s2 ~= (0 as *u8) then kahlua.kahlua_val_set_int(s2, h as i64) end
+            return 3
+        elseif native_id == NAT_CLIP_SET then
+            local sid: i64 = lua_arg_i64(vm, base, 0, nargs, 0)
+            local conn: *RdesConn = lua_session_ptr(arena, sid)
+            if conn == (0 as *RdesConn) or conn.connected == 0 or nargs < 2 then
+                return lua_ret_bool(vm, base, false)
+            end
+            local slot: *u8 = kahlua.kahlua_slot_ptr(vm, base + 1)
+            if slot == (0 as *u8) or kahlua.kahlua_val_tag(slot as *const u8) ~= (kahlua.KAHLUA_TAG_STR as u32) then
+                return lua_ret_bool(vm, base, false)
+            end
+            local sp: *const u8, sl: u64 = kahlua.kahlua_val_as_str(slot as *const u8)
+            return lua_ret_bool(vm, base, rpc_clip_set(conn, sp, sl as u32))
+        elseif native_id == NAT_CLIP_GET then
+            local sid: i64 = lua_arg_i64(vm, base, 0, nargs, 0)
+            local conn: *RdesConn = lua_session_ptr(arena, sid)
+            if conn == (0 as *RdesConn) or conn.connected == 0 then
+                return lua_ret_nil_err(vm, base, "not connected")
+            end
+            local cbuf: *u8 = arena_ptr(arena, OFF_CLIP_BUF)
+            local clen: u32 = 0
+            if not rpc_clip_get(conn, cbuf, CAP_CLIP_BUF, &clen) then
+                return lua_ret_nil_err(vm, base, "CLIP_GET failed")
+            end
+            local s0: *u8 = kahlua.kahlua_slot_ptr(vm, base)
+            if s0 ~= (0 as *u8) then
+                kahlua.kahlua_val_set_str(vm, s0, cbuf as *const u8, clen as u64)
+            end
+            return 1
+        elseif native_id == NAT_SET_FAULT then
+            local sid: i64 = lua_arg_i64(vm, base, 0, nargs, 0)
+            local conn: *RdesConn = lua_session_ptr(arena, sid)
+            if conn == (0 as *RdesConn) or conn.connected == 0 then return lua_ret_bool(vm, base, false) end
+            local sc: u32 = lua_arg_i64(vm, base, 1, nargs, 0) as u32
+            local sd: u32 = lua_arg_i64(vm, base, 2, nargs, 0) as u32
+            local ad: u32 = lua_arg_i64(vm, base, 3, nargs, 0) as u32
+            local ha: u32 = 0
+            if lua_arg_bool(vm, base, 4, nargs, false) then ha = 1 end
+            return lua_ret_bool(vm, base, client_set_fault(conn, sc, sd, ad, ha))
+        elseif native_id == NAT_CHECK_INV then
+            local sid: i64 = lua_arg_i64(vm, base, 0, nargs, 0)
+            local conn: *RdesConn = lua_session_ptr(arena, sid)
+            if conn == (0 as *RdesConn) or conn.connected == 0 then
+                return lua_ret_nil_err(vm, base, "not connected")
+            end
+            local slen: u32 = 0
+            if not rpc_snapshot(conn, &slen) then
+                return lua_ret_nil_err(vm, base, "SNAP_REQ failed")
+            end
+            local snap_buf: *const u8 = arena_ptr(arena, OFF_SNAP_BUF) as *const u8
+            local hit: proto.RemoteHitTestResp
+            local has_hit: u32 = 0
+            local hx: i32 = 0
+            local hy: i32 = 0
+            if nargs >= 3 then
+                hx = lua_arg_i64(vm, base, 1, nargs, 0) as i32
+                hy = lua_arg_i64(vm, base, 2, nargs, 0) as i32
+                if not rpc_hit_test(conn, hx, hy, &hit) then
+                    return lua_ret_nil_err(vm, base, "HIT_REQ failed")
+                end
+                has_hit = 1
+            end
+            local inv: u32 = check_fuzz_invariants(snap_buf, slen, has_hit, &hit, 1)
+            if inv == INV_HIT_GHOST_SURFACE and has_hit ~= 0 then
+                local id2: u32 = 0
+                local fs2: u32 = 0
+                if rpc_wait_idle(conn, ctx.timeout_ms, &id2, &fs2) and rpc_snapshot(conn, &slen) and rpc_hit_test(conn, hx, hy, &hit) then
+                    inv = check_fuzz_invariants(snap_buf, slen, 1, &hit, 1)
+                end
+            end
+            local s0: *u8 = kahlua.kahlua_slot_ptr(vm, base)
+            if s0 ~= (0 as *u8) then kahlua.kahlua_val_set_bool(s0, bool_u32(inv == INV_OK)) end
+            local rsn: *const u8 = invariant_reason(inv)
+            local s1: *u8 = kahlua.kahlua_slot_ptr(vm, base + 1)
+            if s1 ~= (0 as *u8) then kahlua.kahlua_val_set_str(vm, s1, rsn, cstr_len(rsn)) end
+            return 2
+        elseif native_id == NAT_SLEEP_MS then
+            local ms: i64 = lua_arg_i64(vm, base, 0, nargs, 0)
+            if ms > 0 then io.sleep_ms(ms as u32) end
+            return 0
+        elseif native_id == NAT_NOW_MS then
+            return lua_ret_int(vm, base, io.clock_monotonic_ms() as i64)
+        elseif native_id == NAT_READ_FILE then
+            local pbuf: [256]u8
+            if lua_copy_cstr_arg(vm, base, 0, nargs, &pbuf[0], 256) <= 0 then
+                return lua_ret_nil_err(vm, base, "invalid path")
+            end
+            local fbuf: *u8 = arena_ptr(arena, OFF_TRACE_BUF)
+            local nr: i64 = io.read_entire_file(&pbuf[0], fbuf, CAP_TRACE_BUF)
+            if nr < 0 then
+                return lua_ret_nil_err(vm, base, "read failed")
+            end
+            local s0: *u8 = kahlua.kahlua_slot_ptr(vm, base)
+            if s0 ~= (0 as *u8) then
+                kahlua.kahlua_val_set_str(vm, s0, fbuf as *const u8, nr as u64)
+            end
+            return 1
+        elseif native_id == NAT_WRITE_FILE then
+            local pbuf: [256]u8
+            if lua_copy_cstr_arg(vm, base, 0, nargs, &pbuf[0], 256) <= 0 or nargs < 2 then
+                return lua_ret_bool(vm, base, false)
+            end
+            local slot: *u8 = kahlua.kahlua_slot_ptr(vm, base + 1)
+            if slot == (0 as *u8) or kahlua.kahlua_val_tag(slot as *const u8) ~= (kahlua.KAHLUA_TAG_STR as u32) then
+                return lua_ret_bool(vm, base, false)
+            end
+            local sp: *const u8, sl: u64 = kahlua.kahlua_val_as_str(slot as *const u8)
+            return lua_ret_bool(vm, base, io.write_entire_file(&pbuf[0], sp, sl) == (sl as i64))
+        elseif native_id == NAT_DEFAULTS then
+            local ip: u32 = ctx.default_ip
+            local hbuf: [32]u8
+            local hob: OutBuf
+            out_init(&hob, &hbuf[0], 32)
+            out_u64(&hob, (ip & 255) as u64); out_ch(&hob, 46)
+            out_u64(&hob, ((ip >> 8) & 255) as u64); out_ch(&hob, 46)
+            out_u64(&hob, ((ip >> 16) & 255) as u64); out_ch(&hob, 46)
+            out_u64(&hob, ((ip >> 24) & 255) as u64)
+            local s0: *u8 = kahlua.kahlua_slot_ptr(vm, base)
+            if s0 ~= (0 as *u8) then kahlua.kahlua_val_set_str(vm, s0, &hbuf[0], hob.len) end
+            local s1: *u8 = kahlua.kahlua_slot_ptr(vm, base + 1)
+            if s1 ~= (0 as *u8) then kahlua.kahlua_val_set_int(s1, ctx.default_port as i64) end
+            local s2: *u8 = kahlua.kahlua_slot_ptr(vm, base + 2)
+            if s2 ~= (0 as *u8) then kahlua.kahlua_val_set_int(s2, ctx.timeout_ms as i64) end
+            return 3
+        end
+        return 0
+    end
+
+    function lua_reg_nat(vm: *u8, name: *const u8, id: u32)
+        kahlua.kahlua_register_native(vm, name, cstr_len(name), id)
+    end
+
+    function append_desktop_lua_prelude(ob: *OutBuf)
+        out_cstr(ob, "local _connect,_close,_drop_tcp,_is_conn = _rdes_connect,_rdes_close,_rdes_drop_tcp,_rdes_is_connected\n")
+        out_cstr(ob, "local _state,_hit,_move,_button,_click = _rdes_state,_rdes_hit,_rdes_move,_rdes_button,_rdes_click\n")
+        out_cstr(ob, "local _drag,_scroll,_key,_type,_rel_all = _rdes_drag,_rdes_scroll,_rdes_key,_rdes_type,_rdes_release_all\n")
+        out_cstr(ob, "local _wait_idle,_shot,_cset,_cget,_fault = _rdes_wait_idle,_rdes_screenshot,_rdes_clip_set,_rdes_clip_get,_rdes_set_fault\n")
+        out_cstr(ob, "local _inv,_sleep,_now,_rf,_wf,_defs = _rdes_check_inv,_rdes_sleep_ms,_rdes_now_ms,_rdes_read_file,_rdes_write_file,_rdes_defaults\n")
+        out_cstr(ob, "_rdes_connect=nil;_rdes_close=nil;_rdes_drop_tcp=nil;_rdes_is_connected=nil\n")
+        out_cstr(ob, "_rdes_state=nil;_rdes_hit=nil;_rdes_move=nil;_rdes_button=nil;_rdes_click=nil\n")
+        out_cstr(ob, "_rdes_drag=nil;_rdes_scroll=nil;_rdes_key=nil;_rdes_type=nil;_rdes_release_all=nil\n")
+        out_cstr(ob, "_rdes_wait_idle=nil;_rdes_screenshot=nil;_rdes_clip_set=nil;_rdes_clip_get=nil;_rdes_set_fault=nil\n")
+        out_cstr(ob, "_rdes_check_inv=nil;_rdes_sleep_ms=nil;_rdes_now_ms=nil;_rdes_read_file=nil;_rdes_write_file=nil;_rdes_defaults=nil\n")
+        out_cstr(ob, "local Session = {}\nSession.__index = Session\n")
+        out_cstr(ob, "function Session:is_connected() return self._id ~= nil and _is_conn(self._id) end\n")
+        out_cstr(ob, "function Session:close() if self._id then _close(self._id); self._id = nil end end\n")
+        out_cstr(ob, "function Session:drop_tcp() if self._id then _drop_tcp(self._id); self._id = nil end end\n")
+        out_cstr(ob, "function Session:reconnect() if self._id then _close(self._id); self._id = nil end; local id,err = _connect(self.host, self.port); if not id then return nil,err end; self._id = id; return self end\n")
+        out_cstr(ob, "function Session:state() return _state(self._id) end\n")
+        out_cstr(ob, "function Session:state_hash() local st,err = _state(self._id); if not st then return nil,err end; return st.state_hash end\n")
+        out_cstr(ob, "function Session:hit(x,y) return _hit(self._id, x, y) end\n")
+        out_cstr(ob, "function Session:move(x,y) return _move(self._id, x, y) end\n")
+        out_cstr(ob, "function Session:button(btn,down) return _button(self._id, btn or 1, down) end\n")
+        out_cstr(ob, "function Session:click(x,y,btn) return _click(self._id, x, y, btn or 1) end\n")
+        out_cstr(ob, "function Session:drag(x0,y0,x1,y1,steps) return _drag(self._id, x0, y0, x1, y1, steps or 8) end\n")
+        out_cstr(ob, "function Session:scroll(x,y,dy,dx) return _scroll(self._id, x, y, dy, dx or 0) end\n")
+        out_cstr(ob, "function Session:key(code,mods,down) local e=-1; if down==true then e=1 elseif down==false then e=0 end; return _key(self._id, code, mods or 0, e) end\n")
+        out_cstr(ob, "function Session:type(text) return _type(self._id, text) end\n")
+        out_cstr(ob, "function Session:release_all() return _rel_all(self._id) end\n")
+        out_cstr(ob, "function Session:wait_idle(ms) return _wait_idle(self._id, ms or self.timeout_ms) end\n")
+        out_cstr(ob, "function Session:screenshot(path) return _shot(self._id, path) end\n")
+        out_cstr(ob, "function Session:clipboard_set(t) return _cset(self._id, t) end\n")
+        out_cstr(ob, "function Session:clipboard_get() return _cget(self._id) end\n")
+        out_cstr(ob, "function Session:check_invariants(x,y) if x ~= nil and y ~= nil then return _inv(self._id, x, y) end; return _inv(self._id) end\n")
+        out_cstr(ob, "function Session:assert_invariants(x,y) local ok,rsn = self:check_invariants(x,y); if not ok then error('invariant failed: ' .. tostring(rsn)) end; return true end\n")
+        out_cstr(ob, "function Session:set_fault(opts) opts = opts or {}; return _fault(self._id, opts.slow_chunk or 0, opts.slow_delay_ms or 0, opts.ack_delay_ms or 0, opts.hold_ack == true) end\n")
+        out_cstr(ob, "function Session:find_window(q) local st = self:state(); if not st then return nil end; for _,w in ipairs(st.windows) do if w.title == q or w.app_id == q then return w end end; return nil end\n")
+        out_cstr(ob, "function Session:wait_for_window(q, ms) local deadline = _now() + (ms or 3000); while _now() <= deadline do local w = self:find_window(q); if w then return w end; _sleep(40) end; return nil end\n")
+        out_cstr(ob, "function Session:run_op(op) local k = op.op; if k=='click' then return self:click(op.x,op.y,op.btn) elseif k=='drag' then return self:drag(op.x0,op.y0,op.x1,op.y1,op.steps) elseif k=='scroll' then return self:scroll(op.x,op.y,op.dy,op.dx) elseif k=='key' then return self:key(op.code,op.mods,op.down) elseif k=='type' then return self:type(op.text) elseif k=='move' then return self:move(op.x,op.y) elseif k=='button' then return self:button(op.btn,op.down) elseif k=='sleep' then _sleep(op.ms or 20); return true elseif k=='release_all' then return self:release_all() end; error('unknown op: '..tostring(k)) end\n")
+        out_cstr(ob, "desktop = {}\n")
+        out_cstr(ob, "desktop.KEY = { ESC=0x29, TAB=0x2B, ENTER=0x28, SPACE=0x2C, S=0x16, RIGHT=0x4F, LEFT=0x50, DOWN=0x51, UP=0x52 }\n")
+        out_cstr(ob, "desktop.MOD = { SHIFT=1, CTRL=2, ALT=4, SUPER=16 }\n")
+        out_cstr(ob, "desktop.sleep_ms = _sleep; desktop.now_ms = _now; desktop.read_file = _rf; desktop.write_file = _wf\n")
+        out_cstr(ob, "function desktop.connect(host, port) local dh,dp,dt = _defs(); host = host or dh; port = port or dp; local id,err = _connect(host, port); if not id then return nil,err end; return setmetatable({_id=id, host=host, port=port, timeout_ms=dt}, Session) end\n")
+        out_cstr(ob, "local _default_sess = nil\nlocal function _def() if not _default_sess or not _default_sess:is_connected() then local s,err = desktop.connect(); if not s then error(err) end; _default_sess = s end; return _default_sess end\n")
+        out_cstr(ob, "for _,m in ipairs({'state','state_hash','hit','move','button','click','drag','scroll','key','type','release_all','wait_idle','screenshot','clipboard_set','clipboard_get','check_invariants','assert_invariants','set_fault','drop_tcp','reconnect','find_window','wait_for_window','run_op'}) do desktop[m] = function(...) return _def()[m](_def(), ...) end end\n")
+        out_cstr(ob, "function desktop.close() if _default_sess then _default_sess:close(); _default_sess = nil end end\n")
+        out_cstr(ob, "function desktop.minimize(ops, fails_fn)\n")
+        out_cstr(ob, "  local cur = {}; for i=1,#ops do cur[i] = ops[i] end\n")
+        out_cstr(ob, "  local gran = 2; local probes = 0\n")
+        out_cstr(ob, "  while #cur >= 2 do\n")
+        out_cstr(ob, "    local reduced = false\n")
+        out_cstr(ob, "    if gran <= 4 then\n")
+        out_cstr(ob, "      for c=0,gran-1 do\n")
+        out_cstr(ob, "        local lo = (c * #cur) // gran + 1; local hi = ((c + 1) * #cur) // gran\n")
+        out_cstr(ob, "        local sub = {}; for i=lo,hi do sub[#sub+1] = cur[i] end\n")
+        out_cstr(ob, "        if #sub > 0 and #sub < #cur then\n")
+        out_cstr(ob, "          probes = probes + 1\n")
+        out_cstr(ob, "          if fails_fn(sub) then cur = sub; gran = 2; reduced = true; break end\n")
+        out_cstr(ob, "        end\n")
+        out_cstr(ob, "      end\n")
+        out_cstr(ob, "    end\n")
+        out_cstr(ob, "    if not reduced then\n")
+        out_cstr(ob, "      local c = 0\n")
+        out_cstr(ob, "      while c < gran do\n")
+        out_cstr(ob, "        local lo = (c * #cur) // gran + 1; local hi = ((c + 1) * #cur) // gran\n")
+        out_cstr(ob, "        local sub = {}; for i=1,#cur do if i < lo or i > hi then sub[#sub+1] = cur[i] end end\n")
+        out_cstr(ob, "        if #sub > 0 and #sub < #cur then\n")
+        out_cstr(ob, "          probes = probes + 1\n")
+        out_cstr(ob, "          if fails_fn(sub) then cur = sub; if gran > 2 then gran = gran - 1 end; if gran > #cur then gran = #cur end; reduced = true else c = c + 1 end\n")
+        out_cstr(ob, "        else c = c + 1 end\n")
+        out_cstr(ob, "      end\n")
+        out_cstr(ob, "    end\n")
+        out_cstr(ob, "    if not reduced then if gran >= #cur then break end; gran = gran * 2; if gran > #cur then gran = #cur end end\n")
+        out_cstr(ob, "  end\n")
+        out_cstr(ob, "  return cur, probes\n")
+        out_cstr(ob, "end\n")
+        out_cstr(ob, "function desktop.diff(a, b, ops, opts)\n")
+        out_cstr(ob, "  opts = opts or {}; local retries = opts.converge_retries or 8\n")
+        out_cstr(ob, "  local function check_pair(step)\n")
+        out_cstr(ob, "    for r=0,retries do\n")
+        out_cstr(ob, "      assert(a:wait_idle(), 'A wait_idle failed'); assert(b:wait_idle(), 'B wait_idle failed')\n")
+        out_cstr(ob, "      local sa, sb = assert(a:state()), assert(b:state())\n")
+        out_cstr(ob, "      local oa, ra = a:check_invariants(); local ob, rb = b:check_invariants()\n")
+        out_cstr(ob, "      if oa and ob and sa.state_hash == sb.state_hash then return true, sa.state_hash end\n")
+        out_cstr(ob, "      if r == retries then return false, {step=step, inv_a=ra, inv_b=rb, hash_a=sa.state_hash, hash_b=sb.state_hash, state_a=sa, state_b=sb} end\n")
+        out_cstr(ob, "      _sleep(35)\n")
+        out_cstr(ob, "    end\n")
+        out_cstr(ob, "  end\n")
+        out_cstr(ob, "  local ok0, info0 = check_pair(0); if not ok0 then return false, info0 end\n")
+        out_cstr(ob, "  local last_hash = info0\n")
+        out_cstr(ob, "  for idx,op in ipairs(ops) do\n")
+        out_cstr(ob, "    assert(a:run_op(op), 'A op failed at '..idx); assert(b:run_op(op), 'B op failed at '..idx)\n")
+        out_cstr(ob, "    local ok, info = check_pair(idx); if not ok then return false, info end\n")
+        out_cstr(ob, "    last_hash = info\n")
+        out_cstr(ob, "  end\n")
+        out_cstr(ob, "  return true, {steps=#ops, hashes_matched=#ops+1, final_hash=last_hash}\n")
+        out_cstr(ob, "end\n")
+    end
+
+    function init_lua_vm_with_desktop(arena: *u8, lua_dispatch_fn: u64, default_ip: u32, default_port: u16, timeout_ms: u32): *u8
+        local vm: *u8 = arena_ptr(arena, OFF_LUA_VM)
+        zero_bytes(vm, 512)
+        local ctx: *LuaBridgeCtx = ((vm as usize) + 256) as *LuaBridgeCtx
+        ctx.arena = arena
+        ctx.default_ip = default_ip
+        ctx.default_port = default_port
+        ctx.timeout_ms = timeout_ms
+
+        local heap: *u8 = arena_ptr(arena, OFF_LUA_HEAP)
+        if kahlua.kahlua_init(vm, heap, CAP_LUA_HEAP) ~= 0 then
+            return 0 as *u8
+        end
+        kahlua.kahlua_set_host_dispatch(vm, lua_dispatch_fn)
+        lua_reg_nat(vm, "_rdes_connect", NAT_CONNECT)
+        lua_reg_nat(vm, "_rdes_close", NAT_CLOSE)
+        lua_reg_nat(vm, "_rdes_drop_tcp", NAT_DROP_TCP)
+        lua_reg_nat(vm, "_rdes_is_connected", NAT_IS_CONNECTED)
+        lua_reg_nat(vm, "_rdes_state", NAT_STATE)
+        lua_reg_nat(vm, "_rdes_hit", NAT_HIT)
+        lua_reg_nat(vm, "_rdes_move", NAT_MOVE)
+        lua_reg_nat(vm, "_rdes_button", NAT_BUTTON)
+        lua_reg_nat(vm, "_rdes_click", NAT_CLICK)
+        lua_reg_nat(vm, "_rdes_drag", NAT_DRAG)
+        lua_reg_nat(vm, "_rdes_scroll", NAT_SCROLL)
+        lua_reg_nat(vm, "_rdes_key", NAT_KEY)
+        lua_reg_nat(vm, "_rdes_type", NAT_TYPE)
+        lua_reg_nat(vm, "_rdes_release_all", NAT_RELEASE_ALL)
+        lua_reg_nat(vm, "_rdes_wait_idle", NAT_WAIT_IDLE)
+        lua_reg_nat(vm, "_rdes_screenshot", NAT_SCREENSHOT)
+        lua_reg_nat(vm, "_rdes_clip_set", NAT_CLIP_SET)
+        lua_reg_nat(vm, "_rdes_clip_get", NAT_CLIP_GET)
+        lua_reg_nat(vm, "_rdes_set_fault", NAT_SET_FAULT)
+        lua_reg_nat(vm, "_rdes_check_inv", NAT_CHECK_INV)
+        lua_reg_nat(vm, "_rdes_sleep_ms", NAT_SLEEP_MS)
+        lua_reg_nat(vm, "_rdes_now_ms", NAT_NOW_MS)
+        lua_reg_nat(vm, "_rdes_read_file", NAT_READ_FILE)
+        lua_reg_nat(vm, "_rdes_write_file", NAT_WRITE_FILE)
+        lua_reg_nat(vm, "_rdes_defaults", NAT_DEFAULTS)
+
+        // Evaluate embedded desktop API prelude
+        local pbuf: *u8 = arena_ptr(arena, OFF_OUT_BUF)
+        local pob: OutBuf
+        out_init(&pob, pbuf, CAP_OUT_BUF)
+        append_desktop_lua_prelude(&pob)
+        local out_buf: *u8 = arena_ptr(arena, OFF_LUA_OUT)
+        local olen: u64, err: i32 = kahlua.kahlua_eval(vm, pbuf as *const u8, pob.len, 10000000, out_buf, CAP_LUA_OUT)
+        if err ~= 0 then
+            if olen > 0 then io.write_stderr(out_buf as *const u8, olen) end
+            kahlua.kahlua_destroy(vm)
+            return 0 as *u8
+        end
+        return vm
+    end
+
+    function close_all_lua_sessions(arena: *u8, vm: *u8)
+        local ctx: *LuaBridgeCtx = ((vm as usize) + 256) as *LuaBridgeCtx
+        local i: u32 = 0
+        while i < MAX_LUA_SESSIONS do
+            if ctx.used[i] ~= 0 then
+                local conn: *RdesConn = lua_session_ptr(arena, (i + 1) as i64)
+                if conn ~= (0 as *RdesConn) then
+                    client_close(conn)
+                end
+                ctx.used[i] = 0
+            end
+            i += 1
+        end
+    end
+
+    function cmd_run_lua(arena: *u8, opts: *const CliOpts, lua_dispatch_fn: u64, argc: i64, argv: **const u8, packed_mode_start: i64): i64
+        local is_eval: bool = packed_mode_start < 0
+        local arg_start: i64 = packed_mode_start
+        if is_eval then
+            arg_start = -(packed_mode_start + 1)
+        end
+        if opts.pos_count < 1 then
+            print_stderr("usage: remote-tool run <script.lua> [--host <ip>] [--port <p>] [--fuel <N>] [-- args...]\n")
+            print_stderr("       remote-tool -e <lua_code> [--host <ip>] [--port <p>]\n")
+            return 1
+        end
+        local src_buf: *u8 = arena_ptr(arena, OFF_LUA_SRC)
+        local src_len: u64 = 0
+        if is_eval then
+            src_len = cstr_len(opts.pos0)
+            if src_len >= CAP_LUA_SRC then
+                print_stderr("error: inline Lua code exceeds buffer\n")
+                return 1
+            end
+            copy_bytes(src_buf, opts.pos0, src_len)
+        else
+            local nr: i64 = io.read_entire_file(opts.pos0, src_buf, CAP_LUA_SRC)
+            if nr < 0 then
+                print_stderr("error: failed to read Lua script file\n")
+                return 1
+            end
+            src_len = nr as u64
+        end
+
+        local vm: *u8 = init_lua_vm_with_desktop(arena, lua_dispatch_fn, opts.ipv4_be, opts.port, opts.timeout_ms)
+        if vm == (0 as *u8) then
+            print_stderr("error: failed to initialize Kahlua Lua 5.5 VM\n")
+            return 1
+        end
+
+        // Populate standard Lua `arg` table (`arg[0]` = script/"-e", `arg[1..n]` = trailing args)
+        local arg_tbl: *u8 = kahlua.kahlua_table_new(vm, 8, 2)
+        if arg_tbl ~= (0 as *u8) then
+            kahlua.kahlua_gc_push_root(vm, arg_tbl)
+            local av: [16]u8
+            local a0s: *const u8 = opts.pos0
+            if is_eval then a0s = "-e" end
+            if kahlua.kahlua_val_set_str(vm, &av[0], a0s, cstr_len(a0s)) then
+                kahlua.kahlua_table_set_int(vm, arg_tbl, 0, &av[0])
+            end
+            local k: i64 = arg_start
+            local idx: i64 = 1
+            while k < argc do
+                local s: *const u8 = argv[k]
+                if kahlua.kahlua_val_set_str(vm, &av[0], s, cstr_len(s)) then
+                    kahlua.kahlua_table_set_int(vm, arg_tbl, idx, &av[0])
+                end
+                idx += 1
+                k += 1
+            end
+            kahlua.kahlua_val_set_table(&av[0], arg_tbl)
+            kahlua.kahlua_set_global(vm, "arg", 3, &av[0])
+            kahlua.kahlua_gc_pop_roots(vm, 1)
+        end
+
+        local out_buf: *u8 = arena_ptr(arena, OFF_LUA_OUT)
+        local olen: u64, err: i32 = kahlua.kahlua_eval(vm, src_buf as *const u8, src_len, opts.fuel, out_buf, CAP_LUA_OUT)
+        close_all_lua_sessions(arena, vm)
+        kahlua.kahlua_destroy(vm)
+
+        if err ~= 0 then
+            if olen > 0 then
+                io.write_stderr(out_buf as *const u8, olen)
+                if out_buf[olen - 1] ~= 10 then print_stderr("\n") end
+            else
+                print_stderr("error: Kahlua script failed\n")
+            end
+            return 1
+        end
+        if olen > 0 then
+            io.write_stdout(out_buf as *const u8, olen)
+        end
+        return 0
+    end
+
+    // ========================================================================
     // CLI Entry Point & Flag Parsing
     // ========================================================================
 
@@ -3553,14 +4448,18 @@ region text
         print_stderr("  minimize <trace.jsonl> [--out <min.jsonl>] [--host 127.0.0.1] [--port 7070]\n")
         print_stderr("  diff --port-a <p1> --port-b <p2> [--seed 1] [--steps 30] [--trace <file>]\n")
         print_stderr("  fault-test [--host 127.0.0.1] [--port 7070]\n")
+        print_stderr("  run <script.lua> [--host 127.0.0.1] [--port 7070] [--fuel N] [-- args...]\n")
+        print_stderr("  -e <lua_code> [--host 127.0.0.1] [--port 7070]\n")
     end
 
-    export function run_cli(argc: i64, argv: **const u8, arena: *u8): i64
+    export function run_cli(argc: i64, argv: **const u8, arena: *u8, lua_dispatch_fn: u64): i64
         if argc < 2 then
             print_usage()
             return 1
         end
         local cmd: *const u8 = argv[1]
+        local is_lua_run: bool = cstr_eq(cmd, "run")
+        local is_lua_eval: bool = cstr_eq(cmd, "-e") or cstr_eq(cmd, "eval")
 
         local opts: CliOpts
         opts.ipv4_be = DEFAULT_IPV4_BE
@@ -3588,10 +4487,14 @@ region text
         opts.pos_count = 0
         opts.pad0 = 0
 
+        local lua_arg_start: i64 = argc
         local i: i64 = 2
         while i < argc do
             local arg: *const u8 = argv[i]
-            if cstr_eq(arg, "--host") or cstr_eq(arg, "--host-a") then
+            if cstr_eq(arg, "--") then
+                lua_arg_start = i + 1
+                break
+            elseif cstr_eq(arg, "--host") or cstr_eq(arg, "--host-a") then
                 if (i + 1) >= argc then
                     print_stderr("error: --host requires a value\n")
                     return 1
@@ -3715,7 +4618,7 @@ region text
         end
 
         if cstr_eq(cmd, "self-test") then
-            return cmd_self_test(arena)
+            return cmd_self_test(arena, lua_dispatch_fn)
         elseif cstr_eq(cmd, "state") then
             return cmd_state(arena, &opts)
         elseif cstr_eq(cmd, "hit") then
@@ -3744,6 +4647,10 @@ region text
             return cmd_diff(arena, &opts)
         elseif cstr_eq(cmd, "fault-test") then
             return cmd_fault_test(arena, &opts)
+        elseif is_lua_run then
+            return cmd_run_lua(arena, &opts, lua_dispatch_fn, argc, argv, lua_arg_start)
+        elseif is_lua_eval then
+            return cmd_run_lua(arena, &opts, lua_dispatch_fn, argc, argv, -(lua_arg_start + 1))
         end
 
         print_usage()

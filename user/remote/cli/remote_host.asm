@@ -18,6 +18,7 @@ import "std/crypto/chacha20_poly1305.asm" as cc
 import "std/crypto/noise.asm" as noise
 import "std/gfx/qoi.asm" as qoi
 import "std/compress/lz4.asm" as lz4
+import "kahlua/lib.asm" as kahlua
 import "user/remote/rdes_proto.asm" as rdes
 import "user/remote/rdes_core.asm" as core
 import "user/remote/cli/host_io.asm" as io
@@ -35,8 +36,9 @@ _start:
 if_abi darwin_a64
     // macOS ARM64 LC_MAIN entry: x0 = argc, x1 = argv (SP 16-byte aligned)
     do
-        let a2 @ abi.arg2
+        let a2 @ abi.arg2, a3 @ abi.arg3
         addr @a2, file_end
+        addr @a3, cli.lua_host_dispatch
     end
     bl cli.run_cli
     b io.exit_process
@@ -48,8 +50,9 @@ elseif_arch aarch64
     and x3, x3, ~15
     mov sp, x3
     do
-        let a2 @ abi.arg2
+        let a2 @ abi.arg2, a3 @ abi.arg3
         addr @a2, text_end
+        addr @a3, cli.lua_host_dispatch
     end
     bl cli.run_cli
     b io.exit_process
@@ -59,13 +62,14 @@ elseif_arch x86
     lea rsi, [rsp + 8]
     and rsp, -16
     lea rdx, [rip + text_end]
+    lea rcx, [rip + cli.lua_host_dispatch]
     call cli.run_cli
     mov rdi, rax
     call io.exit_process
 end
 
 // ============================================================================
-// Emitted Freestanding RDES1 Core, Noise Crypto, QOI/LZ4 & CLI Code
+// Emitted Freestanding RDES1 Core, Noise Crypto, QOI/LZ4, Kahlua & CLI Code
 // ============================================================================
 
 emit fe.text
@@ -75,10 +79,13 @@ emit cc.text
 emit noise.text
 emit qoi.text
 emit lz4.text
+emit kahlua.text
 emit core.text
 emit io.text
 emit cli.text
 
+align 8
+emit kahlua.rodata
 align 8
 emit cli.rodata
 
