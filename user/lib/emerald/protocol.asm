@@ -20,6 +20,13 @@ HANDLE_WINDOW          = (1 << 16) | 3          // Private ChannelEnd to porygon
 HANDLE_FONTS           = (1 << 16) | 4          // Read-only VmObj of fonts.glyf
 HANDLE_ICONS           = (1 << 16) | 5          // Read-only VmObj of icons.vpk
 HANDLE_BUNDLE          = (1 << 16) | 6          // Derived Storage Protocol ChannelEnd or RO VmObj of own .app bundle
+HANDLE_LAUNCH_ARGS     = (1 << 16) | 10         // Immutable RO "LARG" VmObj granted when arg_len > 0
+HANDLE_LAUNCH_DOC      = (1 << 16) | 11         // Reserved for future single-file scoped handle
+
+// ---- Launch Args & Drag-and-Drop Limits ----
+LAUNCH_ARGS_MAGIC      = 0x4752414C             // "LARG" LE
+MAX_LAUNCH_ARG         = 255
+MAX_DRAG_PAYLOAD       = 255
 
 // ---- Surface Roles ----
 ROLE_WINDOW            = 1                      // Toplevel CSD application window
@@ -157,6 +164,7 @@ SHELL_REBOOT           = 218                    // Wingull -> Emerald -> Oversee
 SHELL_PIN_APP          = 219                    // Wingull -> Emerald -> Pelipper: LaunchRequest (pins app bundle path to dock)
 SHELL_SET_FONT         = 220                    // Klink -> Emerald: FontRequest (GeodeFS path); Emerald -> Porygon: Header + RO GLYF VmObj handle
 SHELL_DISPLAY_INFO     = 221                    // Porygon -> Emerald -> Settings: DisplayInfoMsg (live hardware EDID monitor telemetry)
+SHELL_LAUNCH_APP_ARGS  = 222                    // Approved app/shell -> Emerald: LaunchArgsRequest (app path + sanitized launch arg)
 
 // ---- Display Info Flags (DisplayInfoMsg.flags) ----
 DISPLAY_FLAG_HAS_EDID  = 0x0001
@@ -318,13 +326,31 @@ struct LaunchRequest, layout=c
 end
 assert LaunchRequest.SIZE == 88
 
+struct LaunchArgsHeader, layout=c
+    magic:             u32                      // +0x00 LAUNCH_ARGS_MAGIC ("LARG")
+    version:           u32                      // +0x04 1
+    flags:             u32                      // +0x08 0
+    arg_len:           u32                      // +0x0C 0..255 UTF-8 bytes following header
+end
+assert LaunchArgsHeader.SIZE == 16
+
+struct LaunchArgsRequest, layout=c
+    header:            Header                   // +0x00 (16 B)
+    path_len:          u16                      // +0x10 bytes in path (1..63)
+    arg_len:           u16                      // +0x12 bytes in arg (0..255)
+    flags:             u32                      // +0x14 0
+    path:              u8[64]                   // +0x18 e.g. "/Applications/Code.app"
+    arg:               u8[256]                  // +0x58 UTF-8 launch argument (e.g. "/Home/Projects/main.lua")
+end
+assert LaunchArgsRequest.SIZE == 344
+
 struct DragRequest, layout=c
     header:            Header                   // +0x00 (16 B; serial = live press_serial)
     kind:              u32                      // +0x10 1=app_bundle, 2=file, 3=text
-    payload_len:       u32                      // +0x14 0..63
-    payload:           u8[64]                   // +0x18 e.g. "/Applications/Showcase.app"
+    payload_len:       u32                      // +0x14 0..255
+    payload:           u8[256]                  // +0x18 e.g. "/Applications/Showcase.app" or "/Home/Documents/readme.txt"
 end
-assert DragRequest.SIZE == 88
+assert DragRequest.SIZE == 280
 
 struct NotifyMessage, layout=c
     header:            Header                   // +0x00 (16 B)

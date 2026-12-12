@@ -21,6 +21,7 @@
 //   rt.anim_timer_sync(t, port_h, key, now_ns, delay_ns) -> status
 //   rt.anim_timer_on_fired(t, ev_req_id) -> matched
 //   rt.sync_cursor(pool_ptr, win_channel, desired_cursor)
+//   rt.read_launch_arg(out_buf, out_cap) -> copied_len
 //   rt.log_bytes(stream_h, ptr, len)
 //   rt.log_cstr(stream_h, cstr_ptr)
 
@@ -225,6 +226,15 @@ contract sync_cursor
     inputs    abi.arg0, abi.arg1, abi.arg2
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, abi.syscall_clobbers, flags
     stack_max 256
+    stack_net 0
+end
+
+// hydro: function read_launch_arg(out_buf: *u8, out_cap: u64): u64
+contract read_launch_arg
+    inputs    abi.arg0, abi.arg1
+    outputs   abi.ret0
+    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, abi.syscall_clobbers, flags
+    stack_max 128
     stack_net 0
 end
 
@@ -1272,6 +1282,100 @@ region text, align=16
             a0 := a1
             a1 := a2
             tail_invoke window.set_cursor
+        end
+
+    // read_launch_arg(out_buf: *u8, out_cap: u64) -> copied_len: u64
+    // Probes HANDLE_LAUNCH_ARGS (Slot 10), maps RO 4096 B, validates LaunchArgsHeader
+    // ("LARG", version == 1, arg_len <= 255), copies min(arg_len, out_cap) bytes,
+    // unmaps, closes HANDLE_LAUNCH_ARGS, and returns copied byte count (or 0 if absent/invalid).
+    align 4
+    read_launch_arg:
+        do
+            let out_p @ abi.s0, out_c @ abi.s1, va @ abi.s2, copied @ abi.s3
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
+
+            if a0 == 0 then
+                r0 = 0
+                ret
+            end
+            if a1 == 0 then
+                r0 = 0
+                ret
+            end
+
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, align 16
+                out_p := a0
+                out_c := a1
+                va = 0
+                copied = 0
+
+                // 1. Probe HANDLE_LAUNCH_ARGS via SYS_HANDLE_INSPECT
+                a0 = sc.SYS_HANDLE_INSPECT
+                movi @a1, proto.HANDLE_LAUNCH_ARGS
+                a2 = 0
+                a3 = 0
+                a4 = 0
+                a5 = 0
+                invoke usys.u_syscall5
+                if r1 ~= err.OK then
+                    goto .done
+                end
+                r0 &= 0xFFFF
+                if r0 ~= typ.OBJ_VMOBJ then
+                    goto .done
+                end
+
+                // 2. Map 4096 B RO
+                movi @a0, proto.HANDLE_SELF_SPACE
+                a1 = 0
+                movi @a2, proto.HANDLE_LAUNCH_ARGS
+                a3 = 0
+                movi @a4, typ.PAGE_SIZE
+                a5 = mm.VM_PROT_READ
+                invoke usys.u_sys_vm_map
+                if r1 ~= err.OK then
+                    movi @a0, proto.HANDLE_LAUNCH_ARGS
+                    a1 = 0
+                    a2 = 0
+                    invoke free_vmo
+                    goto .done
+                end
+                va := r0
+
+                // 3. Validate LaunchArgsHeader ("LARG", version == 1, arg_len <= MAX_LAUNCH_ARG)
+                t0:32 = mem32[va + proto.LaunchArgsHeader.magic]
+                movi @t1, proto.LAUNCH_ARGS_MAGIC
+                if t0:32 == t1:32 then
+                    t0:32 = mem32[va + proto.LaunchArgsHeader.version]
+                    if t0:32 == 1 then
+                        t0:32 = mem32[va + proto.LaunchArgsHeader.arg_len]
+                        if t0:32 <=u proto.MAX_LAUNCH_ARG then
+                            if t0 ~= 0 then
+                                copied := t0
+                                if copied >u out_c then
+                                    copied := out_c
+                                end
+                                a0 := out_p
+                                a1 := va
+                                a1 += proto.LaunchArgsHeader.SIZE
+                                a2 := copied
+                                invoke mem.copy
+                            end
+                        end
+                    end
+                end
+
+                // 4. Unmap and close HANDLE_LAUNCH_ARGS
+                movi @a0, proto.HANDLE_LAUNCH_ARGS
+                a1 := va
+                movi @a2, typ.PAGE_SIZE
+                invoke free_vmo
+
+            .done:
+                r0 := copied
+            end
+            ret
         end
 
     // log_bytes(stream_h, ptr, len)

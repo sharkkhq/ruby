@@ -4,9 +4,10 @@
 // Namespace-local plain-English API (`import "user/lib/emerald/client.asm" as window`):
 //   window.send_raw, window.send_header, window.open, window.attach_buffers,
 //   window.present_damage, window.set_title, window.begin_move, window.begin_resize,
-//   window.request_state, window.ack_configure, window.close, window.set_cursor,
-//   window.clipboard_set, window.clipboard_get, window.set_size, window.receive_event,
-//   window.send_appearance, window.send_launch_app, window.send_prefs, window.send_notify.
+//   window.request_state, window.ack_configure, window.begin_drag, window.close,
+//   window.set_cursor, window.clipboard_set, window.clipboard_get, window.set_size,
+//   window.receive_event, window.send_appearance, window.send_launch_app,
+//   window.send_launch_app_args, window.send_prefs, window.send_notify.
 
 import "l0/types.asm" as typ
 import "l0/sys_types.asm" as st
@@ -200,6 +201,24 @@ contract send_notify
     outputs   abi.ret0
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, abi.syscall_clobbers, flags
     stack_max 512
+    stack_net 0
+end
+
+// hydro: function begin_drag(channel: u64, press_serial: u32, kind: u32, payload_ptr: *const u8, payload_len: u32): i64
+contract begin_drag
+    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
+    outputs   abi.ret0
+    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, abi.syscall_clobbers, flags
+    stack_max 576
+    stack_net 0
+end
+
+// hydro: function send_launch_app_args(channel: u64, path_ptr: *const u8, path_len: u32, arg_ptr: *const u8, arg_len: u32): i64
+contract send_launch_app_args
+    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
+    outputs   abi.ret0
+    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, abi.syscall_clobbers, flags
+    stack_max 640
     stack_net 0
 end
 
@@ -737,6 +756,121 @@ region text, align=16
                 a0 := channel
                 addr_stack @a1, frame.req
                 a2 = proto.LaunchRequest.SIZE
+                a3 = 0
+                invoke send_raw
+            end
+            ret
+        end
+
+    // begin_drag(channel, press_serial, kind, payload_ptr, payload_len) -> err
+    // Builds DragRequest, clamps payload_len <= MAX_DRAG_PAYLOAD (255), and sends MSG_BEGIN_DRAG.
+    align 4
+    begin_drag:
+        do
+            let channel @ abi.s0, serial_v @ abi.s1, kind_v @ abi.s2, pay_p @ abi.s3, pay_l @ abi.s4
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4
+            let t0 @ abi.t0, t1 @ abi.t1
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(req: u8[proto.DragRequest.SIZE]), align 16
+                channel := a0
+                serial_v:32 := a1:32
+                kind_v:32 := a2:32
+                pay_p := a3
+                pay_l:32 := a4:32
+                if pay_p == 0 then
+                    pay_l = 0
+                end
+                if pay_l >u proto.MAX_DRAG_PAYLOAD then
+                    pay_l = proto.MAX_DRAG_PAYLOAD
+                end
+
+                addr_stack @a0, frame.req
+                a1 = proto.DragRequest.SIZE
+                invoke mem.zero
+
+                addr_stack @t0, frame.req
+                t1 = proto.MSG_BEGIN_DRAG
+                mem16[t0 + proto.Header.kind] = t1
+                t1 = proto.DragRequest.SIZE
+                mem32[t0 + proto.Header.size] = t1:32
+                mem32[t0 + proto.Header.serial] = serial_v:32
+                mem32[t0 + proto.DragRequest.kind] = kind_v:32
+                mem32[t0 + proto.DragRequest.payload_len] = pay_l:32
+
+                if pay_l ~= 0 then
+                    addr_stack @a0, frame.req
+                    a0 += proto.DragRequest.payload
+                    a1 := pay_p
+                    a2 := pay_l
+                    invoke mem.copy
+                end
+
+                a0 := channel
+                addr_stack @a1, frame.req
+                a2 = proto.DragRequest.SIZE
+                a3 = 0
+                invoke send_raw
+            end
+            ret
+        end
+
+    // send_launch_app_args(channel, path_ptr, path_len, arg_ptr, arg_len) -> err
+    // Builds LaunchArgsRequest, clamps path_len <= 63 & arg_len <= MAX_LAUNCH_ARG (255), sends SHELL_LAUNCH_APP_ARGS.
+    align 4
+    send_launch_app_args:
+        do
+            let channel @ abi.s0, path_p @ abi.s1, path_l @ abi.s2, arg_p @ abi.s3, arg_l @ abi.s4
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4
+            let t0 @ abi.t0, t1 @ abi.t1
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(req: u8[proto.LaunchArgsRequest.SIZE]), align 16
+                channel := a0
+                path_p := a1
+                path_l:32 := a2:32
+                arg_p := a3
+                arg_l:32 := a4:32
+                if path_p == 0 then
+                    path_l = 0
+                end
+                if path_l >u 63 then
+                    path_l = 63
+                end
+                if arg_p == 0 then
+                    arg_l = 0
+                end
+                if arg_l >u proto.MAX_LAUNCH_ARG then
+                    arg_l = proto.MAX_LAUNCH_ARG
+                end
+
+                addr_stack @a0, frame.req
+                a1 = proto.LaunchArgsRequest.SIZE
+                invoke mem.zero
+
+                addr_stack @t0, frame.req
+                t1 = proto.SHELL_LAUNCH_APP_ARGS
+                mem16[t0 + proto.Header.kind] = t1
+                t1 = proto.LaunchArgsRequest.SIZE
+                mem32[t0 + proto.Header.size] = t1:32
+                mem16[t0 + proto.LaunchArgsRequest.path_len] = path_l
+                mem16[t0 + proto.LaunchArgsRequest.arg_len] = arg_l
+
+                if path_l ~= 0 then
+                    addr_stack @a0, frame.req
+                    a0 += proto.LaunchArgsRequest.path
+                    a1 := path_p
+                    a2 := path_l
+                    invoke mem.copy
+                end
+
+                if arg_l ~= 0 then
+                    addr_stack @a0, frame.req
+                    a0 += proto.LaunchArgsRequest.arg
+                    a1 := arg_p
+                    a2 := arg_l
+                    invoke mem.copy
+                end
+
+                a0 := channel
+                addr_stack @a1, frame.req
+                a2 = proto.LaunchArgsRequest.SIZE
                 a3 = 0
                 invoke send_raw
             end

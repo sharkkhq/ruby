@@ -502,7 +502,7 @@ region text, exec, align=16
             if a1 <u proto.Header.SIZE then
                 ret
             end
-            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(dreq: u8[proto.DragRequest.SIZE]), align 16
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, align 16
                 bufp := a0
                 blen := a1
                 kind = mem16[bufp + proto.Header.kind]
@@ -611,38 +611,13 @@ region text, exec, align=16
                                         invoke window.begin_move
                                     elseif lx >=s 280 then
                                         if lx <s 360 then
-                                            // Drag-and-Drop pad -> serial-validated MSG_BEGIN_DRAG!
-                                            addr_stack @t0, frame.dreq
-                                            a0 = 0
-                                            t1 = 0
-                                            while a0 <u proto.DragRequest.SIZE do
-                                                mem64[t0 + a0] = t1
-                                                a0 += 8
-                                            end
-                                            t1 = proto.MSG_BEGIN_DRAG
-                                            mem16[t0 + proto.Header.kind] = t1
-                                            t1 = proto.DragRequest.SIZE
-                                            mem32[t0 + proto.Header.size] = t1:32
-                                            t1:32 = mem32[bufp + proto.PointerEvent.press_serial]
-                                            mem32[t0 + proto.Header.serial] = t1:32
-                                            t1 = 3
-                                            mem32[t0 + proto.DragRequest.kind] = t1:32
-                                            t1 = 7
-                                            mem32[t0 + proto.DragRequest.payload_len] = t1:32
-                                            addr @a1, str_drag_payload
-                                            a2 := t0
-                                            a2 += proto.DragRequest.payload
-                                            a0 = 0
-                                            while a0 <u 7 do
-                                                t1 = mem8[a1 + a0]
-                                                mem8[a2 + a0] = t1
-                                                a0 += 1
-                                            end
+                                            // Drag-and-Drop pad -> serial-validated MSG_BEGIN_DRAG via window.begin_drag!
                                             movi @a0, proto.HANDLE_WINDOW
-                                            a1 := t0
-                                            a2 = proto.DragRequest.SIZE
-                                            a3 = 0
-                                            invoke window.send_raw
+                                            a1:32 = mem32[bufp + proto.PointerEvent.press_serial]
+                                            a2 = 3
+                                            addr @a3, str_drag_payload
+                                            a4 = 7
+                                            invoke window.begin_drag
                                         end
                                     end
                                 end
