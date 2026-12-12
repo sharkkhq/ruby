@@ -184,6 +184,10 @@ SHELL_PIN_APP          = 219                    // Wingull -> Emerald -> Pelippe
 SHELL_SET_FONT         = 220                    // Klink -> Emerald: FontRequest (GeodeFS path); Emerald -> Porygon: Header + RO GLYF VmObj handle
 SHELL_DISPLAY_INFO     = 221                    // Porygon -> Emerald -> Settings: DisplayInfoMsg (live hardware EDID monitor telemetry)
 SHELL_LAUNCH_APP_ARGS  = 222                    // Approved app/shell -> Emerald: LaunchArgsRequest (app path + sanitized launch arg)
+SHELL_LOCK_SESSION     = 223                    // Emerald -> Porygon: LockSessionRequest (lock/greeter/idle config)
+SHELL_UNLOCK_ATTEMPT   = 224                    // Porygon -> Emerald: UnlockAttemptMsg (username + password bytes)
+SHELL_UNLOCK_RESULT    = 225                    // Emerald -> Porygon: Header (aux: 0=unlock, 1=error, 2=rate-limited; serial=cooldown_ms)
+SHELL_LOG_OUT          = 226                    // Wingull / Porygon lock screen -> Emerald: clean session logout / switch user
 
 // ---- Display Info Flags (DisplayInfoMsg.flags) ----
 DISPLAY_FLAG_HAS_EDID  = 0x0001
@@ -482,3 +486,28 @@ struct DataPayloadHeader, layout=c
     total_bytes:       u64                      // +0x10 total payload byte length
 end
 assert DataPayloadHeader.SIZE == 24
+
+// ---- Session Lock / Greeter Wire Structs ----
+
+struct LockSessionRequest, layout=c
+    header:            Header                   // +0x00 (16 B; aux = mode: 0=lock, 1=greeter, 2=configure_idle_only)
+    idle_lock_sec:     u32                      // +0x10 0 = disabled
+    user_len:          u16                      // +0x14 0..31
+    display_len:       u16                      // +0x16 0..63
+    flags:             u32                      // +0x18 bit0 = passwordless_ok
+    _pad:              u32                      // +0x1C 0
+    username:          u8[32]                   // +0x20 UTF-8 username
+    display_name:      u8[64]                   // +0x40 UTF-8 display name
+    hint:              u8[16]                   // +0x80 optional short hint
+end
+assert LockSessionRequest.SIZE == 144
+
+struct UnlockAttemptMsg, layout=c
+    header:            Header                   // +0x00 (16 B; aux = action: 0=unlock, 1=switch_user)
+    user_len:          u16                      // +0x10 0..31
+    pass_len:          u16                      // +0x12 0..71
+    _pad:              u32                      // +0x14 0
+    username:          u8[32]                   // +0x18 UTF-8 username
+    password:          u8[72]                   // +0x38 UTF-8 password bytes (scrubbed immediately by sender)
+end
+assert UnlockAttemptMsg.SIZE == 128

@@ -122,16 +122,24 @@ assert NetHandoverHeader.arp_count == 0x1C
 assert NetHandoverHeader.tcp_count == 0x1E
 
 struct StorageHandoverSession, layout=c
-    session_id:     u64                         // +0x00  persistent client session identifier
-    root_object_id: u64                         // +0x08  confined GeodeFS root anchor object_id
-    rights:         u64                         // +0x10  effective capability rights mask
-    flags:          u64                         // +0x18  session state flags
+    session_id:     u64                         // +0x000  persistent client session identifier
+    root_object_id: u64                         // +0x008  confined GeodeFS root anchor object_id (or VIRTUAL_ROOT_OBJECT_ID)
+    rights:         u64                         // +0x010  effective capability rights mask (union of binding rights if virtual)
+    flags:          u64                         // +0x018  session state flags (bit 16 + slot if pre-wired)
+    binding_count:  u32                         // +0x020  0 = single-root session; 1..8 = virtual namespace view bindings
+    prewired_slot:  u32                         // +0x024  4..30 for pre-wired boot slots; 0 for all DERIVE_* sessions
+    bindings:       u8[384]                     // +0x028  NamespaceBinding[8] (8 * 48 B = 384 B)
+    reserved:       u8[88]                      // +0x1A8  zero-padded to exact 512 B (1 << 9)
 end
-assert StorageHandoverSession.SIZE == 32
+assert StorageHandoverSession.SIZE == 512
 assert StorageHandoverSession.session_id == 0x00
 assert StorageHandoverSession.root_object_id == 0x08
 assert StorageHandoverSession.rights == 0x10
 assert StorageHandoverSession.flags == 0x18
+assert StorageHandoverSession.binding_count == 0x20
+assert StorageHandoverSession.prewired_slot == 0x24
+assert StorageHandoverSession.bindings == 0x28
+assert StorageHandoverSession.reserved == 0x1A8
 
 // ============================================================================
 // Machine-Checked Contracts (--no-simd, pin-safe)

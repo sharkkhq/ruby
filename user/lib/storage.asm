@@ -19,6 +19,7 @@
 //     storage.rename_child(channel_h, port_slot_ptr, args_ptr) -> i32
 //     storage.rename_child_with_flags(channel_h, port_slot_ptr, args_ptr, tx_id, rename_flags) -> i32
 //     storage.derive_root(channel_h, port_slot_ptr, anchor_object_id, rights_mask) -> (new_client_channel_h, status)
+//     storage.derive_namespace(root_chan_h, port_h, bindings_ptr, binding_count) -> (err, client_end_h)
 //     storage.transaction_begin(channel_h, port_slot_ptr) -> (tx_id, status)
 //     storage.transaction_commit(channel_h, port_slot_ptr, tx_id) -> i32
 //     storage.transaction_abort(channel_h, port_slot_ptr, tx_id) -> i32
@@ -281,6 +282,15 @@ contract derive_root
     outputs   abi.ret0, abi.ret1
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, abi.syscall_clobbers, flags
     stack_max 1024
+    stack_net 0
+end
+
+// hydro: function derive_namespace(root_chan_h: u64, port_h: u64, bindings_ptr: *const proto.NamespaceBinding, binding_count: u32): (i64, u64)
+contract derive_namespace
+    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+    outputs   abi.ret0, abi.ret1
+    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, abi.syscall_clobbers, flags
+    stack_max 1536
     stack_net 0
 end
 
@@ -2401,6 +2411,140 @@ region text, align=16
 
                 r0 := cli_end
                 r1 = err.OK
+            .done:
+            end
+            ret
+        end
+
+    // derive_namespace(root_chan_h, port_h, bindings_ptr, binding_count)
+    //   -> (ret0 = err, ret1 = client_end_h)
+    align 4
+    derive_namespace:
+        do
+            let ch_h @ abi.s0, bptr @ abi.s1, bcnt @ abi.s2, cli_end @ abi.s3, srv_end @ abi.s4
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
+
+            if a0 == 0 then
+                r0 = err.ERR_BAD_HANDLE
+                r1 = 0
+                ret
+            end
+            if a2 == 0 then
+                r0 = err.ERR_INVAL
+                r1 = 0
+                ret
+            end
+            t0 := a3
+            movi @t1, 0xffffffff
+            t0 &= t1
+            if t0 == 0 then
+                r0 = err.ERR_INVAL
+                r1 = 0
+                ret
+            end
+            if t0 >u proto.MAX_NAMESPACE_BINDINGS then
+                r0 = err.ERR_INVAL
+                r1 = 0
+                ret
+            end
+
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(res_st: u64, pair: u64[2], call: u8[StorageRpcCall.SIZE], req: u8[proto.MessageHeader.SIZE + proto.DeriveNamespaceRequest.SIZE], rep: u8[64]), align 16
+                ch_h := a0
+                bptr := a2
+                bcnt := t0
+
+                a0 = sc.SYS_CHAN_CREATE
+                movi @a1, HANDLE_SELF_JOB
+                a2 = DERIVE_CHANNEL_DEPTH
+                a3 = 0
+                addr_stack @a4, frame.pair
+                a5 = 0
+                invoke usys.u_syscall5
+                if r1 ~= err.OK then
+                    r0 := r1
+                    r1 = 0
+                    goto .done
+                end
+
+                addr_stack @t0, frame.pair
+                cli_end = mem64[t0 + 0]
+                srv_end = mem64[t0 + 8]
+
+                // Zero DeriveNamespaceRequest body (400 B = 50 u64 words)
+                addr_stack @a0, frame.req
+                a0 += proto.MessageHeader.SIZE
+                t0 = 0
+                t1 = 0
+                while t0 <u proto.DeriveNamespaceRequest.SIZE do
+                    mem64[a0 + t0] = t1
+                    t0 += 8
+                end
+
+                addr_stack @a0, frame.req
+                a1 = 0
+                a2 = 0
+                a3 = proto.OPERATION_DERIVE_NAMESPACE
+                a4 = 0
+                a5 = proto.DeriveNamespaceRequest.SIZE
+                invoke init_req_header
+
+                addr_stack @a0, frame.req
+                a0 += proto.MessageHeader.SIZE
+                mem32[a0 + proto.DeriveNamespaceRequest.binding_count] = bcnt:32
+
+                // Copy bcnt * 48 B bindings: (bcnt << 5) + (bcnt << 4)
+                a0 += proto.DeriveNamespaceRequest.bindings
+                a1 := bptr
+                a2 := bcnt
+                a2 <<= 5
+                t0 := bcnt
+                t0 <<= 4
+                a2 += t0
+                invoke copy_bytes_local
+
+                addr_stack @t0, frame.call
+                mem64[t0 + StorageRpcCall.channel_h] = ch_h
+                t1 = 0
+                mem64[t0 + StorageRpcCall.port_slot_ptr] = t1
+                addr_stack @t1, frame.req
+                mem64[t0 + StorageRpcCall.request_ptr] = t1
+                t1 = proto.MessageHeader.SIZE + proto.DeriveNamespaceRequest.SIZE
+                mem64[t0 + StorageRpcCall.request_bytes] = t1
+                mem64[t0 + StorageRpcCall.send_handle] = srv_end
+                addr_stack @t1, frame.rep
+                mem64[t0 + StorageRpcCall.reply_ptr] = t1
+                t1 = 64
+                mem64[t0 + StorageRpcCall.reply_capacity] = t1
+
+                a0 := t0
+                invoke rpc_exchange
+                if r0 ~= err.OK then
+                    mem64[stack + frame.res_st] = r0
+                    addr_stack @t0, frame.call
+                    a1 = mem64[t0 + StorageRpcCall.send_handle]
+                    if a1 ~= 0 then
+                        a0 = sc.SYS_HANDLE_CLOSE
+                        a2 = 0
+                        a3 = 0
+                        a4 = 0
+                        a5 = 0
+                        invoke usys.u_syscall5
+                    end
+                    a0 = sc.SYS_HANDLE_CLOSE
+                    a1 := cli_end
+                    a2 = 0
+                    a3 = 0
+                    a4 = 0
+                    a5 = 0
+                    invoke usys.u_syscall5
+                    r0 = mem64[stack + frame.res_st]
+                    r1 = 0
+                    goto .done
+                end
+
+                r0 = err.OK
+                r1 := cli_end
             .done:
             end
             ret
