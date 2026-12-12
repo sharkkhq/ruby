@@ -34,6 +34,9 @@
 //     storage.snapshot_rollback_subtree(channel_h, port_slot_ptr, snapshot_id, path_ptr, path_bytes) -> i32
 //     storage.flush_volume(channel_h, port_slot_ptr) -> i32
 //     storage.unmount_volume(channel_h, port_slot_ptr) -> i32
+//     storage.wait_channel_signal_timeout(port_h, deadline_ns) -> i64
+//     storage.inspect_untrusted_file_size(chan_h, port_h, timeout_ns) -> (status, size_bytes)
+//     storage.read_untrusted_file_chunk(chan_h, port_h, offset, out_buf, max_len, timeout_ns) -> (status, bytes_read)
 
 import "l0/types.asm" as typ
 import "l0/mm_types.asm" as mm
@@ -413,6 +416,49 @@ contract unmount_volume
     outputs   abi.ret0
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, abi.syscall_clobbers, flags
     stack_max 1024
+    stack_net 0
+end
+
+// hydro: function wait_channel_signal_timeout(port_h: u64, deadline_ns: u64): i64
+contract wait_channel_signal_timeout
+    inputs    abi.arg0, abi.arg1
+    outputs   abi.ret0
+    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, abi.syscall_clobbers, flags
+    stack_max 192
+    stack_net 0
+end
+
+contract wait_channel_signal_deadline
+    inputs    abi.arg0, abi.arg1, abi.arg2
+    outputs   abi.ret0
+    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, abi.syscall_clobbers, flags
+    stack_max 320
+    stack_net 0
+end
+
+contract rpc_exchange_timeout
+    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5
+    outputs   abi.ret0
+    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, abi.syscall_clobbers, flags
+    stack_max 640
+    stack_net 0
+end
+
+// hydro: function inspect_untrusted_file_size(chan_h: u64, port_h: u64, timeout_ns: u64): (i64, u64)
+contract inspect_untrusted_file_size
+    inputs    abi.arg0, abi.arg1, abi.arg2
+    outputs   abi.ret0, abi.ret1
+    clobbers  abi.volatile_gp, flags
+    stack_max 1280
+    stack_net 0
+end
+
+// hydro: function read_untrusted_file_chunk(chan_h: u64, port_h: u64, offset: u64, out_buf: *u8, max_len: u64, timeout_ns: u64): (i64, u64)
+contract read_untrusted_file_chunk
+    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5
+    outputs   abi.ret0, abi.ret1
+    clobbers  abi.volatile_gp, flags
+    stack_max 5120
     stack_net 0
 end
 
@@ -3695,6 +3741,490 @@ region text, align=16
 
                 a0 := t0
                 invoke rpc_exchange
+            end
+            ret
+        end
+
+    // ========================================================================
+    // Bounded-Timeout Untrusted File Helpers (Single-File Derived Channels)
+    // ========================================================================
+
+    // wait_channel_signal_timeout(port_h: u64, deadline_ns: u64) -> ret0 = i64 (err.OK / err.ERR_TIMED_OUT / err.*)
+    // Waits on port_h with an absolute monotonic deadline_ns passed to SYS_PORT_WAIT arg3.
+    align 4
+    wait_channel_signal_timeout:
+        do
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let r0 @ abi.ret0, r1 @ abi.ret1
+
+            if a0 == 0 then
+                r0 = err.ERR_BAD_HANDLE
+                ret
+            end
+
+            frame save abi.lr, locals(ev: u8[ipc.PortEvent.SIZE]), align 16
+                a4 := a1
+                a1 := a0
+                a0 = sc.SYS_PORT_WAIT
+                addr_stack @a2, frame.ev
+                a3 = 1
+                a5 = 0
+                invoke usys.u_syscall5
+                r0 := r1
+            end
+            ret
+        end
+
+    // wait_channel_signal_deadline(ch_h: u64, sigs: u64, deadline_ns: u64) -> ret0 = i64
+    // Binds ch_h to a temporary private 2-slot Port and waits up to absolute monotonic deadline_ns.
+    align 4
+    wait_channel_signal_deadline:
+        do
+            let ch_h @ abi.s0, sigs @ abi.s1, dline @ abi.s2, port_h @ abi.s3, res_err @ abi.s4
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let r0 @ abi.ret0, r1 @ abi.ret1
+
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, align 16
+                ch_h := a0
+                sigs := a1
+                dline := a2
+                port_h = 0
+
+                a0 = sc.SYS_PORT_CREATE
+                movi @a1, HANDLE_SELF_JOB
+                a2 = 2
+                a3 = 0
+                a4 = 0
+                a5 = 0
+                invoke usys.u_syscall5
+                if r1 ~= err.OK then
+                    res_err := r1
+                    goto .done
+                end
+                port_h := r0
+
+                a0 = sc.SYS_PORT_BIND
+                a1 := port_h
+                a2 := ch_h
+                a3 := sigs
+                a4 = 1
+                a5 = 0
+                invoke usys.u_syscall5
+                if r1 ~= err.OK then
+                    res_err := r1
+                    goto .close_port
+                end
+
+                a0 := port_h
+                a1 := dline
+                invoke wait_channel_signal_timeout
+                res_err := r0
+
+            .close_port:
+                if port_h ~= 0 then
+                    a0 = sc.SYS_HANDLE_CLOSE
+                    a1 := port_h
+                    a2 = 0
+                    a3 = 0
+                    a4 = 0
+                    a5 = 0
+                    invoke usys.u_syscall5
+                end
+            .done:
+                r0 := res_err
+            end
+            ret
+        end
+
+    // rpc_exchange_timeout(chan_h, req_ptr, req_bytes, rep_ptr, rep_cap, deadline_ns) -> ret0 = i64
+    // Bounded-deadline RPC exchange for untrusted single-file channels:
+    //   - NEVER sends any capability handle (zero writable slab VMO exposure),
+    //   - Unconditionally closes any unexpected handles attached by the peer,
+    //   - Enforces deadline_ns on both send and recv waits via wait_channel_signal_timeout.
+    align 4
+    rpc_exchange_timeout:
+        do
+            let ch_h @ abi.s0, req_p @ abi.s1, req_n @ abi.s2, rep_p @ abi.s3, rep_cap @ abi.s4, dline @ abi.s5
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
+
+            if a0 == 0 then
+                r0 = err.ERR_BAD_HANDLE
+                ret
+            end
+            if a1 == 0 then
+                r0 = err.ERR_INVAL
+                ret
+            end
+            if a2 <u proto.MessageHeader.SIZE then
+                r0 = err.ERR_INVAL
+                ret
+            end
+            movi @t0, ipc.CHAN_MAX_MSG_BYTES
+            if a2 >u t0 then
+                r0 = err.ERR_RANGE
+                ret
+            end
+            if a3 == 0 then
+                r0 = err.ERR_INVAL
+                ret
+            end
+            if a4 <u proto.MessageHeader.SIZE then
+                r0 = err.ERR_RANGE
+                ret
+            end
+
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, abi.s5, locals(rx_bytes: u64, rx_hcnt: u64, h_idx: u64, desc: u8[ipc.ChanMsgDesc.SIZE], rx_handles: u64[ipc.CHAN_MAX_MSG_HANDLES]), align 16
+                ch_h := a0
+                req_p := a1
+                req_n := a2
+                rep_p := a3
+                rep_cap := a4
+                dline := a5
+
+            .send_try:
+                addr_stack @t0, frame.desc
+                mem64[t0 + ipc.ChanMsgDesc.bytes_ptr] = req_p
+                mem32[t0 + ipc.ChanMsgDesc.bytes_len] = req_n:32
+                t1 = 0
+                mem64[t0 + ipc.ChanMsgDesc.handles_ptr] = t1
+                mem32[t0 + ipc.ChanMsgDesc.handles_len] = t1:32
+                mem32[t0 + ipc.ChanMsgDesc.flags] = t1:32
+                mem32[t0 + ipc.ChanMsgDesc.pad] = t1:32
+
+                a0 = sc.SYS_CHAN_SEND
+                a1 := ch_h
+                addr_stack @a2, frame.desc
+                a3 = 0
+                a4 = 0
+                a5 = 0
+                invoke usys.u_syscall5
+                movi @t0, err.ERR_AGAIN
+                if r1 == t0 then
+                    a0 := ch_h
+                    a1 = ipc.SIG_WRITABLE | ipc.SIG_PEER_CLOSED
+                    a2 := dline
+                    invoke wait_channel_signal_deadline
+                    if r0 ~= err.OK then
+                        goto .done
+                    end
+                    goto .send_try
+                end
+                if r1 ~= err.OK then
+                    r0 := r1
+                    goto .done
+                end
+
+            .recv_try:
+                addr_stack @t0, frame.desc
+                mem64[t0 + ipc.ChanMsgDesc.bytes_ptr] = rep_p
+                mem32[t0 + ipc.ChanMsgDesc.bytes_len] = rep_cap:32
+                addr_stack @t1, frame.rx_handles
+                mem64[t0 + ipc.ChanMsgDesc.handles_ptr] = t1
+                t1 = ipc.CHAN_MAX_MSG_HANDLES
+                mem32[t0 + ipc.ChanMsgDesc.handles_len] = t1:32
+                t1 = 0
+                mem32[t0 + ipc.ChanMsgDesc.flags] = t1:32
+                mem32[t0 + ipc.ChanMsgDesc.pad] = t1:32
+
+                a0 = sc.SYS_CHAN_RECV
+                a1 := ch_h
+                addr_stack @a2, frame.desc
+                a3 = 0
+                a4 = 0
+                a5 = 0
+                invoke usys.u_syscall5
+                movi @t0, err.ERR_AGAIN
+                if r1 == t0 then
+                    a0 := ch_h
+                    a1 = ipc.SIG_READABLE | ipc.SIG_PEER_CLOSED
+                    a2 := dline
+                    invoke wait_channel_signal_deadline
+                    if r0 ~= err.OK then
+                        goto .done
+                    end
+                    goto .recv_try
+                end
+                if r1 ~= err.OK then
+                    r0 := r1
+                    goto .done
+                end
+
+                // Unpack ret0 = rx_bytes | (rx_hcnt << 32)
+                t0 := r0
+                movi @t1, 0xffffffff
+                t0 &= t1
+                mem64[stack + frame.rx_bytes] = t0
+                t0 := r0
+                t0 >>= 32
+                mem64[stack + frame.rx_hcnt] = t0
+
+                // Close ALL received handles unconditionally (hostile peer must never exhaust our handle table)
+                t1 = 0
+                mem64[stack + frame.h_idx] = t1
+                while t1 <u t0 do
+                    addr_stack @a0, frame.rx_handles
+                    a1 := t1
+                    a1 <<= 3
+                    a0 += a1
+                    a1 = mem64[a0]
+                    if a1 ~= 0 then
+                        a0 = sc.SYS_HANDLE_CLOSE
+                        a2 = 0
+                        a3 = 0
+                        a4 = 0
+                        a5 = 0
+                        invoke usys.u_syscall5
+                    end
+                    t1 = mem64[stack + frame.h_idx]
+                    t1 += 1
+                    mem64[stack + frame.h_idx] = t1
+                    t0 = mem64[stack + frame.rx_hcnt]
+                end
+
+                // Validate "GSTOR001" reply MessageHeader and payload bounds
+                t0 = mem64[stack + frame.rx_bytes]
+                if t0 <u proto.MessageHeader.SIZE then
+                    r0 = err.ERR_INVAL
+                    goto .done
+                end
+                t0 = mem64[rep_p + proto.MessageHeader.magic]
+                movi @t1, PROTOCOL_MAGIC_U64
+                if t0 ~= t1 then
+                    r0 = err.ERR_INVAL
+                    goto .done
+                end
+                t0 = mem16[rep_p + proto.MessageHeader.flags]
+                t0 &= proto.MESSAGE_FLAG_REPLY
+                if t0 == 0 then
+                    r0 = err.ERR_INVAL
+                    goto .done
+                end
+                t0:32 = mem32[rep_p + proto.MessageHeader.payload_bytes]
+                t0 += proto.MessageHeader.SIZE
+                t1 = mem64[stack + frame.rx_bytes]
+                if t0 >u t1 then
+                    r0 = err.ERR_INVAL
+                    goto .done
+                end
+
+                r0 = smem32[rep_p + proto.MessageHeader.status]
+            .done:
+            end
+            ret
+        end
+
+    // inspect_untrusted_file_size(chan_h: u64, port_h: u64, timeout_ns: u64) -> (ret0 = status: i64, ret1 = size_bytes: u64)
+    // Queries OBJECT_ID = 0 (session.root_object_id) on an untrusted single-file channel with bounded timeout_ns.
+    align 4
+    inspect_untrusted_file_size:
+        do
+            let ch_h @ abi.s0, tout @ abi.s1, dline @ abi.s2
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
+
+            if a0 == 0 then
+                r0 = err.ERR_BAD_HANDLE
+                r1 = 0
+                ret
+            end
+
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, locals(req: u8[64], rep: u8[256]), align 16
+                ch_h := a0
+                tout := a2
+
+                invoke usys.u_clock_monotonic
+                dline := r0
+                dline += tout
+                if dline <u r0 then
+                    movi @dline, 0xffffffffffffffff
+                end
+                if dline == 0 then
+                    dline = 1
+                end
+
+                addr_stack @a0, frame.req
+                a1 = 0
+                a2 = 0
+                a3 = proto.OPERATION_GET_OBJECT_INFO
+                a4 = 0
+                a5 = 0
+                invoke init_req_header
+
+                a0 := ch_h
+                addr_stack @a1, frame.req
+                a2 = proto.MessageHeader.SIZE
+                addr_stack @a3, frame.rep
+                a4 = 256
+                a5 := dline
+                invoke rpc_exchange_timeout
+                if r0 ~= err.OK then
+                    r1 = 0
+                    goto .done
+                end
+
+                addr_stack @t0, frame.rep
+                t1:32 = mem32[t0 + proto.MessageHeader.payload_bytes]
+                if t1 <u proto.ObjectInfo.SIZE then
+                    r0 = err.ERR_INVAL
+                    r1 = 0
+                    goto .done
+                end
+
+                r1 = mem64[t0 + proto.MessageHeader.SIZE + proto.ObjectInfo.size_bytes]
+                r0 = err.OK
+            .done:
+            end
+            ret
+        end
+
+    // read_untrusted_file_chunk(chan_h: u64, port_h: u64, offset: u64, out_buf: *u8, max_len: u64, timeout_ns: u64)
+    //   -> (ret0 = status: i64, ret1 = bytes_read: u64)
+    // Reads up to max_len bytes from OBJECT_ID = 0 using inline reads (<= 3700 B per chunk, ZERO writable slab VMO)
+    // within a single monotonic deadline_ns = u_clock_monotonic() + timeout_ns.
+    align 4
+    read_untrusted_file_chunk:
+        do
+            let ch_h @ abi.s0, cur_off @ abi.s1, dst_p @ abi.s2, rem @ abi.s3, dline @ abi.s4, total_rd @ abi.s5
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
+
+            if a0 == 0 then
+                r0 = err.ERR_BAD_HANDLE
+                r1 = 0
+                ret
+            end
+            if a4 == 0 then
+                r0 = err.OK
+                r1 = 0
+                ret
+            end
+            if a3 == 0 then
+                r0 = err.ERR_INVAL
+                r1 = 0
+                ret
+            end
+
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, abi.s5, locals(chunk_n: u64, got_n: u64, buf: u8[3840]), align 16
+                ch_h := a0
+                cur_off := a2
+                dst_p := a3
+                rem := a4
+                dline := a5
+                total_rd = 0
+
+                invoke usys.u_clock_monotonic
+                t0 := r0
+                t0 += dline
+                if t0 <u r0 then
+                    movi @t0, 0xffffffffffffffff
+                end
+                if t0 == 0 then
+                    t0 = 1
+                end
+                dline := t0
+
+            .read_loop:
+                if rem == 0 then
+                    r0 = err.OK
+                    r1 := total_rd
+                    goto .done
+                end
+
+                movi @t0, INLINE_CHUNK_MAX
+                if rem <u t0 then
+                    t0 := rem
+                end
+                mem64[stack + frame.chunk_n] = t0
+
+                addr_stack @a0, frame.buf
+                a1 = 0
+                a2 = 0
+                a3 = proto.OPERATION_READ_BYTES
+                a4 = proto.MESSAGE_FLAG_INLINE_DATA
+                a5 = proto.TransferRequest.SIZE
+                invoke init_req_header
+
+                addr_stack @t0, frame.buf
+                t0 += proto.MessageHeader.SIZE
+                t1 = 1
+                mem64[t0 + proto.TransferRequest.request_id] = t1
+                t1 = 0
+                mem64[t0 + proto.TransferRequest.object_id] = t1
+                mem64[t0 + proto.TransferRequest.transaction_id] = t1
+                mem64[t0 + proto.TransferRequest.file_offset] = cur_off
+                mem64[t0 + proto.TransferRequest.slab_offset] = t1
+                t1 = mem64[stack + frame.chunk_n]
+                mem64[t0 + proto.TransferRequest.byte_count] = t1
+                t1 = 0
+                mem32[t0 + proto.TransferRequest.slab_id] = t1:32
+                t1 = proto.OPERATION_READ_BYTES
+                mem16[t0 + proto.TransferRequest.operation] = t1
+                t1 = proto.MESSAGE_FLAG_INLINE_DATA
+                mem16[t0 + proto.TransferRequest.flags] = t1
+                t1 = 0
+                mem64[t0 + proto.TransferRequest.reserved] = t1
+
+                a0 := ch_h
+                addr_stack @a1, frame.buf
+                a2 = proto.MessageHeader.SIZE + proto.TransferRequest.SIZE
+                addr_stack @a3, frame.buf
+                movi @a4, 3840
+                a5 := dline
+                invoke rpc_exchange_timeout
+                if r0 ~= err.OK then
+                    r1 = 0
+                    goto .done
+                end
+
+                addr_stack @t0, frame.buf
+                t1:32 = mem32[t0 + proto.MessageHeader.payload_bytes]
+                if t1 <u proto.TransferReply.SIZE then
+                    r0 = err.ERR_INVAL
+                    r1 = 0
+                    goto .done
+                end
+                a2 = mem64[t0 + proto.MessageHeader.SIZE + proto.TransferReply.bytes_transferred]
+                t1 -= proto.TransferReply.SIZE
+                if a2 >u t1 then
+                    r0 = err.ERR_INVAL
+                    r1 = 0
+                    goto .done
+                end
+                t1 = mem64[stack + frame.chunk_n]
+                if a2 >u t1 then
+                    r0 = err.ERR_INVAL
+                    r1 = 0
+                    goto .done
+                end
+                mem64[stack + frame.got_n] = a2
+
+                if a2 ~= 0 then
+                    a0 := dst_p
+                    addr_stack @a1, frame.buf
+                    a1 += proto.MessageHeader.SIZE + proto.TransferReply.SIZE
+                    invoke copy_bytes_local
+                    a2 = mem64[stack + frame.got_n]
+                    dst_p += a2
+                    cur_off += a2
+                    rem -= a2
+                    total_rd += a2
+                else
+                    r0 = err.OK
+                    r1 := total_rd
+                    goto .done
+                end
+
+                addr_stack @t0, frame.buf
+                t1:32 = mem32[t0 + proto.MessageHeader.SIZE + proto.TransferReply.flags]
+                t1 &= TRANSFER_FLAG_EOF
+                if t1 ~= 0 then
+                    r0 = err.OK
+                    r1 := total_rd
+                    goto .done
+                end
+                goto .read_loop
+            .done:
             end
             ret
         end

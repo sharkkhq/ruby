@@ -816,4 +816,261 @@ region text, exec, align=16
             ret
         end
 
+    // resolve_cwd_path(arg0=rel_ptr, arg1=rel_len, arg2=out_buf, arg3=out_cap, arg4=cwd_ptr, arg5=cwd_len) -> ret0 = out_len (0 on overflow/invalid)
+    // Resolves relative paths against cwd_ptr/cwd_len and absolute paths ('/') from root "/".
+    // Normalizes ".", "..", duplicate '/', and trailing '/' (except root "/").
+    align 4
+    resolve_cwd_path:
+        do
+            let rel_p @ abi.s0, rel_l @ abi.s1, obuf @ abi.s2, ocap @ abi.s3, olen @ abi.s4, idx @ abi.s5
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, abi.s5, locals(seg_s: u64, seg_l: u64), align 16
+                rel_p := a0
+                rel_l := a1
+                obuf := a2
+                ocap := a3
+                olen = 0
+
+                if ocap == 0 then
+                    r0 = 0
+                    goto .done
+                end
+
+                // Absolute path starts at "/"; relative path starts from cwd
+                t0 = 0
+                if rel_l ~= 0 then
+                    if rel_p ~= 0 then
+                        t1 = mem8[rel_p]
+                        if t1 == '/' then
+                            t0 = 1
+                        end
+                    end
+                end
+
+                if t0 == 1 then
+                    t1 = '/'
+                    mem8[obuf] = t1
+                    olen = 1
+                else
+                    if a4 == 0 then
+                        t1 = '/'
+                        mem8[obuf] = t1
+                        olen = 1
+                    elseif a5 == 0 then
+                        t1 = '/'
+                        mem8[obuf] = t1
+                        olen = 1
+                    else
+                        t1 = mem8[a4]
+                        if t1 ~= '/' then
+                            t1 = '/'
+                            mem8[obuf] = t1
+                            olen = 1
+                        else
+                            if a5 >u ocap then
+                                r0 = 0
+                                goto .done
+                            end
+                            idx = 0
+                            while idx <u a5 do
+                                t1 = mem8[a4 + idx]
+                                mem8[obuf + idx] = t1
+                                idx += 1
+                            end
+                            olen := a5
+                            while olen >u 1 do
+                                t0 := olen
+                                t0 -= 1
+                                t1 = mem8[obuf + t0]
+                                if t1 ~= '/' then
+                                    break
+                                end
+                                olen -= 1
+                            end
+                        end
+                    end
+                end
+
+                if rel_p == 0 then
+                    r0 := olen
+                    goto .done
+                end
+
+                idx = 0
+                while idx <u rel_l do
+                    // Skip consecutive '/'
+                    while idx <u rel_l do
+                        t0 = mem8[rel_p + idx]
+                        if t0 ~= '/' then
+                            break
+                        end
+                        idx += 1
+                    end
+                    if idx >=u rel_l then
+                        break
+                    end
+
+                    mem64[stack + frame.seg_s] = idx
+                    while idx <u rel_l do
+                        t0 = mem8[rel_p + idx]
+                        if t0 == 0 then
+                            r0 = 0
+                            goto .done
+                        end
+                        if t0 == '/' then
+                            break
+                        end
+                        idx += 1
+                    end
+
+                    a0 = mem64[stack + frame.seg_s]
+                    a1 := idx
+                    a1 -= a0
+                    mem64[stack + frame.seg_l] = a1
+
+                    // Ignore "."
+                    if a1 == 1 then
+                        t0 = mem8[rel_p + a0]
+                        if t0 == '.' then
+                            goto .next_seg
+                        end
+                    end
+
+                    // Pop parent on ".."
+                    if a1 == 2 then
+                        t0 = mem8[rel_p + a0]
+                        if t0 == '.' then
+                            t1 := rel_p
+                            t1 += a0
+                            t1 = mem8[t1 + 1]
+                            if t1 == '.' then
+                                if olen >u 1 then
+                                    t0 := olen
+                                    t0 -= 1
+                                    while t0 >u 0 do
+                                        t1 = mem8[obuf + t0]
+                                        if t1 == '/' then
+                                            break
+                                        end
+                                        t0 -= 1
+                                    end
+                                    if t0 == 0 then
+                                        olen = 1
+                                    else
+                                        olen := t0
+                                    end
+                                end
+                                goto .next_seg
+                            end
+                        end
+                    end
+
+                    // Append normal segment
+                    if olen >u 1 then
+                        t0 := olen
+                        t0 += 1
+                        t0 += a1
+                        if t0 >u ocap then
+                            r0 = 0
+                            goto .done
+                        end
+                        t1 = '/'
+                        mem8[obuf + olen] = t1
+                        olen += 1
+                    else
+                        t0 := olen
+                        t0 += a1
+                        if t0 >u ocap then
+                            r0 = 0
+                            goto .done
+                        end
+                    end
+
+                    a2 = 0
+                    while a2 <u a1 do
+                        t0 := a0
+                        t0 += a2
+                        t1 = mem8[rel_p + t0]
+                        mem8[obuf + olen] = t1
+                        olen += 1
+                        a2 += 1
+                    end
+
+                .next_seg:
+                end
+
+                r0 := olen
+            .done:
+            end
+            ret
+        end
+
+    // fs_check_dir(arg0=path_ptr, arg1=path_len) -> ret0 = 0 (is dir), 1 (not found/invalid), 2 (not a directory)
+    align 4
+    fs_check_dir:
+        do
+            let p_ptr @ abi.s0, p_len @ abi.s1
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
+            frame save abi.lr, abi.s0, abi.s1, align 16
+                p_ptr := a0
+                p_len := a1
+
+                addr @t0, fs_ready
+                t0 = mem64[t0]
+                if t0 == 0 then
+                    r0 = 1
+                    goto .done
+                end
+
+                // Strip optional leading '/'
+                if p_len ~= 0 then
+                    t0 = mem8[p_ptr]
+                    if t0 == '/' then
+                        p_ptr += 1
+                        p_len -= 1
+                    end
+                end
+
+                // Root "/" is always a valid directory
+                if p_len == 0 then
+                    r0 = 0
+                    goto .done
+                end
+
+                a0 := p_ptr
+                a1 := p_len
+                invoke fs_validate_path
+                if r0 == 0 then
+                    r0 = 1
+                    goto .done
+                end
+
+                addr @t0, fs_root_h
+                a0 = mem64[t0]
+                addr @a1, fs_port_h
+                a2 = 0
+                a3 := p_ptr
+                a4 := p_len
+                addr @a5, fs_oinfo
+                invoke storage.open_path
+                if r0 ~= err.OK then
+                    r0 = 1
+                    goto .done
+                end
+
+                addr @t0, fs_oinfo
+                t1 = mem16[t0 + sproto.ObjectInfo.kind]
+                if t1 ~= sproto.OBJECT_KIND_DIRECTORY then
+                    r0 = 2
+                    goto .done
+                end
+
+                r0 = 0
+            .done:
+            end
+            ret
+        end
+
 end

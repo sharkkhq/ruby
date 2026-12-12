@@ -134,7 +134,7 @@ region rodata, alloc, align=8
     emit errt.rodata
     emit mux.rodata
     msg_prompt:     byte "ruby> ", 0
-    msg_help:       byte "Files:   list/ls [dir], read/cat <file>, write <file> <text>, cp <src> <dst>,\n"
+    msg_help:       byte "Files:   cd [dir], list/ls [dir], read/cat <file>, write <file> <text>, cp <src> <dst>,\n"
                     byte "         delete/rm <path>, newfolder/mkdir <path>, rename/mv <old> <new>, touch <file>\n"
                     byte "Apps:    run [clock | lua | /System/Commands/<name>.exe | file.lua], open <app>, lua <code>\n"
                     byte "Panes:   panes/tmux [split right|down | list | focus <n> | close | peek <n> | off]\n"
@@ -252,6 +252,9 @@ region rodata, alloc, align=8
     alias_touch:    byte "touch", 0
     alias_echo:     byte "echo", 0
     alias_pwd:      byte "pwd", 0
+    cmd_cd:         byte "cd", 0
+    msg_cd_noent:   byte "cd: no such folder\n", 0
+    msg_cd_notdir:  byte "cd: not a folder\n", 0
     alias_clear:    byte "clear", 0
     alias_cls:      byte "cls", 0
     alias_uname:    byte "uname", 0
@@ -343,6 +346,10 @@ region bss, write, nobits, align=16
     net_tx_buf:       reserve u8[304]
     net_rx_buf:       reserve u8[256]
     tmp_buf:          reserve u8[512]
+    shell_cwd:        reserve u8[256]
+    shell_cwd_len:    reserve u32[1]
+    path_res_buf:     reserve u8[256]
+    path_res_buf2:    reserve u8[256]
     one_byte:         reserve u8[8]
     snap_buf:         reserve u8[16384]
     render_buf:       reserve u8[RENDER_BUF_CAP]
@@ -4789,6 +4796,129 @@ region text, exec, align=16
             ret
         end
 
+    // shell_resolve_path(arg0=rel_ptr, arg1=rel_len, arg2=out_buf) -> (ret0=out_buf, ret1=out_len)
+    // Resolves rel_ptr/rel_len against live shell_cwd into out_buf (capacity 255).
+    align 4
+    shell_resolve_path:
+        do
+            let obuf @ abi.s0
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0
+            frame save abi.lr, abi.s0, align 16
+                obuf := a2
+                a3 = 255
+                addr @a4, shell_cwd
+                addr @t0, shell_cwd_len
+                a5:32 = mem32[t0]
+                invoke gfs.resolve_cwd_path
+                r1 := r0
+                r0 := obuf
+            end
+            ret
+        end
+
+    // shell_resolve_fs_path(arg0=rel_ptr, arg1=rel_len, arg2=out_buf) -> (ret0=ptr_no_lead_slash, ret1=len)
+    // Resolves against shell_cwd and strips the single leading '/' for Storage Protocol v1 helpers.
+    align 4
+    shell_resolve_fs_path:
+        do
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0
+            frame save abi.lr, align 16
+                invoke shell_resolve_path
+                if r1 ~= 0 then
+                    t0 = mem8[r0]
+                    if t0 == '/' then
+                        r0 += 1
+                        r1 -= 1
+                    end
+                end
+            end
+            ret
+        end
+
+    // cmd_do_cd(arg0=pane_id, arg1=arg_ptr, arg2=arg_len)
+    align 4
+    cmd_do_cd:
+        do
+            let pid @ abi.s0, ap @ abi.s1, alen @ abi.s2, res_len @ abi.s3
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, align 16
+                pid := a0
+                ap := a1
+                alen := a2
+
+                a0 := ap
+                a1 := alen
+                a2 = 0
+                invoke next_token
+                if r1 == 0 then
+                    // `cd` with no argument resets cwd to "/"
+                    addr @t0, shell_cwd
+                    t1 = '/'
+                    mem8[t0] = t1
+                    addr @t0, shell_cwd_len
+                    t1 = 1
+                    mem32[t0] = t1:32
+                    goto .done
+                end
+
+                ap += r0
+                alen := r1
+
+                addr @t0, has_gfs
+                t0 = mem64[t0]
+                if t0 == 0 then
+                    a0 := pid
+                    addr @a1, msg_fs_unmnt
+                    invoke pane_out_cstr
+                    goto .done
+                end
+
+                a0 := ap
+                a1 := alen
+                addr @a2, path_res_buf
+                invoke shell_resolve_path
+                if r1 == 0 then
+                    a0 := pid
+                    addr @a1, msg_cd_noent
+                    invoke pane_out_cstr
+                    goto .done
+                end
+                res_len := r1
+
+                a0 := r0
+                a1 := res_len
+                invoke gfs.fs_check_dir
+                if r0 == 1 then
+                    a0 := pid
+                    addr @a1, msg_cd_noent
+                    invoke pane_out_cstr
+                    goto .done
+                elseif r0 == 2 then
+                    a0 := pid
+                    addr @a1, msg_cd_notdir
+                    invoke pane_out_cstr
+                    goto .done
+                end
+
+                // Commit validated normalized path to shell_cwd
+                addr @a0, shell_cwd
+                addr @a1, path_res_buf
+                a2 = 0
+                while a2 <u res_len do
+                    t0 = mem8[a1 + a2]
+                    mem8[a0 + a2] = t0
+                    a2 += 1
+                end
+                addr @t0, shell_cwd_len
+                mem32[t0] = res_len:32
+            .done:
+            end
+            ret
+        end
+
     // cmd_do_ls(arg0=pane_id, arg1=arg_ptr, arg2=arg_len)
     align 4
     cmd_do_ls:
@@ -4813,13 +4943,25 @@ region text, exec, align=16
                 a2 = 0
                 invoke next_nonflag_token
                 if r1 == 0 then
-                    a0 = 0
-                    a1 = 0
+                    addr @a0, shell_cwd
+                    addr @t0, shell_cwd_len
+                    a1:32 = mem32[t0]
                 else
                     t0 := r0
                     a1 := r1
                     a0 = ap
                     a0 += t0
+                    addr @a2, path_res_buf
+                    invoke shell_resolve_path
+                    if r1 == 0 then
+                        a0 := pid
+                        addr @a1, msg_fs_ls_err
+                        a2 = err.ERR_INVAL
+                        invoke pane_out_fs_err
+                        goto .done
+                    end
+                    a0 := r0
+                    a1 := r1
                 end
                 addr @a2, fs_io_buf
                 movi @a3, FS_IO_BUF_CAP
@@ -4877,6 +5019,12 @@ region text, exec, align=16
                     invoke pane_out_cstr
                     goto .done
                 end
+                a0 := p_ptr
+                a1 := p_len
+                addr @a2, path_res_buf
+                invoke shell_resolve_fs_path
+                p_ptr := r0
+                p_len := r1
                 a0 := p_ptr
                 a1 := p_len
                 invoke gfs.fs_mkdir
@@ -4941,6 +5089,33 @@ region text, exec, align=16
                 n_ptr = ap
                 n_ptr += r0
                 mem64[stack + frame.n_len] = r1
+                // Resolve <src> against shell_cwd
+                a0 := p_ptr
+                a1 := p_len
+                addr @a2, path_res_buf
+                invoke shell_resolve_fs_path
+                p_ptr := r0
+                p_len := r1
+                // If <dst> contains '/', resolve <dst> against shell_cwd too so shared parent prefix strips cleanly
+                a0 = 0
+                a1 = 0
+                a2 = mem64[stack + frame.n_len]
+                while a0 <u a2 do
+                    t0 = mem8[n_ptr + a0]
+                    if t0 == 47 then
+                        a1 = 1
+                        break
+                    end
+                    a0 += 1
+                end
+                if a1 == 1 then
+                    a0 := n_ptr
+                    a1 := a2
+                    addr @a2, path_res_buf2
+                    invoke shell_resolve_fs_path
+                    n_ptr := r0
+                    mem64[stack + frame.n_len] = r1
+                end
                 // If both <src> and <dst> share the same parent prefix (e.g. `mv dir/a dir/b`), strip prefix from <dst>
                 a0 = 0
                 a1 = 0
@@ -5048,6 +5223,10 @@ region text, exec, align=16
                 end
                 a0 := ap
                 a1 := alen
+                addr @a2, path_res_buf
+                invoke shell_resolve_fs_path
+                a0 := r0
+                a1 := r1
                 addr @a2, fs_io_buf
                 movi @a3, 65536
                 invoke gfs.fs_read
@@ -5134,6 +5313,12 @@ region text, exec, align=16
 
                 a0 := p_ptr
                 a1 := p_len
+                addr @a2, path_res_buf
+                invoke shell_resolve_fs_path
+                p_ptr := r0
+                p_len := r1
+                a0 := p_ptr
+                a1 := p_len
                 a2 = mem64[stack + frame.d_ptr]
                 a3 := d_len
                 invoke gfs.fs_write
@@ -5204,6 +5389,12 @@ region text, exec, align=16
                     invoke pane_out_cstr
                     goto .done
                 end
+                a0 := p_ptr
+                a1 := p_len
+                addr @a2, path_res_buf
+                invoke shell_resolve_fs_path
+                p_ptr := r0
+                p_len := r1
                 a0 := p_ptr
                 a1 := p_len
                 invoke gfs.fs_rm
@@ -5288,6 +5479,18 @@ region text, exec, align=16
                 end
                 a0 = mem64[stack + frame.s_ptr]
                 a1 = mem64[stack + frame.s_len]
+                addr @a2, path_res_buf
+                invoke shell_resolve_fs_path
+                mem64[stack + frame.s_ptr] = r0
+                mem64[stack + frame.s_len] = r1
+                a0 = mem64[stack + frame.d_ptr]
+                a1 = mem64[stack + frame.d_len]
+                addr @a2, path_res_buf2
+                invoke shell_resolve_fs_path
+                mem64[stack + frame.d_ptr] = r0
+                mem64[stack + frame.d_len] = r1
+                a0 = mem64[stack + frame.s_ptr]
+                a1 = mem64[stack + frame.s_len]
                 addr @a2, fs_io_buf
                 movi @a3, 65536
                 invoke gfs.fs_read
@@ -5366,6 +5569,13 @@ region text, exec, align=16
                     invoke pane_out_cstr
                     goto .done
                 end
+                // Resolve target path against shell_cwd
+                a0 := p_ptr
+                a1 := p_len
+                addr @a2, path_res_buf
+                invoke shell_resolve_fs_path
+                p_ptr := r0
+                p_len := r1
                 // If file already exists, leave its contents intact
                 a0 := p_ptr
                 a1 := p_len
@@ -5435,6 +5645,10 @@ region text, exec, align=16
                 end
                 a0 := p_ptr
                 a1 := p_len
+                addr @a2, path_res_buf
+                invoke shell_resolve_fs_path
+                a0 := r0
+                a1 := r1
                 addr @a2, fs_io_buf
                 movi @a3, 65536
                 invoke gfs.fs_read
@@ -6376,6 +6590,26 @@ region text, exec, align=16
                     r0 = 0
                     goto .done
                 end
+                // cd [path]
+                a0 := lbuf
+                a1 := llen
+                addr @a2, cmd_cd
+                invoke match_word
+                if r0 ~= 0 then
+                    a0 := lbuf
+                    a1 := llen
+                    a2 = 2
+                    invoke skip_spaces
+                    off = r0
+                    a0 := pid
+                    a1 := lbuf
+                    a1 += off
+                    a2 := llen
+                    a2 -= off
+                    invoke cmd_do_cd
+                    r0 = 0
+                    goto .done
+                end
                 // pwd
                 a0 := lbuf
                 a1 := llen
@@ -6383,7 +6617,12 @@ region text, exec, align=16
                 invoke match_word
                 if r0 ~= 0 then
                     a0 := pid
-                    addr @a1, msg_pwd
+                    addr @a1, shell_cwd
+                    addr @t0, shell_cwd_len
+                    a2:32 = mem32[t0]
+                    invoke pane_out_bytes
+                    a0 := pid
+                    addr @a1, msg_nl
                     invoke pane_out_cstr
                     r0 = 0
                     goto .done
@@ -7192,7 +7431,13 @@ _start:
         addr @t0, port_h
         mem64[t0] = r0
 
-        // 1b. Initialize GFS adapter with dedicated private 4-slot fs_port_h if Slot 7 is wired!
+        // 1b. Initialize shell_cwd to "/" and GFS adapter with dedicated private 4-slot fs_port_h if Slot 7 is wired!
+        addr @t0, shell_cwd
+        t1 = '/'
+        mem8[t0] = t1
+        addr @t0, shell_cwd_len
+        t1 = 1
+        mem32[t0] = t1:32
         addr @t0, has_gfs
         t1 = mem64[t0]
         if t1 ~= 0 then

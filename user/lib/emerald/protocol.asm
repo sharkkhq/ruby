@@ -23,10 +23,22 @@ HANDLE_BUNDLE          = (1 << 16) | 6          // Derived Storage Protocol Chan
 HANDLE_LAUNCH_ARGS     = (1 << 16) | 10         // Immutable RO "LARG" VmObj granted when arg_len > 0
 HANDLE_LAUNCH_DOC      = (1 << 16) | 11         // Reserved for future single-file scoped handle
 
-// ---- Launch Args & Drag-and-Drop Limits ----
+// ---- Launch Args, Drag-and-Drop & Lazy DataOffer Limits ----
 LAUNCH_ARGS_MAGIC      = 0x4752414C             // "LARG" LE
 MAX_LAUNCH_ARG         = 255
 MAX_DRAG_PAYLOAD       = 255
+MAX_OFFER_TYPES        = 8
+MIME_TYPE_MAX          = 32
+
+// ---- Unified Lazy DataOffer Kinds (DataOfferRequest/Event header.aux) ----
+OFFER_CLIPBOARD        = 1
+OFFER_DRAG             = 2
+
+// ---- Direct Peer-to-Peer Data Payload Modes (DataPayloadHeader header.aux) ----
+DATA_MODE_INLINE       = 1                      // Inline bytes (<= 4072 B) follow DataPayloadHeader
+DATA_MODE_VMO_RO       = 2                      // 1 moved RO OBJ_VMOBJ handle
+DATA_MODE_STORAGE_FILE = 3                      // 1 moved attenuated Storage ChannelEnd handle
+DATA_MODE_STREAM       = 4                      // 1 moved OBJ_BYTE_STREAM handle
 
 // ---- Surface Roles ----
 ROLE_WINDOW            = 1                      // Toplevel CSD application window
@@ -101,8 +113,10 @@ MSG_CLOSE              = 10                     // Header (voluntary close)
 MSG_SET_PANEL_ZONE     = 11                     // Header (aux = exclusive_zone_pt | (visible << 16))
 MSG_SET_CURSOR         = 12                     // Header (aux = CURSOR_*)
 MSG_CLIPBOARD_SET      = 13                     // Header + UTF-8 bytes (focused surface ONLY)
-MSG_CLIPBOARD_GET      = 14                     // Header (focused surface ONLY -> EVENT_CLIPBOARD_DATA)
+MSG_CLIPBOARD_GET      = 14                     // Header (focused surface ONLY -> EVENT_CLIPBOARD_DATA or EVENT_DATA_OFFER)
 MSG_SET_SIZE           = 15                     // Header (aux = (w_pt << 16) | h_pt; ROLE_WINDOW programmatic resize)
+MSG_DATA_OFFER         = 16                     // DataOfferRequest (aux = OFFER_CLIPBOARD | OFFER_DRAG)
+MSG_DATA_REQUEST       = 17                     // DataRequest + moved attenuated tx_end OBJ_CHANNEL_END
 
 // ---- Dynamic VEX Cursor Kinds (MSG_SET_CURSOR header.aux) ----
 CURSOR_DEFAULT         = 0
@@ -141,6 +155,11 @@ EVENT_BUFFER_RELEASED  = 107                    // FrameEvent (buffer slot safe 
 EVENT_CLOSE_REQUESTED  = 108                    // Header (compositor/shell requests clean close)
 EVENT_CLIPBOARD_DATA   = 109                    // Header + UTF-8 clipboard bytes (focused surface ONLY)
 EVENT_FONT_CHANGED     = 110                    // Porygon -> Client: Header + duplicated RO GLYF VmObj handle
+EVENT_DATA_OFFER       = 111                    // Porygon -> Target: DataOfferEvent (aux = OFFER_CLIPBOARD | OFFER_DRAG)
+EVENT_DATA_SEND        = 112                    // Porygon -> Source: DataSendEvent + moved attenuated tx_end OBJ_CHANNEL_END
+
+// ---- Direct Peer-to-Peer Data Payload (tx_end -> rx_end; Porygon NOT involved) ----
+MSG_DATA_PAYLOAD       = 120                    // DataPayloadHeader + inline bytes (<= 4072 B) OR 1 moved RO handle
 
 // ---- Privileged Shell-Control Messages (Emerald / Wingull / Pelipper / Klink ONLY) ----
 SHELL_ADD_CLIENT       = 201                    // Emerald -> Porygon: Header + ChannelEnd handle (aux = flags)
@@ -420,3 +439,46 @@ struct DisplayInfoMsg, layout=c
     model:             u8[32]                   // +0x30 NUL-terminated EDID model / manufacturer string
 end
 assert DisplayInfoMsg.SIZE == 80
+
+// ---- Unified Lazy Typed DataOffer Wire Structs (Clipboard + Drag-and-Drop) ----
+
+struct DataOfferRequest, layout=c
+    header:            Header                   // +0x00 (16 B; aux = OFFER_*, serial = press_serial for OFFER_DRAG)
+    type_count:        u32                      // +0x10 1..MAX_OFFER_TYPES (8)
+    reserved:          u32                      // +0x14 0
+    types:             u8[256]                  // +0x18 8 x 32-byte NUL-padded ASCII MIME strings
+    ghost_icon:        u8[32]                   // +0x118 optional drag ghost icon name
+    ghost_label:       u8[64]                   // +0x138 optional drag ghost label
+end
+assert DataOfferRequest.SIZE == 376
+
+struct DataOfferEvent, layout=c
+    header:            Header                   // +0x00 (16 B; kind = EVENT_DATA_OFFER, aux = OFFER_*)
+    offer_id:          u64                      // +0x10 monotonic compositor offer id
+    x_q8:              i32                      // +0x18 surface-local drop X (Q24.8; 0 for clipboard)
+    y_q8:              i32                      // +0x1C surface-local drop Y (Q24.8; 0 for clipboard)
+    type_count:        u32                      // +0x20 1..MAX_OFFER_TYPES (8)
+    source_surface_id: u32                      // +0x24 source surface_id (enables local self-paste/self-drop short-circuit)
+    types:             u8[256]                  // +0x28 8 x 32-byte NUL-padded ASCII MIME strings
+end
+assert DataOfferEvent.SIZE == 296
+
+struct DataRequest, layout=c
+    header:            Header                   // +0x00 (16 B; kind = MSG_DATA_REQUEST)
+    offer_id:          u64                      // +0x10 target offer_id from EVENT_DATA_OFFER
+    mime_type:         u8[32]                   // +0x18 NUL-padded ASCII MIME string
+end
+assert DataRequest.SIZE == 56
+
+struct DataSendEvent, layout=c
+    header:            Header                   // +0x00 (16 B; kind = EVENT_DATA_SEND)
+    offer_id:          u64                      // +0x10 matched offer_id
+    mime_type:         u8[32]                   // +0x18 NUL-padded ASCII MIME string
+end
+assert DataSendEvent.SIZE == 56
+
+struct DataPayloadHeader, layout=c
+    header:            Header                   // +0x00 (16 B; kind = MSG_DATA_PAYLOAD, aux = DATA_MODE_*)
+    total_bytes:       u64                      // +0x10 total payload byte length
+end
+assert DataPayloadHeader.SIZE == 24

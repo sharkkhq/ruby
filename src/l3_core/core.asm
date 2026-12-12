@@ -4835,7 +4835,7 @@ end
             ret
         end
 
-    // core_sys_handle_inspect(arg0=handle, cpu) -> (ret0=kind|(rights<<16), ret1=err)
+    // core_sys_handle_inspect(arg0=handle, cpu) -> (ret0=kind|(rights<<16)|(vmo_flags<<48), ret1=err)
     align 4
     contract core_sys_handle_inspect
         inputs    abi.arg0, cpu
@@ -4869,6 +4869,13 @@ end
                 t1 <<= 16
                 out_v = t0
                 out_v |= t1
+                if t0 == typ.OBJ_VMOBJ then
+                    t0 = mem16[r0 + st.HandleEntry.obj_idx]
+                    invoke vmo_slot
+                    t1 = mem16[t0 + st.VmObjRec.flags]
+                    t1 <<= 48
+                    out_v |= t1
+                end
                 a0 = mem64[stack + frame.saved]
                 invoke core_lock_release
                 r0 := out_v

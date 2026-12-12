@@ -7,7 +7,9 @@
 //   window.request_state, window.ack_configure, window.begin_drag, window.close,
 //   window.set_cursor, window.clipboard_set, window.clipboard_get, window.set_size,
 //   window.receive_event, window.send_appearance, window.send_launch_app,
-//   window.send_launch_app_args, window.send_prefs, window.send_notify.
+//   window.send_launch_app_args, window.send_prefs, window.send_notify,
+//   window.send_data_offer, window.send_data_request, window.send_data_payload_inline,
+//   window.send_data_payload_handle.
 
 import "l0/types.asm" as typ
 import "l0/sys_types.asm" as st
@@ -219,6 +221,42 @@ contract send_launch_app_args
     outputs   abi.ret0
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, abi.syscall_clobbers, flags
     stack_max 640
+    stack_net 0
+end
+
+// hydro: function send_data_offer(channel: u64, req_ptr: *const proto.DataOfferRequest): i64
+contract send_data_offer
+    inputs    abi.arg0, abi.arg1
+    outputs   abi.ret0
+    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, abi.syscall_clobbers, flags
+    stack_max 640
+    stack_net 0
+end
+
+// hydro: function send_data_request(channel: u64, offer_id: u64, mime_ptr: *const u8, mime_len: u32, tx_end_h: u64): i64
+contract send_data_request
+    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
+    outputs   abi.ret0
+    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, abi.syscall_clobbers, flags
+    stack_max 320
+    stack_net 0
+end
+
+// hydro: function send_data_payload_inline(tx_end_h: u64, data_ptr: *const u8, data_len: u32): i64
+contract send_data_payload_inline
+    inputs    abi.arg0, abi.arg1, abi.arg2
+    outputs   abi.ret0
+    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, abi.syscall_clobbers, flags
+    stack_max 4416
+    stack_net 0
+end
+
+// hydro: function send_data_payload_handle(tx_end_h: u64, mode: u32, total_bytes: u64, obj_h: u64, rights_mask: u64): i64
+contract send_data_payload_handle
+    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
+    outputs   abi.ret0
+    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, abi.syscall_clobbers, flags
+    stack_max 256
     stack_net 0
 end
 
@@ -972,6 +1010,262 @@ region text, align=16
                 a2 = proto.NotifyMessage.SIZE
                 a3 = 0
                 invoke send_raw
+            end
+            ret
+        end
+
+    // ---- Unified Lazy Typed DataOffer Client Helpers ----
+
+    // send_data_offer(channel, req_ptr) -> err
+    // Copies caller's DataOfferRequest, stamps MSG_DATA_OFFER header (preserving serial & aux), and sends.
+    align 4
+    send_data_offer:
+        do
+            let channel @ abi.s0, src_p @ abi.s1
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+            let r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
+            if a0 == 0 then
+                r0 = err.ERR_INVAL
+                ret
+            end
+            if a1 == 0 then
+                r0 = err.ERR_INVAL
+                ret
+            end
+            frame save abi.lr, abi.s0, abi.s1, locals(req: u8[proto.DataOfferRequest.SIZE]), align 16
+                channel := a0
+                src_p := a1
+
+                addr_stack @a0, frame.req
+                a1 := src_p
+                a2 = proto.DataOfferRequest.SIZE
+                invoke mem.copy
+
+                addr_stack @t0, frame.req
+                t1 = proto.MSG_DATA_OFFER
+                mem16[t0 + proto.Header.kind] = t1
+                t1 = 0
+                mem16[t0 + proto.Header.flags] = t1
+                t1 = proto.DataOfferRequest.SIZE
+                mem32[t0 + proto.Header.size] = t1:32
+
+                a0 := channel
+                a1 := t0
+                a2 = proto.DataOfferRequest.SIZE
+                a3 = 0
+                invoke send_raw
+            end
+            ret
+        end
+
+    // send_data_request(channel, offer_id, mime_ptr, mime_len, tx_end_h) -> err
+    // Sends MSG_DATA_REQUEST with tx_end_h moved via GRANT_MOVE attenuated to RIGHT_WRITE | RIGHT_TRANSFER.
+    align 4
+    send_data_request:
+        do
+            let channel @ abi.s0, offer_id_v @ abi.s1, mime_p @ abi.s2, mime_l @ abi.s3, tx_h @ abi.s4
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
+            if a0 == 0 then
+                r0 = err.ERR_INVAL
+                ret
+            end
+            if a2 == 0 then
+                r0 = err.ERR_INVAL
+                ret
+            end
+            if a3:32 == 0 then
+                r0 = err.ERR_INVAL
+                ret
+            end
+            if a4 == 0 then
+                r0 = err.ERR_INVAL
+                ret
+            end
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(req: u8[proto.DataRequest.SIZE], desc: u8[ipc.ChanMsgDesc.SIZE], grant: u8[st.HandleGrant.SIZE]), align 16
+                channel := a0
+                offer_id_v := a1
+                mime_p := a2
+                mime_l:32 := a3:32
+                tx_h := a4
+                if mime_l >u (proto.MIME_TYPE_MAX - 1) then
+                    mime_l = proto.MIME_TYPE_MAX - 1
+                end
+
+                addr_stack @a0, frame.req
+                a1 = proto.DataRequest.SIZE
+                invoke mem.zero
+
+                addr_stack @t0, frame.req
+                t1 = proto.MSG_DATA_REQUEST
+                mem16[t0 + proto.Header.kind] = t1
+                t1 = proto.DataRequest.SIZE
+                mem32[t0 + proto.Header.size] = t1:32
+                mem64[t0 + proto.DataRequest.offer_id] = offer_id_v
+
+                a0 := t0
+                a0 += proto.DataRequest.mime_type
+                a1 := mime_p
+                a2 := mime_l
+                invoke mem.copy
+
+                addr_stack @t0, frame.desc
+                addr_stack @a0, frame.req
+                mem64[t0 + ipc.ChanMsgDesc.bytes_ptr] = a0
+                t1 = proto.DataRequest.SIZE
+                mem32[t0 + ipc.ChanMsgDesc.bytes_len] = t1:32
+
+                addr_stack @a0, frame.grant
+                mem64[a0 + st.HandleGrant.src_handle] = tx_h
+                t1 = 0
+                mem32[a0 + st.HandleGrant.dst_slot] = t1:32
+                movi @t1, typ.RIGHT_WRITE | typ.RIGHT_TRANSFER
+                mem32[a0 + st.HandleGrant.rights_mask] = t1:32
+                t1 = st.GRANT_MOVE
+                mem32[a0 + st.HandleGrant.flags] = t1:32
+                t1 = 0
+                mem32[a0 + st.HandleGrant.pad] = t1:32
+
+                mem64[t0 + ipc.ChanMsgDesc.handles_ptr] = a0
+                t1 = 1
+                mem32[t0 + ipc.ChanMsgDesc.handles_len] = t1:32
+                t1 = 0
+                mem32[t0 + ipc.ChanMsgDesc.flags] = t1:32
+                mem32[t0 + ipc.ChanMsgDesc.pad] = t1:32
+
+                a0 = sc.SYS_CHAN_SEND
+                a1 := channel
+                addr_stack @a2, frame.desc
+                a3 = 0
+                a4 = 0
+                a5 = 0
+                invoke usys.u_syscall5
+                r0 := r1
+            end
+            ret
+        end
+
+    // send_data_payload_inline(tx_end_h, data_ptr, data_len) -> err
+    // Sends MSG_DATA_PAYLOAD (DATA_MODE_INLINE) + up to 4072 inline bytes directly to peer.
+    align 4
+    send_data_payload_inline:
+        do
+            let tx_h @ abi.s0, src_p @ abi.s1, src_l @ abi.s2
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+            let r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
+            if a0 == 0 then
+                r0 = err.ERR_INVAL
+                ret
+            end
+            t0:32 := a2:32
+            movi @t1, ipc.CHAN_MAX_MSG_BYTES - proto.DataPayloadHeader.SIZE
+            if t0 >u t1 then
+                r0 = err.ERR_INVAL
+                ret
+            end
+            if t0 ~= 0 then
+                if a1 == 0 then
+                    r0 = err.ERR_INVAL
+                    ret
+                end
+            end
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, locals(buf: u8[ipc.CHAN_MAX_MSG_BYTES]), align 16
+                tx_h := a0
+                src_p := a1
+                src_l:32 := a2:32
+
+                addr_stack @t0, frame.buf
+                t1 = proto.MSG_DATA_PAYLOAD
+                mem16[t0 + proto.Header.kind] = t1
+                t1 = 0
+                mem16[t0 + proto.Header.flags] = t1
+                t1 := src_l
+                t1 += proto.DataPayloadHeader.SIZE
+                mem32[t0 + proto.Header.size] = t1:32
+                t1 = 0
+                mem32[t0 + proto.Header.serial] = t1:32
+                t1 = proto.DATA_MODE_INLINE
+                mem32[t0 + proto.Header.aux] = t1:32
+                mem64[t0 + proto.DataPayloadHeader.total_bytes] = src_l
+
+                if src_l ~= 0 then
+                    a0 := t0
+                    a0 += proto.DataPayloadHeader.SIZE
+                    a1 := src_p
+                    a2 := src_l
+                    invoke mem.copy
+                end
+
+                a0 := tx_h
+                addr_stack @a1, frame.buf
+                a2 := src_l
+                a2 += proto.DataPayloadHeader.SIZE
+                a3 = 0
+                invoke send_raw
+            end
+            ret
+        end
+
+    // send_data_payload_handle(tx_end_h, mode, total_bytes, obj_h, rights_mask) -> err
+    // Sends MSG_DATA_PAYLOAD (DATA_MODE_VMO_RO / STORAGE_FILE / STREAM) moving obj_h directly to peer.
+    align 4
+    send_data_payload_handle:
+        do
+            let tx_h @ abi.s0
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
+            if a0 == 0 then
+                r0 = err.ERR_INVAL
+                ret
+            end
+            if a3 == 0 then
+                r0 = err.ERR_INVAL
+                ret
+            end
+            frame save abi.lr, abi.s0, locals(hdr: u8[proto.DataPayloadHeader.SIZE], desc: u8[ipc.ChanMsgDesc.SIZE], grant: u8[st.HandleGrant.SIZE]), align 16
+                tx_h := a0
+
+                addr_stack @t0, frame.hdr
+                t1 = proto.MSG_DATA_PAYLOAD
+                mem16[t0 + proto.Header.kind] = t1
+                t1 = 0
+                mem16[t0 + proto.Header.flags] = t1
+                t1 = proto.DataPayloadHeader.SIZE
+                mem32[t0 + proto.Header.size] = t1:32
+                t1 = 0
+                mem32[t0 + proto.Header.serial] = t1:32
+                mem32[t0 + proto.Header.aux] = a1:32
+                mem64[t0 + proto.DataPayloadHeader.total_bytes] = a2
+
+                addr_stack @a0, frame.grant
+                mem64[a0 + st.HandleGrant.src_handle] = a3
+                t1 = 0
+                mem32[a0 + st.HandleGrant.dst_slot] = t1:32
+                mem32[a0 + st.HandleGrant.rights_mask] = a4:32
+                t1 = st.GRANT_MOVE
+                mem32[a0 + st.HandleGrant.flags] = t1:32
+                t1 = 0
+                mem32[a0 + st.HandleGrant.pad] = t1:32
+
+                addr_stack @a1, frame.desc
+                mem64[a1 + ipc.ChanMsgDesc.bytes_ptr] = t0
+                t1 = proto.DataPayloadHeader.SIZE
+                mem32[a1 + ipc.ChanMsgDesc.bytes_len] = t1:32
+                mem64[a1 + ipc.ChanMsgDesc.handles_ptr] = a0
+                t1 = 1
+                mem32[a1 + ipc.ChanMsgDesc.handles_len] = t1:32
+                t1 = 0
+                mem32[a1 + ipc.ChanMsgDesc.flags] = t1:32
+                mem32[a1 + ipc.ChanMsgDesc.pad] = t1:32
+
+                a0 = sc.SYS_CHAN_SEND
+                a1 := tx_h
+                addr_stack @a2, frame.desc
+                a3 = 0
+                a4 = 0
+                a5 = 0
+                invoke usys.u_syscall5
+                r0 := r1
             end
             ret
         end
