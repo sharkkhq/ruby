@@ -189,7 +189,9 @@ SHELL_UNLOCK_ATTEMPT   = 224                    // Porygon -> Emerald: UnlockAtt
 SHELL_UNLOCK_RESULT    = 225                    // Emerald -> Porygon: Header (aux: 0=unlock, 1=error, 2=rate-limited; serial=cooldown_ms)
 SHELL_LOG_OUT          = 226                    // Wingull / Porygon lock screen -> Emerald: clean session logout / switch user
 SHELL_USER_OP          = 227                    // Settings -> Emerald -> Overseer -> Settings: UserOpMsg (info/passwd/create/list)
+SHELL_SCREENSHOT_READY = 228                    // Porygon -> Emerald: ScreenshotReadyMsg + moved sealed RO XRGB8888 VmObj
 SHELL_SET_KEYMAP       = 229                    // Porygon/Wingull/Klink <-> Emerald: Header (aux = KEYMAP_* 0..6, or KEYMAP_CYCLE)
+SHELL_SCREENSHOT_CLIP  = 230                    // Emerald -> Porygon: Header (aux = png_bytes) + moved sealed RO image/png VmObj
 
 // ---- Keyboard Layout IDs (SHELL_SET_KEYMAP header.aux) ----
 KEYMAP_US              = 0
@@ -532,3 +534,16 @@ struct UserOpMsg, layout=c
     payload:           u8[252]                  // +0x18 UTF-8 request args or reply body (scrubbed immediately when carrying secrets)
 end
 assert UserOpMsg.SIZE == 276
+
+// ---- Clean Screenshot Capture Wire Structs ----
+
+SCREENSHOT_FLAG_WINDOW = 0x0001
+
+struct ScreenshotReadyMsg, layout=c
+    header:            Header                   // +0x00 (16 B; kind = SHELL_SCREENSHOT_READY)
+    width_px:          u32                      // +0x10 physical width in pixels
+    height_px:         u32                      // +0x14 physical height in pixels
+    stride_bytes:      u32                      // +0x18 row stride in bytes (>= width_px * 4)
+    flags:             u32                      // +0x1C bit 0 = window_capture
+end
+assert ScreenshotReadyMsg.SIZE == 32
