@@ -890,8 +890,13 @@ region text
         milotic.set_text_scale(&runner.tree, ts)
         local ts_changed: bool = (prev_ts ~= ts)
 
-        runner.log_w = ev.width as i32
-        runner.log_h = ev.height as i32
+        if ev.width > 0 and ev.height > 0 then
+            runner.log_w = ev.width as i32
+            runner.log_h = ev.height as i32
+        elseif runner.log_w <= 0 or runner.log_h <= 0 then
+            runner.log_w = 1
+            runner.log_h = 1
+        end
         runner.scale_q16 = ev.scale_q16
         if runner.scale_q16 == 0 then
             runner.scale_q16 = math.SCALE_ONE as u32

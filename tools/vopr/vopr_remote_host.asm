@@ -70,6 +70,8 @@ end
         mem64[p + vrem.RemotePtrs.p_listener_ready] = v
         addr @v, rem.accept_pending
         mem64[p + vrem.RemotePtrs.p_accept_pending] = v
+        addr @v, rem.accept_retry_armed
+        mem64[p + vrem.RemotePtrs.p_accept_retry] = v
         addr @v, rem.cli_state
         mem64[p + vrem.RemotePtrs.p_cli_state] = v
         addr @v, rem.stream_watch_wr

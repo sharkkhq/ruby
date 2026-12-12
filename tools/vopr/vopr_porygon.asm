@@ -4438,7 +4438,7 @@ gen_chaos_schedule:
             else
             t0 := r_s2
             a0 := t0
-            t0 = 25
+            t0 = 26
             a1 := t0
             invoke sim.rng_range
             t0 := r0
@@ -6196,6 +6196,13 @@ apply_ev_op:
             t0 = 22
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+            t0 := r_s0
+            t0 += 12
+            t0 = mem32[t0]
+            t1 = 1
+            t0 &= t1
+            t1 = 0
+            if t0 == t1 then
             addr_stack @t0, frame.l30
             t0 += 20
             mem64[stack + frame.e0] = t0
@@ -6205,6 +6212,19 @@ apply_ev_op:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+            else
+            addr_stack @t0, frame.l30
+            t0 += 20
+            mem64[stack + frame.e0] = t0
+            t0 = 16
+            t1 = 1
+            t0 |= t1
+            t1 = 4
+            t0 |= t1
+            t0:32 := t0:32
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+            end
             addr_stack @t0, frame.l30
             t0 += 18
             mem64[stack + frame.e0] = t0
@@ -9695,7 +9715,7 @@ compute_sig_hash:
             invoke ob_init
             addr_stack @t0, frame.l3
             a0 := t0
-            addr.near @t0, _hstr_7241
+            addr.near @t0, _hstr_7263
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l3
@@ -10404,7 +10424,7 @@ write_bug_toml:
             invoke ob_cstr
             addr_stack @t0, frame.l7
             a0 := t0
-            addr.near @t0, _hstr_7801
+            addr.near @t0, _hstr_7823
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l7
@@ -10440,7 +10460,7 @@ write_bug_toml:
             invoke ob_cstr
             addr_stack @t0, frame.l7
             a0 := t0
-            addr.near @t0, _hstr_7842
+            addr.near @t0, _hstr_7864
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l7
@@ -10483,7 +10503,7 @@ write_bug_toml:
             invoke ob_cstr
             addr_stack @t0, frame.l7
             a0 := t0
-            addr.near @t0, _hstr_7891
+            addr.near @t0, _hstr_7913
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l7
@@ -10524,7 +10544,7 @@ write_bug_toml:
             invoke ob_cstr
             addr_stack @t0, frame.l7
             a0 := t0
-            addr.near @t0, _hstr_7936
+            addr.near @t0, _hstr_7958
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l7
@@ -10559,7 +10579,7 @@ write_bug_toml:
             invoke ob_init
             addr_stack @t0, frame.l13
             a0 := t0
-            addr.near @t0, _hstr_7974
+            addr.near @t0, _hstr_7996
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l13
@@ -10569,17 +10589,17 @@ write_bug_toml:
             invoke ob_hex64
             addr_stack @t0, frame.l13
             a0 := t0
-            addr.near @t0, _hstr_7986
+            addr.near @t0, _hstr_8008
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l13
             a0 := t0
-            addr.near @t0, _hstr_7992
+            addr.near @t0, _hstr_8014
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l13
             a0 := t0
-            addr.near @t0, _hstr_7998
+            addr.near @t0, _hstr_8020
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l13
@@ -10594,7 +10614,7 @@ write_bug_toml:
             invoke ob_ch
             addr_stack @t0, frame.l13
             a0 := t0
-            addr.near @t0, _hstr_8016
+            addr.near @t0, _hstr_8038
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l13
@@ -10610,7 +10630,7 @@ write_bug_toml:
             invoke ob_ch
             addr_stack @t0, frame.l13
             a0 := t0
-            addr.near @t0, _hstr_8037
+            addr.near @t0, _hstr_8059
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l13
@@ -10625,12 +10645,12 @@ write_bug_toml:
             invoke ob_cstr
             addr_stack @t0, frame.l13
             a0 := t0
-            addr.near @t0, _hstr_8052
+            addr.near @t0, _hstr_8074
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l13
             a0 := t0
-            addr.near @t0, _hstr_8058
+            addr.near @t0, _hstr_8080
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l13
@@ -10646,12 +10666,12 @@ write_bug_toml:
             invoke ob_cstr
             addr_stack @t0, frame.l13
             a0 := t0
-            addr.near @t0, _hstr_8073
+            addr.near @t0, _hstr_8095
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l13
             a0 := t0
-            addr.near @t0, _hstr_8079
+            addr.near @t0, _hstr_8101
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l13
@@ -10668,7 +10688,7 @@ write_bug_toml:
             invoke ob_ch
             addr_stack @t0, frame.l13
             a0 := t0
-            addr.near @t0, _hstr_8100
+            addr.near @t0, _hstr_8122
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l13
@@ -10684,12 +10704,12 @@ write_bug_toml:
             invoke ob_cstr
             addr_stack @t0, frame.l13
             a0 := t0
-            addr.near @t0, _hstr_8115
+            addr.near @t0, _hstr_8137
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l13
             a0 := t0
-            addr.near @t0, _hstr_8121
+            addr.near @t0, _hstr_8143
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l13
@@ -10704,7 +10724,7 @@ write_bug_toml:
             invoke ob_ch
             addr_stack @t0, frame.l13
             a0 := t0
-            addr.near @t0, _hstr_8141
+            addr.near @t0, _hstr_8163
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l13
@@ -10719,7 +10739,7 @@ write_bug_toml:
             invoke ob_ch
             addr_stack @t0, frame.l13
             a0 := t0
-            addr.near @t0, _hstr_8161
+            addr.near @t0, _hstr_8183
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l13
@@ -10734,18 +10754,18 @@ write_bug_toml:
             if t0 ~= t1 then
             addr_stack @t0, frame.l13
             a0 := t0
-            addr.near @t0, _hstr_8178
+            addr.near @t0, _hstr_8200
             a1 := t0
             invoke ob_cstr
             end
             addr_stack @t0, frame.l13
             a0 := t0
-            addr.near @t0, _hstr_8185
+            addr.near @t0, _hstr_8207
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l13
             a0 := t0
-            addr.near @t0, _hstr_8191
+            addr.near @t0, _hstr_8213
             a1 := t0
             invoke ob_cstr
             t0 = mem64[stack + frame.l0]
@@ -10782,7 +10802,7 @@ write_bug_toml:
             if t0 ~= 0 then
             addr_stack @t0, frame.l13
             a0 := t0
-            addr.near @t0, _hstr_8226
+            addr.near @t0, _hstr_8248
             a1 := t0
             invoke ob_cstr
             end
@@ -10823,7 +10843,7 @@ write_bug_toml:
             .L126:
             addr_stack @t0, frame.l13
             a0 := t0
-            addr.near @t0, _hstr_8264
+            addr.near @t0, _hstr_8286
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l10
@@ -11391,7 +11411,7 @@ run_vopr_porygon:
             addr_stack @t0, frame.l4
             t0 += 32
             mem64[stack + frame.e0] = t0
-            addr.near @t0, _hstr_8712
+            addr.near @t0, _hstr_8734
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
             t0 = 0
@@ -11416,7 +11436,7 @@ run_vopr_porygon:
             r_s2 := t0
             t0 := r_s2
             a0 := t0
-            addr.near @t0, _hstr_8735
+            addr.near @t0, _hstr_8757
             a1 := t0
             invoke cstr_eq
             t0 := r0
@@ -11452,7 +11472,7 @@ run_vopr_porygon:
             else
             t0 := r_s2
             a0 := t0
-            addr.near @t0, _hstr_8758
+            addr.near @t0, _hstr_8780
             a1 := t0
             invoke cstr_eq
             t0 := r0
@@ -11505,7 +11525,7 @@ run_vopr_porygon:
             else
             t0 := r_s2
             a0 := t0
-            addr.near @t0, _hstr_8801
+            addr.near @t0, _hstr_8823
             a1 := t0
             invoke cstr_eq
             t0 := r0
@@ -11561,7 +11581,7 @@ run_vopr_porygon:
             else
             t0 := r_s2
             a0 := t0
-            addr.near @t0, _hstr_8848
+            addr.near @t0, _hstr_8870
             a1 := t0
             invoke cstr_eq
             t0 := r0
@@ -11596,7 +11616,7 @@ run_vopr_porygon:
             else
             t0 := r_s2
             a0 := t0
-            addr.near @t0, _hstr_8871
+            addr.near @t0, _hstr_8893
             a1 := t0
             invoke cstr_eq
             t0 := r0
@@ -11633,7 +11653,7 @@ run_vopr_porygon:
             else
             t0 := r_s2
             a0 := t0
-            addr.near @t0, _hstr_8896
+            addr.near @t0, _hstr_8918
             a1 := t0
             invoke cstr_eq
             t0 := r0
@@ -11668,7 +11688,7 @@ run_vopr_porygon:
             else
             t0 := r_s2
             a0 := t0
-            addr.near @t0, _hstr_8916
+            addr.near @t0, _hstr_8938
             a1 := t0
             invoke cstr_eq
             t0 := r0
@@ -11774,7 +11794,7 @@ run_vopr_porygon:
             if t0 == t1 then
             addr_stack @t0, frame.l16
             a0 := t0
-            addr.near @t0, _hstr_9037
+            addr.near @t0, _hstr_9059
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l16
@@ -11784,7 +11804,7 @@ run_vopr_porygon:
             invoke ob_u64
             addr_stack @t0, frame.l16
             a0 := t0
-            addr.near @t0, _hstr_9049
+            addr.near @t0, _hstr_9071
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l16
@@ -11796,7 +11816,7 @@ run_vopr_porygon:
             invoke ob_u64
             addr_stack @t0, frame.l16
             a0 := t0
-            addr.near @t0, _hstr_9064
+            addr.near @t0, _hstr_9086
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l16
@@ -11866,7 +11886,7 @@ run_vopr_porygon:
             invoke write_bug_toml
             addr_stack @t0, frame.l16
             a0 := t0
-            addr.near @t0, _hstr_9131
+            addr.near @t0, _hstr_9153
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l16
@@ -11876,7 +11896,7 @@ run_vopr_porygon:
             invoke ob_u64
             addr_stack @t0, frame.l16
             a0 := t0
-            addr.near @t0, _hstr_9143
+            addr.near @t0, _hstr_9165
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l16
@@ -11886,7 +11906,7 @@ run_vopr_porygon:
             invoke ob_hex64
             addr_stack @t0, frame.l16
             a0 := t0
-            addr.near @t0, _hstr_9155
+            addr.near @t0, _hstr_9177
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l16
@@ -11900,7 +11920,7 @@ run_vopr_porygon:
             invoke ob_cstr
             addr_stack @t0, frame.l16
             a0 := t0
-            addr.near @t0, _hstr_9169
+            addr.near @t0, _hstr_9191
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l16
@@ -11916,7 +11936,7 @@ run_vopr_porygon:
             invoke ob_cstr
             addr_stack @t0, frame.l16
             a0 := t0
-            addr.near @t0, _hstr_9184
+            addr.near @t0, _hstr_9206
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l16
@@ -11928,7 +11948,7 @@ run_vopr_porygon:
             invoke ob_u64
             addr_stack @t0, frame.l16
             a0 := t0
-            addr.near @t0, _hstr_9199
+            addr.near @t0, _hstr_9221
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l16
@@ -11944,7 +11964,7 @@ run_vopr_porygon:
             invoke ob_cstr
             addr_stack @t0, frame.l16
             a0 := t0
-            addr.near @t0, _hstr_9214
+            addr.near @t0, _hstr_9236
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l16
@@ -12715,7 +12735,7 @@ run_vopr_porygon:
             if t0 >u t1 then
             addr_stack @t0, frame.l35
             a0 := t0
-            addr.near @t0, _hstr_9743
+            addr.near @t0, _hstr_9765
             a1 := t0
             invoke ob_cstr
             else
@@ -12723,20 +12743,20 @@ run_vopr_porygon:
             if t0 ~= 0 then
             addr_stack @t0, frame.l35
             a0 := t0
-            addr.near @t0, _hstr_9751
+            addr.near @t0, _hstr_9773
             a1 := t0
             invoke ob_cstr
             else
             addr_stack @t0, frame.l35
             a0 := t0
-            addr.near @t0, _hstr_9758
+            addr.near @t0, _hstr_9780
             a1 := t0
             invoke ob_cstr
             end
             end
             addr_stack @t0, frame.l35
             a0 := t0
-            addr.near @t0, _hstr_9766
+            addr.near @t0, _hstr_9788
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l35
@@ -12747,7 +12767,7 @@ run_vopr_porygon:
             invoke ob_u64
             addr_stack @t0, frame.l35
             a0 := t0
-            addr.near @t0, _hstr_9779
+            addr.near @t0, _hstr_9801
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l35
@@ -12759,7 +12779,7 @@ run_vopr_porygon:
             invoke ob_u64
             addr_stack @t0, frame.l35
             a0 := t0
-            addr.near @t0, _hstr_9794
+            addr.near @t0, _hstr_9816
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l35
@@ -12771,7 +12791,7 @@ run_vopr_porygon:
             invoke ob_u64
             addr_stack @t0, frame.l35
             a0 := t0
-            addr.near @t0, _hstr_9807
+            addr.near @t0, _hstr_9829
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l35
@@ -12781,7 +12801,7 @@ run_vopr_porygon:
             invoke ob_u64
             addr_stack @t0, frame.l35
             a0 := t0
-            addr.near @t0, _hstr_9819
+            addr.near @t0, _hstr_9841
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l35
@@ -12791,7 +12811,7 @@ run_vopr_porygon:
             invoke ob_u64
             addr_stack @t0, frame.l35
             a0 := t0
-            addr.near @t0, _hstr_9831
+            addr.near @t0, _hstr_9853
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l35
@@ -12801,12 +12821,12 @@ run_vopr_porygon:
             invoke ob_u64
             addr_stack @t0, frame.l35
             a0 := t0
-            addr.near @t0, _hstr_9843
+            addr.near @t0, _hstr_9865
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l35
             a0 := t0
-            addr.near @t0, _hstr_9849
+            addr.near @t0, _hstr_9871
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l35
@@ -12816,7 +12836,7 @@ run_vopr_porygon:
             invoke ob_u64
             addr_stack @t0, frame.l35
             a0 := t0
-            addr.near @t0, _hstr_9861
+            addr.near @t0, _hstr_9883
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l35
@@ -12828,7 +12848,7 @@ run_vopr_porygon:
             invoke ob_u64
             addr_stack @t0, frame.l35
             a0 := t0
-            addr.near @t0, _hstr_9874
+            addr.near @t0, _hstr_9896
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l35
@@ -12845,7 +12865,7 @@ run_vopr_porygon:
             invoke ob_ch
             addr_stack @t0, frame.l35
             a0 := t0
-            addr.near @t0, _hstr_9893
+            addr.near @t0, _hstr_9915
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l35
@@ -12857,7 +12877,7 @@ run_vopr_porygon:
             invoke ob_u64
             addr_stack @t0, frame.l35
             a0 := t0
-            addr.near @t0, _hstr_9906
+            addr.near @t0, _hstr_9928
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l35
@@ -12869,7 +12889,7 @@ run_vopr_porygon:
             invoke ob_u64
             addr_stack @t0, frame.l35
             a0 := t0
-            addr.near @t0, _hstr_9919
+            addr.near @t0, _hstr_9941
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l35
@@ -12881,7 +12901,7 @@ run_vopr_porygon:
             invoke ob_u64
             addr_stack @t0, frame.l35
             a0 := t0
-            addr.near @t0, _hstr_9932
+            addr.near @t0, _hstr_9954
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l35
@@ -12893,7 +12913,7 @@ run_vopr_porygon:
             invoke ob_u64
             addr_stack @t0, frame.l35
             a0 := t0
-            addr.near @t0, _hstr_9945
+            addr.near @t0, _hstr_9967
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l35
@@ -12905,7 +12925,7 @@ run_vopr_porygon:
             invoke ob_u64
             addr_stack @t0, frame.l35
             a0 := t0
-            addr.near @t0, _hstr_9958
+            addr.near @t0, _hstr_9980
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l35
@@ -12917,7 +12937,7 @@ run_vopr_porygon:
             invoke ob_u64
             addr_stack @t0, frame.l35
             a0 := t0
-            addr.near @t0, _hstr_9971
+            addr.near @t0, _hstr_9993
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l35
@@ -12929,7 +12949,7 @@ run_vopr_porygon:
             invoke ob_u64
             addr_stack @t0, frame.l35
             a0 := t0
-            addr.near @t0, _hstr_9984
+            addr.near @t0, _hstr_10006
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l35
@@ -12941,7 +12961,7 @@ run_vopr_porygon:
             invoke ob_u64
             addr_stack @t0, frame.l35
             a0 := t0
-            addr.near @t0, _hstr_9997
+            addr.near @t0, _hstr_10019
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l35
@@ -12963,7 +12983,7 @@ run_vopr_porygon:
             if t0 ~= t1 then
             addr_stack @t0, frame.l35
             a0 := t0
-            addr.near @t0, _hstr_10021
+            addr.near @t0, _hstr_10043
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l35
@@ -12975,7 +12995,7 @@ run_vopr_porygon:
             invoke ob_u64
             addr_stack @t0, frame.l35
             a0 := t0
-            addr.near @t0, _hstr_10034
+            addr.near @t0, _hstr_10056
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l35
@@ -12991,7 +13011,7 @@ run_vopr_porygon:
             invoke ob_cstr
             addr_stack @t0, frame.l35
             a0 := t0
-            addr.near @t0, _hstr_10049
+            addr.near @t0, _hstr_10071
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l35
@@ -13007,7 +13027,7 @@ run_vopr_porygon:
             invoke ob_cstr
             addr_stack @t0, frame.l35
             a0 := t0
-            addr.near @t0, _hstr_10064
+            addr.near @t0, _hstr_10086
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l35
@@ -13019,7 +13039,7 @@ run_vopr_porygon:
             invoke ob_u64
             addr_stack @t0, frame.l35
             a0 := t0
-            addr.near @t0, _hstr_10079
+            addr.near @t0, _hstr_10101
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l35
@@ -13174,145 +13194,145 @@ _hstr_1194:
     byte "screenshot_hotkey", 0
 _hstr_1222:
     byte "noop", 0
-_hstr_7241:
+_hstr_7263:
     byte "pory|", 0
-_hstr_7801:
+_hstr_7823:
     byte "/bugs", 0
-_hstr_7842:
+_hstr_7864:
     byte "/bugs/", 0
-_hstr_7891:
+_hstr_7913:
     byte "/bug.toml", 0
-_hstr_7936:
+_hstr_7958:
     byte "/bug.toml.tmp", 0
-_hstr_7974:
+_hstr_7996:
     byte "signature = ", 34, 0
-_hstr_7986:
+_hstr_8008:
     byte 34, 10, 0
-_hstr_7992:
+_hstr_8014:
     byte "target = ", 34, "vopr-porygon", 34, 10, 0
-_hstr_7998:
+_hstr_8020:
     byte "seed = ", 0
-_hstr_8016:
+_hstr_8038:
     byte "invariant_code = ", 0
-_hstr_8037:
+_hstr_8059:
     byte "invariant = ", 34, 0
-_hstr_8052:
+_hstr_8074:
     byte 34, 10, 0
-_hstr_8058:
+_hstr_8080:
     byte "kernel_viol = ", 34, 0
-_hstr_8073:
+_hstr_8095:
     byte 34, 10, 0
-_hstr_8079:
+_hstr_8101:
     byte "fail_step = ", 0
-_hstr_8100:
+_hstr_8122:
     byte "fail_op = ", 34, 0
-_hstr_8115:
+_hstr_8137:
     byte 34, 10, 0
-_hstr_8121:
+_hstr_8143:
     byte "orig_steps = ", 0
-_hstr_8141:
+_hstr_8163:
     byte "min_steps = ", 0
-_hstr_8161:
+_hstr_8183:
     byte "repro = ", 34, "./build/vopr-porygon --replay-seed ", 0
-_hstr_8178:
+_hstr_8200:
     byte " --canary", 0
-_hstr_8185:
+_hstr_8207:
     byte 34, 10, 0
-_hstr_8191:
+_hstr_8213:
     byte "min_ops = [", 0
-_hstr_8226:
+_hstr_8248:
     byte ", ", 0
-_hstr_8264:
+_hstr_8286:
     byte "]", 10, 0
-_hstr_8712:
+_hstr_8734:
     byte "build/vopr", 0
-_hstr_8735:
+_hstr_8757:
     byte "--seeds", 0
-_hstr_8758:
+_hstr_8780:
     byte "--steps", 0
-_hstr_8801:
+_hstr_8823:
     byte "--workers", 0
-_hstr_8848:
+_hstr_8870:
     byte "--seed", 0
-_hstr_8871:
+_hstr_8893:
     byte "--replay-seed", 0
-_hstr_8896:
+_hstr_8918:
     byte "--corpus", 0
-_hstr_8916:
+_hstr_8938:
     byte "--canary", 0
-_hstr_9037:
+_hstr_9059:
     byte "[VOPR-PORYGON REPLAY PASS] seed=", 0
-_hstr_9049:
+_hstr_9071:
     byte " steps=", 0
-_hstr_9064:
+_hstr_9086:
     byte " frames=", 0
-_hstr_9131:
+_hstr_9153:
     byte "[VOPR-PORYGON REPLAY FAIL] seed=", 0
-_hstr_9143:
+_hstr_9165:
     byte " sig=", 0
-_hstr_9155:
+_hstr_9177:
     byte " inv=", 0
-_hstr_9169:
+_hstr_9191:
     byte " kviol=", 0
-_hstr_9184:
+_hstr_9206:
     byte " step=", 0
-_hstr_9199:
+_hstr_9221:
     byte " op=", 0
-_hstr_9214:
+_hstr_9236:
     byte " minimized=", 0
-_hstr_9743:
+_hstr_9765:
     byte "[VOPR-PORYGON FAIL] ", 0
-_hstr_9751:
+_hstr_9773:
     byte "[VOPR-PORYGON COVERAGE FLOOR FAIL] ", 0
-_hstr_9758:
+_hstr_9780:
     byte "[VOPR-PORYGON PASS] ", 0
-_hstr_9766:
+_hstr_9788:
     byte "seeds=", 0
-_hstr_9779:
+_hstr_9801:
     byte " workers=", 0
-_hstr_9794:
+_hstr_9816:
     byte " ops=", 0
-_hstr_9807:
+_hstr_9829:
     byte " ms=", 0
-_hstr_9819:
+_hstr_9841:
     byte " (", 0
-_hstr_9831:
+_hstr_9853:
     byte " seeds/s, ", 0
-_hstr_9843:
+_hstr_9865:
     byte " ops/s)", 0
-_hstr_9849:
+_hstr_9871:
     byte " virt_s=", 0
-_hstr_9861:
+_hstr_9883:
     byte " failures=", 0
-_hstr_9874:
+_hstr_9896:
     byte " unique=", 0
-_hstr_9893:
+_hstr_9915:
     byte "  coverage: frames=", 0
-_hstr_9906:
+_hstr_9928:
     byte " wins=", 0
-_hstr_9919:
+_hstr_9941:
     byte " oom=", 0
-_hstr_9932:
+_hstr_9954:
     byte " eagain=", 0
-_hstr_9945:
+_hstr_9967:
     byte " hostile=", 0
-_hstr_9958:
+_hstr_9980:
     byte " hotplug=", 0
-_hstr_9971:
+_hstr_9993:
     byte " remote=", 0
-_hstr_9984:
+_hstr_10006:
     byte " locks=", 0
-_hstr_9997:
+_hstr_10019:
     byte " drops=", 0
-_hstr_10021:
+_hstr_10043:
     byte "  first_bug: seed=", 0
-_hstr_10034:
+_hstr_10056:
     byte " inv=", 0
-_hstr_10049:
+_hstr_10071:
     byte " kviol=", 0
-_hstr_10064:
+_hstr_10086:
     byte " step=", 0
-_hstr_10079:
+_hstr_10101:
     byte " min_steps=", 0
 end
 // @hydro-provenance v1
@@ -13346,5 +13366,5 @@ end
 // @hydro-input kind=asm path=user/lib/system_calls.asm ver=0.0.0 blake3=71433ad1234877fbb1d57126156478db582993aa3eba2b6eb15fbd3977cd7a29
 // @hydro-input kind=asm path=vopr_abi.asm ver=0.0.0 blake3=10abb17bbc9db7c8128127565e257946979bf380374e0377d0fa7cf274602c5e
 // @hydro-input kind=asm path=vopr_hooks.asm ver=0.0.0 blake3=bf363b50740756b0d334b43fd8b824641c47315bee08c8758707e2875929005e
-// @hydro-input kind=hydro path=vopr_porygon.hydro ver=0.0.0 blake3=2bb558d8ee06a079d4fea92fe0ad92ef254e9efbc5c6dc08f3add378be068b60
+// @hydro-input kind=hydro path=vopr_porygon.hydro ver=0.0.0 blake3=9f53d27f82d31366b3a8a246b104a23ae154e4ec273ab9e931280e040e67125c
 // @hydro-provenance-end

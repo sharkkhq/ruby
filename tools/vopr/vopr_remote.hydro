@@ -43,6 +43,7 @@ const MAX_EV_OPS:       u32 = 512
 const MAX_DEDUP_SIGS:   u32 = 4096
 const TX_RING_CAP:      u32 = 1048576       // remote.asm TX_RING_CAP
 const KEY_HS_TIMER:     u64 = 40            // remote.asm KEY_HS_TIMER
+const KEY_ACCEPT_RETRY: u64 = 41            // remote.asm KEY_ACCEPT_RETRY
 
 // ---- 8 White-Box Invariant Codes ----
 const RINV_OK:                u32 = 0
@@ -78,6 +79,7 @@ export struct RemotePtrs
     p_scanout_va:       u64
     p_listener_ready:   u64
     p_accept_pending:   u64
+    p_accept_retry:     u64
     p_cli_state:        u64
     p_stream_watch_wr:  u64
     p_tx_len:           u64
@@ -359,8 +361,13 @@ region text
             return RINV_SCANOUT_MAP_BAD
         end
 
-        // 7. Listener accept liveness
-        if lready ~= 0 and cli_st == 0 and acc_p == 0 then
+        // 7. Listener accept liveness & accept_retry timer accounting
+        local acc_r: u32 = rd32(ptrs.p_accept_retry)
+        local kern_acc_t: u32 = sim.sim_count_timers_for_key(sk, KEY_ACCEPT_RETRY)
+        if (acc_r ~= 0 and kern_acc_t == 0) or (acc_r == 0 and kern_acc_t > 0) then
+            return RINV_HS_TIMER_LEAK
+        end
+        if lready ~= 0 and cli_st == 0 and acc_p == 0 and acc_r == 0 then
             return RINV_ACCEPT_STARVED
         end
 

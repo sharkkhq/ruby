@@ -732,7 +732,7 @@ region text
             elseif enable_canary ~= 0 and i == 4 then
                 ops[i].kind = EV_SCREENSHOT
             else
-                local pick: u64 = sim.rng_range(rng, 25)
+                local pick: u64 = sim.rng_range(rng, 26)
                 ops[i].kind = (pick + 1) as u32
                 ops[i].a = (sim.rng_range(rng, 640) as i32) - 40
                 ops[i].b = (sim.rng_range(rng, 480) as i32) - 30
@@ -911,7 +911,11 @@ region text
             sim.sk_zero((&ev) as *u8, 48)
             ev.kind = devt.IN_KEY as u16
             ev.code = 0x16
-            ev.mods = (devt.MOD_SUPER | devt.MOD_SHIFT) as u32
+            if (op.c & 1) == 0 then
+                ev.mods = (devt.MOD_SUPER | devt.MOD_SHIFT) as u32
+            else
+                ev.mods = (devt.MOD_SUPER | devt.MOD_SHIFT | devt.MOD_CTRL) as u32
+            end
             ev.flags = devt.KEY_DOWN as u16
             sim.sim_host_push_input(sk, &ev)
             ev.flags = devt.KEY_UP as u16

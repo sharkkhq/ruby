@@ -41,6 +41,7 @@ KEY_PORYGON         = 10
 KEY_NET             = 20
 KEY_STREAM          = 30
 KEY_HS_TIMER        = 40
+KEY_ACCEPT_RETRY    = 41
 
 // ---- Client Connection State Machine ----
 CLI_ST_NONE         = 0
@@ -91,7 +92,7 @@ contract post_net_accept
     inputs    none
     outputs   none
     clobbers  abi.volatile_gp, flags
-    stack_max 160
+    stack_max 192
     stack_net 0
 end
 
@@ -344,12 +345,13 @@ region text, align=16
             ret
         end
 
-    // post_net_accept() — posts NETD_OP_ACCEPT when listener is active and no client/accept is pending
+    // post_net_accept() — posts NETD_OP_ACCEPT when listener is active and no client/accept is pending;
+    // arms one-shot 16 ms KEY_ACCEPT_RETRY timer if H_REMOTE_NET transiently returns ERR_AGAIN (0% idle CPU).
     align 4
     post_net_accept:
         do
-            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2
-            let r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
             frame save abi.lr, align 16
                 addr @t0, listener_ready
                 t1:32 = mem32[t0]
@@ -376,6 +378,30 @@ region text, align=16
                     addr @t0, accept_pending
                     t1 = 1
                     mem32[t0] = t1:32
+                    addr @t0, accept_retry_armed
+                    t1 = 0
+                    mem32[t0] = t1:32
+                else
+                    addr @t0, accept_retry_armed
+                    t1:32 = mem32[t0]
+                    if t1:32 == 0 then
+                        invoke usys.u_clock_monotonic
+                        movi @t1, 16000000
+                        a2 := r0
+                        a2 += t1
+                        a0 = sc.SYS_PORT_TIMER
+                        addr @t0, port_h
+                        a1 = mem64[t0]
+                        movi @a3, KEY_ACCEPT_RETRY
+                        a4 = 0
+                        a5 = 0
+                        invoke usys.u_syscall5
+                        if r1 == err.OK then
+                            addr @t0, accept_retry_armed
+                            t1 = 1
+                            mem32[t0] = t1:32
+                        end
+                    end
                 end
             .done:
             end
@@ -2806,6 +2832,11 @@ region text, align=16
                             end
                         end
                     end
+                elseif t1 == KEY_ACCEPT_RETRY then
+                    addr @t0, accept_retry_armed
+                    t1 = 0
+                    mem32[t0] = t1:32
+                    invoke post_net_accept
                 end
                 goto .event_loop
 
@@ -2860,6 +2891,7 @@ region bss, nobits, align=16
     listener_idx:          reserve u32[1]
     listener_ready:        reserve u32[1]
     accept_pending:        reserve u32[1]
+    accept_retry_armed:    reserve u32[1]
     dev_mode:              reserve u32[1]
     cli_state:             reserve u32[1]
     hs_mode:               reserve u32[1]
