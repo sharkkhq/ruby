@@ -26,7 +26,7 @@ region text
     contract karena_init
         inputs    abi.arg0, abi.arg1
         outputs   none
-        clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.ret0, flags
+        clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.ret0, abi.t0, flags
         stack_max 16
         stack_net 0
     end
@@ -133,7 +133,7 @@ end
         inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
         outputs   abi.ret0
         clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
-        stack_max 144
+        stack_max 288
         stack_net 0
     end
     kslab_init:

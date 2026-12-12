@@ -1182,11 +1182,12 @@ region text
                     local preq: *const devt.PresentReq = (sqe.buf_off as usize) as *const devt.PresentReq
                     local bid: u64 = 0
                     local pid: u64 = 0
+                    local out_idx: u32 = 0
                     if preq ~= (0 as *const devt.PresentReq) then
                         bid = preq.backing_id
                         pid = preq.present_id
+                        out_idx = preq.surf_flags as u32
                     end
-                    local out_idx: u32 = sqe.aux32
                     if out_idx >= (devt.DISP_MAX_OUTPUTS as u32) then out_idx = 0 end
                     // Mark backing in_flight
                     local b: u32 = 0

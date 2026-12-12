@@ -6608,6 +6608,8 @@ end
                     t1 = tt.FAULT_NONE
                     mem32[r0 + tt.FaultRecord.reason] = t1:32
                     mem32[r0 + tt.FaultRecord.exit_status] = code:32
+                    t0 := pidx
+                    invoke proc_slot
                 end
                 t1 = st.PROC_EXITED
                 mem32[t0 + st.ProcObj.state] = t1:32
@@ -7625,6 +7627,8 @@ end
                         a1 = ipc.PortEvent.SIZE
                         invoke smem.zero
                         a1 := r0
+                        t0:32 = mem32[bptr + ipc.PortBindRec.signals]
+                        t0 &= sig
                         t1 = mem64[bptr + ipc.PortBindRec.user_key]
                         mem64[a1 + ipc.PortEvent.user_key] = t1
                         t1 = ipc.PORT_EV_READY

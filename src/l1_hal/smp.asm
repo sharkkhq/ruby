@@ -93,7 +93,7 @@ region text
     contract smp_copy_x64_trampoline
         inputs    abi.arg0
         outputs   none
-        clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.ret0, abi.t0, flags
+        clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.ret0, abi.t0, abi.t1, flags
         stack_max 0
         stack_net 0
     end
