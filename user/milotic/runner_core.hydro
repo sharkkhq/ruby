@@ -41,21 +41,21 @@ export const EXTRA_NONE: u32           = 0
 export const EXTRA_SETTINGS: u32       = 1               // ChannelEnd (system_settings)
 export const EXTRA_STORAGE: u32        = 2               // ChannelEnd (storage.exe Storage Protocol v1)
 
-export const ARENA_TOTAL_BYTES: u64    = 2621440         // 2.5 MiB Milotic arenas
+export const ARENA_TOTAL_BYTES: u64    = 1572864         // 1.50 MiB Milotic arenas
 export const KAHLUA_HEAP_BYTES: u64    = 1048576         // 1 MiB isolated Kahlua heap
 export const KAHLUA_INIT_FUEL: u64     = 2000000
 export const KAHLUA_CALLBACK_FUEL: u64 = 500000
 
 export const NODE_CAP: u32             = 1024
-export const STR_CAP: u32              = 131072
-export const RULE_CAP: u32             = 1024
-export const DECL_CAP: u32             = 4096
+export const STR_CAP: u32              = 65536
+export const RULE_CAP: u32             = 640
+export const DECL_CAP: u32             = 2048
 export const TRACK_CAP: u32            = 256
-export const FONT_CACHE_CAP: u64       = 524288          // 512 KiB (>= MIN_CACHE_BYTES)
+export const FONT_CACHE_CAP: u64       = 262144          // 256 KiB (>= MIN_CACHE_BYTES = 192,512 B)
 export const MEDIA_PIXELS_CAP: u64     = 12582912        // 12 MiB (up to 1920x1600 / 2560x1200 ARGB8888; auto-scaled JPEG for 4K/5K)
-export const MEDIA_SCRATCH_CAP: u64    = 16777216        // 16 MiB PNG/progressive-JPEG decode scratch
-export const MEDIA_VMO_BYTES: u64      = 29360128        // 28 MiB on-demand media VMO (allocated only when ui_load_media is called)
+export const MEDIA_SCRATCH_CAP: u64    = 16777216        // 16 MiB transient PNG/progressive-JPEG decode scratch
 export const MEDIA_VEX_MAX: u64        = 65536           // 64 KiB max VEX media source
+export const MEDIA_VEX_SCRATCH_CAP: u64 = 8388608        // 8 MiB max transient large-VEX render scratch
 
 export const MAGIC_GLYF: u32           = 0x46594C47      // "GLYF" LE
 export const MAGIC_VPK2: u32           = 0x324B5056      // "VPK2" LE
@@ -332,6 +332,14 @@ region text
         return b0 | (b1 << 8) | (b2 << 16) | (b3 << 24)
     end
 
+    function read_u32_be(ptr: *const u8, off: u64): u32
+        local b0: u32 = ptr[off] as u32
+        local b1: u32 = ptr[off + 1] as u32
+        local b2: u32 = ptr[off + 2] as u32
+        local b3: u32 = ptr[off + 3] as u32
+        return (b0 << 24) | (b1 << 16) | (b2 << 8) | b3
+    end
+
     function read_u64_le(ptr: *const u8, off: u64): u64
         local lo: u64 = read_u32_le(ptr, off) as u64
         local hi: u64 = read_u32_le(ptr, off + 4) as u64
@@ -340,6 +348,10 @@ region text
 
     function align16(n: u64): u64
         return (n + 15) & (~15)
+    end
+
+    function align_4k(n: u64): u64
+        return (n + 4095) & (~(4095 as u64))
     end
 
     function copy_bytes(dst: *u8, src: *const u8, len: u64)
@@ -618,7 +630,7 @@ region text
         runner.toast_box_pt.h = 0
         runner._pad2 = 0
 
-        // Partition the 2.5 MiB caller-provided RW arena into 16B-aligned pools
+        // Partition the 1.50 MiB caller-provided RW arena into 16B-aligned pools
         local cur: u64 = align16(arena_base)
         local nodes_ptr: *mtypes.Node = cur as *mtypes.Node
         cur = align16(cur + ((NODE_CAP as u64) * (sizeof(mtypes.Node) as u64)))
@@ -4271,7 +4283,146 @@ region text
         return nid, plen
     end
 
-    // Decode raw GFS file bytes (.png, .vex, or .app GRD1 bundle) into caller-owned media VMO buffer
+    // Probe encoded media header to size exact 4 KiB-aligned pixel buffer & transient decode scratch.
+    // Returns 1 if format/header is valid and within caps, 0 otherwise.
+    export function probe_media_alloc(src_ptr: *const u8, src_len: u64, out_pixels_bytes: *u64, out_scratch_bytes: *u64): u32
+        if (out_pixels_bytes as u64) == 0 or (out_scratch_bytes as u64) == 0 then
+            return 0
+        end
+        out_pixels_bytes[0] = 0
+        out_scratch_bytes[0] = 0
+        if (src_ptr as u64) == 0 or src_len < 6 then
+            return 0
+        end
+
+        // 1. PNG: 8-byte signature + IHDR chunk (requires >= 29 bytes)
+        if src_len >= 29 and
+           src_ptr[0] == 0x89 and src_ptr[1] == 0x50 and src_ptr[2] == 0x4E and src_ptr[3] == 0x47 and
+           src_ptr[4] == 0x0D and src_ptr[5] == 0x0A and src_ptr[6] == 0x1A and src_ptr[7] == 0x0A and
+           src_ptr[12] == 'I' and src_ptr[13] == 'H' and src_ptr[14] == 'D' and src_ptr[15] == 'R' then
+            local w: u32 = read_u32_be(src_ptr, 16)
+            local h: u32 = read_u32_be(src_ptr, 20)
+            local bit_depth: u8 = src_ptr[24]
+            if w == 0 or h == 0 or w > 4096 or h > 4096 then
+                return 0
+            end
+            local pix: u64 = (w as u64) * (h as u64) * 4
+            if pix > MEDIA_PIXELS_CAP then
+                return 0
+            end
+            local bpp: u64 = 4
+            if bit_depth == 16 then
+                bpp = 8
+            end
+            local scr: u64 = 75776 + ((h as u64) * (1 + ((w as u64) * bpp))) + ((h as u64) * 8) + src_len
+            if scr > MEDIA_SCRATCH_CAP then
+                scr = MEDIA_SCRATCH_CAP
+            end
+            out_pixels_bytes[0] = align_4k(pix)
+            out_scratch_bytes[0] = align_4k(scr)
+            return 1
+        end
+
+        // 2. JPEG: SOI (0xFF 0xD8 0xFF) with exact s in 0..=2 auto-scale matching jpeg.decode_rgba8
+        if src_len >= 16 and src_ptr[0] == 0xFF and src_ptr[1] == 0xD8 and src_ptr[2] == 0xFF then
+            local jinfo: jpeg.JpegInfo
+            if jpeg.probe(src_ptr, src_len, &jinfo) == 0 then
+                return 0
+            end
+            for s in 0 ..< (3 as u32) do
+                local round_add: u32 = ((1 as u32) << s) - 1
+                local ow: u32 = (jinfo.width + round_add) >> s
+                local oh: u32 = (jinfo.height + round_add) >> s
+                if ow > 0 and oh > 0 and ow <= 4096 and oh <= 4096 then
+                    local pix: u64 = (ow as u64) * (oh as u64) * 4
+                    if pix <= MEDIA_PIXELS_CAP then
+                        out_pixels_bytes[0] = align_4k(pix)
+                        if jinfo.scratch_needed > 0 then
+                            local scr: u64 = jinfo.scratch_needed
+                            if scr > MEDIA_SCRATCH_CAP then
+                                scr = MEDIA_SCRATCH_CAP
+                            end
+                            out_scratch_bytes[0] = align_4k(scr)
+                        else
+                            out_scratch_bytes[0] = 0
+                        end
+                        return 1
+                    end
+                end
+            end
+            return 0
+        end
+
+        // 3. QOI: "qoif" magic (>= 14 bytes, zero decode scratch)
+        if src_len >= 14 and src_ptr[0] == 'q' and src_ptr[1] == 'o' and src_ptr[2] == 'i' and src_ptr[3] == 'f' then
+            local qinfo: qoi.QoiInfo
+            if not qoi.decode_header(src_ptr, src_len as usize, &qinfo) then
+                return 0
+            end
+            if qinfo.width == 0 or qinfo.height == 0 or qinfo.width > 4096 or qinfo.height > 4096 then
+                return 0
+            end
+            local pix: u64 = (qinfo.width as u64) * (qinfo.height as u64) * 4
+            if pix > MEDIA_PIXELS_CAP then
+                return 0
+            end
+            out_pixels_bytes[0] = align_4k(pix)
+            out_scratch_bytes[0] = 0
+            return 1
+        end
+
+        // 4. VEX / GRD1 icon.vex (zero decode scratch; typically 4 KiB!)
+        local vex_len: u64 = 0
+        local grd_data: u64 = 0
+        local grd_len: u64 = 0
+        if grd1.probe(src_ptr, src_len, &grd_data, &grd_len) ~= 0 then
+            local ip: u64 = 0
+            local il: u64 = 0
+            if grd1.find(grd_data as *const u8, grd_len, "icon.vex", 8, &ip, &il) ~= 0 then
+                vex_len = il
+            end
+        elseif (src_ptr[0] == 'v' and src_ptr[1] == 'e' and src_ptr[2] == 'x' and (src_ptr[3] == ' ' or src_ptr[3] == 9 or src_ptr[3] == 10)) or
+               read_u32_le(src_ptr, 0) == 0x42584556 or
+               read_u32_le(src_ptr, 0) == 0x31584556 then
+            vex_len = src_len
+        end
+        if vex_len > 0 and vex_len <= MEDIA_VEX_MAX and vex_len <= MEDIA_PIXELS_CAP then
+            out_pixels_bytes[0] = align_4k(vex_len)
+            out_scratch_bytes[0] = 0
+            return 1
+        end
+
+        return 0
+    end
+
+    // Returns transient RW scratch size (4 KiB aligned, <= 8 MiB) needed when rendering a large VEX media node
+    // that exceeds the base arena's vec_scratch_len, or 0 when base arena scratch suffices.
+    export function media_vex_scratch_needed(runner: *const RunnerState): u64
+        if runner.media_kind ~= mtypes.MEDIA_KIND_VEX or runner.media_node_id < 0 then
+            return 0
+        end
+        if (runner.media_node_id as u32) >= runner.tree.node_count then
+            return 0
+        end
+        local node: *const mtypes.Node = mtypes.node_const(&runner.tree, runner.media_node_id)
+        local w: i32 = node.box_px.w
+        local h: i32 = node.box_px.h
+        if w <= 0 or h <= 0 then
+            return 0
+        end
+        if w > 4096 then w = 4096 end
+        if h > 4096 then h = 4096 end
+        local need: u64 = align_4k(262144 + ((w as u64) * (h as u64) * 9))
+        if need > MEDIA_VEX_SCRATCH_CAP then
+            need = MEDIA_VEX_SCRATCH_CAP
+        end
+        if need <= runner.vec_scratch_len then
+            return 0
+        end
+        return need
+    end
+
+    // Decode raw GFS file bytes (.png, .jpg, .qoi, .vex, or .app GRD1 bundle) into caller-owned pixel & transient scratch buffers
     export function decode_loaded_media(runner: *RunnerState, spec: *const MediaDecodeSpec): u32
         if (spec.src_ptr as u64) == 0 or spec.src_len < 6 or (spec.dst_ptr as u64) == 0 then
             return 0

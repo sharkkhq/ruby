@@ -78,7 +78,7 @@ struct RuntimeState, layout=c
     pool:                rt.SurfacePool // +0x00  (368 B: backing VmObj, old pool, native_w/h, cursor, frame pacing, prev_dirty_rects)
     port_h:              u64            // +0x68
     toast_timer_id:      u64            // +0x70
-    arena_vmo_h:         u64            // +0x78  2.5 MiB Milotic arenas VmObj
+    arena_vmo_h:         u64            // +0x78  1.50 MiB Milotic arenas VmObj
     arena_va:            u64            // +0x80
     kheap_vmo_h:         u64            // +0x88  1 MiB isolated Kahlua heap VmObj
     kheap_va:            u64            // +0x90
@@ -93,22 +93,23 @@ struct RuntimeState, layout=c
     fs_port_h:           u64            // +0xD0  optional Port slot passed to storage.*
     settings_h:          u64            // +0xD8  optional system_settings ChannelEnd (Slot 7)
     storage_h:           u64            // +0xE0  optional Storage Protocol v1 ChannelEnd (Slot 8)
-    media_vmo_h:         u64            // +0xE8  on-demand decoded media RW VmObj
+    media_vmo_h:         u64            // +0xE8  on-demand header-sized decoded media RW VmObj
     media_va:            u64            // +0xF0  mapped VA of media_vmo_h
-    extra_kind:          u32            // +0xF8
-    _pad0:               u32            // +0xFC
-    custom_font_vmo:     u64            // +0x100 active hot-swapped GLYF RO VmObj handle
-    custom_font_va:      u64            // +0x108 mapped RO VA of custom_font_vmo
-    custom_font_mlen:    u64            // +0x110 mapped byte length of custom_font_vmo
-    app_timer_id:        u64            // +0x118 active periodic app timer id (0 = unarmed)
-    has_telemetry:       u32            // +0x120 1 if Slot 9 read-only OBJ_DEVICE telemetry handle is present
-    anim_timer_armed:    u32            // +0x124 1 if one-shot KEY_ANIM_TIMER is armed (0 = 0% idle CPU)
-    anim_timer_id:       u64            // +0x128 active KEY_ANIM_TIMER timer id (0 = unarmed)
-    anim_timer_is_long:  u32            // +0x130 1 if armed delay > ANIM_FRAME_NS (e.g. tooltip hover wait)
-    _pad1:               u32            // +0x134
-    anim_timer_deadline: u64            // +0x138 monotonic deadline of active KEY_ANIM_TIMER
+    media_bytes:         u64            // +0xF8  exact mapped byte length of media_vmo_h
+    extra_kind:          u32            // +0x100
+    _pad0:               u32            // +0x104
+    custom_font_vmo:     u64            // +0x108 active hot-swapped GLYF RO VmObj handle
+    custom_font_va:      u64            // +0x110 mapped RO VA of custom_font_vmo
+    custom_font_mlen:    u64            // +0x118 mapped byte length of custom_font_vmo
+    app_timer_id:        u64            // +0x120 active periodic app timer id (0 = unarmed)
+    has_telemetry:       u32            // +0x128 1 if Slot 9 read-only OBJ_DEVICE telemetry handle is present
+    anim_timer_armed:    u32            // +0x12C 1 if one-shot KEY_ANIM_TIMER is armed (0 = 0% idle CPU)
+    anim_timer_id:       u64            // +0x130 active KEY_ANIM_TIMER timer id (0 = unarmed)
+    anim_timer_is_long:  u32            // +0x138 1 if armed delay > ANIM_FRAME_NS (e.g. tooltip hover wait)
+    _pad1:               u32            // +0x13C
+    anim_timer_deadline: u64            // +0x140 monotonic deadline of active KEY_ANIM_TIMER
 end
-assert RuntimeState.SIZE == 0x248
+assert RuntimeState.SIZE == 0x250
 
 // ============================================================================
 // Machine-Checked Dual-Arch Contracts (100% Local Routine Coverage)
@@ -1158,7 +1159,9 @@ region text, exec, align=16
         end
 
     // os_load_media(node_id: i32, path_ptr, path_len) -> ret0 = 1 ok, 0 fail
-    // Reads a .png, .qoi, .jpg, .vex, .app (GRD1), or .app/ directory bundle's icon.vex via Storage Protocol v1 and decodes into media VMO.
+    // Reads a .png, .qoi, .jpg, .vex, .app (GRD1), or .app/ directory bundle's icon.vex via Storage Protocol v1,
+    // probes exact header-sized pixel + transient scratch VMO requirements, and transactionally decodes.
+    // Passing path_len == 0 clears active media and frees rstate.media_* immediately.
     align 4
     os_load_media:
         do
@@ -1166,7 +1169,7 @@ region text, exec, align=16
             let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
             let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
 
-            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(vmo_h: u64, map_va: u64, map_len: u64, info: u8[sproto.ObjectInfo.SIZE], mspec: u8[rcore.MediaDecodeSpec.SIZE]), align 16
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(vmo_h: u64, map_va: u64, map_len: u64, pix_bytes: u64, scr_bytes: u64, new_pix_h: u64, new_pix_va: u64, scr_h: u64, scr_va: u64, info: u8[sproto.ObjectInfo.SIZE], mspec: u8[rcore.MediaDecodeSpec.SIZE]), align 16
                 nid := a0
                 p_ptr := a1
                 p_len := a2
@@ -1176,10 +1179,48 @@ region text, exec, align=16
                 mem64[stack + frame.vmo_h] = t0
                 mem64[stack + frame.map_va] = t0
                 mem64[stack + frame.map_len] = t0
+                mem64[stack + frame.pix_bytes] = t0
+                mem64[stack + frame.scr_bytes] = t0
+                mem64[stack + frame.new_pix_h] = t0
+                mem64[stack + frame.new_pix_va] = t0
+                mem64[stack + frame.scr_h] = t0
+                mem64[stack + frame.scr_va] = t0
 
                 if nid <s 0 then
                     goto .done
                 end
+
+                // path_len == 0: clear active media and release media VMO immediately
+                if p_len == 0 then
+                    addr @t0, runner
+                    t1 = mtypes.MEDIA_KIND_NONE
+                    mem32[t0 + rcore.RunnerState.media_kind] = t1:32
+                    t1 = -1
+                    mem32[t0 + rcore.RunnerState.media_node_id] = t1:32
+                    t1 = 0
+                    mem32[t0 + rcore.RunnerState.media_w] = t1:32
+                    mem32[t0 + rcore.RunnerState.media_h] = t1:32
+                    mem64[t0 + rcore.RunnerState.media_ptr] = t1
+                    mem64[t0 + rcore.RunnerState.media_len] = t1
+                    t1 = 1
+                    mem32[t0 + rcore.RunnerState.tree + mtypes.Tree.dirty_full] = t1:32
+                    mem32[t0 + rcore.RunnerState.need_paint] = t1:32
+
+                    addr @t0, rstate
+                    a0 = mem64[t0 + RuntimeState.media_vmo_h]
+                    a1 = mem64[t0 + RuntimeState.media_va]
+                    a2 = mem64[t0 + RuntimeState.media_bytes]
+                    if a0 ~= 0 then
+                        t1 = 0
+                        mem64[t0 + RuntimeState.media_vmo_h] = t1
+                        mem64[t0 + RuntimeState.media_va] = t1
+                        mem64[t0 + RuntimeState.media_bytes] = t1
+                        invoke rt.free_vmo
+                    end
+                    ok = 1
+                    goto .done
+                end
+
                 addr @t0, rstate
                 t1 = mem64[t0 + RuntimeState.storage_h]
                 if t1 == 0 then
@@ -1266,22 +1307,101 @@ region text, exec, align=16
                 end
                 mem64[stack + frame.map_va] = r0
 
-                // 3. Allocate on-demand media RW VMO if not yet created
-                addr @t0, rstate
-                t1 = mem64[t0 + RuntimeState.media_va]
-                if t1 == 0 then
-                    movi @a0, rcore.MEDIA_VMO_BYTES
+                // 3. Probe exact header-sized pixel VMO & transient scratch VMO requirements
+                a0 := r0
+                a1 := fsize
+                addr_stack @a2, frame.pix_bytes
+                addr_stack @a3, frame.scr_bytes
+                invoke rcore.probe_media_alloc
+                if r0 == 0 then
+                    goto .cleanup
+                end
+
+                // 4. Transactional pixel VMO allocation (with tight Job-quota evict-old-and-retry fallback)
+                a0 = mem64[stack + frame.pix_bytes]
+                invoke rt.alloc_rw_vmo
+                if r0 == 0 then
+                    addr @t0, rstate
+                    t1 = mem64[t0 + RuntimeState.media_vmo_h]
+                    if t1 == 0 then
+                        goto .cleanup
+                    end
+                    addr @a1, runner
+                    a2 = mtypes.MEDIA_KIND_NONE
+                    mem32[a1 + rcore.RunnerState.media_kind] = a2:32
+                    a2 = -1
+                    mem32[a1 + rcore.RunnerState.media_node_id] = a2:32
+                    a2 = 0
+                    mem32[a1 + rcore.RunnerState.media_w] = a2:32
+                    mem32[a1 + rcore.RunnerState.media_h] = a2:32
+                    mem64[a1 + rcore.RunnerState.media_ptr] = a2
+                    mem64[a1 + rcore.RunnerState.media_len] = a2
+                    a2 = 1
+                    mem32[a1 + rcore.RunnerState.tree + mtypes.Tree.dirty_full] = a2:32
+                    mem32[a1 + rcore.RunnerState.need_paint] = a2:32
+
+                    a0 := t1
+                    a1 = mem64[t0 + RuntimeState.media_va]
+                    a2 = mem64[t0 + RuntimeState.media_bytes]
+                    t1 = 0
+                    mem64[t0 + RuntimeState.media_vmo_h] = t1
+                    mem64[t0 + RuntimeState.media_va] = t1
+                    mem64[t0 + RuntimeState.media_bytes] = t1
+                    invoke rt.free_vmo
+
+                    a0 = mem64[stack + frame.pix_bytes]
                     invoke rt.alloc_rw_vmo
                     if r0 == 0 then
                         goto .cleanup
                     end
-                    addr @t0, rstate
-                    mem64[t0 + RuntimeState.media_va] = r0
-                    mem64[t0 + RuntimeState.media_vmo_h] = r1
-                    t1 := r0
+                end
+                mem64[stack + frame.new_pix_va] = r0
+                mem64[stack + frame.new_pix_h] = r1
+
+                // 5. Optional transient decode scratch VMO (always freed immediately after decode!)
+                a0 = mem64[stack + frame.scr_bytes]
+                if a0 ~= 0 then
+                    invoke rt.alloc_rw_vmo
+                    if r0 == 0 then
+                        addr @t0, rstate
+                        t1 = mem64[t0 + RuntimeState.media_vmo_h]
+                        if t1 == 0 then
+                            goto .cleanup
+                        end
+                        addr @a1, runner
+                        a2 = mtypes.MEDIA_KIND_NONE
+                        mem32[a1 + rcore.RunnerState.media_kind] = a2:32
+                        a2 = -1
+                        mem32[a1 + rcore.RunnerState.media_node_id] = a2:32
+                        a2 = 0
+                        mem32[a1 + rcore.RunnerState.media_w] = a2:32
+                        mem32[a1 + rcore.RunnerState.media_h] = a2:32
+                        mem64[a1 + rcore.RunnerState.media_ptr] = a2
+                        mem64[a1 + rcore.RunnerState.media_len] = a2
+                        a2 = 1
+                        mem32[a1 + rcore.RunnerState.tree + mtypes.Tree.dirty_full] = a2:32
+                        mem32[a1 + rcore.RunnerState.need_paint] = a2:32
+
+                        a0 := t1
+                        a1 = mem64[t0 + RuntimeState.media_va]
+                        a2 = mem64[t0 + RuntimeState.media_bytes]
+                        t1 = 0
+                        mem64[t0 + RuntimeState.media_vmo_h] = t1
+                        mem64[t0 + RuntimeState.media_va] = t1
+                        mem64[t0 + RuntimeState.media_bytes] = t1
+                        invoke rt.free_vmo
+
+                        a0 = mem64[stack + frame.scr_bytes]
+                        invoke rt.alloc_rw_vmo
+                        if r0 == 0 then
+                            goto .cleanup
+                        end
+                    end
+                    mem64[stack + frame.scr_va] = r0
+                    mem64[stack + frame.scr_h] = r1
                 end
 
-                // 4. Decode PNG / QOI / JPEG / VEX / GRD1 icon.vex via runner_core
+                // 6. Decode PNG / QOI / JPEG / VEX / GRD1 icon.vex via runner_core with separate pixel & scratch buffers
                 addr_stack @a1, frame.mspec
                 mem32[a1 + rcore.MediaDecodeSpec.node_id] = nid:32
                 t0 = 0
@@ -1289,19 +1409,54 @@ region text, exec, align=16
                 t0 = mem64[stack + frame.map_va]
                 mem64[a1 + rcore.MediaDecodeSpec.src_ptr] = t0
                 mem64[a1 + rcore.MediaDecodeSpec.src_len] = fsize
-                mem64[a1 + rcore.MediaDecodeSpec.dst_ptr] = t1
-                movi @t0, rcore.MEDIA_PIXELS_CAP
+                t0 = mem64[stack + frame.new_pix_va]
+                mem64[a1 + rcore.MediaDecodeSpec.dst_ptr] = t0
+                t0 = mem64[stack + frame.pix_bytes]
                 mem64[a1 + rcore.MediaDecodeSpec.dst_cap] = t0
-                t1 += t0
-                mem64[a1 + rcore.MediaDecodeSpec.scratch_ptr] = t1
-                movi @t0, rcore.MEDIA_SCRATCH_CAP
+                t0 = mem64[stack + frame.scr_va]
+                mem64[a1 + rcore.MediaDecodeSpec.scratch_ptr] = t0
+                t0 = mem64[stack + frame.scr_bytes]
                 mem64[a1 + rcore.MediaDecodeSpec.scratch_cap] = t0
 
                 addr @a0, runner
                 invoke rcore.decode_loaded_media
                 ok := r0
 
+                // 7. Commit new pixel VMO (and release old media VMO if still present) on success
+                if ok ~= 0 then
+                    addr @t0, rstate
+                    a0 = mem64[t0 + RuntimeState.media_vmo_h]
+                    a1 = mem64[t0 + RuntimeState.media_va]
+                    a2 = mem64[t0 + RuntimeState.media_bytes]
+                    t1 = mem64[stack + frame.new_pix_h]
+                    mem64[t0 + RuntimeState.media_vmo_h] = t1
+                    t1 = mem64[stack + frame.new_pix_va]
+                    mem64[t0 + RuntimeState.media_va] = t1
+                    t1 = mem64[stack + frame.pix_bytes]
+                    mem64[t0 + RuntimeState.media_bytes] = t1
+                    t1 = 0
+                    mem64[stack + frame.new_pix_h] = t1
+                    if a0 ~= 0 then
+                        invoke rt.free_vmo
+                    end
+                end
+
             .cleanup:
+                // ALWAYS free transient decode scratch VMO if allocated
+                a0 = mem64[stack + frame.scr_h]
+                if a0 ~= 0 then
+                    a1 = mem64[stack + frame.scr_va]
+                    a2 = mem64[stack + frame.scr_bytes]
+                    invoke rt.free_vmo
+                end
+                // Free uncommitted pixel VMO on failure (zero VMO leak on corrupt images)
+                a0 = mem64[stack + frame.new_pix_h]
+                if a0 ~= 0 then
+                    a1 = mem64[stack + frame.new_pix_va]
+                    a2 = mem64[stack + frame.pix_bytes]
+                    invoke rt.free_vmo
+                end
+                // Unmap & close source file RO VMO
                 a0 = mem64[stack + frame.vmo_h]
                 a1 = mem64[stack + frame.map_va]
                 a2 = mem64[stack + frame.map_len]
@@ -2758,7 +2913,11 @@ region text, exec, align=16
             let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
             let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
 
-            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, abi.s5, locals(bsurf: u8[blit.BlitSurface.SIZE], pctx: u8[mtypes.PaintContext.SIZE], dmgs: u8[proto.MAX_DAMAGE_RECTS * proto.DamageRect.SIZE], rx0: u64, ry0: u64, rx1: u64, ry1: u64, now_ns: u64), align 16
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, abi.s5, locals(bsurf: u8[blit.BlitSurface.SIZE], pctx: u8[mtypes.PaintContext.SIZE], dmgs: u8[proto.MAX_DAMAGE_RECTS * proto.DamageRect.SIZE], rx0: u64, ry0: u64, rx1: u64, ry1: u64, now_ns: u64, vex_tmp_h: u64, vex_tmp_va: u64, vex_tmp_len: u64), align 16
+                t0 = 0
+                mem64[stack + frame.vex_tmp_h] = t0
+                mem64[stack + frame.vex_tmp_va] = t0
+                mem64[stack + frame.vex_tmp_len] = t0
                 // 1. Update Porygon window title if root <window> text changed
                 addr @t0, runner
                 t1:32 = mem32[t0 + rcore.RunnerState.title_dirty]
@@ -2867,14 +3026,40 @@ region text, exec, align=16
                 dcnt:32 = mem32[t0 + rcore.RunnerState.tree + mtypes.Tree.dirty_count]
                 addr @a0, rstate
                 a1:32 = mem32[a0 + RuntimeState.pool + rt.SurfacePool.fresh_pool]
+                if t1:32 == 0 then
+                    if a1:32 == 0 then
+                        if dcnt:32 == 0 then
+                            goto .clear_and_done
+                        end
+                    end
+                end
+
+                // On-demand transient RW scratch for large VEX media nodes (> base arena vec_scratch_len)
+                addr @a0, runner
+                invoke rcore.media_vex_scratch_needed
+                if r0 ~= 0 then
+                    mem64[stack + frame.vex_tmp_len] = r0
+                    a0 := r0
+                    invoke rt.alloc_rw_vmo
+                    if r0 ~= 0 then
+                        mem64[stack + frame.vex_tmp_va] = r0
+                        mem64[stack + frame.vex_tmp_h] = r1
+                        addr_stack @t0, frame.pctx
+                        mem64[t0 + mtypes.PaintContext.scratch] = r0
+                        t1 = mem64[stack + frame.vex_tmp_len]
+                        mem64[t0 + mtypes.PaintContext.scratch_len] = t1
+                    end
+                end
+
+                addr @t0, runner
+                t1:32 = mem32[t0 + rcore.RunnerState.tree + mtypes.Tree.dirty_full]
+                addr @a0, rstate
+                a1:32 = mem32[a0 + RuntimeState.pool + rt.SurfacePool.fresh_pool]
                 if t1:32 ~= 0 then
                     goto .do_full
                 end
                 if a1:32 ~= 0 then
                     goto .do_full
-                end
-                if dcnt:32 == 0 then
-                    goto .clear_and_done
                 end
 
                 // ---- Partial Damage-Only Repaint into synced back_slot (NEVER mutate live cur_slot!) ----
@@ -3017,6 +3202,12 @@ region text, exec, align=16
                 t1 = 0
                 mem32[t0 + rcore.RunnerState.need_paint] = t1:32
             .done:
+                a0 = mem64[stack + frame.vex_tmp_h]
+                if a0 ~= 0 then
+                    a1 = mem64[stack + frame.vex_tmp_va]
+                    a2 = mem64[stack + frame.vex_tmp_len]
+                    invoke rt.free_vmo
+                end
             end
             ret
         end
@@ -3587,7 +3778,7 @@ region text, exec, align=16
                 end
             end
 
-            // 2. Allocate private 2.5 MiB RW VmObj for Milotic arenas
+            // 2. Allocate private 1.50 MiB RW VmObj for Milotic arenas
             movi @a0, rcore.ARENA_TOTAL_BYTES
             invoke rt.alloc_rw_vmo
             if r0 == 0 then
@@ -3959,7 +4150,7 @@ region text, exec, align=16
             addr @t0, rstate
             a0 = mem64[t0 + RuntimeState.media_vmo_h]
             a1 = mem64[t0 + RuntimeState.media_va]
-            movi @a2, rcore.MEDIA_VMO_BYTES
+            a2 = mem64[t0 + RuntimeState.media_bytes]
             invoke rt.free_vmo
 
             addr @t0, rstate
