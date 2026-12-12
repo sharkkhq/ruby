@@ -1,0 +1,2170 @@
+// user/remote/cli/cli_core.hydro — Freestanding Dual-Arch RDES1 CLI, Agent Interface & Fuzz Harness
+// Compiled by: hydro compile -t portable -I . -I $(SAPPHIRE_ROOT) user/remote/cli/cli_core.hydro -o user/remote/cli/cli_core.asm
+// Zero libc, zero Python, zero heap allocations (all buffers in caller-provided 32 MiB BSS arena).
+
+import "std/crypto/noise.asm" as noise
+import "std/crypto/x25519.asm" as x25519
+import "user/remote/rdes_proto.asm" as rdes
+import "user/remote/rdes_core.hydro" as core
+import "user/lib/emerald/protocol.asm" as proto
+import "user/remote/cli/host_io.asm" as io
+
+// ---- Fixed BSS Arena Partitioning (32 MiB total, 0 bytes on disk) ----
+export const ARENA_TOTAL_BYTES: u64 = 33554432
+
+const OFF_FB_RGBA:    u64 = 0
+const CAP_FB_RGBA:    u64 = 16777216       // 16 MiB (up to 2560x1600 RGBA8)
+const OFF_PPM_BUF:    u64 = 16777216
+const CAP_PPM_BUF:    u64 = 12582912       // 12 MiB (P6 header + 2560x1600 RGB8)
+const OFF_RX_CT:      u64 = 29360128
+const CAP_RX_CT:      u64 = 327680         // 320 KiB (RDES_MAX_CIPHER_LEN)
+const OFF_RX_PT:      u64 = 29687808
+const CAP_RX_PT:      u64 = 327680         // 320 KiB
+const OFF_TX_PT:      u64 = 30015488
+const CAP_TX_PT:      u64 = 327680         // 320 KiB
+const OFF_TX_REC:     u64 = 30343168
+const CAP_TX_REC:     u64 = 327744         // 320 KiB + 64B header headroom
+const OFF_TILE_RGBA:  u64 = 30670912
+const CAP_TILE_RGBA:  u64 = 262144         // 256x256x4
+const OFF_OUT_BUF:    u64 = 30933056
+const CAP_OUT_BUF:    u64 = 65536          // 64 KiB stdout/JSON scratch
+const OFF_SNAP_BUF:   u64 = 30998592
+const CAP_SNAP_BUF:   u64 = 16384          // 16 KiB StateSnapshot copy
+const OFF_TRACE_BUF:  u64 = 31014976
+const CAP_TRACE_BUF:  u64 = 1048576        // 1 MiB JSONL fuzz trace
+
+const DEFAULT_IPV4_BE: u32 = 0x0100007F    // 127.0.0.1 in network byte order
+const DEFAULT_PORT:    u16 = 7070
+const MOD_SHIFT:       u8  = 1
+const MOD_SUPER:       u8  = 16
+
+struct OutBuf
+    buf: *u8
+    len: u64
+    cap: u64
+end
+
+struct RdesConn
+    fd:              i32
+    next_seq:        u16
+    connected:       u8
+    pad0:            u8
+    fb_w:            u32
+    fb_h:            u32
+    scale_q16:       u32
+    granted_caps:    u32
+    session_flags:   u32
+    scanout_gen:     u32
+    cur_frame_seq:   u32
+    frames_received: u32
+    arena:           *u8
+    tx_cipher:       noise.NoiseCipher
+    rx_cipher:       noise.NoiseCipher
+end
+
+struct Xoshiro256
+    s0: u64
+    s1: u64
+    s2: u64
+    s3: u64
+end
+
+struct CliOpts
+    ipv4_be:    u32
+    port:       u16
+    button:     u8
+    mods:       u8
+    steps:      u32
+    timeout_ms: u32
+    seed:       u64
+    trace_path: *const u8
+    pos0:       *const u8
+    pos1:       *const u8
+    pos2:       *const u8
+    pos3:       *const u8
+    pos_count:  u32
+    pad0:       u32
+end
+
+region text
+
+    // ========================================================================
+    // Arena Accessors & Low-Level Memory/String Helpers
+    // ========================================================================
+
+    function arena_ptr(arena: *u8, off: u64): *u8
+        return ((arena as usize) + (off as usize)) as *u8
+    end
+
+    function zero_bytes(dst: *u8, len: u64)
+        local i: u64 = 0
+        while i < len do
+            dst[i] = 0
+            i += 1
+        end
+    end
+
+    function copy_bytes(dst: *u8, src: *const u8, len: u64)
+        local i: u64 = 0
+        while i < len do
+            dst[i] = src[i]
+            i += 1
+        end
+    end
+
+    function cstr_len(s: *const u8): u64
+        if s == (0 as *const u8) then
+            return 0
+        end
+        local n: u64 = 0
+        while s[n] ~= 0 do
+            n += 1
+        end
+        return n
+    end
+
+    function cstr_eq(a: *const u8, b: *const u8): bool
+        if a == (0 as *const u8) or b == (0 as *const u8) then
+            return false
+        end
+        local i: u64 = 0
+        while true do
+            local ca: u8 = a[i]
+            local cb: u8 = b[i]
+            if ca ~= cb then
+                return false
+            end
+            if ca == 0 then
+                return true
+            end
+            i += 1
+        end
+        return false
+    end
+
+    function parse_u64(s: *const u8, out_val: *u64): bool
+        if s == (0 as *const u8) or s[0] == 0 then
+            return false
+        end
+        local val: u64 = 0
+        local i: u64 = 0
+        if s[0] == 48 and (s[1] == 120 or s[1] == 88) then // 0x / 0X hex
+            if s[2] == 0 then
+                return false
+            end
+            i = 2
+            while s[i] ~= 0 do
+                local c: u8 = s[i]
+                local d: u64 = 0
+                if c >= 48 and c <= 57 then
+                    d = (c - 48) as u64
+                elseif c >= 65 and c <= 70 then
+                    d = (c - 55) as u64
+                elseif c >= 97 and c <= 102 then
+                    d = (c - 87) as u64
+                else
+                    return false
+                end
+                val = (val << 4) | d
+                i += 1
+            end
+            out_val[0] = val
+            return true
+        end
+        while s[i] ~= 0 do
+            local c: u8 = s[i]
+            if c < 48 or c > 57 then
+                return false
+            end
+            val = (val * 10) + ((c - 48) as u64)
+            i += 1
+        end
+        out_val[0] = val
+        return true
+    end
+
+    function parse_i64(s: *const u8, out_val: *i64): bool
+        if s == (0 as *const u8) or s[0] == 0 then
+            return false
+        end
+        local neg: bool = false
+        local i: u64 = 0
+        if s[0] == 45 then // '-'
+            neg = true
+            i = 1
+            if s[1] == 0 then
+                return false
+            end
+        end
+        local val: u64 = 0
+        while s[i] ~= 0 do
+            local c: u8 = s[i]
+            if c < 48 or c > 57 then
+                return false
+            end
+            val = (val * 10) + ((c - 48) as u64)
+            i += 1
+        end
+        if neg then
+            out_val[0] = -(val as i64)
+        else
+            out_val[0] = val as i64
+        end
+        return true
+    end
+
+    // Parses "localhost" or dotted-quad "a.b.c.d" -> network-order IPv4 u32, or -1 on error.
+    function parse_ipv4(s: *const u8): i64
+        if s == (0 as *const u8) or s[0] == 0 then
+            return -1
+        end
+        if cstr_eq(s, "localhost") then
+            return DEFAULT_IPV4_BE as i64
+        end
+        local oct0: u32 = 0
+        local oct1: u32 = 0
+        local oct2: u32 = 0
+        local oct3: u32 = 0
+        local idx: u32 = 0
+        local i: u64 = 0
+        while idx < 4 do
+            local c: u8 = s[i]
+            if c < 48 or c > 57 then
+                return -1
+            end
+            local v: u32 = 0
+            local digits: u32 = 0
+            while s[i] >= 48 and s[i] <= 57 do
+                v = (v * 10) + ((s[i] - 48) as u32)
+                if v > 255 then
+                    return -1
+                end
+                digits += 1
+                i += 1
+            end
+            if digits == 0 then
+                return -1
+            end
+            if idx == 0 then
+                oct0 = v
+            elseif idx == 1 then
+                oct1 = v
+            elseif idx == 2 then
+                oct2 = v
+            else
+                oct3 = v
+            end
+            if idx < 3 then
+                if s[i] ~= 46 then // '.'
+                    return -1
+                end
+                i += 1
+            end
+            idx += 1
+        end
+        if s[i] ~= 0 then
+            return -1
+        end
+        local res: u32 = oct0 | (oct1 << 8) | (oct2 << 16) | (oct3 << 24)
+        return res as i64
+    end
+
+    // ========================================================================
+    // Output Buffer & JSON Formatting Helpers
+    // ========================================================================
+
+    function out_init(ob: *OutBuf, buf: *u8, cap: u64)
+        ob.buf = buf
+        ob.len = 0
+        ob.cap = cap
+    end
+
+    function out_ch(ob: *OutBuf, c: u8)
+        if ob.len < ob.cap then
+            ob.buf[ob.len] = c
+            ob.len += 1
+        end
+    end
+
+    function out_bytes(ob: *OutBuf, src: *const u8, n: u64)
+        local i: u64 = 0
+        while i < n and ob.len < ob.cap do
+            ob.buf[ob.len] = src[i]
+            ob.len += 1
+            i += 1
+        end
+    end
+
+    function out_cstr(ob: *OutBuf, s: *const u8)
+        if s == (0 as *const u8) then
+            return
+        end
+        local i: u64 = 0
+        while s[i] ~= 0 and ob.len < ob.cap do
+            ob.buf[ob.len] = s[i]
+            ob.len += 1
+            i += 1
+        end
+    end
+
+    function out_u64(ob: *OutBuf, v: u64)
+        if v == 0 then
+            out_ch(ob, 48)
+            return
+        end
+        local tmp: [24]u8
+        local n: u64 = 0
+        local cur: u64 = v
+        while cur > 0 do
+            local d: u64 = cur % 10
+            tmp[n] = (48 + d) as u8
+            n += 1
+            cur = cur / 10
+        end
+        while n > 0 do
+            n -= 1
+            out_ch(ob, tmp[n])
+        end
+    end
+
+    function out_i64(ob: *OutBuf, v: i64)
+        if v < 0 then
+            out_ch(ob, 45) // '-'
+            local mag: u64 = (-(v + 1)) as u64 + 1
+            out_u64(ob, mag)
+        else
+            out_u64(ob, v as u64)
+        end
+    end
+
+    function out_json_str(ob: *OutBuf, s: *const u8, len: u64)
+        out_ch(ob, 34) // '"'
+        local i: u64 = 0
+        while i < len do
+            local c: u8 = s[i]
+            if c == 0 then
+                break
+            elseif c == 34 then // '"'
+                out_ch(ob, 92)
+                out_ch(ob, 34)
+            elseif c == 92 then // '\'
+                out_ch(ob, 92)
+                out_ch(ob, 92)
+            elseif c == 10 then // '\n'
+                out_ch(ob, 92)
+                out_ch(ob, 110)
+            elseif c == 13 then // '\r'
+                out_ch(ob, 92)
+                out_ch(ob, 114)
+            elseif c == 9 then  // '\t'
+                out_ch(ob, 92)
+                out_ch(ob, 116)
+            elseif c >= 32 and c < 127 then
+                out_ch(ob, c)
+            end
+            i += 1
+        end
+        out_ch(ob, 34) // '"'
+    end
+
+    function print_stderr(s: *const u8)
+        io.write_stderr(s, cstr_len(s))
+    end
+
+    function print_stdout(s: *const u8)
+        io.write_stdout(s, cstr_len(s))
+    end
+
+    // ========================================================================
+    // Deterministic PRNG (SplitMix64 seeder + xoshiro256**)
+    // ========================================================================
+
+    function rotl64(x: u64, k: u64): u64
+        return (x << k) | (x >> (64 - k))
+    end
+
+    function splitmix64_next(state: *u64): u64
+        local z: u64 = state[0] + 0x9E3779B97F4A7C15
+        state[0] = z
+        z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9
+        z = (z ^ (z >> 27)) * 0x94D049BB133111EB
+        return z ^ (z >> 31)
+    end
+
+    function rng_seed(rng: *Xoshiro256, seed: u64)
+        local sm: u64 = seed
+        rng.s0 = splitmix64_next(&sm)
+        rng.s1 = splitmix64_next(&sm)
+        rng.s2 = splitmix64_next(&sm)
+        rng.s3 = splitmix64_next(&sm)
+    end
+
+    function rng_next(rng: *Xoshiro256): u64
+        local result: u64 = rotl64(rng.s1 * 5, 7) * 9
+        local t: u64 = rng.s1 << 17
+        rng.s2 = rng.s2 ^ rng.s0
+        rng.s3 = rng.s3 ^ rng.s1
+        rng.s1 = rng.s1 ^ rng.s2
+        rng.s0 = rng.s0 ^ rng.s3
+        rng.s2 = rng.s2 ^ t
+        rng.s3 = rotl64(rng.s3, 45)
+        return result
+    end
+
+    function rng_range(rng: *Xoshiro256, bound: u64): u64
+        if bound <= 1 then
+            return 0
+        end
+        return rng_next(rng) % bound
+    end
+
+    // ========================================================================
+    // RDES1 Client Connection, Framing & Interleaved Frame Draining
+    // ========================================================================
+
+    function client_close(conn: *RdesConn)
+        if conn.connected ~= 0 and conn.fd >= 0 then
+            io.tcp_close(conn.fd)
+        end
+        conn.fd = -1
+        conn.connected = 0
+    end
+
+    function client_send_frame(conn: *RdesConn, opcode: u8, flags: u8, payload: *const u8, payload_len: u32): bool
+        if conn.connected == 0 or conn.fd < 0 then
+            return false
+        end
+        local args: core.SealFrameArgs
+        args.payload = payload
+        args.pt_scratch = arena_ptr(conn.arena, OFF_TX_PT)
+        args.out_record = arena_ptr(conn.arena, OFF_TX_REC)
+        args.payload_len = payload_len
+        args.out_cap = CAP_TX_REC as u32
+        args.opcode = opcode
+        args.flags = flags
+        args.seq = conn.next_seq
+        args.pad0 = 0
+        conn.next_seq = conn.next_seq + 1
+
+        local rec_len: u32 = core.seal_frame(&conn.tx_cipher, &args)
+        if rec_len == 0 then
+            return false
+        end
+        local sent: i64 = io.tcp_send_all(conn.fd, args.out_record as *const u8, rec_len as u64)
+        return sent == (rec_len as i64)
+    end
+
+    function client_send_frame_ack(conn: *RdesConn, frame_seq: u32): bool
+        local ack: rdes.RdesFrameAck
+        ack.frame_seq = frame_seq
+        return client_send_frame(conn, rdes.RDES_OP_FRAME_ACK as u8, 0, (&ack) as *const u8, 4)
+    end
+
+    // Reads encrypted records until `want_opcode` arrives.
+    // Automatically consumes interleaved FRAME_BEGIN / FRAME_TILE / FRAME_END (blitting tiles into fb_rgba and replying FRAME_ACK).
+    // Returns payload byte length (>= 0) with *out_pay_ptr pointing to rx_pt_buf + 4, or -1 on error/disconnect.
+    function client_recv_until(conn: *RdesConn, want_opcode: u8, out_pay_ptr: **const u8, out_hdr: *rdes.RdesFrameHdr): i32
+        local rx_ct: *u8 = arena_ptr(conn.arena, OFF_RX_CT)
+        local rx_pt: *u8 = arena_ptr(conn.arena, OFF_RX_PT)
+        local tile_rgba: *u8 = arena_ptr(conn.arena, OFF_TILE_RGBA)
+        local fb_rgba: *u8 = arena_ptr(conn.arena, OFF_FB_RGBA)
+
+        while true do
+            local len_buf: [4]u8
+            local rn: i64 = io.tcp_recv_exact(conn.fd, &len_buf[0], 4)
+            if rn ~= 4 then
+                return -1
+            end
+            local ct_len: u32 = (len_buf[0] as u32) | ((len_buf[1] as u32) << 8) | ((len_buf[2] as u32) << 16) | ((len_buf[3] as u32) << 24)
+            if ct_len < 20 or ct_len > (rdes.RDES_MAX_CIPHER_LEN as u32) then
+                return -1
+            end
+            rn = io.tcp_recv_exact(conn.fd, rx_ct, ct_len as u64)
+            if rn ~= (ct_len as i64) then
+                return -1
+            end
+            local pay_len: i32 = core.open_frame(&conn.rx_cipher, rx_ct as *const u8, ct_len, rx_pt, rdes.RDES_MAX_PLAIN_LEN as u32, out_hdr)
+            if pay_len < 0 then
+                return -1
+            end
+            local pay_ptr: *const u8 = ((rx_pt as usize) + 4) as *const u8
+            local op: u8 = out_hdr.opcode
+
+            if op == (rdes.RDES_OP_FRAME_BEGIN as u8) then
+                if pay_len >= 28 then
+                    local fb: *const rdes.RdesFrameBegin = pay_ptr as *const rdes.RdesFrameBegin
+                    conn.cur_frame_seq = fb.frame_seq
+                    conn.scanout_gen = fb.scanout_gen
+                    if fb.width > 0 and fb.height > 0 then
+                        local pixels: u64 = (fb.width as u64) * (fb.height as u64)
+                        if (pixels * 4) <= CAP_FB_RGBA then
+                            conn.fb_w = fb.width
+                            conn.fb_h = fb.height
+                        end
+                    end
+                end
+                if want_opcode == op then
+                    out_pay_ptr[0] = pay_ptr
+                    return pay_len
+                end
+            elseif op == (rdes.RDES_OP_FRAME_TILE as u8) then
+                if pay_len >= 16 and conn.fb_w > 0 and conn.fb_h > 0 then
+                    local th: *const rdes.RdesTileHdr = pay_ptr as *const rdes.RdesTileHdr
+                    local need_len: u32 = 16 + th.data_len
+                    if (pay_len as u32) >= need_len then
+                        local tdata: *const u8 = ((pay_ptr as usize) + 16) as *const u8
+                        if core.decode_tile_to_rgba(th, tdata, tile_rgba, CAP_TILE_RGBA as u32) then
+                            local rect: proto.DamageRect
+                            rect.x = th.x as u32
+                            rect.y = th.y as u32
+                            rect.width = th.w as u32
+                            rect.height = th.h as u32
+                            core.blit_rgba_tile_to_fb(tile_rgba as *const u8, &rect, fb_rgba, conn.fb_w, conn.fb_h)
+                        end
+                    end
+                end
+                if want_opcode == op then
+                    out_pay_ptr[0] = pay_ptr
+                    return pay_len
+                end
+            elseif op == (rdes.RDES_OP_FRAME_END as u8) then
+                local fseq: u32 = conn.cur_frame_seq
+                if pay_len >= 4 then
+                    local fe: *const rdes.RdesFrameEnd = pay_ptr as *const rdes.RdesFrameEnd
+                    fseq = fe.frame_seq
+                end
+                conn.frames_received = conn.frames_received + 1
+                if not client_send_frame_ack(conn, fseq) then
+                    return -1
+                end
+                if want_opcode == op then
+                    out_pay_ptr[0] = pay_ptr
+                    return pay_len
+                end
+            elseif op == (rdes.RDES_OP_ERROR as u8) then
+                return -1
+            elseif op == want_opcode then
+                out_pay_ptr[0] = pay_ptr
+                return pay_len
+            end
+        end
+        return -1
+    end
+
+    // Connects over TCP, performs RDES1 Noise_IK handshake (--dev keys), and reads SERVER_HELLO.
+    function client_connect(conn: *RdesConn, arena: *u8, ipv4_be: u32, port: u16): bool
+        zero_bytes(conn as *u8, sizeof(RdesConn) as u64)
+        conn.fd = -1
+        conn.arena = arena
+
+        local fd64: i64 = io.tcp_connect_ipv4(ipv4_be, port)
+        if fd64 < 0 then
+            return false
+        end
+        conn.fd = fd64 as i32
+        conn.connected = 1
+
+        // Derive dev server public key and client static key
+        local srv_sk: [32]u8
+        local srv_pk: [32]u8
+        local cli_sk: [32]u8
+        local eph_sk: [32]u8
+        core.fill_dev_key(&srv_sk[0], rdes.RDES_DEV_SRV_KEY_SEED as u32)
+        if not x25519.pubkey(&srv_pk[0], &srv_sk[0]) then
+            client_close(conn)
+            return false
+        end
+        core.fill_dev_key(&cli_sk[0], rdes.RDES_DEV_CLI_KEY_SEED as u32)
+        if io.random_bytes(&eph_sk[0], 32) ~= 32 then
+            client_close(conn)
+            return false
+        end
+
+        local ns: noise.NoiseState
+        if not core.init_noise_client_ik(&ns, &cli_sk[0], &eph_sk[0], &srv_pk[0]) then
+            client_close(conn)
+            return false
+        end
+
+        // Build [RdesHelloHdr (12B)][Noise IK msg1]
+        local hs_pkt: [300]u8
+        local empty: [1]u8
+        empty[0] = 0
+        local msg1_dst: *u8 = ((&hs_pkt[0] as usize) + 12) as *u8
+        local msg1_len: usize, ok1: bool = noise.write_message(&ns, &empty[0], 0, msg1_dst, 256)
+        if not ok1 or msg1_len < 32 or msg1_len > 256 then
+            client_close(conn)
+            return false
+        end
+        local hh: *rdes.RdesHelloHdr = (&hs_pkt[0]) as *rdes.RdesHelloHdr
+        hh.magic_lo = rdes.RDES_MAGIC_LO as u32
+        hh.magic_hi = rdes.RDES_MAGIC_HI as u32
+        hh.mode = rdes.RDES_MODE_IK as u8
+        hh.flags = 0
+        hh.msg_len = msg1_len as u16
+
+        local total_send: u64 = 12 + (msg1_len as u64)
+        if io.tcp_send_all(conn.fd, &hs_pkt[0], total_send) ~= (total_send as i64) then
+            client_close(conn)
+            return false
+        end
+
+        // Receive [msg2_len: u16 LE][Noise IK msg2]
+        local m2_len_buf: [2]u8
+        if io.tcp_recv_exact(conn.fd, &m2_len_buf[0], 2) ~= 2 then
+            client_close(conn)
+            return false
+        end
+        local msg2_len: u32 = (m2_len_buf[0] as u32) | ((m2_len_buf[1] as u32) << 8)
+        if msg2_len < 32 or msg2_len > 256 then
+            client_close(conn)
+            return false
+        end
+        local msg2_buf: [256]u8
+        if io.tcp_recv_exact(conn.fd, &msg2_buf[0], msg2_len as u64) ~= (msg2_len as i64) then
+            client_close(conn)
+            return false
+        end
+        local pt_dummy: [64]u8
+        local pt_len: usize, ok2: bool = noise.read_message(&ns, &msg2_buf[0], msg2_len as usize, &pt_dummy[0], 64)
+        if not ok2 then
+            client_close(conn)
+            return false
+        end
+        if not noise.split(&ns, &conn.tx_cipher, &conn.rx_cipher) then
+            client_close(conn)
+            return false
+        end
+        // Scrub secrets
+        zero_bytes(&eph_sk[0], 32)
+        zero_bytes(&srv_sk[0], 32)
+        zero_bytes(&cli_sk[0], 32)
+
+        // Read initial RDES_OP_SERVER_HELLO
+        local pay_ptr: *const u8 = 0 as *const u8
+        local hdr: rdes.RdesFrameHdr
+        local plen: i32 = client_recv_until(conn, rdes.RDES_OP_SERVER_HELLO as u8, &pay_ptr, &hdr)
+        if plen < 24 then
+            client_close(conn)
+            return false
+        end
+        local sh: *const rdes.RdesServerHello = pay_ptr as *const rdes.RdesServerHello
+        conn.fb_w = sh.width
+        conn.fb_h = sh.height
+        conn.scale_q16 = sh.scale_q16
+        conn.granted_caps = sh.granted_caps
+        conn.session_flags = sh.session_flags
+        conn.scanout_gen = sh.scanout_gen
+        return true
+    end
+
+    // ========================================================================
+    // High-Level RDES1 RPC Helpers
+    // ========================================================================
+
+    function rpc_send_ptr(conn: *RdesConn, x: i32, y: i32): bool
+        local inp: rdes.RdesInputPayload
+        inp.kind = proto.REMOTE_IN_ABS_PTR as u8
+        inp.button_or_mods = 0
+        inp.keycode = 0
+        inp.x_or_dx = x
+        inp.y_or_dy = y
+        inp.utf32 = 0
+        return client_send_frame(conn, rdes.RDES_OP_INPUT as u8, 0, (&inp) as *const u8, 16)
+    end
+
+    function rpc_send_btn(conn: *RdesConn, button: u8, down: u16): bool
+        local inp: rdes.RdesInputPayload
+        inp.kind = proto.REMOTE_IN_BTN as u8
+        inp.button_or_mods = button
+        inp.keycode = down
+        inp.x_or_dx = 0
+        inp.y_or_dy = 0
+        inp.utf32 = 0
+        return client_send_frame(conn, rdes.RDES_OP_INPUT as u8, 0, (&inp) as *const u8, 16)
+    end
+
+    function rpc_send_scroll(conn: *RdesConn, dx: i32, dy: i32): bool
+        local inp: rdes.RdesInputPayload
+        inp.kind = proto.REMOTE_IN_SCROLL as u8
+        inp.button_or_mods = 0
+        inp.keycode = 0
+        inp.x_or_dx = dx
+        inp.y_or_dy = dy
+        inp.utf32 = 0
+        return client_send_frame(conn, rdes.RDES_OP_INPUT as u8, 0, (&inp) as *const u8, 16)
+    end
+
+    function rpc_send_key(conn: *RdesConn, mods: u8, hid: u16, down: i32, utf32: u32): bool
+        local inp: rdes.RdesInputPayload
+        inp.kind = proto.REMOTE_IN_KEY as u8
+        inp.button_or_mods = mods
+        inp.keycode = hid
+        inp.x_or_dx = down
+        inp.y_or_dy = 0
+        inp.utf32 = utf32
+        return client_send_frame(conn, rdes.RDES_OP_INPUT as u8, 0, (&inp) as *const u8, 16)
+    end
+
+    function rpc_send_release_all(conn: *RdesConn): bool
+        local inp: rdes.RdesInputPayload
+        inp.kind = proto.REMOTE_IN_RELEASE_ALL as u8
+        inp.button_or_mods = 0
+        inp.keycode = 0
+        inp.x_or_dx = 0
+        inp.y_or_dy = 0
+        inp.utf32 = 0
+        return client_send_frame(conn, rdes.RDES_OP_INPUT as u8, 0, (&inp) as *const u8, 16)
+    end
+
+    function rpc_wait_idle(conn: *RdesConn, timeout_ms: u32, out_idle: *u32, out_seq: *u32): bool
+        local req: rdes.RdesWaitIdleReq
+        req.timeout_ms = timeout_ms
+        if not client_send_frame(conn, rdes.RDES_OP_WAIT_IDLE as u8, 0, (&req) as *const u8, 4) then
+            return false
+        end
+        local pay_ptr: *const u8 = 0 as *const u8
+        local hdr: rdes.RdesFrameHdr
+        local plen: i32 = client_recv_until(conn, rdes.RDES_OP_WAIT_IDLE_R as u8, &pay_ptr, &hdr)
+        if plen < 8 then
+            return false
+        end
+        local resp: *const rdes.RdesWaitIdleResp = pay_ptr as *const rdes.RdesWaitIdleResp
+        out_idle[0] = resp.idle
+        out_seq[0] = resp.frame_seq
+        return true
+    end
+
+    // Copies SNAP_RESP payload into arena OFF_SNAP_BUF so subsequent frames cannot overwrite it.
+    function rpc_snapshot(conn: *RdesConn, out_snap_len: *u32): bool
+        local dummy: [1]u8
+        dummy[0] = 0
+        if not client_send_frame(conn, rdes.RDES_OP_SNAP_REQ as u8, 0, &dummy[0], 0) then
+            return false
+        end
+        local pay_ptr: *const u8 = 0 as *const u8
+        local hdr: rdes.RdesFrameHdr
+        local plen: i32 = client_recv_until(conn, rdes.RDES_OP_SNAP_RESP as u8, &pay_ptr, &hdr)
+        if plen < 80 then
+            return false
+        end
+        local copy_len: u64 = plen as u64
+        if copy_len > CAP_SNAP_BUF then
+            copy_len = CAP_SNAP_BUF
+        end
+        local dst: *u8 = arena_ptr(conn.arena, OFF_SNAP_BUF)
+        copy_bytes(dst, pay_ptr, copy_len)
+        out_snap_len[0] = copy_len as u32
+        return true
+    end
+
+    function rpc_hit_test(conn: *RdesConn, x_pt: i32, y_pt: i32, out_resp: *proto.RemoteHitTestResp): bool
+        local req: rdes.RdesHitReq
+        req.x_pt = x_pt
+        req.y_pt = y_pt
+        if not client_send_frame(conn, rdes.RDES_OP_HIT_REQ as u8, 0, (&req) as *const u8, 8) then
+            return false
+        end
+        local pay_ptr: *const u8 = 0 as *const u8
+        local hdr: rdes.RdesFrameHdr
+        local plen: i32 = client_recv_until(conn, rdes.RDES_OP_HIT_RESP as u8, &pay_ptr, &hdr)
+        if plen < 36 then
+            return false
+        end
+        copy_bytes(out_resp as *u8, pay_ptr, 36)
+        return true
+    end
+
+    // ========================================================================
+    // Fuzz Invariant Oracle (Shared by `self-test` & `fuzz`)
+    // ========================================================================
+
+    const INV_OK:                  u32 = 0
+    const INV_STUCK_CAPTURE:       u32 = 1
+    const INV_STUCK_RESIZING:      u32 = 2
+    const INV_FOCUSED_MISSING:     u32 = 3
+    const INV_FOCUSED_MINIMIZED:   u32 = 4
+    const INV_FOCUSED_WRONG_WS:    u32 = 5
+    const INV_WINDOW_BAD_GEOM:     u32 = 6
+    const INV_WINDOW_BURIED_TOP:   u32 = 7
+    const INV_HIT_GHOST_SURFACE:   u32 = 8
+
+    function invariant_reason(code: u32): *const u8
+        if code == INV_OK then return "OK"
+        elseif code == INV_STUCK_CAPTURE then return "stuck capture_id != 0 after release+idle"
+        elseif code == INV_STUCK_RESIZING then return "stuck STATE_RESIZING after release+idle"
+        elseif code == INV_FOCUSED_MISSING then return "focused_id not present in windows[]"
+        elseif code == INV_FOCUSED_MINIMIZED then return "focused_id has STATE_MINIMIZED"
+        elseif code == INV_FOCUSED_WRONG_WS then return "focused ROLE_WINDOW not on active_workspace"
+        elseif code == INV_WINDOW_BAD_GEOM then return "visible ROLE_WINDOW has w<=0 or h<=0"
+        elseif code == INV_WINDOW_BURIED_TOP then return "visible ROLE_WINDOW has y < 28 (buried under Wingull)"
+        elseif code == INV_HIT_GHOST_SURFACE then return "HitTest returned ghost or minimized surface_id"
+        end
+        return "unknown invariant violation"
+    end
+
+    function check_fuzz_invariants(snap_buf: *const u8, snap_len: u32, has_hit: u32, hit: *const proto.RemoteHitTestResp, require_idle: u32): u32
+        if snap_len < 80 then
+            return INV_WINDOW_BAD_GEOM
+        end
+        local sh: *const proto.RemoteSnapshotHeader = snap_buf as *const proto.RemoteSnapshotHeader
+        local wcount: u32 = sh.window_count
+        if wcount > 32 then
+            wcount = 32
+        end
+        local max_entries: u32 = (snap_len - 80) / 108
+        if wcount > max_entries then
+            wcount = max_entries
+        end
+        local locked: u32 = sh.flags & (proto.REMOTE_SNAP_LOCKED as u32)
+
+        // 1. Grab hygiene after button release + wait-idle
+        if require_idle ~= 0 and sh.capture_id ~= 0 then
+            return INV_STUCK_CAPTURE
+        end
+
+        local focused_found: bool = false
+        local hit_found: bool = false
+        local i: u32 = 0
+        while i < wcount do
+            local woff: usize = 80 + ((i as usize) * 108)
+            local w: *const proto.RemoteWindowEntry = ((snap_buf as usize) + woff) as *const proto.RemoteWindowEntry
+            local is_min: bool = (w.states & (proto.STATE_MINIMIZED as u32)) ~= 0
+            local is_res: bool = (w.states & (proto.STATE_RESIZING as u32)) ~= 0
+
+            if require_idle ~= 0 and is_res then
+                return INV_STUCK_RESIZING
+            end
+
+            // Check focused surface rules
+            if sh.focused_id ~= 0 and w.surface_id == sh.focused_id then
+                focused_found = true
+                if is_min then
+                    return INV_FOCUSED_MINIMIZED
+                end
+                if w.role == (proto.ROLE_WINDOW as u32) and w.workspace ~= sh.active_workspace then
+                    return INV_FOCUSED_WRONG_WS
+                end
+            end
+
+            // Check visible ROLE_WINDOW geometry sanity
+            if locked == 0 and w.role == (proto.ROLE_WINDOW as u32) and not is_min then
+                if w.w_pt <= 0 or w.h_pt <= 0 then
+                    return INV_WINDOW_BAD_GEOM
+                end
+                if w.y_pt < 28 then
+                    return INV_WINDOW_BURIED_TOP
+                end
+            end
+
+            // Check HitTest surface presence
+            if has_hit ~= 0 and hit.surface_id ~= 0 and w.surface_id == hit.surface_id then
+                if not is_min then
+                    hit_found = true
+                end
+            end
+
+            i += 1
+        end
+
+        if sh.focused_id ~= 0 and not focused_found then
+            return INV_FOCUSED_MISSING
+        end
+        if has_hit ~= 0 and hit.surface_id ~= 0 and not hit_found then
+            return INV_HIT_GHOST_SURFACE
+        end
+        return INV_OK
+    end
+
+    // Checks non-zero pixel variance in RGBA8 framebuffer (returns true if at least two distinct pixels exist).
+    function check_fb_variance(fb: *const u8, w: u32, h: u32): bool
+        if w == 0 or h == 0 then
+            return false
+        end
+        local total_px: u64 = (w as u64) * (h as u64)
+        if (total_px * 4) > CAP_FB_RGBA then
+            return false
+        end
+        local r0: u8 = fb[0]
+        local g0: u8 = fb[1]
+        local b0: u8 = fb[2]
+        local step: u64 = total_px / 2048
+        if step == 0 then
+            step = 1
+        end
+        local idx: u64 = 0
+        while idx < total_px do
+            local off: u64 = idx * 4
+            if fb[off + 0] ~= r0 or fb[off + 1] ~= g0 or fb[off + 2] ~= b0 then
+                return true
+            end
+            idx += step
+        end
+        return false
+    end
+
+    // ========================================================================
+    // JSON Printers for `state`, `hit`, `wait-idle`
+    // ========================================================================
+
+    function format_state_json(ob: *OutBuf, snap_buf: *const u8, snap_len: u32)
+        local sh: *const proto.RemoteSnapshotHeader = snap_buf as *const proto.RemoteSnapshotHeader
+        local locked: u32 = sh.flags & (proto.REMOTE_SNAP_LOCKED as u32)
+        local wcount: u32 = sh.window_count
+        if wcount > 32 then
+            wcount = 32
+        end
+        local max_entries: u32 = (snap_len - 80) / 108
+        if wcount > max_entries then
+            wcount = max_entries
+        end
+
+        out_cstr(ob, "{\"logical_w\":")
+        out_u64(ob, sh.logical_w as u64)
+        out_cstr(ob, ",\"logical_h\":")
+        out_u64(ob, sh.logical_h as u64)
+        out_cstr(ob, ",\"scale_q16\":")
+        out_u64(ob, sh.scale_q16 as u64)
+        out_cstr(ob, ",\"active_workspace\":")
+        out_u64(ob, sh.active_workspace as u64)
+        out_cstr(ob, ",\"focused_id\":")
+        out_u64(ob, sh.focused_id as u64)
+        out_cstr(ob, ",\"capture_id\":")
+        out_u64(ob, sh.capture_id as u64)
+        out_cstr(ob, ",\"hover_id\":")
+        out_u64(ob, sh.hover_id as u64)
+        out_cstr(ob, ",\"locked\":")
+        if locked ~= 0 then
+            out_cstr(ob, "true")
+        else
+            out_cstr(ob, "false")
+        end
+        out_cstr(ob, ",\"frame_seq\":")
+        out_u64(ob, sh.frame_seq as u64)
+        out_cstr(ob, ",\"windows\":[")
+
+        local i: u32 = 0
+        while i < wcount do
+            if i > 0 then
+                out_ch(ob, 44) // ','
+            end
+            local woff: usize = 80 + ((i as usize) * 108)
+            local w: *const proto.RemoteWindowEntry = ((snap_buf as usize) + woff) as *const proto.RemoteWindowEntry
+            local tlen: u64 = w.title_len as u64
+            if tlen > 32 then tlen = 32 end
+            local alen: u64 = w.app_id_len as u64
+            if alen > 32 then alen = 32 end
+
+            out_cstr(ob, "{\"id\":")
+            out_u64(ob, w.surface_id as u64)
+            out_cstr(ob, ",\"role\":")
+            out_u64(ob, w.role as u64)
+            out_cstr(ob, ",\"workspace\":")
+            out_u64(ob, w.workspace as u64)
+            out_cstr(ob, ",\"x\":")
+            out_i64(ob, w.x_pt as i64)
+            out_cstr(ob, ",\"y\":")
+            out_i64(ob, w.y_pt as i64)
+            out_cstr(ob, ",\"w\":")
+            out_i64(ob, w.w_pt as i64)
+            out_cstr(ob, ",\"h\":")
+            out_i64(ob, w.h_pt as i64)
+            out_cstr(ob, ",\"z\":")
+            out_u64(ob, w.z_order as u64)
+            out_cstr(ob, ",\"states\":")
+            out_u64(ob, w.states as u64)
+            out_cstr(ob, ",\"flags\":")
+            out_u64(ob, w.surface_flags as u64)
+            out_cstr(ob, ",\"title\":")
+            out_json_str(ob, &w.title[0], tlen)
+            out_cstr(ob, ",\"app_id\":")
+            out_json_str(ob, &w.app_id[0], alen)
+            out_ch(ob, 125) // '}'
+            i += 1
+        end
+        out_cstr(ob, "]}\n")
+    end
+
+    // ========================================================================
+    // ASCII -> USB HID Keycode Mapping (for `type <ascii>`)
+    // ========================================================================
+
+    function ascii_to_hid(ch: u8, out_mods: *u8): u16
+        out_mods[0] = 0
+        if ch >= 97 and ch <= 122 then          // 'a'..'z' -> 0x04..0x1D
+            return (4 + (ch - 97)) as u16
+        elseif ch >= 65 and ch <= 90 then       // 'A'..'Z'
+            out_mods[0] = MOD_SHIFT
+            return (4 + (ch - 65)) as u16
+        elseif ch >= 49 and ch <= 57 then       // '1'..'9' -> 0x1E..0x26
+            return (0x1E + (ch - 49)) as u16
+        elseif ch == 48 then                    // '0' -> 0x27
+            return 0x27
+        elseif ch == 10 or ch == 13 then        // Enter -> 0x28
+            return 0x28
+        elseif ch == 9 then                     // Tab -> 0x2B
+            return 0x2B
+        elseif ch == 32 then                    // Space -> 0x2C
+            return 0x2C
+        elseif ch == 45 then return 0x2D        // '-'
+        elseif ch == 95 then out_mods[0] = MOD_SHIFT; return 0x2D // '_'
+        elseif ch == 61 then return 0x2E        // '='
+        elseif ch == 43 then out_mods[0] = MOD_SHIFT; return 0x2E // '+'
+        elseif ch == 91 then return 0x2F        // '['
+        elseif ch == 123 then out_mods[0] = MOD_SHIFT; return 0x2F // '{'
+        elseif ch == 93 then return 0x30        // ']'
+        elseif ch == 125 then out_mods[0] = MOD_SHIFT; return 0x30 // '}'
+        elseif ch == 92 then return 0x31        // '\'
+        elseif ch == 124 then out_mods[0] = MOD_SHIFT; return 0x31 // '|'
+        elseif ch == 59 then return 0x33        // ';'
+        elseif ch == 58 then out_mods[0] = MOD_SHIFT; return 0x33 // ':'
+        elseif ch == 39 then return 0x34        // '''
+        elseif ch == 34 then out_mods[0] = MOD_SHIFT; return 0x34 // '"'
+        elseif ch == 96 then return 0x35        // '`'
+        elseif ch == 126 then out_mods[0] = MOD_SHIFT; return 0x35 // '~'
+        elseif ch == 44 then return 0x36        // ','
+        elseif ch == 60 then out_mods[0] = MOD_SHIFT; return 0x36 // '<'
+        elseif ch == 46 then return 0x37        // '.'
+        elseif ch == 62 then out_mods[0] = MOD_SHIFT; return 0x37 // '>'
+        elseif ch == 47 then return 0x38        // '/'
+        elseif ch == 63 then out_mods[0] = MOD_SHIFT; return 0x38 // '?'
+        elseif ch == 33 then out_mods[0] = MOD_SHIFT; return 0x1E // '!'
+        elseif ch == 64 then out_mods[0] = MOD_SHIFT; return 0x1F // '@'
+        elseif ch == 35 then out_mods[0] = MOD_SHIFT; return 0x20 // '#'
+        elseif ch == 36 then out_mods[0] = MOD_SHIFT; return 0x21 // '$'
+        elseif ch == 37 then out_mods[0] = MOD_SHIFT; return 0x22 // '%'
+        elseif ch == 94 then out_mods[0] = MOD_SHIFT; return 0x23 // '^'
+        elseif ch == 38 then out_mods[0] = MOD_SHIFT; return 0x24 // '&'
+        elseif ch == 42 then out_mods[0] = MOD_SHIFT; return 0x25 // '*'
+        elseif ch == 40 then out_mods[0] = MOD_SHIFT; return 0x26 // '('
+        elseif ch == 41 then out_mods[0] = MOD_SHIFT; return 0x27 // ')'
+        end
+        return 0
+    end
+
+    // ========================================================================
+    // Subcommand 1: `self-test` (Offline Unit Test Suite)
+    // ========================================================================
+
+    function cmd_self_test(arena: *u8): i64
+        // ---- Check 1: Full RDES1 Noise_IK Initiator <-> Responder Handshake ----
+        local srv_sk: [32]u8
+        local srv_pk: [32]u8
+        local cli_sk: [32]u8
+        local cli_pk: [32]u8
+        local cli_eph: [32]u8
+        local srv_eph: [32]u8
+        core.fill_dev_key(&srv_sk[0], rdes.RDES_DEV_SRV_KEY_SEED as u32)
+        core.fill_dev_key(&cli_sk[0], rdes.RDES_DEV_CLI_KEY_SEED as u32)
+        core.fill_dev_key(&cli_eph[0], 0x11223344)
+        core.fill_dev_key(&srv_eph[0], 0x55667788)
+        if not x25519.pubkey(&srv_pk[0], &srv_sk[0]) then
+            print_stderr("[REMOTE UNIT FAIL] x25519.pubkey(srv_sk)\n")
+            return 1
+        end
+        if not x25519.pubkey(&cli_pk[0], &cli_sk[0]) then
+            print_stderr("[REMOTE UNIT FAIL] x25519.pubkey(cli_sk)\n")
+            return 1
+        end
+
+        local ns_cli: noise.NoiseState
+        local ns_srv: noise.NoiseState
+        if not core.init_noise_client_ik(&ns_cli, &cli_sk[0], &cli_eph[0], &srv_pk[0]) then
+            print_stderr("[REMOTE UNIT FAIL] init_noise_client_ik\n")
+            return 1
+        end
+        if not core.init_noise_server_ik(&ns_srv, &srv_sk[0], &srv_eph[0]) then
+            print_stderr("[REMOTE UNIT FAIL] init_noise_server_ik\n")
+            return 1
+        end
+
+        local msg1: [256]u8
+        local msg2: [256]u8
+        local pt_tmp: [64]u8
+        local empty: [1]u8
+        empty[0] = 0
+        local m1_len: usize, ok1: bool = noise.write_message(&ns_cli, &empty[0], 0, &msg1[0], 256)
+        if not ok1 or m1_len < 32 then
+            print_stderr("[REMOTE UNIT FAIL] Noise_IK write msg1\n")
+            return 1
+        end
+        local p1_len: usize, ok2: bool = noise.read_message(&ns_srv, &msg1[0], m1_len, &pt_tmp[0], 64)
+        if not ok2 then
+            print_stderr("[REMOTE UNIT FAIL] Noise_IK read msg1\n")
+            return 1
+        end
+        local peer_pk: [32]u8
+        if not noise.remote_static(&ns_srv, &peer_pk[0]) then
+            print_stderr("[REMOTE UNIT FAIL] remote_static\n")
+            return 1
+        end
+        local m2_len: usize, ok3: bool = noise.write_message(&ns_srv, &empty[0], 0, &msg2[0], 256)
+        if not ok3 or m2_len < 32 then
+            print_stderr("[REMOTE UNIT FAIL] Noise_IK write msg2\n")
+            return 1
+        end
+        local p2_len: usize, ok4: bool = noise.read_message(&ns_cli, &msg2[0], m2_len, &pt_tmp[0], 64)
+        if not ok4 then
+            print_stderr("[REMOTE UNIT FAIL] Noise_IK read msg2\n")
+            return 1
+        end
+
+        local cli_tx: noise.NoiseCipher
+        local cli_rx: noise.NoiseCipher
+        local srv_tx: noise.NoiseCipher
+        local srv_rx: noise.NoiseCipher
+        if not noise.split(&ns_cli, &cli_tx, &cli_rx) or not noise.split(&ns_srv, &srv_tx, &srv_rx) then
+            print_stderr("[REMOTE UNIT FAIL] noise.split\n")
+            return 1
+        end
+        // Verify exact transport key agreement: cli_tx.k == srv_rx.k and srv_tx.k == cli_rx.k
+        local ki: u64 = 0
+        while ki < 32 do
+            if cli_tx.k[ki] ~= srv_rx.k[ki] or srv_tx.k[ki] ~= cli_rx.k[ki] then
+                print_stderr("[REMOTE UNIT FAIL] Noise_IK split key mismatch\n")
+                return 1
+            end
+            ki += 1
+        end
+
+        // ---- Check 2: Peer Key Authorization (accepts dev key, rejects wrong key) ----
+        if not core.verify_peer_key_allowed(&peer_pk[0], 1, &cli_pk[0], 0 as *const u8, 0) then
+            print_stderr("[REMOTE UNIT FAIL] verify_peer_key_allowed rejected valid dev key\n")
+            return 1
+        end
+        local bad_pk: [32]u8
+        copy_bytes(&bad_pk[0], &peer_pk[0], 32)
+        bad_pk[0] = bad_pk[0] ^ 0x01
+        if core.verify_peer_key_allowed(&bad_pk[0], 1, &cli_pk[0], 0 as *const u8, 0) then
+            print_stderr("[REMOTE UNIT FAIL] verify_peer_key_allowed accepted wrong key\n")
+            return 1
+        end
+
+        // ---- Check 3: Encrypted seal_frame -> open_frame Round-Trip + Tamper Rejection ----
+        local test_pay: *const u8 = "Emerald RDES1 AEAD payload!"
+        local test_pay_len: u32 = 27
+        local tx_pt: *u8 = arena_ptr(arena, OFF_TX_PT)
+        local tx_rec: *u8 = arena_ptr(arena, OFF_TX_REC)
+        local rx_pt: *u8 = arena_ptr(arena, OFF_RX_PT)
+
+        local sargs: core.SealFrameArgs
+        sargs.payload = test_pay
+        sargs.pt_scratch = tx_pt
+        sargs.out_record = tx_rec
+        sargs.payload_len = test_pay_len
+        sargs.out_cap = CAP_TX_REC as u32
+        sargs.opcode = rdes.RDES_OP_CLIP_SET as u8
+        sargs.flags = 0x5A
+        sargs.seq = 42
+        sargs.pad0 = 0
+        local rec_len: u32 = core.seal_frame(&cli_tx, &sargs)
+        if rec_len ~= (4 + 4 + test_pay_len + 16) then
+            print_stderr("[REMOTE UNIT FAIL] seal_frame length mismatch\n")
+            return 1
+        end
+        local ct_ptr: *u8 = ((tx_rec as usize) + 4) as *u8
+        local ct_len: u32 = rec_len - 4
+        local out_hdr: rdes.RdesFrameHdr
+        local dec_len: i32 = core.open_frame(&srv_rx, ct_ptr as *const u8, ct_len, rx_pt, CAP_RX_PT as u32, &out_hdr)
+        if dec_len ~= (test_pay_len as i32) or out_hdr.opcode ~= (rdes.RDES_OP_CLIP_SET as u8) or out_hdr.flags ~= 0x5A or out_hdr.seq ~= 42 then
+            print_stderr("[REMOTE UNIT FAIL] open_frame header/length mismatch\n")
+            return 1
+        end
+        local pi: u64 = 0
+        while pi < (test_pay_len as u64) do
+            if rx_pt[pi + 4] ~= test_pay[pi] then
+                print_stderr("[REMOTE UNIT FAIL] open_frame payload byte mismatch\n")
+                return 1
+            end
+            pi += 1
+        end
+        // Flip 1 bit in ciphertext and verify open_frame rejects (< 0)
+        local rec_len2: u32 = core.seal_frame(&cli_tx, &sargs)
+        if rec_len2 == 0 then
+            print_stderr("[REMOTE UNIT FAIL] seal_frame #2 failed\n")
+            return 1
+        end
+        tx_rec[10] = tx_rec[10] ^ 0x01
+        local bad_dec: i32 = core.open_frame(&srv_rx, ct_ptr as *const u8, rec_len2 - 4, rx_pt, CAP_RX_PT as u32, &out_hdr)
+        if bad_dec >= 0 then
+            print_stderr("[REMOTE UNIT FAIL] open_frame accepted tampered ciphertext!\n")
+            return 1
+        end
+
+        // ---- Check 4: Tile Swizzle -> QOI Encode -> Decode -> Blit Pixel-Exact Round-Trip ----
+        // Use 64x64 BGRX scanout, extract 32x32 tile at (8, 12), encode, decode, blit into 64x64 RGBA fb.
+        local scanout: *u8 = arena_ptr(arena, OFF_PPM_BUF)
+        local tile_src: *u8 = arena_ptr(arena, OFF_TILE_RGBA)
+        local tile_enc: *u8 = arena_ptr(arena, OFF_TX_PT)
+        local tile_dec: *u8 = arena_ptr(arena, OFF_RX_PT)
+        local fb_rgba: *u8 = arena_ptr(arena, OFF_FB_RGBA)
+        zero_bytes(fb_rgba, 64 * 64 * 4)
+
+        local y: u32 = 0
+        while y < 64 do
+            local x: u32 = 0
+            while x < 64 do
+                local off: u64 = (((y as u64) * 64) + (x as u64)) * 4
+                scanout[off + 0] = ((x * 7 + y * 3) & 0xFF) as u8     // B
+                scanout[off + 1] = ((x * 5 + y * 11) & 0xFF) as u8    // G
+                scanout[off + 2] = ((x * 13 + y * 2) & 0xFF) as u8    // R
+                scanout[off + 3] = 0x00                                // X
+                x += 1
+            end
+            y += 1
+        end
+
+        local rect: proto.DamageRect
+        rect.x = 8
+        rect.y = 12
+        rect.width = 32
+        rect.height = 32
+        core.swizzle_bgrx_tile_to_rgba(scanout as *const u8, 64 * 4, &rect, tile_src)
+
+        local enc_codec: u8 = 0
+        local enc_len: u32 = core.encode_tile(tile_src as *const u8, 32, 32, tile_enc, CAP_TX_PT as u32, &enc_codec)
+        if enc_len == 0 then
+            print_stderr("[REMOTE UNIT FAIL] encode_tile returned 0\n")
+            return 1
+        end
+        local thdr: rdes.RdesTileHdr
+        thdr.x = 8
+        thdr.y = 12
+        thdr.w = 32
+        thdr.h = 32
+        thdr.codec = enc_codec
+        thdr.pad0 = 0
+        thdr.pad1 = 0
+        thdr.data_len = enc_len
+        if not core.decode_tile_to_rgba(&thdr, tile_enc as *const u8, tile_dec, CAP_RX_PT as u32) then
+            print_stderr("[REMOTE UNIT FAIL] decode_tile_to_rgba failed\n")
+            return 1
+        end
+        core.blit_rgba_tile_to_fb(tile_dec as *const u8, &rect, fb_rgba, 64, 64)
+
+        // Verify every pixel in (8..40, 12..44) matches R, G, B, 0xFF exactly
+        y = 12
+        while y < 44 do
+            local x: u32 = 8
+            while x < 40 do
+                local off: u64 = (((y as u64) * 64) + (x as u64)) * 4
+                local exp_b: u8 = scanout[off + 0]
+                local exp_g: u8 = scanout[off + 1]
+                local exp_r: u8 = scanout[off + 2]
+                if fb_rgba[off + 0] ~= exp_r or fb_rgba[off + 1] ~= exp_g or fb_rgba[off + 2] ~= exp_b or fb_rgba[off + 3] ~= 0xFF then
+                    print_stderr("[REMOTE UNIT FAIL] tile blit pixel mismatch\n")
+                    return 1
+                end
+                x += 1
+            end
+            y += 1
+        end
+
+        // ---- Check 5: Fuzz Invariant Oracle Unit Tests ----
+        local sbuf: *u8 = arena_ptr(arena, OFF_SNAP_BUF)
+        zero_bytes(sbuf, 80 + 108 * 2)
+        local sh: *proto.RemoteSnapshotHeader = sbuf as *proto.RemoteSnapshotHeader
+        sh.logical_w = 1024
+        sh.logical_h = 768
+        sh.active_workspace = 0
+        sh.focused_id = 10
+        sh.capture_id = 0
+        sh.flags = 0
+        sh.window_count = 1
+        local w0: *proto.RemoteWindowEntry = ((sbuf as usize) + 80) as *proto.RemoteWindowEntry
+        w0.surface_id = 10
+        w0.role = proto.ROLE_WINDOW as u32
+        w0.workspace = 0
+        w0.states = proto.STATE_FOCUSED as u32
+        w0.x_pt = 100
+        w0.y_pt = 60
+        w0.w_pt = 640
+        w0.h_pt = 480
+
+        local hit: proto.RemoteHitTestResp
+        zero_bytes((&hit) as *u8, 36)
+        hit.surface_id = 10
+
+        // 5a: Valid snapshot must pass
+        if check_fuzz_invariants(sbuf as *const u8, 80 + 108, 1, &hit, 1) ~= INV_OK then
+            print_stderr("[REMOTE UNIT FAIL] oracle rejected valid snapshot\n")
+            return 1
+        end
+        // 5b: Stuck capture_id must fail
+        sh.capture_id = 10
+        if check_fuzz_invariants(sbuf as *const u8, 80 + 108, 1, &hit, 1) ~= INV_STUCK_CAPTURE then
+            print_stderr("[REMOTE UNIT FAIL] oracle missed stuck capture_id\n")
+            return 1
+        end
+        sh.capture_id = 0
+        // 5c: Focused STATE_MINIMIZED window must fail
+        w0.states = (proto.STATE_FOCUSED as u32) | (proto.STATE_MINIMIZED as u32)
+        if check_fuzz_invariants(sbuf as *const u8, 80 + 108, 0, &hit, 1) ~= INV_FOCUSED_MINIMIZED then
+            print_stderr("[REMOTE UNIT FAIL] oracle missed focused STATE_MINIMIZED\n")
+            return 1
+        end
+        // 5d: Stuck STATE_RESIZING after release must fail
+        w0.states = (proto.STATE_FOCUSED as u32) | (proto.STATE_RESIZING as u32)
+        if check_fuzz_invariants(sbuf as *const u8, 80 + 108, 0, &hit, 1) ~= INV_STUCK_RESIZING then
+            print_stderr("[REMOTE UNIT FAIL] oracle missed stuck STATE_RESIZING\n")
+            return 1
+        end
+        w0.states = proto.STATE_FOCUSED as u32
+        // 5e: Window buried above work_y = 28 must fail
+        w0.y_pt = 10
+        if check_fuzz_invariants(sbuf as *const u8, 80 + 108, 0, &hit, 1) ~= INV_WINDOW_BURIED_TOP then
+            print_stderr("[REMOTE UNIT FAIL] oracle missed window buried at y < 28\n")
+            return 1
+        end
+        w0.y_pt = 60
+        // 5f: Ghost surface in HitTest must fail
+        hit.surface_id = 999
+        if check_fuzz_invariants(sbuf as *const u8, 80 + 108, 1, &hit, 1) ~= INV_HIT_GHOST_SURFACE then
+            print_stderr("[REMOTE UNIT FAIL] oracle missed ghost HitTest surface_id\n")
+            return 1
+        end
+
+        print_stdout("[REMOTE UNIT PASS] all 5 checks passed (Noise_IK, peer-auth, AEAD+tamper, QOI-tile, fuzz-oracle)\n")
+        return 0
+    end
+
+    // ========================================================================
+    // Subcommand 2..10: Live RDES1 Client Commands
+    // ========================================================================
+
+    function cmd_state(arena: *u8, opts: *const CliOpts): i64
+        local conn: RdesConn
+        if not client_connect(&conn, arena, opts.ipv4_be, opts.port) then
+            print_stderr("error: failed to connect to RDES1 server\n")
+            return 1
+        end
+        local slen: u32 = 0
+        local ok: bool = rpc_snapshot(&conn, &slen)
+        client_close(&conn)
+        if not ok then
+            print_stderr("error: SNAP_REQ failed\n")
+            return 1
+        end
+        local ob: OutBuf
+        out_init(&ob, arena_ptr(arena, OFF_OUT_BUF), CAP_OUT_BUF)
+        format_state_json(&ob, arena_ptr(arena, OFF_SNAP_BUF) as *const u8, slen)
+        io.write_stdout(ob.buf as *const u8, ob.len)
+        return 0
+    end
+
+    function cmd_hit(arena: *u8, opts: *const CliOpts): i64
+        if opts.pos_count < 2 then
+            print_stderr("usage: remote-tool hit <x> <y> [--host <ip>] [--port <p>]\n")
+            return 1
+        end
+        local x: i64 = 0
+        local y: i64 = 0
+        if not parse_i64(opts.pos0, &x) or not parse_i64(opts.pos1, &y) then
+            print_stderr("error: invalid coordinates\n")
+            return 1
+        end
+        local conn: RdesConn
+        if not client_connect(&conn, arena, opts.ipv4_be, opts.port) then
+            print_stderr("error: failed to connect to RDES1 server\n")
+            return 1
+        end
+        local resp: proto.RemoteHitTestResp
+        local ok: bool = rpc_hit_test(&conn, x as i32, y as i32, &resp)
+        client_close(&conn)
+        if not ok then
+            print_stderr("error: HIT_REQ failed\n")
+            return 1
+        end
+        local ob: OutBuf
+        out_init(&ob, arena_ptr(arena, OFF_OUT_BUF), CAP_OUT_BUF)
+        out_cstr(&ob, "{\"surface_id\":")
+        out_u64(&ob, resp.surface_id as u64)
+        out_cstr(&ob, ",\"role\":")
+        out_u64(&ob, resp.role as u64)
+        out_cstr(&ob, ",\"halo_edges\":")
+        out_u64(&ob, resp.halo_edges as u64)
+        out_cstr(&ob, ",\"local_x\":")
+        out_i64(&ob, (resp.local_x_q8 >> 8) as i64)
+        out_cstr(&ob, ",\"local_y\":")
+        out_i64(&ob, (resp.local_y_q8 >> 8) as i64)
+        out_cstr(&ob, "}\n")
+        io.write_stdout(ob.buf as *const u8, ob.len)
+        return 0
+    end
+
+    function cmd_screenshot(arena: *u8, opts: *const CliOpts): i64
+        if opts.pos_count < 1 then
+            print_stderr("usage: remote-tool screenshot <out.ppm> [--host <ip>] [--port <p>]\n")
+            return 1
+        end
+        local conn: RdesConn
+        if not client_connect(&conn, arena, opts.ipv4_be, opts.port) then
+            print_stderr("error: failed to connect to RDES1 server\n")
+            return 1
+        end
+        // Receive initial full frame (FRAME_BEGIN + FRAME_TILEs + FRAME_END + FRAME_ACK)
+        local pay_ptr: *const u8 = 0 as *const u8
+        local hdr: rdes.RdesFrameHdr
+        local plen: i32 = client_recv_until(&conn, rdes.RDES_OP_FRAME_END as u8, &pay_ptr, &hdr)
+        local w: u32 = conn.fb_w
+        local h: u32 = conn.fb_h
+        client_close(&conn)
+        if plen < 0 or w == 0 or h == 0 then
+            print_stderr("error: failed to receive screenshot frame\n")
+            return 1
+        end
+        local px_count: u64 = (w as u64) * (h as u64)
+        if (px_count * 4) > CAP_FB_RGBA or (px_count * 3 + 64) > CAP_PPM_BUF then
+            print_stderr("error: framebuffer exceeds PPM buffer capacity\n")
+            return 1
+        end
+
+        local ppm: *u8 = arena_ptr(arena, OFF_PPM_BUF)
+        local ob: OutBuf
+        out_init(&ob, ppm, 64)
+        out_cstr(&ob, "P6\n")
+        out_u64(&ob, w as u64)
+        out_ch(&ob, 32)
+        out_u64(&ob, h as u64)
+        out_cstr(&ob, "\n255\n")
+
+        local fb: *const u8 = arena_ptr(arena, OFF_FB_RGBA) as *const u8
+        local dst_off: u64 = ob.len
+        local i: u64 = 0
+        while i < px_count do
+            local soff: u64 = i * 4
+            ppm[dst_off + 0] = fb[soff + 0]
+            ppm[dst_off + 1] = fb[soff + 1]
+            ppm[dst_off + 2] = fb[soff + 2]
+            dst_off += 3
+            i += 1
+        end
+        local written: i64 = io.write_entire_file(opts.pos0, ppm as *const u8, dst_off)
+        if written ~= (dst_off as i64) then
+            print_stderr("error: failed to write PPM file\n")
+            return 1
+        end
+        return 0
+    end
+
+    function cmd_click(arena: *u8, opts: *const CliOpts): i64
+        if opts.pos_count < 2 then
+            print_stderr("usage: remote-tool click <x> <y> [--button 1|2|3] [--host <ip>] [--port <p>]\n")
+            return 1
+        end
+        local x: i64 = 0
+        local y: i64 = 0
+        if not parse_i64(opts.pos0, &x) or not parse_i64(opts.pos1, &y) then
+            print_stderr("error: invalid coordinates\n")
+            return 1
+        end
+        local conn: RdesConn
+        if not client_connect(&conn, arena, opts.ipv4_be, opts.port) then
+            print_stderr("error: failed to connect to RDES1 server\n")
+            return 1
+        end
+        local ok: bool = rpc_send_ptr(&conn, x as i32, y as i32)
+        if ok then
+            ok = rpc_send_btn(&conn, opts.button, 1)
+        end
+        if ok then
+            ok = rpc_send_btn(&conn, opts.button, 0)
+        end
+        local idle: u32 = 0
+        local fseq: u32 = 0
+        if ok then
+            ok = rpc_wait_idle(&conn, opts.timeout_ms, &idle, &fseq)
+        end
+        client_close(&conn)
+        if not ok then
+            print_stderr("error: click RPC failed\n")
+            return 1
+        end
+        return 0
+    end
+
+    function cmd_drag(arena: *u8, opts: *const CliOpts): i64
+        if opts.pos_count < 4 then
+            print_stderr("usage: remote-tool drag <x0> <y0> <x1> <y1> [--steps 8] [--host <ip>] [--port <p>]\n")
+            return 1
+        end
+        local x0: i64 = 0
+        local y0: i64 = 0
+        local x1: i64 = 0
+        local y1: i64 = 0
+        if not parse_i64(opts.pos0, &x0) or not parse_i64(opts.pos1, &y0) or not parse_i64(opts.pos2, &x1) or not parse_i64(opts.pos3, &y1) then
+            print_stderr("error: invalid drag coordinates\n")
+            return 1
+        end
+        local steps: u32 = opts.steps
+        if steps == 0 then
+            steps = 1
+        end
+        local conn: RdesConn
+        if not client_connect(&conn, arena, opts.ipv4_be, opts.port) then
+            print_stderr("error: failed to connect to RDES1 server\n")
+            return 1
+        end
+        local ok: bool = rpc_send_ptr(&conn, x0 as i32, y0 as i32)
+        if ok then
+            ok = rpc_send_btn(&conn, opts.button, 1)
+        end
+        local s: u32 = 1
+        while ok and s <= steps do
+            local cx: i64 = x0 + (((x1 - x0) * (s as i64)) / (steps as i64))
+            local cy: i64 = y0 + (((y1 - y0) * (s as i64)) / (steps as i64))
+            ok = rpc_send_ptr(&conn, cx as i32, cy as i32)
+            s += 1
+        end
+        if ok then
+            ok = rpc_send_btn(&conn, opts.button, 0)
+        end
+        local idle: u32 = 0
+        local fseq: u32 = 0
+        if ok then
+            ok = rpc_wait_idle(&conn, opts.timeout_ms, &idle, &fseq)
+        end
+        client_close(&conn)
+        if not ok then
+            print_stderr("error: drag RPC failed\n")
+            return 1
+        end
+        return 0
+    end
+
+    function cmd_scroll(arena: *u8, opts: *const CliOpts): i64
+        if opts.pos_count < 3 then
+            print_stderr("usage: remote-tool scroll <x> <y> <dy> [--host <ip>] [--port <p>]\n")
+            return 1
+        end
+        local x: i64 = 0
+        local y: i64 = 0
+        local dy: i64 = 0
+        if not parse_i64(opts.pos0, &x) or not parse_i64(opts.pos1, &y) or not parse_i64(opts.pos2, &dy) then
+            print_stderr("error: invalid scroll arguments\n")
+            return 1
+        end
+        local conn: RdesConn
+        if not client_connect(&conn, arena, opts.ipv4_be, opts.port) then
+            print_stderr("error: failed to connect to RDES1 server\n")
+            return 1
+        end
+        local ok: bool = rpc_send_ptr(&conn, x as i32, y as i32)
+        if ok then
+            ok = rpc_send_scroll(&conn, 0, dy as i32)
+        end
+        local idle: u32 = 0
+        local fseq: u32 = 0
+        if ok then
+            ok = rpc_wait_idle(&conn, opts.timeout_ms, &idle, &fseq)
+        end
+        client_close(&conn)
+        if not ok then
+            print_stderr("error: scroll RPC failed\n")
+            return 1
+        end
+        return 0
+    end
+
+    function cmd_key(arena: *u8, opts: *const CliOpts): i64
+        if opts.pos_count < 1 then
+            print_stderr("usage: remote-tool key <hid_code> [--mods <m>] [--host <ip>] [--port <p>]\n")
+            return 1
+        end
+        local code: u64 = 0
+        if not parse_u64(opts.pos0, &code) then
+            print_stderr("error: invalid HID keycode\n")
+            return 1
+        end
+        local conn: RdesConn
+        if not client_connect(&conn, arena, opts.ipv4_be, opts.port) then
+            print_stderr("error: failed to connect to RDES1 server\n")
+            return 1
+        end
+        local ok: bool = rpc_send_key(&conn, opts.mods, code as u16, 1, 0)
+        if ok then
+            ok = rpc_send_key(&conn, opts.mods, code as u16, 0, 0)
+        end
+        local idle: u32 = 0
+        local fseq: u32 = 0
+        if ok then
+            ok = rpc_wait_idle(&conn, opts.timeout_ms, &idle, &fseq)
+        end
+        client_close(&conn)
+        if not ok then
+            print_stderr("error: key RPC failed\n")
+            return 1
+        end
+        return 0
+    end
+
+    function cmd_type(arena: *u8, opts: *const CliOpts): i64
+        if opts.pos_count < 1 then
+            print_stderr("usage: remote-tool type <ascii> [--host <ip>] [--port <p>]\n")
+            return 1
+        end
+        local conn: RdesConn
+        if not client_connect(&conn, arena, opts.ipv4_be, opts.port) then
+            print_stderr("error: failed to connect to RDES1 server\n")
+            return 1
+        end
+        local s: *const u8 = opts.pos0
+        local i: u64 = 0
+        local ok: bool = true
+        while ok and s[i] ~= 0 do
+            local ch: u8 = s[i]
+            local mods: u8 = 0
+            local hid: u16 = ascii_to_hid(ch, &mods)
+            if hid ~= 0 then
+                ok = rpc_send_key(&conn, mods, hid, 1, ch as u32)
+                if ok then
+                    ok = rpc_send_key(&conn, mods, hid, 0, 0)
+                end
+            end
+            i += 1
+        end
+        local idle: u32 = 0
+        local fseq: u32 = 0
+        if ok then
+            ok = rpc_wait_idle(&conn, opts.timeout_ms, &idle, &fseq)
+        end
+        client_close(&conn)
+        if not ok then
+            print_stderr("error: type RPC failed\n")
+            return 1
+        end
+        return 0
+    end
+
+    function cmd_wait_idle(arena: *u8, opts: *const CliOpts): i64
+        local conn: RdesConn
+        if not client_connect(&conn, arena, opts.ipv4_be, opts.port) then
+            print_stderr("error: failed to connect to RDES1 server\n")
+            return 1
+        end
+        local idle: u32 = 0
+        local fseq: u32 = 0
+        local ok: bool = rpc_wait_idle(&conn, opts.timeout_ms, &idle, &fseq)
+        client_close(&conn)
+        if not ok then
+            print_stderr("error: wait-idle RPC failed\n")
+            return 1
+        end
+        local ob: OutBuf
+        out_init(&ob, arena_ptr(arena, OFF_OUT_BUF), CAP_OUT_BUF)
+        out_cstr(&ob, "{\"idle\":")
+        if idle ~= 0 then
+            out_cstr(&ob, "true")
+        else
+            out_cstr(&ob, "false")
+        end
+        out_cstr(&ob, ",\"frame_seq\":")
+        out_u64(&ob, fseq as u64)
+        out_cstr(&ob, "}\n")
+        io.write_stdout(ob.buf as *const u8, ob.len)
+        return 0
+    end
+
+    // ========================================================================
+    // Subcommand 11: `fuzz` (Stateful Interactivity Fuzz Harness)
+    // ========================================================================
+
+    function fuzz_action_name(kind: u32): *const u8
+        if kind == 0 then return "wingull_click"
+        elseif kind == 1 then return "popover_click"
+        elseif kind == 2 then return "header_click"
+        elseif kind == 3 then return "dock_click"
+        elseif kind == 4 then return "header_drag"
+        elseif kind == 5 then return "resize_drag"
+        elseif kind == 6 then return "scroll"
+        elseif kind == 7 then return "hotkey"
+        end
+        return "release_all"
+    end
+
+    function cmd_fuzz(arena: *u8, opts: *const CliOpts): i64
+        local conn: RdesConn
+        if not client_connect(&conn, arena, opts.ipv4_be, opts.port) then
+            print_stderr("[REMOTE FUZZ FAIL] could not connect to RDES1 server\n")
+            return 1
+        end
+
+        local rng: Xoshiro256
+        rng_seed(&rng, opts.seed)
+
+        local trace: OutBuf
+        out_init(&trace, arena_ptr(arena, OFF_TRACE_BUF), CAP_TRACE_BUF)
+
+        // Wait for initial frame so framebuffer is populated
+        local pay_ptr: *const u8 = 0 as *const u8
+        local hdr: rdes.RdesFrameHdr
+        local init_plen: i32 = client_recv_until(&conn, rdes.RDES_OP_FRAME_END as u8, &pay_ptr, &hdr)
+        if init_plen < 0 then
+            client_close(&conn)
+            print_stderr("[REMOTE FUZZ FAIL] initial frame receive failed\n")
+            return 1
+        end
+
+        local slen: u32 = 0
+        if not rpc_snapshot(&conn, &slen) then
+            client_close(&conn)
+            print_stderr("[REMOTE FUZZ FAIL] initial snapshot failed\n")
+            return 1
+        end
+
+        local snap_buf: *const u8 = arena_ptr(arena, OFF_SNAP_BUF) as *const u8
+        local cur_x: i32 = 512
+        local cur_y: i32 = 384
+        local step: u32 = 0
+        local total_steps: u32 = opts.steps
+        local failed: bool = false
+        local fail_step: u32 = 0
+        local fail_action: u32 = 0
+        local fail_reason: *const u8 = "OK"
+
+        while step < total_steps do
+            local sh: *const proto.RemoteSnapshotHeader = snap_buf as *const proto.RemoteSnapshotHeader
+            local lw: i32 = sh.logical_w as i32
+            local lh: i32 = sh.logical_h as i32
+            if lw < 320 then lw = 1024 end
+            if lh < 240 then lh = 768 end
+
+            local wcount: u32 = sh.window_count
+            if wcount > 32 then wcount = 32 end
+            local max_e: u32 = (slen - 80) / 108
+            if wcount > max_e then wcount = max_e end
+
+            // Find a visible ROLE_WINDOW and/or ROLE_POPOVER from live snapshot
+            local win_idx: i32 = -1
+            local pop_idx: i32 = -1
+            local wi: u32 = 0
+            while wi < wcount do
+                local woff: usize = 80 + ((wi as usize) * 108)
+                local w: *const proto.RemoteWindowEntry = ((snap_buf as usize) + woff) as *const proto.RemoteWindowEntry
+                local is_min: bool = (w.states & (proto.STATE_MINIMIZED as u32)) ~= 0
+                if not is_min and w.w_pt > 0 and w.h_pt > 0 then
+                    if w.role == (proto.ROLE_POPOVER as u32) then
+                        pop_idx = wi as i32
+                    elseif w.role == (proto.ROLE_WINDOW as u32) and w.workspace == sh.active_workspace then
+                        if win_idx < 0 or (rng_range(&rng, 2) == 0) then
+                            win_idx = wi as i32
+                        end
+                    end
+                end
+                wi += 1
+            end
+
+            local action: u32 = rng_range(&rng, 9) as u32
+            if action == 1 and pop_idx < 0 then
+                action = 0
+            end
+            if (action == 2 or action == 4 or action == 5) and win_idx < 0 then
+                action = 3
+            end
+
+            local ok: bool = true
+            if action == 0 then
+                // Click Wingull top-bar triggers
+                local which: u64 = rng_range(&rng, 3)
+                if which == 0 then
+                    cur_x = 54
+                elseif which == 1 then
+                    cur_x = lw / 2
+                else
+                    cur_x = lw - 40
+                end
+                cur_y = 14
+                ok = rpc_send_ptr(&conn, cur_x, cur_y)
+                if ok then ok = rpc_send_btn(&conn, 1, 1) end
+                if ok then ok = rpc_send_btn(&conn, 1, 0) end
+            elseif action == 1 then
+                // Click inside or outside open popover
+                local poff: usize = 80 + ((pop_idx as usize) * 108)
+                local pop: *const proto.RemoteWindowEntry = ((snap_buf as usize) + poff) as *const proto.RemoteWindowEntry
+                if rng_range(&rng, 2) == 0 then
+                    cur_x = pop.x_pt + (pop.w_pt / 2)
+                    cur_y = pop.y_pt + (pop.h_pt / 2)
+                else
+                    cur_x = lw - 24
+                    cur_y = lh / 2
+                end
+                ok = rpc_send_ptr(&conn, cur_x, cur_y)
+                if ok then ok = rpc_send_btn(&conn, 1, 1) end
+                if ok then ok = rpc_send_btn(&conn, 1, 0) end
+            elseif action == 2 then
+                // Click visible window HeaderBar
+                local woff: usize = 80 + ((win_idx as usize) * 108)
+                local win: *const proto.RemoteWindowEntry = ((snap_buf as usize) + woff) as *const proto.RemoteWindowEntry
+                cur_x = win.x_pt + (win.w_pt / 2)
+                cur_y = win.y_pt + 18
+                ok = rpc_send_ptr(&conn, cur_x, cur_y)
+                if ok then ok = rpc_send_btn(&conn, 1, 1) end
+                if ok then ok = rpc_send_btn(&conn, 1, 0) end
+            elseif action == 3 then
+                // Click Pelipper dock region
+                cur_x = (lw / 2) - 120 + (rng_range(&rng, 240) as i32)
+                cur_y = lh - 32
+                ok = rpc_send_ptr(&conn, cur_x, cur_y)
+                if ok then ok = rpc_send_btn(&conn, 1, 1) end
+                if ok then ok = rpc_send_btn(&conn, 1, 0) end
+            elseif action == 4 then
+                // Drag visible window HeaderBar
+                local woff: usize = 80 + ((win_idx as usize) * 108)
+                local win: *const proto.RemoteWindowEntry = ((snap_buf as usize) + woff) as *const proto.RemoteWindowEntry
+                local sx: i32 = win.x_pt + (win.w_pt / 2)
+                local sy: i32 = win.y_pt + 16
+                local dx: i32 = (rng_range(&rng, 160) as i32) - 80
+                local dy: i32 = (rng_range(&rng, 120) as i32) - 60
+                local ex: i32 = sx + dx
+                local ey: i32 = sy + dy
+                if ex < 60 then ex = 60 end
+                if ex > (lw - 60) then ex = lw - 60 end
+                if ey < 44 then ey = 44 end
+                if ey > (lh - 120) then ey = lh - 120 end
+                ok = rpc_send_ptr(&conn, sx, sy)
+                if ok then ok = rpc_send_btn(&conn, 1, 1) end
+                local di: i32 = 1
+                while ok and di <= 4 do
+                    local mx: i32 = sx + (((ex - sx) * di) / 4)
+                    local my: i32 = sy + (((ey - sy) * di) / 4)
+                    ok = rpc_send_ptr(&conn, mx, my)
+                    di += 1
+                end
+                if ok then ok = rpc_send_btn(&conn, 1, 0) end
+                cur_x = ex
+                cur_y = ey
+            elseif action == 5 then
+                // Drag visible window resize halo (right edge)
+                local woff: usize = 80 + ((win_idx as usize) * 108)
+                local win: *const proto.RemoteWindowEntry = ((snap_buf as usize) + woff) as *const proto.RemoteWindowEntry
+                local sx: i32 = win.x_pt + win.w_pt + 2
+                local sy: i32 = win.y_pt + (win.h_pt / 2)
+                local dx: i32 = (rng_range(&rng, 80) as i32) - 40
+                local ex: i32 = sx + dx
+                if ex < 200 then ex = 200 end
+                if ex > (lw - 16) then ex = lw - 16 end
+                ok = rpc_send_ptr(&conn, sx, sy)
+                if ok then ok = rpc_send_btn(&conn, 1, 1) end
+                local di: i32 = 1
+                while ok and di <= 4 do
+                    local mx: i32 = sx + (((ex - sx) * di) / 4)
+                    ok = rpc_send_ptr(&conn, mx, sy)
+                    di += 1
+                end
+                if ok then ok = rpc_send_btn(&conn, 1, 0) end
+                cur_x = ex
+                cur_y = sy
+            elseif action == 6 then
+                // Scroll wheel
+                cur_x = lw / 2
+                cur_y = lh / 2
+                local sdy: i32 = 3
+                if rng_range(&rng, 2) == 0 then sdy = -3 end
+                ok = rpc_send_ptr(&conn, cur_x, cur_y)
+                if ok then ok = rpc_send_scroll(&conn, 0, sdy) end
+            elseif action == 7 then
+                // Escape / Tab / Super+S / workspace hotkeys
+                local hk: u64 = rng_range(&rng, 4)
+                local kcode: u16 = 0x29 // Escape
+                local kmods: u8 = 0
+                if hk == 1 then
+                    kcode = 0x2B // Tab
+                elseif hk == 2 then
+                    kcode = 0x16 // 's'
+                    kmods = MOD_SUPER
+                elseif hk == 3 then
+                    kcode = 0x4F // Right arrow
+                    kmods = MOD_SUPER
+                end
+                ok = rpc_send_key(&conn, kmods, kcode, 1, 0)
+                if ok then ok = rpc_send_key(&conn, kmods, kcode, 0, 0) end
+            else
+                // RELEASE_ALL hygiene
+                ok = rpc_send_release_all(&conn)
+            end
+
+            if not ok then
+                failed = true
+                fail_step = step
+                fail_action = action
+                fail_reason = "input RPC failed (disconnect)"
+                break
+            end
+
+            // Wait for compositor quiescence (Liveness oracle)
+            local idle: u32 = 0
+            local fseq: u32 = 0
+            if not rpc_wait_idle(&conn, opts.timeout_ms, &idle, &fseq) then
+                failed = true
+                fail_step = step
+                fail_action = action
+                fail_reason = "wait-idle RPC failed (liveness)"
+                break
+            end
+
+            // Query fresh snapshot + hit-test
+            if not rpc_snapshot(&conn, &slen) then
+                failed = true
+                fail_step = step
+                fail_action = action
+                fail_reason = "snapshot RPC failed (liveness)"
+                break
+            end
+            local hit: proto.RemoteHitTestResp
+            if not rpc_hit_test(&conn, cur_x, cur_y, &hit) then
+                failed = true
+                fail_step = step
+                fail_action = action
+                fail_reason = "hit-test RPC failed (liveness)"
+                break
+            end
+
+            // Run strict invariant oracle (retry once if an async .app open landed between snapshot and hit-test)
+            local inv: u32 = check_fuzz_invariants(snap_buf, slen, 1, &hit, 1)
+            if inv == INV_HIT_GHOST_SURFACE then
+                if rpc_wait_idle(&conn, opts.timeout_ms, &idle, &fseq) and rpc_snapshot(&conn, &slen) and rpc_hit_test(&conn, cur_x, cur_y, &hit) then
+                    inv = check_fuzz_invariants(snap_buf, slen, 1, &hit, 1)
+                end
+            end
+
+            // Append compact JSONL trace line if --trace specified
+            if opts.trace_path ~= (0 as *const u8) then
+                local sh2: *const proto.RemoteSnapshotHeader = snap_buf as *const proto.RemoteSnapshotHeader
+                out_cstr(&trace, "{\"step\":")
+                out_u64(&trace, step as u64)
+                out_cstr(&trace, ",\"action\":\"")
+                out_cstr(&trace, fuzz_action_name(action))
+                out_cstr(&trace, "\",\"x\":")
+                out_i64(&trace, cur_x as i64)
+                out_cstr(&trace, ",\"y\":")
+                out_i64(&trace, cur_y as i64)
+                out_cstr(&trace, ",\"focused\":")
+                out_u64(&trace, sh2.focused_id as u64)
+                out_cstr(&trace, ",\"capture\":")
+                out_u64(&trace, sh2.capture_id as u64)
+                out_cstr(&trace, ",\"hit\":")
+                out_u64(&trace, hit.surface_id as u64)
+                out_cstr(&trace, ",\"inv\":")
+                out_u64(&trace, inv as u64)
+                out_cstr(&trace, "}\n")
+            end
+
+            if inv ~= INV_OK then
+                failed = true
+                fail_step = step
+                fail_action = action
+                fail_reason = invariant_reason(inv)
+                break
+            end
+
+            step += 1
+        end
+
+        // Visual sanity check: framebuffer has non-zero pixel variance
+        if not failed then
+            if not check_fb_variance(arena_ptr(arena, OFF_FB_RGBA) as *const u8, conn.fb_w, conn.fb_h) then
+                failed = true
+                fail_step = step
+                fail_action = 8
+                fail_reason = "framebuffer has zero pixel variance (solid/blank)"
+            end
+        end
+
+        local frames: u32 = conn.frames_received
+        client_close(&conn)
+
+        if opts.trace_path ~= (0 as *const u8) then
+            io.write_entire_file(opts.trace_path, trace.buf as *const u8, trace.len)
+        end
+
+        local ob: OutBuf
+        out_init(&ob, arena_ptr(arena, OFF_OUT_BUF), CAP_OUT_BUF)
+        if failed then
+            out_cstr(&ob, "[REMOTE FUZZ FAIL] step=")
+            out_u64(&ob, fail_step as u64)
+            out_cstr(&ob, " seed=")
+            out_u64(&ob, opts.seed)
+            out_cstr(&ob, " action=")
+            out_cstr(&ob, fuzz_action_name(fail_action))
+            out_cstr(&ob, " reason=")
+            out_cstr(&ob, fail_reason)
+            out_ch(&ob, 10)
+            io.write_stderr(ob.buf as *const u8, ob.len)
+            return 1
+        end
+
+        out_cstr(&ob, "[REMOTE FUZZ PASS] seed=")
+        out_u64(&ob, opts.seed)
+        out_cstr(&ob, " steps=")
+        out_u64(&ob, total_steps as u64)
+        out_cstr(&ob, " frames=")
+        out_u64(&ob, frames as u64)
+        out_cstr(&ob, " invariants=OK\n")
+        io.write_stdout(ob.buf as *const u8, ob.len)
+        return 0
+    end
+
+    // ========================================================================
+    // CLI Entry Point & Flag Parsing
+    // ========================================================================
+
+    function print_usage()
+        print_stderr("usage: remote-tool <command> [args...] [options]\n")
+        print_stderr("commands:\n")
+        print_stderr("  self-test\n")
+        print_stderr("  state [--host 127.0.0.1] [--port 7070]\n")
+        print_stderr("  hit <x> <y>\n")
+        print_stderr("  screenshot <out.ppm>\n")
+        print_stderr("  click <x> <y> [--button 1|2|3]\n")
+        print_stderr("  drag <x0> <y0> <x1> <y1> [--steps 8]\n")
+        print_stderr("  scroll <x> <y> <dy>\n")
+        print_stderr("  key <hid_code> [--mods <m>]\n")
+        print_stderr("  type <ascii>\n")
+        print_stderr("  wait-idle [--timeout 2000]\n")
+        print_stderr("  fuzz [--seed 1] [--steps 50] [--trace <out.jsonl>]\n")
+    end
+
+    export function run_cli(argc: i64, argv: **const u8, arena: *u8): i64
+        if argc < 2 then
+            print_usage()
+            return 1
+        end
+        local cmd: *const u8 = argv[1]
+
+        local opts: CliOpts
+        opts.ipv4_be = DEFAULT_IPV4_BE
+        opts.port = DEFAULT_PORT
+        opts.button = 1
+        opts.mods = 0
+        opts.steps = 8
+        if cstr_eq(cmd, "fuzz") then
+            opts.steps = 50
+        end
+        opts.timeout_ms = 2000
+        opts.seed = 1
+        opts.trace_path = 0 as *const u8
+        opts.pos0 = 0 as *const u8
+        opts.pos1 = 0 as *const u8
+        opts.pos2 = 0 as *const u8
+        opts.pos3 = 0 as *const u8
+        opts.pos_count = 0
+        opts.pad0 = 0
+
+        local i: i64 = 2
+        while i < argc do
+            local arg: *const u8 = argv[i]
+            if cstr_eq(arg, "--host") then
+                if (i + 1) >= argc then
+                    print_stderr("error: --host requires a value\n")
+                    return 1
+                end
+                i += 1
+                local ip: i64 = parse_ipv4(argv[i])
+                if ip < 0 then
+                    print_stderr("error: invalid --host IPv4 address\n")
+                    return 1
+                end
+                opts.ipv4_be = ip as u32
+            elseif cstr_eq(arg, "--port") then
+                if (i + 1) >= argc then
+                    print_stderr("error: --port requires a value\n")
+                    return 1
+                end
+                i += 1
+                local pv: u64 = 0
+                if not parse_u64(argv[i], &pv) or pv == 0 or pv > 65535 then
+                    print_stderr("error: invalid --port\n")
+                    return 1
+                end
+                opts.port = pv as u16
+            elseif cstr_eq(arg, "--dev") then
+                // default enabled
+            elseif cstr_eq(arg, "--button") then
+                if (i + 1) >= argc then return 1 end
+                i += 1
+                local bv: u64 = 0
+                if not parse_u64(argv[i], &bv) or bv < 1 or bv > 3 then
+                    print_stderr("error: --button must be 1, 2, or 3\n")
+                    return 1
+                end
+                opts.button = bv as u8
+            elseif cstr_eq(arg, "--steps") then
+                if (i + 1) >= argc then return 1 end
+                i += 1
+                local sv: u64 = 0
+                if not parse_u64(argv[i], &sv) or sv == 0 then
+                    print_stderr("error: invalid --steps\n")
+                    return 1
+                end
+                opts.steps = sv as u32
+            elseif cstr_eq(arg, "--mods") then
+                if (i + 1) >= argc then return 1 end
+                i += 1
+                local mv: u64 = 0
+                if not parse_u64(argv[i], &mv) or mv > 255 then
+                    print_stderr("error: invalid --mods\n")
+                    return 1
+                end
+                opts.mods = mv as u8
+            elseif cstr_eq(arg, "--timeout") then
+                if (i + 1) >= argc then return 1 end
+                i += 1
+                local tv: u64 = 0
+                if not parse_u64(argv[i], &tv) then
+                    print_stderr("error: invalid --timeout\n")
+                    return 1
+                end
+                opts.timeout_ms = tv as u32
+            elseif cstr_eq(arg, "--seed") then
+                if (i + 1) >= argc then return 1 end
+                i += 1
+                local seedv: u64 = 0
+                if not parse_u64(argv[i], &seedv) then
+                    print_stderr("error: invalid --seed\n")
+                    return 1
+                end
+                opts.seed = seedv
+            elseif cstr_eq(arg, "--trace") then
+                if (i + 1) >= argc then return 1 end
+                i += 1
+                opts.trace_path = argv[i]
+            else
+                if opts.pos_count == 0 then opts.pos0 = arg
+                elseif opts.pos_count == 1 then opts.pos1 = arg
+                elseif opts.pos_count == 2 then opts.pos2 = arg
+                elseif opts.pos_count == 3 then opts.pos3 = arg
+                end
+                opts.pos_count = opts.pos_count + 1
+            end
+            i += 1
+        end
+
+        if cstr_eq(cmd, "self-test") then
+            return cmd_self_test(arena)
+        elseif cstr_eq(cmd, "state") then
+            return cmd_state(arena, &opts)
+        elseif cstr_eq(cmd, "hit") then
+            return cmd_hit(arena, &opts)
+        elseif cstr_eq(cmd, "screenshot") then
+            return cmd_screenshot(arena, &opts)
+        elseif cstr_eq(cmd, "click") then
+            return cmd_click(arena, &opts)
+        elseif cstr_eq(cmd, "drag") then
+            return cmd_drag(arena, &opts)
+        elseif cstr_eq(cmd, "scroll") then
+            return cmd_scroll(arena, &opts)
+        elseif cstr_eq(cmd, "key") then
+            return cmd_key(arena, &opts)
+        elseif cstr_eq(cmd, "type") then
+            return cmd_type(arena, &opts)
+        elseif cstr_eq(cmd, "wait-idle") then
+            return cmd_wait_idle(arena, &opts)
+        elseif cstr_eq(cmd, "fuzz") then
+            return cmd_fuzz(arena, &opts)
+        end
+
+        print_usage()
+        return 1
+    end
+
+end

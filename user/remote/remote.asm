@@ -52,7 +52,7 @@ CLI_ST_AUTH_LEN     = 5
 CLI_ST_AUTH_BODY    = 6
 
 // ---- Fixed Buffer Capacities (Zero Heap, Fits 32 MiB Job Quota) ----
-TX_RING_CAP         = 524288                // 512 KiB non-blocking stream TX ring
+TX_RING_CAP         = 4194304               // 4 MiB non-blocking stream TX ring (holds >= 2 full-screen frames)
 TILE_RGBA_CAP       = 262144                // 256x256 * 4
 TILE_ENC_CAP        = 266240                // 16B RdesTileHdr + 256 KiB + headroom
 MAX_SCANOUT_BYTES   = 67108864              // 64 MiB safety ceiling

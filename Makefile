@@ -69,6 +69,7 @@ HTTP_X64         := $(BUILD_DIR)/x64/http.exe
 HTTP_ARM64       := $(BUILD_DIR)/arm64/http.exe
 REMOTE_X64       := $(BUILD_DIR)/x64/remote.exe
 REMOTE_ARM64     := $(BUILD_DIR)/arm64/remote.exe
+REMOTE_TOOL      := $(BUILD_DIR)/remote-tool
 ROOTS_RPKI       := $(BUILD_DIR)/roots.rpki
 STORAGE_X64      := $(BUILD_DIR)/x64/storage.exe
 STORAGE_ARM64    := $(BUILD_DIR)/arm64/storage.exe
@@ -205,7 +206,7 @@ export SAPPHIRE KYOGRE HYDRO HOST_ABI OVMF_CODE OVMF_VARS AAVMF_CODE AAVMF_VARS 
 
 KAHLUA_SENTINEL  := user/kahlua/kahlua/lib.asm
 
-.PHONY: all doctor check-toolchain update-status kernel direct uefi user initrd check lint wx run run-gui fonts icons test-gfx test-font test-glyf test-gimg test-pack test-gcheck test-signer test-drivers test-baremetal-drivers test-igb test-r8169 test-xhci-usb test-disp-intel test-audio test-fat32 test-volumes test-fullstack-driver-swap test-iommu test-live-update test-vex test-phase1 test-milotic test-porygon test-emerald test-console test-kahlua test-ai test-network test-http test-live-llm test-gfs test-gfs-unit test-gfs-exec test-tls test-panes test-reclaim test-hw-stress test-sec test-update-kernel test-k3 test-k4-baremetal test-m0 test-m0-neg test-m1 test-m2 test-m3 test-m4 test-m5 test-m6 test-m7 clean
+.PHONY: all doctor check-toolchain update-status kernel direct uefi user initrd check lint wx run run-gui fonts icons test-gfx test-font test-glyf test-gimg test-pack test-gcheck test-signer test-drivers test-baremetal-drivers test-igb test-r8169 test-xhci-usb test-disp-intel test-audio test-fat32 test-volumes test-fullstack-driver-swap test-iommu test-live-update test-vex test-phase1 test-milotic test-porygon test-emerald test-console test-kahlua test-ai test-network test-http test-live-llm test-gfs test-gfs-unit test-gfs-exec test-remote-unit test-remote test-emerald-fuzz test-tls test-panes test-reclaim test-hw-stress test-sec test-update-kernel test-k3 test-k4-baremetal test-m0 test-m0-neg test-m1 test-m2 test-m3 test-m4 test-m5 test-m6 test-m7 clean
 
 all: kernel direct uefi initrd $(HELLO_X64) $(HELLO_ARM64) $(INFO_X64) $(INFO_ARM64)
 
@@ -294,6 +295,9 @@ user/http/http_core.asm: user/http/http_core.hydro
 	$(HYDRO) compile -t portable -I . -I $(SAPPHIRE_ROOT) $< -o $@
 
 user/remote/rdes_core.asm: user/remote/rdes_core.hydro user/remote/rdes_proto.asm user/lib/emerald/protocol.asm
+	$(HYDRO) compile -t portable -I . -I $(SAPPHIRE_ROOT) $< -o $@
+
+user/remote/cli/cli_core.asm: user/remote/cli/cli_core.hydro user/remote/rdes_core.hydro user/remote/rdes_proto.asm user/lib/emerald/protocol.asm user/remote/cli/host_io.asm
 	$(HYDRO) compile -t portable -I . -I $(SAPPHIRE_ROOT) $< -o $@
 
 user/drivers/audio/audio_core.asm: user/drivers/audio/audio_core.hydro
@@ -533,6 +537,9 @@ $(GFS_ARM64): user/gfs/cli/gfs_ruby.asm $(wildcard user/gfs/core/*.asm) user/lib
 	./$(GCHECK_TOOL) exe --arch aarch64 --kind user $@
 
 $(GFS_TOOL): user/gfs/cli/gfs_host.asm user/gfs/cli/host_io.asm user/gfs/cli/cli_core.asm $(wildcard user/gfs/core/*.asm) | $(BUILD_DIR)
+	$(BUILD_HOST_BIN)
+
+$(REMOTE_TOOL): user/remote/cli/remote_host.asm user/remote/cli/host_io.asm user/remote/cli/cli_core.asm user/remote/rdes_core.asm user/remote/rdes_proto.asm user/lib/emerald/protocol.asm | $(BUILD_DIR)
 	$(BUILD_HOST_BIN)
 
 $(SIGNER_X64): user/signer/signer.asm $(wildcard exe/*.asm exe/abi/*.asm) user/lib/system_calls.asm $(wildcard src/l0_abi/*.asm) $(GCHECK_TOOL) | $(BUILD_DIR)
@@ -1069,6 +1076,121 @@ test-gfs-unit: $(GFS_TOOL) | $(BUILD_DIR)
 
 test-gfs-exec: check direct initrd $(HELLO_X64) $(HELLO_ARM64) $(INFO_X64) $(INFO_ARM64)
 	$(PYTHON) tools/ci/test_gfs_exec_e2e.py
+
+FUZZ_SEED  ?= 1337
+FUZZ_STEPS ?= 120
+FUZZ_ARCH  ?= aarch64
+
+test-remote-unit: user/remote/remote.asm user/remote/rdes_core.asm $(REMOTE_TOOL)
+	$(KYOGRE) check --emit exe --no-simd --contracts --target sysv_x64,aapcs64 -I . user/remote/remote.asm
+	$(KYOGRE) check --no-simd --contracts --target darwin_a64,sysv_x64,aapcs64 -I . user/remote/cli/remote_host.asm
+	./$(REMOTE_TOOL) self-test
+
+test-remote: test-remote-unit direct initrd $(DISK_IMG_X64) $(DISK_IMG_ARM64)
+	@set -e; \
+	TMPD=$$(mktemp -d); \
+	cleanup() { kill "$$QPID" 2>/dev/null || true; wait "$$QPID" 2>/dev/null || true; rm -rf "$$TMPD"; }; \
+	trap cleanup EXIT; \
+	run_arch() { \
+		ARCH="$$1"; PORT="$$2"; STEPS="$$3"; \
+		LOG="$$TMPD/serial_$$ARCH.log"; \
+		if [ "$$ARCH" = "aarch64" ]; then \
+			cp $(DISK_IMG_ARM64) "$$TMPD/disk_$$ARCH.img"; \
+			ACCEL="-cpu cortex-a72"; \
+			if [ "$$(uname -s)" = "Darwin" ] && [ "$$(uname -m)" = "arm64" ]; then ACCEL="-accel hvf -cpu host"; fi; \
+			$(QEMU_ARM64) -M virt,gic-version=3 $$ACCEL -smp 4 -m 512M \
+				-kernel $(IMG_ARM64) -initrd $(INITRD_ARM64) \
+				-append "--verbose --remote-dev" \
+				-drive if=none,id=gfs0,format=raw,file="$$TMPD/disk_$$ARCH.img",cache=writeback \
+				-device virtio-blk-pci,drive=gfs0,disable-legacy=on \
+				-object rng-random,id=rng0,filename=/dev/urandom \
+				-device virtio-rng-pci,rng=rng0,disable-legacy=on \
+				-netdev user,id=net0,hostfwd=tcp:127.0.0.1:$$PORT-:7070 \
+				-device virtio-net-pci,netdev=net0,disable-legacy=on \
+				-device virtio-gpu-pci,xres=1024,yres=768,edid=on,disable-legacy=on \
+				-device virtio-keyboard-pci,disable-legacy=on \
+				-device virtio-tablet-pci,disable-legacy=on \
+				-serial file:"$$LOG" -display none -no-reboot & \
+		else \
+			cp $(DISK_IMG_X64) "$$TMPD/disk_$$ARCH.img"; \
+			$(QEMU_X64) -M q35 -cpu qemu64,+smep,+smap,+nx -smp 4 -m 512M \
+				-kernel $(PVH_X64) -initrd $(INITRD_X64) \
+				-append "--verbose --remote-dev" \
+				-drive if=none,id=gfs0,format=raw,file="$$TMPD/disk_$$ARCH.img",cache=writeback \
+				-device virtio-blk-pci,drive=gfs0,disable-legacy=on \
+				-object rng-random,id=rng0,filename=/dev/urandom \
+				-device virtio-rng-pci,rng=rng0,disable-legacy=on \
+				-netdev user,id=net0,hostfwd=tcp:127.0.0.1:$$PORT-:7070 \
+				-device virtio-net-pci,netdev=net0,disable-legacy=on \
+				-device virtio-gpu-pci,xres=1024,yres=768,edid=on,disable-legacy=on \
+				-device virtio-keyboard-pci,disable-legacy=on \
+				-device virtio-tablet-pci,disable-legacy=on \
+				-device isa-debug-exit,iobase=0xf4,iosize=0x04 \
+				-serial file:"$$LOG" -display none -no-reboot & \
+		fi; \
+		QPID=$$!; \
+		i=0; while [ $$i -lt 160 ]; do grep -q "remote.exe online" "$$LOG" 2>/dev/null && break; sleep 0.25; i=$$((i + 1)); done; \
+		grep -q "remote.exe online" "$$LOG" || { cat "$$LOG"; exit 1; }; \
+		sleep 1.0; \
+		./$(REMOTE_TOOL) wait-idle --port $$PORT; \
+		./$(REMOTE_TOOL) state --port $$PORT; \
+		./$(REMOTE_TOOL) hit 54 14 --port $$PORT; \
+		./$(REMOTE_TOOL) click 54 14 --port $$PORT; \
+		./$(REMOTE_TOOL) key 0x29 --port $$PORT; \
+		./$(REMOTE_TOOL) screenshot "$$TMPD/shot_$$ARCH.ppm" --port $$PORT; \
+		test -s "$$TMPD/shot_$$ARCH.ppm"; \
+		./$(REMOTE_TOOL) fuzz --seed 42 --steps $$STEPS --port $$PORT; \
+		kill "$$QPID" 2>/dev/null || true; wait "$$QPID" 2>/dev/null || true; QPID=""; \
+		echo "[REMOTE E2E PASS] arch=$$ARCH"; \
+	}; \
+	if command -v $(QEMU_ARM64) >/dev/null 2>&1; then run_arch aarch64 17074 50; fi; \
+	if command -v $(QEMU_X64) >/dev/null 2>&1; then run_arch x86_64 17075 40; fi
+
+test-emerald-fuzz: $(REMOTE_TOOL) direct initrd $(DISK_IMG_X64) $(DISK_IMG_ARM64)
+	@set -e; \
+	TMPD=$$(mktemp -d); \
+	LOG="$$TMPD/serial.log"; \
+	cleanup() { kill "$$QPID" 2>/dev/null || true; wait "$$QPID" 2>/dev/null || true; rm -rf "$$TMPD"; }; \
+	trap cleanup EXIT; \
+	if [ "$(FUZZ_ARCH)" = "aarch64" ]; then \
+		cp $(DISK_IMG_ARM64) "$$TMPD/disk.img"; \
+		ACCEL="-cpu cortex-a72"; \
+		if [ "$$(uname -s)" = "Darwin" ] && [ "$$(uname -m)" = "arm64" ]; then ACCEL="-accel hvf -cpu host"; fi; \
+		$(QEMU_ARM64) -M virt,gic-version=3 $$ACCEL -smp 4 -m 512M \
+			-kernel $(IMG_ARM64) -initrd $(INITRD_ARM64) \
+			-append "--verbose --remote-dev" \
+			-drive if=none,id=gfs0,format=raw,file="$$TMPD/disk.img",cache=writeback \
+			-device virtio-blk-pci,drive=gfs0,disable-legacy=on \
+			-object rng-random,id=rng0,filename=/dev/urandom \
+			-device virtio-rng-pci,rng=rng0,disable-legacy=on \
+			-netdev user,id=net0,hostfwd=tcp:127.0.0.1:17076-:7070 \
+			-device virtio-net-pci,netdev=net0,disable-legacy=on \
+			-device virtio-gpu-pci,xres=1024,yres=768,edid=on,disable-legacy=on \
+			-device virtio-keyboard-pci,disable-legacy=on \
+			-device virtio-tablet-pci,disable-legacy=on \
+			-serial file:"$$LOG" -display none -no-reboot & \
+	else \
+		cp $(DISK_IMG_X64) "$$TMPD/disk.img"; \
+		$(QEMU_X64) -M q35 -cpu qemu64,+smep,+smap,+nx -smp 4 -m 512M \
+			-kernel $(PVH_X64) -initrd $(INITRD_X64) \
+			-append "--verbose --remote-dev" \
+			-drive if=none,id=gfs0,format=raw,file="$$TMPD/disk.img",cache=writeback \
+			-device virtio-blk-pci,drive=gfs0,disable-legacy=on \
+			-object rng-random,id=rng0,filename=/dev/urandom \
+			-device virtio-rng-pci,rng=rng0,disable-legacy=on \
+			-netdev user,id=net0,hostfwd=tcp:127.0.0.1:17076-:7070 \
+			-device virtio-net-pci,netdev=net0,disable-legacy=on \
+			-device virtio-gpu-pci,xres=1024,yres=768,edid=on,disable-legacy=on \
+			-device virtio-keyboard-pci,disable-legacy=on \
+			-device virtio-tablet-pci,disable-legacy=on \
+			-device isa-debug-exit,iobase=0xf4,iosize=0x04 \
+			-serial file:"$$LOG" -display none -no-reboot & \
+	fi; \
+	QPID=$$!; \
+	i=0; while [ $$i -lt 160 ]; do grep -q "remote.exe online" "$$LOG" 2>/dev/null && break; sleep 0.25; i=$$((i + 1)); done; \
+	grep -q "remote.exe online" "$$LOG" || { cat "$$LOG"; exit 1; }; \
+	sleep 1.0; \
+	./$(REMOTE_TOOL) fuzz --seed $(FUZZ_SEED) --steps $(FUZZ_STEPS) --port 17076
 
 test-tls: check direct initrd
 	$(PYTHON) tools/ci/test_tls_host.py
