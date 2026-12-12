@@ -72,7 +72,9 @@ STATE_RESIZING         = 0x0020
 STATE_OVERVIEW         = 0x0040
 
 // ---- ConfigureEvent Flags (ConfigureEvent.flags) ----
-CFG_FLAG_REDUCE_MOTION = 1
+CFG_FLAG_REDUCE_MOTION    = 1
+CFG_FLAG_TEXT_SCALE_SHIFT = 1                   // bits 1..2: 0=Default(100%), 1=Large(115%), 2=Larger(130%)
+CFG_FLAG_TEXT_SCALE_MASK  = 6
 
 // ---- Pixel Formats ----
 PIXEL_XRGB8888         = 0
