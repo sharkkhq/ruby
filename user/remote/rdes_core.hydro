@@ -1,0 +1,457 @@
+// user/remote/rdes_core.hydro — Freestanding Dual-Arch RDES1 Protocol, Noise Crypto & Tile Engine
+// Shared by user/remote/remote.asm (Ruby server) and host build/remote-tool (CLI/viewer/fuzzer).
+// Zero OS dependencies, zero heap allocations, zero mutable globals, strict bounds checking.
+
+import "std/crypto/noise.asm" as noise
+import "std/crypto/x25519.asm" as x25519
+import "std/gfx/qoi.asm" as qoi
+import "std/compress/lz4.asm" as lz4
+import "user/remote/rdes_proto.asm" as rdes
+import "user/lib/emerald/protocol.asm" as proto
+
+// Parameter block for seal_frame (fits portable 6-arg dual-arch ABI cleanly)
+export struct SealFrameArgs
+    payload:     *const u8
+    pt_scratch:  *u8
+    out_record:  *u8
+    payload_len: u32
+    out_cap:     u32
+    opcode:      u8
+    flags:       u8
+    seq:         u16
+    pad0:        u32
+end
+const assert(sizeof(SealFrameArgs) == 40)
+
+region text
+
+    // ---- Internal Helpers ----
+
+    function ct_eq32(a: *const u8, b: *const u8): bool
+        local diff: u32 = 0
+        local i: u32 = 0
+        while i < 32 do
+            local xa: u32 = a[i] as u32
+            local xb: u32 = b[i] as u32
+            diff = diff | (xa ^ xb)
+            i += 1
+        end
+        return diff == 0
+    end
+
+    function is_zero32(p: *const u8): bool
+        local acc: u32 = 0
+        local i: u32 = 0
+        while i < 32 do
+            acc = acc | (p[i] as u32)
+            i += 1
+        end
+        return acc == 0
+    end
+
+    function copy_bytes(dst: *u8, src: *const u8, len: u32)
+        local i: u32 = 0
+        while i < len do
+            dst[i] = src[i]
+            i += 1
+        end
+    end
+
+    // ---- Dev Key & Prologue Helpers ----
+
+    // Deterministic 32-byte clamped X25519 private key for --remote-dev mode ONLY.
+    export function fill_dev_key(out32: *u8, seed: u32)
+        if out32 == (0 as *u8) then
+            return
+        end
+        local state: u32 = seed
+        if state == 0 then
+            state = 0x52444553
+        end
+        local i: u32 = 0
+        while i < 32 do
+            state = state ^ (state << 13)
+            state = state ^ (state >> 17)
+            state = state ^ (state << 5)
+            local mixed: u32 = state + ((i + 1) * 0x9E3779B1)
+            out32[i] = ((mixed >> 16) & 0xFF) as u8
+            i += 1
+        end
+        // Clamp per RFC 7748 §5
+        out32[0] = (out32[0] & 248) as u8
+        out32[31] = ((out32[31] & 127) | 64) as u8
+    end
+
+    // Writes exact 8-byte RDES1 Noise prologue: "RDES1\0\x01\0"
+    export function fill_prologue(out8: *u8)
+        if out8 == (0 as *u8) then
+            return
+        end
+        out8[0] = 0x52 // 'R'
+        out8[1] = 0x44 // 'D'
+        out8[2] = 0x45 // 'E'
+        out8[3] = 0x53 // 'S'
+        out8[4] = 0x31 // '1'
+        out8[5] = 0x00
+        out8[6] = 0x01
+        out8[7] = 0x00
+    end
+
+    // ---- Noise Handshake Initializers ----
+
+    export function init_noise_server_ik(ns: *noise.NoiseState, srv_sk: *const u8, e_priv: *const u8): bool
+        if ns == (0 as *noise.NoiseState) or srv_sk == (0 as *const u8) or e_priv == (0 as *const u8) then
+            return false
+        end
+        local prologue: [8]u8
+        fill_prologue(&prologue[0])
+
+        local cfg: noise.NoiseConfig
+        cfg.pattern = noise.NOISE_PAT_IK as u32
+        cfg.is_initiator = noise.NOISE_RESPONDER as u32
+        cfg.prologue = (&prologue[0]) as u64
+        cfg.prologue_len = 8
+        cfg.s_priv = srv_sk as u64
+        cfg.s_pub = 0
+        cfg.e_priv = e_priv as u64
+        cfg.rs_pub = 0
+        return noise.init(ns, &cfg)
+    end
+
+    export function init_noise_client_ik(ns: *noise.NoiseState, cli_sk: *const u8, e_priv: *const u8, srv_pk: *const u8): bool
+        if ns == (0 as *noise.NoiseState) or cli_sk == (0 as *const u8) or e_priv == (0 as *const u8) or srv_pk == (0 as *const u8) then
+            return false
+        end
+        local prologue: [8]u8
+        fill_prologue(&prologue[0])
+
+        local cfg: noise.NoiseConfig
+        cfg.pattern = noise.NOISE_PAT_IK as u32
+        cfg.is_initiator = noise.NOISE_INITIATOR as u32
+        cfg.prologue = (&prologue[0]) as u64
+        cfg.prologue_len = 8
+        cfg.s_priv = cli_sk as u64
+        cfg.s_pub = 0
+        cfg.e_priv = e_priv as u64
+        cfg.rs_pub = srv_pk as u64
+        return noise.init(ns, &cfg)
+    end
+
+    export function init_noise_xx(ns: *noise.NoiseState, is_init: u32, local_sk: *const u8, e_priv: *const u8): bool
+        if ns == (0 as *noise.NoiseState) or local_sk == (0 as *const u8) or e_priv == (0 as *const u8) then
+            return false
+        end
+        if is_init > 1 then
+            return false
+        end
+        local prologue: [8]u8
+        fill_prologue(&prologue[0])
+
+        local cfg: noise.NoiseConfig
+        cfg.pattern = noise.NOISE_PAT_XX as u32
+        cfg.is_initiator = is_init
+        cfg.prologue = (&prologue[0]) as u64
+        cfg.prologue_len = 8
+        cfg.s_priv = local_sk as u64
+        cfg.s_pub = 0
+        cfg.e_priv = e_priv as u64
+        cfg.rs_pub = 0
+        return noise.init(ns, &cfg)
+    end
+
+    // ---- Peer Key Authorization (Constant-Time, Fail-Closed) ----
+
+    export function verify_peer_key_allowed(peer_pk32: *const u8, dev_mode: u32, expected_dev_cli_pk: *const u8, paired_keys: *const u8, paired_count: u32): bool
+        if peer_pk32 == (0 as *const u8) then
+            return false
+        end
+        if is_zero32(peer_pk32) then
+            return false
+        end
+        if dev_mode ~= 0 and expected_dev_cli_pk ~= (0 as *const u8) then
+            if not is_zero32(expected_dev_cli_pk) then
+                if ct_eq32(peer_pk32, expected_dev_cli_pk) then
+                    return true
+                end
+            end
+        end
+        if paired_keys ~= (0 as *const u8) and paired_count > 0 then
+            local count: u32 = paired_count
+            if count > 4 then
+                count = 4
+            end
+            local i: u32 = 0
+            while i < count do
+                local kp: *const u8 = ((paired_keys as usize) + ((i * 32) as usize)) as *const u8
+                if not is_zero32(kp) then
+                    if ct_eq32(peer_pk32, kp) then
+                        return true
+                    end
+                end
+                i += 1
+            end
+        end
+        return false
+    end
+
+    // ---- AEAD Frame Seal & Open ----
+
+    // Builds [RdesFrameHdr + payload] in args.pt_scratch, encrypts with empty AD,
+    // writes [cipher_len: u32 LE][ciphertext] to args.out_record. Returns 4 + cipher_len, or 0 on error.
+    export function seal_frame(tx: *noise.NoiseCipher, args: *const SealFrameArgs): u32
+        if tx == (0 as *noise.NoiseCipher) or args == (0 as *const SealFrameArgs) then
+            return 0
+        end
+        local payload: *const u8 = args.payload
+        local pt_scratch: *u8 = args.pt_scratch
+        local out_record: *u8 = args.out_record
+        local payload_len: u32 = args.payload_len
+        local out_cap: u32 = args.out_cap
+        if pt_scratch == (0 as *u8) or out_record == (0 as *u8) then
+            return 0
+        end
+        if payload_len > 0 and payload == (0 as *const u8) then
+            return 0
+        end
+        local max_pay: u32 = (rdes.RDES_MAX_PLAIN_LEN as u32) - 4
+        if payload_len > max_pay then
+            return 0
+        end
+        local plain_len: u32 = payload_len + 4
+        local need_ct: u32 = plain_len + 16
+        if need_ct > (rdes.RDES_MAX_CIPHER_LEN as u32) then
+            return 0
+        end
+        if out_cap < (need_ct + 4) then
+            return 0
+        end
+
+        // Write 4-byte RdesFrameHdr + payload into pt_scratch
+        pt_scratch[0] = args.opcode
+        pt_scratch[1] = args.flags
+        local seq: u16 = args.seq
+        pt_scratch[2] = (seq & 0xFF) as u8
+        pt_scratch[3] = ((seq >> 8) & 0xFF) as u8
+        if payload_len > 0 then
+            local pt_pay: *u8 = ((pt_scratch as usize) + 4) as *u8
+            copy_bytes(pt_pay, payload, payload_len)
+        end
+
+        local ct_dst: *u8 = ((out_record as usize) + 4) as *u8
+        local ct_len: usize, ok: bool = noise.cipher_encrypt(tx, pt_scratch as *const u8, 0, pt_scratch as *const u8, plain_len as usize, ct_dst)
+        if not ok then
+            return 0
+        end
+        if ct_len > (rdes.RDES_MAX_CIPHER_LEN as usize) then
+            return 0
+        end
+        local ct_len32: u32 = ct_len as u32
+        if out_cap < (ct_len32 + 4) then
+            return 0
+        end
+
+        // Write 4-byte LE length prefix
+        out_record[0] = (ct_len32 & 0xFF) as u8
+        out_record[1] = ((ct_len32 >> 8) & 0xFF) as u8
+        out_record[2] = ((ct_len32 >> 16) & 0xFF) as u8
+        out_record[3] = ((ct_len32 >> 24) & 0xFF) as u8
+        return ct_len32 + 4
+    end
+
+    // Decrypts AEAD ciphertext into out_pt ([RdesFrameHdr + payload]), populates out_hdr.
+    // Returns payload byte length (>= 0) at out_pt + 4, or -1 on auth/format error.
+    export function open_frame(rx: *noise.NoiseCipher, ct: *const u8, ct_len: u32, out_pt: *u8, out_cap: u32, out_hdr: *rdes.RdesFrameHdr): i32
+        if rx == (0 as *noise.NoiseCipher) or ct == (0 as *const u8) or out_pt == (0 as *u8) or out_hdr == (0 as *rdes.RdesFrameHdr) then
+            return -1
+        end
+        if ct_len < 20 or ct_len > (rdes.RDES_MAX_CIPHER_LEN as u32) then
+            return -1
+        end
+        local expect_pt: u32 = ct_len - 16
+        if out_cap < expect_pt then
+            return -1
+        end
+
+        local pt_len: usize, ok: bool = noise.cipher_decrypt(rx, ct, 0, ct, ct_len as usize, out_pt)
+        if not ok then
+            return -1
+        end
+        if pt_len < 4 or pt_len > (out_cap as usize) then
+            return -1
+        end
+
+        out_hdr.opcode = out_pt[0]
+        out_hdr.flags = out_pt[1]
+        local seq_lo: u16 = out_pt[2] as u16
+        local seq_hi: u16 = (out_pt[3] as u16) << 8
+        out_hdr.seq = seq_lo | seq_hi
+        return (pt_len - 4) as i32
+    end
+
+    // ---- Tile Pixel Swizzle, Codec & Blit Engine ----
+
+    // Snapshots a rect (w, h in 1..256) from XRGB8888 ([B,G,R,X]) into contiguous [R,G,B,0xFF].
+    export function swizzle_bgrx_tile_to_rgba(scanout: *const u8, stride_bytes: u32, rect: *const proto.DamageRect, dst_rgba: *u8)
+        if scanout == (0 as *const u8) or rect == (0 as *const proto.DamageRect) or dst_rgba == (0 as *u8) then
+            return
+        end
+        local tx: u32 = rect.x
+        local ty: u32 = rect.y
+        local tw: u32 = rect.width
+        local th: u32 = rect.height
+        if tw == 0 or th == 0 or tw > 256 or th > 256 then
+            return
+        end
+        local row: u32 = 0
+        while row < th do
+            local src_off: usize = (((ty + row) as usize) * (stride_bytes as usize)) + ((tx as usize) * 4)
+            local dst_off: usize = ((row as usize) * (tw as usize)) * 4
+            local src_p: *const u8 = ((scanout as usize) + src_off) as *const u8
+            local dst_p: *u8 = ((dst_rgba as usize) + dst_off) as *u8
+            local col: u32 = 0
+            while col < tw do
+                local idx: usize = (col as usize) * 4
+                local b: u8 = src_p[idx + 0]
+                local g: u8 = src_p[idx + 1]
+                local r: u8 = src_p[idx + 2]
+                dst_p[idx + 0] = r
+                dst_p[idx + 1] = g
+                dst_p[idx + 2] = b
+                dst_p[idx + 3] = 0xFF
+                col += 1
+            end
+            row += 1
+        end
+    end
+
+    // Encodes RGBA8 tile: tries lossless QOI first; falls back cleanly to RAW_RGBA if QOI fails or exceeds raw size.
+    export function encode_tile(rgba: *const u8, tw: u32, th: u32, out_buf: *u8, out_cap: u32, out_codec: *u8): u32
+        if rgba == (0 as *const u8) or out_buf == (0 as *u8) or out_codec == (0 as *u8) then
+            return 0
+        end
+        if tw == 0 or th == 0 or tw > 256 or th > 256 then
+            return 0
+        end
+        local raw_len: u32 = tw * th * 4
+
+        // 1. Try lossless QOI first
+        local qoi_len: usize, qoi_ok: bool = qoi.encode_rgba8(rgba, tw, th, out_buf, out_cap as usize)
+        if qoi_ok and qoi_len > 0 and qoi_len < (raw_len as usize) then
+            out_codec[0] = rdes.RDES_CODEC_QOI as u8
+            return qoi_len as u32
+        end
+
+        // 2. Fallback to raw uncompressed RGBA8
+        if out_cap < raw_len then
+            return 0
+        end
+        copy_bytes(out_buf, rgba, raw_len)
+        out_codec[0] = rdes.RDES_CODEC_RAW_RGBA as u8
+        return raw_len
+    end
+
+    // Decodes QOI / LZ4_RGBA / RAW_RGBA tile described by hdr into tw * th * 4 RGBA8 bytes.
+    export function decode_tile_to_rgba(hdr: *const rdes.RdesTileHdr, data: *const u8, dst_rgba: *u8, dst_cap: u32): bool
+        if hdr == (0 as *const rdes.RdesTileHdr) or data == (0 as *const u8) or dst_rgba == (0 as *u8) then
+            return false
+        end
+        local tw: u32 = hdr.w as u32
+        local th: u32 = hdr.h as u32
+        local codec: u8 = hdr.codec
+        local data_len: u32 = hdr.data_len
+        if tw == 0 or th == 0 or tw > 256 or th > 256 then
+            return false
+        end
+        local need: u32 = tw * th * 4
+        if dst_cap < need then
+            return false
+        end
+
+        if codec == (rdes.RDES_CODEC_QOI as u8) then
+            local info: qoi.QoiInfo
+            local ok: bool = qoi.decode_rgba8(data, data_len as usize, dst_rgba, dst_cap as usize, &info)
+            if not ok then
+                return false
+            end
+            if info.width ~= tw or info.height ~= th then
+                return false
+            end
+            return true
+        elseif codec == (rdes.RDES_CODEC_LZ4_RGBA as u8) then
+            local out_len: usize, ok: bool = lz4.decompress(data, data_len as usize, dst_rgba, need as usize)
+            return ok and (out_len == (need as usize))
+        elseif codec == (rdes.RDES_CODEC_RAW_RGBA as u8) then
+            if data_len ~= need then
+                return false
+            end
+            copy_bytes(dst_rgba, data, need)
+            return true
+        end
+        return false
+    end
+
+    // Composites a decoded RGBA8 tile at rect into a host RGBA8 framebuffer (clipped safely).
+    export function blit_rgba_tile_to_fb(src_rgba: *const u8, rect: *const proto.DamageRect, fb_rgba: *u8, fb_w: u32, fb_h: u32)
+        if src_rgba == (0 as *const u8) or rect == (0 as *const proto.DamageRect) or fb_rgba == (0 as *u8) then
+            return
+        end
+        local tx: u32 = rect.x
+        local ty: u32 = rect.y
+        local tw: u32 = rect.width
+        local th: u32 = rect.height
+        if tw == 0 or th == 0 or fb_w == 0 or fb_h == 0 then
+            return
+        end
+        if tx >= fb_w or ty >= fb_h then
+            return
+        end
+        local cw: u32 = tw
+        if cw > (fb_w - tx) then
+            cw = fb_w - tx
+        end
+        local ch: u32 = th
+        if ch > (fb_h - ty) then
+            ch = fb_h - ty
+        end
+        local row_bytes: u32 = cw * 4
+        local row: u32 = 0
+        while row < ch do
+            local src_off: usize = ((row as usize) * (tw as usize)) * 4
+            local dst_off: usize = ((((ty + row) as usize) * (fb_w as usize)) + (tx as usize)) * 4
+            local sp: *const u8 = ((src_rgba as usize) + src_off) as *const u8
+            local dp: *u8 = ((fb_rgba as usize) + dst_off) as *u8
+            copy_bytes(dp, sp, row_bytes)
+            row += 1
+        end
+    end
+
+    // Counts how many <= 256x256 subtiles a clamped DamageRect list expands into.
+    export function count_subtiles_for_rects(rects: *const proto.DamageRect, rect_count: u32, max_w: u32, max_h: u32): u32
+        if rects == (0 as *const proto.DamageRect) or rect_count == 0 or max_w == 0 or max_h == 0 then
+            return 0
+        end
+        local total: u32 = 0
+        local i: u32 = 0
+        while i < rect_count do
+            local rp: *const proto.DamageRect = ((rects as usize) + ((i as usize) * 16)) as *const proto.DamageRect
+            local x: u32 = rp.x
+            local y: u32 = rp.y
+            local w: u32 = rp.width
+            local h: u32 = rp.height
+            if x < max_w and y < max_h and w > 0 and h > 0 then
+                if w > (max_w - x) then
+                    w = max_w - x
+                end
+                if h > (max_h - y) then
+                    h = max_h - y
+                end
+                local nx: u32 = (w + 255) >> 8
+                local ny: u32 = (h + 255) >> 8
+                total += nx * ny
+            end
+            i += 1
+        end
+        return total
+    end
+
+end

@@ -67,6 +67,8 @@ NETWORK_X64      := $(BUILD_DIR)/x64/network.exe
 NETWORK_ARM64    := $(BUILD_DIR)/arm64/network.exe
 HTTP_X64         := $(BUILD_DIR)/x64/http.exe
 HTTP_ARM64       := $(BUILD_DIR)/arm64/http.exe
+REMOTE_X64       := $(BUILD_DIR)/x64/remote.exe
+REMOTE_ARM64     := $(BUILD_DIR)/arm64/remote.exe
 ROOTS_RPKI       := $(BUILD_DIR)/roots.rpki
 STORAGE_X64      := $(BUILD_DIR)/x64/storage.exe
 STORAGE_ARM64    := $(BUILD_DIR)/arm64/storage.exe
@@ -282,13 +284,16 @@ define BUILD_HOST_TEST
 	@chmod +x $(1)
 endef
 
-user: $(OVERSEER_X64) $(OVERSEER_ARM64) $(M4CHK_X64) $(M4CHK_ARM64) $(NETWORK_X64) $(NETWORK_ARM64) $(HTTP_X64) $(HTTP_ARM64) $(STORAGE_X64) $(STORAGE_ARM64) $(VOLUMES_X64) $(VOLUMES_ARM64) $(FAT32_SHIM_X64) $(FAT32_SHIM_ARM64) $(SHELL_X64) $(SHELL_ARM64) $(AGENT_X64) $(AGENT_ARM64) $(CLOCK_X64) $(CLOCK_ARM64) $(LUA_X64) $(LUA_ARM64) $(HELLO_X64) $(HELLO_ARM64) $(INFO_X64) $(INFO_ARM64) $(GLYF_X64) $(GLYF_ARM64) $(GIMG_X64) $(GIMG_ARM64) $(VEX_X64) $(VEX_ARM64) $(PACK_X64) $(PACK_ARM64) $(GFS_X64) $(GFS_ARM64) $(SIGNER_X64) $(SIGNER_ARM64) $(UPDATE_X64) $(UPDATE_ARM64) $(SAPPHIRE_X64) $(SAPPHIRE_ARM64) $(HYDRO_X64) $(HYDRO_ARM64) $(DRV_RNG_X64) $(DRV_RNG_ARM64) $(DRV_BLK_X64) $(DRV_BLK_ARM64) $(DRV_NET_X64) $(DRV_NET_ARM64) $(DRV_NVME_X64) $(DRV_NVME_ARM64) $(DRV_E1000E_X64) $(DRV_E1000E_ARM64) $(DRV_IGB_X64) $(DRV_IGB_ARM64) $(DRV_R8169_X64) $(DRV_R8169_ARM64) $(DRV_XHCI_X64) $(DRV_XHCI_ARM64) $(DRV_DISP_INTEL_X64) $(DRV_DISP_INTEL_ARM64) $(AUDIO_X64) $(AUDIO_ARM64) $(PORYGON_X64) $(PORYGON_ARM64) $(WINGULL_X64) $(WINGULL_ARM64) $(PELIPPER_X64) $(PELIPPER_ARM64) $(EMERALD_X64) $(EMERALD_ARM64) $(MILOTIC_X64) $(MILOTIC_ARM64) $(TERMINAL_X64) $(TERMINAL_ARM64) $(CODE_X64) $(CODE_ARM64)
+user: $(OVERSEER_X64) $(OVERSEER_ARM64) $(M4CHK_X64) $(M4CHK_ARM64) $(NETWORK_X64) $(NETWORK_ARM64) $(HTTP_X64) $(HTTP_ARM64) $(REMOTE_X64) $(REMOTE_ARM64) $(STORAGE_X64) $(STORAGE_ARM64) $(VOLUMES_X64) $(VOLUMES_ARM64) $(FAT32_SHIM_X64) $(FAT32_SHIM_ARM64) $(SHELL_X64) $(SHELL_ARM64) $(AGENT_X64) $(AGENT_ARM64) $(CLOCK_X64) $(CLOCK_ARM64) $(LUA_X64) $(LUA_ARM64) $(HELLO_X64) $(HELLO_ARM64) $(INFO_X64) $(INFO_ARM64) $(GLYF_X64) $(GLYF_ARM64) $(GIMG_X64) $(GIMG_ARM64) $(VEX_X64) $(VEX_ARM64) $(PACK_X64) $(PACK_ARM64) $(GFS_X64) $(GFS_ARM64) $(SIGNER_X64) $(SIGNER_ARM64) $(UPDATE_X64) $(UPDATE_ARM64) $(SAPPHIRE_X64) $(SAPPHIRE_ARM64) $(HYDRO_X64) $(HYDRO_ARM64) $(DRV_RNG_X64) $(DRV_RNG_ARM64) $(DRV_BLK_X64) $(DRV_BLK_ARM64) $(DRV_NET_X64) $(DRV_NET_ARM64) $(DRV_NVME_X64) $(DRV_NVME_ARM64) $(DRV_E1000E_X64) $(DRV_E1000E_ARM64) $(DRV_IGB_X64) $(DRV_IGB_ARM64) $(DRV_R8169_X64) $(DRV_R8169_ARM64) $(DRV_XHCI_X64) $(DRV_XHCI_ARM64) $(DRV_DISP_INTEL_X64) $(DRV_DISP_INTEL_ARM64) $(AUDIO_X64) $(AUDIO_ARM64) $(PORYGON_X64) $(PORYGON_ARM64) $(WINGULL_X64) $(WINGULL_ARM64) $(PELIPPER_X64) $(PELIPPER_ARM64) $(EMERALD_X64) $(EMERALD_ARM64) $(MILOTIC_X64) $(MILOTIC_ARM64) $(TERMINAL_X64) $(TERMINAL_ARM64) $(CODE_X64) $(CODE_ARM64)
 
 # ---- Userspace Hydro -> Portable Kyogre .asm Modules ----
 user/network/tcp_core.asm: user/network/tcp_core.hydro
 	$(HYDRO) compile -t portable -I . -I $(SAPPHIRE_ROOT) $< -o $@
 
 user/http/http_core.asm: user/http/http_core.hydro
+	$(HYDRO) compile -t portable -I . -I $(SAPPHIRE_ROOT) $< -o $@
+
+user/remote/rdes_core.asm: user/remote/rdes_core.hydro user/remote/rdes_proto.asm user/lib/emerald/protocol.asm
 	$(HYDRO) compile -t portable -I . -I $(SAPPHIRE_ROOT) $< -o $@
 
 user/drivers/audio/audio_core.asm: user/drivers/audio/audio_core.hydro
@@ -389,6 +394,14 @@ $(HTTP_X64): user/http/http.asm user/http/http_core.asm user/lib/system_calls.as
 
 $(HTTP_ARM64): user/http/http.asm user/http/http_core.asm user/lib/system_calls.asm user/lib/network_messages.asm user/lib/http_messages.asm user/lib/tls_stream.asm user/lib/tls_roots.asm $(wildcard src/l0_abi/*.asm) | $(BUILD_DIR)
 	$(BUILD_USER_ARM64)
+
+$(REMOTE_X64): user/remote/remote.asm user/remote/rdes_core.asm user/remote/rdes_proto.asm user/lib/emerald/protocol.asm user/lib/network_messages.asm user/lib/system_calls.asm $(wildcard src/l0_abi/*.asm) $(GCHECK_TOOL) | $(BUILD_DIR)
+	$(BUILD_USER_X64)
+	./$(GCHECK_TOOL) exe --arch x86_64 --kind user $@
+
+$(REMOTE_ARM64): user/remote/remote.asm user/remote/rdes_core.asm user/remote/rdes_proto.asm user/lib/emerald/protocol.asm user/lib/network_messages.asm user/lib/system_calls.asm $(wildcard src/l0_abi/*.asm) $(GCHECK_TOOL) | $(BUILD_DIR)
+	$(BUILD_USER_ARM64)
+	./$(GCHECK_TOOL) exe --arch aarch64 --kind user $@
 
 $(ROOTS_RPKI): tools/mkroots.py | $(BUILD_DIR)
 	$(PYTHON) tools/mkroots.py --emit-rpki $@
@@ -748,13 +761,13 @@ $(CODE_APP_ARM64): user/apps/code/app.toml user/apps/code/icon.vex $(CODE_ARM64)
 
 initrd: $(INITRD_X64) $(INITRD_ARM64)
 
-$(INITRD_X64): $(OVERSEER_X64) $(M4CHK_X64) $(NETWORK_X64) $(HTTP_X64) $(STORAGE_X64) $(VOLUMES_X64) $(SHELL_X64) $(AGENT_X64) $(CLOCK_X64) $(LUA_X64) $(EMERALD_X64) $(PORYGON_X64) $(WINGULL_X64) $(PELIPPER_X64) $(MILOTIC_X64) $(TERMINAL_X64) $(DRV_IGB_X64) $(DRV_R8169_X64) $(AUDIO_X64) $(EMERALD_GRD) $(ROOTS_RPKI) user/boot.toml user/startup.lua $(PACK_TOOL) $(GCHECK_TOOL)
-	./$(GCHECK_TOOL) exe --arch x86_64 --kind user $(OVERSEER_X64) $(M4CHK_X64) $(NETWORK_X64) $(HTTP_X64) $(STORAGE_X64) $(VOLUMES_X64) $(SHELL_X64) $(AGENT_X64) $(CLOCK_X64) $(LUA_X64) $(EMERALD_X64) $(PORYGON_X64) $(WINGULL_X64) $(PELIPPER_X64) $(MILOTIC_X64) $(TERMINAL_X64) $(DRV_IGB_X64) $(DRV_R8169_X64) $(AUDIO_X64)
-	./$(PACK_TOOL) initrd -o $@ overseer.exe=$(OVERSEER_X64) m4_check.exe=$(M4CHK_X64) network.exe=$(NETWORK_X64) http.exe=$(HTTP_X64) storage.exe=$(STORAGE_X64) volumes.exe=$(VOLUMES_X64) shell.exe=$(SHELL_X64) agent.exe=$(AGENT_X64) clock.exe=$(CLOCK_X64) lua.exe=$(LUA_X64) emerald.exe=$(EMERALD_X64) porygon.exe=$(PORYGON_X64) wingull.exe=$(WINGULL_X64) pelipper.exe=$(PELIPPER_X64) milotic.exe=$(MILOTIC_X64) terminal.exe=$(TERMINAL_X64) igb.exe=$(DRV_IGB_X64) r8169.exe=$(DRV_R8169_X64) audio.exe=$(AUDIO_X64) emerald.grd=$(EMERALD_GRD) roots.rpki=$(ROOTS_RPKI) boot.toml=user/boot.toml startup.lua=user/startup.lua
+$(INITRD_X64): $(OVERSEER_X64) $(M4CHK_X64) $(NETWORK_X64) $(HTTP_X64) $(REMOTE_X64) $(STORAGE_X64) $(VOLUMES_X64) $(SHELL_X64) $(AGENT_X64) $(CLOCK_X64) $(LUA_X64) $(EMERALD_X64) $(PORYGON_X64) $(WINGULL_X64) $(PELIPPER_X64) $(MILOTIC_X64) $(TERMINAL_X64) $(DRV_IGB_X64) $(DRV_R8169_X64) $(AUDIO_X64) $(EMERALD_GRD) $(ROOTS_RPKI) user/boot.toml user/startup.lua $(PACK_TOOL) $(GCHECK_TOOL)
+	./$(GCHECK_TOOL) exe --arch x86_64 --kind user $(OVERSEER_X64) $(M4CHK_X64) $(NETWORK_X64) $(HTTP_X64) $(REMOTE_X64) $(STORAGE_X64) $(VOLUMES_X64) $(SHELL_X64) $(AGENT_X64) $(CLOCK_X64) $(LUA_X64) $(EMERALD_X64) $(PORYGON_X64) $(WINGULL_X64) $(PELIPPER_X64) $(MILOTIC_X64) $(TERMINAL_X64) $(DRV_IGB_X64) $(DRV_R8169_X64) $(AUDIO_X64)
+	./$(PACK_TOOL) initrd -o $@ overseer.exe=$(OVERSEER_X64) m4_check.exe=$(M4CHK_X64) network.exe=$(NETWORK_X64) http.exe=$(HTTP_X64) remote.exe=$(REMOTE_X64) storage.exe=$(STORAGE_X64) volumes.exe=$(VOLUMES_X64) shell.exe=$(SHELL_X64) agent.exe=$(AGENT_X64) clock.exe=$(CLOCK_X64) lua.exe=$(LUA_X64) emerald.exe=$(EMERALD_X64) porygon.exe=$(PORYGON_X64) wingull.exe=$(WINGULL_X64) pelipper.exe=$(PELIPPER_X64) milotic.exe=$(MILOTIC_X64) terminal.exe=$(TERMINAL_X64) igb.exe=$(DRV_IGB_X64) r8169.exe=$(DRV_R8169_X64) audio.exe=$(AUDIO_X64) emerald.grd=$(EMERALD_GRD) roots.rpki=$(ROOTS_RPKI) boot.toml=user/boot.toml startup.lua=user/startup.lua
 
-$(INITRD_ARM64): $(OVERSEER_ARM64) $(M4CHK_ARM64) $(NETWORK_ARM64) $(HTTP_ARM64) $(STORAGE_ARM64) $(VOLUMES_ARM64) $(SHELL_ARM64) $(AGENT_ARM64) $(CLOCK_ARM64) $(LUA_ARM64) $(EMERALD_ARM64) $(PORYGON_ARM64) $(WINGULL_ARM64) $(PELIPPER_ARM64) $(MILOTIC_ARM64) $(TERMINAL_ARM64) $(DRV_IGB_ARM64) $(DRV_R8169_ARM64) $(AUDIO_ARM64) $(EMERALD_GRD) $(ROOTS_RPKI) user/boot.toml user/startup.lua $(PACK_TOOL) $(GCHECK_TOOL)
-	./$(GCHECK_TOOL) exe --arch aarch64 --kind user $(OVERSEER_ARM64) $(M4CHK_ARM64) $(NETWORK_ARM64) $(HTTP_ARM64) $(STORAGE_ARM64) $(VOLUMES_ARM64) $(SHELL_ARM64) $(AGENT_ARM64) $(CLOCK_ARM64) $(LUA_ARM64) $(EMERALD_ARM64) $(PORYGON_ARM64) $(WINGULL_ARM64) $(PELIPPER_ARM64) $(MILOTIC_ARM64) $(TERMINAL_ARM64) $(DRV_IGB_ARM64) $(DRV_R8169_ARM64) $(AUDIO_ARM64)
-	./$(PACK_TOOL) initrd -o $@ overseer.exe=$(OVERSEER_ARM64) m4_check.exe=$(M4CHK_ARM64) network.exe=$(NETWORK_ARM64) http.exe=$(HTTP_ARM64) storage.exe=$(STORAGE_ARM64) volumes.exe=$(VOLUMES_ARM64) shell.exe=$(SHELL_ARM64) agent.exe=$(AGENT_ARM64) clock.exe=$(CLOCK_ARM64) lua.exe=$(LUA_ARM64) emerald.exe=$(EMERALD_ARM64) porygon.exe=$(PORYGON_ARM64) wingull.exe=$(WINGULL_ARM64) pelipper.exe=$(PELIPPER_ARM64) milotic.exe=$(MILOTIC_ARM64) terminal.exe=$(TERMINAL_ARM64) igb.exe=$(DRV_IGB_ARM64) r8169.exe=$(DRV_R8169_ARM64) audio.exe=$(AUDIO_ARM64) emerald.grd=$(EMERALD_GRD) roots.rpki=$(ROOTS_RPKI) boot.toml=user/boot.toml startup.lua=user/startup.lua
+$(INITRD_ARM64): $(OVERSEER_ARM64) $(M4CHK_ARM64) $(NETWORK_ARM64) $(HTTP_ARM64) $(REMOTE_ARM64) $(STORAGE_ARM64) $(VOLUMES_ARM64) $(SHELL_ARM64) $(AGENT_ARM64) $(CLOCK_ARM64) $(LUA_ARM64) $(EMERALD_ARM64) $(PORYGON_ARM64) $(WINGULL_ARM64) $(PELIPPER_ARM64) $(MILOTIC_ARM64) $(TERMINAL_ARM64) $(DRV_IGB_ARM64) $(DRV_R8169_ARM64) $(AUDIO_ARM64) $(EMERALD_GRD) $(ROOTS_RPKI) user/boot.toml user/startup.lua $(PACK_TOOL) $(GCHECK_TOOL)
+	./$(GCHECK_TOOL) exe --arch aarch64 --kind user $(OVERSEER_ARM64) $(M4CHK_ARM64) $(NETWORK_ARM64) $(HTTP_ARM64) $(REMOTE_ARM64) $(STORAGE_ARM64) $(VOLUMES_ARM64) $(SHELL_ARM64) $(AGENT_ARM64) $(CLOCK_ARM64) $(LUA_ARM64) $(EMERALD_ARM64) $(PORYGON_ARM64) $(WINGULL_ARM64) $(PELIPPER_ARM64) $(MILOTIC_ARM64) $(TERMINAL_ARM64) $(DRV_IGB_ARM64) $(DRV_R8169_ARM64) $(AUDIO_ARM64)
+	./$(PACK_TOOL) initrd -o $@ overseer.exe=$(OVERSEER_ARM64) m4_check.exe=$(M4CHK_ARM64) network.exe=$(NETWORK_ARM64) http.exe=$(HTTP_ARM64) remote.exe=$(REMOTE_ARM64) storage.exe=$(STORAGE_ARM64) volumes.exe=$(VOLUMES_ARM64) shell.exe=$(SHELL_ARM64) agent.exe=$(AGENT_ARM64) clock.exe=$(CLOCK_ARM64) lua.exe=$(LUA_ARM64) emerald.exe=$(EMERALD_ARM64) porygon.exe=$(PORYGON_ARM64) wingull.exe=$(WINGULL_ARM64) pelipper.exe=$(PELIPPER_ARM64) milotic.exe=$(MILOTIC_ARM64) terminal.exe=$(TERMINAL_ARM64) igb.exe=$(DRV_IGB_ARM64) r8169.exe=$(DRV_R8169_ARM64) audio.exe=$(AUDIO_ARM64) emerald.grd=$(EMERALD_GRD) roots.rpki=$(ROOTS_RPKI) boot.toml=user/boot.toml startup.lua=user/startup.lua
 
 # ---- Static Gates (G0 contracts + --no-simd + [pin-clobber], G3 EXE1 W^X, G5 DAG/LOC/Stdlib) ----
 check-toolchain:
