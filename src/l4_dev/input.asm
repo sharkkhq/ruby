@@ -621,11 +621,17 @@ region text
             if a0 ~= 0 then
                 t1 |= devt.MOD_CTRL
             end
-            // Alt (bits 4..5)
+            // Left Alt (bit 4)
             a0 = t0
-            a0 &= 0x30
+            a0 &= 0x10
             if a0 ~= 0 then
                 t1 |= devt.MOD_ALT
+            end
+            // Right Alt / AltGr (bit 5, HID 0xE6)
+            a0 = t0
+            a0 &= 0x20
+            if a0 ~= 0 then
+                t1 |= devt.MOD_ALTGR
             end
             // Super (bits 6..7)
             a0 = t0

@@ -76,6 +76,7 @@ MOD_CAPS                     = 1 << 1
 MOD_CTRL                     = 1 << 2
 MOD_ALT                      = 1 << 3
 MOD_SUPER                    = 1 << 4
+MOD_ALTGR                    = 1 << 5
 HID_PAGE_KEYBOARD            = 0x07
 
 // ---- Frozen Wire Structs ----

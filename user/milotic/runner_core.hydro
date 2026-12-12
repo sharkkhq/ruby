@@ -123,6 +123,8 @@ export const NAT_READER_CLOSE: u32         = 157
 export const NAT_USER_OP: u32              = 158
 export const NAT_UI_LOCK_SESSION: u32      = 159
 export const NAT_UI_NET_FETCH: u32         = 160
+export const NAT_UI_SET_KEYMAP: u32        = 161
+export const NAT_UI_GET_KEYMAP: u32        = 162
 
 // Kahlua value layout mirrors (verified against user/kahlua/kahlua/kahlua_core.hydro)
 const KVAL_NIL: u32   = 0
@@ -269,6 +271,9 @@ export struct RunnerState
     prefs_text_scale:     u32
     prefs_natural_scroll: u32
     prefs_reduce_motion:  u32
+    keymap_pending:       u32
+    keymap_req_id:        u32
+    live_keymap_id:       u32
     media_kind:           u32
     media_node_id:        i32
     media_w:              u32
@@ -607,6 +612,9 @@ region text
         runner.prefs_text_scale = 0xFFFFFFFF
         runner.prefs_natural_scroll = 0xFFFFFFFF
         runner.prefs_reduce_motion = 0xFFFFFFFF
+        runner.keymap_pending = 0
+        runner.keymap_req_id = 0
+        runner.live_keymap_id = 0
         runner.media_kind = mtypes.MEDIA_KIND_NONE
         runner.media_node_id = -1
         runner.media_w = 0
@@ -949,6 +957,13 @@ region text
             return 0
         end
         local hdr: *const proto.Header = msg_ptr as *const proto.Header
+        if hdr.kind == (proto.SHELL_SET_KEYMAP as u16) then
+            if hdr.aux < (proto.KEYMAP_COUNT as u32) and runner.live_keymap_id ~= hdr.aux then
+                runner.live_keymap_id = hdr.aux
+                return 1
+            end
+            return 0
+        end
         if hdr.kind == (proto.SHELL_DISPLAY_INFO as u16) then
             if msg_len < (sizeof(proto.DisplayInfoMsg) as u64) then
                 return 0
@@ -3711,6 +3726,23 @@ region text
             if nargs >= 10 then runner.prefs_reduce_motion = extract_pref_u32(arg_slot(vm, nargs, 9)) end
             runner.prefs_pending = 1
             return 0
+
+        when NAT_UI_SET_KEYMAP then
+            if nargs >= 1 then
+                local km_id: u32 = extract_pref_u32(arg_slot(vm, nargs, 0))
+                if km_id < (proto.KEYMAP_COUNT as u32) or km_id == (proto.KEYMAP_CYCLE as u32) then
+                    runner.keymap_req_id = km_id
+                    runner.keymap_pending = 1
+                    if km_id < (proto.KEYMAP_COUNT as u32) then
+                        runner.live_keymap_id = km_id
+                    end
+                end
+            end
+            return 0
+
+        when NAT_UI_GET_KEYMAP then
+            kcore.kval_set_int(arg_slot(vm, nargs, 0) as *u8, runner.live_keymap_id as i64)
+            return 1
 
         when NAT_UI_FOCUS then
             local nid: i32 = -1

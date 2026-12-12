@@ -127,6 +127,8 @@ app = {
         return ui_show_toast(m)
     end,
     every = function(self, ms, fn_name) return ui_set_interval(ms, fn_name) end,
+    set_keymap = function(self, id) ui_set_keymap(id); return self end,
+    keymap = function(self) return ui_get_keymap() end,
     lock = function(self) return ui_lock_session() end,
     close = function(self) return ui_close() end,
 }

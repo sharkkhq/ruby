@@ -189,6 +189,18 @@ SHELL_UNLOCK_ATTEMPT   = 224                    // Porygon -> Emerald: UnlockAtt
 SHELL_UNLOCK_RESULT    = 225                    // Emerald -> Porygon: Header (aux: 0=unlock, 1=error, 2=rate-limited; serial=cooldown_ms)
 SHELL_LOG_OUT          = 226                    // Wingull / Porygon lock screen -> Emerald: clean session logout / switch user
 SHELL_USER_OP          = 227                    // Settings -> Emerald -> Overseer -> Settings: UserOpMsg (info/passwd/create/list)
+SHELL_SET_KEYMAP       = 229                    // Porygon/Wingull/Klink <-> Emerald: Header (aux = KEYMAP_* 0..6, or KEYMAP_CYCLE)
+
+// ---- Keyboard Layout IDs (SHELL_SET_KEYMAP header.aux) ----
+KEYMAP_US              = 0
+KEYMAP_UK              = 1
+KEYMAP_DE              = 2
+KEYMAP_FR              = 3
+KEYMAP_ES              = 4
+KEYMAP_DVORAK          = 5
+KEYMAP_COLEMAK         = 6
+KEYMAP_COUNT           = 7
+KEYMAP_CYCLE           = 0xFFFFFFFF
 
 // ---- Display Info Flags (DisplayInfoMsg.flags) ----
 DISPLAY_FLAG_HAS_EDID  = 0x0001

@@ -499,6 +499,8 @@ region rodata, alloc, align=16
     str_ui_launch_app:      byte "ui_launch_app"
     str_ui_notify:          byte "ui_notify"
     str_ui_set_prefs:       byte "ui_set_prefs"
+    str_ui_set_keymap:      byte "ui_set_keymap"
+    str_ui_get_keymap:      byte "ui_get_keymap"
     str_fs_mkdir:           byte "fs_mkdir"
     str_fs_rename:          byte "fs_rename"
     str_fs_delete:          byte "fs_delete"
@@ -3283,6 +3285,22 @@ region text, exec, align=16
                     addr_stack @a1, frame.preq
                     invoke window.send_prefs
                 end
+
+                // 7. SHELL_SET_KEYMAP via window.send_header
+                addr @t0, runner
+                t1:32 = mem32[t0 + rcore.RunnerState.keymap_pending]
+                if t1:32 ~= 0 then
+                    t1 = 0
+                    mem32[t0 + rcore.RunnerState.keymap_pending] = t1:32
+                    a3:32 = mem32[t0 + rcore.RunnerState.keymap_req_id]
+                    addr @t0, rstate
+                    a0 = mem64[t0 + RuntimeState.settings_h]
+                    if a0 ~= 0 then
+                        a1 = proto.SHELL_SET_KEYMAP
+                        a2 = 0
+                        invoke window.send_header
+                    end
+                end
             .done:
             end
             ret
@@ -4304,6 +4322,18 @@ region text, exec, align=16
                 addr @a1, str_ui_set_prefs
                 a2 = 12
                 a3 = rcore.NAT_UI_SET_PREFS
+                invoke kvm.kahlua_vm_register_native
+
+                addr @a0, kahlua_vm
+                addr @a1, str_ui_set_keymap
+                a2 = 13
+                a3 = rcore.NAT_UI_SET_KEYMAP
+                invoke kvm.kahlua_vm_register_native
+
+                addr @a0, kahlua_vm
+                addr @a1, str_ui_get_keymap
+                a2 = 13
+                a3 = rcore.NAT_UI_GET_KEYMAP
                 invoke kvm.kahlua_vm_register_native
 
                 addr @a0, kahlua_vm
