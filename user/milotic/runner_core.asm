@@ -24,6 +24,7 @@ import "user/kahlua/kahlua/kahlua_core.asm" as kcore
 HANDLE_EXTRA = 65543
 HANDLE_STORAGE = 65544
 HANDLE_TELEMETRY = 65545
+HANDLE_VOLUMES = 65547
 HANDLE_NETWORK = 65548
 EXTRA_NONE = 0
 EXTRA_SETTINGS = 1
@@ -1906,7 +1907,7 @@ parse_bundle_manifest:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             a0 := t0
-            addr.near @t0, _hstr_1253
+            addr.near @t0, _hstr_1260
             a1 := t0
             t0 = 9
             a2 := t0
@@ -1923,7 +1924,7 @@ parse_bundle_manifest:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             a0 := t0
-            addr.near @t0, _hstr_1267
+            addr.near @t0, _hstr_1274
             a1 := t0
             t0 = 9
             a2 := t0
@@ -1941,7 +1942,7 @@ parse_bundle_manifest:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             a0 := t0
-            addr.near @t0, _hstr_1281
+            addr.near @t0, _hstr_1288
             a1 := t0
             t0 = 8
             a2 := t0
@@ -1959,7 +1960,7 @@ parse_bundle_manifest:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             a0 := t0
-            addr.near @t0, _hstr_1295
+            addr.near @t0, _hstr_1302
             a1 := t0
             t0 = 8
             a2 := t0
@@ -2116,7 +2117,7 @@ parse_bundle_manifest:
             a0 := t0
             t0 := r_s3
             a1 := t0
-            addr.near @t0, _hstr_1428
+            addr.near @t0, _hstr_1435
             a2 := t0
             t0 = 10
             a3 := t0
@@ -2155,7 +2156,7 @@ parse_bundle_manifest:
             a0 := t0
             t0 := r_s3
             a1 := t0
-            addr.near @t0, _hstr_1463
+            addr.near @t0, _hstr_1470
             a2 := t0
             t0 = 4
             a3 := t0
@@ -2194,7 +2195,7 @@ parse_bundle_manifest:
             a0 := t0
             t0 := r_s3
             a1 := t0
-            addr.near @t0, _hstr_1498
+            addr.near @t0, _hstr_1505
             a2 := t0
             t0 = 4
             a3 := t0
@@ -2246,7 +2247,7 @@ parse_bundle_manifest:
             a0 := t0
             t0 := r_s3
             a1 := t0
-            addr.near @t0, _hstr_1530
+            addr.near @t0, _hstr_1537
             a2 := t0
             t0 = 5
             a3 := t0
@@ -2299,7 +2300,7 @@ parse_bundle_manifest:
             a0 := t0
             t0 := r_s3
             a1 := t0
-            addr.near @t0, _hstr_1562
+            addr.near @t0, _hstr_1569
             a2 := t0
             t0 = 5
             a3 := t0
@@ -2352,7 +2353,7 @@ parse_bundle_manifest:
             a0 := t0
             t0 := r_s3
             a1 := t0
-            addr.near @t0, _hstr_1594
+            addr.near @t0, _hstr_1601
             a2 := t0
             t0 = 4
             a3 := t0
@@ -2502,7 +2503,7 @@ load_bundle_files:
             a0 := t0
             t0 := r_s2
             a1 := t0
-            addr.near @t0, _hstr_1695
+            addr.near @t0, _hstr_1702
             a2 := t0
             t0 = 8
             a3 := t0
@@ -4041,7 +4042,7 @@ load_document:
             t1 = 10392
             t0 += t1
             a0 := t0
-            addr.near @t0, _hstr_2804
+            addr.near @t0, _hstr_2811
             a1 := t0
             t0 = 27
             a2 := t0
@@ -4093,7 +4094,7 @@ load_document:
             a0 := t0
             t0 := r_s3
             a1 := t0
-            addr.near @t0, _hstr_2854
+            addr.near @t0, _hstr_2861
             a2 := t0
             t0 = 5
             a3 := t0
@@ -4103,7 +4104,7 @@ load_document:
             a0 := t0
             t0 := r_s3
             a1 := t0
-            addr.near @t0, _hstr_2864
+            addr.near @t0, _hstr_2871
             a2 := t0
             t0 = 6
             a3 := t0
@@ -4125,7 +4126,7 @@ load_document:
             a0 := t0
             t0 := r_s4
             a1 := t0
-            addr.near @t0, _hstr_2890
+            addr.near @t0, _hstr_2897
             a2 := t0
             t0 = 1
             a3 := t0
@@ -6129,7 +6130,7 @@ dismiss_toast:
             t0 += t1
             t0 = smem32[t0]
             a1 := t0
-            addr.near @t0, _hstr_4408
+            addr.near @t0, _hstr_4415
             a2 := t0
             t0 = 6
             a3 := t0
@@ -6282,7 +6283,7 @@ tick_animations:
             t0 += t1
             t0 = smem32[t0]
             a1 := t0
-            addr.near @t0, _hstr_4511
+            addr.near @t0, _hstr_4518
             a2 := t0
             t0 = 6
             a3 := t0
@@ -6388,7 +6389,7 @@ show_eval_error:
             a1 := t0
             t0 = 127
             a2 := t0
-            addr.near @t0, _hstr_4591
+            addr.near @t0, _hstr_4598
             a3 := t0
             t0 = 14
             a4 := t0
@@ -6622,7 +6623,7 @@ show_eval_error:
             a1 := t0
             t0 = 127
             a2 := t0
-            addr.near @t0, _hstr_4726
+            addr.near @t0, _hstr_4733
             a3 := t0
             t0 = 15
             a4 := t0
@@ -6645,7 +6646,7 @@ show_eval_error:
             a1 := t0
             t0 = 127
             a2 := t0
-            addr.near @t0, _hstr_4743
+            addr.near @t0, _hstr_4750
             a3 := t0
             t0 = 15
             a4 := t0
@@ -6668,7 +6669,7 @@ show_eval_error:
             a1 := t0
             t0 = 127
             a2 := t0
-            addr.near @t0, _hstr_4760
+            addr.near @t0, _hstr_4767
             a3 := t0
             t0 = 14
             a4 := t0
@@ -6691,7 +6692,7 @@ show_eval_error:
             a1 := t0
             t0 = 127
             a2 := t0
-            addr.near @t0, _hstr_4777
+            addr.near @t0, _hstr_4784
             a3 := t0
             t0 = 13
             a4 := t0
@@ -6711,7 +6712,7 @@ show_eval_error:
             a1 := t0
             t0 = 127
             a2 := t0
-            addr.near @t0, _hstr_4791
+            addr.near @t0, _hstr_4798
             a3 := t0
             t0 = 13
             a4 := t0
@@ -6830,7 +6831,7 @@ show_eval_error:
             t0 += t1
             t0 = smem32[t0]
             a1 := t0
-            addr.near @t0, _hstr_4873
+            addr.near @t0, _hstr_4880
             a2 := t0
             t0 = 6
             a3 := t0
@@ -9273,7 +9274,7 @@ hid_key_name:
             if t0 == t1 then
             t0 := r_s1
             a0 := t0
-            addr.near @t0, _hstr_6820
+            addr.near @t0, _hstr_6827
             a1 := t0
             t0 = 5
             a2 := t0
@@ -9287,7 +9288,7 @@ hid_key_name:
             if t0 == t1 then
             t0 := r_s1
             a0 := t0
-            addr.near @t0, _hstr_6832
+            addr.near @t0, _hstr_6839
             a1 := t0
             t0 = 6
             a2 := t0
@@ -9301,7 +9302,7 @@ hid_key_name:
             if t0 == t1 then
             t0 := r_s1
             a0 := t0
-            addr.near @t0, _hstr_6844
+            addr.near @t0, _hstr_6851
             a1 := t0
             t0 = 9
             a2 := t0
@@ -9315,7 +9316,7 @@ hid_key_name:
             if t0 == t1 then
             t0 := r_s1
             a0 := t0
-            addr.near @t0, _hstr_6856
+            addr.near @t0, _hstr_6863
             a1 := t0
             t0 = 3
             a2 := t0
@@ -9329,7 +9330,7 @@ hid_key_name:
             if t0 == t1 then
             t0 := r_s1
             a0 := t0
-            addr.near @t0, _hstr_6868
+            addr.near @t0, _hstr_6875
             a1 := t0
             t0 = 5
             a2 := t0
@@ -9487,7 +9488,7 @@ hid_key_name:
             if t0 == t1 then
             t0 := r_s1
             a0 := t0
-            addr.near @t0, _hstr_6965
+            addr.near @t0, _hstr_6972
             a1 := t0
             t0 = 5
             a2 := t0
@@ -9647,7 +9648,7 @@ hid_key_name:
             if t0 == t1 then
             t0 := r_s1
             a0 := t0
-            addr.near @t0, _hstr_7064
+            addr.near @t0, _hstr_7071
             a1 := t0
             t0 = 4
             a2 := t0
@@ -9661,7 +9662,7 @@ hid_key_name:
             if t0 == t1 then
             t0 := r_s1
             a0 := t0
-            addr.near @t0, _hstr_7076
+            addr.near @t0, _hstr_7083
             a1 := t0
             t0 = 7
             a2 := t0
@@ -9675,7 +9676,7 @@ hid_key_name:
             if t0 == t1 then
             t0 := r_s1
             a0 := t0
-            addr.near @t0, _hstr_7088
+            addr.near @t0, _hstr_7095
             a1 := t0
             t0 = 6
             a2 := t0
@@ -9689,7 +9690,7 @@ hid_key_name:
             if t0 == t1 then
             t0 := r_s1
             a0 := t0
-            addr.near @t0, _hstr_7100
+            addr.near @t0, _hstr_7107
             a1 := t0
             t0 = 3
             a2 := t0
@@ -9703,7 +9704,7 @@ hid_key_name:
             if t0 == t1 then
             t0 := r_s1
             a0 := t0
-            addr.near @t0, _hstr_7112
+            addr.near @t0, _hstr_7119
             a1 := t0
             t0 = 9
             a2 := t0
@@ -9717,7 +9718,7 @@ hid_key_name:
             if t0 == t1 then
             t0 := r_s1
             a0 := t0
-            addr.near @t0, _hstr_7124
+            addr.near @t0, _hstr_7131
             a1 := t0
             t0 = 5
             a2 := t0
@@ -9731,7 +9732,7 @@ hid_key_name:
             if t0 == t1 then
             t0 := r_s1
             a0 := t0
-            addr.near @t0, _hstr_7136
+            addr.near @t0, _hstr_7143
             a1 := t0
             t0 = 4
             a2 := t0
@@ -9745,7 +9746,7 @@ hid_key_name:
             if t0 == t1 then
             t0 := r_s1
             a0 := t0
-            addr.near @t0, _hstr_7148
+            addr.near @t0, _hstr_7155
             a1 := t0
             t0 = 4
             a2 := t0
@@ -9759,7 +9760,7 @@ hid_key_name:
             if t0 == t1 then
             t0 := r_s1
             a0 := t0
-            addr.near @t0, _hstr_7160
+            addr.near @t0, _hstr_7167
             a1 := t0
             t0 = 2
             a2 := t0
@@ -9894,7 +9895,7 @@ format_clipboard_callback:
             a1 := t0
             t0 := r_s1
             a2 := t0
-            addr.near @t0, _hstr_7268
+            addr.near @t0, _hstr_7275
             a3 := t0
             t0 = 65
             a4 := t0
@@ -9929,7 +9930,7 @@ format_clipboard_callback:
             a1 := t0
             t0 := r_s1
             a2 := t0
-            addr.near @t0, _hstr_7293
+            addr.near @t0, _hstr_7300
             a3 := t0
             t0 = 6
             a4 := t0
@@ -9969,7 +9970,7 @@ format_appearance_callback:
             a1 := t0
             t0 := r_s1
             a2 := t0
-            addr.near @t0, _hstr_7325
+            addr.near @t0, _hstr_7332
             a3 := t0
             t0 = 72
             a4 := t0
@@ -10046,7 +10047,7 @@ format_appearance_callback:
             a1 := t0
             t0 := r_s1
             a2 := t0
-            addr.near @t0, _hstr_7383
+            addr.near @t0, _hstr_7390
             a3 := t0
             t0 = 5
             a4 := t0
@@ -10086,7 +10087,7 @@ format_resize_callback:
             a1 := t0
             t0 := r_s1
             a2 := t0
-            addr.near @t0, _hstr_7415
+            addr.near @t0, _hstr_7422
             a3 := t0
             t0 = 48
             a4 := t0
@@ -10138,7 +10139,7 @@ format_resize_callback:
             a1 := t0
             t0 := r_s1
             a2 := t0
-            addr.near @t0, _hstr_7454
+            addr.near @t0, _hstr_7461
             a3 := t0
             t0 = 5
             a4 := t0
@@ -10178,7 +10179,7 @@ format_prefs_callback:
             a1 := t0
             t0 := r_s1
             a2 := t0
-            addr.near @t0, _hstr_7486
+            addr.near @t0, _hstr_7493
             a3 := t0
             t0 = 62
             a4 := t0
@@ -10430,7 +10431,7 @@ format_prefs_callback:
             a1 := t0
             t0 := r_s1
             a2 := t0
-            addr.near @t0, _hstr_7677
+            addr.near @t0, _hstr_7684
             a3 := t0
             t0 = 5
             a4 := t0
@@ -10516,7 +10517,7 @@ format_font_changed_callback:
             a1 := t0
             t0 := r_s2
             a2 := t0
-            addr.near @t0, _hstr_7733
+            addr.near @t0, _hstr_7740
             a3 := t0
             t0 = 65
             a4 := t0
@@ -10588,7 +10589,7 @@ format_interval_callback:
             a1 := t0
             t0 := r_s3
             a2 := t0
-            addr.near @t0, _hstr_7779
+            addr.near @t0, _hstr_7786
             a3 := t0
             t0 = 8
             a4 := t0
@@ -10623,7 +10624,7 @@ format_interval_callback:
             a1 := t0
             t0 := r_s3
             a2 := t0
-            addr.near @t0, _hstr_7804
+            addr.near @t0, _hstr_7811
             a3 := t0
             t0 = 21
             a4 := t0
@@ -10658,7 +10659,7 @@ format_interval_callback:
             a1 := t0
             t0 := r_s3
             a2 := t0
-            addr.near @t0, _hstr_7829
+            addr.near @t0, _hstr_7836
             a3 := t0
             t0 = 6
             a4 := t0
@@ -10776,7 +10777,7 @@ format_event_callback:
             a1 := t0
             t0 := r_s0
             a2 := t0
-            addr.near @t0, _hstr_7927
+            addr.near @t0, _hstr_7934
             a3 := t0
             t0 = 8
             a4 := t0
@@ -10809,7 +10810,7 @@ format_event_callback:
             a1 := t0
             t0 := r_s0
             a2 := t0
-            addr.near @t0, _hstr_7952
+            addr.near @t0, _hstr_7959
             a3 := t0
             t0 = 21
             a4 := t0
@@ -10889,7 +10890,7 @@ format_event_callback:
             a1 := t0
             t0 := r_s0
             a2 := t0
-            addr.near @t0, _hstr_8014
+            addr.near @t0, _hstr_8021
             a3 := t0
             t0 = 3
             a4 := t0
@@ -10934,7 +10935,7 @@ format_event_callback:
             a1 := t0
             t0 := r_s0
             a2 := t0
-            addr.near @t0, _hstr_8051
+            addr.near @t0, _hstr_8058
             a3 := t0
             t0 = 5
             a4 := t0
@@ -10982,7 +10983,7 @@ format_event_callback:
             a1 := t0
             t0 := r_s0
             a2 := t0
-            addr.near @t0, _hstr_8092
+            addr.near @t0, _hstr_8099
             a3 := t0
             t0 = 8
             a4 := t0
@@ -11017,7 +11018,7 @@ format_event_callback:
             a1 := t0
             t0 := r_s0
             a2 := t0
-            addr.near @t0, _hstr_8121
+            addr.near @t0, _hstr_8128
             a3 := t0
             t0 = 21
             a4 := t0
@@ -11052,7 +11053,7 @@ format_event_callback:
             a1 := t0
             t0 := r_s0
             a2 := t0
-            addr.near @t0, _hstr_8150
+            addr.near @t0, _hstr_8157
             a3 := t0
             t0 = 6
             a4 := t0
@@ -11102,7 +11103,7 @@ format_event_callback:
             a1 := t0
             t0 := r_s0
             a2 := t0
-            addr.near @t0, _hstr_8191
+            addr.near @t0, _hstr_8198
             a3 := t0
             t0 = 8
             a4 := t0
@@ -11139,7 +11140,7 @@ format_event_callback:
             a1 := t0
             t0 := r_s0
             a2 := t0
-            addr.near @t0, _hstr_8220
+            addr.near @t0, _hstr_8227
             a3 := t0
             t0 = 21
             a4 := t0
@@ -11176,7 +11177,7 @@ format_event_callback:
             a1 := t0
             t0 := r_s0
             a2 := t0
-            addr.near @t0, _hstr_8249
+            addr.near @t0, _hstr_8256
             a3 := t0
             t0 = 2
             a4 := t0
@@ -11213,7 +11214,7 @@ format_event_callback:
             a1 := t0
             t0 := r_s0
             a2 := t0
-            addr.near @t0, _hstr_8278
+            addr.near @t0, _hstr_8285
             a3 := t0
             t0 = 6
             a4 := t0
@@ -11263,7 +11264,7 @@ format_event_callback:
             a1 := t0
             t0 := r_s0
             a2 := t0
-            addr.near @t0, _hstr_8319
+            addr.near @t0, _hstr_8326
             a3 := t0
             t0 = 8
             a4 := t0
@@ -11300,7 +11301,7 @@ format_event_callback:
             a1 := t0
             t0 := r_s0
             a2 := t0
-            addr.near @t0, _hstr_8348
+            addr.near @t0, _hstr_8355
             a3 := t0
             t0 = 21
             a4 := t0
@@ -11337,7 +11338,7 @@ format_event_callback:
             a1 := t0
             t0 := r_s0
             a2 := t0
-            addr.near @t0, _hstr_8377
+            addr.near @t0, _hstr_8384
             a3 := t0
             t0 = 9
             a4 := t0
@@ -11381,7 +11382,7 @@ format_event_callback:
             a1 := t0
             t0 := r_s0
             a2 := t0
-            addr.near @t0, _hstr_8421
+            addr.near @t0, _hstr_8428
             a3 := t0
             t0 = 43
             a4 := t0
@@ -11411,7 +11412,7 @@ format_event_callback:
             a1 := t0
             t0 := r_s0
             a2 := t0
-            addr.near @t0, _hstr_8442
+            addr.near @t0, _hstr_8449
             a3 := t0
             t0 = 3
             a4 := t0
@@ -11437,7 +11438,7 @@ format_event_callback:
             a1 := t0
             t0 := r_s0
             a2 := t0
-            addr.near @t0, _hstr_8462
+            addr.near @t0, _hstr_8469
             a3 := t0
             t0 = 5
             a4 := t0
@@ -11506,11 +11507,11 @@ format_event_callback:
             r0 := t0
             goto .ret
             end
-            addr.near @t0, _hstr_8514
+            addr.near @t0, _hstr_8521
             mem64[stack + frame.l14] = t0
             t0 = 0
             mem64[stack + frame.l15] = t0
-            addr.near @t0, _hstr_8521
+            addr.near @t0, _hstr_8528
             mem64[stack + frame.l16] = t0
             t0 = 0
             mem64[stack + frame.l17] = t0
@@ -11601,7 +11602,7 @@ format_event_callback:
             a1 := t0
             t0 := r_s0
             a2 := t0
-            addr.near @t0, _hstr_8611
+            addr.near @t0, _hstr_8618
             a3 := t0
             t0 = 8
             a4 := t0
@@ -11627,7 +11628,7 @@ format_event_callback:
             a1 := t0
             t0 := r_s0
             a2 := t0
-            addr.near @t0, _hstr_8629
+            addr.near @t0, _hstr_8636
             a3 := t0
             t0 = 21
             a4 := t0
@@ -11749,7 +11750,7 @@ format_event_callback:
             a1 := t0
             t0 := r_s0
             a2 := t0
-            addr.near @t0, _hstr_8715
+            addr.near @t0, _hstr_8722
             a3 := t0
             t0 = 3
             a4 := t0
@@ -11775,7 +11776,7 @@ format_event_callback:
             a1 := t0
             t0 := r_s0
             a2 := t0
-            addr.near @t0, _hstr_8735
+            addr.near @t0, _hstr_8742
             a3 := t0
             t0 = 2
             a4 := t0
@@ -11812,7 +11813,7 @@ format_event_callback:
             a1 := t0
             t0 := r_s0
             a2 := t0
-            addr.near @t0, _hstr_8768
+            addr.near @t0, _hstr_8775
             a3 := t0
             t0 = 4
             a4 := t0
@@ -11826,7 +11827,7 @@ format_event_callback:
             a1 := t0
             t0 := r_s0
             a2 := t0
-            addr.near @t0, _hstr_8778
+            addr.near @t0, _hstr_8785
             a3 := t0
             t0 = 5
             a4 := t0
@@ -11840,7 +11841,7 @@ format_event_callback:
             a1 := t0
             t0 := r_s0
             a2 := t0
-            addr.near @t0, _hstr_8788
+            addr.near @t0, _hstr_8795
             a3 := t0
             t0 = 3
             a4 := t0
@@ -11895,7 +11896,7 @@ format_event_callback:
             a1 := t0
             t0 := r_s0
             a2 := t0
-            addr.near @t0, _hstr_8831
+            addr.near @t0, _hstr_8838
             a3 := t0
             t0 = 3
             a4 := t0
@@ -12003,7 +12004,7 @@ format_event_callback:
             a1 := t0
             t0 := r_s0
             a2 := t0
-            addr.near @t0, _hstr_8897
+            addr.near @t0, _hstr_8904
             a3 := t0
             t0 = 4
             a4 := t0
@@ -12045,7 +12046,7 @@ format_event_callback:
             a1 := t0
             t0 := r_s0
             a2 := t0
-            addr.near @t0, _hstr_8928
+            addr.near @t0, _hstr_8935
             a3 := t0
             t0 = 5
             a4 := t0
@@ -12574,7 +12575,7 @@ apply_table_node_props:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_9342
+            addr.near @t0, _hstr_9349
             a2 := t0
             t0 = 2
             a3 := t0
@@ -12609,7 +12610,7 @@ apply_table_node_props:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_9380
+            addr.near @t0, _hstr_9387
             a2 := t0
             t0 = 5
             a3 := t0
@@ -12644,7 +12645,7 @@ apply_table_node_props:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_9418
+            addr.near @t0, _hstr_9425
             a2 := t0
             t0 = 4
             a3 := t0
@@ -12659,7 +12660,7 @@ apply_table_node_props:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_9432
+            addr.near @t0, _hstr_9439
             a2 := t0
             t0 = 5
             a3 := t0
@@ -12675,7 +12676,7 @@ apply_table_node_props:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_9447
+            addr.near @t0, _hstr_9454
             a2 := t0
             t0 = 5
             a3 := t0
@@ -12711,7 +12712,7 @@ apply_table_node_props:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_9486
+            addr.near @t0, _hstr_9493
             a2 := t0
             t0 = 4
             a3 := t0
@@ -12726,7 +12727,7 @@ apply_table_node_props:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_9500
+            addr.near @t0, _hstr_9507
             a2 := t0
             t0 = 4
             a3 := t0
@@ -12762,7 +12763,7 @@ apply_table_node_props:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_9539
+            addr.near @t0, _hstr_9546
             a2 := t0
             t0 = 4
             a3 := t0
@@ -12811,7 +12812,7 @@ apply_table_node_props:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_9576
+            addr.near @t0, _hstr_9583
             a2 := t0
             t0 = 7
             a3 := t0
@@ -12839,7 +12840,7 @@ apply_table_node_props:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_9603
+            addr.near @t0, _hstr_9610
             a2 := t0
             t0 = 8
             a3 := t0
@@ -12867,7 +12868,7 @@ apply_table_node_props:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_9630
+            addr.near @t0, _hstr_9637
             a2 := t0
             t0 = 7
             a3 := t0
@@ -12902,7 +12903,7 @@ apply_table_node_props:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_9668
+            addr.near @t0, _hstr_9675
             a2 := t0
             t0 = 17
             a3 := t0
@@ -12944,7 +12945,7 @@ apply_table_node_props:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_9709
+            addr.near @t0, _hstr_9716
             a2 := t0
             t0 = 11
             a3 := t0
@@ -12979,7 +12980,7 @@ apply_table_node_props:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_9747
+            addr.near @t0, _hstr_9754
             a2 := t0
             t0 = 5
             a3 := t0
@@ -13087,7 +13088,7 @@ apply_table_node_props:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_9869
+            addr.near @t0, _hstr_9876
             a2 := t0
             t0 = 4
             a3 := t0
@@ -13114,7 +13115,7 @@ apply_table_node_props:
             a0 := t0
             t0 = mem64[stack + frame.l29]
             a1 := t0
-            addr.near @t0, _hstr_9901
+            addr.near @t0, _hstr_9908
             a2 := t0
             t0 = 5
             a3 := t0
@@ -13132,7 +13133,7 @@ apply_table_node_props:
             a0 := t0
             t0 = mem64[stack + frame.l29]
             a1 := t0
-            addr.near @t0, _hstr_9914
+            addr.near @t0, _hstr_9921
             a2 := t0
             t0 = 6
             a3 := t0
@@ -13150,7 +13151,7 @@ apply_table_node_props:
             a0 := t0
             t0 = mem64[stack + frame.l29]
             a1 := t0
-            addr.near @t0, _hstr_9927
+            addr.near @t0, _hstr_9934
             a2 := t0
             t0 = 3
             a3 := t0
@@ -13171,7 +13172,7 @@ apply_table_node_props:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_9943
+            addr.near @t0, _hstr_9950
             a2 := t0
             t0 = 8
             a3 := t0
@@ -13186,7 +13187,7 @@ apply_table_node_props:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_9957
+            addr.near @t0, _hstr_9964
             a2 := t0
             t0 = 9
             a3 := t0
@@ -13202,7 +13203,7 @@ apply_table_node_props:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_9972
+            addr.near @t0, _hstr_9979
             a2 := t0
             t0 = 9
             a3 := t0
@@ -13218,7 +13219,7 @@ apply_table_node_props:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_9987
+            addr.near @t0, _hstr_9994
             a2 := t0
             t0 = 8
             a3 := t0
@@ -13256,7 +13257,7 @@ apply_table_node_props:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_10028
+            addr.near @t0, _hstr_10035
             a2 := t0
             t0 = 9
             a3 := t0
@@ -13293,7 +13294,7 @@ apply_table_node_props:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_10068
+            addr.near @t0, _hstr_10075
             a2 := t0
             t0 = 15
             a3 := t0
@@ -13330,7 +13331,7 @@ apply_table_node_props:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_10108
+            addr.near @t0, _hstr_10115
             a2 := t0
             t0 = 15
             a3 := t0
@@ -13780,7 +13781,7 @@ parse_graph_color:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_10515
+            addr.near @t0, _hstr_10522
             a2 := t0
             t0 = 4
             a3 := t0
@@ -13795,7 +13796,7 @@ parse_graph_color:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_10526
+            addr.near @t0, _hstr_10533
             a2 := t0
             t0 = 6
             a3 := t0
@@ -13810,7 +13811,7 @@ parse_graph_color:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_10537
+            addr.near @t0, _hstr_10544
             a2 := t0
             t0 = 5
             a3 := t0
@@ -13825,7 +13826,7 @@ parse_graph_color:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_10548
+            addr.near @t0, _hstr_10555
             a2 := t0
             t0 = 6
             a3 := t0
@@ -13840,7 +13841,7 @@ parse_graph_color:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_10559
+            addr.near @t0, _hstr_10566
             a2 := t0
             t0 = 4
             a3 := t0
@@ -13855,7 +13856,7 @@ parse_graph_color:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_10570
+            addr.near @t0, _hstr_10577
             a2 := t0
             t0 = 3
             a3 := t0
@@ -13870,7 +13871,7 @@ parse_graph_color:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_10581
+            addr.near @t0, _hstr_10588
             a2 := t0
             t0 = 6
             a3 := t0
@@ -13885,7 +13886,7 @@ parse_graph_color:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_10592
+            addr.near @t0, _hstr_10599
             a2 := t0
             t0 = 4
             a3 := t0
@@ -13900,7 +13901,7 @@ parse_graph_color:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_10603
+            addr.near @t0, _hstr_10610
             a2 := t0
             t0 = 8
             a3 := t0
@@ -13915,7 +13916,7 @@ parse_graph_color:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_10614
+            addr.near @t0, _hstr_10621
             a2 := t0
             t0 = 6
             a3 := t0
@@ -14474,7 +14475,7 @@ resolve_anchor_val:
             a0 := t0
             t0 = mem64[stack + frame.l10]
             a1 := t0
-            addr.near @t0, _hstr_11054
+            addr.near @t0, _hstr_11061
             a2 := t0
             t0 = 6
             a3 := t0
@@ -14560,7 +14561,7 @@ resolve_anchor_val:
             a0 := t0
             t0 = mem64[stack + frame.l10]
             a1 := t0
-            addr.near @t0, _hstr_11117
+            addr.near @t0, _hstr_11124
             a2 := t0
             t0 = 8
             a3 := t0
@@ -14948,7 +14949,7 @@ resolve_anchor_val:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_11408
+            addr.near @t0, _hstr_11415
             a2 := t0
             t0 = 1
             a3 := t0
@@ -14982,7 +14983,7 @@ resolve_anchor_val:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_11448
+            addr.near @t0, _hstr_11455
             a2 := t0
             t0 = 1
             a3 := t0
@@ -15016,7 +15017,7 @@ resolve_anchor_val:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_11488
+            addr.near @t0, _hstr_11495
             a2 := t0
             t0 = 1
             a3 := t0
@@ -15031,7 +15032,7 @@ resolve_anchor_val:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_11502
+            addr.near @t0, _hstr_11509
             a2 := t0
             t0 = 5
             a3 := t0
@@ -15077,7 +15078,7 @@ resolve_anchor_val:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_11547
+            addr.near @t0, _hstr_11554
             a2 := t0
             t0 = 1
             a3 := t0
@@ -15092,7 +15093,7 @@ resolve_anchor_val:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_11561
+            addr.near @t0, _hstr_11568
             a2 := t0
             t0 = 6
             a3 := t0
@@ -15298,7 +15299,7 @@ apply_place_opts:
             a0 := t0
             t0 := r_s3
             a1 := t0
-            addr.near @t0, _hstr_11740
+            addr.near @t0, _hstr_11747
             a2 := t0
             t0 = 6
             a3 := t0
@@ -15360,7 +15361,7 @@ apply_place_opts:
             a0 := t0
             t0 := r_s3
             a1 := t0
-            addr.near @t0, _hstr_11802
+            addr.near @t0, _hstr_11809
             a2 := t0
             t0 = 9
             a3 := t0
@@ -15399,7 +15400,7 @@ apply_place_opts:
             a0 := t0
             t0 := r_s3
             a1 := t0
-            addr.near @t0, _hstr_11840
+            addr.near @t0, _hstr_11847
             a2 := t0
             t0 = 19
             a3 := t0
@@ -15533,7 +15534,7 @@ apply_place_opts:
             a0 := t0
             t0 := r_s3
             a1 := t0
-            addr.near @t0, _hstr_11958
+            addr.near @t0, _hstr_11965
             a2 := t0
             t0 = 6
             a3 := t0
@@ -15710,7 +15711,7 @@ apply_place_opts:
             a0 := t0
             t0 := r_s3
             a1 := t0
-            addr.near @t0, _hstr_12129
+            addr.near @t0, _hstr_12136
             a2 := t0
             t0 = 4
             a3 := t0
@@ -15757,7 +15758,7 @@ apply_place_opts:
             a0 := t0
             t0 := r_s3
             a1 := t0
-            addr.near @t0, _hstr_12167
+            addr.near @t0, _hstr_12174
             a2 := t0
             t0 = 5
             a3 := t0
@@ -15804,7 +15805,7 @@ apply_place_opts:
             a0 := t0
             t0 := r_s3
             a1 := t0
-            addr.near @t0, _hstr_12205
+            addr.near @t0, _hstr_12212
             a2 := t0
             t0 = 7
             a3 := t0
@@ -15849,7 +15850,7 @@ apply_place_opts:
             a0 := t0
             t0 := r_s3
             a1 := t0
-            addr.near @t0, _hstr_12254
+            addr.near @t0, _hstr_12261
             a2 := t0
             t0 = 9
             a3 := t0
@@ -15894,7 +15895,7 @@ apply_place_opts:
             a0 := t0
             t0 := r_s3
             a1 := t0
-            addr.near @t0, _hstr_12303
+            addr.near @t0, _hstr_12310
             a2 := t0
             t0 = 9
             a3 := t0
@@ -15939,7 +15940,7 @@ apply_place_opts:
             a0 := t0
             t0 := r_s3
             a1 := t0
-            addr.near @t0, _hstr_12352
+            addr.near @t0, _hstr_12359
             a2 := t0
             t0 = 11
             a3 := t0
@@ -16114,7 +16115,7 @@ handle_show_menu:
             a0 := t0
             t0 = mem64[stack + frame.l16]
             a1 := t0
-            addr.near @t0, _hstr_12519
+            addr.near @t0, _hstr_12526
             a2 := t0
             t0 = 5
             a3 := t0
@@ -16153,7 +16154,7 @@ handle_show_menu:
             a0 := t0
             t0 = mem64[stack + frame.l16]
             a1 := t0
-            addr.near @t0, _hstr_12550
+            addr.near @t0, _hstr_12557
             a2 := t0
             t0 = 9
             a3 := t0
@@ -16168,7 +16169,7 @@ handle_show_menu:
             a0 := t0
             t0 = mem64[stack + frame.l16]
             a1 := t0
-            addr.near @t0, _hstr_12564
+            addr.near @t0, _hstr_12571
             a2 := t0
             t0 = 8
             a3 := t0
@@ -16765,7 +16766,7 @@ handle_show_menu:
             a0 := t0
             t0 = mem64[stack + frame.l38]
             a1 := t0
-            addr.near @t0, _hstr_13067
+            addr.near @t0, _hstr_13074
             a2 := t0
             t0 = 1
             a3 := t0
@@ -16815,7 +16816,7 @@ handle_show_menu:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_13109
+            addr.near @t0, _hstr_13116
             a2 := t0
             t0 = 9
             a3 := t0
@@ -16845,7 +16846,7 @@ handle_show_menu:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_13141
+            addr.near @t0, _hstr_13148
             a2 := t0
             t0 = 2
             a3 := t0
@@ -16878,7 +16879,7 @@ handle_show_menu:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_13170
+            addr.near @t0, _hstr_13177
             a2 := t0
             t0 = 5
             a3 := t0
@@ -16911,7 +16912,7 @@ handle_show_menu:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_13199
+            addr.near @t0, _hstr_13206
             a2 := t0
             t0 = 4
             a3 := t0
@@ -16944,7 +16945,7 @@ handle_show_menu:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_13228
+            addr.near @t0, _hstr_13235
             a2 := t0
             t0 = 5
             a3 := t0
@@ -16959,7 +16960,7 @@ handle_show_menu:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_13242
+            addr.near @t0, _hstr_13249
             a2 := t0
             t0 = 8
             a3 := t0
@@ -16993,7 +16994,7 @@ handle_show_menu:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_13272
+            addr.near @t0, _hstr_13279
             a2 := t0
             t0 = 8
             a3 := t0
@@ -17008,7 +17009,7 @@ handle_show_menu:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_13286
+            addr.near @t0, _hstr_13293
             a2 := t0
             t0 = 8
             a3 := t0
@@ -17042,7 +17043,7 @@ handle_show_menu:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_13316
+            addr.near @t0, _hstr_13323
             a2 := t0
             t0 = 8
             a3 := t0
@@ -17068,7 +17069,7 @@ handle_show_menu:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_13338
+            addr.near @t0, _hstr_13345
             a2 := t0
             t0 = 11
             a3 := t0
@@ -17135,7 +17136,7 @@ is_anchor_rect_table:
             a0 := t0
             t0 := r_s0
             a1 := t0
-            addr.near @t0, _hstr_13396
+            addr.near @t0, _hstr_13403
             a2 := t0
             t0 = 1
             a3 := t0
@@ -17171,7 +17172,7 @@ is_anchor_rect_table:
             a0 := t0
             t0 := r_s0
             a1 := t0
-            addr.near @t0, _hstr_13418
+            addr.near @t0, _hstr_13425
             a2 := t0
             t0 = 1
             a3 := t0
@@ -17364,7 +17365,7 @@ handle_show_popover:
             a0 := t0
             t0 = mem64[stack + frame.l14]
             a1 := t0
-            addr.near @t0, _hstr_13580
+            addr.near @t0, _hstr_13587
             a2 := t0
             t0 = 5
             a3 := t0
@@ -17379,7 +17380,7 @@ handle_show_popover:
             a0 := t0
             t0 = mem64[stack + frame.l14]
             a1 := t0
-            addr.near @t0, _hstr_13594
+            addr.near @t0, _hstr_13601
             a2 := t0
             t0 = 2
             a3 := t0
@@ -17649,7 +17650,7 @@ handle_show_popover:
             a0 := t0
             t0 := r_s3
             a1 := t0
-            addr.near @t0, _hstr_13831
+            addr.near @t0, _hstr_13838
             a2 := t0
             t0 = 15
             a3 := t0
@@ -17785,7 +17786,7 @@ handle_set_tooltip:
             a0 := t0
             t0 := r_s4
             a1 := t0
-            addr.near @t0, _hstr_13961
+            addr.near @t0, _hstr_13968
             a2 := t0
             t0 = 0
             a3 := t0
@@ -17916,7 +17917,7 @@ handle_set_tooltip:
             a0 := t0
             t0 = mem64[stack + frame.l13]
             a1 := t0
-            addr.near @t0, _hstr_14092
+            addr.near @t0, _hstr_14099
             a2 := t0
             t0 = 6
             a3 := t0
@@ -17936,7 +17937,7 @@ handle_set_tooltip:
             a0 := t0
             t0 = mem64[stack + frame.l20]
             a1 := t0
-            addr.near @t0, _hstr_14113
+            addr.near @t0, _hstr_14120
             a2 := t0
             t0 = 6
             a3 := t0
@@ -17952,7 +17953,7 @@ handle_set_tooltip:
             a0 := t0
             t0 = mem64[stack + frame.l20]
             a1 := t0
-            addr.near @t0, _hstr_14125
+            addr.near @t0, _hstr_14132
             a2 := t0
             t0 = 6
             a3 := t0
@@ -17973,7 +17974,7 @@ handle_set_tooltip:
             a0 := t0
             t0 = mem64[stack + frame.l13]
             a1 := t0
-            addr.near @t0, _hstr_14140
+            addr.near @t0, _hstr_14147
             a2 := t0
             t0 = 9
             a3 := t0
@@ -18006,7 +18007,7 @@ handle_set_tooltip:
             a0 := t0
             t0 = mem64[stack + frame.l13]
             a1 := t0
-            addr.near @t0, _hstr_14174
+            addr.near @t0, _hstr_14181
             a2 := t0
             t0 = 6
             a3 := t0
@@ -18165,7 +18166,7 @@ handle_set_tooltip:
             a0 := t0
             t0 = mem64[stack + frame.l13]
             a1 := t0
-            addr.near @t0, _hstr_14333
+            addr.near @t0, _hstr_14340
             a2 := t0
             t0 = 4
             a3 := t0
@@ -18200,7 +18201,7 @@ handle_set_tooltip:
             a0 := t0
             t0 = mem64[stack + frame.l13]
             a1 := t0
-            addr.near @t0, _hstr_14366
+            addr.near @t0, _hstr_14373
             a2 := t0
             t0 = 5
             a3 := t0
@@ -18326,7 +18327,7 @@ handle_show_toast:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_14494
+            addr.near @t0, _hstr_14501
             a2 := t0
             t0 = 4
             a3 := t0
@@ -18341,7 +18342,7 @@ handle_show_toast:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_14508
+            addr.near @t0, _hstr_14515
             a2 := t0
             t0 = 7
             a3 := t0
@@ -18508,7 +18509,7 @@ handle_show_toast:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_14649
+            addr.near @t0, _hstr_14656
             a2 := t0
             t0 = 11
             a3 := t0
@@ -18683,7 +18684,7 @@ handle_show_toast:
             t0 += t1
             t0 = smem32[t0]
             a1 := t0
-            addr.near @t0, _hstr_14794
+            addr.near @t0, _hstr_14801
             a2 := t0
             t0 = 6
             a3 := t0
@@ -18697,7 +18698,7 @@ handle_show_toast:
             t0 += t1
             t0 = smem32[t0]
             a1 := t0
-            addr.near @t0, _hstr_14806
+            addr.near @t0, _hstr_14813
             a2 := t0
             t0 = 6
             a3 := t0
@@ -18768,7 +18769,7 @@ register_kahlua_globals:
             t0 += 80
             t0 = mem64[t0]
             a1 := t0
-            addr.near @t0, _hstr_14864
+            addr.near @t0, _hstr_14871
             a2 := t0
             t0 = 9
             a3 := t0
@@ -18781,7 +18782,7 @@ register_kahlua_globals:
             t0 += 80
             t0 = mem64[t0]
             a1 := t0
-            addr.near @t0, _hstr_14873
+            addr.near @t0, _hstr_14880
             a2 := t0
             t0 = 8
             a3 := t0
@@ -18794,7 +18795,7 @@ register_kahlua_globals:
             t0 += 80
             t0 = mem64[t0]
             a1 := t0
-            addr.near @t0, _hstr_14882
+            addr.near @t0, _hstr_14889
             a2 := t0
             t0 = 7
             a3 := t0
@@ -18807,7 +18808,7 @@ register_kahlua_globals:
             t0 += 80
             t0 = mem64[t0]
             a1 := t0
-            addr.near @t0, _hstr_14891
+            addr.near @t0, _hstr_14898
             a2 := t0
             t0 = 9
             a3 := t0
@@ -19011,7 +19012,7 @@ handle_native:
             a0 := t0
             t0 = mem64[stack + frame.l5]
             a1 := t0
-            addr.near @t0, _hstr_15048
+            addr.near @t0, _hstr_15055
             a2 := t0
             t0 = 4
             a3 := t0
@@ -19025,7 +19026,7 @@ handle_native:
             a0 := t0
             t0 = mem64[stack + frame.l5]
             a1 := t0
-            addr.near @t0, _hstr_15063
+            addr.near @t0, _hstr_15070
             a2 := t0
             t0 = 5
             a3 := t0
@@ -20159,7 +20160,7 @@ handle_native:
             mem64[stack + frame.l67] = t0
             end
             end
-            addr.near @t0, _hstr_15988
+            addr.near @t0, _hstr_15995
             mem64[stack + frame.l69] = t0
             t0 = 6
             mem64[stack + frame.l70] = t0
@@ -20170,7 +20171,7 @@ handle_native:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
-            addr.near @t0, _hstr_16001
+            addr.near @t0, _hstr_16008
             mem64[stack + frame.l69] = t0
             t0 = 7
             mem64[stack + frame.l70] = t0
@@ -20187,7 +20188,7 @@ handle_native:
             a1 := t0
             t0 = 128
             a2 := t0
-            addr.near @t0, _hstr_16022
+            addr.near @t0, _hstr_16029
             a3 := t0
             t0 = 15
             a4 := t0
@@ -20221,7 +20222,7 @@ handle_native:
             a1 := t0
             t0 = 128
             a2 := t0
-            addr.near @t0, _hstr_16046
+            addr.near @t0, _hstr_16053
             a3 := t0
             t0 = 4
             a4 := t0
@@ -20256,7 +20257,7 @@ handle_native:
             a1 := t0
             t0 = 128
             a2 := t0
-            addr.near @t0, _hstr_16073
+            addr.near @t0, _hstr_16080
             a3 := t0
             t0 = 11
             a4 := t0
@@ -20274,7 +20275,7 @@ handle_native:
             a1 := t0
             t0 = 128
             a2 := t0
-            addr.near @t0, _hstr_16086
+            addr.near @t0, _hstr_16093
             a3 := t0
             t0 = 12
             a4 := t0
@@ -20307,7 +20308,7 @@ handle_native:
             a1 := t0
             t0 = 128
             a2 := t0
-            addr.near @t0, _hstr_16110
+            addr.near @t0, _hstr_16117
             a3 := t0
             t0 = 8
             a4 := t0
@@ -20349,7 +20350,7 @@ handle_native:
             a0 := t0
             t0 := r_s4
             a1 := t0
-            addr.near @t0, _hstr_16153
+            addr.near @t0, _hstr_16160
             a2 := t0
             t0 = 5
             a3 := t0
@@ -20360,7 +20361,7 @@ handle_native:
             a0 := t0
             t0 := r_s4
             a1 := t0
-            addr.near @t0, _hstr_16161
+            addr.near @t0, _hstr_16168
             a2 := t0
             t0 = 7
             a3 := t0
@@ -20371,7 +20372,7 @@ handle_native:
             a0 := t0
             t0 := r_s4
             a1 := t0
-            addr.near @t0, _hstr_16169
+            addr.near @t0, _hstr_16176
             a2 := t0
             t0 = 4
             a3 := t0
@@ -20384,11 +20385,11 @@ handle_native:
             a0 := t0
             t0 := r_s4
             a1 := t0
-            addr.near @t0, _hstr_16178
+            addr.near @t0, _hstr_16185
             a2 := t0
             t0 = 7
             a3 := t0
-            addr.near @t0, _hstr_16180
+            addr.near @t0, _hstr_16187
             a4 := t0
             t0 = 5
             a5 := t0
@@ -20397,7 +20398,7 @@ handle_native:
             a0 := t0
             t0 := r_s4
             a1 := t0
-            addr.near @t0, _hstr_16187
+            addr.near @t0, _hstr_16194
             a2 := t0
             t0 = 7
             a3 := t0
@@ -20414,7 +20415,7 @@ handle_native:
             a0 := t0
             t0 := r_s4
             a1 := t0
-            addr.near @t0, _hstr_16199
+            addr.near @t0, _hstr_16206
             a2 := t0
             t0 = 5
             a3 := t0
@@ -20427,7 +20428,7 @@ handle_native:
             a0 := t0
             t0 := r_s4
             a1 := t0
-            addr.near @t0, _hstr_16211
+            addr.near @t0, _hstr_16218
             a2 := t0
             t0 = 6
             a3 := t0
@@ -20436,7 +20437,7 @@ handle_native:
             t0 = mem32[t0]
             a4 := t0
             invoke set_table_int_field
-            addr.near @t0, _hstr_16222
+            addr.near @t0, _hstr_16229
             mem64[stack + frame.l74] = t0
             t0 = 4
             mem64[stack + frame.l75] = t0
@@ -20454,49 +20455,49 @@ handle_native:
             else goto .L251
             end
             .L243:
-            addr.near @t0, _hstr_16233
+            addr.near @t0, _hstr_16240
             mem64[stack + frame.l74] = t0
             t0 = 6
             mem64[stack + frame.l75] = t0
             goto .L250
             .L244:
-            addr.near @t0, _hstr_16242
+            addr.near @t0, _hstr_16249
             mem64[stack + frame.l74] = t0
             t0 = 4
             mem64[stack + frame.l75] = t0
             goto .L250
             .L245:
-            addr.near @t0, _hstr_16251
+            addr.near @t0, _hstr_16258
             mem64[stack + frame.l74] = t0
             t0 = 3
             mem64[stack + frame.l75] = t0
             goto .L250
             .L246:
-            addr.near @t0, _hstr_16260
+            addr.near @t0, _hstr_16267
             mem64[stack + frame.l74] = t0
             t0 = 6
             mem64[stack + frame.l75] = t0
             goto .L250
             .L247:
-            addr.near @t0, _hstr_16269
+            addr.near @t0, _hstr_16276
             mem64[stack + frame.l74] = t0
             t0 = 6
             mem64[stack + frame.l75] = t0
             goto .L250
             .L248:
-            addr.near @t0, _hstr_16278
+            addr.near @t0, _hstr_16285
             mem64[stack + frame.l74] = t0
             t0 = 5
             mem64[stack + frame.l75] = t0
             goto .L250
             .L249:
-            addr.near @t0, _hstr_16287
+            addr.near @t0, _hstr_16294
             mem64[stack + frame.l74] = t0
             t0 = 8
             mem64[stack + frame.l75] = t0
             goto .L250
             .L251:
-            addr.near @t0, _hstr_16295
+            addr.near @t0, _hstr_16302
             mem64[stack + frame.l74] = t0
             t0 = 4
             mem64[stack + frame.l75] = t0
@@ -20505,7 +20506,7 @@ handle_native:
             a0 := t0
             t0 := r_s4
             a1 := t0
-            addr.near @t0, _hstr_16304
+            addr.near @t0, _hstr_16311
             a2 := t0
             t0 = 11
             a3 := t0
@@ -20518,7 +20519,7 @@ handle_native:
             a0 := t0
             t0 := r_s4
             a1 := t0
-            addr.near @t0, _hstr_16313
+            addr.near @t0, _hstr_16320
             a2 := t0
             t0 = 9
             a3 := t0
@@ -20540,7 +20541,7 @@ handle_native:
             a0 := t0
             t0 := r_s4
             a1 := t0
-            addr.near @t0, _hstr_16338
+            addr.near @t0, _hstr_16345
             a2 := t0
             t0 = 9
             a3 := t0
@@ -20551,7 +20552,7 @@ handle_native:
             a0 := t0
             t0 := r_s4
             a1 := t0
-            addr.near @t0, _hstr_16346
+            addr.near @t0, _hstr_16353
             a2 := t0
             t0 = 14
             a3 := t0
@@ -20565,7 +20566,7 @@ handle_native:
             a0 := t0
             t0 := r_s4
             a1 := t0
-            addr.near @t0, _hstr_16355
+            addr.near @t0, _hstr_16362
             a2 := t0
             t0 = 13
             a3 := t0
@@ -20579,7 +20580,7 @@ handle_native:
             a0 := t0
             t0 := r_s4
             a1 := t0
-            addr.near @t0, _hstr_16364
+            addr.near @t0, _hstr_16371
             a2 := t0
             t0 = 11
             a3 := t0
@@ -20593,7 +20594,7 @@ handle_native:
             a0 := t0
             t0 := r_s4
             a1 := t0
-            addr.near @t0, _hstr_16375
+            addr.near @t0, _hstr_16382
             a2 := t0
             t0 = 11
             a3 := t0
@@ -20607,7 +20608,7 @@ handle_native:
             a0 := t0
             t0 := r_s4
             a1 := t0
-            addr.near @t0, _hstr_16386
+            addr.near @t0, _hstr_16393
             a2 := t0
             t0 = 16
             a3 := t0
@@ -20621,7 +20622,7 @@ handle_native:
             a0 := t0
             t0 := r_s4
             a1 := t0
-            addr.near @t0, _hstr_16397
+            addr.near @t0, _hstr_16404
             a2 := t0
             t0 = 9
             a3 := t0
@@ -20635,7 +20636,7 @@ handle_native:
             a0 := t0
             t0 := r_s4
             a1 := t0
-            addr.near @t0, _hstr_16408
+            addr.near @t0, _hstr_16415
             a2 := t0
             t0 = 11
             a3 := t0
@@ -20649,7 +20650,7 @@ handle_native:
             a0 := t0
             t0 := r_s4
             a1 := t0
-            addr.near @t0, _hstr_16419
+            addr.near @t0, _hstr_16426
             a2 := t0
             t0 = 14
             a3 := t0
@@ -20663,7 +20664,7 @@ handle_native:
             a0 := t0
             t0 := r_s4
             a1 := t0
-            addr.near @t0, _hstr_16430
+            addr.near @t0, _hstr_16437
             a2 := t0
             t0 = 10
             a3 := t0
@@ -20677,7 +20678,7 @@ handle_native:
             a0 := t0
             t0 := r_s4
             a1 := t0
-            addr.near @t0, _hstr_16441
+            addr.near @t0, _hstr_16448
             a2 := t0
             t0 = 9
             a3 := t0
@@ -20691,7 +20692,7 @@ handle_native:
             a0 := t0
             t0 := r_s4
             a1 := t0
-            addr.near @t0, _hstr_16452
+            addr.near @t0, _hstr_16459
             a2 := t0
             t0 = 9
             a3 := t0
@@ -20705,7 +20706,7 @@ handle_native:
             a0 := t0
             t0 := r_s4
             a1 := t0
-            addr.near @t0, _hstr_16463
+            addr.near @t0, _hstr_16470
             a2 := t0
             t0 = 10
             a3 := t0
@@ -20719,7 +20720,7 @@ handle_native:
             a0 := t0
             t0 := r_s4
             a1 := t0
-            addr.near @t0, _hstr_16474
+            addr.near @t0, _hstr_16481
             a2 := t0
             t0 = 12
             a3 := t0
@@ -20733,7 +20734,7 @@ handle_native:
             a0 := t0
             t0 := r_s4
             a1 := t0
-            addr.near @t0, _hstr_16485
+            addr.near @t0, _hstr_16492
             a2 := t0
             t0 = 12
             a3 := t0
@@ -20747,7 +20748,7 @@ handle_native:
             a0 := t0
             t0 := r_s4
             a1 := t0
-            addr.near @t0, _hstr_16496
+            addr.near @t0, _hstr_16503
             a2 := t0
             t0 = 11
             a3 := t0
@@ -20761,7 +20762,7 @@ handle_native:
             a0 := t0
             t0 := r_s4
             a1 := t0
-            addr.near @t0, _hstr_16507
+            addr.near @t0, _hstr_16514
             a2 := t0
             t0 = 16
             a3 := t0
@@ -20781,7 +20782,7 @@ handle_native:
             a0 := t0
             t0 := r_s4
             a1 := t0
-            addr.near @t0, _hstr_16521
+            addr.near @t0, _hstr_16528
             a2 := t0
             t0 = 12
             a3 := t0
@@ -20804,11 +20805,11 @@ handle_native:
             a0 := t0
             t0 := r_s4
             a1 := t0
-            addr.near @t0, _hstr_16538
+            addr.near @t0, _hstr_16545
             a2 := t0
             t0 = 12
             a3 := t0
-            addr.near @t0, _hstr_16540
+            addr.near @t0, _hstr_16547
             a4 := t0
             t0 = 0
             a5 := t0
@@ -20997,7 +20998,7 @@ handle_native:
             a0 := t0
             t0 = mem64[stack + frame.l80]
             a1 := t0
-            addr.near @t0, _hstr_16710
+            addr.near @t0, _hstr_16717
             a2 := t0
             t0 = 3
             a3 := t0
@@ -21774,7 +21775,7 @@ handle_native:
             a0 := t0
             t0 = mem64[stack + frame.l112]
             a1 := t0
-            addr.near @t0, _hstr_17446
+            addr.near @t0, _hstr_17453
             a2 := t0
             t0 = 5
             a3 := t0
@@ -21806,7 +21807,7 @@ handle_native:
             a0 := t0
             t0 = mem64[stack + frame.l112]
             a1 := t0
-            addr.near @t0, _hstr_17475
+            addr.near @t0, _hstr_17482
             a2 := t0
             t0 = 4
             a3 := t0
@@ -21839,7 +21840,7 @@ handle_native:
             a0 := t0
             t0 = mem64[stack + frame.l112]
             a1 := t0
-            addr.near @t0, _hstr_17504
+            addr.near @t0, _hstr_17511
             a2 := t0
             t0 = 4
             a3 := t0
@@ -21872,7 +21873,7 @@ handle_native:
             a0 := t0
             t0 = mem64[stack + frame.l112]
             a1 := t0
-            addr.near @t0, _hstr_17533
+            addr.near @t0, _hstr_17540
             a2 := t0
             t0 = 12
             a3 := t0
@@ -21905,7 +21906,7 @@ handle_native:
             a0 := t0
             t0 = mem64[stack + frame.l112]
             a1 := t0
-            addr.near @t0, _hstr_17562
+            addr.near @t0, _hstr_17569
             a2 := t0
             t0 = 13
             a3 := t0
@@ -21938,7 +21939,7 @@ handle_native:
             a0 := t0
             t0 = mem64[stack + frame.l112]
             a1 := t0
-            addr.near @t0, _hstr_17591
+            addr.near @t0, _hstr_17598
             a2 := t0
             t0 = 11
             a3 := t0
@@ -21958,7 +21959,7 @@ handle_native:
             a0 := t0
             t0 = mem64[stack + frame.l112]
             a1 := t0
-            addr.near @t0, _hstr_17607
+            addr.near @t0, _hstr_17614
             a2 := t0
             t0 = 10
             a3 := t0
@@ -21973,7 +21974,7 @@ handle_native:
             a0 := t0
             t0 = mem64[stack + frame.l112]
             a1 := t0
-            addr.near @t0, _hstr_17621
+            addr.near @t0, _hstr_17628
             a2 := t0
             t0 = 8
             a3 := t0
@@ -24063,7 +24064,7 @@ handle_native:
             a0 := t0
             t0 = mem64[stack + frame.l191]
             a1 := t0
-            addr.near @t0, _hstr_19423
+            addr.near @t0, _hstr_19430
             a2 := t0
             t0 = 6
             a3 := t0
@@ -24128,7 +24129,7 @@ handle_native:
             a0 := t0
             t0 = mem64[stack + frame.l191]
             a1 := t0
-            addr.near @t0, _hstr_19468
+            addr.near @t0, _hstr_19475
             a2 := t0
             t0 = 7
             a3 := t0
@@ -24209,7 +24210,7 @@ handle_native:
             a0 := t0
             t0 = mem64[stack + frame.l191]
             a1 := t0
-            addr.near @t0, _hstr_19519
+            addr.near @t0, _hstr_19526
             a2 := t0
             t0 = 5
             a3 := t0
@@ -24238,7 +24239,7 @@ handle_native:
             a0 := t0
             t0 = mem64[stack + frame.l191]
             a1 := t0
-            addr.near @t0, _hstr_19543
+            addr.near @t0, _hstr_19550
             a2 := t0
             t0 = 6
             a3 := t0
@@ -24267,7 +24268,7 @@ handle_native:
             a0 := t0
             t0 = mem64[stack + frame.l191]
             a1 := t0
-            addr.near @t0, _hstr_19567
+            addr.near @t0, _hstr_19574
             a2 := t0
             t0 = 7
             a3 := t0
@@ -24336,7 +24337,7 @@ handle_native:
             a0 := t0
             t0 = mem64[stack + frame.l191]
             a1 := t0
-            addr.near @t0, _hstr_19618
+            addr.near @t0, _hstr_19625
             a2 := t0
             t0 = 9
             a3 := t0
@@ -24384,7 +24385,7 @@ handle_native:
             a0 := t0
             t0 = mem64[stack + frame.l191]
             a1 := t0
-            addr.near @t0, _hstr_19650
+            addr.near @t0, _hstr_19657
             a2 := t0
             t0 = 9
             a3 := t0
@@ -24432,7 +24433,7 @@ handle_native:
             a0 := t0
             t0 = mem64[stack + frame.l191]
             a1 := t0
-            addr.near @t0, _hstr_19682
+            addr.near @t0, _hstr_19689
             a2 := t0
             t0 = 7
             a3 := t0
@@ -24477,7 +24478,7 @@ handle_native:
             a0 := t0
             t0 = mem64[stack + frame.l191]
             a1 := t0
-            addr.near @t0, _hstr_19717
+            addr.near @t0, _hstr_19724
             a2 := t0
             t0 = 10
             a3 := t0
@@ -24524,7 +24525,7 @@ handle_native:
             a0 := t0
             t0 = mem64[stack + frame.l191]
             a1 := t0
-            addr.near @t0, _hstr_19760
+            addr.near @t0, _hstr_19767
             a2 := t0
             t0 = 8
             a3 := t0
@@ -24554,7 +24555,7 @@ handle_native:
             a0 := t0
             t0 = mem64[stack + frame.l191]
             a1 := t0
-            addr.near @t0, _hstr_19789
+            addr.near @t0, _hstr_19796
             a2 := t0
             t0 = 9
             a3 := t0
@@ -24584,7 +24585,7 @@ handle_native:
             a0 := t0
             t0 = mem64[stack + frame.l191]
             a1 := t0
-            addr.near @t0, _hstr_19818
+            addr.near @t0, _hstr_19825
             a2 := t0
             t0 = 11
             a3 := t0
@@ -24614,7 +24615,7 @@ handle_native:
             a0 := t0
             t0 = mem64[stack + frame.l191]
             a1 := t0
-            addr.near @t0, _hstr_19847
+            addr.near @t0, _hstr_19854
             a2 := t0
             t0 = 12
             a3 := t0
@@ -25160,7 +25161,7 @@ validate_font_path:
             t0 = mem64[stack + frame.l1]
             t1 = 7
             if t0 == t1 then
-            addr.near @t0, _hstr_20303
+            addr.near @t0, _hstr_20310
             mem64[stack + frame.l2] = t0
             t0 = 1
             mem64[stack + frame.l3] = t0
@@ -25549,7 +25550,7 @@ push_font_info_result:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_20588
+            addr.near @t0, _hstr_20595
             a2 := t0
             t0 = 6
             a3 := t0
@@ -25566,11 +25567,11 @@ push_font_info_result:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_20605
+            addr.near @t0, _hstr_20612
             a2 := t0
             t0 = 6
             a3 := t0
-            addr.near @t0, _hstr_20607
+            addr.near @t0, _hstr_20614
             a4 := t0
             t0 = 0
             a5 := t0
@@ -25603,7 +25604,7 @@ push_font_info_result:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_20625
+            addr.near @t0, _hstr_20632
             a2 := t0
             t0 = 5
             a3 := t0
@@ -25621,11 +25622,11 @@ push_font_info_result:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_20642
+            addr.near @t0, _hstr_20649
             a2 := t0
             t0 = 5
             a3 := t0
-            addr.near @t0, _hstr_20644
+            addr.near @t0, _hstr_20651
             a4 := t0
             t0 = 0
             a5 := t0
@@ -25635,7 +25636,7 @@ push_font_info_result:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_20652
+            addr.near @t0, _hstr_20659
             a2 := t0
             t0 = 6
             a3 := t0
@@ -25648,7 +25649,7 @@ push_font_info_result:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_20663
+            addr.near @t0, _hstr_20670
             a2 := t0
             t0 = 5
             a3 := t0
@@ -25661,7 +25662,7 @@ push_font_info_result:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_20674
+            addr.near @t0, _hstr_20681
             a2 := t0
             t0 = 4
             a3 := t0
@@ -25832,7 +25833,7 @@ push_volume_info_result:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_20862
+            addr.near @t0, _hstr_20869
             a2 := t0
             t0 = 11
             a3 := t0
@@ -25843,7 +25844,7 @@ push_volume_info_result:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_20872
+            addr.near @t0, _hstr_20879
             a2 := t0
             t0 = 10
             a3 := t0
@@ -25854,7 +25855,7 @@ push_volume_info_result:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_20882
+            addr.near @t0, _hstr_20889
             a2 := t0
             t0 = 10
             a3 := t0
@@ -25865,7 +25866,7 @@ push_volume_info_result:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_20892
+            addr.near @t0, _hstr_20899
             a2 := t0
             t0 = 11
             a3 := t0
@@ -25876,7 +25877,7 @@ push_volume_info_result:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_20902
+            addr.near @t0, _hstr_20909
             a2 := t0
             t0 = 11
             a3 := t0
@@ -25887,7 +25888,7 @@ push_volume_info_result:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_20912
+            addr.near @t0, _hstr_20919
             a2 := t0
             t0 = 21
             a3 := t0
@@ -25898,7 +25899,7 @@ push_volume_info_result:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_20922
+            addr.near @t0, _hstr_20929
             a2 := t0
             t0 = 5
             a3 := t0
@@ -25909,7 +25910,7 @@ push_volume_info_result:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_20932
+            addr.near @t0, _hstr_20939
             a2 := t0
             t0 = 4
             a3 := t0
@@ -26126,7 +26127,7 @@ dir_list_append:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_21101
+            addr.near @t0, _hstr_21108
             a2 := t0
             t0 = 4
             a3 := t0
@@ -26139,7 +26140,7 @@ dir_list_append:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_21110
+            addr.near @t0, _hstr_21117
             a2 := t0
             t0 = 6
             a3 := t0
@@ -26152,7 +26153,7 @@ dir_list_append:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_21119
+            addr.near @t0, _hstr_21126
             a2 := t0
             t0 = 4
             a3 := t0
@@ -26165,7 +26166,7 @@ dir_list_append:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_21130
+            addr.near @t0, _hstr_21137
             a2 := t0
             t0 = 6
             a3 := t0
@@ -26176,7 +26177,7 @@ dir_list_append:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_21138
+            addr.near @t0, _hstr_21145
             a2 := t0
             t0 = 11
             a3 := t0
@@ -26294,7 +26295,7 @@ open_file_chooser_from_lua:
             addr_stack @t0, frame.l4
             t0 += 8
             mem64[stack + frame.e0] = t0
-            addr.near @t0, _hstr_21271
+            addr.near @t0, _hstr_21278
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
             addr_stack @t0, frame.l4
@@ -26352,7 +26353,7 @@ open_file_chooser_from_lua:
             a0 := t0
             t0 = mem64[stack + frame.l7]
             a1 := t0
-            addr.near @t0, _hstr_21325
+            addr.near @t0, _hstr_21332
             a2 := t0
             t0 = 4
             a3 := t0
@@ -26732,7 +26733,7 @@ probe_vex_dims:
             a0 := t0
             t0 = 6
             a1 := t0
-            addr.near @t0, _hstr_21591
+            addr.near @t0, _hstr_21598
             a2 := t0
             t0 = 6
             a3 := t0
@@ -27130,7 +27131,7 @@ probe_vex_dims:
             a0 := t0
             t0 = 7
             a1 := t0
-            addr.near @t0, _hstr_21781
+            addr.near @t0, _hstr_21788
             a2 := t0
             t0 = 7
             a3 := t0
@@ -28539,7 +28540,7 @@ probe_media_alloc:
             a0 := t0
             t0 = mem64[stack + frame.l21]
             a1 := t0
-            addr.near @t0, _hstr_22557
+            addr.near @t0, _hstr_22564
             a2 := t0
             t0 = 8
             a3 := t0
@@ -29633,7 +29634,7 @@ decode_loaded_media:
             a0 := t0
             t0 = mem64[stack + frame.l26]
             a1 := t0
-            addr.near @t0, _hstr_23266
+            addr.near @t0, _hstr_23273
             a2 := t0
             t0 = 8
             a3 := t0
@@ -29967,7 +29968,7 @@ push_media_result:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_23486
+            addr.near @t0, _hstr_23493
             a2 := t0
             t0 = 2
             a3 := t0
@@ -29984,11 +29985,11 @@ push_media_result:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_23500
+            addr.near @t0, _hstr_23507
             a2 := t0
             t0 = 4
             a3 := t0
-            addr.near @t0, _hstr_23502
+            addr.near @t0, _hstr_23509
             a4 := t0
             t0 = 3
             a5 := t0
@@ -29998,11 +29999,11 @@ push_media_result:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_23510
+            addr.near @t0, _hstr_23517
             a2 := t0
             t0 = 4
             a3 := t0
-            addr.near @t0, _hstr_23512
+            addr.near @t0, _hstr_23519
             a4 := t0
             t0 = 3
             a5 := t0
@@ -30012,7 +30013,7 @@ push_media_result:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_23520
+            addr.near @t0, _hstr_23527
             a2 := t0
             t0 = 5
             a3 := t0
@@ -30026,7 +30027,7 @@ push_media_result:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_23531
+            addr.near @t0, _hstr_23538
             a2 := t0
             t0 = 6
             a3 := t0
@@ -30040,7 +30041,7 @@ push_media_result:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_23542
+            addr.near @t0, _hstr_23549
             a2 := t0
             t0 = 5
             a3 := t0
@@ -30055,7 +30056,7 @@ push_media_result:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_23554
+            addr.near @t0, _hstr_23561
             a2 := t0
             t0 = 2
             a3 := t0
@@ -30197,7 +30198,7 @@ push_sys_telemetry_result:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_23706
+            addr.near @t0, _hstr_23713
             a2 := t0
             t0 = 2
             a3 := t0
@@ -30208,7 +30209,7 @@ push_sys_telemetry_result:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_23714
+            addr.near @t0, _hstr_23721
             a2 := t0
             t0 = 9
             a3 := t0
@@ -30220,7 +30221,7 @@ push_sys_telemetry_result:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_23725
+            addr.near @t0, _hstr_23732
             a2 := t0
             t0 = 9
             a3 := t0
@@ -30233,7 +30234,7 @@ push_sys_telemetry_result:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_23736
+            addr.near @t0, _hstr_23743
             a2 := t0
             t0 = 7
             a3 := t0
@@ -30246,7 +30247,7 @@ push_sys_telemetry_result:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_23747
+            addr.near @t0, _hstr_23754
             a2 := t0
             t0 = 15
             a3 := t0
@@ -30257,7 +30258,7 @@ push_sys_telemetry_result:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_23757
+            addr.near @t0, _hstr_23764
             a2 := t0
             t0 = 14
             a3 := t0
@@ -30268,7 +30269,7 @@ push_sys_telemetry_result:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_23767
+            addr.near @t0, _hstr_23774
             a2 := t0
             t0 = 14
             a3 := t0
@@ -30279,7 +30280,7 @@ push_sys_telemetry_result:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_23777
+            addr.near @t0, _hstr_23784
             a2 := t0
             t0 = 20
             a3 := t0
@@ -30290,7 +30291,7 @@ push_sys_telemetry_result:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_23787
+            addr.near @t0, _hstr_23794
             a2 := t0
             t0 = 14
             a3 := t0
@@ -30303,7 +30304,7 @@ push_sys_telemetry_result:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_23798
+            addr.near @t0, _hstr_23805
             a2 := t0
             t0 = 13
             a3 := t0
@@ -30316,7 +30317,7 @@ push_sys_telemetry_result:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_23809
+            addr.near @t0, _hstr_23816
             a2 := t0
             t0 = 10
             a3 := t0
@@ -30329,7 +30330,7 @@ push_sys_telemetry_result:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_23820
+            addr.near @t0, _hstr_23827
             a2 := t0
             t0 = 12
             a3 := t0
@@ -30342,7 +30343,7 @@ push_sys_telemetry_result:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_23831
+            addr.near @t0, _hstr_23838
             a2 := t0
             t0 = 16
             a3 := t0
@@ -30355,7 +30356,7 @@ push_sys_telemetry_result:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_23842
+            addr.near @t0, _hstr_23849
             a2 := t0
             t0 = 15
             a3 := t0
@@ -30368,7 +30369,7 @@ push_sys_telemetry_result:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_23853
+            addr.near @t0, _hstr_23860
             a2 := t0
             t0 = 9
             a3 := t0
@@ -30381,7 +30382,7 @@ push_sys_telemetry_result:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_23864
+            addr.near @t0, _hstr_23871
             a2 := t0
             t0 = 9
             a3 := t0
@@ -30394,7 +30395,7 @@ push_sys_telemetry_result:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_23875
+            addr.near @t0, _hstr_23882
             a2 := t0
             t0 = 12
             a3 := t0
@@ -30407,7 +30408,7 @@ push_sys_telemetry_result:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_23886
+            addr.near @t0, _hstr_23893
             a2 := t0
             t0 = 11
             a3 := t0
@@ -30420,7 +30421,7 @@ push_sys_telemetry_result:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_23897
+            addr.near @t0, _hstr_23904
             a2 := t0
             t0 = 12
             a3 := t0
@@ -30433,7 +30434,7 @@ push_sys_telemetry_result:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_23908
+            addr.near @t0, _hstr_23915
             a2 := t0
             t0 = 14
             a3 := t0
@@ -30446,7 +30447,7 @@ push_sys_telemetry_result:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_23919
+            addr.near @t0, _hstr_23926
             a2 := t0
             t0 = 10
             a3 := t0
@@ -30459,7 +30460,7 @@ push_sys_telemetry_result:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_23930
+            addr.near @t0, _hstr_23937
             a2 := t0
             t0 = 14
             a3 := t0
@@ -30472,7 +30473,7 @@ push_sys_telemetry_result:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_23941
+            addr.near @t0, _hstr_23948
             a2 := t0
             t0 = 15
             a3 := t0
@@ -30485,7 +30486,7 @@ push_sys_telemetry_result:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_23952
+            addr.near @t0, _hstr_23959
             a2 := t0
             t0 = 7
             a3 := t0
@@ -30498,7 +30499,7 @@ push_sys_telemetry_result:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_23963
+            addr.near @t0, _hstr_23970
             a2 := t0
             t0 = 12
             a3 := t0
@@ -30511,7 +30512,7 @@ push_sys_telemetry_result:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_23974
+            addr.near @t0, _hstr_23981
             a2 := t0
             t0 = 12
             a3 := t0
@@ -30524,7 +30525,7 @@ push_sys_telemetry_result:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_23985
+            addr.near @t0, _hstr_23992
             a2 := t0
             t0 = 11
             a3 := t0
@@ -30537,7 +30538,7 @@ push_sys_telemetry_result:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_23996
+            addr.near @t0, _hstr_24003
             a2 := t0
             t0 = 11
             a3 := t0
@@ -30625,7 +30626,7 @@ push_sys_telemetry_result:
             a0 := t0
             t0 := r_s3
             a1 := t0
-            addr.near @t0, _hstr_24094
+            addr.near @t0, _hstr_24101
             a2 := t0
             t0 = 7
             a3 := t0
@@ -30637,7 +30638,7 @@ push_sys_telemetry_result:
             a0 := t0
             t0 := r_s3
             a1 := t0
-            addr.near @t0, _hstr_24105
+            addr.near @t0, _hstr_24112
             a2 := t0
             t0 = 8
             a3 := t0
@@ -30650,7 +30651,7 @@ push_sys_telemetry_result:
             a0 := t0
             t0 := r_s3
             a1 := t0
-            addr.near @t0, _hstr_24116
+            addr.near @t0, _hstr_24123
             a2 := t0
             t0 = 8
             a3 := t0
@@ -30663,7 +30664,7 @@ push_sys_telemetry_result:
             a0 := t0
             t0 := r_s3
             a1 := t0
-            addr.near @t0, _hstr_24127
+            addr.near @t0, _hstr_24134
             a2 := t0
             t0 = 4
             a3 := t0
@@ -30702,7 +30703,7 @@ push_sys_telemetry_result:
             .L435:
             t0 := r_s0
             a0 := t0
-            addr.near @t0, _hstr_24176
+            addr.near @t0, _hstr_24183
             a1 := t0
             t0 = 4
             a2 := t0
@@ -30948,7 +30949,7 @@ push_proc_list_result:
             a0 := t0
             t0 := r_s3
             a1 := t0
-            addr.near @t0, _hstr_24439
+            addr.near @t0, _hstr_24446
             a2 := t0
             t0 = 3
             a3 := t0
@@ -30960,7 +30961,7 @@ push_proc_list_result:
             a0 := t0
             t0 := r_s3
             a1 := t0
-            addr.near @t0, _hstr_24450
+            addr.near @t0, _hstr_24457
             a2 := t0
             t0 = 6
             a3 := t0
@@ -30973,7 +30974,7 @@ push_proc_list_result:
             a0 := t0
             t0 := r_s3
             a1 := t0
-            addr.near @t0, _hstr_24461
+            addr.near @t0, _hstr_24468
             a2 := t0
             t0 = 6
             a3 := t0
@@ -30986,7 +30987,7 @@ push_proc_list_result:
             a0 := t0
             t0 := r_s3
             a1 := t0
-            addr.near @t0, _hstr_24472
+            addr.near @t0, _hstr_24479
             a2 := t0
             t0 = 9
             a3 := t0
@@ -30999,7 +31000,7 @@ push_proc_list_result:
             a0 := t0
             t0 := r_s3
             a1 := t0
-            addr.near @t0, _hstr_24483
+            addr.near @t0, _hstr_24490
             a2 := t0
             t0 = 13
             a3 := t0
@@ -31012,7 +31013,7 @@ push_proc_list_result:
             a0 := t0
             t0 := r_s3
             a1 := t0
-            addr.near @t0, _hstr_24494
+            addr.near @t0, _hstr_24501
             a2 := t0
             t0 = 9
             a3 := t0
@@ -31025,7 +31026,7 @@ push_proc_list_result:
             a0 := t0
             t0 := r_s3
             a1 := t0
-            addr.near @t0, _hstr_24505
+            addr.near @t0, _hstr_24512
             a2 := t0
             t0 = 7
             a3 := t0
@@ -31038,7 +31039,7 @@ push_proc_list_result:
             a0 := t0
             t0 := r_s3
             a1 := t0
-            addr.near @t0, _hstr_24516
+            addr.near @t0, _hstr_24523
             a2 := t0
             t0 = 7
             a3 := t0
@@ -31051,7 +31052,7 @@ push_proc_list_result:
             a0 := t0
             t0 := r_s3
             a1 := t0
-            addr.near @t0, _hstr_24527
+            addr.near @t0, _hstr_24534
             a2 := t0
             t0 = 7
             a3 := t0
@@ -31062,7 +31063,7 @@ push_proc_list_result:
             a0 := t0
             t0 := r_s3
             a1 := t0
-            addr.near @t0, _hstr_24535
+            addr.near @t0, _hstr_24542
             a2 := t0
             t0 = 5
             a3 := t0
@@ -31073,7 +31074,7 @@ push_proc_list_result:
             a0 := t0
             t0 := r_s3
             a1 := t0
-            addr.near @t0, _hstr_24543
+            addr.near @t0, _hstr_24550
             a2 := t0
             t0 = 4
             a3 := t0
@@ -31413,7 +31414,7 @@ check_drag_hysteresis:
             t0 = 1
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr.near @t0, _hstr_24784
+            addr.near @t0, _hstr_24791
             mem64[stack + frame.l7] = t0
             t0 = 0
             mem64[stack + frame.l8] = t0
@@ -31508,7 +31509,7 @@ check_drag_hysteresis:
             a1 := t0
             t0 = mem64[stack + frame.l4]
             a2 := t0
-            addr.near @t0, _hstr_24865
+            addr.near @t0, _hstr_24872
             a3 := t0
             t0 = 57
             a4 := t0
@@ -31534,7 +31535,7 @@ check_drag_hysteresis:
             a1 := t0
             t0 = mem64[stack + frame.l4]
             a2 := t0
-            addr.near @t0, _hstr_24883
+            addr.near @t0, _hstr_24890
             a3 := t0
             t0 = 3
             a4 := t0
@@ -31558,7 +31559,7 @@ check_drag_hysteresis:
             a1 := t0
             t0 = mem64[stack + frame.l4]
             a2 := t0
-            addr.near @t0, _hstr_24902
+            addr.near @t0, _hstr_24909
             a3 := t0
             t0 = 2
             a4 := t0
@@ -31582,7 +31583,7 @@ check_drag_hysteresis:
             a1 := t0
             t0 = mem64[stack + frame.l4]
             a2 := t0
-            addr.near @t0, _hstr_24921
+            addr.near @t0, _hstr_24928
             a3 := t0
             t0 = 5
             a4 := t0
@@ -32409,7 +32410,7 @@ store_data_offer_event:
             a1 := t0
             t0 = mem64[stack + frame.l3]
             a2 := t0
-            addr.near @t0, _hstr_25520
+            addr.near @t0, _hstr_25527
             a3 := t0
             t0 = 68
             a4 := t0
@@ -32435,7 +32436,7 @@ store_data_offer_event:
             a1 := t0
             t0 = mem64[stack + frame.l3]
             a2 := t0
-            addr.near @t0, _hstr_25540
+            addr.near @t0, _hstr_25547
             a3 := t0
             t0 = 3
             a4 := t0
@@ -32465,7 +32466,7 @@ store_data_offer_event:
             a1 := t0
             t0 = mem64[stack + frame.l3]
             a2 := t0
-            addr.near @t0, _hstr_25561
+            addr.near @t0, _hstr_25568
             a3 := t0
             t0 = 3
             a4 := t0
@@ -32489,7 +32490,7 @@ store_data_offer_event:
             a1 := t0
             t0 = mem64[stack + frame.l3]
             a2 := t0
-            addr.near @t0, _hstr_25580
+            addr.near @t0, _hstr_25587
             a3 := t0
             t0 = 2
             a4 := t0
@@ -32515,7 +32516,7 @@ store_data_offer_event:
             a1 := t0
             t0 = mem64[stack + frame.l3]
             a2 := t0
-            addr.near @t0, _hstr_25601
+            addr.near @t0, _hstr_25608
             a3 := t0
             t0 = 11
             a4 := t0
@@ -32529,7 +32530,7 @@ store_data_offer_event:
             a1 := t0
             t0 = mem64[stack + frame.l3]
             a2 := t0
-            addr.near @t0, _hstr_25611
+            addr.near @t0, _hstr_25618
             a3 := t0
             t0 = 12
             a4 := t0
@@ -32607,7 +32608,7 @@ store_data_offer_event:
             a1 := t0
             t0 = mem64[stack + frame.l3]
             a2 := t0
-            addr.near @t0, _hstr_25665
+            addr.near @t0, _hstr_25672
             a3 := t0
             t0 = 68
             a4 := t0
@@ -32633,7 +32634,7 @@ store_data_offer_event:
             a1 := t0
             t0 = mem64[stack + frame.l3]
             a2 := t0
-            addr.near @t0, _hstr_25685
+            addr.near @t0, _hstr_25692
             a3 := t0
             t0 = 3
             a4 := t0
@@ -32665,7 +32666,7 @@ store_data_offer_event:
             a1 := t0
             t0 = mem64[stack + frame.l3]
             a2 := t0
-            addr.near @t0, _hstr_25708
+            addr.near @t0, _hstr_25715
             a3 := t0
             t0 = 12
             a4 := t0
@@ -32679,7 +32680,7 @@ store_data_offer_event:
             a1 := t0
             t0 = mem64[stack + frame.l3]
             a2 := t0
-            addr.near @t0, _hstr_25718
+            addr.near @t0, _hstr_25725
             a3 := t0
             t0 = 13
             a4 := t0
@@ -32738,7 +32739,7 @@ format_legacy_drop_callback:
             a1 := t0
             t0 := r_s1
             a2 := t0
-            addr.near @t0, _hstr_25774
+            addr.near @t0, _hstr_25781
             a3 := t0
             t0 = 70
             a4 := t0
@@ -32764,7 +32765,7 @@ format_legacy_drop_callback:
             a1 := t0
             t0 := r_s1
             a2 := t0
-            addr.near @t0, _hstr_25794
+            addr.near @t0, _hstr_25801
             a3 := t0
             t0 = 3
             a4 := t0
@@ -32810,7 +32811,7 @@ format_legacy_drop_callback:
             a1 := t0
             t0 := r_s1
             a2 := t0
-            addr.near @t0, _hstr_25823
+            addr.near @t0, _hstr_25830
             a3 := t0
             t0 = 3
             a4 := t0
@@ -32834,7 +32835,7 @@ format_legacy_drop_callback:
             a1 := t0
             t0 := r_s1
             a2 := t0
-            addr.near @t0, _hstr_25842
+            addr.near @t0, _hstr_25849
             a3 := t0
             t0 = 2
             a4 := t0
@@ -32858,7 +32859,7 @@ format_legacy_drop_callback:
             a1 := t0
             t0 := r_s1
             a2 := t0
-            addr.near @t0, _hstr_25861
+            addr.near @t0, _hstr_25868
             a3 := t0
             t0 = 5
             a4 := t0
@@ -32940,7 +32941,7 @@ format_data_send_callback:
             a1 := t0
             t0 := r_s3
             a2 := t0
-            addr.near @t0, _hstr_25919
+            addr.near @t0, _hstr_25926
             a3 := t0
             t0 = 68
             a4 := t0
@@ -32966,7 +32967,7 @@ format_data_send_callback:
             a1 := t0
             t0 := r_s3
             a2 := t0
-            addr.near @t0, _hstr_25939
+            addr.near @t0, _hstr_25946
             a3 := t0
             t0 = 3
             a4 := t0
@@ -32997,7 +32998,7 @@ format_data_send_callback:
             a1 := t0
             t0 := r_s3
             a2 := t0
-            addr.near @t0, _hstr_25961
+            addr.near @t0, _hstr_25968
             a3 := t0
             t0 = 6
             a4 := t0
@@ -33040,7 +33041,7 @@ format_transfer_done_callback:
             a1 := t0
             t0 := r_s1
             a2 := t0
-            addr.near @t0, _hstr_25998
+            addr.near @t0, _hstr_26005
             a3 := t0
             t0 = 74
             a4 := t0
@@ -33067,7 +33068,7 @@ format_transfer_done_callback:
             a1 := t0
             t0 := r_s1
             a2 := t0
-            addr.near @t0, _hstr_26021
+            addr.near @t0, _hstr_26028
             a3 := t0
             t0 = 60
             a4 := t0
@@ -33084,7 +33085,7 @@ format_transfer_done_callback:
             a1 := t0
             t0 := r_s1
             a2 := t0
-            addr.near @t0, _hstr_26034
+            addr.near @t0, _hstr_26041
             a3 := t0
             t0 = 10
             a4 := t0
@@ -33108,7 +33109,7 @@ format_transfer_done_callback:
             a1 := t0
             t0 := r_s1
             a2 := t0
-            addr.near @t0, _hstr_26051
+            addr.near @t0, _hstr_26058
             a3 := t0
             t0 = 2
             a4 := t0
@@ -33132,7 +33133,7 @@ format_transfer_done_callback:
             a1 := t0
             t0 := r_s1
             a2 := t0
-            addr.near @t0, _hstr_26068
+            addr.near @t0, _hstr_26075
             a3 := t0
             t0 = 5
             a4 := t0
@@ -33149,7 +33150,7 @@ format_transfer_done_callback:
             a1 := t0
             t0 := r_s1
             a2 := t0
-            addr.near @t0, _hstr_26081
+            addr.near @t0, _hstr_26088
             a3 := t0
             t0 = 9
             a4 := t0
@@ -33173,7 +33174,7 @@ format_transfer_done_callback:
             a1 := t0
             t0 := r_s1
             a2 := t0
-            addr.near @t0, _hstr_26098
+            addr.near @t0, _hstr_26105
             a3 := t0
             t0 = 2
             a4 := t0
@@ -33197,7 +33198,7 @@ format_transfer_done_callback:
             a1 := t0
             t0 := r_s1
             a2 := t0
-            addr.near @t0, _hstr_26115
+            addr.near @t0, _hstr_26122
             a3 := t0
             t0 = 5
             a4 := t0
@@ -33211,7 +33212,7 @@ format_transfer_done_callback:
             a1 := t0
             t0 := r_s1
             a2 := t0
-            addr.near @t0, _hstr_26125
+            addr.near @t0, _hstr_26132
             a3 := t0
             t0 = 40
             a4 := t0
@@ -33431,7 +33432,7 @@ push_stat_result:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_26361
+            addr.near @t0, _hstr_26368
             a2 := t0
             t0 = 6
             a3 := t0
@@ -33442,7 +33443,7 @@ push_stat_result:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_26369
+            addr.near @t0, _hstr_26376
             a2 := t0
             t0 = 4
             a3 := t0
@@ -33453,7 +33454,7 @@ push_stat_result:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_26379
+            addr.near @t0, _hstr_26386
             a2 := t0
             t0 = 11
             a3 := t0
@@ -33467,11 +33468,11 @@ push_stat_result:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_26391
+            addr.near @t0, _hstr_26398
             a2 := t0
             t0 = 4
             a3 := t0
-            addr.near @t0, _hstr_26393
+            addr.near @t0, _hstr_26400
             a4 := t0
             t0 = 3
             a5 := t0
@@ -33481,11 +33482,11 @@ push_stat_result:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            addr.near @t0, _hstr_26401
+            addr.near @t0, _hstr_26408
             a2 := t0
             t0 = 4
             a3 := t0
-            addr.near @t0, _hstr_26403
+            addr.near @t0, _hstr_26410
             a4 := t0
             t0 = 4
             a5 := t0
@@ -33699,731 +33700,731 @@ push_user_op_result:
 end
 
 region rodata
-_hstr_1253:
+_hstr_1260:
     byte "view.uiml", 0
-_hstr_1267:
+_hstr_1274:
     byte "style.css", 0
-_hstr_1281:
+_hstr_1288:
     byte "main.lua", 0
-_hstr_1295:
+_hstr_1302:
     byte "icon.vex", 0
-_hstr_1428:
+_hstr_1435:
     byte "identifier", 0
-_hstr_1463:
+_hstr_1470:
     byte "name", 0
-_hstr_1498:
+_hstr_1505:
     byte "view", 0
-_hstr_1530:
+_hstr_1537:
     byte "style", 0
-_hstr_1562:
+_hstr_1569:
     byte "entry", 0
-_hstr_1594:
+_hstr_1601:
     byte "icon", 0
-_hstr_1695:
+_hstr_1702:
     byte "app.toml", 0
-_hstr_2804:
+_hstr_2811:
     byte ".hidden { display: none; }", 10, 0
-_hstr_2854:
+_hstr_2861:
     byte "toast", 0
-_hstr_2864:
+_hstr_2871:
     byte "hidden", 0
-_hstr_2890:
+_hstr_2897:
     byte " ", 0
-_hstr_4408:
+_hstr_4415:
     byte "hidden", 0
-_hstr_4511:
+_hstr_4518:
     byte "hidden", 0
-_hstr_4591:
+_hstr_4598:
     byte "Script error: ", 0
-_hstr_4726:
+_hstr_4733:
     byte "compile failure", 0
-_hstr_4743:
+_hstr_4750:
     byte "runtime failure", 0
-_hstr_4760:
+_hstr_4767:
     byte "fuel exhausted", 0
-_hstr_4777:
+_hstr_4784:
     byte "out of memory", 0
-_hstr_4791:
+_hstr_4798:
     byte "unknown error", 0
-_hstr_4873:
+_hstr_4880:
     byte "hidden", 0
-_hstr_6820:
+_hstr_6827:
     byte "enter", 0
-_hstr_6832:
+_hstr_6839:
     byte "escape", 0
-_hstr_6844:
+_hstr_6851:
     byte "backspace", 0
-_hstr_6856:
+_hstr_6863:
     byte "tab", 0
-_hstr_6868:
+_hstr_6875:
     byte "space", 0
-_hstr_6965:
+_hstr_6972:
     byte "enter", 0
-_hstr_7064:
+_hstr_7071:
     byte "home", 0
-_hstr_7076:
+_hstr_7083:
     byte "page_up", 0
-_hstr_7088:
+_hstr_7095:
     byte "delete", 0
-_hstr_7100:
+_hstr_7107:
     byte "end", 0
-_hstr_7112:
+_hstr_7119:
     byte "page_down", 0
-_hstr_7124:
+_hstr_7131:
     byte "right", 0
-_hstr_7136:
+_hstr_7143:
     byte "left", 0
-_hstr_7148:
+_hstr_7155:
     byte "down", 0
-_hstr_7160:
+_hstr_7167:
     byte "up", 0
-_hstr_7268:
+_hstr_7275:
     byte "if type(on_clipboard_data) == ", 34, "function", 34, " then on_clipboard_data(", 34, 0
-_hstr_7293:
+_hstr_7300:
     byte 34, ") end", 0
-_hstr_7325:
+_hstr_7332:
     byte "if type(on_appearance_changed) == ", 34, "function", 34, " then on_appearance_changed(", 0
-_hstr_7383:
+_hstr_7390:
     byte ") end", 0
-_hstr_7415:
+_hstr_7422:
     byte "if type(on_resize) == ", 34, "function", 34, " then on_resize(", 0
-_hstr_7454:
+_hstr_7461:
     byte ") end", 0
-_hstr_7486:
+_hstr_7493:
     byte "if type(on_prefs_changed) == ", 34, "function", 34, " then on_prefs_changed(", 0
-_hstr_7677:
+_hstr_7684:
     byte ") end", 0
-_hstr_7733:
+_hstr_7740:
     byte "if type(on_font_changed) == ", 34, "function", 34, " then on_font_changed() end", 0
-_hstr_7779:
+_hstr_7786:
     byte "if type(", 0
-_hstr_7804:
+_hstr_7811:
     byte ") == ", 34, "function", 34, " then ", 0
-_hstr_7829:
+_hstr_7836:
     byte "() end", 0
-_hstr_7927:
+_hstr_7934:
     byte "if type(", 0
-_hstr_7952:
+_hstr_7959:
     byte ") == ", 34, "function", 34, " then ", 0
-_hstr_8014:
+_hstr_8021:
     byte 34, ", ", 0
-_hstr_8051:
+_hstr_8058:
     byte ") end", 0
-_hstr_8092:
+_hstr_8099:
     byte "if type(", 0
-_hstr_8121:
+_hstr_8128:
     byte ") == ", 34, "function", 34, " then ", 0
-_hstr_8150:
+_hstr_8157:
     byte "() end", 0
-_hstr_8191:
+_hstr_8198:
     byte "if type(", 0
-_hstr_8220:
+_hstr_8227:
     byte ") == ", 34, "function", 34, " then ", 0
-_hstr_8249:
+_hstr_8256:
     byte "(", 34, 0
-_hstr_8278:
+_hstr_8285:
     byte 34, ") end", 0
-_hstr_8319:
+_hstr_8326:
     byte "if type(", 0
-_hstr_8348:
+_hstr_8355:
     byte ") == ", 34, "function", 34, " then ", 0
-_hstr_8377:
+_hstr_8384:
     byte "(nil) end", 0
-_hstr_8421:
+_hstr_8428:
     byte "if type(on_key) == ", 34, "function", 34, " then on_key(", 34, 0
-_hstr_8442:
+_hstr_8449:
     byte 34, ", ", 0
-_hstr_8462:
+_hstr_8469:
     byte ") end", 0
-_hstr_8514:
-    byte 0
 _hstr_8521:
     byte 0
-_hstr_8611:
+_hstr_8528:
+    byte 0
+_hstr_8618:
     byte "if type(", 0
-_hstr_8629:
+_hstr_8636:
     byte ") == ", 34, "function", 34, " then ", 0
-_hstr_8715:
+_hstr_8722:
     byte 34, ", ", 0
-_hstr_8735:
+_hstr_8742:
     byte ", ", 0
-_hstr_8768:
+_hstr_8775:
     byte "true", 0
-_hstr_8778:
+_hstr_8785:
     byte "false", 0
-_hstr_8788:
+_hstr_8795:
     byte ", ", 34, 0
-_hstr_8831:
+_hstr_8838:
     byte ", ", 34, 0
-_hstr_8897:
+_hstr_8904:
     byte 34, ", ", 34, 0
-_hstr_8928:
+_hstr_8935:
     byte ") end", 0
-_hstr_9342:
+_hstr_9349:
     byte "id", 0
-_hstr_9380:
+_hstr_9387:
     byte "class", 0
-_hstr_9418:
+_hstr_9425:
     byte "text", 0
-_hstr_9432:
+_hstr_9439:
     byte "label", 0
-_hstr_9447:
+_hstr_9454:
     byte "title", 0
-_hstr_9486:
+_hstr_9493:
     byte "icon", 0
-_hstr_9500:
+_hstr_9507:
     byte "name", 0
-_hstr_9539:
+_hstr_9546:
     byte "size", 0
-_hstr_9576:
+_hstr_9583:
     byte "checked", 0
-_hstr_9603:
+_hstr_9610:
     byte "disabled", 0
-_hstr_9630:
+_hstr_9637:
     byte "tooltip", 0
-_hstr_9668:
+_hstr_9675:
     byte "tooltip_placement", 0
-_hstr_9709:
+_hstr_9716:
     byte "placeholder", 0
-_hstr_9747:
+_hstr_9754:
     byte "value", 0
-_hstr_9869:
+_hstr_9876:
     byte "slot", 0
-_hstr_9901:
+_hstr_9908:
     byte "start", 0
-_hstr_9914:
+_hstr_9921:
     byte "center", 0
-_hstr_9927:
+_hstr_9934:
     byte "end", 0
-_hstr_9943:
+_hstr_9950:
     byte "on_click", 0
-_hstr_9957:
+_hstr_9964:
     byte "on_change", 0
-_hstr_9972:
+_hstr_9979:
     byte "on_toggle", 0
-_hstr_9987:
+_hstr_9994:
     byte "on_input", 0
-_hstr_10028:
+_hstr_10035:
     byte "on_submit", 0
-_hstr_10068:
+_hstr_10075:
     byte "on_double_click", 0
-_hstr_10108:
+_hstr_10115:
     byte "on_context_menu", 0
-_hstr_10515:
+_hstr_10522:
     byte "blue", 0
-_hstr_10526:
+_hstr_10533:
     byte "purple", 0
-_hstr_10537:
+_hstr_10544:
     byte "green", 0
-_hstr_10548:
+_hstr_10555:
     byte "orange", 0
-_hstr_10559:
+_hstr_10566:
     byte "teal", 0
-_hstr_10570:
+_hstr_10577:
     byte "red", 0
-_hstr_10581:
+_hstr_10588:
     byte "yellow", 0
-_hstr_10592:
+_hstr_10599:
     byte "pink", 0
-_hstr_10603:
+_hstr_10610:
     byte "graphite", 0
-_hstr_10614:
+_hstr_10621:
     byte "accent", 0
-_hstr_11054:
+_hstr_11061:
     byte "cursor", 0
-_hstr_11117:
+_hstr_11124:
     byte "viewport", 0
-_hstr_11408:
+_hstr_11415:
     byte "x", 0
-_hstr_11448:
+_hstr_11455:
     byte "y", 0
-_hstr_11488:
+_hstr_11495:
     byte "w", 0
-_hstr_11502:
+_hstr_11509:
     byte "width", 0
-_hstr_11547:
+_hstr_11554:
     byte "h", 0
-_hstr_11561:
+_hstr_11568:
     byte "height", 0
-_hstr_11740:
+_hstr_11747:
     byte "anchor", 0
-_hstr_11802:
+_hstr_11809:
     byte "placement", 0
-_hstr_11840:
+_hstr_11847:
     byte "fallback_placements", 0
-_hstr_11958:
+_hstr_11965:
     byte "offset", 0
-_hstr_12129:
+_hstr_12136:
     byte "flip", 0
-_hstr_12167:
+_hstr_12174:
     byte "shift", 0
-_hstr_12205:
+_hstr_12212:
     byte "padding", 0
-_hstr_12254:
+_hstr_12261:
     byte "min_width", 0
-_hstr_12303:
+_hstr_12310:
     byte "max_width", 0
-_hstr_12352:
+_hstr_12359:
     byte "match_width", 0
-_hstr_12519:
+_hstr_12526:
     byte "items", 0
-_hstr_12550:
+_hstr_12557:
     byte "on_select", 0
-_hstr_12564:
+_hstr_12571:
     byte "callback", 0
-_hstr_13067:
+_hstr_13074:
     byte "-", 0
-_hstr_13109:
+_hstr_13116:
     byte "separator", 0
-_hstr_13141:
+_hstr_13148:
     byte "id", 0
-_hstr_13170:
+_hstr_13177:
     byte "label", 0
-_hstr_13199:
+_hstr_13206:
     byte "icon", 0
-_hstr_13228:
+_hstr_13235:
     byte "accel", 0
-_hstr_13242:
+_hstr_13249:
     byte "shortcut", 0
-_hstr_13272:
+_hstr_13279:
     byte "callback", 0
-_hstr_13286:
+_hstr_13293:
     byte "on_click", 0
-_hstr_13316:
+_hstr_13323:
     byte "disabled", 0
-_hstr_13338:
+_hstr_13345:
     byte "destructive", 0
-_hstr_13396:
+_hstr_13403:
     byte "x", 0
-_hstr_13418:
+_hstr_13425:
     byte "y", 0
-_hstr_13580:
+_hstr_13587:
     byte "panel", 0
-_hstr_13594:
+_hstr_13601:
     byte "id", 0
-_hstr_13831:
+_hstr_13838:
     byte "dismiss_outside", 0
-_hstr_13961:
+_hstr_13968:
     byte 0
-_hstr_14092:
+_hstr_14099:
     byte "anchor", 0
-_hstr_14113:
+_hstr_14120:
     byte "cursor", 0
-_hstr_14125:
+_hstr_14132:
     byte "widget", 0
-_hstr_14140:
+_hstr_14147:
     byte "placement", 0
-_hstr_14174:
+_hstr_14181:
     byte "offset", 0
-_hstr_14333:
+_hstr_14340:
     byte "flip", 0
-_hstr_14366:
+_hstr_14373:
     byte "shift", 0
-_hstr_14494:
+_hstr_14501:
     byte "text", 0
-_hstr_14508:
+_hstr_14515:
     byte "message", 0
-_hstr_14649:
+_hstr_14656:
     byte "duration_ms", 0
-_hstr_14794:
+_hstr_14801:
     byte "hidden", 0
-_hstr_14806:
+_hstr_14813:
     byte "hidden", 0
-_hstr_14864:
+_hstr_14871:
     byte "MOD_SHIFT", 0
-_hstr_14873:
+_hstr_14880:
     byte "MOD_CTRL", 0
-_hstr_14882:
+_hstr_14889:
     byte "MOD_ALT", 0
-_hstr_14891:
+_hstr_14898:
     byte "MOD_SUPER", 0
-_hstr_15048:
+_hstr_15055:
     byte "true", 0
-_hstr_15063:
+_hstr_15070:
     byte "false", 0
-_hstr_15988:
+_hstr_15995:
     byte "x86_64", 0
-_hstr_16001:
+_hstr_16008:
     byte "aarch64", 0
-_hstr_16022:
+_hstr_16029:
     byte "Ruby OS 0.1.0 (", 0
-_hstr_16046:
+_hstr_16053:
     byte ") - ", 0
-_hstr_16073:
+_hstr_16080:
     byte " CPU core, ", 0
-_hstr_16086:
+_hstr_16093:
     byte " CPU cores, ", 0
-_hstr_16110:
+_hstr_16117:
     byte " MiB RAM", 0
-_hstr_16153:
+_hstr_16160:
     byte "cores", 0
-_hstr_16161:
+_hstr_16168:
     byte "ram_mib", 0
-_hstr_16169:
+_hstr_16176:
     byte "arch", 0
-_hstr_16178:
+_hstr_16185:
     byte "version", 0
-_hstr_16180:
-    byte "0.1.0", 0
 _hstr_16187:
+    byte "0.1.0", 0
+_hstr_16194:
     byte "summary", 0
-_hstr_16199:
+_hstr_16206:
     byte "theme", 0
-_hstr_16211:
+_hstr_16218:
     byte "accent", 0
-_hstr_16222:
+_hstr_16229:
     byte "Blue", 0
-_hstr_16233:
+_hstr_16240:
     byte "Purple", 0
-_hstr_16242:
+_hstr_16249:
     byte "Pink", 0
-_hstr_16251:
+_hstr_16258:
     byte "Red", 0
-_hstr_16260:
+_hstr_16267:
     byte "Orange", 0
-_hstr_16269:
+_hstr_16276:
     byte "Yellow", 0
-_hstr_16278:
+_hstr_16285:
     byte "Green", 0
-_hstr_16287:
+_hstr_16294:
     byte "Graphite", 0
-_hstr_16295:
+_hstr_16302:
     byte "Blue", 0
-_hstr_16304:
+_hstr_16311:
     byte "accent_name", 0
-_hstr_16313:
+_hstr_16320:
     byte "scale_q16", 0
-_hstr_16338:
+_hstr_16345:
     byte "scale_pct", 0
-_hstr_16346:
+_hstr_16353:
     byte "natural_scroll", 0
-_hstr_16355:
+_hstr_16362:
     byte "reduce_motion", 0
-_hstr_16364:
+_hstr_16371:
     byte "night_light", 0
-_hstr_16375:
+_hstr_16382:
     byte "hot_corners", 0
-_hstr_16386:
+_hstr_16393:
     byte "dock_intellihide", 0
-_hstr_16397:
+_hstr_16404:
     byte "clock_24h", 0
-_hstr_16408:
+_hstr_16415:
     byte "dnd_enabled", 0
-_hstr_16419:
+_hstr_16426:
     byte "dock_icon_size", 0
-_hstr_16430:
+_hstr_16437:
     byte "text_scale", 0
-_hstr_16441:
+_hstr_16448:
     byte "display_w", 0
-_hstr_16452:
+_hstr_16459:
     byte "display_h", 0
-_hstr_16463:
+_hstr_16470:
     byte "display_hz", 0
-_hstr_16474:
+_hstr_16481:
     byte "display_mm_w", 0
-_hstr_16485:
+_hstr_16492:
     byte "display_mm_h", 0
-_hstr_16496:
+_hstr_16503:
     byte "display_ppi", 0
-_hstr_16507:
+_hstr_16514:
     byte "display_has_edid", 0
-_hstr_16521:
+_hstr_16528:
     byte "display_name", 0
-_hstr_16538:
+_hstr_16545:
     byte "display_name", 0
-_hstr_16540:
+_hstr_16547:
     byte 0
-_hstr_16710:
+_hstr_16717:
     byte "tag", 0
-_hstr_17446:
+_hstr_17453:
     byte "title", 0
-_hstr_17475:
+_hstr_17482:
     byte "body", 0
-_hstr_17504:
+_hstr_17511:
     byte "icon", 0
-_hstr_17533:
+_hstr_17540:
     byte "cancel_label", 0
-_hstr_17562:
+_hstr_17569:
     byte "confirm_label", 0
-_hstr_17591:
+_hstr_17598:
     byte "destructive", 0
-_hstr_17607:
+_hstr_17614:
     byte "on_confirm", 0
-_hstr_17621:
+_hstr_17628:
     byte "callback", 0
-_hstr_19423:
+_hstr_19430:
     byte "values", 0
-_hstr_19468:
+_hstr_19475:
     byte "values2", 0
-_hstr_19519:
+_hstr_19526:
     byte "color", 0
-_hstr_19543:
+_hstr_19550:
     byte "color2", 0
-_hstr_19567:
+_hstr_19574:
     byte "compact", 0
-_hstr_19618:
+_hstr_19625:
     byte "grid_cols", 0
-_hstr_19650:
+_hstr_19657:
     byte "grid_rows", 0
-_hstr_19682:
+_hstr_19689:
     byte "dashed2", 0
-_hstr_19717:
+_hstr_19724:
     byte "grid_phase", 0
-_hstr_19760:
+_hstr_19767:
     byte "top_left", 0
-_hstr_19789:
+_hstr_19796:
     byte "top_right", 0
-_hstr_19818:
+_hstr_19825:
     byte "bottom_left", 0
-_hstr_19847:
+_hstr_19854:
     byte "bottom_right", 0
-_hstr_20303:
+_hstr_20310:
     byte "default", 0
-_hstr_20588:
+_hstr_20595:
     byte "family", 0
-_hstr_20605:
+_hstr_20612:
     byte "family", 0
-_hstr_20607:
+_hstr_20614:
     byte 0
-_hstr_20625:
+_hstr_20632:
     byte "style", 0
-_hstr_20642:
+_hstr_20649:
     byte "style", 0
-_hstr_20644:
+_hstr_20651:
     byte 0
-_hstr_20652:
+_hstr_20659:
     byte "weight", 0
-_hstr_20663:
+_hstr_20670:
     byte "faces", 0
-_hstr_20674:
+_hstr_20681:
     byte "upem", 0
-_hstr_20862:
+_hstr_20869:
     byte "total_bytes", 0
-_hstr_20872:
+_hstr_20879:
     byte "free_bytes", 0
-_hstr_20882:
+_hstr_20889:
     byte "used_bytes", 0
-_hstr_20892:
+_hstr_20899:
     byte "used_blocks", 0
-_hstr_20902:
+_hstr_20909:
     byte "block_bytes", 0
-_hstr_20912:
+_hstr_20919:
     byte "preferred_block_bytes", 0
-_hstr_20922:
+_hstr_20929:
     byte "files", 0
-_hstr_20932:
+_hstr_20939:
     byte "dirs", 0
-_hstr_21101:
+_hstr_21108:
     byte "name", 0
-_hstr_21110:
+_hstr_21117:
     byte "is_dir", 0
-_hstr_21119:
+_hstr_21126:
     byte "size", 0
-_hstr_21130:
+_hstr_21137:
     byte "is_app", 0
-_hstr_21138:
+_hstr_21145:
     byte "modified_ns", 0
-_hstr_21271:
+_hstr_21278:
     byte "/", 0
-_hstr_21325:
+_hstr_21332:
     byte "save", 0
-_hstr_21591:
+_hstr_21598:
     byte "canvas", 0
-_hstr_21781:
+_hstr_21788:
     byte "viewbox", 0
-_hstr_22557:
+_hstr_22564:
     byte "icon.vex", 0
-_hstr_23266:
+_hstr_23273:
     byte "icon.vex", 0
-_hstr_23486:
+_hstr_23493:
     byte "ok", 0
-_hstr_23500:
+_hstr_23507:
     byte "kind", 0
-_hstr_23502:
+_hstr_23509:
     byte "png", 0
-_hstr_23510:
+_hstr_23517:
     byte "kind", 0
-_hstr_23512:
+_hstr_23519:
     byte "vex", 0
-_hstr_23520:
+_hstr_23527:
     byte "width", 0
-_hstr_23531:
+_hstr_23538:
     byte "height", 0
-_hstr_23542:
+_hstr_23549:
     byte "bytes", 0
-_hstr_23554:
+_hstr_23561:
     byte "ok", 0
-_hstr_23706:
+_hstr_23713:
     byte "ok", 0
-_hstr_23714:
+_hstr_23721:
     byte "uptime_ns", 0
-_hstr_23725:
+_hstr_23732:
     byte "cpu_count", 0
-_hstr_23736:
+_hstr_23743:
     byte "arch_id", 0
-_hstr_23747:
+_hstr_23754:
     byte "mem_total_bytes", 0
-_hstr_23757:
+_hstr_23764:
     byte "mem_free_bytes", 0
-_hstr_23767:
+_hstr_23774:
     byte "mem_used_bytes", 0
-_hstr_23777:
+_hstr_23784:
     byte "mem_admissible_bytes", 0
-_hstr_23787:
+_hstr_23794:
     byte "mem_user_bytes", 0
-_hstr_23798:
+_hstr_23805:
     byte "mem_vmo_bytes", 0
-_hstr_23809:
+_hstr_23816:
     byte "proc_count", 0
-_hstr_23820:
+_hstr_23827:
     byte "thread_count", 0
-_hstr_23831:
+_hstr_23838:
     byte "runnable_threads", 0
-_hstr_23842:
+_hstr_23849:
     byte "blocked_threads", 0
-_hstr_23853:
+_hstr_23860:
     byte "job_count", 0
-_hstr_23864:
+_hstr_23871:
     byte "vmo_count", 0
-_hstr_23875:
+_hstr_23882:
     byte "handle_count", 0
-_hstr_23886:
+_hstr_23893:
     byte "iommu_flags", 0
-_hstr_23897:
+_hstr_23904:
     byte "ctx_switches", 0
-_hstr_23908:
+_hstr_23915:
     byte "syscalls_total", 0
-_hstr_23919:
+_hstr_23926:
     byte "irqs_total", 0
-_hstr_23930:
+_hstr_23937:
     byte "blk_read_bytes", 0
-_hstr_23941:
+_hstr_23948:
     byte "blk_write_bytes", 0
-_hstr_23952:
+_hstr_23959:
     byte "blk_ops", 0
-_hstr_23963:
+_hstr_23970:
     byte "net_rx_bytes", 0
-_hstr_23974:
+_hstr_23981:
     byte "net_tx_bytes", 0
-_hstr_23985:
+_hstr_23992:
     byte "net_rx_pkts", 0
-_hstr_23996:
+_hstr_24003:
     byte "net_tx_pkts", 0
-_hstr_24094:
+_hstr_24101:
     byte "busy_ns", 0
-_hstr_24105:
+_hstr_24112:
     byte "switches", 0
-_hstr_24116:
+_hstr_24123:
     byte "syscalls", 0
-_hstr_24127:
+_hstr_24134:
     byte "irqs", 0
-_hstr_24176:
+_hstr_24183:
     byte "cpus", 0
-_hstr_24439:
+_hstr_24446:
     byte "pid", 0
-_hstr_24450:
+_hstr_24457:
     byte "job_id", 0
-_hstr_24461:
+_hstr_24468:
     byte "cpu_ns", 0
-_hstr_24472:
+_hstr_24479:
     byte "mem_bytes", 0
-_hstr_24483:
+_hstr_24490:
     byte "job_mem_limit", 0
-_hstr_24494:
+_hstr_24501:
     byte "vma_count", 0
-_hstr_24505:
+_hstr_24512:
     byte "threads", 0
-_hstr_24516:
+_hstr_24523:
     byte "handles", 0
-_hstr_24527:
+_hstr_24534:
     byte "running", 0
-_hstr_24535:
+_hstr_24542:
     byte "state", 0
-_hstr_24543:
+_hstr_24550:
     byte "name", 0
-_hstr_24784:
+_hstr_24791:
     byte 0
-_hstr_24865:
+_hstr_24872:
     byte "if type(on_drag_start) == ", 34, "function", 34, " then on_drag_start(", 34, 0
-_hstr_24883:
+_hstr_24890:
     byte 34, ", ", 0
-_hstr_24902:
+_hstr_24909:
     byte ", ", 0
-_hstr_24921:
+_hstr_24928:
     byte ") end", 0
-_hstr_25520:
+_hstr_25527:
     byte "if type(__sdk_on_drop_offer) == ", 34, "function", 34, " then __sdk_on_drop_offer(", 0
-_hstr_25540:
+_hstr_25547:
     byte ", ", 34, 0
-_hstr_25561:
+_hstr_25568:
     byte 34, ", ", 0
-_hstr_25580:
+_hstr_25587:
     byte ", ", 0
-_hstr_25601:
+_hstr_25608:
     byte ", true) end", 0
-_hstr_25611:
+_hstr_25618:
     byte ", false) end", 0
-_hstr_25665:
+_hstr_25672:
     byte "if type(__sdk_on_clip_offer) == ", 34, "function", 34, " then __sdk_on_clip_offer(", 0
-_hstr_25685:
+_hstr_25692:
     byte ", ", 34, 0
-_hstr_25708:
+_hstr_25715:
     byte 34, ", true) end", 0
-_hstr_25718:
+_hstr_25725:
     byte 34, ", false) end", 0
-_hstr_25774:
+_hstr_25781:
     byte "if type(__sdk_on_legacy_drop) == ", 34, "function", 34, " then __sdk_on_legacy_drop(", 0
-_hstr_25794:
+_hstr_25801:
     byte ", ", 34, 0
-_hstr_25823:
+_hstr_25830:
     byte 34, ", ", 0
-_hstr_25842:
+_hstr_25849:
     byte ", ", 0
-_hstr_25861:
+_hstr_25868:
     byte ") end", 0
-_hstr_25919:
+_hstr_25926:
     byte "if type(__sdk_fulfill_offer) == ", 34, "function", 34, " then __sdk_fulfill_offer(", 0
-_hstr_25939:
+_hstr_25946:
     byte ", ", 34, 0
-_hstr_25961:
+_hstr_25968:
     byte 34, ") end", 0
-_hstr_25998:
+_hstr_26005:
     byte "if type(__sdk_on_transfer_done) == ", 34, "function", 34, " then __sdk_on_transfer_done(", 0
-_hstr_26021:
+_hstr_26028:
     byte ", ", 34, "inline", 34, ", __sdk_xfer_data, nil) end; __sdk_xfer_data = nil", 0
-_hstr_26034:
+_hstr_26041:
     byte ", ", 34, "file", 34, ", ", 0
-_hstr_26051:
+_hstr_26058:
     byte ", ", 0
-_hstr_26068:
+_hstr_26075:
     byte ") end", 0
-_hstr_26081:
+_hstr_26088:
     byte ", ", 34, "vmo", 34, ", ", 0
-_hstr_26098:
+_hstr_26105:
     byte ", ", 0
-_hstr_26115:
+_hstr_26122:
     byte ") end", 0
-_hstr_26125:
+_hstr_26132:
     byte ", ", 34, "error", 34, ", nil, ", 34, "closed_or_timeout", 34, ") end", 0
-_hstr_26361:
+_hstr_26368:
     byte "is_dir", 0
-_hstr_26369:
+_hstr_26376:
     byte "size", 0
-_hstr_26379:
+_hstr_26386:
     byte "modified_ns", 0
-_hstr_26391:
+_hstr_26398:
     byte "kind", 0
-_hstr_26393:
+_hstr_26400:
     byte "dir", 0
-_hstr_26401:
+_hstr_26408:
     byte "kind", 0
-_hstr_26403:
+_hstr_26410:
     byte "file", 0
 end
 // @hydro-provenance v1
 // @hydro-tool ver=0.1.0 commit=dev blake3=a3de0a9c22c7992999de0a3797c424cbe5cb7c106eebd23e2aba3a6cc1b79ca9 target=portable
-// @hydro-input kind=hydro path=runner_core.hydro ver=0.0.0 blake3=1615afd3349276991968405ae0c56e5556cd6400bc1bf85d12aa08fa92882590
-// @hydro-input kind=asm path=src/l0_abi/dev_types.asm ver=0.0.0 blake3=843c54a113b2200c36f600ba20be6808b2cb6af3f0801c4f62cd198e60878fdc
+// @hydro-input kind=hydro path=runner_core.hydro ver=0.0.0 blake3=eeb9241172fd910738c6dc9ea3304f451ae7e456a65ef1eeb44ae37923c63949
+// @hydro-input kind=asm path=src/l0_abi/dev_types.asm ver=0.0.0 blake3=30fc1662aa176653cebbd372b9f873b645e71b7130a27f885980cbb8ab6aa780
 // @hydro-input kind=asm path=src/l0_abi/sys_types.asm ver=0.0.0 blake3=621cfdbf7de0ae4f993541ab73f150be6a77673bd04b768f33670ac975280134
 // @hydro-input kind=asm path=src/l0_abi/syspage.asm ver=0.0.0 blake3=105b1e5137f4c7fb364d86834bc3baac511c3eb88d9de5923cc46c58cdb93396
 // @hydro-input kind=asm path=src/l0_abi/types.asm ver=0.0.0 blake3=3e143cfa92288f2ad524120ad9301ceca046527919fe9d49f30688c2e91a7b93
@@ -34438,7 +34439,7 @@ end
 // @hydro-input kind=asm path=user/kahlua/kahlua/kahlua_core.asm ver=0.0.0 blake3=411aba13b640c6678fee9e9e022614ccb6bcb6f8a9cacfde8e5127771749d656
 // @hydro-input kind=asm path=user/kahlua/kahlua/kahlua_rt.asm ver=0.0.0 blake3=30f12ad06acbb12bb45f2efff0a1bdd426b4c78e7191d2b8daf14243566c729e
 // @hydro-input kind=asm path=user/kahlua/kahlua/rt.asm ver=0.0.0 blake3=ec0e03745a4317a8d20f5a1549629775db9af663483caad40b0a676ddde608da
-// @hydro-input kind=asm path=user/lib/emerald/protocol.asm ver=0.0.0 blake3=e9f15e5ca663f059be5cf43428439a82f828a7d2dd1caa59c385d94e3c23eec2
+// @hydro-input kind=asm path=user/lib/emerald/protocol.asm ver=0.0.0 blake3=330cc175d5fc4dab1d848958767c4b60fdd9e053e8e7e0fd2e2cfb947d1a79b0
 // @hydro-input kind=asm path=user/lib/gfx/blur_shadow.asm ver=0.0.0 blake3=cc35d8a3f8e0805502d90331711b6a7cb11f706be433e2497fc2ab6267fed913
 // @hydro-input kind=asm path=user/lib/gfx/color.asm ver=0.0.0 blake3=26a4d5fbe830ea37d8401eec12df8314805453b288f78215228b2621e5cd5f89
 // @hydro-input kind=asm path=user/lib/gfx/font.asm ver=0.0.0 blake3=dbed224eb08c4b67fa1dcfc8d32246c155bea86b0f447fba1a4599b74291192c

@@ -143,8 +143,9 @@ struct RuntimeState, layout=c
     readers:             u8[MAX_READERS * OpenReader.SIZE]
     has_network:         u32            // +0x328 1 if Slot 12 HANDLE_NETWORK ChannelEnd is present
     _pad2:               u32            // +0x32C
+    volumes_h:           u64            // +0x330 optional /Volumes OSP v1 ChannelEnd (Slot 11)
 end
-assert RuntimeState.SIZE == 0x330
+assert RuntimeState.SIZE == 0x338
 
 // ============================================================================
 // Machine-Checked Dual-Arch Contracts (100% Local Routine Coverage)
@@ -166,8 +167,16 @@ contract load_bundle_dir
     stack_net 0
 end
 
+contract resolve_storage_target
+    inputs    abi.arg0, abi.arg1, abi.arg2
+    outputs   abi.ret0, abi.ret1
+    clobbers  abi.volatile_gp, flags
+    stack_max 128
+    stack_net 0
+end
+
 contract resolve_parent_object
-    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
     outputs   abi.ret0, abi.ret1
     clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
     stack_max 7168
@@ -550,6 +559,7 @@ region rodata, alloc, align=16
     str_wp_solid:             byte "default:solid"
     str_app_toml:             byte "app.toml"
     str_icon_vex:             byte "icon.vex"
+    str_volumes:              byte "Volumes"
 
     align 8
     emit deflate.rodata
@@ -822,31 +832,81 @@ region text, exec, align=16
             ret
         end
 
-    // resolve_parent_object(path_ptr, path_len, out_leaf_ptr, out_leaf_len)
+    // resolve_storage_target(path_ptr, path_len, out_chan_h) -> (ret0 = new_ptr, ret1 = new_len)
+    // Strips slashes and routes "Volumes" or "Volumes/<rest>" to rstate.volumes_h when granted.
+    align 4
+    resolve_storage_target:
+        do
+            let out_ch @ abi.s0, pptr @ abi.s1, plen @ abi.s2, vh @ abi.s3
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, align 16
+                out_ch := a2
+                invoke storage.strip_slashes
+                pptr := r0
+                plen := r1
+                addr @t0, rstate
+                t1 = mem64[t0 + RuntimeState.storage_h]
+                vh = mem64[t0 + RuntimeState.volumes_h]
+                mem64[out_ch] = t1
+                if vh ~= 0 then
+                    if plen >=u 7 then
+                        a0 := pptr
+                        a1 = 7
+                        addr @a2, str_volumes
+                        a3 = 7
+                        invoke str.span_eq
+                        if r0 ~= 0 then
+                            if plen == 7 then
+                                mem64[out_ch] = vh
+                                plen = 0
+                            else
+                                t0 = mem8[pptr + 7]
+                                if t0 == '/' then
+                                    mem64[out_ch] = vh
+                                    a0 := pptr
+                                    a0 += 8
+                                    a1 := plen
+                                    a1 -= 8
+                                    invoke storage.strip_slashes
+                                    pptr := r0
+                                    plen := r1
+                                end
+                            end
+                        end
+                    end
+                end
+                r0 := pptr
+                r1 := plen
+            end
+            ret
+        end
+
+    // resolve_parent_object(path_ptr, path_len, out_leaf_ptr, out_leaf_len, out_chan_h)
     //   -> (ret0 = parent_object_id, ret1 = status)
-    // Strips slashes, splits parent directory and leaf name, and resolves parent object_id via storage.open_path.
+    // Strips slashes, routes /Volumes to volumes_h, splits parent directory and leaf name, and resolves parent object_id.
     align 4
     resolve_parent_object:
         do
-            let out_lp @ abi.s0, out_ll @ abi.s1, clean_p @ abi.s2, clean_n @ abi.s3
+            let out_lp @ abi.s0, out_ll @ abi.s1, clean_p @ abi.s2, clean_n @ abi.s3, out_ch @ abi.s4
             let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
             let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
 
-            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(info: u8[sproto.ObjectInfo.SIZE]), align 16
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(info: u8[sproto.ObjectInfo.SIZE]), align 16
                 out_lp := a2
                 out_ll := a3
+                out_ch := a4
 
-                addr @t0, rstate
-                t1 = mem64[t0 + RuntimeState.storage_h]
+                a2 := out_ch
+                invoke resolve_storage_target
+                clean_p := r0
+                clean_n := r1
+                t1 = mem64[out_ch]
                 if t1 == 0 then
                     r0 = 0
                     r1 = err.ERR_BAD_HANDLE
                     goto .done
                 end
-
-                invoke storage.strip_slashes
-                clean_p := r0
-                clean_n := r1
                 if clean_n == 0 then
                     r0 = 0
                     r1 = err.ERR_INVAL
@@ -880,7 +940,7 @@ region text, exec, align=16
 
                 a4 := r0
                 addr @t0, rstate
-                a0 = mem64[t0 + RuntimeState.storage_h]
+                a0 = mem64[out_ch]
                 a1 := t0
                 a1 += RuntimeState.fs_port_h
                 a2 = 0
@@ -920,21 +980,22 @@ region text, exec, align=16
             let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
             let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
 
-            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, abi.s5, locals(pptr: u64, plen: u64, ent_p: u64, rec_sz: u64, nlen: u64, is_dir: u64, cursor: u8[sproto.DirectoryCursor.SIZE], info: u8[sproto.ObjectInfo.SIZE], item: u8[rcore.StorageListItem.SIZE]), align 16
-                mem64[stack + frame.pptr] = a0
-                mem64[stack + frame.plen] = a1
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, abi.s5, locals(pptr: u64, plen: u64, chan_h: u64, ent_p: u64, rec_sz: u64, nlen: u64, is_dir: u64, cursor: u8[sproto.DirectoryCursor.SIZE], info: u8[sproto.ObjectInfo.SIZE], item: u8[rcore.StorageListItem.SIZE]), align 16
                 vm_p := a2
                 arr_f := a3
                 cnt = 0
 
-                // Require granted Storage Protocol v1 ChannelEnd (Slot 8)
-                addr @t0, rstate
-                t1 = mem64[t0 + RuntimeState.storage_h]
-                if t1 == 0 then
+                addr_stack @a2, frame.chan_h
+                invoke resolve_storage_target
+                mem64[stack + frame.pptr] = r0
+                mem64[stack + frame.plen] = r1
+
+                a0 = mem64[stack + frame.chan_h]
+                if a0 == 0 then
                     goto .done
                 end
 
-                a0 := t1
+                addr @t0, rstate
                 a1 := t0
                 a1 += RuntimeState.fs_port_h
                 a2 = 0
@@ -961,7 +1022,7 @@ region text, exec, align=16
 
             .page_loop:
                 addr @t0, rstate
-                a0 = mem64[t0 + RuntimeState.storage_h]
+                a0 = mem64[stack + frame.chan_h]
                 a1 := t0
                 a1 += RuntimeState.fs_port_h
                 a2 := dir_id
@@ -1017,7 +1078,7 @@ region text, exec, align=16
                     // Query exact size_bytes & modified_nanoseconds via storage.get_object_info
                     a2 = mem64[t0 + sproto.DirectoryListEntry.object_id]
                     addr @t1, rstate
-                    a0 = mem64[t1 + RuntimeState.storage_h]
+                    a0 = mem64[stack + frame.chan_h]
                     a1 := t1
                     a1 += RuntimeState.fs_port_h
                     addr_stack @a3, frame.info
@@ -1108,10 +1169,11 @@ region text, exec, align=16
             let ok @ abi.s0
             let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
             let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0
-            frame save abi.lr, abi.s0, locals(leaf_p: u64, leaf_l: u64), align 16
+            frame save abi.lr, abi.s0, locals(leaf_p: u64, leaf_l: u64, chan_h: u64), align 16
                 ok = 0
                 addr_stack @a2, frame.leaf_p
                 addr_stack @a3, frame.leaf_l
+                addr_stack @a4, frame.chan_h
                 invoke resolve_parent_object
                 if r1 ~= err.OK then
                     goto .done
@@ -1119,7 +1181,7 @@ region text, exec, align=16
 
                 a2 := r0
                 addr @t0, rstate
-                a0 = mem64[t0 + RuntimeState.storage_h]
+                a0 = mem64[stack + frame.chan_h]
                 a1 := t0
                 a1 += RuntimeState.fs_port_h
                 a3 = sproto.OBJECT_KIND_DIRECTORY
@@ -1142,10 +1204,11 @@ region text, exec, align=16
             let ok @ abi.s0
             let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4
             let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0
-            frame save abi.lr, abi.s0, locals(leaf_p: u64, leaf_l: u64), align 16
+            frame save abi.lr, abi.s0, locals(leaf_p: u64, leaf_l: u64, chan_h: u64), align 16
                 ok = 0
                 addr_stack @a2, frame.leaf_p
                 addr_stack @a3, frame.leaf_l
+                addr_stack @a4, frame.chan_h
                 invoke resolve_parent_object
                 if r1 ~= err.OK then
                     goto .done
@@ -1153,7 +1216,7 @@ region text, exec, align=16
 
                 a2 := r0
                 addr @t0, rstate
-                a0 = mem64[t0 + RuntimeState.storage_h]
+                a0 = mem64[stack + frame.chan_h]
                 a1 := t0
                 a1 += RuntimeState.fs_port_h
                 a3 = mem64[stack + frame.leaf_p]
@@ -1174,15 +1237,16 @@ region text, exec, align=16
     os_fs_rename:
         do
             let np @ abi.s0, nl @ abi.s1, src_pid @ abi.s2, ok @ abi.s3
-            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4
             let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
-            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(src_lp: u64, src_ll: u64, dst_lp: u64, dst_ll: u64, args: u8[storage.StorageRenameArgs.SIZE]), align 16
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(src_lp: u64, src_ll: u64, dst_lp: u64, dst_ll: u64, src_ch: u64, dst_ch: u64, args: u8[storage.StorageRenameArgs.SIZE]), align 16
                 ok = 0
                 np := a2
                 nl := a3
 
                 addr_stack @a2, frame.src_lp
                 addr_stack @a3, frame.src_ll
+                addr_stack @a4, frame.src_ch
                 invoke resolve_parent_object
                 if r1 ~= err.OK then
                     goto .done
@@ -1193,8 +1257,15 @@ region text, exec, align=16
                 a1 := nl
                 addr_stack @a2, frame.dst_lp
                 addr_stack @a3, frame.dst_ll
+                addr_stack @a4, frame.dst_ch
                 invoke resolve_parent_object
                 if r1 ~= err.OK then
+                    goto .done
+                end
+
+                t0 = mem64[stack + frame.src_ch]
+                t1 = mem64[stack + frame.dst_ch]
+                if t0 ~= t1 then
                     goto .done
                 end
 
@@ -1211,7 +1282,7 @@ region text, exec, align=16
                 mem64[t0 + storage.StorageRenameArgs.dst_name_bytes] = t1
 
                 addr @t1, rstate
-                a0 = mem64[t1 + RuntimeState.storage_h]
+                a0 = mem64[stack + frame.src_ch]
                 a1 := t1
                 a1 += RuntimeState.fs_port_h
                 a2 := t0
@@ -1233,7 +1304,7 @@ region text, exec, align=16
             let src_p @ abi.s0, src_l @ abi.s1, dst_p @ abi.s2, dst_l @ abi.s3, fsize @ abi.s4, ok @ abi.s5
             let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
             let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
-            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, abi.s5, locals(vmo_h: u64, map_va: u64, map_len: u64, info: u8[sproto.ObjectInfo.SIZE]), align 16
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, abi.s5, locals(src_ch: u64, dst_ch: u64, vmo_h: u64, map_va: u64, map_len: u64, info: u8[sproto.ObjectInfo.SIZE]), align 16
                 ok = 0
                 fsize = 0
                 t0 = 0
@@ -1243,20 +1314,24 @@ region text, exec, align=16
                 dst_p := a2
                 dst_l := a3
 
-                addr @t0, rstate
-                t1 = mem64[t0 + RuntimeState.storage_h]
-                if t1 == 0 then
-                    goto .done
-                end
-
-                invoke storage.strip_slashes
+                addr_stack @a2, frame.src_ch
+                invoke resolve_storage_target
                 src_p := r0
                 src_l := r1
                 a0 := dst_p
                 a1 := dst_l
-                invoke storage.strip_slashes
+                addr_stack @a2, frame.dst_ch
+                invoke resolve_storage_target
                 dst_p := r0
                 dst_l := r1
+                t0 = mem64[stack + frame.src_ch]
+                t1 = mem64[stack + frame.dst_ch]
+                if t0 == 0 then
+                    goto .done
+                end
+                if t1 == 0 then
+                    goto .done
+                end
                 if src_l == 0 then
                     goto .done
                 end
@@ -1266,7 +1341,7 @@ region text, exec, align=16
 
                 // 1. Resolve source file via storage.open_path
                 addr @t0, rstate
-                a0 = mem64[t0 + RuntimeState.storage_h]
+                a0 = mem64[stack + frame.src_ch]
                 a1 := t0
                 a1 += RuntimeState.fs_port_h
                 a2 = 0
@@ -1288,7 +1363,7 @@ region text, exec, align=16
                 if fsize >u 0 then
                     a2 = mem64[t0 + sproto.ObjectInfo.object_id]
                     addr @t1, rstate
-                    a0 = mem64[t1 + RuntimeState.storage_h]
+                    a0 = mem64[stack + frame.src_ch]
                     a1 := t1
                     a1 += RuntimeState.fs_port_h
                     addr_stack @a3, frame.vmo_h
@@ -1318,7 +1393,7 @@ region text, exec, align=16
 
                 // 3. Write destination file atomically via storage.write_path_atomic
                 addr @t0, rstate
-                a0 = mem64[t0 + RuntimeState.storage_h]
+                a0 = mem64[stack + frame.dst_ch]
                 a1 := t0
                 a1 += RuntimeState.fs_port_h
                 a2 := dst_p
@@ -1349,7 +1424,7 @@ region text, exec, align=16
             let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
             let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
 
-            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, abi.s5, locals(vmo_h: u64, map_va: u64, map_len: u64, info: u8[sproto.ObjectInfo.SIZE]), align 16
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, abi.s5, locals(chan_h: u64, vmo_h: u64, map_va: u64, map_len: u64, info: u8[sproto.ObjectInfo.SIZE]), align 16
                 vm_p := a2
                 nargs_v:32 := a3:32
                 fsize = 0
@@ -1359,21 +1434,19 @@ region text, exec, align=16
                 mem64[stack + frame.map_va] = t0
                 mem64[stack + frame.map_len] = t0
 
-                addr @t0, rstate
-                t1 = mem64[t0 + RuntimeState.storage_h]
-                if t1 == 0 then
-                    goto .push_nil
-                end
-
-                invoke storage.strip_slashes
+                addr_stack @a2, frame.chan_h
+                invoke resolve_storage_target
                 p_ptr := r0
                 p_len := r1
+                a0 = mem64[stack + frame.chan_h]
+                if a0 == 0 then
+                    goto .push_nil
+                end
                 if p_len == 0 then
                     goto .push_nil
                 end
 
                 addr @t0, rstate
-                a0 = mem64[t0 + RuntimeState.storage_h]
                 a1 := t0
                 a1 += RuntimeState.fs_port_h
                 a2 = 0
@@ -1407,7 +1480,7 @@ region text, exec, align=16
 
                 a2 = mem64[t0 + sproto.ObjectInfo.object_id]
                 addr @t1, rstate
-                a0 = mem64[t1 + RuntimeState.storage_h]
+                a0 = mem64[stack + frame.chan_h]
                 a1 := t1
                 a1 += RuntimeState.fs_port_h
                 addr_stack @a3, frame.vmo_h
@@ -1469,26 +1542,24 @@ region text, exec, align=16
             let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
             let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
 
-            frame save abi.lr, abi.s0, abi.s1, abi.s2, align 16
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, locals(chan_h: u64), align 16
                 dptr := a2
                 dlen := a3
                 ok = 0
 
-                addr @t0, rstate
-                t1 = mem64[t0 + RuntimeState.storage_h]
-                if t1 == 0 then
-                    goto .done
-                end
-
-                invoke storage.strip_slashes
+                addr_stack @a2, frame.chan_h
+                invoke resolve_storage_target
                 if r1 == 0 then
                     goto .done
                 end
                 a3 := r1
                 a2 := r0
 
+                a0 = mem64[stack + frame.chan_h]
+                if a0 == 0 then
+                    goto .done
+                end
                 addr @t0, rstate
-                a0 = mem64[t0 + RuntimeState.storage_h]
                 a1 := t0
                 a1 += RuntimeState.fs_port_h
                 a4 := dptr
@@ -1511,21 +1582,19 @@ region text, exec, align=16
             let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
             let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
 
-            frame save abi.lr, abi.s0, abi.s1, locals(info: u8[sproto.ObjectInfo.SIZE]), align 16
+            frame save abi.lr, abi.s0, abi.s1, locals(chan_h: u64, info: u8[sproto.ObjectInfo.SIZE]), align 16
                 vm_p := a2
                 nargs_v:32 := a3:32
 
-                addr @t0, rstate
-                t1 = mem64[t0 + RuntimeState.storage_h]
-                if t1 == 0 then
-                    goto .fail
-                end
-
-                invoke storage.strip_slashes
+                addr_stack @a2, frame.chan_h
+                invoke resolve_storage_target
                 a3 := r0
                 a4 := r1
+                a0 = mem64[stack + frame.chan_h]
+                if a0 == 0 then
+                    goto .fail
+                end
                 addr @t0, rstate
-                a0 = mem64[t0 + RuntimeState.storage_h]
                 a1 := t0
                 a1 += RuntimeState.fs_port_h
                 a2 = 0
@@ -1759,7 +1828,7 @@ region text, exec, align=16
             let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
             let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
 
-            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(vmo_h: u64, map_va: u64, map_len: u64, info: u8[sproto.ObjectInfo.SIZE]), align 16
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(chan_h: u64, vmo_h: u64, map_va: u64, map_len: u64, info: u8[sproto.ObjectInfo.SIZE]), align 16
                 nid := a0
                 p_ptr := a1
                 p_len := a2
@@ -1805,24 +1874,22 @@ region text, exec, align=16
                     goto .done
                 end
 
-                addr @t0, rstate
-                t1 = mem64[t0 + RuntimeState.storage_h]
-                if t1 == 0 then
-                    goto .done
-                end
-
                 a0 := p_ptr
                 a1 := p_len
-                invoke storage.strip_slashes
+                addr_stack @a2, frame.chan_h
+                invoke resolve_storage_target
                 p_ptr := r0
                 p_len := r1
+                a0 = mem64[stack + frame.chan_h]
+                if a0 == 0 then
+                    goto .done
+                end
                 if p_len == 0 then
                     goto .done
                 end
 
                 // 1. Resolve file (or `.app/` directory bundle's child `icon.vex`) via storage.open_path
                 addr @t0, rstate
-                a0 = mem64[t0 + RuntimeState.storage_h]
                 a1 := t0
                 a1 += RuntimeState.fs_port_h
                 a2 = 0
@@ -1840,7 +1907,7 @@ region text, exec, align=16
                     // Directory bundle (e.g. /Applications/Calculator.app) -> open child "icon.vex"
                     a2 = mem64[t0 + sproto.ObjectInfo.object_id]
                     addr @t1, rstate
-                    a0 = mem64[t1 + RuntimeState.storage_h]
+                    a0 = mem64[stack + frame.chan_h]
                     a1 := t1
                     a1 += RuntimeState.fs_port_h
                     addr @a3, str_icon_vex
@@ -1864,7 +1931,7 @@ region text, exec, align=16
                 // 2. Map RO VMO of source file via storage.map_file_as_memory
                 a2 = mem64[t0 + sproto.ObjectInfo.object_id]
                 addr @t1, rstate
-                a0 = mem64[t1 + RuntimeState.storage_h]
+                a0 = mem64[stack + frame.chan_h]
                 a1 := t1
                 a1 += RuntimeState.fs_port_h
                 addr_stack @a3, frame.vmo_h
@@ -2117,7 +2184,7 @@ region text, exec, align=16
             let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
             let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
 
-            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, abi.s5, locals(info: u8[sproto.ObjectInfo.SIZE]), align 16
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, abi.s5, locals(chan_h: u64, info: u8[sproto.ObjectInfo.SIZE]), align 16
                 ok = 0
                 der_ch = 0
                 addr @t0, rstate
@@ -2125,21 +2192,21 @@ region text, exec, align=16
                 if tx_h == 0 then
                     goto .done
                 end
-                t1 = mem64[t0 + RuntimeState.storage_h]
-                if t1 == 0 then
-                    goto .close_tx
-                end
 
-                invoke storage.strip_slashes
+                addr_stack @a2, frame.chan_h
+                invoke resolve_storage_target
                 p_ptr := r0
                 p_len := r1
+                a0 = mem64[stack + frame.chan_h]
+                if a0 == 0 then
+                    goto .close_tx
+                end
                 if p_len == 0 then
                     goto .close_tx
                 end
 
                 // 1. Resolve file via storage.open_path
                 addr @t0, rstate
-                a0 = mem64[t0 + RuntimeState.storage_h]
                 a1 := t0
                 a1 += RuntimeState.fs_port_h
                 a2 = 0
@@ -2161,7 +2228,7 @@ region text, exec, align=16
 
                 // 2. Mint attenuated single-file RO Storage ChannelEnd via storage.derive_root
                 addr @t0, rstate
-                a0 = mem64[t0 + RuntimeState.storage_h]
+                a0 = mem64[stack + frame.chan_h]
                 a1 := t0
                 a1 += RuntimeState.fs_port_h
                 movi @a3, typ.RIGHT_READ | typ.RIGHT_INSPECT
@@ -2828,7 +2895,7 @@ region text, exec, align=16
             let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
             let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
 
-            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(vmo_h: u64, info: u8[sproto.ObjectInfo.SIZE], hdr: u8[proto.Header.SIZE], desc: u8[ipc.ChanMsgDesc.SIZE], grant: u8[st.HandleGrant.SIZE]), align 16
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(chan_h: u64, vmo_h: u64, info: u8[sproto.ObjectInfo.SIZE], hdr: u8[proto.Header.SIZE], desc: u8[ipc.ChanMsgDesc.SIZE], grant: u8[st.HandleGrant.SIZE]), align 16
                 p_ptr := a0
                 p_len := a1
                 fsize = 0
@@ -2900,25 +2967,23 @@ region text, exec, align=16
                     goto .done
                 end
 
-                // Custom image path: requires granted Storage Protocol v1 ChannelEnd (Slot 8)
-                addr @t0, rstate
-                t1 = mem64[t0 + RuntimeState.storage_h]
-                if t1 == 0 then
-                    goto .done
-                end
-
+                // Custom image path: resolve target channel (storage_h or volumes_h)
                 a0 := p_ptr
                 a1 := p_len
-                invoke storage.strip_slashes
+                addr_stack @a2, frame.chan_h
+                invoke resolve_storage_target
                 p_ptr := r0
                 p_len := r1
+                a0 = mem64[stack + frame.chan_h]
+                if a0 == 0 then
+                    goto .done
+                end
                 if p_len == 0 then
                     goto .done
                 end
 
                 // 1. Resolve file via storage.open_path
                 addr @t0, rstate
-                a0 = mem64[t0 + RuntimeState.storage_h]
                 a1 := t0
                 a1 += RuntimeState.fs_port_h
                 a2 = 0
@@ -2942,7 +3007,7 @@ region text, exec, align=16
                 // 2. Snapshot RO VMO via storage.map_file_as_memory
                 a2 = mem64[t0 + sproto.ObjectInfo.object_id]
                 addr @t1, rstate
-                a0 = mem64[t1 + RuntimeState.storage_h]
+                a0 = mem64[stack + frame.chan_h]
                 a1 := t1
                 a1 += RuntimeState.fs_port_h
                 addr_stack @a3, frame.vmo_h
@@ -6064,6 +6129,7 @@ region text, exec, align=16
             mem32[t0 + RuntimeState.extra_kind] = t1:32
             mem64[t0 + RuntimeState.settings_h] = t1
             mem64[t0 + RuntimeState.storage_h] = t1
+            mem64[t0 + RuntimeState.volumes_h] = t1
             mem64[t0 + RuntimeState.app_timer_id] = t1
             mem32[t0 + RuntimeState.has_telemetry] = t1:32
 
@@ -6102,6 +6168,22 @@ region text, exec, align=16
                     t1:32 = mem32[t0 + RuntimeState.extra_kind]
                     t1 |= rcore.EXTRA_STORAGE
                     mem32[t0 + RuntimeState.extra_kind] = t1:32
+                end
+            end
+
+            a0 = sc.SYS_HANDLE_INSPECT
+            movi @a1, rcore.HANDLE_VOLUMES
+            a2 = 0
+            a3 = 0
+            a4 = 0
+            a5 = 0
+            invoke usys.u_syscall5
+            if r1 == err.OK then
+                r0 &= 0xFFFF
+                if r0 == typ.OBJ_CHANNEL_END then
+                    addr @t0, rstate
+                    movi @t1, rcore.HANDLE_VOLUMES
+                    mem64[t0 + RuntimeState.volumes_h] = t1
                 end
             end
 
