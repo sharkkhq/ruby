@@ -9,29 +9,62 @@ import "user/remote/rdes_core.hydro" as core
 import "user/lib/emerald/protocol.asm" as proto
 import "user/remote/cli/host_io.asm" as io
 
-// ---- Fixed BSS Arena Partitioning (32 MiB total, 0 bytes on disk) ----
-export const ARENA_TOTAL_BYTES: u64 = 33554432
+// ---- Fixed BSS Arena Partitioning (42 MiB total, 0 bytes on disk) ----
+export const ARENA_TOTAL_BYTES: u64 = 44040192
 
-const OFF_FB_RGBA:    u64 = 0
-const CAP_FB_RGBA:    u64 = 16777216       // 16 MiB (up to 2560x1600 RGBA8)
-const OFF_PPM_BUF:    u64 = 16777216
-const CAP_PPM_BUF:    u64 = 12582912       // 12 MiB (P6 header + 2560x1600 RGB8)
-const OFF_RX_CT:      u64 = 29360128
-const CAP_RX_CT:      u64 = 327680         // 320 KiB (RDES_MAX_CIPHER_LEN)
-const OFF_RX_PT:      u64 = 29687808
-const CAP_RX_PT:      u64 = 327680         // 320 KiB
-const OFF_TX_PT:      u64 = 30015488
-const CAP_TX_PT:      u64 = 327680         // 320 KiB
-const OFF_TX_REC:     u64 = 30343168
-const CAP_TX_REC:     u64 = 327744         // 320 KiB + 64B header headroom
-const OFF_TILE_RGBA:  u64 = 30670912
-const CAP_TILE_RGBA:  u64 = 262144         // 256x256x4
-const OFF_OUT_BUF:    u64 = 30933056
-const CAP_OUT_BUF:    u64 = 65536          // 64 KiB stdout/JSON scratch
-const OFF_SNAP_BUF:   u64 = 30998592
-const CAP_SNAP_BUF:   u64 = 16384          // 16 KiB StateSnapshot copy
-const OFF_TRACE_BUF:  u64 = 31014976
-const CAP_TRACE_BUF:  u64 = 1048576        // 1 MiB JSONL fuzz trace
+const OFF_FB_RGBA:      u64 = 0
+const CAP_FB_RGBA:      u64 = 16777216       // 16 MiB (up to 2560x1600 RGBA8)
+const OFF_PPM_BUF:      u64 = 16777216
+const CAP_PPM_BUF:      u64 = 12582912       // 12 MiB (P6 header + 2560x1600 RGB8)
+const OFF_RX_CT:        u64 = 29360128
+const CAP_RX_CT:        u64 = 327680         // 320 KiB (RDES_MAX_CIPHER_LEN)
+const OFF_RX_PT:        u64 = 29687808
+const CAP_RX_PT:        u64 = 327680         // 320 KiB
+const OFF_TX_PT:        u64 = 30015488
+const CAP_TX_PT:        u64 = 327680         // 320 KiB
+const OFF_TX_REC:       u64 = 30343168
+const CAP_TX_REC:       u64 = 327744         // 320 KiB + 64B header headroom
+const OFF_TILE_RGBA:    u64 = 30670912
+const CAP_TILE_RGBA:    u64 = 262144         // 256x256x4
+const OFF_OUT_BUF:      u64 = 30933056
+const CAP_OUT_BUF:      u64 = 65536          // 64 KiB stdout/JSON scratch
+const OFF_SNAP_BUF:     u64 = 30998592
+const CAP_SNAP_BUF:     u64 = 16384          // 16 KiB StateSnapshot A
+const OFF_TRACE_BUF:    u64 = 31014976
+const CAP_TRACE_BUF:    u64 = 1048576        // 1 MiB JSONL fuzz/replay trace
+const OFF_SNAP_BUF_B:   u64 = 32063552
+const CAP_SNAP_BUF_B:   u64 = 16384          // 16 KiB StateSnapshot B (differential testing)
+const OFF_CLIP_BUF:     u64 = 32079936
+const CAP_CLIP_BUF:     u64 = 16384          // 16 KiB Clipboard RX scratch
+const OFF_OP_LOG:       u64 = 32096320
+const CAP_OP_LOG:       u64 = 131072         // 128 KiB (2048 x 64B OpRecord)
+const OFF_DDMIN_MASK:   u64 = 32227392
+const CAP_DDMIN_MASK:   u64 = 8192           // 8 KiB ddmin inclusion mask
+const OFF_DDMIN_TMP:    u64 = 32235584
+const CAP_DDMIN_TMP:    u64 = 8192           // 8 KiB ddmin candidate mask
+const OFF_HASH_BUF:     u64 = 32243776
+const CAP_HASH_BUF:     u64 = 16384          // 16 KiB canonical semantic hash buffer
+const OFF_LUA_HEAP:     u64 = 32260160
+const CAP_LUA_HEAP:     u64 = 4194304        // 4 MiB Kahlua GC heap
+const OFF_LUA_SRC:      u64 = 36454464
+const CAP_LUA_SRC:      u64 = 524288         // 512 KiB Kahlua script buffer
+const OFF_LUA_OUT:      u64 = 36978752
+const CAP_LUA_OUT:      u64 = 262144         // 256 KiB Kahlua output buffer
+const OFF_LUA_VM:       u64 = 37240896
+const CAP_LUA_VM:       u64 = 4096           // 4 KiB Kahlua VM struct + scratch
+const OFF_SESSIONS:     u64 = 37244992
+const CAP_SESSIONS:     u64 = 16384          // 4 concurrent RdesConn slots for Kahlua/diff
+
+const MAX_OP_RECORDS:   u32 = 2048
+const OP_CLICK:         u32 = 1
+const OP_DRAG:          u32 = 2
+const OP_SCROLL:        u32 = 3
+const OP_KEY:           u32 = 4
+const OP_TYPE:          u32 = 5
+const OP_MOVE:          u32 = 6
+const OP_BUTTON:        u32 = 7
+const OP_RELEASE_ALL:   u32 = 8
+const OP_SLEEP:         u32 = 9
 
 const DEFAULT_IPV4_BE: u32 = 0x0100007F    // 127.0.0.1 in network byte order
 const DEFAULT_PORT:    u16 = 7070
@@ -44,22 +77,45 @@ struct OutBuf
     cap: u64
 end
 
+struct OpRecord
+    kind:     u32
+    a:        i32
+    b:        i32
+    c:        i32
+    d:        i32
+    e:        u32
+    f:        u32
+    text_len: u32
+    text:     [32]u8
+end
+
 struct RdesConn
-    fd:              i32
-    next_seq:        u16
-    connected:       u8
-    pad0:            u8
-    fb_w:            u32
-    fb_h:            u32
-    scale_q16:       u32
-    granted_caps:    u32
-    session_flags:   u32
-    scanout_gen:     u32
-    cur_frame_seq:   u32
-    frames_received: u32
-    arena:           *u8
-    tx_cipher:       noise.NoiseCipher
-    rx_cipher:       noise.NoiseCipher
+    fd:                  i32
+    next_seq:            u16
+    connected:           u8
+    pad0:                u8
+    fb_w:                u32
+    fb_h:                u32
+    scale_q16:           u32
+    granted_caps:        u32
+    session_flags:       u32
+    scanout_gen:         u32
+    cur_frame_seq:       u32
+    frames_received:     u32
+    fault_slow_chunk:    u32
+    fault_slow_delay_ms: u32
+    fault_ack_delay_ms:  u32
+    fault_hold_ack:      u32
+    has_pending_ack:     u32
+    pending_ack_seq:     u32
+    fault_acks_held:     u32
+    fault_recv_chunks:   u32
+    ipv4_be:             u32
+    port:                u16
+    pad1:                u16
+    arena:               *u8
+    tx_cipher:           noise.NoiseCipher
+    rx_cipher:           noise.NoiseCipher
 end
 
 struct Xoshiro256
@@ -71,13 +127,18 @@ end
 
 struct CliOpts
     ipv4_be:    u32
+    ipv4_be_b:  u32
     port:       u16
+    port_b:     u16
     button:     u8
     mods:       u8
+    pad1:       u16
     steps:      u32
     timeout_ms: u32
     seed:       u64
+    fuel:       u64
     trace_path: *const u8
+    out_path:   *const u8
     pos0:       *const u8
     pos1:       *const u8
     pos2:       *const u8
@@ -454,10 +515,58 @@ region text
         return sent == (rec_len as i64)
     end
 
+    function client_drop_tcp(conn: *RdesConn)
+        if conn.fd >= 0 then
+            io.tcp_close(conn.fd)
+            conn.fd = -1
+        end
+        conn.connected = 0
+        conn.has_pending_ack = 0
+    end
+
+    function client_recv_paced(conn: *RdesConn, dst: *u8, len: u64): i64
+        if conn.fault_slow_chunk == 0 or len == 0 then
+            return io.tcp_recv_exact(conn.fd, dst, len)
+        end
+        local off: u64 = 0
+        while off < len do
+            local chunk: u64 = conn.fault_slow_chunk as u64
+            local rem: u64 = len - off
+            if chunk > rem then
+                chunk = rem
+            end
+            local dst_p: *u8 = ((dst as usize) + (off as usize)) as *u8
+            local rn: i64 = io.tcp_recv_exact(conn.fd, dst_p, chunk)
+            if rn ~= (chunk as i64) then
+                return -1
+            end
+            conn.fault_recv_chunks = conn.fault_recv_chunks + 1
+            off += chunk
+            if conn.fault_slow_delay_ms > 0 then
+                io.sleep_ms(conn.fault_slow_delay_ms)
+            end
+        end
+        return len as i64
+    end
+
     function client_send_frame_ack(conn: *RdesConn, frame_seq: u32): bool
         local ack: rdes.RdesFrameAck
         ack.frame_seq = frame_seq
         return client_send_frame(conn, rdes.RDES_OP_FRAME_ACK as u8, 0, (&ack) as *const u8, 4)
+    end
+
+    function client_set_fault(conn: *RdesConn, slow_chunk: u32, slow_delay_ms: u32, ack_delay_ms: u32, hold_ack: u32): bool
+        local was_holding: u32 = conn.fault_hold_ack
+        conn.fault_slow_chunk = slow_chunk
+        conn.fault_slow_delay_ms = slow_delay_ms
+        conn.fault_ack_delay_ms = ack_delay_ms
+        conn.fault_hold_ack = hold_ack
+        if was_holding ~= 0 and hold_ack == 0 and conn.has_pending_ack ~= 0 and conn.connected ~= 0 then
+            local fseq: u32 = conn.pending_ack_seq
+            conn.has_pending_ack = 0
+            return client_send_frame_ack(conn, fseq)
+        end
+        return true
     end
 
     // Reads encrypted records until `want_opcode` arrives.
@@ -471,7 +580,7 @@ region text
 
         while true do
             local len_buf: [4]u8
-            local rn: i64 = io.tcp_recv_exact(conn.fd, &len_buf[0], 4)
+            local rn: i64 = client_recv_paced(conn, &len_buf[0], 4)
             if rn ~= 4 then
                 return -1
             end
@@ -479,7 +588,7 @@ region text
             if ct_len < 20 or ct_len > (rdes.RDES_MAX_CIPHER_LEN as u32) then
                 return -1
             end
-            rn = io.tcp_recv_exact(conn.fd, rx_ct, ct_len as u64)
+            rn = client_recv_paced(conn, rx_ct, ct_len as u64)
             if rn ~= (ct_len as i64) then
                 return -1
             end
@@ -534,8 +643,17 @@ region text
                     fseq = fe.frame_seq
                 end
                 conn.frames_received = conn.frames_received + 1
-                if not client_send_frame_ack(conn, fseq) then
-                    return -1
+                if conn.fault_hold_ack ~= 0 then
+                    conn.has_pending_ack = 1
+                    conn.pending_ack_seq = fseq
+                    conn.fault_acks_held = conn.fault_acks_held + 1
+                else
+                    if conn.fault_ack_delay_ms > 0 then
+                        io.sleep_ms(conn.fault_ack_delay_ms)
+                    end
+                    if not client_send_frame_ack(conn, fseq) then
+                        return -1
+                    end
                 end
                 if want_opcode == op then
                     out_pay_ptr[0] = pay_ptr
@@ -556,6 +674,8 @@ region text
         zero_bytes(conn as *u8, sizeof(RdesConn) as u64)
         conn.fd = -1
         conn.arena = arena
+        conn.ipv4_be = ipv4_be
+        conn.port = port
 
         local fd64: i64 = io.tcp_connect_ipv4(ipv4_be, port)
         if fd64 < 0 then
@@ -735,8 +855,8 @@ region text
         return true
     end
 
-    // Copies SNAP_RESP payload into arena OFF_SNAP_BUF so subsequent frames cannot overwrite it.
-    function rpc_snapshot(conn: *RdesConn, out_snap_len: *u32): bool
+    // Copies SNAP_RESP payload into caller-supplied dst buffer so multiple snapshots (e.g. diff A/B) can coexist.
+    function rpc_snapshot_into(conn: *RdesConn, dst: *u8, cap: u64, out_snap_len: *u32): bool
         local dummy: [1]u8
         dummy[0] = 0
         if not client_send_frame(conn, rdes.RDES_OP_SNAP_REQ as u8, 0, &dummy[0], 0) then
@@ -749,12 +869,47 @@ region text
             return false
         end
         local copy_len: u64 = plen as u64
-        if copy_len > CAP_SNAP_BUF then
-            copy_len = CAP_SNAP_BUF
+        if copy_len > cap then
+            copy_len = cap
         end
-        local dst: *u8 = arena_ptr(conn.arena, OFF_SNAP_BUF)
         copy_bytes(dst, pay_ptr, copy_len)
         out_snap_len[0] = copy_len as u32
+        return true
+    end
+
+    // Copies SNAP_RESP payload into arena OFF_SNAP_BUF so subsequent frames cannot overwrite it.
+    function rpc_snapshot(conn: *RdesConn, out_snap_len: *u32): bool
+        return rpc_snapshot_into(conn, arena_ptr(conn.arena, OFF_SNAP_BUF), CAP_SNAP_BUF, out_snap_len)
+    end
+
+    function rpc_clip_set(conn: *RdesConn, data: *const u8, len: u32): bool
+        local n: u32 = len
+        if n > 4000 then
+            n = 4000
+        end
+        return client_send_frame(conn, rdes.RDES_OP_CLIP_SET as u8, 0, data, n)
+    end
+
+    function rpc_clip_get(conn: *RdesConn, dst: *u8, cap: u64, out_len: *u32): bool
+        local dummy: [1]u8
+        dummy[0] = 0
+        if not client_send_frame(conn, rdes.RDES_OP_CLIP_GET as u8, 0, &dummy[0], 0) then
+            return false
+        end
+        local pay_ptr: *const u8 = 0 as *const u8
+        local hdr: rdes.RdesFrameHdr
+        local plen: i32 = client_recv_until(conn, rdes.RDES_OP_CLIP_PUSH as u8, &pay_ptr, &hdr)
+        if plen < 0 then
+            return false
+        end
+        local copy_len: u64 = plen as u64
+        if copy_len > cap then
+            copy_len = cap
+        end
+        if copy_len > 0 then
+            copy_bytes(dst, pay_ptr, copy_len)
+        end
+        out_len[0] = copy_len as u32
         return true
     end
 
@@ -904,10 +1059,219 @@ region text
     end
 
     // ========================================================================
+    // Canonical Semantic State Hashing (SHA-256 over Deterministic Desktop State)
+    // ========================================================================
+    // Ignores ephemeral frame_seq, raw monotonic surface_id/z_order, and ANIM_ACTIVE.
+    // Total-orders windows by (role, app_id, title, x, y, w, h, flags, states, z_order),
+    // hashing relative z_rank and canonical focused/capture window indices so x86_64
+    // and aarch64 produce identical semantic hashes for identical desktop states.
+
+    function buf_put_u32(buf: *u8, pos: *u64, cap: u64, v: u32)
+        local p: u64 = pos[0]
+        if (p + 4) <= cap then
+            buf[p + 0] = (v & 255) as u8
+            buf[p + 1] = ((v >> 8) & 255) as u8
+            buf[p + 2] = ((v >> 16) & 255) as u8
+            buf[p + 3] = ((v >> 24) & 255) as u8
+            pos[0] = p + 4
+        end
+    end
+
+    function buf_put_bytes(buf: *u8, pos: *u64, cap: u64, src: *const u8, n: u64)
+        local p: u64 = pos[0]
+        local i: u64 = 0
+        while i < n and (p + i) < cap do
+            buf[p + i] = src[i]
+            i += 1
+        end
+        pos[0] = p + i
+    end
+
+    function cmp_bytes_lex(a: *const u8, alen: u32, b: *const u8, blen: u32): i32
+        local n: u32 = alen
+        if blen < n then
+            n = blen
+        end
+        local i: u32 = 0
+        while i < n do
+            if a[i] < b[i] then return -1 end
+            if a[i] > b[i] then return 1 end
+            i += 1
+        end
+        if alen < blen then return -1 end
+        if alen > blen then return 1 end
+        return 0
+    end
+
+    function cmp_window_canonical(a: *const proto.RemoteWindowEntry, b: *const proto.RemoteWindowEntry): i32
+        if a.role < b.role then return -1 end
+        if a.role > b.role then return 1 end
+        local alen_a: u32 = a.app_id_len as u32
+        if alen_a > 32 then alen_a = 32 end
+        local alen_b: u32 = b.app_id_len as u32
+        if alen_b > 32 then alen_b = 32 end
+        local ca: i32 = cmp_bytes_lex(&a.app_id[0], alen_a, &b.app_id[0], alen_b)
+        if ca ~= 0 then return ca end
+        local tlen_a: u32 = a.title_len as u32
+        if tlen_a > 32 then tlen_a = 32 end
+        local tlen_b: u32 = b.title_len as u32
+        if tlen_b > 32 then tlen_b = 32 end
+        local ct: i32 = cmp_bytes_lex(&a.title[0], tlen_a, &b.title[0], tlen_b)
+        if ct ~= 0 then return ct end
+        if a.workspace < b.workspace then return -1 end
+        if a.workspace > b.workspace then return 1 end
+        if a.x_pt < b.x_pt then return -1 end
+        if a.x_pt > b.x_pt then return 1 end
+        if a.y_pt < b.y_pt then return -1 end
+        if a.y_pt > b.y_pt then return 1 end
+        if a.w_pt < b.w_pt then return -1 end
+        if a.w_pt > b.w_pt then return 1 end
+        if a.h_pt < b.h_pt then return -1 end
+        if a.h_pt > b.h_pt then return 1 end
+        if a.surface_flags < b.surface_flags then return -1 end
+        if a.surface_flags > b.surface_flags then return 1 end
+        if a.states < b.states then return -1 end
+        if a.states > b.states then return 1 end
+        if a.z_order < b.z_order then return -1 end
+        if a.z_order > b.z_order then return 1 end
+        return 0
+    end
+
+    function compute_semantic_state_hash(arena: *u8, snap_buf: *const u8, snap_len: u32, out_hash32: *u8): bool
+        if snap_len < 80 then
+            zero_bytes(out_hash32, 32)
+            return false
+        end
+        local sh: *const proto.RemoteSnapshotHeader = snap_buf as *const proto.RemoteSnapshotHeader
+        local wcount: u32 = sh.window_count
+        if wcount > 32 then wcount = 32 end
+        local max_entries: u32 = (snap_len - 80) / 108
+        if wcount > max_entries then wcount = max_entries end
+
+        // Build sorted index array order[0..wcount) via insertion sort
+        local order: [32]u32
+        local i: u32 = 0
+        while i < wcount do
+            order[i] = i
+            i += 1
+        end
+        i = 1
+        while i < wcount do
+            local key_idx: u32 = order[i]
+            local kw: *const proto.RemoteWindowEntry = ((snap_buf as usize) + 80 + ((key_idx as usize) * 108)) as *const proto.RemoteWindowEntry
+            local j: u32 = i
+            while j > 0 do
+                local prev_idx: u32 = order[j - 1]
+                local pw: *const proto.RemoteWindowEntry = ((snap_buf as usize) + 80 + ((prev_idx as usize) * 108)) as *const proto.RemoteWindowEntry
+                if cmp_window_canonical(pw, kw) <= 0 then
+                    break
+                end
+                order[j] = prev_idx
+                j -= 1
+            end
+            order[j] = key_idx
+            i += 1
+        end
+
+        // Resolve canonical sorted indices for focused_id and capture_id (-1 if absent)
+        local focused_idx: i32 = -1
+        local capture_idx: i32 = -1
+        i = 0
+        while i < wcount do
+            local w: *const proto.RemoteWindowEntry = ((snap_buf as usize) + 80 + ((order[i] as usize) * 108)) as *const proto.RemoteWindowEntry
+            if sh.focused_id ~= 0 and w.surface_id == sh.focused_id then
+                focused_idx = i as i32
+            end
+            if sh.capture_id ~= 0 and w.surface_id == sh.capture_id then
+                capture_idx = i as i32
+            end
+            i += 1
+        end
+
+        local hbuf: *u8 = arena_ptr(arena, OFF_HASH_BUF)
+        local pos: u64 = 0
+        local tag: *const u8 = "RDES-SEM1"
+        buf_put_bytes(hbuf, &pos, CAP_HASH_BUF, tag, 9)
+
+        local sem_flags: u32 = sh.flags & (~(proto.REMOTE_SNAP_ANIM_ACTIVE as u32))
+        buf_put_u32(hbuf, &pos, CAP_HASH_BUF, sh.logical_w)
+        buf_put_u32(hbuf, &pos, CAP_HASH_BUF, sh.logical_h)
+        buf_put_u32(hbuf, &pos, CAP_HASH_BUF, sh.scale_q16)
+        buf_put_u32(hbuf, &pos, CAP_HASH_BUF, sh.active_workspace)
+        buf_put_u32(hbuf, &pos, CAP_HASH_BUF, sh.workspace_count)
+        buf_put_u32(hbuf, &pos, CAP_HASH_BUF, sem_flags)
+        buf_put_u32(hbuf, &pos, CAP_HASH_BUF, sh.theme)
+        buf_put_u32(hbuf, &pos, CAP_HASH_BUF, sh.accent)
+        buf_put_u32(hbuf, &pos, CAP_HASH_BUF, wcount)
+        buf_put_u32(hbuf, &pos, CAP_HASH_BUF, focused_idx as u32)
+        buf_put_u32(hbuf, &pos, CAP_HASH_BUF, capture_idx as u32)
+
+        i = 0
+        while i < wcount do
+            local wi: *const proto.RemoteWindowEntry = ((snap_buf as usize) + 80 + ((order[i] as usize) * 108)) as *const proto.RemoteWindowEntry
+            // Dense relative z_rank (independent of monotonic z_order values)
+            local zrank: u32 = 0
+            local k: u32 = 0
+            while k < wcount do
+                local wk: *const proto.RemoteWindowEntry = ((snap_buf as usize) + 80 + ((order[k] as usize) * 108)) as *const proto.RemoteWindowEntry
+                if wk.z_order < wi.z_order or (wk.z_order == wi.z_order and k < i) then
+                    zrank += 1
+                end
+                k += 1
+            end
+
+            local tlen: u32 = wi.title_len as u32
+            if tlen > 32 then tlen = 32 end
+            local alen: u32 = wi.app_id_len as u32
+            if alen > 32 then alen = 32 end
+
+            buf_put_u32(hbuf, &pos, CAP_HASH_BUF, wi.role)
+            buf_put_u32(hbuf, &pos, CAP_HASH_BUF, wi.workspace)
+            buf_put_u32(hbuf, &pos, CAP_HASH_BUF, wi.states)
+            buf_put_u32(hbuf, &pos, CAP_HASH_BUF, wi.surface_flags)
+            buf_put_u32(hbuf, &pos, CAP_HASH_BUF, wi.x_pt as u32)
+            buf_put_u32(hbuf, &pos, CAP_HASH_BUF, wi.y_pt as u32)
+            buf_put_u32(hbuf, &pos, CAP_HASH_BUF, wi.w_pt as u32)
+            buf_put_u32(hbuf, &pos, CAP_HASH_BUF, wi.h_pt as u32)
+            buf_put_u32(hbuf, &pos, CAP_HASH_BUF, zrank)
+            buf_put_u32(hbuf, &pos, CAP_HASH_BUF, tlen)
+            buf_put_bytes(hbuf, &pos, CAP_HASH_BUF, &wi.title[0], tlen as u64)
+            buf_put_u32(hbuf, &pos, CAP_HASH_BUF, alen)
+            buf_put_bytes(hbuf, &pos, CAP_HASH_BUF, &wi.app_id[0], alen as u64)
+            i += 1
+        end
+
+        io.sha256(hbuf as *const u8, pos, out_hash32)
+        return true
+    end
+
+    function hashes_eq32(a: *const u8, b: *const u8): bool
+        local i: u64 = 0
+        while i < 32 do
+            if a[i] ~= b[i] then
+                return false
+            end
+            i += 1
+        end
+        return true
+    end
+
+    function out_hex_bytes(ob: *OutBuf, src: *const u8, n: u64)
+        local hex: *const u8 = "0123456789abcdef"
+        local i: u64 = 0
+        while i < n do
+            local b: u8 = src[i]
+            out_ch(ob, hex[(b >> 4) & 15])
+            out_ch(ob, hex[b & 15])
+            i += 1
+        end
+    end
+
+    // ========================================================================
     // JSON Printers for `state`, `hit`, `wait-idle`
     // ========================================================================
 
-    function format_state_json(ob: *OutBuf, snap_buf: *const u8, snap_len: u32)
+    function format_state_json(arena: *u8, ob: *OutBuf, snap_buf: *const u8, snap_len: u32)
         local sh: *const proto.RemoteSnapshotHeader = snap_buf as *const proto.RemoteSnapshotHeader
         local locked: u32 = sh.flags & (proto.REMOTE_SNAP_LOCKED as u32)
         local wcount: u32 = sh.window_count
@@ -918,6 +1282,8 @@ region text
         if wcount > max_entries then
             wcount = max_entries
         end
+        local sem_hash: [32]u8
+        compute_semantic_state_hash(arena, snap_buf, snap_len, &sem_hash[0])
 
         out_cstr(ob, "{\"logical_w\":")
         out_u64(ob, sh.logical_w as u64)
@@ -941,7 +1307,9 @@ region text
         end
         out_cstr(ob, ",\"frame_seq\":")
         out_u64(ob, sh.frame_seq as u64)
-        out_cstr(ob, ",\"windows\":[")
+        out_cstr(ob, ",\"state_hash\":\"")
+        out_hex_bytes(ob, &sem_hash[0], 32)
+        out_cstr(ob, "\",\"windows\":[")
 
         local i: u32 = 0
         while i < wcount do
@@ -1324,7 +1692,67 @@ region text
             return 1
         end
 
-        print_stdout("[REMOTE UNIT PASS] all 5 checks passed (Noise_IK, peer-auth, AEAD+tamper, QOI-tile, fuzz-oracle)\n")
+        // 6. Canonical Semantic State Hashing: slot-order/surface_id/frame_seq invariance + focus/geom sensitivity
+        local sbuf_a: [80 + 2 * 108]u8
+        local sbuf_b: [80 + 2 * 108]u8
+        zero_bytes(&sbuf_a[0], 80 + 2 * 108)
+        zero_bytes(&sbuf_b[0], 80 + 2 * 108)
+        local sha_h: *proto.RemoteSnapshotHeader = (&sbuf_a[0]) as *proto.RemoteSnapshotHeader
+        local shb_h: *proto.RemoteSnapshotHeader = (&sbuf_b[0]) as *proto.RemoteSnapshotHeader
+        sha_h.logical_w = 1024; sha_h.logical_h = 768; sha_h.scale_q16 = 65536
+        sha_h.window_count = 2; sha_h.focused_id = 4; sha_h.frame_seq = 10
+        shb_h.logical_w = 1024; shb_h.logical_h = 768; shb_h.scale_q16 = 65536
+        shb_h.window_count = 2; shb_h.focused_id = 99; shb_h.frame_seq = 777 // different surface_id + frame_seq!
+        shb_h.flags = proto.REMOTE_SNAP_ANIM_ACTIVE as u32 // ephemeral anim flag ignored
+
+        local wa0: *proto.RemoteWindowEntry = ((&sbuf_a[0] as usize) + 80) as *proto.RemoteWindowEntry
+        local wa1: *proto.RemoteWindowEntry = ((&sbuf_a[0] as usize) + 80 + 108) as *proto.RemoteWindowEntry
+        local wb0: *proto.RemoteWindowEntry = ((&sbuf_b[0] as usize) + 80) as *proto.RemoteWindowEntry
+        local wb1: *proto.RemoteWindowEntry = ((&sbuf_b[0] as usize) + 80 + 108) as *proto.RemoteWindowEntry
+        // Window order swapped + raw z_order shifted + surface_id changed -> MUST yield identical semantic hash!
+        wa0.surface_id = 3; wa0.role = 1; wa0.x_pt = 0; wa0.y_pt = 32; wa0.w_pt = 1024; wa0.h_pt = 654; wa0.z_order = 5
+        wa0.title_len = 4; wa0.title[0] = 84; wa0.title[1] = 101; wa0.title[2] = 114; wa0.title[3] = 109
+        wa1.surface_id = 4; wa1.role = 1; wa1.x_pt = 264; wa1.y_pt = 179; wa1.w_pt = 640; wa1.h_pt = 500; wa1.z_order = 7
+        wa1.title_len = 4; wa1.title[0] = 87; wa1.title[1] = 101; wa1.title[2] = 108; wa1.title[3] = 99
+
+        wb0.surface_id = 99; wb0.role = 1; wb0.x_pt = 264; wb0.y_pt = 179; wb0.w_pt = 640; wb0.h_pt = 500; wb0.z_order = 42
+        wb0.title_len = 4; wb0.title[0] = 87; wb0.title[1] = 101; wb0.title[2] = 108; wb0.title[3] = 99
+        wb1.surface_id = 88; wb1.role = 1; wb1.x_pt = 0; wb1.y_pt = 32; wb1.w_pt = 1024; wb1.h_pt = 654; wb1.z_order = 20
+        wb1.title_len = 4; wb1.title[0] = 84; wb1.title[1] = 101; wb1.title[2] = 114; wb1.title[3] = 109
+
+        local ha: [32]u8
+        local hb: [32]u8
+        local hc: [32]u8
+        if not compute_semantic_state_hash(arena, &sbuf_a[0], 80 + 2 * 108, &ha[0]) then
+            print_stderr("[REMOTE UNIT FAIL] semantic hash A failed\n")
+            return 1
+        end
+        if not compute_semantic_state_hash(arena, &sbuf_b[0], 80 + 2 * 108, &hb[0]) then
+            print_stderr("[REMOTE UNIT FAIL] semantic hash B failed\n")
+            return 1
+        end
+        if not hashes_eq32(&ha[0], &hb[0]) then
+            print_stderr("[REMOTE UNIT FAIL] semantic hash diverged on equivalent reordered snapshots\n")
+            return 1
+        end
+        // Changing focus to other window MUST change semantic hash!
+        shb_h.focused_id = 88
+        compute_semantic_state_hash(arena, &sbuf_b[0], 80 + 2 * 108, &hc[0])
+        if hashes_eq32(&ha[0], &hc[0]) then
+            print_stderr("[REMOTE UNIT FAIL] semantic hash missed focus change\n")
+            return 1
+        end
+
+        // 7. ddmin Failure Trace Minimization: shrink 500-op sequence with 3 scattered trigger ops -> exact 3 ops
+        local dd_probes: u32 = 0
+        local dd_final: u32 = ddmin_self_test_shrink(arena, 500, 73, 241, 419, &dd_probes)
+        local dd_mask: *const u8 = arena_ptr(arena, OFF_DDMIN_MASK) as *const u8
+        if dd_final ~= 3 or dd_probes > 180 or dd_mask[73] == 0 or dd_mask[241] == 0 or dd_mask[419] == 0 then
+            print_stderr("[REMOTE UNIT FAIL] ddmin failed to minimize 500-op trace to exact 3 trigger ops\n")
+            return 1
+        end
+
+        print_stdout("[REMOTE UNIT PASS] all 7 checks passed (Noise_IK, peer-auth, AEAD+tamper, QOI-tile, fuzz-oracle, sem-hash, ddmin)\n")
         return 0
     end
 
@@ -1347,7 +1775,7 @@ region text
         end
         local ob: OutBuf
         out_init(&ob, arena_ptr(arena, OFF_OUT_BUF), CAP_OUT_BUF)
-        format_state_json(&ob, arena_ptr(arena, OFF_SNAP_BUF) as *const u8, slen)
+        format_state_json(arena, &ob, arena_ptr(arena, OFF_SNAP_BUF) as *const u8, slen)
         io.write_stdout(ob.buf as *const u8, ob.len)
         return 0
     end
@@ -1930,6 +2358,8 @@ region text
             // Append compact JSONL trace line if --trace specified
             if opts.trace_path ~= (0 as *const u8) then
                 local sh2: *const proto.RemoteSnapshotHeader = snap_buf as *const proto.RemoteSnapshotHeader
+                local step_hash: [32]u8
+                compute_semantic_state_hash(arena, snap_buf, slen, &step_hash[0])
                 out_cstr(&trace, "{\"step\":")
                 out_u64(&trace, step as u64)
                 out_cstr(&trace, ",\"action\":\"")
@@ -1946,7 +2376,9 @@ region text
                 out_u64(&trace, hit.surface_id as u64)
                 out_cstr(&trace, ",\"inv\":")
                 out_u64(&trace, inv as u64)
-                out_cstr(&trace, "}\n")
+                out_cstr(&trace, ",\"hash\":\"")
+                out_hex_bytes(&trace, &step_hash[0], 8)
+                out_cstr(&trace, "\"}\n")
             end
 
             if inv ~= INV_OK then
@@ -2005,6 +2437,1101 @@ region text
     end
 
     // ========================================================================
+    // Structured OpRecord Trace Codec, Replay & ddmin Failure Trace Minimization
+    // ========================================================================
+
+    function op_record_ptr(arena: *u8, idx: u32): *OpRecord
+        local base: usize = (arena_ptr(arena, OFF_OP_LOG) as usize) + ((idx as usize) * sizeof(OpRecord))
+        return base as *OpRecord
+    end
+
+    function write_op_json(ob: *OutBuf, op: *const OpRecord)
+        if op.kind == OP_CLICK then
+            out_cstr(ob, "{\"op\":\"click\",\"x\":")
+            out_i64(ob, op.a as i64)
+            out_cstr(ob, ",\"y\":")
+            out_i64(ob, op.b as i64)
+            out_cstr(ob, ",\"btn\":")
+            out_u64(ob, op.e as u64)
+            out_cstr(ob, "}\n")
+        elseif op.kind == OP_DRAG then
+            out_cstr(ob, "{\"op\":\"drag\",\"x0\":")
+            out_i64(ob, op.a as i64)
+            out_cstr(ob, ",\"y0\":")
+            out_i64(ob, op.b as i64)
+            out_cstr(ob, ",\"x1\":")
+            out_i64(ob, op.c as i64)
+            out_cstr(ob, ",\"y1\":")
+            out_i64(ob, op.d as i64)
+            out_cstr(ob, ",\"steps\":")
+            out_u64(ob, op.e as u64)
+            out_cstr(ob, "}\n")
+        elseif op.kind == OP_SCROLL then
+            out_cstr(ob, "{\"op\":\"scroll\",\"x\":")
+            out_i64(ob, op.a as i64)
+            out_cstr(ob, ",\"y\":")
+            out_i64(ob, op.b as i64)
+            out_cstr(ob, ",\"dx\":")
+            out_i64(ob, op.c as i64)
+            out_cstr(ob, ",\"dy\":")
+            out_i64(ob, op.d as i64)
+            out_cstr(ob, "}\n")
+        elseif op.kind == OP_KEY then
+            out_cstr(ob, "{\"op\":\"key\",\"code\":")
+            out_u64(ob, op.e as u64)
+            out_cstr(ob, ",\"mods\":")
+            out_u64(ob, op.f as u64)
+            out_cstr(ob, "}\n")
+        elseif op.kind == OP_MOVE then
+            out_cstr(ob, "{\"op\":\"move\",\"x\":")
+            out_i64(ob, op.a as i64)
+            out_cstr(ob, ",\"y\":")
+            out_i64(ob, op.b as i64)
+            out_cstr(ob, "}\n")
+        elseif op.kind == OP_TYPE then
+            out_cstr(ob, "{\"op\":\"type\",\"text\":")
+            out_json_str(ob, &op.text[0], op.text_len as u64)
+            out_cstr(ob, "}\n")
+        elseif op.kind == OP_SLEEP then
+            out_cstr(ob, "{\"op\":\"sleep\",\"ms\":")
+            out_u64(ob, op.e as u64)
+            out_cstr(ob, "}\n")
+        else
+            out_cstr(ob, "{\"op\":\"release_all\"}\n")
+        end
+    end
+
+    // Minimal line-oriented JSON field extractor for replay/minimize traces.
+    function line_find_key(line: *const u8, llen: u64, key: *const u8): i64
+        local klen: u64 = cstr_len(key)
+        if klen == 0 or llen < klen then
+            return -1
+        end
+        local i: u64 = 0
+        while (i + klen) <= llen do
+            local m: u64 = 0
+            while m < klen and line[i + m] == key[m] do
+                m += 1
+            end
+            if m == klen then
+                return (i + klen) as i64
+            end
+            i += 1
+        end
+        return -1
+    end
+
+    function line_get_i32(line: *const u8, llen: u64, key: *const u8, defv: i32): i32
+        local pos: i64 = line_find_key(line, llen, key)
+        if pos < 0 then
+            return defv
+        end
+        local i: u64 = pos as u64
+        while i < llen and (line[i] == 32 or line[i] == 58) do // ' ' or ':'
+            i += 1
+        end
+        local neg: bool = false
+        if i < llen and line[i] == 45 then // '-'
+            neg = true
+            i += 1
+        end
+        local val: i64 = 0
+        local digits: u32 = 0
+        while i < llen and line[i] >= 48 and line[i] <= 57 do
+            val = (val * 10) + ((line[i] - 48) as i64)
+            digits += 1
+            i += 1
+        end
+        if digits == 0 then
+            return defv
+        end
+        if neg then
+            return (-val) as i32
+        end
+        return val as i32
+    end
+
+    function parse_op_trace(arena: *u8, buf: *const u8, len: u64): u32
+        local count: u32 = 0
+        local i: u64 = 0
+        while i < len and count < MAX_OP_RECORDS do
+            local start: u64 = i
+            while i < len and buf[i] ~= 10 do
+                i += 1
+            end
+            local llen: u64 = i - start
+            if i < len and buf[i] == 10 then
+                i += 1
+            end
+            if llen > 4 then
+                local lp: *const u8 = ((buf as usize) + (start as usize)) as *const u8
+                local op: *OpRecord = op_record_ptr(arena, count)
+                zero_bytes(op as *u8, sizeof(OpRecord) as u64)
+                if line_find_key(lp, llen, "\"click\"") >= 0 then
+                    op.kind = OP_CLICK
+                    op.a = line_get_i32(lp, llen, "\"x\"", 512)
+                    op.b = line_get_i32(lp, llen, "\"y\"", 384)
+                    op.e = line_get_i32(lp, llen, "\"btn\"", 1) as u32
+                    count += 1
+                elseif line_find_key(lp, llen, "\"drag\"") >= 0 then
+                    op.kind = OP_DRAG
+                    op.a = line_get_i32(lp, llen, "\"x0\"", 400)
+                    op.b = line_get_i32(lp, llen, "\"y0\"", 200)
+                    op.c = line_get_i32(lp, llen, "\"x1\"", 480)
+                    op.d = line_get_i32(lp, llen, "\"y1\"", 240)
+                    op.e = line_get_i32(lp, llen, "\"steps\"", 8) as u32
+                    count += 1
+                elseif line_find_key(lp, llen, "\"scroll\"") >= 0 then
+                    op.kind = OP_SCROLL
+                    op.a = line_get_i32(lp, llen, "\"x\"", 512)
+                    op.b = line_get_i32(lp, llen, "\"y\"", 384)
+                    op.c = line_get_i32(lp, llen, "\"dx\"", 0)
+                    op.d = line_get_i32(lp, llen, "\"dy\"", -3)
+                    count += 1
+                elseif line_find_key(lp, llen, "\"key\"") >= 0 then
+                    op.kind = OP_KEY
+                    op.e = line_get_i32(lp, llen, "\"code\"", 0x29) as u32
+                    op.f = line_get_i32(lp, llen, "\"mods\"", 0) as u32
+                    count += 1
+                elseif line_find_key(lp, llen, "\"move\"") >= 0 then
+                    op.kind = OP_MOVE
+                    op.a = line_get_i32(lp, llen, "\"x\"", 512)
+                    op.b = line_get_i32(lp, llen, "\"y\"", 384)
+                    count += 1
+                elseif line_find_key(lp, llen, "\"sleep\"") >= 0 then
+                    op.kind = OP_SLEEP
+                    op.e = line_get_i32(lp, llen, "\"ms\"", 50) as u32
+                    count += 1
+                elseif line_find_key(lp, llen, "\"release_all\"") >= 0 then
+                    op.kind = OP_RELEASE_ALL
+                    count += 1
+                elseif line_find_key(lp, llen, "\"type\"") >= 0 then
+                    op.kind = OP_TYPE
+                    local tp: i64 = line_find_key(lp, llen, "\"text\":\"")
+                    if tp >= 0 then
+                        local k: u64 = tp as u64
+                        local tl: u32 = 0
+                        while k < llen and lp[k] ~= 34 and tl < 31 do
+                            op.text[tl] = lp[k]
+                            tl += 1
+                            k += 1
+                        end
+                        op.text[tl] = 0
+                        op.text_len = tl
+                    end
+                    count += 1
+                end
+            end
+        end
+        return count
+    end
+
+    function exec_op_record(conn: *RdesConn, op: *const OpRecord, out_x: *i32, out_y: *i32): bool
+        if op.kind == OP_CLICK then
+            out_x[0] = op.a
+            out_y[0] = op.b
+            local btn: u8 = op.e as u8
+            if btn == 0 then btn = 1 end
+            if not rpc_send_ptr(conn, op.a, op.b) then return false end
+            if not rpc_send_btn(conn, btn, 1) then return false end
+            return rpc_send_btn(conn, btn, 0)
+        elseif op.kind == OP_DRAG then
+            local steps: u32 = op.e
+            if steps == 0 then steps = 8 end
+            if not rpc_send_ptr(conn, op.a, op.b) then return false end
+            if not rpc_send_btn(conn, 1, 1) then return false end
+            // Wait for CSD client to receive EVENT_MOUSE_DOWN and reply MSG_BEGIN_MOVE/RESIZE
+            // so drag delta is deterministic across fast HVF and slower TCG architectures!
+            local didle: u32 = 0
+            local dseq: u32 = 0
+            if not rpc_wait_idle(conn, 1000, &didle, &dseq) then return false end
+            io.sleep_ms(30)
+            if not rpc_wait_idle(conn, 1000, &didle, &dseq) then return false end
+            local s: u32 = 1
+            while s <= steps do
+                local nx: i32 = op.a + (((op.c - op.a) * (s as i32)) / (steps as i32))
+                local ny: i32 = op.b + (((op.d - op.b) * (s as i32)) / (steps as i32))
+                if not rpc_send_ptr(conn, nx, ny) then return false end
+                s += 1
+            end
+            if not rpc_wait_idle(conn, 1000, &didle, &dseq) then return false end
+            out_x[0] = op.c
+            out_y[0] = op.d
+            return rpc_send_btn(conn, 1, 0)
+        elseif op.kind == OP_SCROLL then
+            out_x[0] = op.a
+            out_y[0] = op.b
+            if not rpc_send_ptr(conn, op.a, op.b) then return false end
+            return rpc_send_scroll(conn, op.c, op.d)
+        elseif op.kind == OP_KEY then
+            if not rpc_send_key(conn, op.f as u8, op.e as u16, 1, 0) then return false end
+            return rpc_send_key(conn, op.f as u8, op.e as u16, 0, 0)
+        elseif op.kind == OP_MOVE then
+            out_x[0] = op.a
+            out_y[0] = op.b
+            return rpc_send_ptr(conn, op.a, op.b)
+        elseif op.kind == OP_BUTTON then
+            return rpc_send_btn(conn, op.e as u8, op.f as u16)
+        elseif op.kind == OP_TYPE then
+            local k: u32 = 0
+            while k < op.text_len do
+                local ch: u8 = op.text[k]
+                local mods: u8 = 0
+                local hid: u16 = ascii_to_hid(ch, &mods)
+                if not rpc_send_key(conn, mods, hid, 1, ch as u32) then return false end
+                if not rpc_send_key(conn, mods, hid, 0, 0) then return false end
+                k += 1
+            end
+            return true
+        elseif op.kind == OP_SLEEP then
+            io.sleep_ms(op.e)
+            return true
+        else
+            return rpc_send_release_all(conn)
+        end
+    end
+
+    // Counts active entries in mask[0..total)
+    function mask_count_active(mask: *const u8, total: u32): u32
+        local c: u32 = 0
+        local i: u32 = 0
+        while i < total do
+            if mask[i] ~= 0 then c += 1 end
+            i += 1
+        end
+        return c
+    end
+
+    // Builds chunk `chunk_idx` (out of `gran` chunks) of active indices in `src_mask` into `dst_mask`.
+    // If `complement == 0`, dst_mask contains ONLY the chunk; if `complement ~= 0`, dst_mask contains src_mask MINUS the chunk.
+    function ddmin_build_candidate(src_mask: *const u8, dst_mask: *u8, total: u32, gran: u32, chunk_idx: u32, complement: u32): u32
+        local active: u32 = mask_count_active(src_mask, total)
+        local lo: u32 = (chunk_idx * active) / gran
+        local hi: u32 = ((chunk_idx + 1) * active) / gran
+        local seen: u32 = 0
+        local out_cnt: u32 = 0
+        local i: u32 = 0
+        while i < total do
+            if src_mask[i] ~= 0 then
+                local in_chunk: bool = (seen >= lo and seen < hi)
+                local keep: bool = false
+                if complement == 0 then
+                    keep = in_chunk
+                else
+                    keep = not in_chunk
+                end
+                if keep then
+                    dst_mask[i] = 1
+                    out_cnt += 1
+                else
+                    dst_mask[i] = 0
+                end
+                seen += 1
+            else
+                dst_mask[i] = 0
+            end
+            i += 1
+        end
+        return out_cnt
+    end
+
+    // Offline unit-test driver for Zeller's ddmin: oracle fails iff mask includes all 3 trigger indices (t0, t1, t2).
+    function ddmin_self_test_shrink(arena: *u8, total: u32, t0: u32, t1: u32, t2: u32, out_probes: *u32): u32
+        local cur_mask: *u8 = arena_ptr(arena, OFF_DDMIN_MASK)
+        local tmp_mask: *u8 = arena_ptr(arena, OFF_DDMIN_TMP)
+        local i: u32 = 0
+        while i < total do
+            cur_mask[i] = 1
+            i += 1
+        end
+        local active: u32 = total
+        local gran: u32 = 2
+        local probes: u32 = 0
+        while active >= 2 do
+            local reduced: bool = false
+            // Phase 1: try single chunks only at coarse granularity (gran <= 4) for fast exponential shrink
+            local c: u32 = 0
+            if gran <= 4 then
+                while c < gran do
+                    local cnt: u32 = ddmin_build_candidate(cur_mask as *const u8, tmp_mask, total, gran, c, 0)
+                    if cnt > 0 and cnt < active then
+                        probes += 1
+                        if tmp_mask[t0] ~= 0 and tmp_mask[t1] ~= 0 and tmp_mask[t2] ~= 0 then
+                            copy_bytes(cur_mask, tmp_mask as *const u8, total as u64)
+                            active = cnt
+                            gran = 2
+                            reduced = true
+                            break
+                        end
+                    end
+                    c += 1
+                end
+            end
+            if not reduced then
+                // Phase 2: remove as many non-failing chunks as possible in one pass at current granularity
+                c = 0
+                while c < gran do
+                    local cnt: u32 = ddmin_build_candidate(cur_mask as *const u8, tmp_mask, total, gran, c, 1)
+                    if cnt > 0 and cnt < active then
+                        probes += 1
+                        if tmp_mask[t0] ~= 0 and tmp_mask[t1] ~= 0 and tmp_mask[t2] ~= 0 then
+                            copy_bytes(cur_mask, tmp_mask as *const u8, total as u64)
+                            active = cnt
+                            if gran > 2 then gran -= 1 end
+                            if gran > active then gran = active end
+                            reduced = true
+                            // Stay at current chunk index c (now pointing at next remaining chunk!)
+                        else
+                            c += 1
+                        end
+                    else
+                        c += 1
+                    end
+                end
+            end
+            if not reduced then
+                if gran >= active then
+                    break
+                end
+                gran = gran * 2
+                if gran > active then
+                    gran = active
+                end
+            end
+        end
+        out_probes[0] = probes
+        return active
+    end
+
+    // Replays active subset of ops[0..total) on a live RDES1 connection, returning INV_OK (0) or failing invariant/liveness code.
+    function replay_subset_live(conn: *RdesConn, arena: *u8, mask: *const u8, total: u32, timeout_ms: u32, out_fail_step: *u32): u32
+        local snap_buf: *const u8 = arena_ptr(arena, OFF_SNAP_BUF) as *const u8
+        local cur_x: i32 = 512
+        local cur_y: i32 = 384
+        local idle: u32 = 0
+        local fseq: u32 = 0
+        local slen: u32 = 0
+        local hit: proto.RemoteHitTestResp
+
+        // Baseline grab & popover hygiene before candidate
+        if not rpc_send_release_all(conn) then return 99 end
+        if not rpc_send_key(conn, 0, 0x29, 1, 0) then return 99 end
+        if not rpc_send_key(conn, 0, 0x29, 0, 0) then return 99 end
+        if not rpc_wait_idle(conn, timeout_ms, &idle, &fseq) then return 99 end
+
+        local i: u32 = 0
+        while i < total do
+            if mask[i] ~= 0 then
+                local op: *const OpRecord = op_record_ptr(arena, i) as *const OpRecord
+                if not exec_op_record(conn, op, &cur_x, &cur_y) then
+                    out_fail_step[0] = i
+                    return 99
+                end
+                if not rpc_wait_idle(conn, timeout_ms, &idle, &fseq) then
+                    out_fail_step[0] = i
+                    return 99
+                end
+                if not rpc_snapshot(conn, &slen) then
+                    out_fail_step[0] = i
+                    return 99
+                end
+                if not rpc_hit_test(conn, cur_x, cur_y, &hit) then
+                    out_fail_step[0] = i
+                    return 99
+                end
+                local inv: u32 = check_fuzz_invariants(snap_buf, slen, 1, &hit, 1)
+                if inv == INV_HIT_GHOST_SURFACE then
+                    if rpc_wait_idle(conn, timeout_ms, &idle, &fseq) and rpc_snapshot(conn, &slen) and rpc_hit_test(conn, cur_x, cur_y, &hit) then
+                        inv = check_fuzz_invariants(snap_buf, slen, 1, &hit, 1)
+                    end
+                end
+                if inv ~= INV_OK then
+                    out_fail_step[0] = i
+                    return inv
+                end
+            end
+            i += 1
+        end
+        return INV_OK
+    end
+
+    function cmd_replay(arena: *u8, opts: *const CliOpts): i64
+        if opts.pos_count < 1 then
+            print_stderr("usage: remote-tool replay <trace.jsonl> [--host <ip>] [--port <p>]\n")
+            return 1
+        end
+        local tbuf: *u8 = arena_ptr(arena, OFF_TRACE_BUF)
+        local nread: i64 = io.read_entire_file(opts.pos0, tbuf, CAP_TRACE_BUF)
+        if nread <= 0 then
+            print_stderr("error: failed to read trace file\n")
+            return 1
+        end
+        local total: u32 = parse_op_trace(arena, tbuf as *const u8, nread as u64)
+        if total == 0 then
+            print_stderr("error: no replayable ops found in trace\n")
+            return 1
+        end
+        local mask: *u8 = arena_ptr(arena, OFF_DDMIN_MASK)
+        local i: u32 = 0
+        while i < total do
+            mask[i] = 1
+            i += 1
+        end
+        local conn: RdesConn
+        if not client_connect(&conn, arena, opts.ipv4_be, opts.port) then
+            print_stderr("error: failed to connect to RDES1 server\n")
+            return 1
+        end
+        local fail_step: u32 = 0
+        local inv: u32 = replay_subset_live(&conn, arena, mask as *const u8, total, opts.timeout_ms, &fail_step)
+        local slen: u32 = 0
+        local snap_ok: bool = false
+        if inv == INV_OK then
+            snap_ok = rpc_snapshot(&conn, &slen)
+        end
+        client_close(&conn)
+
+        local ob: OutBuf
+        out_init(&ob, arena_ptr(arena, OFF_OUT_BUF), CAP_OUT_BUF)
+        if inv ~= INV_OK then
+            out_cstr(&ob, "[REMOTE REPLAY FAIL] step=")
+            out_u64(&ob, fail_step as u64)
+            out_cstr(&ob, " reason=")
+            if inv == 99 then
+                out_cstr(&ob, "RPC disconnect / liveness failure")
+            else
+                out_cstr(&ob, invariant_reason(inv))
+            end
+            out_ch(&ob, 10)
+            io.write_stderr(ob.buf as *const u8, ob.len)
+            return 1
+        end
+        local h32: [32]u8
+        if snap_ok then
+            compute_semantic_state_hash(arena, arena_ptr(arena, OFF_SNAP_BUF) as *const u8, slen, &h32[0])
+        else
+            zero_bytes(&h32[0], 32)
+        end
+        out_cstr(&ob, "[REMOTE REPLAY PASS] ops=")
+        out_u64(&ob, total as u64)
+        out_cstr(&ob, " state_hash=")
+        out_hex_bytes(&ob, &h32[0], 32)
+        out_ch(&ob, 10)
+        io.write_stdout(ob.buf as *const u8, ob.len)
+        return 0
+    end
+
+    function cmd_minimize(arena: *u8, opts: *const CliOpts): i64
+        if opts.pos_count < 1 then
+            print_stderr("usage: remote-tool minimize <trace.jsonl> [--out <min.jsonl>] [--host <ip>] [--port <p>]\n")
+            return 1
+        end
+        local tbuf: *u8 = arena_ptr(arena, OFF_TRACE_BUF)
+        local nread: i64 = io.read_entire_file(opts.pos0, tbuf, CAP_TRACE_BUF)
+        if nread <= 0 then
+            print_stderr("error: failed to read trace file\n")
+            return 1
+        end
+        local total: u32 = parse_op_trace(arena, tbuf as *const u8, nread as u64)
+        if total == 0 then
+            print_stderr("error: no replayable ops found in trace\n")
+            return 1
+        end
+
+        local cur_mask: *u8 = arena_ptr(arena, OFF_DDMIN_MASK)
+        local tmp_mask: *u8 = arena_ptr(arena, OFF_DDMIN_TMP)
+        local i: u32 = 0
+        while i < total do
+            cur_mask[i] = 1
+            i += 1
+        end
+
+        local conn: RdesConn
+        if not client_connect(&conn, arena, opts.ipv4_be, opts.port) then
+            print_stderr("error: failed to connect to RDES1 server\n")
+            return 1
+        end
+        local fail_step: u32 = 0
+        local base_inv: u32 = replay_subset_live(&conn, arena, cur_mask as *const u8, total, opts.timeout_ms, &fail_step)
+        if base_inv == INV_OK then
+            client_close(&conn)
+            print_stderr("[REMOTE MINIMIZE] trace did not fail on live server (nothing to minimize)\n")
+            return 1
+        end
+
+        // Prefix shrink first: anything after fail_step cannot contribute to the failure
+        if (fail_step + 1) < total then
+            i = fail_step + 1
+            while i < total do
+                cur_mask[i] = 0
+                i += 1
+            end
+        end
+        local active: u32 = mask_count_active(cur_mask as *const u8, total)
+        local gran: u32 = 2
+        local probes: u32 = 1
+
+        while active >= 2 do
+            local reduced: bool = false
+            local c: u32 = 0
+            if gran <= 4 then
+                while c < gran do
+                    local cnt: u32 = ddmin_build_candidate(cur_mask as *const u8, tmp_mask, total, gran, c, 0)
+                    if cnt > 0 and cnt < active then
+                        if conn.connected == 0 then
+                            if not client_connect(&conn, arena, opts.ipv4_be, opts.port) then break end
+                        end
+                        probes += 1
+                        local fstep: u32 = 0
+                        if replay_subset_live(&conn, arena, tmp_mask as *const u8, total, opts.timeout_ms, &fstep) ~= INV_OK then
+                            copy_bytes(cur_mask, tmp_mask as *const u8, total as u64)
+                            active = cnt
+                            gran = 2
+                            reduced = true
+                            break
+                        end
+                    end
+                    c += 1
+                end
+            end
+            if not reduced then
+                c = 0
+                while c < gran do
+                    local cnt: u32 = ddmin_build_candidate(cur_mask as *const u8, tmp_mask, total, gran, c, 1)
+                    if cnt > 0 and cnt < active then
+                        if conn.connected == 0 then
+                            if not client_connect(&conn, arena, opts.ipv4_be, opts.port) then break end
+                        end
+                        probes += 1
+                        local fstep: u32 = 0
+                        if replay_subset_live(&conn, arena, tmp_mask as *const u8, total, opts.timeout_ms, &fstep) ~= INV_OK then
+                            copy_bytes(cur_mask, tmp_mask as *const u8, total as u64)
+                            active = cnt
+                            if gran > 2 then gran -= 1 end
+                            if gran > active then gran = active end
+                            reduced = true
+                        else
+                            c += 1
+                        end
+                    else
+                        c += 1
+                    end
+                end
+            end
+            if not reduced then
+                if gran >= active then break end
+                gran = gran * 2
+                if gran > active then gran = active end
+            end
+        end
+        client_close(&conn)
+
+        // Emit minimized trace
+        local out_tr: OutBuf
+        out_init(&out_tr, arena_ptr(arena, OFF_TRACE_BUF), CAP_TRACE_BUF)
+        i = 0
+        while i < total do
+            if cur_mask[i] ~= 0 then
+                write_op_json(&out_tr, op_record_ptr(arena, i) as *const OpRecord)
+            end
+            i += 1
+        end
+        if opts.out_path ~= (0 as *const u8) then
+            io.write_entire_file(opts.out_path, out_tr.buf as *const u8, out_tr.len)
+        else
+            io.write_stdout(out_tr.buf as *const u8, out_tr.len)
+        end
+
+        local ob: OutBuf
+        out_init(&ob, arena_ptr(arena, OFF_OUT_BUF), CAP_OUT_BUF)
+        out_cstr(&ob, "[REMOTE MINIMIZE OK] original=")
+        out_u64(&ob, total as u64)
+        out_cstr(&ob, " minimized=")
+        out_u64(&ob, active as u64)
+        out_cstr(&ob, " probes=")
+        out_u64(&ob, probes as u64)
+        out_ch(&ob, 10)
+        io.write_stderr(ob.buf as *const u8, ob.len)
+        return 0
+    end
+
+    // ========================================================================
+    // Differential Architecture Testing (`remote-tool diff`)
+    // ========================================================================
+    // Drives two live RDES1 servers (e.g. aarch64 & x86_64) with identical deterministic
+    // operations step-by-step and compares canonical semantic state hashes + invariants.
+
+    function gen_deterministic_diff_op(rng: *Xoshiro256, snap_buf: *const u8, snap_len: u32, out_op: *OpRecord)
+        zero_bytes(out_op as *u8, sizeof(OpRecord) as u64)
+        local sh: *const proto.RemoteSnapshotHeader = snap_buf as *const proto.RemoteSnapshotHeader
+        local lw: i32 = sh.logical_w as i32
+        local lh: i32 = sh.logical_h as i32
+        if lw <= 0 then lw = 1024 end
+        if lh <= 0 then lh = 768 end
+
+        local wcount: u32 = sh.window_count
+        if wcount > 32 then wcount = 32 end
+        local max_entries: u32 = (snap_len - 80) / 108
+        if wcount > max_entries then wcount = max_entries end
+
+        // Pick top-most ROLE_WINDOW deterministically by highest z_order
+        local win_idx: i32 = -1
+        local best_z: u32 = 0
+        local i: u32 = 0
+        while i < wcount do
+            local w: *const proto.RemoteWindowEntry = ((snap_buf as usize) + 80 + ((i as usize) * 108)) as *const proto.RemoteWindowEntry
+            if w.role == (proto.ROLE_WINDOW as u32) and (w.states & (proto.STATE_MINIMIZED as u32)) == 0 then
+                if win_idx < 0 or w.z_order > best_z then
+                    win_idx = i as i32
+                    best_z = w.z_order
+                end
+            end
+            i += 1
+        end
+
+        // Deterministic synchronous actions (no async app-launch timing variance)
+        local act: u64 = rng_range(rng, 7)
+        if act == 0 then
+            // Wingull Applications toggle click
+            out_op.kind = OP_CLICK
+            out_op.a = 54
+            out_op.b = 14
+            out_op.e = 1
+        elseif act == 1 then
+            // Escape (closes any open popover / overview cleanly)
+            out_op.kind = OP_KEY
+            out_op.e = 0x29
+            out_op.f = 0
+        elseif act == 2 and win_idx >= 0 then
+            // Focus click on window header bar (offset from drag anchor to avoid wall-clock double-click ambiguity)
+            local w: *const proto.RemoteWindowEntry = ((snap_buf as usize) + 80 + ((win_idx as usize) * 108)) as *const proto.RemoteWindowEntry
+            out_op.kind = OP_CLICK
+            out_op.a = w.x_pt + (w.w_pt / 3)
+            out_op.b = w.y_pt + 18
+            out_op.e = 1
+        elseif act == 3 and win_idx >= 0 then
+            // Bounded titlebar drag
+            local w: *const proto.RemoteWindowEntry = ((snap_buf as usize) + 80 + ((win_idx as usize) * 108)) as *const proto.RemoteWindowEntry
+            local dx: i32 = (rng_range(rng, 81) as i32) - 40
+            local dy: i32 = (rng_range(rng, 61) as i32) - 30
+            local x0: i32 = w.x_pt + (w.w_pt / 2)
+            local y0: i32 = w.y_pt + 16
+            local x1: i32 = x0 + dx
+            local y1: i32 = y0 + dy
+            if x1 < 80 then x1 = 80 end
+            if x1 > (lw - 80) then x1 = lw - 80 end
+            if y1 < 44 then y1 = 44 end
+            if y1 > (lh - 120) then y1 = lh - 120 end
+            out_op.kind = OP_DRAG
+            out_op.a = x0
+            out_op.b = y0
+            out_op.c = x1
+            out_op.d = y1
+            out_op.e = 6
+        elseif act == 4 then
+            // Scroll at screen center
+            out_op.kind = OP_SCROLL
+            out_op.a = lw / 2
+            out_op.b = lh / 2
+            out_op.c = 0
+            out_op.d = -2
+            if rng_range(rng, 2) == 0 then out_op.d = 2 end
+        elseif act == 5 then
+            // Super+S overview toggle or Tab
+            out_op.kind = OP_KEY
+            if rng_range(rng, 2) == 0 then
+                out_op.e = 0x16
+                out_op.f = MOD_SUPER as u32
+            else
+                out_op.e = 0x2B
+                out_op.f = 0
+            end
+        else
+            out_op.kind = OP_RELEASE_ALL
+        end
+    end
+
+    function cmd_diff(arena: *u8, opts: *const CliOpts): i64
+        if opts.port == 0 or opts.port_b == 0 then
+            print_stderr("usage: remote-tool diff --port-a <p1> --port-b <p2> [--host-a <ip>] [--host-b <ip>] [--seed <n>] [--steps <n>] [--trace <file>]\n")
+            return 1
+        end
+        local conn_a: RdesConn
+        local conn_b: RdesConn
+        if not client_connect(&conn_a, arena, opts.ipv4_be, opts.port) then
+            print_stderr("[REMOTE DIFF FAIL] could not connect to server A\n")
+            return 1
+        end
+        if not client_connect(&conn_b, arena, opts.ipv4_be_b, opts.port_b) then
+            client_close(&conn_a)
+            print_stderr("[REMOTE DIFF FAIL] could not connect to server B\n")
+            return 1
+        end
+
+        local snap_a: *u8 = arena_ptr(arena, OFF_SNAP_BUF)
+        local snap_b: *u8 = arena_ptr(arena, OFF_SNAP_BUF_B)
+        local slen_a: u32 = 0
+        local slen_b: u32 = 0
+        local idle_a: u32 = 0
+        local idle_b: u32 = 0
+        local seq_a: u32 = 0
+        local seq_b: u32 = 0
+
+        // Wait for initial quiescence + compare initial semantic state hashes
+        if not rpc_wait_idle(&conn_a, opts.timeout_ms, &idle_a, &seq_a) or not rpc_wait_idle(&conn_b, opts.timeout_ms, &idle_b, &seq_b) then
+            client_close(&conn_a); client_close(&conn_b)
+            print_stderr("[REMOTE DIFF FAIL] initial wait-idle failed\n")
+            return 1
+        end
+        if not rpc_snapshot_into(&conn_a, snap_a, CAP_SNAP_BUF, &slen_a) or not rpc_snapshot_into(&conn_b, snap_b, CAP_SNAP_BUF_B, &slen_b) then
+            client_close(&conn_a); client_close(&conn_b)
+            print_stderr("[REMOTE DIFF FAIL] initial snapshot failed\n")
+            return 1
+        end
+        local hash_a: [32]u8
+        local hash_b: [32]u8
+        compute_semantic_state_hash(arena, snap_a as *const u8, slen_a, &hash_a[0])
+        compute_semantic_state_hash(arena, snap_b as *const u8, slen_b, &hash_b[0])
+        if not hashes_eq32(&hash_a[0], &hash_b[0]) then
+            local ob0: OutBuf
+            out_init(&ob0, arena_ptr(arena, OFF_OUT_BUF), CAP_OUT_BUF)
+            out_cstr(&ob0, "[REMOTE DIFF FAIL] initial state_hash mismatch!\nA: ")
+            format_state_json(arena, &ob0, snap_a as *const u8, slen_a)
+            out_cstr(&ob0, "B: ")
+            format_state_json(arena, &ob0, snap_b as *const u8, slen_b)
+            io.write_stderr(ob0.buf as *const u8, ob0.len)
+            client_close(&conn_a); client_close(&conn_b)
+            return 1
+        end
+
+        // Load trace if provided, else use deterministic PRNG
+        local trace_total: u32 = 0
+        if opts.trace_path ~= (0 as *const u8) then
+            local tbuf: *u8 = arena_ptr(arena, OFF_TRACE_BUF)
+            local nread: i64 = io.read_entire_file(opts.trace_path, tbuf, CAP_TRACE_BUF)
+            if nread > 0 then
+                trace_total = parse_op_trace(arena, tbuf as *const u8, nread as u64)
+            end
+        end
+
+        local total_steps: u32 = opts.steps
+        if trace_total > 0 then
+            total_steps = trace_total
+        end
+        if total_steps == 0 then total_steps = 30 end
+
+        local rng: Xoshiro256
+        rng_seed(&rng, opts.seed)
+        local step: u32 = 0
+        local matched: u32 = 1
+
+        while step < total_steps do
+            local op: OpRecord
+            if trace_total > 0 then
+                copy_bytes((&op) as *u8, (op_record_ptr(arena, step)) as *const u8, sizeof(OpRecord) as u64)
+            else
+                gen_deterministic_diff_op(&rng, snap_a as *const u8, slen_a, &op)
+            end
+
+            local xa: i32 = 512
+            local ya: i32 = 384
+            local xb: i32 = 512
+            local yb: i32 = 384
+            if not exec_op_record(&conn_a, &op, &xa, &ya) or not exec_op_record(&conn_b, &op, &xb, &yb) then
+                client_close(&conn_a); client_close(&conn_b)
+                print_stderr("[REMOTE DIFF FAIL] input RPC failed\n")
+                return 1
+            end
+            if not rpc_wait_idle(&conn_a, opts.timeout_ms, &idle_a, &seq_a) or not rpc_wait_idle(&conn_b, opts.timeout_ms, &idle_b, &seq_b) then
+                client_close(&conn_a); client_close(&conn_b)
+                print_stderr("[REMOTE DIFF FAIL] wait-idle failed\n")
+                return 1
+            end
+            if not rpc_snapshot_into(&conn_a, snap_a, CAP_SNAP_BUF, &slen_a) or not rpc_snapshot_into(&conn_b, snap_b, CAP_SNAP_BUF_B, &slen_b) then
+                client_close(&conn_a); client_close(&conn_b)
+                print_stderr("[REMOTE DIFF FAIL] snapshot failed\n")
+                return 1
+            end
+
+            local hit_a: proto.RemoteHitTestResp
+            local hit_b: proto.RemoteHitTestResp
+            if not rpc_hit_test(&conn_a, xa, ya, &hit_a) or not rpc_hit_test(&conn_b, xb, yb, &hit_b) then
+                client_close(&conn_a); client_close(&conn_b)
+                print_stderr("[REMOTE DIFF FAIL] hit-test failed\n")
+                return 1
+            end
+
+            local inv_a: u32 = check_fuzz_invariants(snap_a as *const u8, slen_a, 1, &hit_a, 1)
+            local inv_b: u32 = check_fuzz_invariants(snap_b as *const u8, slen_b, 1, &hit_b, 1)
+            compute_semantic_state_hash(arena, snap_a as *const u8, slen_a, &hash_a[0])
+            compute_semantic_state_hash(arena, snap_b as *const u8, slen_b, &hash_b[0])
+
+            // Allow bounded async client MSG_COMMIT convergence (e.g. slower TCG Wingull popover commit)
+            local conv: u32 = 0
+            while conv < 8 and (not hashes_eq32(&hash_a[0], &hash_b[0]) or hit_a.role ~= hit_b.role) do
+                io.sleep_ms(35)
+                if not rpc_wait_idle(&conn_a, opts.timeout_ms, &idle_a, &seq_a) or not rpc_wait_idle(&conn_b, opts.timeout_ms, &idle_b, &seq_b) then
+                    break
+                end
+                if not rpc_snapshot_into(&conn_a, snap_a, CAP_SNAP_BUF, &slen_a) or not rpc_snapshot_into(&conn_b, snap_b, CAP_SNAP_BUF_B, &slen_b) then
+                    break
+                end
+                if not rpc_hit_test(&conn_a, xa, ya, &hit_a) or not rpc_hit_test(&conn_b, xb, yb, &hit_b) then
+                    break
+                end
+                inv_a = check_fuzz_invariants(snap_a as *const u8, slen_a, 1, &hit_a, 1)
+                inv_b = check_fuzz_invariants(snap_b as *const u8, slen_b, 1, &hit_b, 1)
+                compute_semantic_state_hash(arena, snap_a as *const u8, slen_a, &hash_a[0])
+                compute_semantic_state_hash(arena, snap_b as *const u8, slen_b, &hash_b[0])
+                conv += 1
+            end
+
+            if inv_a ~= INV_OK or inv_b ~= INV_OK or not hashes_eq32(&hash_a[0], &hash_b[0]) or hit_a.role ~= hit_b.role then
+                local obf: OutBuf
+                out_init(&obf, arena_ptr(arena, OFF_OUT_BUF), CAP_OUT_BUF)
+                out_cstr(&obf, "[REMOTE DIFF FAIL] step=")
+                out_u64(&obf, step as u64)
+                out_cstr(&obf, " inv_a=")
+                out_u64(&obf, inv_a as u64)
+                out_cstr(&obf, " inv_b=")
+                out_u64(&obf, inv_b as u64)
+                out_cstr(&obf, " hit_role_a=")
+                out_u64(&obf, hit_a.role as u64)
+                out_cstr(&obf, " hit_role_b=")
+                out_u64(&obf, hit_b.role as u64)
+                out_cstr(&obf, "\nOP: ")
+                write_op_json(&obf, &op)
+                out_cstr(&obf, "A: ")
+                format_state_json(arena, &obf, snap_a as *const u8, slen_a)
+                out_cstr(&obf, "B: ")
+                format_state_json(arena, &obf, snap_b as *const u8, slen_b)
+                io.write_stderr(obf.buf as *const u8, obf.len)
+                client_close(&conn_a); client_close(&conn_b)
+                return 1
+            end
+            matched += 1
+            step += 1
+        end
+
+        client_close(&conn_a)
+        client_close(&conn_b)
+
+        local ob: OutBuf
+        out_init(&ob, arena_ptr(arena, OFF_OUT_BUF), CAP_OUT_BUF)
+        out_cstr(&ob, "[REMOTE DIFF PASS] seed=")
+        out_u64(&ob, opts.seed)
+        out_cstr(&ob, " steps=")
+        out_u64(&ob, total_steps as u64)
+        out_cstr(&ob, " hashes_matched=")
+        out_u64(&ob, matched as u64)
+        out_cstr(&ob, " final_hash=")
+        out_hex_bytes(&ob, &hash_a[0], 16)
+        out_ch(&ob, 10)
+        io.write_stdout(ob.buf as *const u8, ob.len)
+        return 0
+    end
+
+    // ========================================================================
+    // Transport Fault Injection Suite (`remote-tool fault-test`)
+    // ========================================================================
+    // Exercises: (1) slow-reader congestion + tile-paced backpressure,
+    // (2) ACK starvation + superseded-frame coalescing, (3) mid-drag abrupt TCP drop
+    // + grab hygiene, and (4) 10x rapid connect/drop reconnect storm.
+
+    function cmd_fault_test(arena: *u8, opts: *const CliOpts): i64
+        local snap_buf: *const u8 = arena_ptr(arena, OFF_SNAP_BUF) as *const u8
+        local idle: u32 = 0
+        local fseq: u32 = 0
+        local slen: u32 = 0
+        local hit: proto.RemoteHitTestResp
+        local pay_ptr: *const u8 = 0 as *const u8
+        local hdr: rdes.RdesFrameHdr
+
+        // 1. Slow-reader congestion (forces remote.exe tile-paced SIG_WRITABLE backpressure)
+        local conn: RdesConn
+        if not client_connect(&conn, arena, opts.ipv4_be, opts.port) then
+            print_stderr("[REMOTE FAULT FAIL] 1/4 slow-reader: connect failed\n")
+            return 1
+        end
+        client_set_fault(&conn, 1024, 2, 10, 0)
+        if client_recv_until(&conn, rdes.RDES_OP_FRAME_END as u8, &pay_ptr, &hdr) < 0 then
+            client_close(&conn)
+            print_stderr("[REMOTE FAULT FAIL] 1/4 slow-reader: initial paced frame failed\n")
+            return 1
+        end
+        // Trigger two full-screen Multitasking View transitions + clicks while paced at 1 KiB/2ms
+        local k: u32 = 0
+        while k < 4 do
+            if not rpc_send_key(&conn, MOD_SUPER, 0x16, 1, 0) or not rpc_send_key(&conn, MOD_SUPER, 0x16, 0, 0) then
+                client_close(&conn)
+                print_stderr("[REMOTE FAULT FAIL] 1/4 slow-reader: input failed under congestion\n")
+                return 1
+            end
+            if not rpc_wait_idle(&conn, opts.timeout_ms, &idle, &fseq) then
+                client_close(&conn)
+                print_stderr("[REMOTE FAULT FAIL] 1/4 slow-reader: wait-idle failed under congestion\n")
+                return 1
+            end
+            k += 1
+        end
+        client_set_fault(&conn, 0, 0, 0, 0)
+        if not rpc_snapshot(&conn, &slen) or check_fuzz_invariants(snap_buf, slen, 0, &hit, 1) ~= INV_OK then
+            client_close(&conn)
+            print_stderr("[REMOTE FAULT FAIL] 1/4 slow-reader: invariants failed\n")
+            return 1
+        end
+        local slow_chunks: u32 = conn.fault_recv_chunks
+        client_close(&conn)
+
+        // 2. ACK starvation & superseded-frame coalescing
+        if not client_connect(&conn, arena, opts.ipv4_be, opts.port) then
+            print_stderr("[REMOTE FAULT FAIL] 2/4 ack-starvation: connect failed\n")
+            return 1
+        end
+        client_set_fault(&conn, 0, 0, 0, 1) // hold ALL FRAME_ACKs!
+        if client_recv_until(&conn, rdes.RDES_OP_FRAME_END as u8, &pay_ptr, &hdr) < 0 then
+            client_close(&conn)
+            print_stderr("[REMOTE FAULT FAIL] 2/4 ack-starvation: initial frame failed\n")
+            return 1
+        end
+        // Fire 12 rapid redraw-inducing clicks/toggles while withholding ACKs -> forces coalescing!
+        k = 0
+        while k < 12 do
+            if not rpc_send_ptr(&conn, 54, 14) or not rpc_send_btn(&conn, 1, 1) or not rpc_send_btn(&conn, 1, 0) then
+                client_close(&conn)
+                print_stderr("[REMOTE FAULT FAIL] 2/4 ack-starvation: burst input failed\n")
+                return 1
+            end
+            io.sleep_ms(15)
+            k += 1
+        end
+        if not rpc_send_key(&conn, 0, 0x29, 1, 0) or not rpc_send_key(&conn, 0, 0x29, 0, 0) then
+            client_close(&conn)
+            print_stderr("[REMOTE FAULT FAIL] 2/4 ack-starvation: escape failed\n")
+            return 1
+        end
+        // Release held ACK and prove clean recovery + resumed frame streaming + invariants!
+        if not client_set_fault(&conn, 0, 0, 0, 0) then
+            client_close(&conn)
+            print_stderr("[REMOTE FAULT FAIL] 2/4 ack-starvation: ACK release failed\n")
+            return 1
+        end
+        if not rpc_wait_idle(&conn, opts.timeout_ms, &idle, &fseq) or not rpc_snapshot(&conn, &slen) then
+            client_close(&conn)
+            print_stderr("[REMOTE FAULT FAIL] 2/4 ack-starvation: recovery RPC failed\n")
+            return 1
+        end
+        if check_fuzz_invariants(snap_buf, slen, 0, &hit, 1) ~= INV_OK then
+            client_close(&conn)
+            print_stderr("[REMOTE FAULT FAIL] 2/4 ack-starvation: invariants failed after recovery\n")
+            return 1
+        end
+        local held_acks: u32 = conn.fault_acks_held
+        client_close(&conn)
+
+        // 3. Abrupt mid-drag TCP drop & grab hygiene
+        if not client_connect(&conn, arena, opts.ipv4_be, opts.port) then
+            print_stderr("[REMOTE FAULT FAIL] 3/4 mid-drag-drop: connect failed\n")
+            return 1
+        end
+        if not rpc_snapshot(&conn, &slen) then
+            client_close(&conn)
+            print_stderr("[REMOTE FAULT FAIL] 3/4 mid-drag-drop: snapshot failed\n")
+            return 1
+        end
+        // Find a visible ROLE_WINDOW header, hold left button down & start dragging, then abruptly drop TCP!
+        local sh: *const proto.RemoteSnapshotHeader = snap_buf as *const proto.RemoteSnapshotHeader
+        local drag_x: i32 = 400
+        local drag_y: i32 = 200
+        local wc: u32 = sh.window_count
+        if wc > 32 then wc = 32 end
+        k = 0
+        while k < wc do
+            local w: *const proto.RemoteWindowEntry = ((snap_buf as usize) + 80 + ((k as usize) * 108)) as *const proto.RemoteWindowEntry
+            if w.role == (proto.ROLE_WINDOW as u32) and (w.states & (proto.STATE_MINIMIZED as u32)) == 0 then
+                drag_x = w.x_pt + (w.w_pt / 2)
+                drag_y = w.y_pt + 16
+            end
+            k += 1
+        end
+        if not rpc_send_ptr(&conn, drag_x, drag_y) or not rpc_send_btn(&conn, 1, 1) or not rpc_send_ptr(&conn, drag_x + 40, drag_y + 20) then
+            client_close(&conn)
+            print_stderr("[REMOTE FAULT FAIL] 3/4 mid-drag-drop: drag start failed\n")
+            return 1
+        end
+        io.sleep_ms(30)
+        // Abrupt TCP close WITHOUT RELEASE_ALL!
+        client_drop_tcp(&conn)
+        io.sleep_ms(50)
+
+        // Immediately reconnect and verify remote.exe released held buttons & cleared capture_id == 0!
+        if not client_connect(&conn, arena, opts.ipv4_be, opts.port) then
+            print_stderr("[REMOTE FAULT FAIL] 3/4 mid-drag-drop: reconnect failed\n")
+            return 1
+        end
+        if client_recv_until(&conn, rdes.RDES_OP_FRAME_END as u8, &pay_ptr, &hdr) < 0 then
+            client_close(&conn)
+            print_stderr("[REMOTE FAULT FAIL] 3/4 mid-drag-drop: post-drop frame failed\n")
+            return 1
+        end
+        if not rpc_wait_idle(&conn, opts.timeout_ms, &idle, &fseq) or not rpc_snapshot(&conn, &slen) then
+            client_close(&conn)
+            print_stderr("[REMOTE FAULT FAIL] 3/4 mid-drag-drop: post-drop snapshot failed\n")
+            return 1
+        end
+        local inv3: u32 = check_fuzz_invariants(snap_buf, slen, 0, &hit, 1)
+        client_close(&conn)
+        if inv3 ~= INV_OK then
+            print_stderr("[REMOTE FAULT FAIL] 3/4 mid-drag-drop: stuck grab/state after abrupt drop\n")
+            return 1
+        end
+
+        // 4. Rapid connect/drop reconnect storm (10 cycles) -> zero socket/credit/handle leaks
+        k = 0
+        while k < 10 do
+            if not client_connect(&conn, arena, opts.ipv4_be, opts.port) then
+                print_stderr("[REMOTE FAULT FAIL] 4/4 reconnect-storm: connect failed\n")
+                return 1
+            end
+            // Drop abruptly without waiting for full frame
+            client_drop_tcp(&conn)
+            io.sleep_ms(20)
+            k += 1
+        end
+        // Final clean session must succeed completely
+        if not client_connect(&conn, arena, opts.ipv4_be, opts.port) then
+            print_stderr("[REMOTE FAULT FAIL] 4/4 reconnect-storm: final connect failed\n")
+            return 1
+        end
+        if client_recv_until(&conn, rdes.RDES_OP_FRAME_END as u8, &pay_ptr, &hdr) < 0 then
+            client_close(&conn)
+            print_stderr("[REMOTE FAULT FAIL] 4/4 reconnect-storm: final frame failed\n")
+            return 1
+        end
+        if not rpc_wait_idle(&conn, opts.timeout_ms, &idle, &fseq) or not rpc_snapshot(&conn, &slen) then
+            client_close(&conn)
+            print_stderr("[REMOTE FAULT FAIL] 4/4 reconnect-storm: final snapshot failed\n")
+            return 1
+        end
+        local inv4: u32 = check_fuzz_invariants(snap_buf, slen, 0, &hit, 1)
+        client_close(&conn)
+        if inv4 ~= INV_OK then
+            print_stderr("[REMOTE FAULT FAIL] 4/4 reconnect-storm: final invariants failed\n")
+            return 1
+        end
+
+        local ob: OutBuf
+        out_init(&ob, arena_ptr(arena, OFF_OUT_BUF), CAP_OUT_BUF)
+        out_cstr(&ob, "[REMOTE FAULT PASS] all 4 transport fault suites passed (slow_chunks=")
+        out_u64(&ob, slow_chunks as u64)
+        out_cstr(&ob, " held_acks=")
+        out_u64(&ob, held_acks as u64)
+        out_cstr(&ob, " mid_drag_drop=clean reconnect_storm=10/10)\n")
+        io.write_stdout(ob.buf as *const u8, ob.len)
+        return 0
+    end
+
+    // ========================================================================
     // CLI Entry Point & Flag Parsing
     // ========================================================================
 
@@ -2022,6 +3549,10 @@ region text
         print_stderr("  type <ascii>\n")
         print_stderr("  wait-idle [--timeout 2000]\n")
         print_stderr("  fuzz [--seed 1] [--steps 50] [--trace <out.jsonl>]\n")
+        print_stderr("  replay <trace.jsonl> [--host 127.0.0.1] [--port 7070]\n")
+        print_stderr("  minimize <trace.jsonl> [--out <min.jsonl>] [--host 127.0.0.1] [--port 7070]\n")
+        print_stderr("  diff --port-a <p1> --port-b <p2> [--seed 1] [--steps 30] [--trace <file>]\n")
+        print_stderr("  fault-test [--host 127.0.0.1] [--port 7070]\n")
     end
 
     export function run_cli(argc: i64, argv: **const u8, arena: *u8): i64
@@ -2033,16 +3564,23 @@ region text
 
         local opts: CliOpts
         opts.ipv4_be = DEFAULT_IPV4_BE
+        opts.ipv4_be_b = DEFAULT_IPV4_BE
         opts.port = DEFAULT_PORT
+        opts.port_b = 0
         opts.button = 1
         opts.mods = 0
+        opts.pad1 = 0
         opts.steps = 8
         if cstr_eq(cmd, "fuzz") then
             opts.steps = 50
+        elseif cstr_eq(cmd, "diff") then
+            opts.steps = 30
         end
         opts.timeout_ms = 2000
         opts.seed = 1
+        opts.fuel = 500000000
         opts.trace_path = 0 as *const u8
+        opts.out_path = 0 as *const u8
         opts.pos0 = 0 as *const u8
         opts.pos1 = 0 as *const u8
         opts.pos2 = 0 as *const u8
@@ -2053,7 +3591,7 @@ region text
         local i: i64 = 2
         while i < argc do
             local arg: *const u8 = argv[i]
-            if cstr_eq(arg, "--host") then
+            if cstr_eq(arg, "--host") or cstr_eq(arg, "--host-a") then
                 if (i + 1) >= argc then
                     print_stderr("error: --host requires a value\n")
                     return 1
@@ -2065,7 +3603,19 @@ region text
                     return 1
                 end
                 opts.ipv4_be = ip as u32
-            elseif cstr_eq(arg, "--port") then
+            elseif cstr_eq(arg, "--host-b") then
+                if (i + 1) >= argc then
+                    print_stderr("error: --host-b requires a value\n")
+                    return 1
+                end
+                i += 1
+                local ipb: i64 = parse_ipv4(argv[i])
+                if ipb < 0 then
+                    print_stderr("error: invalid --host-b IPv4 address\n")
+                    return 1
+                end
+                opts.ipv4_be_b = ipb as u32
+            elseif cstr_eq(arg, "--port") or cstr_eq(arg, "--port-a") then
                 if (i + 1) >= argc then
                     print_stderr("error: --port requires a value\n")
                     return 1
@@ -2077,6 +3627,18 @@ region text
                     return 1
                 end
                 opts.port = pv as u16
+            elseif cstr_eq(arg, "--port-b") then
+                if (i + 1) >= argc then
+                    print_stderr("error: --port-b requires a value\n")
+                    return 1
+                end
+                i += 1
+                local pvb: u64 = 0
+                if not parse_u64(argv[i], &pvb) or pvb == 0 or pvb > 65535 then
+                    print_stderr("error: invalid --port-b\n")
+                    return 1
+                end
+                opts.port_b = pvb as u16
             elseif cstr_eq(arg, "--dev") then
                 // default enabled
             elseif cstr_eq(arg, "--button") then
@@ -2124,10 +3686,23 @@ region text
                     return 1
                 end
                 opts.seed = seedv
+            elseif cstr_eq(arg, "--fuel") then
+                if (i + 1) >= argc then return 1 end
+                i += 1
+                local fv: u64 = 0
+                if not parse_u64(argv[i], &fv) or fv == 0 then
+                    print_stderr("error: invalid --fuel\n")
+                    return 1
+                end
+                opts.fuel = fv
             elseif cstr_eq(arg, "--trace") then
                 if (i + 1) >= argc then return 1 end
                 i += 1
                 opts.trace_path = argv[i]
+            elseif cstr_eq(arg, "--out") then
+                if (i + 1) >= argc then return 1 end
+                i += 1
+                opts.out_path = argv[i]
             else
                 if opts.pos_count == 0 then opts.pos0 = arg
                 elseif opts.pos_count == 1 then opts.pos1 = arg
@@ -2161,6 +3736,14 @@ region text
             return cmd_wait_idle(arena, &opts)
         elseif cstr_eq(cmd, "fuzz") then
             return cmd_fuzz(arena, &opts)
+        elseif cstr_eq(cmd, "replay") then
+            return cmd_replay(arena, &opts)
+        elseif cstr_eq(cmd, "minimize") then
+            return cmd_minimize(arena, &opts)
+        elseif cstr_eq(cmd, "diff") then
+            return cmd_diff(arena, &opts)
+        elseif cstr_eq(cmd, "fault-test") then
+            return cmd_fault_test(arena, &opts)
         end
 
         print_usage()

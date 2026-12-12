@@ -8,6 +8,7 @@ if_abi darwin_a64
 else
     import "std/abi/linux.asm" as sys
 end
+import "std/crypto/sha256.asm" as sha
 
 if_arch x86
     bits 64
@@ -138,6 +139,15 @@ contract write_fd_all
     outputs   abi.ret0
     clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
     stack_max 64
+    stack_net 0
+end
+
+// hydro: function sha256(data: *const u8, len: u64, out32: *u8)
+contract sha256
+    inputs    abi.arg0, abi.arg1, abi.arg2
+    outputs   none
+    clobbers  abi.volatile_gp, flags
+    stack_max 768
     stack_net 0
 end
 
@@ -814,6 +824,16 @@ region text, align=16
                 end
                 ret
             end
+        end
+
+    // ---- sha256(data: *const u8, len: u64, out32: *u8) ----
+    align 4
+    sha256:
+        do
+            frame save abi.lr, align 16
+                invoke sha.hash
+            end
+            ret
         end
 
     // ---- exit_process(code: i64) ----
