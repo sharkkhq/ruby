@@ -182,6 +182,7 @@ emit serial.bss
 emit btui.bss
 emit plat.bss
 emit cpu_hal.bss
+emit uacc.bss
 emit traps.bss
 emit timer.bss
 emit irq_hal.bss

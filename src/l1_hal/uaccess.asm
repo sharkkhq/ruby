@@ -7,7 +7,28 @@ import "l0/trap_types.asm" as tt
 
 USER_READ_END = 0x0000800000000000
 
+region bss, nobits, align=8
+    uaccess_smap_en:  reserve u8            // 1 iff x86_64 CR4.SMAP is enabled (0 on non-SMAP CPUs & aarch64)
+end
+
 region text
+    // uaccess_set_smap(arg0=enabled) — cache CR4.SMAP status once at boot to avoid per-copy `mov rcx, cr4`
+    align 4
+    contract uaccess_set_smap
+        inputs    abi.arg0
+        outputs   none
+        clobbers  abi.t0
+        stack_max 0
+        stack_net 0
+    end
+    uaccess_set_smap:
+        do
+            let en @ abi.arg0, t0 @ abi.t0
+            addr @t0, uaccess_smap_en
+            mem8[t0] = en
+            ret
+        end
+
     // copy_from_user(arg0=dst, arg1=uaddr, arg2=len) -> ret0=OK(0) or ERR_FAULT(-17)
     align 4
     contract copy_from_user
@@ -103,11 +124,25 @@ region text
     end
     uaccess_cfu_raw:
 if_arch x86
-        mov rcx, cr4
-        test rcx, (1 << 21)
+        lea rcx, [rel uaccess_smap_en]
+        movzx ecx, byte [rcx]
+        test ecx, ecx
         jz .cfu_no_stac
         stac
     .cfu_no_stac:
+        cmp rdx, 8
+        jb uaccess_cfu_tail
+    uaccess_cfu_load8:
+        mov rax, qword [rsi]
+        mov qword [rdi], rax
+        add rsi, 8
+        add rdi, 8
+        sub rdx, 8
+        cmp rdx, 8
+        jae uaccess_cfu_load8
+    uaccess_cfu_tail:
+        test rdx, rdx
+        jz uaccess_cfu_done
     uaccess_cfu_load:
         mov al, byte [rsi]
         mov byte [rdi], al
@@ -115,15 +150,17 @@ if_arch x86
         inc rdi
         dec rdx
         jnz uaccess_cfu_load
-        test rcx, (1 << 21)
+    uaccess_cfu_done:
+        test ecx, ecx
         jz .cfu_no_clac
         clac
     .cfu_no_clac:
         xor eax, eax
         ret
     uaccess_cfu_fixup:
-        mov rcx, cr4
-        test rcx, (1 << 21)
+        lea rcx, [rel uaccess_smap_en]
+        movzx ecx, byte [rcx]
+        test ecx, ecx
         jz .cfu_fix_no_clac
         clac
     .cfu_fix_no_clac:
@@ -139,12 +176,24 @@ if_arch x86
         mov rax, err.ERR_FAULT
         ret
 elseif_arch aarch64
+        cmp x2, 8
+        b.lo uaccess_cfu_tail
+    uaccess_cfu_load8:
+        ldtr x3, [x1]
+        str x3, [x0], 8
+        add x1, x1, 8
+        sub x2, x2, 8
+        cmp x2, 8
+        b.hs uaccess_cfu_load8
+    uaccess_cfu_tail:
+        cbz x2, uaccess_cfu_done
     uaccess_cfu_load:
         ldtrb w3, [x1]
         strb w3, [x0], 1
         add x1, x1, 1
         subs x2, x2, 1
         b.ne uaccess_cfu_load
+    uaccess_cfu_done:
         mov x0, 0
         ret
     uaccess_cfu_fixup:
@@ -168,11 +217,26 @@ end
     end
     uaccess_ctu_raw:
 if_arch x86
-        mov rcx, cr4
-        test rcx, (1 << 21)
+        lea rcx, [rel uaccess_smap_en]
+        movzx ecx, byte [rcx]
+        test ecx, ecx
         jz .ctu_no_stac
         stac
     .ctu_no_stac:
+        cmp rdx, 8
+        jb uaccess_ctu_tail
+    uaccess_ctu_loop8:
+        mov rax, qword [rsi]
+    uaccess_ctu_store8:
+        mov qword [rdi], rax
+        add rsi, 8
+        add rdi, 8
+        sub rdx, 8
+        cmp rdx, 8
+        jae uaccess_ctu_loop8
+    uaccess_ctu_tail:
+        test rdx, rdx
+        jz uaccess_ctu_done
     uaccess_ctu_loop:
         mov al, byte [rsi]
     uaccess_ctu_store:
@@ -181,21 +245,35 @@ if_arch x86
         inc rdi
         dec rdx
         jnz uaccess_ctu_loop
-        test rcx, (1 << 21)
+    uaccess_ctu_done:
+        test ecx, ecx
         jz .ctu_no_clac
         clac
     .ctu_no_clac:
         xor eax, eax
         ret
     uaccess_ctu_fixup:
-        mov rcx, cr4
-        test rcx, (1 << 21)
+        lea rcx, [rel uaccess_smap_en]
+        movzx ecx, byte [rcx]
+        test ecx, ecx
         jz .ctu_fix_no_clac
         clac
     .ctu_fix_no_clac:
         mov rax, err.ERR_FAULT
         ret
 elseif_arch aarch64
+        cmp x2, 8
+        b.lo uaccess_ctu_tail
+    uaccess_ctu_loop8:
+        ldr x3, [x1], 8
+    uaccess_ctu_store8:
+        sttr x3, [x0]
+        add x0, x0, 8
+        sub x2, x2, 8
+        cmp x2, 8
+        b.hs uaccess_ctu_loop8
+    uaccess_ctu_tail:
+        cbz x2, uaccess_ctu_done
     uaccess_ctu_loop:
         ldrb w3, [x1], 1
     uaccess_ctu_store:
@@ -203,6 +281,7 @@ elseif_arch aarch64
         add x0, x0, 1
         subs x2, x2, 1
         b.ne uaccess_ctu_loop
+    uaccess_ctu_done:
         mov x0, 0
         ret
     uaccess_ctu_fixup:
@@ -258,22 +337,24 @@ if_arch x86
         cmp rdi, r10
         jae uaccess_ru32_fault
         lfence
-        mov r10, cr4
-        test r10, (1 << 21)
+        lea r10, [rel uaccess_smap_en]
+        movzx r10d, byte [r10]
+        test r10d, r10d
         jz .ru32_no_stac
         stac
     .ru32_no_stac:
     uaccess_ru32_load:
         mov eax, dword [rdi]
-        test r10, (1 << 21)
+        test r10d, r10d
         jz .ru32_no_clac
         clac
     .ru32_no_clac:
         xor edx, edx
         ret
     uaccess_ru32_fixup:
-        mov r10, cr4
-        test r10, (1 << 21)
+        lea r10, [rel uaccess_smap_en]
+        movzx r10d, byte [r10]
+        test r10d, r10d
         jz uaccess_ru32_fault
         clac
     uaccess_ru32_fault:
@@ -329,17 +410,21 @@ end
 end
 
 // ---- Static Sorted ExFixupTable[] in immutable .rodata (zero linker-section magic) ----
-EX_FIXUP_COUNT = 4
+EX_FIXUP_COUNT = 6
 
 region rodata
     align 8
 ExFixupTable:
+    qword uaccess_cfu_load8,  uaccess_cfu_fixup
     qword uaccess_cfu_load,   uaccess_cfu_fixup
+    qword uaccess_ctu_store8, uaccess_ctu_fixup
     qword uaccess_ctu_store,  uaccess_ctu_fixup
     qword uaccess_probe_load, uaccess_probe_fixup
     qword uaccess_ru32_load,  uaccess_ru32_fixup
 
-assert uaccess_ctu_store > uaccess_cfu_load
+assert uaccess_cfu_load > uaccess_cfu_load8
+assert uaccess_ctu_store8 > uaccess_cfu_load
+assert uaccess_ctu_store > uaccess_ctu_store8
 assert uaccess_probe_load > uaccess_ctu_store
 assert uaccess_ru32_load > uaccess_probe_load
 assert ($ - ExFixupTable) == EX_FIXUP_COUNT * tt.ExFixupEntry.SIZE

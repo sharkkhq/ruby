@@ -673,6 +673,9 @@ end
                 a1 = 0
                 invoke cpu_hal.cpu_init_bsp
                 invoke cpu_hal.cpu_enable_hardening
+                invoke cpu_hal.cpu_has_smap
+                a0 := r0
+                invoke uacc.uaccess_set_smap
 
                 // 5. Install IDT / VBAR_EL1 with static sorted ExFixupTable[], FPU & SYSCALL MSRs (IRQs masked)
                 invoke uacc.uaccess_fixup_info
