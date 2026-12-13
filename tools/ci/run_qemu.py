@@ -27,6 +27,9 @@ def main() -> int:
     ap.add_argument("--ovmf-code", type=Path, default=None)
     ap.add_argument("--ovmf-vars", type=Path, default=None)
     ap.add_argument("--esp", type=Path, default=None)
+    ap.add_argument("--pxe", type=Path, default=None)
+    ap.add_argument("--pxe-bootfile", default=None)
+    ap.add_argument("--pxe-nic", default="virtio-net-pci")
     ap.add_argument("--expect", required=True)
     ap.add_argument("--forbid", default=None)
     ap.add_argument("--expect-fail", action="store_true")
@@ -59,8 +62,12 @@ def main() -> int:
 
     try:
         if args.uefi:
-            if not args.esp or not args.esp.is_dir():
-                print(f"[QEMU FAIL] --uefi requires existing --esp directory", file=sys.stderr)
+            if args.pxe is not None:
+                if not args.pxe.is_dir():
+                    print(f"[QEMU FAIL] --pxe requires existing directory: {args.pxe}", file=sys.stderr)
+                    return 1
+            elif not args.esp or not args.esp.is_dir():
+                print(f"[QEMU FAIL] --uefi requires existing --esp or --pxe directory", file=sys.stderr)
                 return 1
             ovmf_code = args.ovmf_code
             ovmf_vars = args.ovmf_vars
@@ -88,12 +95,21 @@ def main() -> int:
                 ]
                 if vars_copy.exists():
                     cmd += ["-drive", f"if=pflash,format=raw,file={vars_copy}"]
+                if args.pxe is not None:
+                    bf = args.pxe_bootfile or "x64/BOOTX64.EFI"
+                    cmd += [
+                        "-netdev", f"user,id=pxe0,tftp={args.pxe},bootfile={bf}",
+                        "-device", f"{args.pxe_nic},netdev=pxe0,romfile=,bootindex=1",
+                    ]
+                else:
+                    cmd += [
+                        "-drive", f"format=raw,file=fat:rw:{args.esp}",
+                        "-net", "none",
+                    ]
                 cmd += [
-                    "-drive", f"format=raw,file=fat:rw:{args.esp}",
                     "-vga", "std",
                     "-display", "none",
                     "-serial", "stdio",
-                    "-net", "none",
                     "-no-reboot",
                     "-device", "isa-debug-exit,iobase=0xf4,iosize=0x04",
                 ]
@@ -107,13 +123,22 @@ def main() -> int:
                 ]
                 if vars_copy.exists():
                     cmd += ["-drive", f"if=pflash,format=raw,file={vars_copy}"]
+                if args.pxe is not None:
+                    bf = args.pxe_bootfile or "arm64/BOOTAA64.EFI"
+                    cmd += [
+                        "-netdev", f"user,id=pxe0,tftp={args.pxe},bootfile={bf}",
+                        "-device", f"{args.pxe_nic},netdev=pxe0,romfile=,bootindex=1",
+                    ]
+                else:
+                    cmd += [
+                        "-drive", f"if=none,id=esp,format=raw,file=fat:rw:{args.esp}",
+                        "-device", "virtio-blk-pci,drive=esp",
+                        "-net", "none",
+                    ]
                 cmd += [
-                    "-drive", f"if=none,id=esp,format=raw,file=fat:rw:{args.esp}",
-                    "-device", "virtio-blk-pci,drive=esp",
                     "-device", "ramfb",
                     "-display", "none",
                     "-serial", "stdio",
-                    "-net", "none",
                     "-no-reboot",
                 ]
         else:
@@ -227,7 +252,7 @@ def main() -> int:
     banner_ok = args.expect in serial
     forbid_ok = (args.forbid is None) or (args.forbid not in serial)
 
-    mode = "UEFI" if args.uefi else "direct"
+    mode = "UEFI-PXE" if args.pxe else ("UEFI" if args.uefi else "direct")
     if exit_ok and banner_ok and forbid_ok:
         print(f"[QEMU PASS] {args.arch} ({mode}, {accel_name}, {elapsed_ms:.1f} ms, raw_rc={rc}): matched `{args.expect}`")
         for line in ANSI_RE.sub("", serial).replace("\r", "").strip().splitlines():

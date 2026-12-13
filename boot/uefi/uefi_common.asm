@@ -29,11 +29,35 @@ EFI_BS_SET_WATCHDOG     = 0x100
 EFI_BS_LOCATE_HBUF      = 0x138
 EFI_BS_LOCATE_PROTO     = 0x140
 EFI_LI_DEVICE_HANDLE    = 0x18
+EFI_LI_LOAD_OPT_SIZE    = 0x30
+EFI_LI_LOAD_OPT         = 0x38
 EFI_SFS_OPEN_VOLUME     = 0x08
 EFI_FILE_OPEN           = 0x08
 EFI_FILE_CLOSE          = 0x10
 EFI_FILE_READ           = 0x20
 EFI_FILE_GET_INFO       = 0x40
+EFI_PXE_MTFTP           = 0x28
+EFI_PXE_MODE            = 0x68
+EFI_PXE_OP_GET_SIZE     = 1                 // EFI_PXE_BASE_CODE_TFTP_GET_FILE_SIZE
+EFI_PXE_OP_READ_FILE    = 2                 // EFI_PXE_BASE_CODE_TFTP_READ_FILE
+EFI_PXE_MODE_STARTED    = 0x00
+EFI_PXE_MODE_USING_IPV6 = 0x03
+EFI_PXE_MODE_DHCP_ACK_R = 0x09
+EFI_PXE_MODE_PROXY_R    = 0x0a
+EFI_PXE_MODE_PXE_REP_R  = 0x0c
+EFI_PXE_MODE_DHCP_ACK   = 0x5f4
+EFI_PXE_MODE_PROXY_OFF  = 0xbb4
+EFI_PXE_MODE_PXE_REPLY  = 0x1734
+EFI_PXE_PKT_SIADDR      = 20
+EFI_PXE_PKT_BOOTFILE    = 108
+EFI_PXE_PKT_MAGIC       = 236
+EFI_PXE_PKT_OPTIONS     = 240
+EFI_PXE_PKT_SIZE        = 1472
+EFI_PXE_DHCP_MAGIC_LE   = 0x63538263
+EFI_PXE_MAX_FILE_BYTES  = 128 * 1024 * 1024
+EFI_PXE_FALLBACK_BYTES  = 32 * 1024 * 1024
+EFI_PXE_PREFIX_CAP      = 128
+EFI_PXE_PATH_CAP        = 256
 EFI_GOP_QUERY_MODE      = 0x00
 EFI_GOP_SET_MODE        = 0x08
 EFI_GOP_MODE            = 0x18
@@ -63,6 +87,7 @@ region rdata, align=8
     guid_loaded_img: qword 0x11d295625b1b31a1, 0x3b7269c9a0003f8e
     guid_simple_fs:  qword 0x11d26459964e5b22, 0x3b7269c9a000398e
     guid_file_info:  qword 0x11d26d3f09576e92, 0x3b7269c9a000398e
+    guid_pxe_bc:     qword 0x11d3ac2803c4e603, 0x4dc13f2790002d9a
     guid_gop:        qword 0x4a3823dc9042a9de, 0x6a5180d0de7afb96
     guid_edid_active: qword 0x44ec9f36bd8c1056, 0x8679817f33a6a892
     guid_edid_disc:  qword 0x41fad3801c0c34f6, 0xaa661a6cd08a49a0
@@ -75,6 +100,9 @@ region rdata, align=8
     wstr_kernel:     word '\\', 'r', 'u', 'b', 'y', '.', 'e', 'x', 'e', 0
     wstr_initrd:     word '\\', 'i', 'n', 'i', 't', 'r', 'd', '.', 'l', 'z', '4', 0
     wstr_cmdline:    word '\\', 'c', 'm', 'd', 'l', 'i', 'n', 'e', '.', 't', 'x', 't', 0
+    str_pxe_kernel:  byte "ruby.exe", 0
+    str_pxe_initrd:  byte "initrd.lz4", 0
+    str_pxe_cmdline: byte "cmdline.txt", 0
     str_psci:        byte "psci", 0
     str_method:      byte "method", 0
     str_hvc:         byte "hvc", 0
@@ -112,6 +140,49 @@ region text
         mov x3, x4
         mov x4, x5
         br x9
+    end
+
+    // SysV / AAPCS64 -> UEFI 10-arg call bridge: efi_call10(arg0=fn, arg1=u64_args10_ptr) -> ret0
+    align 16
+    efi_call10:
+    if_arch x86
+        sub rsp, 88
+        mov r11, rdi
+        mov r10, rsi
+        mov rcx, [r10 + 0]
+        mov rdx, [r10 + 8]
+        mov r8, [r10 + 16]
+        mov r9, [r10 + 24]
+        mov rax, [r10 + 32]
+        mov [rsp + 32], rax
+        mov rax, [r10 + 40]
+        mov [rsp + 40], rax
+        mov rax, [r10 + 48]
+        mov [rsp + 48], rax
+        mov rax, [r10 + 56]
+        mov [rsp + 56], rax
+        mov rax, [r10 + 64]
+        mov [rsp + 64], rax
+        mov rax, [r10 + 72]
+        mov [rsp + 72], rax
+        call r11
+        add rsp, 88
+        ret
+    elseif_arch aarch64
+        sub sp, sp, 32
+        stp x29, x30, [sp, 16]
+        mov x9, x0
+        mov x12, x1
+        ldp x10, x11, [x12, 64]
+        stp x10, x11, [sp, 0]
+        ldp x0, x1, [x12, 0]
+        ldp x2, x3, [x12, 16]
+        ldp x4, x5, [x12, 32]
+        ldp x6, x7, [x12, 48]
+        blr x9
+        ldp x29, x30, [sp, 16]
+        add sp, sp, 32
+        ret
     end
 
     // guid_eq(arg0=g1, arg1=g2) -> ret0=1 if equal else 0
@@ -251,6 +322,627 @@ region text
             .fail:
                 r0 = 0
                 r1 = 0
+            .done:
+            end
+            ret
+        end
+
+    // uefi_pxe_scan_opt(arg0=pkt, arg1=opt_code, arg2=out_ptr, arg3=max_len) -> ret0=copied_len (0 if absent)
+    align 4
+    contract uefi_pxe_scan_opt
+        inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+        outputs   abi.ret0
+        clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.t0, abi.t1, flags
+        stack_max 0
+        stack_net 0
+    end
+    uefi_pxe_scan_opt:
+        do
+            let pkt @ abi.arg0, code @ abi.arg1, out @ abi.arg2, maxl @ abi.arg3
+            let off @ abi.arg4, olen @ abi.arg5, r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
+
+            t0:32 = mem32[pkt + EFI_PXE_PKT_MAGIC]
+            movi @t1, EFI_PXE_DHCP_MAGIC_LE
+            if t0:32 ~= t1:32 then
+                r0 = 0
+                ret
+            end
+
+            off = EFI_PXE_PKT_OPTIONS
+            while off <u EFI_PXE_PKT_SIZE do
+                t0 = mem8[pkt + off]
+                if t0 == 0 then
+                    off += 1
+                    continue
+                end
+                if t0 == 255 then
+                    break
+                end
+                t1 = off
+                t1 += 2
+                if t1 >u EFI_PXE_PKT_SIZE then
+                    break
+                end
+                off += 1
+                olen = mem8[pkt + off]
+                off += 1
+                t1 = off
+                t1 += olen
+                if t1 >u EFI_PXE_PKT_SIZE then
+                    break
+                end
+                if t0 == code then
+                    if olen >u maxl then
+                        olen := maxl
+                    end
+                    code = 0
+                    while code <u olen do
+                        t1 = off
+                        t1 += code
+                        t0 = mem8[pkt + t1]
+                        mem8[out + code] = t0
+                        code += 1
+                    end
+                    r0 := olen
+                    ret
+                end
+                off += olen
+            end
+            r0 = 0
+            ret
+        end
+
+    // uefi_pxe_extract_prefix(arg0=bf_ptr, arg1=bf_max, arg2=out_pfx, arg3=pfx_cap) -> ret0=prefix_len
+    // Extracts directory prefix (through last '/' or '\') from a BOOTP/DHCP bootfile path.
+    align 4
+    contract uefi_pxe_extract_prefix
+        inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+        outputs   abi.ret0
+        clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.t0, abi.t1, flags
+        stack_max 0
+        stack_net 0
+    end
+    uefi_pxe_extract_prefix:
+        do
+            let bf @ abi.arg0, bf_max @ abi.arg1, out @ abi.arg2, cap @ abi.arg3
+            let idx @ abi.arg4, last_sep @ abi.arg5, r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
+
+            if cap == 0 then
+                r0 = 0
+                ret
+            end
+            idx = 0
+            last_sep = 0
+            while idx <u bf_max do
+                t0 = mem8[bf + idx]
+                if t0 == 0 then
+                    break
+                end
+                if t0 == '/' then
+                    last_sep = idx
+                    last_sep += 1
+                elseif t0 == '\\' then
+                    last_sep = idx
+                    last_sep += 1
+                end
+                idx += 1
+            end
+            t1 = cap
+            t1 -= 1
+            if last_sep >u t1 then
+                last_sep := t1
+            end
+            idx = 0
+            while idx <u last_sep do
+                t0 = mem8[bf + idx]
+                mem8[out + idx] = t0
+                idx += 1
+            end
+            t0 = 0
+            mem8[out + last_sep] = t0
+            r0 := last_sep
+            ret
+        end
+
+    // uefi_pxe_pkt_probe(arg0=pkt, arg1=out_ip16, arg2=out_pfx, arg3=pfx_cap) -> (ret0=ok, ret1=pfx_len)
+    align 4
+    contract uefi_pxe_pkt_probe
+        inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+        outputs   abi.ret0, abi.ret1
+        clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
+        stack_max 224
+        stack_net 0
+    end
+    uefi_pxe_pkt_probe:
+        do
+            let in_pkt @ abi.arg0, in_ip @ abi.arg1, in_pfx @ abi.arg2, in_cap @ abi.arg3
+            let pkt @ abi.s0, ip16 @ abi.s1, pfx @ abi.s2, cap @ abi.s3, ip32 @ abi.s4
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0
+
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(opt67: u8[128]), align 16
+                pkt = in_pkt
+                ip16 = in_ip
+                pfx = in_pfx
+                cap = in_cap
+
+                t0 = 0
+                mem64[ip16 + 0] = t0
+                mem64[ip16 + 8] = t0
+
+                ip32:32 = mem32[pkt + EFI_PXE_PKT_SIADDR]
+                if ip32:32 == 0 then
+                    // Fallback to DHCP Option 54 (Server Identifier) when siaddr is omitted
+                    a0 := pkt
+                    a1 = 54
+                    a2 := ip16
+                    a3 = 4
+                    invoke uefi_pxe_scan_opt
+                    if r0 == 4 then
+                        ip32:32 = mem32[ip16 + 0]
+                    end
+                end
+                if ip32:32 == 0 then
+                    r0 = 0
+                    r1 = 0
+                    goto .done
+                end
+                mem32[ip16 + 0] = ip32:32
+
+                t0 = mem8[pkt + EFI_PXE_PKT_BOOTFILE]
+                if t0 ~= 0 then
+                    a0 = pkt
+                    a0 += EFI_PXE_PKT_BOOTFILE
+                    a1 = 128
+                    a2 := pfx
+                    a3 := cap
+                    invoke uefi_pxe_extract_prefix
+                    r1 := r0
+                else
+                    // Fallback to DHCP Option 67 (Bootfile Name)
+                    a0 := pkt
+                    a1 = 67
+                    addr_stack @a2, frame.opt67
+                    a3 = 128
+                    invoke uefi_pxe_scan_opt
+                    if r0 ~= 0 then
+                        a1 := r0
+                        addr_stack @a0, frame.opt67
+                        a2 := pfx
+                        a3 := cap
+                        invoke uefi_pxe_extract_prefix
+                        r1 := r0
+                    else
+                        if cap ~= 0 then
+                            t0 = 0
+                            mem8[pfx + 0] = t0
+                        end
+                        r1 = 0
+                    end
+                end
+                r0 = 1
+            .done:
+            end
+            ret
+        end
+
+    // uefi_pxe_extract_info(arg0=mode_ptr, arg1=out_ip16, arg2=out_pfx, arg3=pfx_cap) -> (ret0=ok, ret1=pfx_len)
+    // Extracts IPv4 TFTP server IP & optional bootfile directory prefix from EFI_PXE_BASE_CODE_MODE.
+    align 4
+    contract uefi_pxe_extract_info
+        inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+        outputs   abi.ret0, abi.ret1
+        clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
+        stack_max 288
+        stack_net 0
+    end
+    uefi_pxe_extract_info:
+        do
+            let in_mode @ abi.arg0, in_ip @ abi.arg1, in_pfx @ abi.arg2, in_cap @ abi.arg3
+            let mode @ abi.s0, ip16 @ abi.s1, pfx @ abi.s2, cap @ abi.s3
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0
+
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, align 16
+                mode = in_mode
+                ip16 = in_ip
+                pfx = in_pfx
+                cap = in_cap
+
+                if mode == 0 then
+                    goto .fail
+                end
+                t0 = mem8[mode + EFI_PXE_MODE_STARTED]
+                if t0 == 0 then
+                    goto .fail
+                end
+                t0 = mem8[mode + EFI_PXE_MODE_USING_IPV6]
+                if t0 ~= 0 then
+                    goto .fail
+                end
+
+                // Priority 1: PxeReply (dedicated PXE boot server reply)
+                t0 = mem8[mode + EFI_PXE_MODE_PXE_REP_R]
+                if t0 ~= 0 then
+                    movi @a0, EFI_PXE_MODE_PXE_REPLY
+                    a0 += mode
+                    a1 := ip16
+                    a2 := pfx
+                    a3 := cap
+                    invoke uefi_pxe_pkt_probe
+                    if r0 ~= 0 then
+                        goto .done
+                    end
+                end
+
+                // Priority 2: ProxyOffer (ProxyDHCP server, e.g. dnsmasq --dhcp-range=...,proxy)
+                t0 = mem8[mode + EFI_PXE_MODE_PROXY_R]
+                if t0 ~= 0 then
+                    movi @a0, EFI_PXE_MODE_PROXY_OFF
+                    a0 += mode
+                    a1 := ip16
+                    a2 := pfx
+                    a3 := cap
+                    invoke uefi_pxe_pkt_probe
+                    if r0 ~= 0 then
+                        goto .done
+                    end
+                end
+
+                // Priority 3: DhcpAck (standard DHCP + PXE next-server, e.g. QEMU SLIRP / ISC DHCP)
+                t0 = mem8[mode + EFI_PXE_MODE_DHCP_ACK_R]
+                if t0 ~= 0 then
+                    movi @a0, EFI_PXE_MODE_DHCP_ACK
+                    a0 += mode
+                    a1 := ip16
+                    a2 := pfx
+                    a3 := cap
+                    invoke uefi_pxe_pkt_probe
+                    if r0 ~= 0 then
+                        goto .done
+                    end
+                end
+
+            .fail:
+                r0 = 0
+                r1 = 0
+            .done:
+            end
+            ret
+        end
+
+    // uefi_join_path(arg0=pfx, arg1=pfx_len, arg2=name_cstr, arg3=out_buf, arg4=out_cap) -> ret0=total_len (0 on err)
+    align 4
+    contract uefi_join_path
+        inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
+        outputs   abi.ret0
+        clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.t0, abi.t1, flags
+        stack_max 0
+        stack_net 0
+    end
+    uefi_join_path:
+        do
+            let pfx @ abi.arg0, plen @ abi.arg1, name @ abi.arg2, out @ abi.arg3, cap @ abi.arg4
+            let dst @ abi.arg5, r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
+
+            if cap <u 2 then
+                r0 = 0
+                ret
+            end
+            t1 = cap
+            t1 -= 1
+            if plen >=u t1 then
+                r0 = 0
+                ret
+            end
+            dst = 0
+            while dst <u plen do
+                t0 = mem8[pfx + dst]
+                mem8[out + dst] = t0
+                dst += 1
+            end
+            r0 = 0
+            while dst <u t1 do
+                t0 = mem8[name + r0]
+                if t0 == 0 then
+                    mem8[out + dst] = t0
+                    r0 := dst
+                    ret
+                end
+                mem8[out + dst] = t0
+                dst += 1
+                r0 += 1
+            end
+            r0 = 0
+            ret
+        end
+
+    // uefi_parse_load_options(arg0=opts_utf16, arg1=opts_bytes, arg2=out_ascii, arg3=out_cap) -> ret0=out_len
+    // Converts UTF-16LE LoadedImage->LoadOptions into UTF-8/ASCII cmdline, stripping optional argv[0] *.efi token.
+    align 4
+    contract uefi_parse_load_options
+        inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+        outputs   abi.ret0
+        clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.t0, abi.t1, flags
+        stack_max 0
+        stack_net 0
+    end
+    uefi_parse_load_options:
+        do
+            let src @ abi.arg0, sbytes @ abi.arg1, dst @ abi.arg2, cap @ abi.arg3
+            let n @ abi.arg4, i @ abi.arg5, r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
+
+            if src == 0 then
+                r0 = 0
+                ret
+            end
+            if cap <u 2 then
+                r0 = 0
+                ret
+            end
+            sbytes >>= 1                            // UTF-16 code units
+            if sbytes == 0 then
+                r0 = 0
+                ret
+            end
+
+            // Skip leading ASCII whitespace
+            i = 0
+            while i <u sbytes do
+                t0 = mem16[src + i * 2]
+                if t0 == 0 then
+                    r0 = 0
+                    ret
+                end
+                if t0 ~= ' ' then
+                    if t0 ~= '\t' then
+                        break
+                    end
+                end
+                i += 1
+            end
+            if i >=u sbytes then
+                r0 = 0
+                ret
+            end
+
+            // Copy remaining printable ASCII chars up to CR/LF/NUL/cap
+            n = 0
+            t1 = cap
+            t1 -= 1
+            while i <u sbytes do
+                if n >=u t1 then
+                    break
+                end
+                t0 = mem16[src + i * 2]
+                match t0
+                when 0, 10, 13 then
+                    break
+                end
+                if t0 >=u 0x20 then
+                    if t0 <=u 0x7e then
+                        mem8[dst + n] = t0
+                        n += 1
+                    end
+                end
+                i += 1
+            end
+            t0 = 0
+            mem8[dst + n] = t0
+            if n == 0 then
+                r0 = 0
+                ret
+            end
+
+            // If token 0 ends with ".efi" (case-insensitive), strip argv[0] + whitespace
+            i = 0
+            while i <u n do
+                t0 = mem8[dst + i]
+                if t0 == ' ' then
+                    break
+                end
+                if t0 == '\t' then
+                    break
+                end
+                i += 1
+            end
+            if i >=u 4 then
+                t1 = dst
+                t1 += i
+                t1 -= 4
+                t0 = mem8[t1 + 0]
+                if t0 == '.' then
+                    t0 = mem8[t1 + 1]
+                    t0 |= 0x20
+                    if t0 == 'e' then
+                        t0 = mem8[t1 + 2]
+                        t0 |= 0x20
+                        if t0 == 'f' then
+                            t0 = mem8[t1 + 3]
+                            t0 |= 0x20
+                            if t0 == 'i' then
+                                while i <u n do
+                                    t0 = mem8[dst + i]
+                                    if t0 ~= ' ' then
+                                        if t0 ~= '\t' then
+                                            break
+                                        end
+                                    end
+                                    i += 1
+                                end
+                                r0 = 0
+                                while i <u n do
+                                    t0 = mem8[dst + i]
+                                    mem8[dst + r0] = t0
+                                    r0 += 1
+                                    i += 1
+                                end
+                                t0 = 0
+                                mem8[dst + r0] = t0
+                                ret
+                            end
+                        end
+                    end
+                end
+            end
+
+            r0 := n
+            ret
+        end
+
+    // efi_pxe_read_path(arg0=bs, arg1=pxe, arg2=ip16, arg3=path_ascii) -> (ret0=buf_pa [0 on err], ret1=file_size)
+    // Fetches a file over native UEFI EFI_PXE_BASE_CODE_PROTOCOL.Mtftp (TFTP GET_FILE_SIZE + READ_FILE).
+    align 4
+    efi_pxe_read_path:
+        do
+            let in_bs @ abi.arg0, in_pxe @ abi.arg1, in_ip @ abi.arg2, in_path @ abi.arg3
+            let bs @ abi.s0, pxe @ abi.s1, ip16 @ abi.s2, path @ abi.s3, buf @ abi.s4
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
+
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(fsize: u64, pages: u64, args10: u64[10]), align 16
+                bs = in_bs
+                pxe = in_pxe
+                ip16 = in_ip
+                path = in_path
+                buf = 0
+                t0 = 0
+                mem64[stack + frame.fsize] = t0
+                mem64[stack + frame.pages] = t0
+
+                // 1. Query exact file size via TFTP_GET_FILE_SIZE (RFC 2349 tsize, or firmware bit-bucket fallback)
+                addr_stack @a1, frame.args10
+                mem64[a1 + 0] = pxe                         // This
+                t0 = EFI_PXE_OP_GET_SIZE
+                mem64[a1 + 8] = t0                          // Operation
+                t0 = 0
+                mem64[a1 + 16] = t0                         // BufferPtr = NULL
+                mem64[a1 + 24] = t0                         // Overwrite = FALSE
+                addr_stack @t1, frame.fsize
+                mem64[a1 + 32] = t1                         // &BufferSize
+                mem64[a1 + 40] = t0                         // BlockSize = NULL (default)
+                mem64[a1 + 48] = ip16                       // ServerIp
+                mem64[a1 + 56] = path                       // Filename (ASCII)
+                mem64[a1 + 64] = t0                         // Info = NULL (standard TFTP)
+                mem64[a1 + 72] = t0                         // DontUseBuffer = FALSE
+                a0 = mem64[pxe + EFI_PXE_MTFTP]
+                invoke efi_call10
+
+                t0 = mem64[stack + frame.fsize]
+                if r0 ~= 0 then
+                    // Some minimal TFTP servers reject GET_FILE_SIZE without returning a size; only fallback
+                    // if status was not TFTP_ERROR (absent optional file should fail fast without 32 MiB alloc!)
+                    movi @t1, 0x8000000000000003            // EFI_UNSUPPORTED
+                    if r0 ~= t1 then
+                        goto .fail
+                    end
+                    movi @t0, EFI_PXE_FALLBACK_BYTES
+                    mem64[stack + frame.fsize] = t0
+                end
+                if t0 == 0 then
+                    goto .fail
+                end
+                movi @t1, EFI_PXE_MAX_FILE_BYTES
+                if t0 >u t1 then
+                    goto .fail
+                end
+
+                // 2. Allocate < 64 TiB EfiLoaderData pages and TFTP_READ_FILE into buffer
+                a1 = t0
+                a1 += typ.PAGE_OFFSET_MASK
+                a1 >>= typ.PAGE_SHIFT
+                mem64[stack + frame.pages] = a1
+                a0 := bs
+                invoke efi_alloc_pages
+                if r0 == 0 then
+                    goto .fail
+                end
+                buf := r0
+
+                addr_stack @a1, frame.args10
+                mem64[a1 + 0] = pxe
+                t0 = EFI_PXE_OP_READ_FILE
+                mem64[a1 + 8] = t0
+                mem64[a1 + 16] = buf
+                t0 = 0
+                mem64[a1 + 24] = t0
+                addr_stack @t1, frame.fsize
+                mem64[a1 + 32] = t1
+                mem64[a1 + 40] = t0
+                mem64[a1 + 48] = ip16
+                mem64[a1 + 56] = path
+                mem64[a1 + 64] = t0
+                mem64[a1 + 72] = t0
+                a0 = mem64[pxe + EFI_PXE_MTFTP]
+                invoke efi_call10
+                if r0 ~= 0 then
+                    a0 = mem64[bs + EFI_BS_FREE_PAGES]
+                    a1 := buf
+                    a2 = mem64[stack + frame.pages]
+                    invoke efi_call
+                    goto .fail
+                end
+
+                r1 = mem64[stack + frame.fsize]
+                if r1 == 0 then
+                    a0 = mem64[bs + EFI_BS_FREE_PAGES]
+                    a1 := buf
+                    a2 = mem64[stack + frame.pages]
+                    invoke efi_call
+                    goto .fail
+                end
+                r0 := buf
+                goto .done
+            .fail:
+                r0 = 0
+                r1 = 0
+            .done:
+            end
+            ret
+        end
+
+    // efi_pxe_read_file(arg0=bs, arg1=pxe, arg2=ip16, arg3=pfx, arg4=plen, arg5=name_ascii) -> (ret0=buf_pa, ret1=size)
+    // Tries <pfx><name_ascii> first (e.g. "x64/ruby.exe"); falls back to bare <name_ascii> if prefix was non-empty.
+    align 4
+    efi_pxe_read_file:
+        do
+            let in_bs @ abi.arg0, in_pxe @ abi.arg1, in_ip @ abi.arg2
+            let in_pfx @ abi.arg3, in_plen @ abi.arg4, in_name @ abi.arg5
+            let bs @ abi.s0, pxe @ abi.s1, ip16 @ abi.s2, name @ abi.s3, plen @ abi.s4
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4
+            let r0 @ abi.ret0, r1 @ abi.ret1
+
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(pathbuf: u8[EFI_PXE_PATH_CAP]), align 16
+                bs = in_bs
+                pxe = in_pxe
+                ip16 = in_ip
+                name = in_name
+                plen = in_plen
+
+                if plen ~= 0 then
+                    a0 := in_pfx
+                    a1 := plen
+                    a2 := name
+                    addr_stack @a3, frame.pathbuf
+                    a4 = EFI_PXE_PATH_CAP
+                    invoke uefi_join_path
+                    if r0 ~= 0 then
+                        a0 := bs
+                        a1 := pxe
+                        a2 := ip16
+                        addr_stack @a3, frame.pathbuf
+                        invoke efi_pxe_read_path
+                        if r0 ~= 0 then
+                            goto .done
+                        end
+                    end
+                end
+
+                a0 := bs
+                a1 := pxe
+                a2 := ip16
+                a3 := name
+                invoke efi_pxe_read_path
             .done:
             end
             ret
@@ -1560,7 +2252,7 @@ region text
             let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
             let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
 
-            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(img: u64, st: u64, tramp: u64, hout: u64, out_ptr: u64, root: u64, ksize: u64, entry_va: u64, msz: u64, mkey: u64, dsz: u64, dver: u64, mcnt: u64, efi_mmap: u64, efi_mmap_cap: u64), align 16
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(img: u64, st: u64, tramp: u64, hout: u64, out_ptr: u64, li_ptr: u64, dev_h: u64, root: u64, pxe_ptr: u64, pxe_plen: u64, ksize: u64, entry_va: u64, msz: u64, mkey: u64, dsz: u64, dver: u64, mcnt: u64, efi_mmap: u64, efi_mmap_cap: u64, pxe_ip: u8[16], pxe_pfx: u8[EFI_PXE_PREFIX_CAP]), align 16
                 mem64[stack + frame.img] = in_img
                 mem64[stack + frame.st] = in_st
                 mem64[stack + frame.tramp] = in_tramp
@@ -1696,7 +2388,12 @@ region text
                 a1 := binfo
                 invoke uefi_gop_probe
 
-                // 4. Open ESP root volume via LoadedImage -> SimpleFileSystem -> OpenVolume
+                // 4. Open boot media via LoadedImage -> SimpleFileSystem (ESP/USB/iPXE),
+                //    or fallback to native UEFI EFI_PXE_BASE_CODE_PROTOCOL (zero-dep PXE TFTP)
+                t0 = 0
+                mem64[stack + frame.root] = t0
+                mem64[stack + frame.pxe_ptr] = t0
+                mem64[stack + frame.pxe_plen] = t0
                 a0 = mem64[bs + EFI_BS_HANDLE_PROTO]
                 a1 = mem64[stack + frame.img]
                 addr @a2, guid_loaded_img
@@ -1706,27 +2403,71 @@ region text
                     goto .err
                 end
                 a1 = mem64[stack + frame.out_ptr]
+                mem64[stack + frame.li_ptr] = a1
                 a1 = mem64[a1 + EFI_LI_DEVICE_HANDLE]
+                mem64[stack + frame.dev_h] = a1
+
                 a0 = mem64[bs + EFI_BS_HANDLE_PROTO]
                 addr @a2, guid_simple_fs
                 addr_stack @a3, frame.out_ptr
                 invoke efi_call
-                if r0 ~= 0 then
-                    goto .err
-                end
-                a1 = mem64[stack + frame.out_ptr]
-                a0 = mem64[a1 + EFI_SFS_OPEN_VOLUME]
-                addr_stack @a2, frame.root
-                invoke efi_call
-                if r0 ~= 0 then
-                    goto .err
+                if r0 == 0 then
+                    a1 = mem64[stack + frame.out_ptr]
+                    a0 = mem64[a1 + EFI_SFS_OPEN_VOLUME]
+                    addr_stack @a2, frame.root
+                    invoke efi_call
+                    if r0 == 0 then
+                        goto .media_ok
+                    end
                 end
 
-                // 5. Read & validate \ruby.exe via exe/exe.asm, allocate kphys, copy segments
-                a0 := bs
+                // Native UEFI PXE fallback: HandleProtocol(DeviceHandle, guid_pxe_bc), then LocateProtocol fallback
+                a0 = mem64[bs + EFI_BS_HANDLE_PROTO]
+                a1 = mem64[stack + frame.dev_h]
+                addr @a2, guid_pxe_bc
+                addr_stack @a3, frame.out_ptr
+                invoke efi_call
+                if r0 ~= 0 then
+                    a0 = mem64[bs + EFI_BS_LOCATE_PROTO]
+                    addr @a1, guid_pxe_bc
+                    a2 = 0
+                    addr_stack @a3, frame.out_ptr
+                    invoke efi_call
+                    if r0 ~= 0 then
+                        goto .err
+                    end
+                end
+                a1 = mem64[stack + frame.out_ptr]
+                if a1 == 0 then
+                    goto .err
+                end
+                mem64[stack + frame.pxe_ptr] = a1
+                a0 = mem64[a1 + EFI_PXE_MODE]
+                addr_stack @a1, frame.pxe_ip
+                addr_stack @a2, frame.pxe_pfx
+                a3 = EFI_PXE_PREFIX_CAP
+                invoke uefi_pxe_extract_info
+                if r0 == 0 then
+                    goto .err
+                end
+                mem64[stack + frame.pxe_plen] = r1
+
+            .media_ok:
+                // 5. Read & validate ruby.exe via exe/exe.asm, allocate kphys, copy segments
                 a1 = mem64[stack + frame.root]
-                addr @a2, wstr_kernel
-                invoke efi_read_file
+                if a1 ~= 0 then
+                    a0 := bs
+                    addr @a2, wstr_kernel
+                    invoke efi_read_file
+                else
+                    a0 := bs
+                    a1 = mem64[stack + frame.pxe_ptr]
+                    addr_stack @a2, frame.pxe_ip
+                    addr_stack @a3, frame.pxe_pfx
+                    a4 = mem64[stack + frame.pxe_plen]
+                    addr @a5, str_pxe_kernel
+                    invoke efi_pxe_read_file
+                end
                 if r0 == 0 then
                     goto .err
                 end
@@ -1762,19 +2503,39 @@ region text
                 a2 := kphys
                 invoke gl.gex_copy_segments
 
-                // Optional \initrd.lz4 & \cmdline.txt
-                a0 := bs
+                // Optional initrd.lz4 & cmdline.txt (SimpleFS or native PXE TFTP)
                 a1 = mem64[stack + frame.root]
-                addr @a2, wstr_initrd
-                invoke efi_read_file
+                if a1 ~= 0 then
+                    a0 := bs
+                    addr @a2, wstr_initrd
+                    invoke efi_read_file
+                else
+                    a0 := bs
+                    a1 = mem64[stack + frame.pxe_ptr]
+                    addr_stack @a2, frame.pxe_ip
+                    addr_stack @a3, frame.pxe_pfx
+                    a4 = mem64[stack + frame.pxe_plen]
+                    addr @a5, str_pxe_initrd
+                    invoke efi_pxe_read_file
+                end
                 if r0 ~= 0 then
                     mem64[binfo + bi.RubyBootInfo.initrd_phys] = r0
                     mem64[binfo + bi.RubyBootInfo.initrd_size] = r1
                 end
-                a0 := bs
                 a1 = mem64[stack + frame.root]
-                addr @a2, wstr_cmdline
-                invoke efi_read_file
+                if a1 ~= 0 then
+                    a0 := bs
+                    addr @a2, wstr_cmdline
+                    invoke efi_read_file
+                else
+                    a0 := bs
+                    a1 = mem64[stack + frame.pxe_ptr]
+                    addr_stack @a2, frame.pxe_ip
+                    addr_stack @a3, frame.pxe_pfx
+                    a4 = mem64[stack + frame.pxe_plen]
+                    addr @a5, str_pxe_cmdline
+                    invoke efi_pxe_read_file
+                end
                 if r0 ~= 0 then
                     t1 := r1
                     if t1 >u SCRATCH_CMDLINE_MAX then
@@ -1799,9 +2560,32 @@ region text
                         mem64[binfo + bi.RubyBootInfo.cmdline_len] = a3
                     end
                 end
+                // Fallback to UEFI LoadedImage->LoadOptions if no cmdline.txt was present
+                t0 = mem64[binfo + bi.RubyBootInfo.cmdline_len]
+                if t0 == 0 then
+                    t1 = mem64[stack + frame.li_ptr]
+                    a1:32 = mem32[t1 + EFI_LI_LOAD_OPT_SIZE]
+                    a0 = mem64[t1 + EFI_LI_LOAD_OPT]
+                    if a0 ~= 0 then
+                        if a1 ~= 0 then
+                            movi @a2, SCRATCH_CMDLINE_OFF
+                            a2 += scratch
+                            movi @a3, SCRATCH_CMDLINE_MAX + 1
+                            invoke uefi_parse_load_options
+                            if r0 ~= 0 then
+                                movi @a2, SCRATCH_CMDLINE_OFF
+                                a2 += scratch
+                                mem64[binfo + bi.RubyBootInfo.cmdline_phys] = a2
+                                mem64[binfo + bi.RubyBootInfo.cmdline_len] = r0
+                            end
+                        end
+                    end
+                end
                 a1 = mem64[stack + frame.root]
-                a0 = mem64[a1 + EFI_FILE_CLOSE]
-                invoke efi_call
+                if a1 ~= 0 then
+                    a0 = mem64[a1 + EFI_FILE_CLOSE]
+                    invoke efi_call
+                end
 
                 // 6. Probe required GetMemoryMap buffer size dynamically, allocate with slack, then EBS loop
                 a0 = 0

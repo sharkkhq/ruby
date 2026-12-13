@@ -27,6 +27,14 @@ XHCI_OP_DCBAAP          = 0x30
 XHCI_OP_CONFIG          = 0x38
 XHCI_OP_PORTSC_BASE     = 0x400
 
+// ---- xHCI Extended Capability / BIOS Handoff (USBLEGSUP, xHCI Spec §7.1) ----
+XHCI_EXT_CAP_LEGACY     = 1
+XHCI_USBLEGSUP_BIOS     = 1 << 16
+XHCI_USBLEGSUP_OS       = 1 << 24
+XHCI_USBLEGCTLSTS_MASK  = 0x1fffe000 | 0x00001fee   // clear SMI enables (0,4,13,14,15), preserve RW/RO, ack RW1C (29..31)
+XHCI_EXT_CAP_MAX_STEPS  = 64
+XHCI_EXT_CAP_MAX_OFF    = 0xfff8
+
 // ---- USBCMD / USBSTS / PORTSC Bits ----
 XHCI_CMD_RS             = 1 << 0
 XHCI_CMD_HCRST          = 1 << 1
@@ -62,6 +70,7 @@ TRB_TYPE_LINK           = 6
 TRB_TYPE_ENABLE_SLOT    = 9
 TRB_TYPE_ADDR_DEV       = 11
 TRB_TYPE_CFG_EP         = 12
+TRB_TYPE_EVAL_CTX       = 13
 TRB_TYPE_TRANSFER_EV    = 32
 TRB_TYPE_CMD_COMP_EV    = 33
 
@@ -95,13 +104,14 @@ XHCI_HID_KIND_MOUSE     = 2
 // ---- Ring & Table Sizing ----
 XHCI_RING_TRBS          = 256               // 256 x 16 B = 4 KiB
 XHCI_RING_USABLE        = 255               // slot 255 is Link TRB on producer rings
-XHCI_MAX_SLOTS_CAP      = 16
-XHCI_MAX_PORTS_CAP      = 16
+XHCI_MAX_SLOTS_CAP      = 32
+XHCI_MAX_PORTS_CAP      = 64                // real Intel PCH xHCI controllers have 20..26+ root ports
 XHCI_MAX_SCRATCHPADS    = 512               // 1 x 4 KiB scratchpad array page = 512 x 8 B PAs
-MAX_XHCI_HID            = 8
+MAX_XHCI_HID            = 16
+XHCI_DEV_MAX_HID        = 4                 // composite USB HID receivers (e.g. Logitech kbd + mouse)
 XHCI_REPORT_Q_CAP       = 32
 XHCI_REPORT_Q_MASK      = 31
-XHCI_MAX_CFG_DESC       = 512
+XHCI_MAX_CFG_DESC       = 1024
 
 // ---- Hardware Structures ----
 struct XhciTrb, layout=c
@@ -142,6 +152,21 @@ struct XhciReportItem, layout=c
 end
 assert XhciReportItem.SIZE == 32
 
+struct XhciHidCand, layout=c
+    iface:      u32                         // +0x00 bInterfaceNumber
+    kind:       u32                         // +0x04 XHCI_HID_KIND_KBD / XHCI_HID_KIND_MOUSE
+    dci:        u32                         // +0x08 3..31
+    mps:        u32                         // +0x0C 1..64
+    bival:      u32                         // +0x10 endpoint bInterval
+    is_boot:    u32                         // +0x14 1 if Boot subclass (1)
+    ring_pa:    u64                         // +0x18 Interrupt IN ring PA
+    ring_va:    u64                         // +0x20 Interrupt IN ring VA
+    rbuf_pa:    u64                         // +0x28 dedicated 4 KiB report DMA buffer PA
+    rbuf_va:    u64                         // +0x30 dedicated 4 KiB report DMA buffer VA
+    pad:        u64                         // +0x38
+end
+assert XhciHidCand.SIZE == 64
+
 struct XhciProbeTmp, layout=c
     port:       u32                         // +0x00
     speed:      u32                         // +0x04
@@ -149,12 +174,12 @@ struct XhciProbeTmp, layout=c
     ep0_idx:    u32                         // +0x0C
     ep0_pcs:    u32                         // +0x10
     cfg_val:    u32                         // +0x14
-    hid_found:  u32                         // +0x18
-    hid_iface:  u32                         // +0x1C
-    hid_kind:   u32                         // +0x20
-    hid_dci:    u32                         // +0x24
-    hid_mps:    u32                         // +0x28
-    hid_bival:  u32                         // +0x2C
+    hid_cnt:    u32                         // +0x18 number of Boot HID interfaces found (0..XHCI_DEV_MAX_HID)
+    fb_found:   u32                         // +0x1C 1 if non-boot HID fallback recorded
+    cur_iface:  u32                         // +0x20 active bInterfaceNumber while scanning
+    cur_kind:   u32                         // +0x24 active XHCI_HID_KIND_* while scanning
+    cur_mode:   u32                         // +0x28 0=none, 1=boot HID, 2=non-boot HID
+    max_dci:    u32                         // +0x2C highest configured DCI for Slot ContextEntries
     dev_ctx_pa: u64                         // +0x30
     in_ctx_pa:  u64                         // +0x38
     in_ctx_va:  u64                         // +0x40
@@ -162,8 +187,8 @@ struct XhciProbeTmp, layout=c
     ep0_va:     u64                         // +0x50
     buf_pa:     u64                         // +0x58
     buf_va:     u64                         // +0x60
-    intr_pa:    u64                         // +0x68
-    intr_va:    u64                         // +0x70
+    add_flags:  u64                         // +0x68 Input Control Context Add Flags bitmask
+    pad_70:     u64                         // +0x70
 end
 assert XhciProbeTmp.SIZE == 120
 
@@ -205,6 +230,8 @@ region bss, nobits, align=64
     xhci_hid_devs:      reserve u8[MAX_XHCI_HID * XhciHidDev.SIZE]
     xhci_report_q:      reserve u8[XHCI_REPORT_Q_CAP * XhciReportItem.SIZE]
     xhci_tmp:           reserve u8[XhciProbeTmp.SIZE]
+    xhci_cands:         reserve u8[XHCI_DEV_MAX_HID * XhciHidCand.SIZE]
+    xhci_fb_cand:       reserve u8[XhciHidCand.SIZE]
 end
 
 region text
@@ -1118,6 +1145,60 @@ region text
                     goto .done
                 end
 
+                // 4b. Full-Speed EP0 bMaxPacketSize0 discovery + Evaluate Context (xHCI §4.3)
+                // Critical for Logitech Unifying/Bolt/Nano Full-Speed receivers using bMaxPacketSize0 = 8!
+                a0:32 = mem32[tmp + XhciProbeTmp.speed]
+                if a0 == USB_SPEED_FS then
+                    // GET_DESCRIPTOR(Device, len=8): fits in 1 packet for any valid bMaxPacketSize0 (8/16/32/64)
+                    movi @a0, 0x0008000001000680
+                    a1 = 8
+                    a2 = 1
+                    invoke xhci_ctrl_xfer
+                    if r0 == err.OK then
+                        t0 = mem64[tmp + XhciProbeTmp.buf_va]
+                        a0 = mem8[t0 + 7]               // bMaxPacketSize0
+                        if a0 ~= 64 then
+                            match a0
+                            when 8, 16, 32 then
+                                off = mem64[tmp + XhciProbeTmp.in_ctx_va]
+                                a0 := off
+                                a1 = typ.PAGE_SIZE
+                                invoke smem.zero
+                                // Input Control Context: Add Flags = A1 (EP0 only) for Evaluate Context
+                                t0 = 0x2
+                                mem32[off + 4] = t0:32
+                                addr @t0, xhci_ctx_stride
+                                v:32 = mem32[t0]
+                                t0 = off
+                                t0 += v
+                                t0 += v                 // EP0 Context (+2 * stride)
+                                t1 = mem64[tmp + XhciProbeTmp.buf_va]
+                                a1 = mem8[t1 + 7]
+                                a1 <<= 16
+                                movi @t1, (3 << 1) | (4 << 3)
+                                a1 |= t1
+                                mem32[t0 + 4] = a1:32
+                                a0 := off
+                                a1 = typ.PAGE_SIZE
+                                a2 = devt.DMA_SYNC_FOR_DEV
+                                invoke mmio.dma_cache_sync
+
+                                a0 = mem64[tmp + XhciProbeTmp.in_ctx_pa]
+                                a1 = 0
+                                a2:32 = mem32[tmp + XhciProbeTmp.slot_id]
+                                a2 <<= 24
+                                movi @t0, TRB_TYPE_EVAL_CTX << 10
+                                a2 |= t0
+                                invoke xhci_cmd_send
+
+                                a0 = TRB_TYPE_CMD_COMP_EV
+                                a1:32 = mem32[tmp + XhciProbeTmp.slot_id]
+                                invoke xhci_wait_event
+                            end
+                        end
+                    end
+                end
+
                 // 5. GET_DESCRIPTOR(Configuration, index=0, len=9)
                 // Setup packet: bmReqType=0x80, bReq=0x06, wVal=0x0200, wIdx=0, wLen=9
                 movi @a0, 0x0009000002000680
@@ -1164,10 +1245,17 @@ region text
                     goto .done
                 end
 
-                // 7. Walk Configuration/Interface/Endpoint descriptors for HID (class 3) + Interrupt IN EP
+                // 7. Walk Configuration/Interface/Endpoint descriptors for ALL Boot HID interfaces
+                //    (supports composite USB dongles like Logitech Unifying/Bolt with Keyboard + Mouse on one slot!)
+                addr @a0, xhci_cands
+                a1 = XHCI_DEV_MAX_HID * XhciHidCand.SIZE
+                invoke smem.zero
+                addr @a0, xhci_fb_cand
+                a1 = XhciHidCand.SIZE
+                invoke smem.zero
+
                 v = mem64[tmp + XhciProbeTmp.buf_va]
                 off = 0
-                a3 = 0                              // in_hid_iface flag
                 while off <u tot do
                     t0 = off
                     t0 += 2
@@ -1189,28 +1277,40 @@ region text
 
                     if a1 == USB_DESC_IFACE then
                         if a0 >=u 9 then
-                            a3 = 0
-                            t0 = mem8[a2 + 5]       // bInterfaceClass
-                            if t0 == USB_CLASS_HID then
-                                a3 = 1
-                                t0 = mem8[a2 + 2]
-                                mem32[tmp + XhciProbeTmp.hid_iface] = t0:32
-                                t0 = mem8[a2 + 6]   // bInterfaceSubClass
-                                t1 = mem8[a2 + 7]   // bInterfaceProtocol
-                                if t0 == USB_HID_SUB_BOOT then
-                                    if t1 == USB_HID_PROTO_KBD then
-                                        t1 = XHCI_HID_KIND_KBD
+                            t0 = 0
+                            mem32[tmp + XhciProbeTmp.cur_mode] = t0:32
+                            t0 = mem8[a2 + 3]       // bAlternateSetting (use default alt 0 only)
+                            if t0 == 0 then
+                                t0 = mem8[a2 + 5]   // bInterfaceClass
+                                if t0 == USB_CLASS_HID then
+                                    t0 = mem8[a2 + 2]
+                                    mem32[tmp + XhciProbeTmp.cur_iface] = t0:32
+                                    t0 = mem8[a2 + 6]   // bInterfaceSubClass
+                                    t1 = mem8[a2 + 7]   // bInterfaceProtocol
+                                    if t0 == USB_HID_SUB_BOOT then
+                                        if t1 == USB_HID_PROTO_KBD then
+                                            t0 = XHCI_HID_KIND_KBD
+                                            mem32[tmp + XhciProbeTmp.cur_kind] = t0:32
+                                            t0 = 1
+                                            mem32[tmp + XhciProbeTmp.cur_mode] = t0:32
+                                        elseif t1 == USB_HID_PROTO_MOUSE then
+                                            t0 = XHCI_HID_KIND_MOUSE
+                                            mem32[tmp + XhciProbeTmp.cur_kind] = t0:32
+                                            t0 = 1
+                                            mem32[tmp + XhciProbeTmp.cur_mode] = t0:32
+                                        end
                                     else
-                                        t1 = XHCI_HID_KIND_MOUSE
+                                        t0 = XHCI_HID_KIND_MOUSE
+                                        mem32[tmp + XhciProbeTmp.cur_kind] = t0:32
+                                        t0 = 2
+                                        mem32[tmp + XhciProbeTmp.cur_mode] = t0:32
                                     end
-                                else
-                                    t1 = XHCI_HID_KIND_MOUSE
                                 end
-                                mem32[tmp + XhciProbeTmp.hid_kind] = t1:32
                             end
                         end
                     elseif a1 == USB_DESC_EP then
-                        if a3 ~= 0 then
+                        a3:32 = mem32[tmp + XhciProbeTmp.cur_mode]
+                        if a3:32 ~= 0 then
                             if a0 >=u 7 then
                                 t0 = mem8[a2 + 3]   // bmAttributes
                                 t0 &= 3
@@ -1223,20 +1323,61 @@ region text
                                         if t0 ~= 0 then
                                             t0 <<= 1
                                             t0 += 1 // DCI = ep_num * 2 + 1 (3..31)
-                                            mem32[tmp + XhciProbeTmp.hid_dci] = t0:32
-                                            t0 = mem16[a2 + 4]
-                                            t0 &= 0x7ff
-                                            if t0 == 0 then
-                                                t0 = 8
-                                            elseif t0 >u 64 then
-                                                t0 = 64
+                                            if a3:32 == 1 then
+                                                t1:32 = mem32[tmp + XhciProbeTmp.hid_cnt]
+                                                if t1 <u XHCI_DEV_MAX_HID then
+                                                    a1 = t1
+                                                    a1 <<= 6                // * XhciHidCand.SIZE (64)
+                                                    addr @a3, xhci_cands
+                                                    a3 += a1
+                                                    t1 += 1
+                                                    mem32[tmp + XhciProbeTmp.hid_cnt] = t1:32
+                                                    t1 = 1
+                                                    mem32[a3 + XhciHidCand.is_boot] = t1:32
+                                                    mem32[a3 + XhciHidCand.dci] = t0:32
+                                                    t1:32 = mem32[tmp + XhciProbeTmp.cur_iface]
+                                                    mem32[a3 + XhciHidCand.iface] = t1:32
+                                                    t1:32 = mem32[tmp + XhciProbeTmp.cur_kind]
+                                                    mem32[a3 + XhciHidCand.kind] = t1:32
+                                                    t1 = mem16[a2 + 4]
+                                                    t1 &= 0x7ff
+                                                    if t1 == 0 then
+                                                        t1 = 8
+                                                    elseif t1 >u 64 then
+                                                        t1 = 64
+                                                    end
+                                                    mem32[a3 + XhciHidCand.mps] = t1:32
+                                                    t1 = mem8[a2 + 6]
+                                                    mem32[a3 + XhciHidCand.bival] = t1:32
+                                                end
+                                            else
+                                                t1:32 = mem32[tmp + XhciProbeTmp.fb_found]
+                                                if t1:32 == 0 then
+                                                    addr @a3, xhci_fb_cand
+                                                    t1 = 0
+                                                    mem32[a3 + XhciHidCand.is_boot] = t1:32
+                                                    mem32[a3 + XhciHidCand.dci] = t0:32
+                                                    t1:32 = mem32[tmp + XhciProbeTmp.cur_iface]
+                                                    mem32[a3 + XhciHidCand.iface] = t1:32
+                                                    t1:32 = mem32[tmp + XhciProbeTmp.cur_kind]
+                                                    mem32[a3 + XhciHidCand.kind] = t1:32
+                                                    t1 = mem16[a2 + 4]
+                                                    t1 &= 0x7ff
+                                                    if t1 == 0 then
+                                                        t1 = 8
+                                                    elseif t1 >u 64 then
+                                                        t1 = 64
+                                                    end
+                                                    mem32[a3 + XhciHidCand.mps] = t1:32
+                                                    t1 = mem8[a2 + 6]
+                                                    mem32[a3 + XhciHidCand.bival] = t1:32
+                                                    t1 = 1
+                                                    mem32[tmp + XhciProbeTmp.fb_found] = t1:32
+                                                end
                                             end
-                                            mem32[tmp + XhciProbeTmp.hid_mps] = t0:32
-                                            t0 = mem8[a2 + 6]
-                                            mem32[tmp + XhciProbeTmp.hid_bival] = t0:32
-                                            t0 = 1
-                                            mem32[tmp + XhciProbeTmp.hid_found] = t0:32
-                                            break
+                                            // Consume first Interrupt IN EP of this interface; keep walking for composite siblings!
+                                            t1 = 0
+                                            mem32[tmp + XhciProbeTmp.cur_mode] = t1:32
                                         end
                                     end
                                 end
@@ -1246,10 +1387,20 @@ region text
                     off += a0
                 end
 
-                t0:32 = mem32[tmp + XhciProbeTmp.hid_found]
+                // If zero Boot HID interfaces found, promote single non-boot HID fallback if present
+                t0:32 = mem32[tmp + XhciProbeTmp.hid_cnt]
                 if t0:32 == 0 then
-                    r0 = 0
-                    goto .done
+                    t1:32 = mem32[tmp + XhciProbeTmp.fb_found]
+                    if t1:32 == 0 then
+                        r0 = 0
+                        goto .done
+                    end
+                    addr @a0, xhci_cands
+                    addr @a1, xhci_fb_cand
+                    a2 = XhciHidCand.SIZE
+                    invoke smem.copy
+                    t0 = 1
+                    mem32[tmp + XhciProbeTmp.hid_cnt] = t0:32
                 end
 
                 // Check HID device pool capacity
@@ -1273,54 +1424,156 @@ region text
                     goto .done
                 end
 
-                // 9. SET_PROTOCOL(0 = Boot Protocol, wIndex = bInterfaceNumber)
-                // Best-effort: non-boot generic HID interfaces may STALL SET_PROTOCOL.
-                a0:32 = mem32[tmp + XhciProbeTmp.hid_iface]
-                a0 <<= 32
-                movi @t0, 0x0b21                    // bmReqType=0x21, bReq=0x0B, wVal=0
-                a0 |= t0
-                a1 = 0
-                a2 = 0
-                invoke xhci_ctrl_xfer
-
-                // 10. Allocate Interrupt IN Transfer Ring page & initialize Link TRB
-                a0 = 1
-                invoke pmm.pmm_alloc_zero_page
-                if r1 ~= err.OK then
-                    r0 = 0
-                    goto .done
-                end
-                mem64[tmp + XhciProbeTmp.intr_pa] = r0
-                movi @t0, typ.RUBY_HHDM_BASE
-                t0 += r0
-                mem64[tmp + XhciProbeTmp.intr_va] = t0
-                a0 := r0
-                a1 := t0
-                invoke xhci_init_producer_ring
-
-                // 11. Build Configure Endpoint Input Context (respecting CSZ stride!)
+                // 9..11. Prepare Configure Endpoint Input Context for ALL HID interfaces on this device
                 off = mem64[tmp + XhciProbeTmp.in_ctx_va]
                 a0 := off
                 a1 = typ.PAGE_SIZE
                 invoke smem.zero
+                t0 = 1                              // A0 = Slot Context
+                mem64[tmp + XhciProbeTmp.add_flags] = t0
+                t0 = 1
+                mem32[tmp + XhciProbeTmp.max_dci] = t0:32
 
+                tot = 0                             // cand index 0..hid_cnt-1
+                while tot <u XHCI_DEV_MAX_HID do
+                    t0:32 = mem32[tmp + XhciProbeTmp.hid_cnt]
+                    if tot >=u t0 then
+                        break
+                    end
+                    v = tot
+                    v <<= 6                         // * XhciHidCand.SIZE (64)
+                    addr @port_va, xhci_cands
+                    port_va += v                    // port_va = &xhci_cands[tot]
+
+                    // 9a. SET_PROTOCOL(0 = Boot Protocol, wIndex = iface) — best-effort
+                    a0:32 = mem32[port_va + XhciHidCand.iface]
+                    a0 <<= 32
+                    movi @t0, 0x0b21                // bmReqType=0x21, bReq=0x0B, wVal=0
+                    a0 |= t0
+                    a1 = 0
+                    a2 = 0
+                    invoke xhci_ctrl_xfer
+
+                    // 9b. SET_IDLE(0, wIndex = iface) — standard USB HID boot init (best-effort)
+                    a0:32 = mem32[port_va + XhciHidCand.iface]
+                    a0 <<= 32
+                    movi @t0, 0x0a21                // bmReqType=0x21, bReq=0x0A, wVal=0
+                    a0 |= t0
+                    a1 = 0
+                    a2 = 0
+                    invoke xhci_ctrl_xfer
+
+                    // 10. Allocate Interrupt IN Transfer Ring page & dedicated 4 KiB Report DMA buffer
+                    a0 = 1
+                    invoke pmm.pmm_alloc_zero_page
+                    if r1 ~= err.OK then
+                        r0 = 0
+                        goto .done
+                    end
+                    mem64[port_va + XhciHidCand.ring_pa] = r0
+                    movi @t0, typ.RUBY_HHDM_BASE
+                    t0 += r0
+                    mem64[port_va + XhciHidCand.ring_va] = t0
+                    a0 := r0
+                    a1 := t0
+                    invoke xhci_init_producer_ring
+
+                    a0 = 1
+                    invoke pmm.pmm_alloc_zero_page
+                    if r1 ~= err.OK then
+                        r0 = 0
+                        goto .done
+                    end
+                    mem64[port_va + XhciHidCand.rbuf_pa] = r0
+                    movi @t0, typ.RUBY_HHDM_BASE
+                    t0 += r0
+                    mem64[port_va + XhciHidCand.rbuf_va] = t0
+
+                    // 11a. Add (1 << dci) to Add Flags & track max_dci
+                    a3:32 = mem32[port_va + XhciHidCand.dci]
+                    addr @t0, xhci_bit32_lut
+                    t1:32 = mem32[t0 + a3 * 4]
+                    t0 = mem64[tmp + XhciProbeTmp.add_flags]
+                    t0 |= t1
+                    mem64[tmp + XhciProbeTmp.add_flags] = t0
+                    t0:32 = mem32[tmp + XhciProbeTmp.max_dci]
+                    if a3 >u t0 then
+                        mem32[tmp + XhciProbeTmp.max_dci] = a3:32
+                    end
+
+                    // Compute xHCI Interval from USB bInterval & port speed (xHCI §6.2.3.6)
+                    a0:32 = mem32[tmp + XhciProbeTmp.speed]
+                    a1:32 = mem32[port_va + XhciHidCand.bival]
+                    if a0 == USB_SPEED_LS then
+                        goto .ival_lsfs
+                    end
+                    if a0 == USB_SPEED_FS then
+                        goto .ival_lsfs
+                    end
+                    if a1 == 0 then
+                        a2 = 3
+                    else
+                        a2 = a1
+                        a2 -= 1
+                        if a2 >u 15 then
+                            a2 = 15
+                        end
+                    end
+                    goto .ival_done
+                .ival_lsfs:
+                    if a1 == 0 then
+                        a1 = 10
+                    end
+                    a1 <<= 3
+                    a2 = 0
+                    while a1 >u 1 do
+                        a1 >>= 1
+                        a2 += 1
+                    end
+                    if a2 <u 3 then
+                        a2 = 3
+                    elseif a2 >u 10 then
+                        a2 = 10
+                    end
+                .ival_done:
+
+                    // 11b. Interrupt IN Endpoint Context (+ (1 + dci) * stride)
+                    addr @t0, xhci_ctx_stride
+                    v:32 = mem32[t0]
+                    t0 = a3
+                    t0 += 1
+                    t0 *= v
+                    t0 += off
+                    a2 <<= 16                       // DW0: Interval [23:16]
+                    mem32[t0 + 0] = a2:32
+                    a1:32 = mem32[port_va + XhciHidCand.mps]
+                    t1 = a1
+                    t1 <<= 16
+                    t1 |= (3 << 1) | (7 << 3)       // DW1: CErr=3, EPType=7 (Interrupt IN), MaxPacketSize
+                    mem32[t0 + 4] = t1:32
+                    t1 = mem64[port_va + XhciHidCand.ring_pa]
+                    t1 |= 1                         // DW2..3: TRDeqPtr | DCS(1)
+                    mem64[t0 + 8] = t1
+                    t1 = a1
+                    t1 <<= 16
+                    t1 |= a1                        // DW4: AvgTRBLen | (MaxESITPayloadLo << 16)
+                    mem32[t0 + 16] = t1:32
+
+                    tot += 1
+                end
+
+                // Write Input Control Context Add Flags & Slot Context (+1 * stride)
                 addr @t0, xhci_ctx_stride
-                v:32 = mem32[t0]                    // v = ctx_stride (32 or 64)
-                tot:32 = mem32[tmp + XhciProbeTmp.hid_dci]
-
-                // Input Control Context: Add Flags = A0 | (1 << dci)
-                addr @t0, xhci_bit32_lut
-                t1:32 = mem32[t0 + tot * 4]
-                t1 |= 1
+                v:32 = mem32[t0]
+                t1 = mem64[tmp + XhciProbeTmp.add_flags]
                 mem32[off + 4] = t1:32
 
-                // Slot Context (+1 * stride): Speed [23:20], ContextEntries = dci [31:27], RootHubPort [23:16]
                 t0 = off
                 t0 += v
                 a0:32 = mem32[tmp + XhciProbeTmp.speed]
                 a1 = a0
                 a1 <<= 20
-                t1 = tot
+                t1:32 = mem32[tmp + XhciProbeTmp.max_dci]
                 t1 <<= 27
                 a1 |= t1
                 mem32[t0 + 0] = a1:32
@@ -1328,69 +1581,12 @@ region text
                 a1 <<= 16
                 mem32[t0 + 4] = a1:32
 
-                // Compute xHCI Interval from USB bInterval & port speed (xHCI §6.2.3.6)
-                a1:32 = mem32[tmp + XhciProbeTmp.hid_bival]
-                if a0 == USB_SPEED_LS then
-                    goto .ival_lsfs
-                end
-                if a0 == USB_SPEED_FS then
-                    goto .ival_lsfs
-                end
-                // High-Speed / SuperSpeed: interval = clamp(bInterval - 1, 0, 15)
-                if a1 == 0 then
-                    a2 = 3
-                else
-                    a2 = a1
-                    a2 -= 1
-                    if a2 >u 15 then
-                        a2 = 15
-                    end
-                end
-                goto .ival_done
-            .ival_lsfs:
-                // FS/LS: bInterval in ms -> floor(log2(bInterval * 8)), clamped [3, 10]
-                if a1 == 0 then
-                    a1 = 10
-                end
-                a1 <<= 3
-                a2 = 0
-                while a1 >u 1 do
-                    a1 >>= 1
-                    a2 += 1
-                end
-                if a2 <u 3 then
-                    a2 = 3
-                elseif a2 >u 10 then
-                    a2 = 10
-                end
-            .ival_done:
-
-                // Interrupt IN Endpoint Context (+ (1 + dci) * stride)
-                t0 = tot
-                t0 += 1
-                t0 *= v
-                t0 += off
-                a2 <<= 16                           // DW0: Interval [23:16]
-                mem32[t0 + 0] = a2:32
-                a1:32 = mem32[tmp + XhciProbeTmp.hid_mps]
-                t1 = a1
-                t1 <<= 16
-                t1 |= (3 << 1) | (7 << 3)           // DW1: CErr=3, EPType=7 (Interrupt IN), MaxPacketSize
-                mem32[t0 + 4] = t1:32
-                t1 = mem64[tmp + XhciProbeTmp.intr_pa]
-                t1 |= 1                             // DW2..3: TRDeqPtr | DCS(1)
-                mem64[t0 + 8] = t1
-                t1 = a1
-                t1 <<= 16
-                t1 |= a1                            // DW4: AvgTRBLen | (MaxESITPayloadLo << 16)
-                mem32[t0 + 16] = t1:32
-
                 a0 := off
                 a1 = typ.PAGE_SIZE
                 a2 = devt.DMA_SYNC_FOR_DEV
                 invoke mmio.dma_cache_sync
 
-                // 12. Configure Endpoint Command (type 12)
+                // 12. Configure Endpoint Command (type 12) for all HID endpoints at once
                 a0 = mem64[tmp + XhciProbeTmp.in_ctx_pa]
                 a1 = 0
                 a2:32 = mem32[tmp + XhciProbeTmp.slot_id]
@@ -1406,44 +1602,157 @@ region text
                     goto .done
                 end
 
-                // 13. Record HID device in xhci_hid_devs[] & arm initial Interrupt IN Normal TRB
-                addr @t0, xhci_hid_cnt
-                t1:32 = mem32[t0]
-                v = t1
-                t1 += 1
-                mem32[t0] = t1:32
+                // 13. Register ALL configured HID endpoints in xhci_hid_devs[] & arm Interrupt IN Normal TRBs
+                tot = 0
+                v = 0                               // registered count
+                while tot <u XHCI_DEV_MAX_HID do
+                    t0:32 = mem32[tmp + XhciProbeTmp.hid_cnt]
+                    if tot >=u t0 then
+                        break
+                    end
+                    addr @t0, xhci_hid_cnt
+                    t1:32 = mem32[t0]
+                    if t1 >=u MAX_XHCI_HID then
+                        break
+                    end
+                    off = t1
+                    t1 += 1
+                    mem32[t0] = t1:32
 
-                v <<= 6                             // * XhciHidDev.SIZE (64)
-                addr @off, xhci_hid_devs
-                off += v
+                    off <<= 6                       // * XhciHidDev.SIZE (64)
+                    addr @a0, xhci_hid_devs
+                    off += a0
 
-                t0 = 1
-                mem32[off + XhciHidDev.in_use] = t0:32
-                t0:32 = mem32[tmp + XhciProbeTmp.hid_kind]
-                mem32[off + XhciHidDev.kind] = t0:32
-                t0:32 = mem32[tmp + XhciProbeTmp.slot_id]
-                mem32[off + XhciHidDev.slot_id] = t0:32
-                t0:32 = mem32[tmp + XhciProbeTmp.hid_dci]
-                mem32[off + XhciHidDev.dci] = t0:32
-                t0:32 = mem32[tmp + XhciProbeTmp.hid_mps]
-                mem32[off + XhciHidDev.mps] = t0:32
-                t0 = 0
-                mem32[off + XhciHidDev.ring_idx] = t0:32
-                t0 = 1
-                mem32[off + XhciHidDev.ring_pcs] = t0:32
-                t0 = mem64[tmp + XhciProbeTmp.intr_pa]
-                mem64[off + XhciHidDev.ring_pa] = t0
-                t0 = mem64[tmp + XhciProbeTmp.intr_va]
-                mem64[off + XhciHidDev.ring_va] = t0
-                t0 = mem64[tmp + XhciProbeTmp.buf_pa]
-                mem64[off + XhciHidDev.buf_pa] = t0
-                t0 = mem64[tmp + XhciProbeTmp.buf_va]
-                mem64[off + XhciHidDev.buf_va] = t0
+                    a1 = tot
+                    a1 <<= 6                        // * XhciHidCand.SIZE (64)
+                    addr @port_va, xhci_cands
+                    port_va += a1
 
-                a0 := off
-                invoke xhci_queue_hid_trb
+                    t0 = 1
+                    mem32[off + XhciHidDev.in_use] = t0:32
+                    t0:32 = mem32[port_va + XhciHidCand.kind]
+                    mem32[off + XhciHidDev.kind] = t0:32
+                    t0:32 = mem32[tmp + XhciProbeTmp.slot_id]
+                    mem32[off + XhciHidDev.slot_id] = t0:32
+                    t0:32 = mem32[port_va + XhciHidCand.dci]
+                    mem32[off + XhciHidDev.dci] = t0:32
+                    t0:32 = mem32[port_va + XhciHidCand.mps]
+                    mem32[off + XhciHidDev.mps] = t0:32
+                    t0 = 0
+                    mem32[off + XhciHidDev.ring_idx] = t0:32
+                    t0 = 1
+                    mem32[off + XhciHidDev.ring_pcs] = t0:32
+                    t0 = mem64[port_va + XhciHidCand.ring_pa]
+                    mem64[off + XhciHidDev.ring_pa] = t0
+                    t0 = mem64[port_va + XhciHidCand.ring_va]
+                    mem64[off + XhciHidDev.ring_va] = t0
+                    t0 = mem64[port_va + XhciHidCand.rbuf_pa]
+                    mem64[off + XhciHidDev.buf_pa] = t0
+                    t0 = mem64[port_va + XhciHidCand.rbuf_va]
+                    mem64[off + XhciHidDev.buf_va] = t0
 
-                r0 = 1
+                    a0 := off
+                    invoke xhci_queue_hid_trb
+
+                    v += 1
+                    tot += 1
+                end
+
+                r0 := v
+            .done:
+            end
+            ret
+        end
+
+    // xhci_bios_handoff(arg0=bar0_va, arg1=hccparams1) — claims xHCI from UEFI/SMM BIOS via USBLEGSUP (§7.1)
+    align 4
+    contract xhci_bios_handoff
+        inputs    abi.arg0, abi.arg1
+        outputs   none
+        clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.ret0, abi.t0, abi.t1, flags
+        stack_max 96
+        stack_net 0
+    end
+    xhci_bios_handoff:
+        do
+            let in_bar @ abi.arg0, in_hcc @ abi.arg1
+            let bar @ abi.s0, off @ abi.s1, steps @ abi.s2, wait_i @ abi.s3
+            let a0 @ abi.arg0, a1 @ abi.arg1, r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
+
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, align 16
+                bar = in_bar
+                off = in_hcc
+                off >>= 16
+                off &= 0xffff
+                if off == 0 then
+                    goto .done
+                end
+                off <<= 2
+                steps = XHCI_EXT_CAP_MAX_STEPS
+                while steps ~= 0 do
+                    movi @t0, XHCI_EXT_CAP_MAX_OFF
+                    if off >=u t0 then
+                        break
+                    end
+                    a0 = bar
+                    a0 += off
+                    invoke mmio.mmio_read32
+                    t0 = r0
+                    t0 &= 0xff
+                    if t0 == XHCI_EXT_CAP_LEGACY then
+                        t1 = r0
+                        movi @t0, XHCI_USBLEGSUP_BIOS
+                        t1 &= t0
+                        if t1 ~= 0 then
+                            // Request OS ownership (HC_OS_OWNED = 1) and wait up to 1 s for BIOS release
+                            movi @t0, XHCI_USBLEGSUP_OS
+                            a1 = r0
+                            a1 |= t0
+                            a0 = bar
+                            a0 += off
+                            invoke mmio.mmio_write32
+
+                            wait_i = 1000
+                            while wait_i ~= 0 do
+                                a0 = bar
+                                a0 += off
+                                invoke mmio.mmio_read32
+                                movi @t0, XHCI_USBLEGSUP_BIOS
+                                r0 &= t0
+                                if r0 == 0 then
+                                    break
+                                end
+                                a0 = 1000
+                                invoke timer.timer_busy_wait_us
+                                wait_i -= 1
+                            end
+                        end
+                        // Clear BIOS SMI enables and acknowledge RW1C status bits in USBLEGCTLSTS (+4)
+                        a0 = bar
+                        a0 += off
+                        a0 += 4
+                        invoke mmio.mmio_read32
+                        movi @t0, 0x00001fee
+                        r0 &= t0
+                        movi @t0, 0xe0000000
+                        r0 |= t0
+                        a1 := r0
+                        a0 = bar
+                        a0 += off
+                        a0 += 4
+                        invoke mmio.mmio_write32
+                        break
+                    end
+                    t0 = r0
+                    t0 >>= 8
+                    t0 &= 0xff
+                    if t0 == 0 then
+                        break
+                    end
+                    t0 <<= 2
+                    off += t0
+                    steps -= 1
+                end
             .done:
             end
             ret
@@ -1549,10 +1858,11 @@ region text
                     goto .done
                 end
 
-                // HCCPARAMS1: CSZ bit 2 (0 -> 32B contexts, 1 -> 64B contexts)
+                // HCCPARAMS1: CSZ bit 2 (0 -> 32B contexts, 1 -> 64B contexts) + xECP BIOS handoff
                 a0 = bar
                 a0 += XHCI_CAP_HCCPARAMS1
                 invoke mmio.mmio_read32
+                a1 := r0
                 t0 = r0
                 t0 &= 4
                 if t0 ~= 0 then
@@ -1562,6 +1872,10 @@ region text
                 end
                 addr @t1, xhci_ctx_stride
                 mem32[t1] = t0:32
+
+                // Claim xHCI controller ownership from UEFI/SMM BIOS before halting/resetting
+                a0 := bar
+                invoke xhci_bios_handoff
 
                 // DBOFF & RTSOFF
                 a0 = bar
@@ -1897,9 +2211,42 @@ region text
                 addr @t0, xhci_online
                 mem32[t0] = t1:32
 
-                // 7. Scan Root Hub Ports 1 .. min(MaxPorts, 16) for USB HID Keyboards & Mice
+                // 6b. Ensure root-hub port power (PORTSC.PP = 1) and wait 150 ms for USB 2.0 T_ATTDB attach debounce!
+                // On real Intel PCH xHCI silicon, ports report CCS=0 immediately after HCRST until power & debounce settle.
                 addr @t0, xhci_max_ports
                 nsp:32 = mem32[t0]
+                i = 1
+                while i <=u nsp do
+                    a0 = i
+                    a0 -= 1
+                    a0 <<= 4
+                    a0 += XHCI_OP_PORTSC_BASE
+                    a0 += op
+                    invoke mmio.mmio_read32
+                    t0 = r0
+                    t0 &= XHCI_PORTSC_PP
+                    if t0 == 0 then
+                        a1 = r0
+                        movi @t0, ~(XHCI_PORTSC_PED | XHCI_PORTSC_RW1C_MASK)
+                        a1 &= t0
+                        a1 |= XHCI_PORTSC_PP
+                        a0 = i
+                        a0 -= 1
+                        a0 <<= 4
+                        a0 += XHCI_OP_PORTSC_BASE
+                        a0 += op
+                        invoke mmio.mmio_write32
+                    end
+                    i += 1
+                end
+                i = 150
+                while i ~= 0 do
+                    a0 = 1000
+                    invoke timer.timer_busy_wait_us
+                    i -= 1
+                end
+
+                // 7. Scan Root Hub Ports 1 .. min(MaxPorts, 64) for USB HID Keyboards & Mice
                 i = 1
                 while i <=u nsp do
                     a0 := i

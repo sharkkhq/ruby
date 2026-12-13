@@ -59,6 +59,8 @@ UEFI_X64     := $(BUILD_DIR)/BOOTX64.EFI
 UEFI_ARM64   := $(BUILD_DIR)/BOOTAA64.EFI
 ESP_X64      := $(BUILD_DIR)/esp-x64
 ESP_ARM64    := $(BUILD_DIR)/esp-arm64
+PXE_DIR      := $(BUILD_DIR)/pxe
+PXE_CMDLINE  ?= --verbose
 OVERSEER_X64     := $(BUILD_DIR)/x64/overseer.exe
 OVERSEER_ARM64   := $(BUILD_DIR)/arm64/overseer.exe
 M4CHK_X64        := $(BUILD_DIR)/x64/m4_check.exe
@@ -209,7 +211,7 @@ export SAPPHIRE KYOGRE HYDRO HOST_ABI OVMF_CODE OVMF_VARS AAVMF_CODE AAVMF_VARS 
 
 KAHLUA_SENTINEL  := user/kahlua/kahlua/lib.asm
 
-.PHONY: all doctor check-toolchain update-status kernel direct uefi user initrd check lint wx run run-gui fonts icons test-gfx test-font test-glyf test-gimg test-pack test-gcheck test-signer test-drivers test-baremetal-drivers test-igb test-r8169 test-xhci-usb test-disp-intel test-audio test-fat32 test-volumes test-fullstack-driver-swap test-iommu test-live-update test-vex test-phase1 test-milotic test-porygon test-emerald test-console test-kahlua test-ai test-network test-http test-live-llm test-gfs test-gfs-unit test-gfs-exec test-remote-unit test-remote test-remote-diff test-emerald-fuzz test-vopr-fast vopr-burn test-vopr-swarm vopr-burn-all test-tls test-panes test-reclaim test-hw-stress test-sec test-update-kernel test-k3 test-k4-baremetal test-m0 test-m0-neg test-m1 test-m2 test-m3 test-m4 test-m5 test-m6 test-m7 clean
+.PHONY: all doctor check-toolchain update-status kernel direct uefi pxe-stage test-pxe user initrd check lint wx run run-gui fonts icons test-gfx test-font test-glyf test-gimg test-pack test-gcheck test-signer test-drivers test-baremetal-drivers test-igb test-r8169 test-xhci-usb test-disp-intel test-audio test-fat32 test-volumes test-fullstack-driver-swap test-iommu test-live-update test-vex test-phase1 test-milotic test-porygon test-emerald test-console test-kahlua test-ai test-network test-http test-live-llm test-gfs test-gfs-unit test-gfs-exec test-remote-unit test-remote test-remote-diff test-emerald-fuzz test-vopr-fast vopr-burn test-vopr-swarm vopr-burn-all test-tls test-panes test-reclaim test-hw-stress test-sec test-update-kernel test-k3 test-k4-baremetal test-m0 test-m0-neg test-m1 test-m2 test-m3 test-m4 test-m5 test-m6 test-m7 clean
 
 all: kernel direct uefi initrd $(HELLO_X64) $(HELLO_ARM64) $(INFO_X64) $(INFO_ARM64)
 
@@ -875,6 +877,55 @@ test-m2: check uefi $(GCHECK_TOOL)
 			--esp $(ESP_ARM64) --expect "[KTEST-RESULT] PASS passed=8 failed=0"; \
 	else \
 		echo "[WARN] $(QEMU_ARM64) or $(AAVMF_CODE) not installed on host; BOOTAA64.EFI PE32+ & contract proofs PASSED (runtime skipped)"; \
+	fi
+
+# ---- Native Zero-Dep UEFI PXE Dual-Arch Staging & Verification Suite ----
+pxe-stage: kernel uefi initrd $(GCHECK_TOOL)
+	./$(GCHECK_TOOL) uefi --arch x86_64 $(UEFI_X64)
+	./$(GCHECK_TOOL) uefi --arch aarch64 $(UEFI_ARM64)
+	@rm -rf $(PXE_DIR) && mkdir -p $(PXE_DIR)/x64 $(PXE_DIR)/arm64
+	@cp $(UEFI_X64) $(PXE_DIR)/x64/BOOTX64.EFI
+	@cp $(KERNEL_X64) $(PXE_DIR)/x64/ruby.exe
+	@cp $(INITRD_X64) $(PXE_DIR)/x64/initrd.lz4
+	@printf '%s\n' '$(PXE_CMDLINE)' > $(PXE_DIR)/x64/cmdline.txt
+	@cp $(UEFI_ARM64) $(PXE_DIR)/arm64/BOOTAA64.EFI
+	@cp $(KERNEL_ARM64) $(PXE_DIR)/arm64/ruby.exe
+	@cp $(INITRD_ARM64) $(PXE_DIR)/arm64/initrd.lz4
+	@printf '%s\n' '$(PXE_CMDLINE)' > $(PXE_DIR)/arm64/cmdline.txt
+	@echo "[PXE STAGE OK] $(PXE_DIR)/x64 and $(PXE_DIR)/arm64 ready (cmdline='$(PXE_CMDLINE)')"
+
+PXE_OVMF_CODE  ?= $(firstword $(wildcard /tmp/opencode/edk2-pxe/deb12_ovmf/usr/share/OVMF/OVMF_CODE_4M.fd /usr/share/OVMF/OVMF_CODE_4M.fd /usr/share/edk2/x64/OVMF_CODE.4m.fd))
+PXE_OVMF_VARS  ?= $(firstword $(wildcard /tmp/opencode/edk2-pxe/deb12_ovmf/usr/share/OVMF/OVMF_VARS_4M.fd /usr/share/OVMF/OVMF_VARS_4M.fd /usr/share/edk2/x64/OVMF_VARS.4m.fd))
+PXE_AAVMF_CODE ?= $(firstword $(wildcard /tmp/opencode/edk2-pxe/deb12_qemu-efi-aarch64/usr/share/AAVMF/AAVMF_CODE.fd /usr/share/AAVMF/AAVMF_CODE.fd))
+PXE_AAVMF_VARS ?= $(firstword $(wildcard /tmp/opencode/edk2-pxe/deb12_qemu-efi-aarch64/usr/share/AAVMF/AAVMF_VARS.fd /usr/share/AAVMF/AAVMF_VARS.fd))
+
+test-pxe: check uefi initrd $(GCHECK_TOOL)
+	./$(GCHECK_TOOL) uefi --arch x86_64 $(UEFI_X64)
+	./$(GCHECK_TOOL) uefi --arch aarch64 $(UEFI_ARM64)
+	$(call BUILD_HOST_TEST,$(BUILD_DIR)/pxe_host_test,boot/uefi/pxe_host_test.asm)
+	./$(BUILD_DIR)/pxe_host_test
+	@rm -rf $(BUILD_DIR)/pxe-ci && mkdir -p $(BUILD_DIR)/pxe-ci/x64 $(BUILD_DIR)/pxe-ci/arm64
+	@cp $(UEFI_X64) $(BUILD_DIR)/pxe-ci/x64/BOOTX64.EFI
+	@cp $(KERNEL_X64) $(BUILD_DIR)/pxe-ci/x64/ruby.exe
+	@cp $(INITRD_X64) $(BUILD_DIR)/pxe-ci/x64/initrd.lz4
+	@printf '%s\n' '--ktest=m4' > $(BUILD_DIR)/pxe-ci/x64/cmdline.txt
+	@cp $(UEFI_ARM64) $(BUILD_DIR)/pxe-ci/arm64/BOOTAA64.EFI
+	@cp $(KERNEL_ARM64) $(BUILD_DIR)/pxe-ci/arm64/ruby.exe
+	@cp $(INITRD_ARM64) $(BUILD_DIR)/pxe-ci/arm64/initrd.lz4
+	@printf '%s\n' '--ktest=m4' > $(BUILD_DIR)/pxe-ci/arm64/cmdline.txt
+	@if [ -n "$(PXE_OVMF_CODE)" ] && [ -f "$(PXE_OVMF_CODE)" ]; then \
+		$(PYTHON) tools/ci/run_qemu.py --arch x86_64 --uefi --smp 4 --mem 256M \
+			--ovmf-code $(PXE_OVMF_CODE) --ovmf-vars $(PXE_OVMF_VARS) \
+			--pxe $(BUILD_DIR)/pxe-ci --timeout 45 --expect "[KTEST-RESULT] PASS passed=8 failed=0"; \
+	else \
+		echo "[WARN] PXE-enabled OVMF not found (set PXE_OVMF_CODE/PXE_OVMF_VARS); x86_64 live PXE skipped"; \
+	fi
+	@if command -v $(QEMU_ARM64) >/dev/null 2>&1 && [ -n "$(PXE_AAVMF_CODE)" ] && [ -f "$(PXE_AAVMF_CODE)" ]; then \
+		$(PYTHON) tools/ci/run_qemu.py --arch aarch64 --uefi --accel tcg --cpu cortex-a72 --smp 4 --mem 256M \
+			--ovmf-code $(PXE_AAVMF_CODE) --ovmf-vars $(PXE_AAVMF_VARS) \
+			--pxe $(BUILD_DIR)/pxe-ci --timeout 60 --expect "[KTEST-RESULT] PASS passed=8 failed=0"; \
+	else \
+		echo "[WARN] PXE-enabled AAVMF not found (set PXE_AAVMF_CODE/PXE_AAVMF_VARS); aarch64 live PXE skipped"; \
 	fi
 
 # ---- Real-Hardware & >4 GiB Memory Stress CI Gate (PVH/Direct 6G, Non-SMAP, OVMF 6G, AAVMF) ----

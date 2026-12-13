@@ -187,6 +187,19 @@ region rodata
     str_iommu_nl:   byte "\n", 0
     str_rparen:   byte ")\n", 0
 
+    // Bare-metal Intel e1000e / PCH I217 / I218 / I219 PCI Device IDs (0-terminated u16 table)
+    align 2
+    e1000e_dev_id_tbl:
+        word 0x10d3, 0x10ea, 0x10eb, 0x1502, 0x1503
+        word 0x153a, 0x153b, 0x1559, 0x155a, 0x156f, 0x1570
+        word 0x15a0, 0x15a1, 0x15a2, 0x15a3, 0x15b7, 0x15b8, 0x15b9
+        word 0x15bb, 0x15bc, 0x15bd, 0x15be, 0x15d6, 0x15d7, 0x15d8
+        word 0x15df, 0x15e0, 0x15e1, 0x15e2, 0x15e3
+        word 0x0d4c, 0x0d4d, 0x0d4e, 0x0d4f, 0x0d53, 0x0d55
+        word 0x15f4, 0x15f9, 0x15fa, 0x15fb, 0x15fc
+        word 0x1a1c, 0x1a1d, 0x1a1e, 0x1a1f, 0x550a, 0x550b
+        word 0
+
     // Portable bit mask table (1 << 0 .. 1 << 31) eliminating arch-specific variable shifts
     align 4
     bit32_lut:
@@ -243,6 +256,7 @@ region bss, nobits, align=64
     e1000e_online:     reserve u32          // 1 when bare-metal Intel e1000e NIC is online
     xhci_bdf:          reserve u32          // PCI BDF of kernel-owned bare-metal xHCI controller
     xhci_irq_vec:      reserve u32          // routed x86_64 MSI vector of kernel-owned xHCI controller (0 if none)
+    xhci_hid_found:    reserve u32          // 1 once an xHCI controller enumerated >= 1 HID device
     hw_pad:            reserve u32
     // Real inline block/network I/O telemetry counters (protected by dev_lock)
     telem_blk_read_bytes:  reserve u64
@@ -2290,6 +2304,9 @@ region text
                         addr @a0, xhci_online
                         a1 = 0
                         invoke atom.store_release_u32
+                        addr @t0, xhci_hid_found
+                        t1 = 0
+                        mem32[t0] = t1:32
                         addr @t0, xhci_irq_vec
                         a0:32 = mem32[t0]
                         if a0:32 ~= 0 then
@@ -3379,6 +3396,14 @@ region text
                         if t1:32 == 0 then
                             t0 = 2
                             mem64[stack + frame.kind_s] = t0
+                        else
+                            // Real motherboards often have multiple xHCI controllers: keep scanning until HID found
+                            addr @t1, xhci_hid_found
+                            t1:32 = mem32[t1]
+                            if t1:32 == 0 then
+                                t0 = 2
+                                mem64[stack + frame.kind_s] = t0
+                            end
                         end
                     else
                         t0 = vd
@@ -3391,27 +3416,16 @@ region text
                                 t0 = vd
                                 t0 >>= 16
                                 t0 &= 0xffff
-                                movi @t1, 0x10d3
-                                if t0 == t1 then
-                                    goto .is_e1000e
-                                end
-                                movi @t1, 0x10ea
-                                if t0 == t1 then
-                                    goto .is_e1000e
-                                end
-                                movi @t1, 0x153a
-                                if t0 == t1 then
-                                    goto .is_e1000e
-                                end
-                                movi @t1, 0x15b7
-                                if t0 == t1 then
-                                    goto .is_e1000e
-                                end
-                                movi @t1, 0x15b8
-                                if t0 == t1 then
-                                .is_e1000e:
-                                    t0 = 3
-                                    mem64[stack + frame.kind_s] = t0
+                                addr @a0, e1000e_dev_id_tbl
+                                t1 = mem16[a0]
+                                while t1 ~= 0 do
+                                    if t1 == t0 then
+                                        t0 = 3
+                                        mem64[stack + frame.kind_s] = t0
+                                        break
+                                    end
+                                    a0 += 2
+                                    t1 = mem16[a0]
                                 end
                             end
                         end
@@ -3534,6 +3548,31 @@ region text
                     goto .done
                 elseif t0 == 2 then
                     // ---- Bare-Metal xHCI USB 3.0 ----
+                    // If replacing a prior 0-HID controller on a multi-xHCI board, silence & detach it first
+                    addr @t0, xhci_online
+                    t1:32 = mem32[t0]
+                    if t1:32 ~= 0 then
+                        a0 := t0
+                        a1 = 0
+                        invoke atom.store_release_u32
+                        addr @t0, xhci_irq_vec
+                        a0:32 = mem32[t0]
+                        if a0:32 ~= 0 then
+                            t1 = 0
+                            mem32[t0] = t1:32
+                            invoke pci_msi_free_vec_locked
+                        end
+                        addr @t0, xhci_bdf
+                        a0:32 = mem32[t0]
+                        a1 = 0x04
+                        invoke pci_cfg_read32
+                        a2 := r0
+                        a2 |= (1 << 10)
+                        addr @t0, xhci_bdf
+                        a0:32 = mem32[t0]
+                        a1 = 0x04
+                        invoke pci_cfg_write32
+                    end
                     a0 := bar0
                     t0 = mem64[hw + lt.HwDriversTable.xhci_probe]
                     if t0 == 0 then
@@ -3544,6 +3583,11 @@ region text
                         goto .probe_fail
                     end
                     mem64[stack + frame.cap_s] = r0
+                    if r0 ~= 0 then
+                        addr @t0, xhci_hid_found
+                        t1 = 1
+                        mem32[t0] = t1:32
+                    end
                     addr @t0, xhci_bdf
                     mem32[t0] = bdf:32
                     t1 = mem64[stack + frame.irq_m]
