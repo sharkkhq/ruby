@@ -858,23 +858,26 @@ region text
         end
         px[0] = canary_px
         sim.sim_vmo_seal_and_hash(ctx.sk, vidx as u32)
-        ctx.scan_vmo = vidx
-        ctx.scan_w = w
-        ctx.scan_h = h
-        ctx.scan_gen = next_gen
-        ctx.expected_px0 = canary_px
 
         local msg: proto.RemoteScanoutAttach
         sim.sk_zero((&msg) as *u8, 40)
         msg.header.kind = proto.REMOTE_SCANOUT_ATTACH as u16
         msg.header.size = 40
-        msg.header.serial = ctx.scan_gen
+        msg.header.serial = next_gen
         msg.width = w
         msg.height = h
         msg.stride_bytes = w * 4
         msg.scale_q16 = 65536
         msg.pixel_format = proto.PIXEL_XRGB8888 as u32
-        sim.sim_host_send_chan(ctx.sk, ctx.pory_chan, (&msg) as *const u8, 40, typ.OBJ_VMOBJ as u32, vidx as u32)
+        if not sim.sim_host_send_chan(ctx.sk, ctx.pory_chan, (&msg) as *const u8, 40, typ.OBJ_VMOBJ as u32, vidx as u32) then
+            sim.sim_vmo_release(ctx.sk, vidx as u32)
+            return
+        end
+        ctx.scan_vmo = vidx
+        ctx.scan_w = w
+        ctx.scan_h = h
+        ctx.scan_gen = next_gen
+        ctx.expected_px0 = canary_px
         ctx.stats.scanout_swaps = ctx.stats.scanout_swaps + 1
     end
 
@@ -973,15 +976,6 @@ region text
         end
         local sidx: i32 = sim.sim_stream_create(ctx.sk, chunk_cap)
         if sidx < 0 then return end
-        ctx.cli_stream_idx = sidx
-        ctx.cli_phase = 1
-        ctx.cli_tx_off = 0
-        ctx.cli_tx_len = 0
-        ctx.cli_rx_len = 0
-        ctx.cli_seq = 0
-        ctx.cli_unacked_ends = 0
-        ctx.cli_poisoned = 0
-        ctx.has_acc_req = 0
 
         // Deliver NETD_OP_ACCEPT response with moved ByteStream handle
         local resp: pnet.NetRespHdr
@@ -992,7 +986,20 @@ region text
         resp.req_id = ctx.pending_acc_id
         resp.status = 0
         resp.aux0 = 0x7F000001
-        sim.sim_host_send_chan(ctx.sk, ctx.net_chan, (&resp) as *const u8, 24, typ.OBJ_BYTE_STREAM as u32, sidx as u32)
+        if not sim.sim_host_send_chan(ctx.sk, ctx.net_chan, (&resp) as *const u8, 24, typ.OBJ_BYTE_STREAM as u32, sidx as u32) then
+            sim.sim_host_close_stream(ctx.sk, sidx as u32)
+            return
+        end
+
+        ctx.cli_stream_idx = sidx
+        ctx.cli_phase = 1
+        ctx.cli_tx_off = 0
+        ctx.cli_tx_len = 0
+        ctx.cli_rx_len = 0
+        ctx.cli_seq = 0
+        ctx.cli_unacked_ends = 0
+        ctx.cli_poisoned = 0
+        ctx.has_acc_req = 0
 
         // Build genuine Noise_IK msg1 + RdesHelloHdr
         local e_priv: [32]u8
