@@ -3282,6 +3282,7 @@ end
                 // Nothing pending: atomically enable IRQs & halt with ZERO lost-wakeup window!
                 invoke timer.timer_wait_irq_from_masked
                 // Drain any deferred dev_irq_pending / UART RX after real hardware IRQ or IPI wakeup (still 0% idle CPU!)
+                a0 = 0
                 invoke core_call_dev_poll
                 goto .bsp_loop
 
@@ -4891,7 +4892,7 @@ end
         inputs    abi.arg0, cpu
         outputs   abi.ret0, abi.ret1
         clobbers  abi.volatile_gp, flags
-        stack_max 544
+        stack_max 560
         stack_net 0
     end
     core_sys_job_create:
@@ -9633,10 +9634,11 @@ end
                 drained = 0
 
             .pw_loop:
-                // Poll any elapsed timers & device RX queues before checking CQ!
+                // Poll any elapsed timers & device RX queues (non-blocking try-lock on dev_lock!) before checking CQ!
                 invoke timer.timer_now_ns
                 a0 := r0
                 invoke core_ipc_poll_timers
+                a0 = 1
                 invoke core_call_dev_poll
 
                 // Re-resolve & pin Port handle on EVERY loop iteration (immune to handle close/slot recycle across sleep!)
@@ -10937,12 +10939,8 @@ end
                     addr_stack @a0, frame.sbuf
                     t0 = 0
                     mem8[a0 + ulen] = t0
-                    invoke ipc_lock_take
-                    saved := r0
-                    addr_stack @a0, frame.sbuf
+                    // serial.write_cstr acquires its own IRQ-saving serial_lock; no ipc_lock needed!
                     invoke serial.write_cstr
-                    a0 := saved
-                    invoke ipc_lock_release
                     r0 := ulen
                     r1 = err.OK
                     goto .done
@@ -12005,7 +12003,7 @@ end
         inputs    abi.arg0, cpu
         outputs   none
         clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
-        stack_max 416
+        stack_max 464
         stack_net 0
     end
     core_call_dev_teardown:
@@ -12590,7 +12588,7 @@ end
         inputs    cpu
         outputs   none
         clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
-        stack_max 480
+        stack_max 496
         stack_net 0
     end
     core_drain_dev_teardowns:
@@ -12645,19 +12643,21 @@ end
             ret
         end
 
-    // core_call_dev_poll(cpu) — drain pending teardowns + invoke registered L4 device poll callback
+    // core_call_dev_poll(arg0=try_only, cpu) — drain pending teardowns + invoke registered L4 device poll callback
     align 4
     contract core_call_dev_poll
-        inputs    cpu
+        inputs    abi.arg0, cpu
         outputs   none
         clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
-        stack_max 512
+        stack_max 544
         stack_net 0
     end
     core_call_dev_poll:
         do
+            let in_try @ abi.arg0
             let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
-            frame save abi.lr, locals(sv: u64), align 16
+            frame save abi.lr, locals(sv: u64, try_s: u64), align 16
+                mem64[stack + frame.try_s] = in_try
                 invoke core_drain_dev_teardowns
                 // Poll hardware UART RX under ipc_lock(5) so Port waiters on H_CONSOLE wake promptly!
                 invoke ipc_lock_take
@@ -12670,6 +12670,7 @@ end
                 if t1 ~= 0 then
                     t0 = mem64[t1 + 8]
                     if t0 ~= 0 then
+                        a0 = mem64[stack + frame.try_s]
                         invoke_ind @t0 // advise:contract lt.cb_dev_poll_fn
                     end
                 end

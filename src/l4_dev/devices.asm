@@ -2628,19 +2628,29 @@ region text
                 while it <u lim do
                     a0 = qva
                     a0 += VIRTQ_USED_OFF
-                    a1 = 0x800
-                    a2 = 2                              // FOR_CPU (clean+invalidate used ring on ARM64)
+                    a1 = 64                             // 1 cache line covering used.flags + used.idx (32x less ARM64 dc civac!)
+                    a2 = 2                              // FOR_CPU (clean+invalidate used header on ARM64)
                     invoke mmio.dma_cache_sync
                     t0 = mem16[qva + VIRTQ_USED_IDX_OFF]
                     if cnt == 0 then
                         if t0 ~= exp then
                             mem32[vqs + lt.VirtqState.last_used] = t0:32
+                            a0 = qva
+                            a0 += VIRTQ_USED_OFF
+                            a1 = 0x800
+                            a2 = 2                      // Sync full used.ring[] once on completion
+                            invoke mmio.dma_cache_sync
                             r0 = err.OK
                             goto .done
                         end
                     else
                         if t0 == exp then
                             mem32[vqs + lt.VirtqState.last_used] = exp:32
+                            a0 = qva
+                            a0 += VIRTQ_USED_OFF
+                            a1 = 0x800
+                            a2 = 2                      // Sync full used.ring[] once on completion
+                            invoke mmio.dma_cache_sync
                             r0 = err.OK
                             goto .done
                         end
@@ -4874,7 +4884,7 @@ region text
         inputs    abi.arg0, cpu
         outputs   none
         clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
-        stack_max 384
+        stack_max 448
         stack_net 0
     end
     dev_on_proc_teardown:
@@ -5284,7 +5294,7 @@ region text
         inputs    abi.arg0, cpu
         outputs   abi.ret0, abi.ret1
         clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
-        stack_max 368
+        stack_max 400
         stack_net 0
     end
     dev_poll_all_body:
@@ -5729,40 +5739,44 @@ region text
             ret
         end
 
-    // dev_poll_all(cpu) — matches lt.cb_dev_poll_fn (drains VirtIO-Input/PS2 + VirtIO-GPU cfg + VirtIO-Net + wakes Ports!)
+    // dev_poll_all(arg0=try_only, cpu) — matches lt.cb_dev_poll_fn (drains VirtIO-Input/PS2 + VirtIO-GPU cfg + VirtIO-Net + wakes Ports!)
     align 4
     contract dev_poll_all
-        inputs    cpu
+        inputs    abi.arg0, cpu
         outputs   none
         clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
-        stack_max 416
+        stack_max 448
         stack_net 0
     end
     dev_poll_all:
         do
-            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, r0 @ abi.ret0, t0 @ abi.t0
+            let in_try @ abi.arg0
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
             // Fast exit only when NEITHER Net NOR VirtIO-Input/PS2 NOR xHCI NOR deferred IRQ/Display work is active!
             addr @t0, dev_net_idx
-            a0:32 = mem32[t0]
+            t1:32 = mem32[t0]
             addr @t0, dev_input_active
             a1:32 = mem32[t0]
-            a0 |= a1
+            t1 |= a1
             addr @t0, xhci_online
             a1:32 = mem32[t0]
-            a0 |= a1
+            t1 |= a1
             addr @t0, dev_irq_pending
             a1:32 = mem32[t0]
-            a0 |= a1
+            t1 |= a1
             addr @t0, disp_cfg_pending
             a1:32 = mem32[t0]
-            a0 |= a1
-            if a0 == 0 then
+            t1 |= a1
+            if t1 == 0 then
                 ret
             end
             frame save abi.lr, abi.s0, align 16
                 let mask @ abi.s0
-                a0 = 0
+                a0 := in_try
                 invoke dev_poll_all_body
+                if r1 == 0 then
+                    goto .poll_done
+                end
                 mask := r0
                 a1 = mask
                 a1 &= 0xffff
@@ -5779,6 +5793,7 @@ region text
                     a2 = ipc.SIG_READABLE
                     invoke core.core_ipc_notify_locked
                 end
+            .poll_done:
             end
             ret
         end
@@ -9130,14 +9145,14 @@ end
             ret
         end
 
-    // virtio_reinit_locked(arg0=dr) -> ret0=err
+    // virtio_reinit_locked(arg0=dr, cpu) -> ret0=err
     // Re-negotiates Modern VirtIO 1.x features, re-programs existing queues, and restores DRIVER_OK after reset.
     align 4
     contract virtio_reinit_locked
-        inputs    abi.arg0
+        inputs    abi.arg0, cpu
         outputs   abi.ret0
         clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.t0, abi.t1, flags
-        stack_max 192
+        stack_max 256
         stack_net 0
     end
     virtio_reinit_locked:

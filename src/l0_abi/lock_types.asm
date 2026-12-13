@@ -70,15 +70,15 @@ contract cb_dev_teardown_fn
     inputs    abi.arg0, cpu
     outputs   none
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
-    stack_max 384
+    stack_max 448
     stack_net 0
 end
 contract cb_dev_poll_fn
     callback
-    inputs    cpu
+    inputs    abi.arg0, cpu
     outputs   none
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
-    stack_max 416
+    stack_max 448
     stack_net 0
 end
 contract cb_dev_handle_fn
@@ -466,10 +466,10 @@ contract cb_disp_import_fn
 end
 contract cb_disp_modeset_fn
     callback
-    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, cpu
     outputs   abi.ret0
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.t0, abi.t1, flags
-    stack_max 288
+    stack_max 352
     stack_net 0
 end
 contract cb_disp_present_fn
@@ -482,34 +482,34 @@ contract cb_disp_present_fn
 end
 contract cb_disp_teardown_fn
     callback
-    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, cpu
     outputs   abi.ret0, abi.ret1
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
-    stack_max 256
+    stack_max 320
     stack_net 0
 end
 contract cb_disp_reset_fn
     callback
-    inputs    none
+    inputs    cpu
     outputs   none
-    clobbers  abi.t0, abi.t1
-    stack_max 0
+    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.ret0, abi.t0, abi.t1, flags
+    stack_max 96
     stack_net 0
 end
 contract cb_disp_gpu_check_events_fn
     callback
-    inputs    abi.arg0
+    inputs    abi.arg0, cpu
     outputs   abi.ret0
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
-    stack_max 256
+    stack_max 320
     stack_net 0
 end
 contract cb_disp_release_backing_fn
     callback
-    inputs    abi.arg0, abi.arg1, abi.arg2
+    inputs    abi.arg0, abi.arg1, abi.arg2, cpu
     outputs   abi.ret0, abi.ret1
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
-    stack_max 256
+    stack_max 320
     stack_net 0
 end
 contract cb_disp_get_edid_fn

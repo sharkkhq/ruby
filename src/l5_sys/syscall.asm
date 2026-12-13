@@ -310,6 +310,7 @@ end
                 when sc.SYS_THREAD_EXIT then
                     invoke core.core_sys_thread_exit
                 when sc.SYS_THREAD_YIELD then
+                    a0 = 1
                     invoke dev.dev_poll_all
                     invoke core.core_sched_resched
                     r0 = 0
