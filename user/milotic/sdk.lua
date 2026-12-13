@@ -596,3 +596,277 @@ net = {
         return self:fetch({ url = url, method = "POST", headers = hdrs, body = body or "" }, cb)
     end,
 }
+
+-- ---- Multi-Core Isolated-VM Workers Facade (`workers:cores`, `workers:run`, `workers:map`, `workers:all`) ----
+
+local _pending_workers = {}
+local _next_worker_id = 1
+local _worker_q = {}
+local _worker_q_head = 1
+local _worker_q_tail = 0
+local _worker_inflight = 0
+
+local function _enc_val(v, out, depth, seen)
+    local t = type(v)
+    if v == nil then
+        out[#out + 1] = "\0"
+    elseif t == "boolean" then
+        out[#out + 1] = v and "\2" or "\1"
+    elseif t == "number" then
+        if math.type(v) == "integer" then
+            out[#out + 1] = string.pack("<Bi8", 3, v)
+        else
+            out[#out + 1] = string.pack("<Bd", 4, v)
+        end
+    elseif t == "string" then
+        out[#out + 1] = string.pack("<Bs4", 5, v)
+    elseif t == "table" then
+        if depth > 32 then error("workers: table nesting exceeds 32") end
+        if seen[v] then error("workers: cyclic table cannot be transferred") end
+        seen[v] = true
+        out[#out + 1] = "\6"
+        for k, val in pairs(v) do
+            _enc_val(k, out, depth + 1, seen)
+            _enc_val(val, out, depth + 1, seen)
+        end
+        seen[v] = nil
+        out[#out + 1] = "\7"
+    else
+        error("workers: unsupported value type: " .. t)
+    end
+end
+
+local function _worker_pack(v)
+    local out = {}
+    _enc_val(v, out, 0, {})
+    return table.concat(out)
+end
+
+local function _dec_val(s, pos, depth)
+    if depth > 32 then error("workers: decoded table nesting exceeds 32") end
+    if pos > #s then return nil, pos end
+    local tag = string.byte(s, pos)
+    pos = pos + 1
+    if tag == 0 then return nil, pos
+    elseif tag == 1 then return false, pos
+    elseif tag == 2 then return true, pos
+    elseif tag == 3 then return string.unpack("<i8", s, pos)
+    elseif tag == 4 then return string.unpack("<d", s, pos)
+    elseif tag == 5 then return string.unpack("<s4", s, pos)
+    elseif tag == 6 then
+        local tbl = {}
+        while pos <= #s do
+            if string.byte(s, pos) == 7 then
+                return tbl, pos + 1
+            end
+            local k, v
+            k, pos = _dec_val(s, pos, depth + 1)
+            v, pos = _dec_val(s, pos, depth + 1)
+            if k ~= nil then tbl[k] = v end
+        end
+        error("workers: truncated table")
+    else
+        error("workers: invalid wire tag")
+    end
+end
+
+local function _worker_unpack(s)
+    if type(s) ~= "string" or #s == 0 then return nil end
+    local val = _dec_val(s, 1, 0)
+    return val
+end
+
+local function _workers_pump()
+    while _worker_q_head <= _worker_q_tail do
+        local item = _worker_q[_worker_q_head]
+        if ui_worker_submit(item.id, item.code, item.arg, item.fuel) then
+            _worker_q[_worker_q_head] = nil
+            _worker_q_head = _worker_q_head + 1
+            _worker_inflight = _worker_inflight + 1
+            if _worker_q_head > _worker_q_tail then
+                _worker_q_head = 1
+                _worker_q_tail = 0
+            end
+        else
+            break
+        end
+    end
+end
+
+function _sdk_on_worker_done()
+    local job_id = _wrk_id
+    local ok = _wrk_ok
+    local raw = _wrk_res
+    _wrk_id = nil
+    _wrk_ok = nil
+    _wrk_res = nil
+
+    if _worker_inflight > 0 then
+        _worker_inflight = _worker_inflight - 1
+    end
+    _workers_pump()
+
+    local cb = _pending_workers[job_id]
+    _pending_workers[job_id] = nil
+    if type(cb) ~= "function" then return end
+
+    if ok == 1 then
+        local dec_ok, val = pcall(_worker_unpack, raw)
+        if dec_ok then
+            cb(val, nil)
+        else
+            cb(nil, tostring(val))
+        end
+    else
+        cb(nil, (type(raw) == "string" and #raw > 0) and raw or "worker failed")
+    end
+end
+
+local function _workers_run(code, arg, on_done, opts)
+    if type(arg) == "function" then
+        opts = on_done
+        on_done = arg
+        arg = nil
+    end
+    if type(code) ~= "string" then
+        error("workers: expected Lua source string [[ ... ]]")
+    end
+    if #code == 0 or #code > 16384 then
+        local msg = (#code == 0) and "workers: empty code string" or "workers: code exceeds 16 KiB limit"
+        if type(on_done) == "function" then on_done(nil, msg) end
+        return false, msg
+    end
+    local pack_ok, packed = pcall(_worker_pack, arg)
+    if not pack_ok then
+        local msg = tostring(packed)
+        if type(on_done) == "function" then on_done(nil, msg) end
+        return false, msg
+    end
+    if #packed > 65536 then
+        local msg = "workers: argument exceeds 64 KiB limit"
+        if type(on_done) == "function" then on_done(nil, msg) end
+        return false, msg
+    end
+
+    local fuel = (type(opts) == "table" and opts.fuel) or 0
+    local job_id = _next_worker_id
+    _next_worker_id = job_id + 1
+    if type(on_done) == "function" then
+        _pending_workers[job_id] = on_done
+    end
+
+    if _worker_q_head > _worker_q_tail and ui_worker_submit(job_id, code, packed, fuel) then
+        _worker_inflight = _worker_inflight + 1
+        return true, job_id
+    end
+    if _worker_inflight == 0 and _worker_q_head > _worker_q_tail then
+        _pending_workers[job_id] = nil
+        if type(on_done) == "function" then on_done(nil, "workers: pool unavailable") end
+        return false, "workers: pool unavailable"
+    end
+
+    _worker_q_tail = _worker_q_tail + 1
+    _worker_q[_worker_q_tail] = { id = job_id, code = code, arg = packed, fuel = fuel }
+    return true, job_id
+end
+
+local function _workers_map(items, code, on_done, opts)
+    if type(items) ~= "table" then
+        error("workers: expected items table")
+    end
+    if type(code) ~= "string" then
+        error("workers: expected Lua source string [[ ... ]]")
+    end
+    local total = #items
+    if total == 0 then
+        if type(on_done) == "function" then on_done({}, nil) end
+        return true
+    end
+    local results = {}
+    local remaining = total
+    local failed = false
+    for i = 1, total do
+        local idx = i
+        _workers_run(code, items[idx], function(res, err)
+            if failed then return end
+            if err ~= nil then
+                failed = true
+                if type(on_done) == "function" then on_done(nil, err) end
+                return
+            end
+            results[idx] = res
+            remaining = remaining - 1
+            if remaining == 0 and type(on_done) == "function" then
+                on_done(results, nil)
+            end
+        end, opts)
+    end
+    return true
+end
+
+local function _workers_all(tasks, on_done, opts)
+    if type(tasks) ~= "table" then
+        error("workers: expected tasks table")
+    end
+    local total = #tasks
+    if total == 0 then
+        if type(on_done) == "function" then on_done({}, nil) end
+        return true
+    end
+    for i = 1, total do
+        local t = tasks[i]
+        local c = (type(t) == "table") and (t.code or t[1]) or nil
+        if type(c) ~= "string" then
+            error("workers: expected Lua source string [[ ... ]]")
+        end
+    end
+    local results = {}
+    local remaining = total
+    local failed = false
+    for i = 1, total do
+        local idx = i
+        local t = tasks[idx]
+        local tcode = t.code or t[1]
+        local targ = t.arg
+        if targ == nil then targ = t[2] end
+        local topts = t.opts or opts
+        _workers_run(tcode, targ, function(res, err)
+            if failed then return end
+            if err ~= nil then
+                failed = true
+                if type(on_done) == "function" then on_done(nil, err) end
+                return
+            end
+            results[idx] = res
+            remaining = remaining - 1
+            if remaining == 0 and type(on_done) == "function" then
+                on_done(results, nil)
+            end
+        end, topts)
+    end
+    return true
+end
+
+workers = {
+    cores = function()
+        return ui_worker_cores()
+    end,
+    run = function(a1, a2, a3, a4, a5)
+        if a1 == workers then
+            return _workers_run(a2, a3, a4, a5)
+        end
+        return _workers_run(a1, a2, a3, a4)
+    end,
+    map = function(a1, a2, a3, a4, a5)
+        if a1 == workers then
+            return _workers_map(a2, a3, a4, a5)
+        end
+        return _workers_map(a1, a2, a3, a4)
+    end,
+    all = function(a1, a2, a3, a4)
+        if a1 == workers then
+            return _workers_all(a2, a3, a4)
+        end
+        return _workers_all(a1, a2, a3)
+    end,
+}

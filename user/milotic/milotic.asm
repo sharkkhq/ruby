@@ -31,6 +31,7 @@ import "std/gfx/png.asm" as png
 import "std/gfx/qoi.asm" as qoi
 import "std/gfx/blit.asm" as blit
 import "user/lib/system_calls.asm" as usys
+import "user/lib/workers.asm" as workers
 import "user/lib/grd1.asm" as grd1
 import "user/lib/storage.asm" as storage
 import "user/gfs/protocol/storage_protocol.asm" as sproto
@@ -68,6 +69,7 @@ KEY_DATA_RX_1    = 11
 KEY_DATA_TO_0    = 12
 KEY_DATA_TO_1    = 13
 KEY_NET_HTTP     = 60
+KEY_WORKER       = 70
 
 ANIM_FRAME_NS           = 16000000
 KAHLUA_OUT_CAP          = 2048
@@ -82,6 +84,15 @@ FS_READ_MAX_BYTES       = 262144
 READER_KIND_NONE        = 0
 READER_KIND_FILE        = 1
 READER_KIND_VMO         = 2
+
+WORKER_MAX_THREADS      = 4
+WORKER_HEAP_BYTES       = 524288
+WORKER_MAX_INFLIGHT     = 16
+WORKER_CODE_CAP         = 16384
+WORKER_ARG_CAP          = 65536
+WORKER_RES_CAP          = 65536
+WORKER_DEFAULT_FUEL     = 50000000
+WORKER_MAX_FUEL         = 250000000
 
 // ============================================================================
 // OS Runtime State (small BSS; large arenas live in private RW VmObjs)
@@ -146,6 +157,37 @@ struct RuntimeState, layout=c
     volumes_h:           u64            // +0x330 optional /Volumes OSP v1 ChannelEnd (Slot 11)
 end
 assert RuntimeState.SIZE == 0x340
+
+struct WorkerJobSlot, layout=c
+    state:      u32                     // +0x00  0=free, 1=queued/running, 2=done (atomic acquire/release)
+    ok:         u32                     // +0x04  1=success, 0=error
+    job_id:     u64                     // +0x08  monotonic job id from Lua
+    fuel:       u32                     // +0x10  fuel budget (clamped to [1, WORKER_MAX_FUEL])
+    code_len:   u32                     // +0x14  <= WORKER_CODE_CAP
+    arg_len:    u32                     // +0x18  <= WORKER_ARG_CAP
+    res_len:    u32                     // +0x1C  <= WORKER_RES_CAP
+    code_buf:   u8[WORKER_CODE_CAP]     // +0x20  16 KiB
+    arg_buf:    u8[WORKER_ARG_CAP]      // +0x4020 64 KiB
+    res_buf:    u8[WORKER_RES_CAP]      // +0x14020 64 KiB
+end
+assert WorkerJobSlot.SIZE == 147488
+
+WORKER_SLOTS_BYTES = ((WORKER_MAX_INFLIGHT * WorkerJobSlot.SIZE) + 4095) & ~4095
+WORKER_VMS_OFF     = WORKER_SLOTS_BYTES
+WORKER_HEAPS_OFF   = WORKER_SLOTS_BYTES + 4096
+
+struct WorkerRuntime, layout=c
+    initialized:   u32                  // +0x00  0=not init, 1=ready
+    num_workers:   u32                  // +0x04  1..4
+    wake_pending:  u32                  // +0x08  atomic coalesced doorbell flag (0 or 1)
+    _pad0:         u32                  // +0x0C
+    arena_vmo_h:   u64                  // +0x10  single RW VmObj handle
+    arena_va:      u64                  // +0x18  mapped RW VA
+    arena_bytes:   u64                  // +0x20  exact mapped byte length
+    rx_h:          u64                  // +0x28  doorbell ChannelEnd RX (bound at KEY_WORKER)
+    tx_h:          u64                  // +0x30  doorbell ChannelEnd TX
+end
+assert WorkerRuntime.SIZE == 0x38
 
 // ============================================================================
 // Machine-Checked Dual-Arch Contracts (100% Local Routine Coverage)
@@ -330,6 +372,69 @@ end
 contract os_net_fetch
     inputs    abi.arg0, abi.arg1
     outputs   abi.ret0
+    clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
+    stack_max 512
+    stack_net 0
+end
+
+contract wrk_atomic_load_u32
+    inputs    abi.arg0
+    outputs   abi.ret0
+    clobbers  abi.ret0
+    stack_max 0
+    stack_net 0
+end
+
+contract wrk_atomic_store_u32
+    inputs    abi.arg0, abi.arg1
+    clobbers  none
+    stack_max 0
+    stack_net 0
+end
+
+contract wrk_atomic_xchg_u32
+    inputs    abi.arg0, abi.arg1
+    outputs   abi.ret0
+    clobbers  abi.ret0, abi.t0, abi.t1, flags
+    stack_max 0
+    stack_net 0
+end
+
+contract worker_lazy_init
+    inputs    none
+    outputs   abi.ret0
+    clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
+    stack_max 512
+    stack_net 0
+end
+
+contract worker_exec_job
+    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+    outputs   abi.ret0
+    clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
+    stack_max 512
+    stack_net 0
+end
+
+contract os_worker_submit
+    inputs    abi.arg0, abi.arg1
+    outputs   abi.ret0
+    clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
+    stack_max 512
+    stack_net 0
+end
+
+contract handle_worker_event
+    inputs    none
+    outputs   none
+    clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
+    stack_max 512
+    stack_net 0
+end
+
+contract worker_shutdown_if_init
+    inputs    none
+    outputs   none
     clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
     stack_max 512
     stack_net 0
@@ -549,6 +654,69 @@ region rodata, alloc, align=16
     str_user_op:              byte "__user_op"
     str_ui_lock_session:      byte "ui_lock_session"
     str_ui_net_fetch:         byte "ui_net_fetch"
+    str_ui_worker_cores:      byte "ui_worker_cores"
+    str_ui_worker_submit:     byte "ui_worker_submit"
+    str_wrk_code:             byte "_code"
+    str_wrk_arg:              byte "_arg"
+    str_wrk_res:              byte "_res"
+    str_wrk_id:               byte "_wrk_id"
+    str_wrk_ok:               byte "_wrk_ok"
+    str_wrk_res_g:            byte "_wrk_res"
+    str_wrk_cb:               byte "_sdk_on_worker_done()"
+    str_wrk_cb_end:
+    str_wrk_err_init:         byte "worker vm init failed"
+    str_wrk_err_ovf:          byte "worker result exceeds 64 KiB limit"
+    str_wrk_err_fuel:         byte "worker fuel exceeded"
+    str_wrk_err_fail:         byte "worker execution failed"
+    str_worker_boot:
+        byte "local function _e(v,o,d,s)", 10
+        byte "local t=type(v)", 10
+        byte "if v==nil then o[#o+1]=string.char(0)", 10
+        byte "elseif t=='boolean' then o[#o+1]=string.char(v and 2 or 1)", 10
+        byte "elseif t=='number' then o[#o+1]=math.type(v)=='integer' and string.pack('<Bi8',3,v) or string.pack('<Bd',4,v)", 10
+        byte "elseif t=='string' then o[#o+1]=string.pack('<Bs4',5,v)", 10
+        byte "elseif t=='table' then", 10
+        byte "if d>32 then error('workers: table nesting exceeds 32') end", 10
+        byte "if s[v] then error('workers: cyclic table cannot be transferred') end", 10
+        byte "s[v]=true;o[#o+1]=string.char(6)", 10
+        byte "for k,val in pairs(v) do _e(k,o,d+1,s);_e(val,o,d+1,s) end", 10
+        byte "s[v]=nil;o[#o+1]=string.char(7)", 10
+        byte "else error('workers: unsupported return type: '..t) end", 10
+        byte "end", 10
+        byte "local function _d(s,p,d)", 10
+        byte "if d>32 then error('workers: table nesting exceeds 32') end", 10
+        byte "if p>#s then return nil,p end", 10
+        byte "local g=string.byte(s,p);p=p+1", 10
+        byte "if g==0 then return nil,p", 10
+        byte "elseif g==1 then return false,p", 10
+        byte "elseif g==2 then return true,p", 10
+        byte "elseif g==3 then return string.unpack('<i8',s,p)", 10
+        byte "elseif g==4 then return string.unpack('<d',s,p)", 10
+        byte "elseif g==5 then return string.unpack('<s4',s,p)", 10
+        byte "elseif g==6 then", 10
+        byte "local t={}", 10
+        byte "while p<=#s do", 10
+        byte "if string.byte(s,p)==7 then return t,p+1 end", 10
+        byte "local k,v;k,p=_d(s,p,d+1);v,p=_d(s,p,d+1)", 10
+        byte "if k~=nil then t[k]=v end", 10
+        byte "end", 10
+        byte "error('workers: truncated table')", 10
+        byte "else error('workers: invalid wire tag') end", 10
+        byte "end", 10
+        byte "arg=nil", 10
+        byte "if type(_arg)=='string' and #_arg>0 then arg=_d(_arg,1,0) end", 10
+        byte "local f,e=load('return '.._code)", 10
+        byte "local r", 10
+        byte "if f then", 10
+        byte "local v=f(arg)", 10
+        byte "if type(v)=='function' then r=v(arg) else r=v end", 10
+        byte "else", 10
+        byte "f,e=load(_code)", 10
+        byte "if not f then error(e) end", 10
+        byte "r=f(arg)", 10
+        byte "end", 10
+        byte "local o={};_e(r,o,0,{});_res=table.concat(o)", 10
+    str_worker_boot_end:
     str_http_m:               byte "_http_m"
     str_http_h:               byte "_http_h"
     str_http_b:               byte "_http_b"
@@ -585,6 +753,8 @@ end
 
 region bss, write, nobits, align=16
     rstate:       reserve u8[RuntimeState.SIZE]
+    wstate:       reserve u8[WorkerRuntime.SIZE]
+    worker_pool:  reserve u8[workers.WorkerPool.SIZE]
     runner:       reserve u8[rcore.RunnerState.SIZE]
     bfiles:       reserve u8[rcore.BundleFiles.SIZE]
     font_svc:     reserve u8[font.Service.SIZE]
@@ -4227,6 +4397,24 @@ region text, exec, align=16
                     invoke rcore.push_user_op_result
                     nret = 1
 
+                elseif nid:32 == rcore.NAT_UI_WORKER_CORES then
+                    invoke usys.u_cpu_count
+                    a2 := r0
+                    a0 := vmp
+                    a1 := nargs
+                    invoke rcore.push_int_result
+                    nret := r0
+
+                elseif nid:32 == rcore.NAT_UI_WORKER_SUBMIT then
+                    a0 := vmp
+                    a1 := nargs
+                    invoke os_worker_submit
+                    a2 := r0
+                    a0 := vmp
+                    a1 := nargs
+                    invoke rcore.push_bool_result
+                    nret := r0
+
                 else
                     addr @a0, runner
                     a1 := vmp
@@ -4637,6 +4825,18 @@ region text, exec, align=16
                 invoke kvm.kahlua_vm_register_native
 
                 addr @a0, kahlua_vm
+                addr @a1, str_ui_worker_cores
+                a2 = 15
+                a3 = rcore.NAT_UI_WORKER_CORES
+                invoke kvm.kahlua_vm_register_native
+
+                addr @a0, kahlua_vm
+                addr @a1, str_ui_worker_submit
+                a2 = 16
+                a3 = rcore.NAT_UI_WORKER_SUBMIT
+                invoke kvm.kahlua_vm_register_native
+
+                addr @a0, kahlua_vm
                 invoke rcore.register_kahlua_globals
             end
             ret
@@ -4964,6 +5164,686 @@ region text, exec, align=16
                 end
                 goto .drain
             .done:
+            end
+            ret
+        end
+
+    // =========================================================================
+    // Multi-Core Isolated-VM Workers Runtime (Lazy-Init, Coalesced Doorbell)
+    // =========================================================================
+
+    // wrk_atomic_load_u32(arg0=addr) -> ret0=val (acquire)
+    align 4
+    wrk_atomic_load_u32:
+if_arch x86
+        mov eax, dword [rdi]
+        ret
+elseif_arch aarch64
+        ldar w0, [x0]
+        ret
+end
+
+    // wrk_atomic_store_u32(arg0=addr, arg1=val) (release)
+    align 4
+    wrk_atomic_store_u32:
+if_arch x86
+        mov dword [rdi], esi
+        ret
+elseif_arch aarch64
+        stlr w1, [x0]
+        ret
+end
+
+    // wrk_atomic_xchg_u32(arg0=addr, arg1=new_val) -> ret0=old_val (full seq_cst barrier)
+    align 4
+    wrk_atomic_xchg_u32:
+if_arch x86
+        mov eax, esi
+        xchg dword [rdi], eax
+        ret
+elseif_arch aarch64
+        mov x9, x0
+    .a64_xchg_retry:
+        ldaxr w0, [x9]
+        stlxr w10, w1, [x9]
+        cbnz w10, .a64_xchg_retry
+        dmb ish
+        ret
+end
+
+    // worker_lazy_init() -> ret0 (1 ok, 0 fail)
+    // Allocates ONE single RW VmObj [16 JobSlots | Worker VMs | num_w * 512 KiB Heaps],
+    // ONE doorbell channel pair bound to rstate.port_h at KEY_WORKER, and spawns num_w workers.
+    align 4
+    worker_lazy_init:
+        do
+            let nwrk @ abi.s0, arena_b @ abi.s1, arena_va @ abi.s2, arena_vmo @ abi.s3, tx_h @ abi.s4, rx_h @ abi.s5
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
+
+            addr @t0, wstate
+            t1:32 = mem32[t0 + WorkerRuntime.initialized]
+            if t1:32 ~= 0 then
+                r0 = 1
+                ret
+            end
+
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, abi.s5, locals(pair: u64[2]), align 16
+                arena_va = 0
+                arena_vmo = 0
+                tx_h = 0
+                rx_h = 0
+
+                // num_w = clamp(cpus > 1 ? cpus - 1 : 1, 1, WORKER_MAX_THREADS)
+                invoke usys.u_cpu_count
+                if r0 >u 1 then
+                    r0 -= 1
+                else
+                    r0 = 1
+                end
+                if r0 >u WORKER_MAX_THREADS then
+                    r0 = WORKER_MAX_THREADS
+                end
+                nwrk := r0
+
+                // arena_bytes = WORKER_HEAPS_OFF + nwrk * 512 KiB
+                arena_b := nwrk
+                arena_b <<= 19
+                movi @t0, WORKER_HEAPS_OFF
+                arena_b += t0
+
+                a0 := arena_b
+                invoke rt.alloc_rw_vmo
+                if r0 == 0 then
+                    goto .fail
+                end
+                arena_va := r0
+                arena_vmo := r1
+
+                // Create 4-slot coalesced doorbell ChannelEnd pair (tx_h, rx_h)
+                a0 = sc.SYS_CHAN_CREATE
+                movi @a1, proto.HANDLE_SELF_JOB
+                a2 = 4
+                a3 = 0
+                addr_stack @a4, frame.pair
+                a5 = 0
+                invoke usys.u_syscall5
+                if r1 ~= err.OK then
+                    goto .fail
+                end
+                addr_stack @t0, frame.pair
+                tx_h = mem64[t0 + 0]
+                rx_h = mem64[t0 + 8]
+
+                // Bind rx_h onto rstate.port_h at KEY_WORKER = 70
+                addr @t0, rstate
+                a1 = mem64[t0 + RuntimeState.port_h]
+                if a1 == 0 then
+                    goto .fail
+                end
+                a0 = sc.SYS_PORT_BIND
+                a2 := rx_h
+                a3 = ipc.SIG_READABLE | ipc.SIG_PEER_CLOSED
+                a4 = KEY_WORKER
+                a5 = 0
+                invoke usys.u_syscall5
+                if r1 ~= err.OK then
+                    goto .fail
+                end
+
+                // Populate wstate BEFORE spawning workers so workers observe valid arena_va / tx_h
+                addr @t0, wstate
+                mem32[t0 + WorkerRuntime.num_workers] = nwrk:32
+                t1 = 0
+                mem32[t0 + WorkerRuntime.wake_pending] = t1:32
+                mem64[t0 + WorkerRuntime.arena_vmo_h] = arena_vmo
+                mem64[t0 + WorkerRuntime.arena_va] = arena_va
+                mem64[t0 + WorkerRuntime.arena_bytes] = arena_b
+                mem64[t0 + WorkerRuntime.rx_h] = rx_h
+                mem64[t0 + WorkerRuntime.tx_h] = tx_h
+
+                addr @a0, worker_pool
+                a1 := nwrk
+                invoke workers.init
+                if r0 ~= 0 then
+                    goto .fail
+                end
+
+                addr @t0, wstate
+                t1 = 1
+                mem32[t0 + WorkerRuntime.initialized] = t1:32
+                r0 = 1
+                goto .done
+
+            .fail:
+                if tx_h ~= 0 then
+                    a0 = sc.SYS_HANDLE_CLOSE
+                    a1 := tx_h
+                    a2 = 0
+                    a3 = 0
+                    a4 = 0
+                    a5 = 0
+                    invoke usys.u_syscall5
+                end
+                if rx_h ~= 0 then
+                    a0 = sc.SYS_HANDLE_CLOSE
+                    a1 := rx_h
+                    a2 = 0
+                    a3 = 0
+                    a4 = 0
+                    a5 = 0
+                    invoke usys.u_syscall5
+                end
+                if arena_vmo ~= 0 then
+                    a0 := arena_vmo
+                    a1 := arena_va
+                    a2 := arena_b
+                    invoke rt.free_vmo
+                end
+                addr @t0, wstate
+                t1 = 0
+                mem32[t0 + WorkerRuntime.initialized] = t1:32
+                mem32[t0 + WorkerRuntime.num_workers] = t1:32
+                mem64[t0 + WorkerRuntime.arena_vmo_h] = t1
+                mem64[t0 + WorkerRuntime.arena_va] = t1
+                mem64[t0 + WorkerRuntime.arena_bytes] = t1
+                mem64[t0 + WorkerRuntime.rx_h] = t1
+                mem64[t0 + WorkerRuntime.tx_h] = t1
+                r0 = 0
+            .done:
+            end
+            ret
+        end
+
+    // worker_exec_job(arg0=slot_idx, arg1=tag, arg2=worker_id, arg3=notify_chan_h) -> ret0=0
+    // Runs on a background worker thread using its exclusively-owned isolated Kahlua VM & 512 KiB heap.
+    align 4
+    worker_exec_job:
+        do
+            let slot_p @ abi.s0, wvm_p @ abi.s1, wheap_p @ abi.s2, widx @ abi.s3, res_p @ abi.s4
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
+
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(dummy: u64, desc: u8[ipc.ChanMsgDesc.SIZE]), align 16
+                // Compute 0-based worker index from worker_id (1..num_workers)
+                widx = 0
+                if a2 >u 0 then
+                    widx := a2
+                    widx -= 1
+                end
+                addr @t0, wstate
+                t1:32 = mem32[t0 + WorkerRuntime.num_workers]
+                if widx >=u t1 then
+                    widx = 0
+                end
+
+                // Compute slot_p = arena_va + slot_idx * WorkerJobSlot.SIZE
+                slot_p = mem64[t0 + WorkerRuntime.arena_va]
+                movi @t1, WorkerJobSlot.SIZE
+                while a0 >u 0 do
+                    slot_p += t1
+                    a0 -= 1
+                end
+
+                // Compute wvm_p = arena_va + WORKER_VMS_OFF + widx * KAHLUA_VM_SIZE (256)
+                wvm_p = mem64[t0 + WorkerRuntime.arena_va]
+                movi @t1, WORKER_VMS_OFF
+                wvm_p += t1
+                t1 := widx
+                t1 <<= 8
+                wvm_p += t1
+
+                // Compute wheap_p = arena_va + WORKER_HEAPS_OFF + widx * WORKER_HEAP_BYTES (512 KiB)
+                wheap_p = mem64[t0 + WorkerRuntime.arena_va]
+                movi @t1, WORKER_HEAPS_OFF
+                wheap_p += t1
+                t1 := widx
+                t1 <<= 19
+                wheap_p += t1
+
+                // res_p = slot_p + WorkerJobSlot.res_buf
+                res_p := slot_p
+                movi @t1, WorkerJobSlot.res_buf
+                res_p += t1
+
+                // 1. Initialize fresh isolated Kahlua VM (zero host UI/FS/Net bindings, JIT disabled)
+                a0 := wvm_p
+                a1 := wheap_p
+                movi @a2, WORKER_HEAP_BYTES
+                invoke kvm.kahlua_vm_init
+                if r0 ~= 0 then
+                    a0 := res_p
+                    addr @a1, str_wrk_err_init
+                    a2 = 21
+                    invoke mem.copy
+                    t0 = 0
+                    mem32[slot_p + WorkerJobSlot.ok] = t0:32
+                    t0 = 21
+                    mem32[slot_p + WorkerJobSlot.res_len] = t0:32
+                    goto .finish
+                end
+
+                // 2. Stage _ENV._code and _ENV._arg
+                a0 := wvm_p
+                addr @a1, str_wrk_code
+                a2 = 5
+                a3 := slot_p
+                a3 += WorkerJobSlot.code_buf
+                a4:32 = mem32[slot_p + WorkerJobSlot.code_len]
+                invoke rcore.set_vm_global_bytes
+
+                a0 := wvm_p
+                addr @a1, str_wrk_arg
+                a2 = 4
+                a3 := slot_p
+                movi @t0, WorkerJobSlot.arg_buf
+                a3 += t0
+                a4:32 = mem32[slot_p + WorkerJobSlot.arg_len]
+                invoke rcore.set_vm_global_bytes
+
+                // 3. Evaluate worker bootstrap wrapper directly into slot.res_buf for error capture
+                a0 := wvm_p
+                addr @a1, str_worker_boot
+                addr @a2, str_worker_boot_end
+                a2 -= a1
+                a3:32 = mem32[slot_p + WorkerJobSlot.fuel]
+                a4 := res_p
+                movi @a5, WORKER_RES_CAP
+                invoke kvm.kahlua_vm_eval
+                if r1:32 ~= 0 then
+                    t0 = 0
+                    mem32[slot_p + WorkerJobSlot.ok] = t0:32
+                    movi @t1, WORKER_RES_CAP
+                    if r0 >u t1 then
+                        r0 := t1
+                    end
+                    if r0 == 0 then
+                        if r1:32 == 3 then
+                            a0 := res_p
+                            addr @a1, str_wrk_err_fuel
+                            a2 = 20
+                            invoke mem.copy
+                            r0 = 20
+                        else
+                            a0 := res_p
+                            addr @a1, str_wrk_err_fail
+                            a2 = 23
+                            invoke mem.copy
+                            r0 = 23
+                        end
+                    end
+                    mem32[slot_p + WorkerJobSlot.res_len] = r0:32
+                    goto .finish
+                end
+
+                // 4. Read _ENV._res directly from wvm.env (bypasses KAHLUA_OUT_CAP!)
+                a0 := wvm_p
+                addr @a1, str_wrk_res
+                a2 = 4
+                a3 := res_p
+                movi @a4, WORKER_RES_CAP
+                invoke rcore.copy_vm_global_bytes
+                if r1:32 == 2 then
+                    a0 := res_p
+                    addr @a1, str_wrk_err_ovf
+                    a2 = 34
+                    invoke mem.copy
+                    t0 = 0
+                    mem32[slot_p + WorkerJobSlot.ok] = t0:32
+                    t0 = 34
+                    mem32[slot_p + WorkerJobSlot.res_len] = t0:32
+                else
+                    t0 = 1
+                    mem32[slot_p + WorkerJobSlot.ok] = t0:32
+                    mem32[slot_p + WorkerJobSlot.res_len] = r0:32
+                end
+
+            .finish:
+                // Release-store slot.state = 2 (done)
+                a0 := slot_p
+                a1 = 2
+                invoke wrk_atomic_store_u32
+
+                // Coalesced atomic wake doorbell: send 8B message ONLY on 0 -> 1 transition!
+                addr @a0, wstate
+                a0 += WorkerRuntime.wake_pending
+                a1 = 1
+                invoke wrk_atomic_xchg_u32
+                if r0 == 0 then
+                    addr_stack @t0, frame.dummy
+                    a3 = 1
+                    mem64[t0] = a3
+
+                    addr_stack @t1, frame.desc
+                    mem64[t1 + ipc.ChanMsgDesc.bytes_ptr] = t0
+                    a3 = 0
+                    mem64[t1 + ipc.ChanMsgDesc.handles_ptr] = a3
+                    a4 = 8
+                    mem32[t1 + ipc.ChanMsgDesc.bytes_len] = a4:32
+                    mem32[t1 + ipc.ChanMsgDesc.handles_len] = a3:32
+                    mem32[t1 + ipc.ChanMsgDesc.flags] = a3:32
+                    mem32[t1 + ipc.ChanMsgDesc.pad] = a3:32
+
+                    a0 = sc.SYS_CHAN_SEND
+                    addr @t0, wstate
+                    a1 = mem64[t0 + WorkerRuntime.tx_h]
+                    a2 := t1
+                    a3 = 0
+                    a4 = 0
+                    a5 = 0
+                    invoke usys.u_syscall5
+                end
+
+                r0 = 0
+            end
+            ret
+        end
+
+    // os_worker_submit(arg0=vmp, arg1=nargs) -> ret0 (1 submitted, 0 busy/error)
+    // ui_worker_submit(job_id, code_str, arg_str, fuel_opt) -> boolean
+    align 4
+    os_worker_submit:
+        do
+            let vmp @ abi.s0, nargs @ abi.s1, slot_i @ abi.s2, slot_p @ abi.s3, c_ptr @ abi.s4, c_len @ abi.s5
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
+
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, abi.s5, locals(jid: u64, a_ptr: u64, a_len: u64, fuel: u64), align 16
+                vmp := a0
+                nargs := a1
+
+                // Lazy-init worker pool on very first submission (zero overhead if never called!)
+                invoke worker_lazy_init
+                if r0 == 0 then
+                    r0 = 0
+                    goto .done
+                end
+
+                // Extract & validate arguments before claiming a slot
+                a0 := vmp
+                a1 := nargs
+                a2 = 0
+                a3 = 0
+                invoke rcore.extract_int_arg
+                mem64[stack + frame.jid] = r0
+
+                a0 := vmp
+                a1 := nargs
+                a2 = 1
+                invoke rcore.extract_str_span
+                c_ptr := r0
+                c_len := r1
+                if c_ptr == 0 then
+                    r0 = 0
+                    goto .done
+                end
+                if c_len == 0 then
+                    r0 = 0
+                    goto .done
+                end
+                movi @t0, WORKER_CODE_CAP
+                if c_len >u t0 then
+                    r0 = 0
+                    goto .done
+                end
+
+                a0 := vmp
+                a1 := nargs
+                a2 = 2
+                invoke rcore.extract_str_span
+                mem64[stack + frame.a_ptr] = r0
+                mem64[stack + frame.a_len] = r1
+                movi @t0, WORKER_ARG_CAP
+                if r1 >u t0 then
+                    r0 = 0
+                    goto .done
+                end
+
+                a0 := vmp
+                a1 := nargs
+                a2 = 3
+                movi @a3, WORKER_DEFAULT_FUEL
+                invoke rcore.extract_int_arg
+                if r0 <=s 0 then
+                    movi @r0, WORKER_DEFAULT_FUEL
+                end
+                movi @t0, WORKER_MAX_FUEL
+                if r0 >u t0 then
+                    r0 := t0
+                end
+                mem64[stack + frame.fuel] = r0
+
+                // Scan slots[0..15] for a free slot (state == 0)
+                addr @t0, wstate
+                slot_p = mem64[t0 + WorkerRuntime.arena_va]
+                slot_i = 0
+            .find_slot:
+                if slot_i >=u WORKER_MAX_INFLIGHT then
+                    r0 = 0
+                    goto .done
+                end
+                a0 := slot_p
+                invoke wrk_atomic_load_u32
+                if r0 == 0 then
+                    goto .got_slot
+                end
+                movi @t0, WorkerJobSlot.SIZE
+                slot_p += t0
+                slot_i += 1
+                goto .find_slot
+
+            .got_slot:
+                t0 = mem64[stack + frame.jid]
+                mem64[slot_p + WorkerJobSlot.job_id] = t0
+                t0 = 0
+                mem32[slot_p + WorkerJobSlot.ok] = t0:32
+                mem32[slot_p + WorkerJobSlot.res_len] = t0:32
+                t0 = mem64[stack + frame.fuel]
+                mem32[slot_p + WorkerJobSlot.fuel] = t0:32
+                mem32[slot_p + WorkerJobSlot.code_len] = c_len:32
+                t0 = mem64[stack + frame.a_len]
+                mem32[slot_p + WorkerJobSlot.arg_len] = t0:32
+
+                a0 := slot_p
+                a0 += WorkerJobSlot.code_buf
+                a1 := c_ptr
+                a2 := c_len
+                invoke mem.copy
+
+                a2 = mem64[stack + frame.a_len]
+                a1 = mem64[stack + frame.a_ptr]
+                if a2 ~= 0 then
+                    if a1 ~= 0 then
+                        a0 := slot_p
+                        movi @t0, WorkerJobSlot.arg_buf
+                        a0 += t0
+                        invoke mem.copy
+                    end
+                end
+
+                // Release-store slot.state = 1 (queued/running)
+                a0 := slot_p
+                a1 = 1
+                invoke wrk_atomic_store_u32
+
+                // Submit to background worker pool (notify_chan_h = 0 -> coalesced doorbell)
+                addr @a0, worker_pool
+                addr @a1, worker_exec_job
+                a2 := slot_i
+                a3 = 0
+                a4 = 0
+                invoke workers.submit
+                if r0 == 0 then
+                    a0 := slot_p
+                    a1 = 0
+                    invoke wrk_atomic_store_u32
+                    r0 = 0
+                    goto .done
+                end
+
+                r0 = 1
+            .done:
+            end
+            ret
+        end
+
+    // handle_worker_event() — drains coalesced doorbell, harvests completed WorkerJobSlots into Lua
+    align 4
+    handle_worker_event:
+        do
+            let slot_i @ abi.s0, slot_p @ abi.s1, jid @ abi.s2, ok_v @ abi.s3, rlen @ abi.s4
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
+
+            addr @t0, wstate
+            t1:32 = mem32[t0 + WorkerRuntime.initialized]
+            if t1:32 == 0 then
+                ret
+            end
+
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(dummy: u64, rx_h_tmp: u64), align 16
+                // 1. Drain all pending doorbell messages
+            .drain_db:
+                addr @t0, wstate
+                a0 = mem64[t0 + WorkerRuntime.rx_h]
+                if a0 == 0 then
+                    goto .done
+                end
+                addr_stack @a1, frame.dummy
+                a2 = 8
+                addr_stack @a3, frame.rx_h_tmp
+                invoke window.receive_event
+                if r1 == err.OK then
+                    goto .drain_db
+                end
+
+                // 2. Clear wake_pending with full atomic barrier BEFORE scanning slots (zero lost wakeups!)
+                addr @a0, wstate
+                a0 += WorkerRuntime.wake_pending
+                a1 = 0
+                invoke wrk_atomic_xchg_u32
+
+                // 3. Scan slots[0..15] for completed jobs (state == 2)
+                addr @t0, wstate
+                slot_p = mem64[t0 + WorkerRuntime.arena_va]
+                slot_i = 0
+            .scan_loop:
+                if slot_i >=u WORKER_MAX_INFLIGHT then
+                    goto .done
+                end
+                a0 := slot_p
+                invoke wrk_atomic_load_u32
+                if r0 == 2 then
+                    jid = mem64[slot_p + WorkerJobSlot.job_id]
+                    ok_v:32 = mem32[slot_p + WorkerJobSlot.ok]
+                    rlen:32 = mem32[slot_p + WorkerJobSlot.res_len]
+                    movi @t0, WORKER_RES_CAP
+                    if rlen >u t0 then
+                        rlen := t0
+                    end
+
+                    // Stage (_wrk_id, _wrk_ok, _wrk_res) into main Kahlua VM
+                    addr @a0, kahlua_vm
+                    addr @a1, str_wrk_id
+                    a2 = 7
+                    a3 := jid
+                    invoke rcore.set_vm_global_int
+
+                    addr @a0, kahlua_vm
+                    addr @a1, str_wrk_ok
+                    a2 = 7
+                    a3 := ok_v
+                    invoke rcore.set_vm_global_int
+
+                    addr @a0, kahlua_vm
+                    addr @a1, str_wrk_res_g
+                    a2 = 8
+                    a3 := slot_p
+                    movi @t0, WorkerJobSlot.res_buf
+                    a3 += t0
+                    a4 := rlen
+                    invoke rcore.set_vm_global_bytes
+
+                    // Release slot BEFORE invoking Lua so _sdk_on_worker_done() can pump FIFO queue into it!
+                    a0 := slot_p
+                    a1 = 0
+                    invoke wrk_atomic_store_u32
+
+                    addr @a0, str_wrk_cb
+                    addr @a1, str_wrk_cb_end
+                    a1 -= a0
+                    movi @a2, rcore.KAHLUA_CALLBACK_FUEL
+                    invoke eval_kahlua_checked
+
+                    addr @t0, runner
+                    t1:32 = mem32[t0 + rcore.RunnerState.should_exit]
+                    if t1:32 ~= 0 then
+                        goto .done
+                    end
+                end
+                movi @t0, WorkerJobSlot.SIZE
+                slot_p += t0
+                slot_i += 1
+                goto .scan_loop
+
+            .done:
+            end
+            ret
+        end
+
+    // worker_shutdown_if_init() — cleanly stops background worker threads & frees VMO/channels on exit
+    align 4
+    worker_shutdown_if_init:
+        do
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let t0 @ abi.t0, t1 @ abi.t1
+
+            addr @t0, wstate
+            t1:32 = mem32[t0 + WorkerRuntime.initialized]
+            if t1:32 == 0 then
+                ret
+            end
+
+            frame save abi.lr, align 16
+                addr @a0, worker_pool
+                invoke workers.shutdown
+
+                addr @t0, wstate
+                a1 = mem64[t0 + WorkerRuntime.tx_h]
+                if a1 ~= 0 then
+                    a0 = sc.SYS_HANDLE_CLOSE
+                    a2 = 0
+                    a3 = 0
+                    a4 = 0
+                    a5 = 0
+                    invoke usys.u_syscall5
+                end
+
+                addr @t0, wstate
+                a1 = mem64[t0 + WorkerRuntime.rx_h]
+                if a1 ~= 0 then
+                    a0 = sc.SYS_HANDLE_CLOSE
+                    a2 = 0
+                    a3 = 0
+                    a4 = 0
+                    a5 = 0
+                    invoke usys.u_syscall5
+                end
+
+                addr @t0, wstate
+                a0 = mem64[t0 + WorkerRuntime.arena_vmo_h]
+                a1 = mem64[t0 + WorkerRuntime.arena_va]
+                a2 = mem64[t0 + WorkerRuntime.arena_bytes]
+                invoke rt.free_vmo
+
+                addr @t0, wstate
+                t1 = 0
+                mem32[t0 + WorkerRuntime.initialized] = t1:32
+                mem64[t0 + WorkerRuntime.arena_vmo_h] = t1
+                mem64[t0 + WorkerRuntime.arena_va] = t1
+                mem64[t0 + WorkerRuntime.arena_bytes] = t1
+                mem64[t0 + WorkerRuntime.rx_h] = t1
+                mem64[t0 + WorkerRuntime.tx_h] = t1
             end
             ret
         end
@@ -6368,6 +7248,21 @@ region text, exec, align=16
 
             invoke register_kahlua_bindings
 
+            // 8b. Create single Port (cap 32) BEFORE evaluating sdk.lua / main.lua so top-level
+            //     workers:run(...) / async bindings can bind onto rstate.port_h immediately!
+            a0 = sc.SYS_PORT_CREATE
+            movi @a1, proto.HANDLE_SELF_JOB
+            a2 = 32
+            a3 = 0
+            a4 = 0
+            a5 = 0
+            invoke usys.u_syscall5
+            if r1 ~= err.OK then
+                goto .exit_fail
+            end
+            addr @t0, rstate
+            mem64[t0 + RuntimeState.port_h] = r0
+
             // 9a. Evaluate embedded RO Milotic Lua App SDK prelude (sdk.lua)
             addr @a0, sdk_lua_start
             addr @a1, sdk_lua_end
@@ -6388,21 +7283,9 @@ region text, exec, align=16
                 end
             end
 
-            // 10. Create single Port (cap 32) and bind Slot 3 (HANDLE_WINDOW)
-            a0 = sc.SYS_PORT_CREATE
-            movi @a1, proto.HANDLE_SELF_JOB
-            a2 = 32
-            a3 = 0
-            a4 = 0
-            a5 = 0
-            invoke usys.u_syscall5
-            if r1 ~= err.OK then
-                goto .exit_fail
-            end
+            // 10. Bind Slot 3 (HANDLE_WINDOW) onto rstate.port_h
             addr @t0, rstate
-            mem64[t0 + RuntimeState.port_h] = r0
-
-            a1 := r0
+            a1 = mem64[t0 + RuntimeState.port_h]
             a0 = sc.SYS_PORT_BIND
             movi @a2, proto.HANDLE_WINDOW
             a3 = ipc.SIG_READABLE | ipc.SIG_PEER_CLOSED
@@ -6638,6 +7521,8 @@ region text, exec, align=16
                     end
                 elseif key == KEY_NET_HTTP then
                     invoke handle_net_http_event
+                elseif key == KEY_WORKER then
+                    invoke handle_worker_event
                 end
                 i += 1
             end
@@ -6650,6 +7535,9 @@ region text, exec, align=16
             goto .wait_loop
 
         .exit_ok:
+            // Cleanly stop any lazy-initialized background workers before releasing VMOs
+            invoke worker_shutdown_if_init
+
             // Cleanly close window & release backing VMOs
             movi @a0, proto.HANDLE_WINDOW
             invoke window.close
@@ -6704,6 +7592,7 @@ region text, exec, align=16
 
     // ---- Shared Library Code Emits (Zero Duplication) ----
     emit usys.text
+    emit workers.text
     emit mem.text
     emit str.text
     emit toml.text
