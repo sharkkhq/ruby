@@ -167,6 +167,33 @@ contract proc_exit
     noreturn
 end
 
+// hydro: function host_is_darwin(): u64
+contract host_is_darwin
+    inputs    none
+    outputs   abi.ret0
+    clobbers  abi.volatile_gp, flags
+    stack_max 0
+    stack_net 0
+end
+
+// hydro: function host_is_x86_64(): u64
+contract host_is_x86_64
+    inputs    none
+    outputs   abi.ret0
+    clobbers  abi.volatile_gp, flags
+    stack_max 0
+    stack_net 0
+end
+
+// hydro: function host_can_kvm(): u64
+contract host_can_kvm
+    inputs    none
+    outputs   abi.ret0
+    clobbers  abi.volatile_gp, flags
+    stack_max 48
+    stack_net 0
+end
+
 region text, align=16
 
     // raw_fork() -> child=0, parent=pid, err=-1
@@ -722,5 +749,71 @@ region text, align=16
         do
             invoke osproc.exit
         end
+
+    align 4
+    host_is_darwin:
+        if_abi darwin_a64
+            do
+                let r0 @ abi.ret0
+                r0 = 1
+                ret
+            end
+        else
+            do
+                let r0 @ abi.ret0
+                r0 = 0
+                ret
+            end
+        end
+
+    align 4
+    host_is_x86_64:
+        if_arch x86
+            do
+                let r0 @ abi.ret0
+                r0 = 1
+                ret
+            end
+        else
+            do
+                let r0 @ abi.ret0
+                r0 = 0
+                ret
+            end
+        end
+
+    align 4
+    host_can_kvm:
+        if_abi darwin_a64
+            do
+                let r0 @ abi.ret0
+                r0 = 0
+                ret
+            end
+        else
+            do
+                let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+                let r0 @ abi.ret0
+                frame save abi.lr, align 16
+                    a0 = OS_AT_FDCWD
+                    addr @a1, dev_kvm_path
+                    a2 = 2
+                    a3 = 0
+                    invoke osfs.openat
+                    if r0 >=s 0 then
+                        a0 := r0
+                        invoke osfs.close
+                        r0 = 1
+                    else
+                        r0 = 0
+                    end
+                end
+                ret
+            end
+        end
+
+    align 4
+    dev_kvm_path:
+        byte "/dev/kvm", 0
 
 end

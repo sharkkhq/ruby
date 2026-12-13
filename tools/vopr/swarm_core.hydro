@@ -237,6 +237,18 @@ region text
 
     // ---- Spawners (QEMU VM, Kahlua Scenario / Fuzz Tool, GFS Verifier) ----
 
+    function slot_uses_hw_accel(arch: u32): bool
+        if arch == ARCH_AARCH64 then
+            if sabi.host_is_darwin() ~= 0 then return true end
+            if sabi.host_is_x86_64() == 0 and sabi.host_can_kvm() ~= 0 then return true end
+            return false
+        end
+        if sabi.host_is_darwin() == 0 and sabi.host_is_x86_64() ~= 0 and sabi.host_can_kvm() ~= 0 then
+            return true
+        end
+        return false
+    end
+
     function spawn_qemu_for_slot(arena: *u8, cfg: *const SwarmCfg, st: *SlotState, envp: **const u8): i64
         local pool: *u8 = arena_ptr(arena, OFF_STR_ARENA)
         local used: u64 = 0
@@ -246,13 +258,26 @@ region text
         if st.arch == ARCH_AARCH64 then
             argv[ac] = cfg.qemu_a64; ac += 1
             argv[ac] = "-M"; ac += 1; argv[ac] = "virt,gic-version=3"; ac += 1
-            argv[ac] = "-accel"; ac += 1; argv[ac] = "hvf"; ac += 1
-            argv[ac] = "-cpu"; ac += 1; argv[ac] = "host"; ac += 1
+            if sabi.host_is_darwin() ~= 0 then
+                argv[ac] = "-accel"; ac += 1; argv[ac] = "hvf"; ac += 1
+                argv[ac] = "-cpu"; ac += 1; argv[ac] = "host"; ac += 1
+            elseif sabi.host_is_x86_64() == 0 and sabi.host_can_kvm() ~= 0 then
+                argv[ac] = "-accel"; ac += 1; argv[ac] = "kvm"; ac += 1
+                argv[ac] = "-cpu"; ac += 1; argv[ac] = "host"; ac += 1
+            else
+                argv[ac] = "-accel"; ac += 1; argv[ac] = "tcg,tb-size=64"; ac += 1
+                argv[ac] = "-cpu"; ac += 1; argv[ac] = "cortex-a72"; ac += 1
+            end
         else
             argv[ac] = cfg.qemu_x64; ac += 1
             argv[ac] = "-M"; ac += 1; argv[ac] = "q35"; ac += 1
-            argv[ac] = "-accel"; ac += 1; argv[ac] = "tcg,tb-size=64"; ac += 1
-            argv[ac] = "-cpu"; ac += 1; argv[ac] = "qemu64,+smep,+smap,+nx"; ac += 1
+            if slot_uses_hw_accel(ARCH_X86_64) then
+                argv[ac] = "-accel"; ac += 1; argv[ac] = "kvm"; ac += 1
+                argv[ac] = "-cpu"; ac += 1; argv[ac] = "host"; ac += 1
+            else
+                argv[ac] = "-accel"; ac += 1; argv[ac] = "tcg,tb-size=64"; ac += 1
+                argv[ac] = "-cpu"; ac += 1; argv[ac] = "qemu64,+smep,+smap,+nx"; ac += 1
+            end
         end
 
         argv[ac] = "-smp"; ac += 1
@@ -533,10 +558,10 @@ region text
         if rpick == 0 then st.ram_mb = 256
         elseif rpick == 1 then st.ram_mb = 384
         else st.ram_mb = 512 end
-        if st.arch == ARCH_AARCH64 then
-            st.smp = 1 + (((st.ep_seed >> 24) & 1) as u32)
+        if slot_uses_hw_accel(st.arch) then
+            st.smp = 1 + (((st.ep_seed >> 24) & 3) as u32)
         else
-            st.smp = 1 // 1-vCPU TCG for fast & deterministic x86_64 chaos
+            st.smp = 1 // 1-vCPU TCG for fast & deterministic chaos
         end
 
         // Enable SIGKILL GFS crash-consistency + reboot check when --crash-gfs is set
@@ -705,9 +730,11 @@ region text
                         end
 
                         if st.phase == 1 then
-                            // Booting -> wait for "remote.exe online" (45s timeout for TCG, 25s for HVF)
+                            // Booting -> wait for "remote.exe online" (25s hw accel, 45s x86_64 TCG, 60s aarch64 TCG)
                             local tmo_ns: u64 = 25000000000
-                            if st.arch == ARCH_X86_64 then tmo_ns = 45000000000 end
+                            if not slot_uses_hw_accel(st.arch) then
+                                if st.arch == ARCH_AARCH64 then tmo_ns = 60000000000 else tmo_ns = 45000000000 end
+                            end
                             if ser == 1 then
                                 // Settle 600ms then launch scenario!
                                 sabi.sleep_ms(600)
@@ -750,8 +777,10 @@ region text
                             end
                         elseif st.phase == 4 then
                             // Post-SIGKILL cold reboot survival check!
-                            local tmo2_ns: u64 = 30000000000
-                            if st.arch == ARCH_X86_64 then tmo2_ns = 45000000000 end
+                            local tmo2_ns: u64 = 25000000000
+                            if not slot_uses_hw_accel(st.arch) then
+                                if st.arch == ARCH_AARCH64 then tmo2_ns = 60000000000 else tmo2_ns = 45000000000 end
+                            end
                             if ser == 1 then
                                 totals.reboots_ok += 1
                                 finish_episode(arena, &cfg, st, &totals)
