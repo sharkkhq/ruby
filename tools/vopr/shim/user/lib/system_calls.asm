@@ -35,6 +35,14 @@ contract u_clock_realtime
     stack_net 0
 end
 
+// hydro: function u_cpu_count(): u32
+contract u_cpu_count
+    outputs   abi.ret0
+    clobbers  abi.ret0, abi.t0, abi.t1, flags
+    stack_max 0
+    stack_net 0
+end
+
 if_arch x86
     contract u_clock_monotonic
         outputs   abi.ret0, abi.ret1
@@ -141,5 +149,14 @@ else
             ret
         end
 end
+
+    // u_cpu_count() -> ret0=1 (deterministic single-core VOPR host stub; NEVER dereferences SYSPAGE_VA!)
+    align 4
+    u_cpu_count:
+        do
+            let r0 @ abi.ret0
+            r0 = 1
+            ret
+        end
 
 end

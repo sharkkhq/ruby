@@ -33,6 +33,14 @@ contract u_clock_realtime
     stack_net 0
 end
 
+// hydro: function u_cpu_count(): u32
+contract u_cpu_count
+    outputs   abi.ret0
+    clobbers  abi.ret0, abi.t0, abi.t1, flags
+    stack_max 0
+    stack_net 0
+end
+
 if_arch x86
     contract u_clock_monotonic
         outputs   abi.ret0, abi.ret1
@@ -175,6 +183,40 @@ elseif_arch aarch64
     .a64_fallback:
         sys_trap sc.SYS_CLOCK_MONOTONIC
         mov x1, 0
+        ret
+end
+
+    // u_cpu_count() -> ret0=online_cpus (>= 1)
+    // Reads RubySysPage.cpu_count at SYSPAGE_VA (+0x18) with 0 syscalls; clamps >= 1.
+    align 4
+    u_cpu_count:
+if_arch x86
+        mov r10, typ.SYSPAGE_VA
+        mov r11, spg.SYSPAGE_MAGIC
+        cmp qword [r10 + spg.RubySysPage.magic], r11
+        jne .x64_cpu_one
+        mov eax, dword [r10 + spg.RubySysPage.cpu_count]
+        test eax, eax
+        jz .x64_cpu_one
+        ret
+    .x64_cpu_one:
+        mov eax, 1
+        ret
+elseif_arch aarch64
+        mov x9, 0x00007fffffffffff
+        and x9, x9, -65536                      // SYSPAGE_VA = 0x00007fffffff0000
+        ldr x0, [x9, spg.RubySysPage.magic]
+        movz x10, spg.SYSPAGE_MAGIC & 0xffff
+        movk x10, (spg.SYSPAGE_MAGIC >> 16) & 0xffff, lsl 16
+        movk x10, (spg.SYSPAGE_MAGIC >> 32) & 0xffff, lsl 32
+        movk x10, (spg.SYSPAGE_MAGIC >> 48) & 0xffff, lsl 48
+        cmp x0, x10
+        b.ne .a64_cpu_one
+        ldr w0, [x9, spg.RubySysPage.cpu_count]
+        cbz w0, .a64_cpu_one
+        ret
+    .a64_cpu_one:
+        mov x0, 1
         ret
 end
 end
