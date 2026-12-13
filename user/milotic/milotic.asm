@@ -6273,7 +6273,7 @@ region text, exec, align=16
                 addr @t1, runner
                 a3 = mem64[t1 + rcore.RunnerState.font_cache_ptr]
                 movi @a4, rcore.FONT_CACHE_CAP
-                invoke font.init
+                invoke font.init_trusted
                 if r0 == 0 then
                     addr @t0, rstate
                     t1 = 1
