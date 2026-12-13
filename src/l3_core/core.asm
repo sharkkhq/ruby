@@ -72,6 +72,7 @@ SCHED_MAX_IDLE_NS  = 1000000000             // 1 s maximum BSP tickless idle tim
 SCHED_AFFINITY_NS  = 250000                 // 0.25 ms home_cpu cache affinity bias window
 HANDLE_SLOT_SHIFT  = 7                      // 1 << 7 == 128 == st.MAX_HANDLES_PER_PROC
 assert (1 << HANDLE_SLOT_SHIFT) == st.MAX_HANDLES_PER_PROC
+assert st.MAX_THREADS == 512                // 8 x u64 single-cacheline scheduler bitmaps
 assert st.MAX_VMSPACES <= 254               // ARMv8.0 8-bit ASID 1..254 safety
 assert ipc.ChanEndRec.SIZE == ipc.StreamEndRec.SIZE
 assert ipc.ChanEndRec.in_use == ipc.StreamEndRec.in_use
@@ -144,8 +145,15 @@ region bss, nobits, align=64
 
     cpu_idle_tid:       reserve u32[CORE_MAX_CPUS]
     cpu_cur_tid:        reserve u32[CORE_MAX_CPUS]
+    cpu_cur_vmspace:    reserve u32[CORE_MAX_CPUS]
     cpu_last_ts:        reserve u64[CORE_MAX_CPUS]
     cpu_sched_irq:      reserve u64[CORE_MAX_CPUS]
+    futex_waiter_count: reserve u64
+    align 64
+    sched_runnable_bm:  reserve u64[8]
+    align 64
+    sched_timer_bm:     reserve u64[8]
+    sched_timer_count:  reserve u32
     align 64
     cpu_telem:          reserve u8[CORE_MAX_CPUS * CpuTelemLine.SIZE]
 
@@ -785,33 +793,54 @@ region text
     core_proc_terminate_locked:
         do
             let in_p @ abi.arg0, in_ab @ abi.arg1
-            let pidx @ abi.s0, ab @ abi.s1, s_irq @ abi.s2
-            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
+            let pidx @ abi.s0, ab @ abi.s1, s_irq @ abi.s2, f_irq @ abi.s3, ti @ abi.s4
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
 
-            frame save abi.lr, abi.s0, abi.s1, abi.s2, align 16
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, align 16
                 pidx = in_p
                 ab = in_ab
+                addr @a0, futex_lock
+                a1 = lt.LOCK_RANK_WAITQUEUE
+                invoke lck.lock_take
+                f_irq := r0
                 addr @a0, sched_lock
                 a1 = lt.LOCK_RANK_RUNQUEUE
                 invoke lck.lock_take
                 s_irq := r0
-                a0 = 0
-                while a0 <u st.MAX_THREADS do
-                    t0 = a0
+                ti = 0
+                while ti <u st.MAX_THREADS do
+                    t0 = ti
                     invoke thread_slot
                     t1:32 = mem32[t0 + st.ThreadObj.in_use]
                     if t1:32 ~= 0 then
                         t1:32 = mem32[t0 + st.ThreadObj.proc_idx]
                         if t1:32 == pidx:32 then
-                            t1 = st.THREAD_DEAD
-                            mem32[t0 + st.ThreadObj.state] = t1:32
+                            t1 = mem64[t0 + st.ThreadObj.futex_vmo_id]
+                            if t1 ~= 0 then
+                                t1 = 0
+                                mem64[t0 + st.ThreadObj.futex_vmo_id] = t1
+                                addr @a0, futex_waiter_count
+                                a1 = 1
+                                invoke atom.fetch_sub_u64
+                                t0 = ti
+                                invoke thread_slot
+                            end
+                            a0 := t0
+                            a1 := ti
+                            a2 = st.THREAD_DEAD
+                            a3 = 0
+                            invoke sched_set_state_locked
                         end
                     end
-                    a0 += 1
+                    ti += 1
                 end
                 addr @a0, sched_lock
                 a1 := s_irq
                 a2 = lt.LOCK_RANK_RUNQUEUE
+                invoke lck.lock_release
+                addr @a0, futex_lock
+                a1 := f_irq
+                a2 = lt.LOCK_RANK_WAITQUEUE
                 invoke lck.lock_release
 
                 a0 := pidx
@@ -864,31 +893,55 @@ region text
             ret
         end
 
-    // ---- Helper: core_tlb_shootdown_all(cpu) — global TLB shootdown across all online CPUs ----
+    // ---- Helper: core_tlb_shootdown(arg0=op, arg1=va, arg2=pages, cpu) — TLB shootdown (PAGE <=16 or ALL) ----
     // MUST NOT be called while holding an IRQ-masked spinlock!
     align 4
-    contract core_tlb_shootdown_all
-        inputs    cpu
+    contract core_tlb_shootdown
+        inputs    abi.arg0, abi.arg1, abi.arg2, cpu
         outputs   none
         clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.ret0, abi.t0, abi.t1, flags
-        stack_max 128
+        stack_max 160
         stack_net 0
     end
-    core_tlb_shootdown_all:
+    core_tlb_shootdown:
         do
-            let saved @ abi.s0, gen @ abi.s1, tbl @ abi.s2, ncpu @ abi.s3, i @ abi.s4
+            let in_op @ abi.arg0, in_va @ abi.arg1, in_pg @ abi.arg2
+            let saved @ abi.s0, gen @ abi.s1, tbl @ abi.s2, op @ abi.s3, i @ abi.s4
             let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
 
-            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, align 16
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(va_s: u64, pg_s: u64), align 16
+                op = in_op
+                mem64[stack + frame.va_s] = in_va
+                mem64[stack + frame.pg_s] = in_pg
+                if op == lt.TLB_OP_PAGE then
+                    if in_pg == 0 then
+                        op = lt.TLB_OP_ALL
+                    elseif in_pg >u 16 then
+                        op = lt.TLB_OP_ALL
+                    end
+                end
+
                 // Pin calling thread to current CPU across entire shootdown protocol (IRQs stay enabled for IPIs!)
                 t0:32 = mem32[cpu + tt.CpuLocal.preempt_count]
                 t0:32 += 1
                 mem32[cpu + tt.CpuLocal.preempt_count] = t0:32
 
                 addr @t0, core_online_cpus
-                ncpu = mem64[t0]
-                if ncpu <=u 1 then
-                    invoke tlb.tlb_flush_all
+                t1 = mem64[t0]
+                if t1 <=u 1 then
+                    if op == lt.TLB_OP_PAGE then
+                        i = mem64[stack + frame.pg_s]
+                        tbl = mem64[stack + frame.va_s]
+                        while i ~= 0 do
+                            a0 := tbl
+                            invoke tlb.tlb_flush_page
+                            t0 = typ.PAGE_SIZE
+                            tbl += t0
+                            i -= 1
+                        end
+                    else
+                        invoke tlb.tlb_flush_all
+                    end
                     goto .done
                 end
 
@@ -903,7 +956,19 @@ region text
                 end
 
                 // Perform local flush on the exact pinned CPU that records self-ack & broadcasts IPI!
-                invoke tlb.tlb_flush_all
+                if op == lt.TLB_OP_PAGE then
+                    i = mem64[stack + frame.pg_s]
+                    tbl = mem64[stack + frame.va_s]
+                    while i ~= 0 do
+                        a0 := tbl
+                        invoke tlb.tlb_flush_page
+                        t0 = typ.PAGE_SIZE
+                        tbl += t0
+                        i -= 1
+                    end
+                else
+                    invoke tlb.tlb_flush_all
+                end
 
                 addr @a0, core_tlb_req
                 invoke traps.traps_set_tlb_req
@@ -911,11 +976,17 @@ region text
                 addr @t0, core_tlb_req
                 gen = mem64[t0 + lt.TlbShootdownReq.gen]
                 gen += 1
-                t1 = lt.TLB_OP_ALL
-                mem64[t0 + lt.TlbShootdownReq.op] = t1
-                t1 = 0
-                mem64[t0 + lt.TlbShootdownReq.va] = t1
-                mem64[t0 + lt.TlbShootdownReq.pages] = t1
+                mem64[t0 + lt.TlbShootdownReq.op] = op
+                if op == lt.TLB_OP_PAGE then
+                    t1 = mem64[stack + frame.va_s]
+                    mem64[t0 + lt.TlbShootdownReq.va] = t1
+                    t1 = mem64[stack + frame.pg_s]
+                    mem64[t0 + lt.TlbShootdownReq.pages] = t1
+                else
+                    t1 = 0
+                    mem64[t0 + lt.TlbShootdownReq.va] = t1
+                    mem64[t0 + lt.TlbShootdownReq.pages] = t1
+                end
                 a0 = t0
                 a0 += lt.TlbShootdownReq.gen
                 a1 := gen
@@ -965,6 +1036,25 @@ region text
                 mem32[cpu + tt.CpuLocal.preempt_count] = t0:32
             end
             ret
+        end
+
+    // ---- Helper: core_tlb_shootdown_all(cpu) — global TLB shootdown across all online CPUs ----
+    // MUST NOT be called while holding an IRQ-masked spinlock!
+    align 4
+    contract core_tlb_shootdown_all
+        inputs    cpu
+        outputs   none
+        clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.ret0, abi.t0, abi.t1, flags
+        stack_max 160
+        stack_net 0
+    end
+    core_tlb_shootdown_all:
+        do
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2
+            a0 = lt.TLB_OP_ALL
+            a1 = 0
+            a2 = 0
+            tail_invoke core_tlb_shootdown
         end
 
     // ---- core_init(arg0=online_cpus, cpu) — initialize all L3 object pools, idle threads & root Job ----
@@ -1038,6 +1128,27 @@ region text
                 mem64[t0] = t1
                 addr @t0, sched_min_job_vruntime
                 mem64[t0] = t1
+                addr @t0, futex_waiter_count
+                mem64[t0] = t1
+                addr @t0, sched_timer_count
+                mem32[t0] = t1:32
+
+                // Clear O(active) scheduler bitmaps & initialize cpu_cur_vmspace[*] = PROC_VMSPACE_NONE
+                i = 0
+                while i <u 8 do
+                    addr @t0, sched_runnable_bm
+                    mem64[t0 + i * 8] = t1
+                    addr @t0, sched_timer_bm
+                    mem64[t0 + i * 8] = t1
+                    i += 1
+                end
+                i = 0
+                movi @t1, PROC_VMSPACE_NONE
+                while i <u CORE_MAX_CPUS do
+                    addr @t0, cpu_cur_vmspace
+                    mem32[t0 + i * 4] = t1:32
+                    i += 1
+                end
 
                 // Initialize Root Job (index 0): live physical RAM ceiling, weight=100, all CPUs permitted
                 invoke pmm.pmm_get_total_pages
@@ -2444,74 +2555,219 @@ region text
             ret
         end
 
-    // ---- Scheduler Core: Job-Fair Preemptive SMP Selection, Tickless Idle & Context Switch ----
+    // ---- Scheduler Core: Centralized State Transitions, O(active) Bitmaps & Job-Fair SMP Selection ----
+    // sched_set_state_locked(arg0=tptr, arg1=tid, arg2=new_state, arg3=new_deadline) — caller holds sched_lock(7)!
+    // Atomically updates ThreadObj.state & wake_deadline and maintains sched_runnable_bm, sched_timer_bm,
+    // sched_timer_count, and JobObj.runnable_cnt via exact (old -> new) deltas (idempotent for DEAD->DEAD; skips is_user==0).
+    align 4
+    contract sched_set_state_locked
+        inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+        outputs   none
+        clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.t0, abi.t1, flags
+        stack_max 0
+        stack_net 0
+    end
+    sched_set_state_locked:
+        do
+            let tptr @ abi.arg0, tid @ abi.arg1, new_st @ abi.arg2, new_dl @ abi.arg3
+            let old_st @ abi.arg4, old_dl @ abi.arg5
+            let mask @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
+
+            old_st:32 = mem32[tptr + st.ThreadObj.state]
+            old_dl = mem64[tptr + st.ThreadObj.wake_deadline]
+            mem32[tptr + st.ThreadObj.state] = new_st:32
+            mem64[tptr + st.ThreadObj.wake_deadline] = new_dl
+
+            // Kernel/idle threads (is_user == 0) are never tracked in user bitmaps or JobObj.runnable_cnt!
+            t0:32 = mem32[tptr + st.ThreadObj.is_user]
+            if t0:32 == 0 then
+                ret
+            end
+            if tid >=u st.MAX_THREADS then
+                ret
+            end
+
+            // Compute timer delta into old_dl (0=none, 1=add timer bit, 2=clear timer bit) before clobbering new_dl (rcx on x64)!
+            t0 = 0
+            if old_st:32 == st.THREAD_BLOCKED then
+                if old_dl ~= 0 then
+                    t0 = 1
+                end
+            end
+            t1 = 0
+            if new_st:32 == st.THREAD_BLOCKED then
+                if new_dl ~= 0 then
+                    t1 = 1
+                end
+            end
+            if t0 == 0 then
+                if t1 ~= 0 then
+                    old_dl = 1
+                else
+                    old_dl = 0
+                end
+            else
+                if t1 == 0 then
+                    old_dl = 2
+                else
+                    old_dl = 0
+                end
+            end
+
+            // Compute runnable delta into old_st (0=none, 1=add runnable bit, 2=clear runnable bit)
+            t0 = 0
+            if old_st:32 == st.THREAD_RUNNABLE then
+                t0 = 1
+            elseif old_st:32 == st.THREAD_RUNNING then
+                t0 = 1
+            end
+            t1 = 0
+            if new_st:32 == st.THREAD_RUNNABLE then
+                t1 = 1
+            elseif new_st:32 == st.THREAD_RUNNING then
+                t1 = 1
+            end
+            if t0 == 0 then
+                if t1 ~= 0 then
+                    old_st = 1
+                else
+                    old_st = 0
+                end
+            else
+                if t1 == 0 then
+                    old_st = 2
+                else
+                    old_st = 0
+                end
+            end
+
+            // Fast path: no bitmap or counter delta (e.g. RUNNING<->RUNNABLE, DEAD->DEAD)
+            if old_st == 0 then
+                if old_dl == 0 then
+                    ret
+                end
+            end
+
+            // new_st (arg2) and new_dl (arg3 / rcx on x64) are now dead; cache job_idx in tid (arg1) BEFORE writing mask (ret0 aliases arg0 on arm64!)
+            new_st = tid
+            new_st >>= 6
+            new_dl = tid
+            new_dl &= 63
+            tid:32 = mem32[tptr + st.ThreadObj.job_idx]
+            if_arch x86
+                mov @mask, 1
+                shl @mask, cl
+            elseif_arch aarch64
+                mov @mask, 1
+                lsl @mask, @mask, @new_dl
+            end
+
+            if old_st == 1 then
+                addr @t0, sched_runnable_bm
+                t1 = mem64[t0 + new_st * 8]
+                t1 |= mask
+                mem64[t0 + new_st * 8] = t1
+                if tid:32 <u st.MAX_JOBS then
+                    t0 := tid
+                    movi @t1, st.JobObj.SIZE
+                    t0 *= t1
+                    addr @t1, jobs_pool
+                    t0 += t1
+                    t1:32 = mem32[t0 + st.JobObj.runnable_cnt]
+                    t1:32 += 1
+                    mem32[t0 + st.JobObj.runnable_cnt] = t1:32
+                end
+            elseif old_st == 2 then
+                addr @t0, sched_runnable_bm
+                t1 = mem64[t0 + new_st * 8]
+                new_dl = -1
+                new_dl ^= mask
+                t1 &= new_dl
+                mem64[t0 + new_st * 8] = t1
+                if tid:32 <u st.MAX_JOBS then
+                    t0 := tid
+                    movi @t1, st.JobObj.SIZE
+                    t0 *= t1
+                    addr @t1, jobs_pool
+                    t0 += t1
+                    t1:32 = mem32[t0 + st.JobObj.runnable_cnt]
+                    if t1:32 ~= 0 then
+                        t1:32 -= 1
+                        mem32[t0 + st.JobObj.runnable_cnt] = t1:32
+                    end
+                end
+            end
+
+            if old_dl == 1 then
+                addr @t0, sched_timer_bm
+                t1 = mem64[t0 + new_st * 8]
+                t1 |= mask
+                mem64[t0 + new_st * 8] = t1
+                addr @t0, sched_timer_count
+                t1:32 = mem32[t0]
+                t1:32 += 1
+                mem32[t0] = t1:32
+            elseif old_dl == 2 then
+                addr @t0, sched_timer_bm
+                t1 = mem64[t0 + new_st * 8]
+                new_dl = -1
+                new_dl ^= mask
+                t1 &= new_dl
+                mem64[t0 + new_st * 8] = t1
+                addr @t0, sched_timer_count
+                t1:32 = mem32[t0]
+                if t1:32 ~= 0 then
+                    t1:32 -= 1
+                    mem32[t0] = t1:32
+                end
+            end
+            ret
+        end
+
     // core_sched_wake_thread_locked(arg0=tid) — caller holds sched_lock(7)!
-    // Clamps waking sleeper Job's vruntime against (sched_min_job_vruntime - QUANTUM_NS) when the Job has no other
-    // RUNNING/RUNNABLE threads, then marks thread THREAD_RUNNABLE.
+    // O(1) sleeper vruntime clamp via JobObj.runnable_cnt == 0, then transitions thread to THREAD_RUNNABLE (deadline=0).
     align 4
     contract core_sched_wake_thread_locked
         inputs    abi.arg0
         outputs   none
-        clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.t0, abi.t1, flags
+        clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.t0, abi.t1, flags
         stack_max 32
         stack_net 0
     end
     core_sched_wake_thread_locked:
         do
-            let tid @ abi.arg0, tptr @ abi.arg1, jidx @ abi.arg2, i @ abi.arg3
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
             let t0 @ abi.t0, t1 @ abi.t1
 
             frame save abi.lr, align 16
-                t0 = tid
+                a1 := a0                                // a1 = tid
+                t0 := a1
                 invoke thread_slot
-                tptr := t0
-                jidx:32 = mem32[tptr + st.ThreadObj.job_idx]
+                a0 := t0                                // a0 = tptr
+                a2:32 = mem32[a0 + st.ThreadObj.job_idx]
 
-                // Scan for any OTHER RUNNING/RUNNABLE user thread in the same Job
-                i = 0
-                while i <u st.MAX_THREADS do
-                    if i ~= tid then
-                        t0 = i
-                        invoke thread_slot
-                        t1:32 = mem32[t0 + st.ThreadObj.in_use]
-                        if t1:32 ~= 0 then
-                            t1:32 = mem32[t0 + st.ThreadObj.is_user]
-                            if t1:32 ~= 0 then
-                                t1:32 = mem32[t0 + st.ThreadObj.job_idx]
-                                if t1:32 == jidx:32 then
-                                    t1:32 = mem32[t0 + st.ThreadObj.state]
-                                    if t1:32 == st.THREAD_RUNNING then
-                                        goto .mark_runnable
-                                    end
-                                    if t1:32 == st.THREAD_RUNNABLE then
-                                        goto .mark_runnable
-                                    end
-                                end
+                // O(1) check: if waking Job has no other active/runnable threads, clamp Job.vruntime!
+                if a2:32 <u st.MAX_JOBS then
+                    t0 := a2
+                    invoke job_slot
+                    t1:32 = mem32[t0 + st.JobObj.runnable_cnt]
+                    if t1:32 == 0 then
+                        addr @t1, sched_min_job_vruntime
+                        a3 = mem64[t1]
+                        movi @t1, st.QUANTUM_NS
+                        if a3 >u t1 then
+                            a3 -= t1
+                            t1 = mem64[t0 + st.JobObj.vruntime]
+                            if t1 <u a3 then
+                                mem64[t0 + st.JobObj.vruntime] = a3
                             end
                         end
                     end
-                    i += 1
                 end
 
-                // Waking Job has no other active threads: prevent sleeper starvation by clamping Job.vruntime!
-                if jidx:32 <u st.MAX_JOBS then
-                    addr @t0, sched_min_job_vruntime
-                    i = mem64[t0]
-                    movi @t1, st.QUANTUM_NS
-                    if i >u t1 then
-                        i -= t1
-                        t0 = jidx
-                        invoke job_slot
-                        t1 = mem64[t0 + st.JobObj.vruntime]
-                        if t1 <u i then
-                            mem64[t0 + st.JobObj.vruntime] = i
-                        end
-                    end
-                end
-
-            .mark_runnable:
-                t1 = st.THREAD_RUNNABLE
-                mem32[tptr + st.ThreadObj.state] = t1:32
+                a2 = st.THREAD_RUNNABLE
+                a3 = 0
+                invoke sched_set_state_locked
             end
             ret
         end
@@ -2581,7 +2837,7 @@ if_arch x86
         outputs   none
         clobbers  rax, rbx, rcx, rdx, rsi, rdi, rbp, r8, r9, r10, r11, r12, r13, r14, r15, flags
         stack_max 192
-        stack_net 0
+        stack_net 40
         raw_entry
     end
 elseif_arch aarch64
@@ -2625,7 +2881,7 @@ if_arch aarch64
         inputs    cpu
         outputs   none
         clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v22, v23, v24, v25, v26, v27, v28, v29, v30, v31, flags
-        stack_max 432
+        stack_max 464
         stack_net 0
     end
 elseif_arch x86
@@ -2633,7 +2889,7 @@ elseif_arch x86
         inputs    cpu
         outputs   none
         clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
-        stack_max 432
+        stack_max 464
         stack_net 0
     end
 end
@@ -2643,7 +2899,7 @@ end
             let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
             let r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
 
-            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(prev_ptr: u64, next_ptr: u64, best_tvr: u64, cpu_bit: u64, saved_irq: u64, earliest_dl: u64, min_jvr: u64, best_home: u64), align 16
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(prev_ptr: u64, next_ptr: u64, best_tvr: u64, cpu_bit: u64, saved_irq: u64, earliest_dl: u64, min_jvr: u64, best_home: u64, bm_widx: u64, bm_word: u64), align 16
 
             .resched_top:
                 // Skip if scheduler not yet started (during M1/M3 early boot)
@@ -2672,56 +2928,84 @@ end
                 invoke core_ipc_poll_timers
                 mem64[stack + frame.earliest_dl] = r0
 
-                // Expire blocked futex/port-wait deadlines under futex_lock(6) -> sched_lock(7) (eliminates futex/sched race!)
-                addr @a0, futex_lock
-                a1 = lt.LOCK_RANK_WAITQUEUE
-                invoke lck.lock_take
-                mem64[stack + frame.saved_irq] = r0
+                // Scan 1: Expire blocked futex/port-wait deadlines ONLY when sched_timer_count != 0!
+                addr @a0, sched_timer_count
+                invoke atom.load_acquire_u32
+                if r0:32 ~= 0 then
+                    addr @a0, futex_lock
+                    a1 = lt.LOCK_RANK_WAITQUEUE
+                    invoke lck.lock_take
+                    mem64[stack + frame.saved_irq] = r0
 
-                addr @a0, sched_lock
-                a1 = lt.LOCK_RANK_RUNQUEUE
-                invoke lck.lock_take
-                mem64[stack + frame.prev_ptr] = r0      // reuse dead local for inner sched_lock saved_irq
+                    addr @a0, sched_lock
+                    a1 = lt.LOCK_RANK_RUNQUEUE
+                    invoke lck.lock_take
+                    mem64[stack + frame.prev_ptr] = r0  // reuse dead local for inner sched_lock saved_irq
 
-                cid = 0                                 // thread loop index during deadline expiry
-                prev_tid = 0                            // any_expired flag
-                while cid <u st.MAX_THREADS do
-                    t0 = cid
-                    invoke thread_slot
-                    t1:32 = mem32[t0 + st.ThreadObj.state]
-                    if t1:32 == st.THREAD_BLOCKED then
-                        t1 = mem64[t0 + st.ThreadObj.wake_deadline]
-                        if t1 ~= 0 then
-                            if now_ns >=u t1 then
-                                t1 = 0
-                                mem64[t0 + st.ThreadObj.wake_deadline] = t1
-                                mem64[t0 + st.ThreadObj.futex_vmo_id] = t1
-                                mem32[t0 + st.ThreadObj.port_wait_idx] = t1:32
-                                t1 = err.ERR_TIMED_OUT
-                                mem32[t0 + st.ThreadObj.futex_result] = t1:32
-                                a0 := cid
-                                invoke core_sched_wake_thread_locked
-                                prev_tid = 1
+                    prev_tid = 0                        // any_expired flag
+                    next_tid = 0                        // widx (0..7)
+                    while next_tid <u 8 do
+                        addr @t0, sched_timer_bm
+                        best_jvr = mem64[t0 + next_tid * 8]
+                        while best_jvr ~= 0 do
+                            if_arch x86
+                                bsf @t0, @best_jvr
+                            elseif_arch aarch64
+                                rbit @t0, @best_jvr
+                                clz @t0, @t0
+                            end
+                            t1 = best_jvr
+                            t1 -= 1
+                            best_jvr &= t1
+                            cid = next_tid
+                            cid <<= 6
+                            cid += t0
+                            t0 := cid
+                            invoke thread_slot
+                            t1:32 = mem32[t0 + st.ThreadObj.state]
+                            if t1:32 == st.THREAD_BLOCKED then
+                                t1 = mem64[t0 + st.ThreadObj.wake_deadline]
+                                if t1 ~= 0 then
+                                    if now_ns >=u t1 then
+                                        t1 = mem64[t0 + st.ThreadObj.futex_vmo_id]
+                                        if t1 ~= 0 then
+                                            t1 = 0
+                                            mem64[t0 + st.ThreadObj.futex_vmo_id] = t1
+                                            addr @a0, futex_waiter_count
+                                            a1 = 1
+                                            invoke atom.fetch_sub_u64
+                                            t0 := cid
+                                            invoke thread_slot
+                                        end
+                                        t1 = 0
+                                        mem32[t0 + st.ThreadObj.port_wait_idx] = t1:32
+                                        t1 = err.ERR_TIMED_OUT
+                                        mem32[t0 + st.ThreadObj.futex_result] = t1:32
+                                        a0 := cid
+                                        invoke core_sched_wake_thread_locked
+                                        prev_tid = 1
+                                    end
+                                end
                             end
                         end
+                        next_tid += 1
                     end
-                    cid += 1
-                end
 
-                addr @a0, sched_lock
-                a1 = mem64[stack + frame.prev_ptr]
-                a2 = lt.LOCK_RANK_RUNQUEUE
-                invoke lck.lock_release
+                    addr @a0, sched_lock
+                    a1 = mem64[stack + frame.prev_ptr]
+                    a2 = lt.LOCK_RANK_RUNQUEUE
+                    invoke lck.lock_release
 
-                addr @a0, futex_lock
-                a1 = mem64[stack + frame.saved_irq]
-                a2 = lt.LOCK_RANK_WAITQUEUE
-                invoke lck.lock_release
+                    addr @a0, futex_lock
+                    a1 = mem64[stack + frame.saved_irq]
+                    a2 = lt.LOCK_RANK_WAITQUEUE
+                    invoke lck.lock_release
 
-                // Broadcast RESCHED IPI if any timed sleepers woke so tickless-sleeping CPUs pick them up immediately!
-                if prev_tid ~= 0 then
-                    a0 = CORE_RESCHED_VEC
-                    invoke timer.timer_send_ipi_all_others
+                    // Broadcast RESCHED IPI if any timed sleepers woke so tickless-sleeping CPUs pick them up immediately!
+                    if prev_tid ~= 0 then
+                        a0 = CORE_RESCHED_VEC
+                        invoke timer.timer_send_ipi_all_others
+                    end
                 end
 
                 addr @a0, sched_lock
@@ -2813,17 +3097,19 @@ end
                     end
                 end
 
-                // If outgoing thread was RUNNING (not BLOCKED/DEAD), make it RUNNABLE again
+                // If outgoing thread was RUNNING (not BLOCKED/DEAD), make it RUNNABLE again via centralized helper
                 t0:32 = mem32[a0 + st.ThreadObj.state]
                 if t0:32 == st.THREAD_RUNNING then
                     t1:32 = mem32[a0 + st.ThreadObj.is_user]
                     if t1:32 ~= 0 then
-                        t1 = st.THREAD_RUNNABLE
-                        mem32[a0 + st.ThreadObj.state] = t1:32
+                        a1 := prev_tid
+                        a2 = st.THREAD_RUNNABLE
+                        a3 = 0
+                        invoke sched_set_state_locked
                     end
                 end
 
-                // 3. Two-level Job-fair selection + nearest blocked deadline + min active Job vruntime + home_cpu affinity
+                // 3. O(active) Job-fair selection via sched_runnable_bm + nearest deadline via sched_timer_bm!
                 if_arch x86
                     mov @t0, 1
                     mov rcx, @cid
@@ -2848,120 +3134,159 @@ end
                 if t1:32 ~= st.PROC_ALIVE then
                     t0 = 0
                     mem64[stack + frame.earliest_dl] = t0
-                    a0 = st.MAX_THREADS                 // skip runnable scan -> stay on idle_tid!
-                else
-                    a0 = 0
+                    goto .scan_done
                 end
-                while a0 <u st.MAX_THREADS do
-                    t0 = a0
-                    invoke thread_slot
-                    t1:32 = mem32[t0 + st.ThreadObj.state]
-                    if t1:32 == st.THREAD_BLOCKED then
-                        a1 = mem64[t0 + st.ThreadObj.wake_deadline]
-                        if a1 ~= 0 then
-                            a2 = mem64[stack + frame.earliest_dl]
-                            if a2 == 0 then
-                                mem64[stack + frame.earliest_dl] = a1
-                            elseif a1 <u a2 then
-                                mem64[stack + frame.earliest_dl] = a1
+
+                // 3A. Iterate ONLY set bits of sched_runnable_bm[0..7] for Job-fair selection + min_jvr!
+                t0 = 0
+                mem64[stack + frame.bm_widx] = t0
+                while t0 <u 8 do
+                    addr @t1, sched_runnable_bm
+                    a1 = mem64[t1 + t0 * 8]
+                    while a1 ~= 0 do
+                        if_arch x86
+                            bsf @a0, @a1
+                        elseif_arch aarch64
+                            rbit @a0, @a1
+                            clz @a0, @a0
+                        end
+                        t1 = a1
+                        t1 -= 1
+                        a1 &= t1
+                        mem64[stack + frame.bm_word] = a1
+                        t0 = mem64[stack + frame.bm_widx]
+                        t0 <<= 6
+                        a0 += t0                        // a0 = tid
+
+                        t0 := a0
+                        invoke thread_slot
+                        t1:32 = mem32[t0 + st.ThreadObj.state]
+                        // Resolve owning JobObj & track minimum active/runnable Job vruntime (sleeper clamp floor)
+                        a2:32 = mem32[t0 + st.ThreadObj.job_idx]
+                        movi @a3, st.JobObj.SIZE
+                        a2 *= a3
+                        addr @a3, jobs_pool
+                        a2 += a3
+                        a1 = mem64[a2 + st.JobObj.vruntime]
+                        a3 = mem64[stack + frame.min_jvr]
+                        if a1 <u a3 then
+                            mem64[stack + frame.min_jvr] = a1
+                        end
+                        if t1:32 ~= st.THREAD_RUNNABLE then
+                            goto .next_run_bit
+                        end
+                        // Never pick a thread still active on another CPU's stack!
+                        if a0 ~= prev_tid then
+                            t1:32 = mem32[t0 + st.ThreadObj.on_cpu]
+                            if t1:32 ~= 0 then
+                                goto .next_run_bit
                             end
                         end
-                        goto .next_scan
-                    end
-                    a3:32 = mem32[t0 + st.ThreadObj.is_user]
-                    if a3:32 == 0 then
-                        goto .next_scan
-                    end
-                    if t1:32 ~= st.THREAD_RUNNABLE then
-                        if t1:32 ~= st.THREAD_RUNNING then
-                            goto .next_scan
+                        // Check thread & job CPU affinity mask
+                        a3 = mem64[t0 + st.ThreadObj.cpu_mask]
+                        t1 = mem64[a2 + st.JobObj.cpu_mask]
+                        a3 &= t1
+                        t1 = mem64[stack + frame.cpu_bit]
+                        a3 &= t1
+                        if a3 == 0 then
+                            goto .next_run_bit
                         end
-                    end
-                    // Resolve owning JobObj & track minimum active/runnable Job vruntime (sleeper clamp floor)
-                    a2:32 = mem32[t0 + st.ThreadObj.job_idx]
-                    movi @a3, st.JobObj.SIZE
-                    a2 *= a3
-                    addr @a3, jobs_pool
-                    a2 += a3
-                    a1 = mem64[a2 + st.JobObj.vruntime]
-                    a3 = mem64[stack + frame.min_jvr]
-                    if a1 <u a3 then
-                        mem64[stack + frame.min_jvr] = a1
-                    end
-                    if t1:32 ~= st.THREAD_RUNNABLE then
-                        goto .next_scan
-                    end
-                    // Never pick a thread still active on another CPU's stack!
-                    if a0 ~= prev_tid then
-                        t1:32 = mem32[t0 + st.ThreadObj.on_cpu]
-                        if t1:32 ~= 0 then
-                            goto .next_scan
-                        end
-                    end
-                    // Check thread & job CPU affinity mask
-                    a3 = mem64[t0 + st.ThreadObj.cpu_mask]
-                    t1 = mem64[a2 + st.JobObj.cpu_mask]
-                    a3 &= t1
-                    t1 = mem64[stack + frame.cpu_bit]
-                    a3 &= t1
-                    if a3 == 0 then
-                        goto .next_scan
-                    end
-                    // Compare Job vruntime first, then intra-Job thread vruntime with 0.25 ms home_cpu cache affinity!
-                    a3 = mem64[t0 + st.ThreadObj.vruntime]
-                    t1:32 = mem32[t0 + st.ThreadObj.home_cpu]
-                    if t1:32 == cid:32 then
-                        t1 = 1
-                    else
-                        t1 = 0
-                    end
-                    if a1 <u best_jvr then
-                        best_jvr := a1
-                        mem64[stack + frame.best_tvr] = a3
-                        mem64[stack + frame.best_home] = t1
-                        next_tid := a0
-                    elseif a1 == best_jvr then
-                        a2 = mem64[stack + frame.best_tvr]
-                        a1 = mem64[stack + frame.best_home]
-                        if t1 == a1 then
-                            if a3 <u a2 then
-                                mem64[stack + frame.best_tvr] = a3
-                                mem64[stack + frame.best_home] = t1
-                                next_tid := a0
-                            end
-                        elseif t1 ~= 0 then
-                            // Candidate is cache-hot on cid: prefer if tvr <= best_tvr + SCHED_AFFINITY_NS
-                            if a3 <=u a2 then
-                                mem64[stack + frame.best_tvr] = a3
-                                mem64[stack + frame.best_home] = t1
-                                next_tid := a0
-                            else
-                                a1 = a3
-                                a1 -= a2
-                                movi @t0, SCHED_AFFINITY_NS
-                                if a1 <=u t0 then
-                                    mem64[stack + frame.best_tvr] = a3
-                                    mem64[stack + frame.best_home] = t1
-                                    next_tid := a0
-                                end
-                            end
+                        // Compare Job vruntime first, then intra-Job thread vruntime with 0.25 ms home_cpu cache affinity!
+                        a3 = mem64[t0 + st.ThreadObj.vruntime]
+                        t1:32 = mem32[t0 + st.ThreadObj.home_cpu]
+                        if t1:32 == cid:32 then
+                            t1 = 1
                         else
-                            // Current best is cache-hot on cid: candidate must lead by > SCHED_AFFINITY_NS
-                            if a3 <u a2 then
-                                a1 = a2
-                                a1 -= a3
-                                movi @t0, SCHED_AFFINITY_NS
-                                if a1 >u t0 then
+                            t1 = 0
+                        end
+                        if a1 <u best_jvr then
+                            best_jvr := a1
+                            mem64[stack + frame.best_tvr] = a3
+                            mem64[stack + frame.best_home] = t1
+                            next_tid := a0
+                        elseif a1 == best_jvr then
+                            a2 = mem64[stack + frame.best_tvr]
+                            a1 = mem64[stack + frame.best_home]
+                            if t1 == a1 then
+                                if a3 <u a2 then
                                     mem64[stack + frame.best_tvr] = a3
                                     mem64[stack + frame.best_home] = t1
                                     next_tid := a0
                                 end
+                            elseif t1 ~= 0 then
+                                // Candidate is cache-hot on cid: prefer if tvr <= best_tvr + SCHED_AFFINITY_NS
+                                if a3 <=u a2 then
+                                    mem64[stack + frame.best_tvr] = a3
+                                    mem64[stack + frame.best_home] = t1
+                                    next_tid := a0
+                                else
+                                    a1 = a3
+                                    a1 -= a2
+                                    movi @t0, SCHED_AFFINITY_NS
+                                    if a1 <=u t0 then
+                                        mem64[stack + frame.best_tvr] = a3
+                                        mem64[stack + frame.best_home] = t1
+                                        next_tid := a0
+                                    end
+                                end
+                            else
+                                // Current best is cache-hot on cid: candidate must lead by > SCHED_AFFINITY_NS
+                                if a3 <u a2 then
+                                    a1 = a2
+                                    a1 -= a3
+                                    movi @t0, SCHED_AFFINITY_NS
+                                    if a1 >u t0 then
+                                        mem64[stack + frame.best_tvr] = a3
+                                        mem64[stack + frame.best_home] = t1
+                                        next_tid := a0
+                                    end
+                                end
                             end
                         end
+                    .next_run_bit:
+                        a1 = mem64[stack + frame.bm_word]
                     end
-                .next_scan:
-                    a0 += 1
+                    t0 = mem64[stack + frame.bm_widx]
+                    t0 += 1
+                    mem64[stack + frame.bm_widx] = t0
                 end
+
+                // 3B. Iterate ONLY set bits of sched_timer_bm[0..7] for earliest_dl (when sched_timer_count != 0)!
+                addr @t0, sched_timer_count
+                t0:32 = mem32[t0]
+                if t0:32 ~= 0 then
+                    a2 = 0                              // widx
+                    while a2 <u 8 do
+                        addr @t0, sched_timer_bm
+                        a3 = mem64[t0 + a2 * 8]
+                        while a3 ~= 0 do
+                            if_arch x86
+                                bsf @a0, @a3
+                            elseif_arch aarch64
+                                rbit @a0, @a3
+                                clz @a0, @a0
+                            end
+                            t1 = a3
+                            t1 -= 1
+                            a3 &= t1
+                            t0 = a2
+                            t0 <<= 6
+                            t0 += a0
+                            invoke thread_slot
+                            a1 = mem64[t0 + st.ThreadObj.wake_deadline]
+                            if a1 ~= 0 then
+                                t1 = mem64[stack + frame.earliest_dl]
+                                if t1 == 0 then
+                                    mem64[stack + frame.earliest_dl] = a1
+                                elseif a1 <u t1 then
+                                    mem64[stack + frame.earliest_dl] = a1
+                                end
+                            end
+                        end
+                        a2 += 1
+                    end
+                end
+            .scan_done:
 
                 // Advance monotonic sched_min_job_vruntime floor from active/runnable Jobs
                 a1 = mem64[stack + frame.min_jvr]
@@ -2974,13 +3299,16 @@ end
                     end
                 end
 
-                // Mark chosen next thread RUNNING
+                // Mark chosen next thread RUNNING via centralized helper (no-op on bitmaps for idle is_user==0)
                 t0 = next_tid
                 invoke thread_slot
                 a0 := t0
                 mem64[stack + frame.next_ptr] = a0
-                t0 = st.THREAD_RUNNING
-                mem32[a0 + st.ThreadObj.state] = t0:32
+                a1 := next_tid
+                a2 = st.THREAD_RUNNING
+                a3 = 0
+                invoke sched_set_state_locked
+                a0 = mem64[stack + frame.next_ptr]
                 mem32[a0 + st.ThreadObj.home_cpu] = cid:32
                 addr @t0, cpu_cur_tid
                 mem32[t0 + cid * 4] = next_tid:32
@@ -3087,7 +3415,15 @@ end
                 if t0:32 ~= 0 then
                     t0:32 = mem32[a2 + st.ThreadObj.proc_idx]
                     invoke proc_slot
-                    t0:32 = mem32[t0 + st.ProcObj.vmspace_idx]
+                    a1:32 = mem32[t0 + st.ProcObj.vmspace_idx]
+                    // Publish cpu_cur_vmspace[cid] = sidx (release) BEFORE tlb_switch_user_root!
+                    addr @a0, cpu_cur_vmspace
+                    t1 = cid
+                    t1 <<= 2
+                    a0 += t1
+                    a2 := a1                            // save sidx across store_release_u32
+                    invoke atom.store_release_u32
+                    t0 := a2
                     invoke space_slot
                     a0 = mem64[t0 + st.VmSpaceRec.root_pa]
                     a1:32 = mem32[t0 + st.VmSpaceRec.asid]
@@ -3097,7 +3433,7 @@ end
                     a0 = mem64[a2 + st.ThreadObj.fpu_va]
                     invoke fpu_hal.fpu_restore
                 else
-                    // Switching from user thread to kernel/idle: detach user CR3 / disable TTBR0 so VmSpace can quiesce!
+                    // Switching from user thread to kernel/idle: detach user CR3 / disable TTBR0 FIRST, then clear cpu_cur_vmspace!
                     a1 = mem64[stack + frame.prev_ptr]
                     t0:32 = mem32[a1 + st.ThreadObj.is_user]
                     if t0:32 ~= 0 then
@@ -3105,6 +3441,12 @@ end
                         a0 := r0
                         a1 = 0
                         invoke tlb.tlb_switch_user_root
+                        addr @a0, cpu_cur_vmspace
+                        t1 = cid
+                        t1 <<= 2
+                        a0 += t1
+                        movi @a1, PROC_VMSPACE_NONE
+                        invoke atom.store_release_u32
                     end
                 end
 
@@ -3153,7 +3495,7 @@ if_arch aarch64
         inputs    cpu
         outputs   none
         clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v22, v23, v24, v25, v26, v27, v28, v29, v30, v31, flags
-        stack_max 464
+        stack_max 496
         stack_net 0
     end
 elseif_arch x86
@@ -3161,7 +3503,7 @@ elseif_arch x86
         inputs    cpu
         outputs   none
         clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
-        stack_max 464
+        stack_max 496
         stack_net 0
     end
 end
@@ -3642,8 +3984,11 @@ end
                     a0 := tid
                     invoke core_sched_wake_thread_locked
                 else
-                    a0 = st.THREAD_BLOCKED
-                    mem32[t0 + st.ThreadObj.state] = a0:32
+                    a0 := t0
+                    a1 := tid
+                    a2 = st.THREAD_BLOCKED
+                    a3 = 0
+                    invoke sched_set_state_locked
                 end
 
                 addr @a0, sched_lock
@@ -5160,7 +5505,7 @@ end
             let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4
             let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
 
-            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(saved: u64, s_irq: u64), align 16
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(saved: u64, f_irq: u64, s_irq: u64), align 16
                 self_k = 0
                 a1 = typ.OBJ_JOB
                 movi @a2, typ.RIGHT_KILL | typ.RIGHT_CONTROL
@@ -5261,15 +5606,20 @@ end
                     a0 += 1
                 end
 
-                // Mark all threads belonging to any killed Job THREAD_DEAD under sched_lock(7)!
+                // Mark all threads belonging to any killed Job THREAD_DEAD under futex_lock(6) -> sched_lock(7)!
+                addr @a0, futex_lock
+                a1 = lt.LOCK_RANK_WAITQUEUE
+                invoke lck.lock_take
+                mem64[stack + frame.f_irq] = r0
+
                 addr @a0, sched_lock
                 a1 = lt.LOCK_RANK_RUNQUEUE
                 invoke lck.lock_take
                 mem64[stack + frame.s_irq] = r0
 
-                a0 = 0
-                while a0 <u st.MAX_THREADS do
-                    t0 = a0
+                jidx = 0                                // jidx (s0) is dead after Job mark: reuse as thread index!
+                while jidx <u st.MAX_THREADS do
+                    t0 = jidx
                     invoke thread_slot
                     t1:32 = mem32[t0 + st.ThreadObj.in_use]
                     if t1:32 ~= 0 then
@@ -5280,17 +5630,36 @@ end
                             invoke job_slot
                             t1:32 = mem32[t0 + st.JobObj.in_use]
                             if t1:32 == 2 then
-                                t1 = st.THREAD_DEAD
-                                mem32[a2 + st.ThreadObj.state] = t1:32
+                                t1 = mem64[a2 + st.ThreadObj.futex_vmo_id]
+                                if t1 ~= 0 then
+                                    t1 = 0
+                                    mem64[a2 + st.ThreadObj.futex_vmo_id] = t1
+                                    addr @a0, futex_waiter_count
+                                    a1 = 1
+                                    invoke atom.fetch_sub_u64
+                                    t0 = jidx
+                                    invoke thread_slot
+                                    a2 := t0
+                                end
+                                a0 := a2
+                                a1 := jidx
+                                a2 = st.THREAD_DEAD
+                                a3 = 0
+                                invoke sched_set_state_locked
                             end
                         end
                     end
-                    a0 += 1
+                    jidx += 1
                 end
 
                 addr @a0, sched_lock
                 a1 = mem64[stack + frame.s_irq]
                 a2 = lt.LOCK_RANK_RUNQUEUE
+                invoke lck.lock_release
+
+                addr @a0, futex_lock
+                a1 = mem64[stack + frame.f_irq]
+                a2 = lt.LOCK_RANK_WAITQUEUE
                 invoke lck.lock_release
                 res = err.OK
             .rel:
@@ -5313,6 +5682,8 @@ end
         end
 
     // core_sys_vmo_create(arg0=job_handle, arg1=size_bytes, arg2=flags, cpu) -> (ret0=vmo_handle, ret1=err)
+    // 3-phase unlocked PMM allocation & zeroing: brief core_lock for Job pre-charge+pin, unlocked PMM alloc/zero,
+    // brief core_lock with Job/Proc liveness re-verification + VmObjRec/handle publish (100% rollback on race/OOM!).
     align 4
     contract core_sys_vmo_create
         inputs    abi.arg0, abi.arg1, abi.arg2, cpu
@@ -5324,18 +5695,42 @@ end
     core_sys_vmo_create:
         do
             let in_jh @ abi.arg0, in_sz @ abi.arg1, in_flg @ abi.arg2
-            let sz @ abi.s0, pidx @ abi.s1, out_h @ abi.s2
+            let jidx @ abi.s0, npages @ abi.s1, arr_pa @ abi.s2, alloc_i @ abi.s3, pidx @ abi.s4
             let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
 
             if in_flg ~= 0 then
                 r0 = 0
                 r1 = err.ERR_INVAL
                 ret
             end
-            frame save abi.lr, abi.s0, abi.s1, abi.s2, locals(saved: u64), align 16
-                sz = in_sz
-                out_h = 0
+            if in_sz == 0 then
+                r0 = 0
+                r1 = err.ERR_INVAL
+                ret
+            end
+            t0 = in_sz
+            t0 &= typ.PAGE_OFFSET_MASK
+            if t0 ~= 0 then
+                r0 = 0
+                r1 = err.ERR_INVAL
+                ret
+            end
+            t0 = in_sz
+            t0 >>= typ.PAGE_SHIFT
+            movi @t1, VMO_MAX_PAGES
+            if t0 >u t1 then
+                r0 = 0
+                r1 = err.ERR_OOM
+                ret
+            end
+
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(saved: u64, arr_ord: u64, err_s: u64, out_h: u64), align 16
+                npages = t0
+                t1 = 0
+                mem64[stack + frame.out_h] = t1
+
+                // ==== PHASE 1 (brief core_lock, IRQs off): resolve Job, verify active, pre-charge & pin Job ====
                 a1 = typ.OBJ_JOB
                 a2 = 0
                 addr_stack @a3, frame.saved
@@ -5343,35 +5738,235 @@ end
                 if r1 ~= err.OK then
                     goto .done
                 end
+                jidx := r0
                 pidx := t0
 
-                a0 := r0
-                a1 := sz
-                a2 = 0                                  // NEVER use kernel recovery reserve!
-                invoke core_vmo_create_locked
-                if r1 ~= err.OK then
-                    goto .rel
+                t0 := jidx
+                invoke job_slot
+                t1:32 = mem32[t0 + st.JobObj.in_use]
+                if t1:32 ~= 1 then
+                    a0 = mem64[stack + frame.saved]
+                    invoke core_lock_release
+                    r0 = 0
+                    r1 = err.ERR_CANCELED
+                    goto .done
                 end
-                sz := r0                                // save vidx for rollback on handle_alloc failure!
 
-                a2 := r0
+                a0 := jidx
+                a1 = npages
+                a1 <<= typ.PAGE_SHIFT
+                invoke core_job_charge_locked
+                if r0 ~= err.OK then
+                    mem64[stack + frame.err_s] = r0
+                    a0 = mem64[stack + frame.saved]
+                    invoke core_lock_release
+                    r0 = 0
+                    r1 = mem64[stack + frame.err_s]
+                    goto .done
+                end
+
+                // Pin owning JobObj across unlocked Phase 2 so core_reap_step cannot reclaim it!
+                t0 := jidx
+                invoke job_slot
+                a0:32 = mem32[t0 + st.JobObj.ref_count]
+                a0:32 += 1
+                mem32[t0 + st.JobObj.ref_count] = a0:32
+
+                a0 = mem64[stack + frame.saved]
+                invoke core_lock_release
+
+                // ==== PHASE 2 (UNLOCKED, IRQs enabled!): allocate PA array & zeroed backing pages ====
+                a0 := npages
+                a0 <<= 3
+                invoke bytes_to_buddy_order
+                mem64[stack + frame.arr_ord] = r0
+                if r0 ~= 0 then
+                    a0 := r0
+                    a1 = 0                              // NEVER use kernel recovery reserve!
+                    invoke pmm.pmm_alloc_order
+                else
+                    a0 = 0
+                    invoke pmm.pmm_alloc_zero_page
+                end
+                if r1 ~= err.OK then
+                    // Uncharge Job & drop pin under brief core_lock
+                    invoke core_lock_take
+                    mem64[stack + frame.saved] = r0
+                    a0 := jidx
+                    a1 = npages
+                    a1 <<= typ.PAGE_SHIFT
+                    invoke core_job_uncharge_locked
+                    a0 := jidx
+                    invoke job_ref_dec_locked
+                    a0 = mem64[stack + frame.saved]
+                    invoke core_lock_release
+                    r0 = 0
+                    r1 = err.ERR_OOM
+                    goto .done
+                end
+                arr_pa := r0
+
+                alloc_i = 0
+                while alloc_i <u npages do
+                    a0 = 0                              // NEVER dip into kernel recovery reserve for VMO backing!
+                    invoke pmm.pmm_alloc_zero_page
+                    if r1 ~= err.OK then
+                        goto .p2_oom_rollback
+                    end
+                    movi @t0, typ.RUBY_HHDM_BASE
+                    t0 += arr_pa
+                    mem64[t0 + alloc_i * 8] = r0
+                    alloc_i += 1
+                end
+
+                // ==== PHASE 3 (brief core_lock): re-verify Job & Proc liveness, publish VmObjRec & handle ====
+                invoke core_lock_take
+                mem64[stack + frame.saved] = r0
+
+                t0 := jidx
+                invoke job_slot
+                t1:32 = mem32[t0 + st.JobObj.in_use]
+                if t1:32 ~= 1 then
+                    t0 = err.ERR_CANCELED
+                    mem64[stack + frame.err_s] = t0
+                    goto .p3_abort
+                end
+
+                t0 := pidx
+                invoke proc_slot
+                t1:32 = mem32[t0 + st.ProcObj.state]
+                if t1:32 ~= st.PROC_ALIVE then
+                    if t1:32 ~= st.PROC_SUSPENDED then
+                        t0 = err.ERR_CANCELED
+                        mem64[stack + frame.err_s] = t0
+                        goto .p3_abort
+                    end
+                end
+
+                // Find free VmObjRec slot
+                a2 = 0
+                while a2 <u st.MAX_VMOBJS do
+                    t0 := a2
+                    invoke vmo_slot
+                    t1:32 = mem32[t0 + st.VmObjRec.in_use]
+                    if t1:32 == 0 then
+                        goto .got_vslot
+                    end
+                    a2 += 1
+                end
+                t0 = err.ERR_QUOTA
+                mem64[stack + frame.err_s] = t0
+                goto .p3_abort
+
+            .got_vslot:
+                // Publish VmObjRec (owning Job ref_count was already incremented in Phase 1!)
+                t0 := a2
+                invoke vmo_slot
+                addr @a0, core_next_id
+                a1 = mem64[a0]
+                a1 += 1
+                mem64[a0] = a1
+                mem64[t0 + st.VmObjRec.id] = a1
+                mem32[t0 + st.VmObjRec.owner_job_idx] = jidx:32
+                a0 = mm.VMO_KIND_ANON
+                mem16[t0 + st.VmObjRec.kind] = a0
+                a0 = 0
+                mem16[t0 + st.VmObjRec.flags] = a0
+                a0 = npages
+                a0 <<= typ.PAGE_SHIFT
+                mem64[t0 + st.VmObjRec.size_bytes] = a0
+                mem64[t0 + st.VmObjRec.page_count] = npages
+                movi @a0, typ.RUBY_HHDM_BASE
+                a0 += arr_pa
+                mem64[t0 + st.VmObjRec.pages_pa_va] = a0
+                a0 = 0
+                mem32[t0 + st.VmObjRec.map_count] = a0:32
+                mem32[t0 + st.VmObjRec.write_maps] = a0:32
+                a0 = 1
+                mem32[t0 + st.VmObjRec.ref_count] = a0:32
+                mem32[t0 + st.VmObjRec.in_use] = a0:32
+
+                // Allocate handle in current Proc (save vidx in frame.err_s across handle_alloc)
+                mem64[stack + frame.err_s] = a2
                 a0 := pidx
                 a1 = typ.OBJ_VMOBJ
                 movi @a3, typ.RIGHT_ALL
                 invoke core_handle_alloc_locked
-                out_h := r0
                 if r1 ~= err.OK then
-                    pidx := r1                          // preserve err across destroy
-                    a0 := sz
-                    invoke core_vmo_destroy_fresh_locked
-                    r1 := pidx
+                    // Release freshly claimed VmObjRec slot & fall through to .p3_abort
+                    t0 = mem64[stack + frame.err_s]
+                    mem64[stack + frame.err_s] = r1
+                    invoke vmo_slot
+                    a0 = 0
+                    mem32[t0 + st.VmObjRec.in_use] = a0:32
+                    mem32[t0 + st.VmObjRec.ref_count] = a0:32
+                    mem32[t0 + st.VmObjRec.map_count] = a0:32
+                    mem32[t0 + st.VmObjRec.write_maps] = a0:32
+                    mem16[t0 + st.VmObjRec.kind] = a0
+                    mem16[t0 + st.VmObjRec.flags] = a0
+                    mem64[t0 + st.VmObjRec.id] = a0
+                    mem64[t0 + st.VmObjRec.pages_pa_va] = a0
+                    mem64[t0 + st.VmObjRec.page_count] = a0
+                    mem64[t0 + st.VmObjRec.size_bytes] = a0
+                    goto .p3_abort
                 end
-            .rel:
-                sz := r1
+                mem64[stack + frame.out_h] = r0
                 a0 = mem64[stack + frame.saved]
                 invoke core_lock_release
-                r0 := out_h
-                r1 := sz
+                r0 = mem64[stack + frame.out_h]
+                r1 = err.OK
+                goto .done
+
+            .p3_abort:
+                // Uncharge Job & drop Phase-1 Job pin under core_lock, release core_lock, then free PMM frames UNLOCKED!
+                a0 := jidx
+                a1 = npages
+                a1 <<= typ.PAGE_SHIFT
+                invoke core_job_uncharge_locked
+                a0 := jidx
+                invoke job_ref_dec_locked
+                a0 = mem64[stack + frame.saved]
+                invoke core_lock_release
+                while alloc_i ~= 0 do
+                    alloc_i -= 1
+                    movi @t0, typ.RUBY_HHDM_BASE
+                    t0 += arr_pa
+                    a0 = mem64[t0 + alloc_i * 8]
+                    a1 = 0
+                    invoke pmm.pmm_free_order
+                end
+                a0 := arr_pa
+                a1 = mem64[stack + frame.arr_ord]
+                invoke pmm.pmm_free_order
+                r0 = 0
+                r1 = mem64[stack + frame.err_s]
+                goto .done
+
+            .p2_oom_rollback:
+                // Free already-allocated backing pages + PA array UNLOCKED, then uncharge Job & drop pin under core_lock!
+                while alloc_i ~= 0 do
+                    alloc_i -= 1
+                    movi @t0, typ.RUBY_HHDM_BASE
+                    t0 += arr_pa
+                    a0 = mem64[t0 + alloc_i * 8]
+                    a1 = 0
+                    invoke pmm.pmm_free_order
+                end
+                a0 := arr_pa
+                a1 = mem64[stack + frame.arr_ord]
+                invoke pmm.pmm_free_order
+                invoke core_lock_take
+                mem64[stack + frame.saved] = r0
+                a0 := jidx
+                a1 = npages
+                a1 <<= typ.PAGE_SHIFT
+                invoke core_job_uncharge_locked
+                a0 := jidx
+                invoke job_ref_dec_locked
+                a0 = mem64[stack + frame.saved]
+                invoke core_lock_release
+                r0 = 0
+                r1 = err.ERR_OOM
             .done:
             end
             ret
@@ -5782,10 +6377,12 @@ end
             let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
             let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
 
-            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(sidx: u64, root_pa: u64, sp_id: u64, vmo_id: u64, pidx_s: u64, f_irq: u64, s_irq: u64), align 16
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(sidx: u64, root_pa: u64, sp_id: u64, vmo_id: u64, pidx_s: u64, f_irq: u64, s_irq: u64, unmap_va: u64, unmap_pg: u64, cancelled: u64), align 16
                 sh = in_sh
                 uva = in_va
                 ulen = in_len
+                t0 = 0
+                mem64[stack + frame.cancelled] = t0
                 if ulen == 0 then
                     r0 = 0
                     r1 = err.ERR_INVAL
@@ -5857,6 +6454,11 @@ end
                 // Unmap every page in [usable_start, usable_end) using callee-saved uva/ulen
                 uva = mem64[t0 + st.VmaNode.usable_start]
                 ulen = mem64[t0 + st.VmaNode.usable_end]
+                mem64[stack + frame.unmap_va] = uva
+                t1 = ulen
+                t1 -= uva
+                t1 >>= typ.PAGE_SHIFT
+                mem64[stack + frame.unmap_pg] = t1
                 sh = a3                                 // save VMA slot idx
                 while uva <u ulen do
                     a0 = mem64[stack + frame.root_pa]
@@ -5889,49 +6491,57 @@ end
                     invoke smem.copy
                 end
 
-                // Cancel any futex waiters parked in this VmSpace on this VmObj with ERR_FAULT (futex_lock(6) -> sched_lock(7))!
+                // Cancel any futex waiters parked in this VmSpace on this VmObj ONLY when futex_waiter_count != 0!
                 a1 = mem64[stack + frame.vmo_id]
                 if a1 ~= 0 then
-                    addr @a0, futex_lock
-                    a1 = lt.LOCK_RANK_WAITQUEUE
-                    invoke lck.lock_take
-                    mem64[stack + frame.f_irq] = r0
-                    addr @a0, sched_lock
-                    a1 = lt.LOCK_RANK_RUNQUEUE
-                    invoke lck.lock_take
-                    mem64[stack + frame.s_irq] = r0
-                    sh = 0
-                    while sh <u st.MAX_THREADS do
-                        t0 = sh
-                        invoke thread_slot
-                        t1:32 = mem32[t0 + st.ThreadObj.state]
-                        if t1:32 == st.THREAD_BLOCKED then
-                            t1 = mem64[t0 + st.ThreadObj.futex_space_id]
-                            a2 = mem64[stack + frame.sp_id]
-                            if t1 == a2 then
-                                t1 = mem64[t0 + st.ThreadObj.futex_vmo_id]
-                                a2 = mem64[stack + frame.vmo_id]
+                    addr @a0, futex_waiter_count
+                    invoke atom.load_acquire_u64
+                    if r0 ~= 0 then
+                        addr @a0, futex_lock
+                        a1 = lt.LOCK_RANK_WAITQUEUE
+                        invoke lck.lock_take
+                        mem64[stack + frame.f_irq] = r0
+                        addr @a0, sched_lock
+                        a1 = lt.LOCK_RANK_RUNQUEUE
+                        invoke lck.lock_take
+                        mem64[stack + frame.s_irq] = r0
+                        sh = 0
+                        while sh <u st.MAX_THREADS do
+                            t0 = sh
+                            invoke thread_slot
+                            t1:32 = mem32[t0 + st.ThreadObj.state]
+                            if t1:32 == st.THREAD_BLOCKED then
+                                t1 = mem64[t0 + st.ThreadObj.futex_space_id]
+                                a2 = mem64[stack + frame.sp_id]
                                 if t1 == a2 then
-                                    t1 = 0
-                                    mem64[t0 + st.ThreadObj.futex_vmo_id] = t1
-                                    mem64[t0 + st.ThreadObj.wake_deadline] = t1
-                                    t1 = err.ERR_FAULT
-                                    mem32[t0 + st.ThreadObj.futex_result] = t1:32
-                                    a0 := sh
-                                    invoke core_sched_wake_thread_locked
+                                    t1 = mem64[t0 + st.ThreadObj.futex_vmo_id]
+                                    a2 = mem64[stack + frame.vmo_id]
+                                    if t1 == a2 then
+                                        t1 = 0
+                                        mem64[t0 + st.ThreadObj.futex_vmo_id] = t1
+                                        t1 = err.ERR_FAULT
+                                        mem32[t0 + st.ThreadObj.futex_result] = t1:32
+                                        addr @a0, futex_waiter_count
+                                        a1 = 1
+                                        invoke atom.fetch_sub_u64
+                                        a0 := sh
+                                        invoke core_sched_wake_thread_locked
+                                        t1 = 1
+                                        mem64[stack + frame.cancelled] = t1
+                                    end
                                 end
                             end
+                            sh += 1
                         end
-                        sh += 1
+                        addr @a0, sched_lock
+                        a1 = mem64[stack + frame.s_irq]
+                        a2 = lt.LOCK_RANK_RUNQUEUE
+                        invoke lck.lock_release
+                        addr @a0, futex_lock
+                        a1 = mem64[stack + frame.f_irq]
+                        a2 = lt.LOCK_RANK_WAITQUEUE
+                        invoke lck.lock_release
                     end
-                    addr @a0, sched_lock
-                    a1 = mem64[stack + frame.s_irq]
-                    a2 = lt.LOCK_RANK_RUNQUEUE
-                    invoke lck.lock_release
-                    addr @a0, futex_lock
-                    a1 = mem64[stack + frame.f_irq]
-                    a2 = lt.LOCK_RANK_WAITQUEUE
-                    invoke lck.lock_release
                 end
 
                 res = err.OK
@@ -5939,9 +6549,48 @@ end
                 a0 := saved
                 invoke core_lock_release
                 if res == err.OK then
-                    invoke core_tlb_shootdown_all
-                    a0 = CORE_RESCHED_VEC
-                    invoke timer.timer_send_ipi_all_others
+                    // Order cleared PTEs before checking remote cpu_cur_vmspace[*] (skip shootdown if no remote CPU runs sidx!)
+                    invoke atom.fence_seq_cst
+                    sh = 0                              // need_sd = 0
+                    addr @t0, core_online_cpus
+                    ulen = mem64[t0]
+                    if ulen >u 1 then
+                        // Pin current CPU while scanning remote cpu_cur_vmspace[i] so self_cid cannot migrate mid-scan!
+                        t0:32 = mem32[cpu + tt.CpuLocal.preempt_count]
+                        t0:32 += 1
+                        mem32[cpu + tt.CpuLocal.preempt_count] = t0:32
+                        uva:32 = mem32[cpu + tt.CpuLocal.cpu_id]
+                        a2 = mem64[stack + frame.sidx]
+                        a3 = 0
+                        while a3 <u ulen do
+                            if a3 ~= uva then
+                                addr @a0, cpu_cur_vmspace
+                                t0 = a3
+                                t0 <<= 2
+                                a0 += t0
+                                invoke atom.load_acquire_u32
+                                if r0:32 == a2:32 then
+                                    sh = 1
+                                    break
+                                end
+                            end
+                            a3 += 1
+                        end
+                        t0:32 = mem32[cpu + tt.CpuLocal.preempt_count]
+                        t0:32 -= 1
+                        mem32[cpu + tt.CpuLocal.preempt_count] = t0:32
+                    end
+                    if sh ~= 0 then
+                        a0 = lt.TLB_OP_PAGE
+                        a1 = mem64[stack + frame.unmap_va]
+                        a2 = mem64[stack + frame.unmap_pg]
+                        invoke core_tlb_shootdown
+                    end
+                    t0 = mem64[stack + frame.cancelled]
+                    if t0 ~= 0 then
+                        a0 = CORE_RESCHED_VEC
+                        invoke timer.timer_send_ipi_all_others
+                    end
                 end
                 r0 = 0
                 r1 := res
@@ -6905,7 +7554,7 @@ end
     core_sys_thread_exit:
         do
             let pidx @ abi.s0, c_irq @ abi.s1, s_irq @ abi.s2, last_t @ abi.s3
-            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
             frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, align 16
                 last_t = 0
                 invoke core_lock_take
@@ -6918,11 +7567,14 @@ end
 
                 t0:32 = mem32[cpu + tt.CpuLocal.cpu_id]
                 addr @t1, cpu_cur_tid
-                t0:32 = mem32[t1 + t0 * 4]
+                a1:32 = mem32[t1 + t0 * 4]
+                t0 := a1
                 invoke thread_slot
                 pidx:32 = mem32[t0 + st.ThreadObj.proc_idx]
-                t1 = st.THREAD_DEAD
-                mem32[t0 + st.ThreadObj.state] = t1:32
+                a0 := t0
+                a2 = st.THREAD_DEAD
+                a3 = 0
+                invoke sched_set_state_locked
 
                 // Check if any OTHER live thread remains in `pidx`
                 last_t = 1
@@ -7013,7 +7665,7 @@ if_arch aarch64
         inputs    abi.arg0, abi.arg1, abi.arg2, cpu
         outputs   abi.ret0, abi.ret1
         clobbers  abi.volatile_gp, v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v22, v23, v24, v25, v26, v27, v28, v29, v30, v31, flags
-        stack_max 544
+        stack_max 576
         stack_net 0
     end
 elseif_arch x86
@@ -7021,7 +7673,7 @@ elseif_arch x86
         inputs    abi.arg0, abi.arg1, abi.arg2, cpu
         outputs   abi.ret0, abi.ret1
         clobbers  abi.volatile_gp, flags
-        stack_max 544
+        stack_max 576
         stack_net 0
     end
 end
@@ -7029,7 +7681,7 @@ end
         do
             let in_va @ abi.arg0, in_exp @ abi.arg1, in_dl @ abi.arg2
             let uva @ abi.s0, exp @ abi.s1, dline @ abi.s2, vmo_id @ abi.s3, obj_off @ abi.s4
-            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
             let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
 
             t0 = in_va
@@ -7141,11 +7793,18 @@ end
                 mem64[t0 + st.ThreadObj.futex_off] = obj_off
                 t1 = mem64[stack + frame.sp_id]
                 mem64[t0 + st.ThreadObj.futex_space_id] = t1
-                mem64[t0 + st.ThreadObj.wake_deadline] = dline
                 t1 = err.ERR_AGAIN
                 mem32[t0 + st.ThreadObj.futex_result] = t1:32
-                t1 = st.THREAD_BLOCKED
-                mem32[t0 + st.ThreadObj.state] = t1:32
+                addr @a0, futex_waiter_count
+                a1 = 1
+                invoke atom.fetch_add_u64
+                t0 = mem64[stack + frame.tid_s]
+                a1 := t0
+                invoke thread_slot
+                a0 := t0
+                a2 = st.THREAD_BLOCKED
+                a3 := dline
+                invoke sched_set_state_locked
 
                 addr @a0, sched_lock
                 a1 = mem64[stack + frame.s_irq]
@@ -7268,9 +7927,11 @@ end
                             if t1 == obj_off then
                                 t1 = 0
                                 mem64[t0 + st.ThreadObj.futex_vmo_id] = t1
-                                mem64[t0 + st.ThreadObj.wake_deadline] = t1
                                 t1 = err.OK
                                 mem32[t0 + st.ThreadObj.futex_result] = t1:32
+                                addr @a0, futex_waiter_count
+                                a1 = 1
+                                invoke atom.fetch_sub_u64
                                 a0 := uva
                                 invoke core_sched_wake_thread_locked
                                 woken += 1
@@ -7312,7 +7973,7 @@ end
     contract core_port_wake_waiters_ipc_locked
         inputs    abi.arg0, cpu
         outputs   none
-        clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.ret0, abi.t0, abi.t1, flags
+        clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.t0, abi.t1, flags
         stack_max 96
         stack_net 0
     end
@@ -7342,7 +8003,6 @@ end
                         if t1:32 == pi:32 then
                             t1 = 0
                             mem32[t0 + st.ThreadObj.port_wait_idx] = t1:32
-                            mem64[t0 + st.ThreadObj.wake_deadline] = t1
                             a0 := ti
                             invoke core_sched_wake_thread_locked
                             woken = 1
@@ -9865,14 +10525,16 @@ end
 
                 t0:32 = mem32[cpu + tt.CpuLocal.cpu_id]
                 addr @t1, cpu_cur_tid
-                t0:32 = mem32[t1 + t0 * 4]
+                a1:32 = mem32[t1 + t0 * 4]
+                t0 := a1
                 invoke thread_slot
                 t1 = pt_i
                 t1 += 1
                 mem32[t0 + st.ThreadObj.port_wait_idx] = t1:32
-                mem64[t0 + st.ThreadObj.wake_deadline] = dline
-                t1 = st.THREAD_BLOCKED
-                mem32[t0 + st.ThreadObj.state] = t1:32
+                a0 := t0
+                a2 = st.THREAD_BLOCKED
+                a3 := dline
+                invoke sched_set_state_locked
 
                 addr @a0, sched_lock
                 a1 = mem64[stack + frame.s_irq]
@@ -12176,7 +12838,7 @@ end
             let i @ abi.s0, j @ abi.s1, saved @ abi.s2, sp_n @ abi.s3, vm_n @ abi.s4
             let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
 
-            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(need_sd: u64, sub_sv: u64, p_ptr: u64), align 16
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(need_sd: u64, sub_sv: u64, f_sv: u64, p_ptr: u64), align 16
                 // Non-blocking single-instance gate (guards BSS batch arrays & prevents redundant SMP work)
                 addr @a0, core_reap_busy
                 a1 = 1
@@ -12193,7 +12855,12 @@ end
                 invoke core_lock_take
                 saved := r0
 
-                // 1A. Reap THREAD_DEAD threads under sched_lock (proves core_sched_finish_switch completed!)
+                // 1A. Reap THREAD_DEAD threads under futex_lock(6) -> sched_lock(7) (proves core_sched_finish_switch completed!)
+                addr @a0, futex_lock
+                a1 = lt.LOCK_RANK_WAITQUEUE
+                invoke lck.lock_take
+                mem64[stack + frame.f_sv] = r0
+
                 addr @a0, sched_lock
                 a1 = lt.LOCK_RANK_RUNQUEUE
                 invoke lck.lock_take
@@ -12237,14 +12904,27 @@ end
                                             a2:32 -= 1
                                             mem32[j + st.ProcObj.live_threads] = a2:32
                                         end
+                                        // Clear any stray futex_vmo_id & transition DEAD -> UNUSED via centralized helper!
+                                        t1 = mem64[t0 + st.ThreadObj.futex_vmo_id]
+                                        if t1 ~= 0 then
+                                            t1 = 0
+                                            mem64[t0 + st.ThreadObj.futex_vmo_id] = t1
+                                            addr @a0, futex_waiter_count
+                                            a1 = 1
+                                            invoke atom.fetch_sub_u64
+                                            t0 = mem64[stack + frame.p_ptr]
+                                        end
+                                        a0 := t0
+                                        a1 := i
+                                        a2 = st.THREAD_UNUSED
+                                        a3 = 0
+                                        invoke sched_set_state_locked
                                         // Recycle ThreadObj slot while preserving permanently bound kstack_top & kstack_slot!
+                                        t0 = mem64[stack + frame.p_ptr]
                                         t1 = 0
                                         mem32[t0 + st.ThreadObj.in_use] = t1:32
-                                        mem32[t0 + st.ThreadObj.state] = t1:32
                                         mem32[t0 + st.ThreadObj.proc_idx] = t1:32
                                         mem32[t0 + st.ThreadObj.job_idx] = t1:32
-                                        mem64[t0 + st.ThreadObj.wake_deadline] = t1
-                                        mem64[t0 + st.ThreadObj.futex_vmo_id] = t1
                                         mem64[t0 + st.ThreadObj.futex_space_id] = t1
                                         mem32[t0 + st.ThreadObj.port_wait_idx] = t1:32
                                     end
@@ -12258,6 +12938,11 @@ end
                 addr @a0, sched_lock
                 a1 = mem64[stack + frame.sub_sv]
                 a2 = lt.LOCK_RANK_RUNQUEUE
+                invoke lck.lock_release
+
+                addr @a0, futex_lock
+                a1 = mem64[stack + frame.f_sv]
+                a2 = lt.LOCK_RANK_WAITQUEUE
                 invoke lck.lock_release
 
                 // 1B & 1C. Detach execution resources & reclaim terminal ProcObjs (NEVER PID 1!)
