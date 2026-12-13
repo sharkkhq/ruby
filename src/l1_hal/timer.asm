@@ -27,6 +27,7 @@ region bss, nobits, align=16
     tsc_cal_shift:      reserve u64             // Cached shift (24)
     tsc_cal_valid:      reserve u32             // 1 if unified timer_init calibrated Invariant TSC
     tsc_cal_pad:        reserve u32
+    tsc_last_mono_ns:   reserve u64             // Lock-free SMP monotonic high-water mark (x64)
 end
 
 region text
@@ -419,6 +420,8 @@ end
                 mov qword [@p], rbx
                 lea @p, [rel tsc_cal_mono_ns]
                 mov qword [@p], rax
+                lea @p, [rel tsc_last_mono_ns]
+                mov qword [@p], rax
                 lea @p, [rel tsc_cal_mult]
                 mov qword [@p], r10
                 lea @p, [rel tsc_cal_shift]
@@ -497,6 +500,39 @@ end
     timer_now_ns:
         do
             if_arch x86
+                lea rdi, [rel tsc_cal_valid]
+                cmp dword [rdi], 0
+                je .x64_hpet_fallback
+                lfence
+                rdtsc                                   // edx:eax = 64-bit TSC
+                shl rdx, 32
+                or rax, rdx                             // rax = tsc
+                lea rsi, [rel tsc_cal_base]
+                mov r10, qword [rsi]
+                sub rax, r10                            // delta = tsc - tsc_cal_base
+                jae .x64_tsc_pos
+                xor eax, eax                            // clamp negative AP skew to 0
+            .x64_tsc_pos:
+                lea rsi, [rel tsc_cal_mult]
+                mov r10, qword [rsi]
+                mul r10                                 // rdx:rax = delta * tsc_cal_mult (128-bit)
+                shrd rax, rdx, 24                       // rax = (delta * tsc_cal_mult) >> 24
+                lea rsi, [rel tsc_cal_mono_ns]
+                add rax, qword [rsi]                    // rax = candidate mono_ns
+                // Lock-free SMP monotonicity clamp against tsc_last_mono_ns
+                mov r11, rax                            // r11 = candidate
+                lea rdi, [rel tsc_last_mono_ns]
+                mov rax, qword [rdi]                    // rax = prev
+            .x64_tsc_mono_loop:
+                cmp r11, rax
+                jbe .x64_tsc_ret_prev                   // candidate <= prev -> return prev
+                lock cmpxchg qword [rdi], r11
+                jne .x64_tsc_mono_loop
+                mov rax, r11
+            .x64_tsc_ret_prev:
+                ret
+
+            .x64_hpet_fallback:
                 lea rdi, [rel timer_aux_va]
                 mov rdi, qword [rdi]
                 call x64_hpet_read_ticks                // rax = exact 64-bit HPET ticks
