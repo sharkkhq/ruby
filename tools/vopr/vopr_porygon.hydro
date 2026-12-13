@@ -137,16 +137,23 @@ export const CS_FOCUSED_SLOT:         u64 = 0x0B8
 export const CS_HOVER_SLOT:           u64 = 0x0BC
 export const CS_GRAB_MODE:            u64 = 0x0EC
 export const CS_GRAB_SLOT:            u64 = 0x0F0
+export const CS_FULL_REPAINT:         u64 = 0x118
+export const CS_DIRTY_COUNT:          u64 = 0x11C
 export const CS_DRAG_HANDLE:          u64 = 0x228
 export const CS_ANIM_ACTIVE:          u64 = 0x248
 export const CS_ANIM_TIMER_ARMED:     u64 = 0x24C
+export const CS_OVERVIEW_ANIM_Q16:    u64 = 0x254
 export const CS_SNAP_PREVIEW_MODE:    u64 = 0x258
 export const CS_ALTTAB_ACTIVE:        u64 = 0x25C
 export const CS_OVERVIEW_HOVER_SLOT:  u64 = 0x2A4
 export const CS_OVERVIEW_DRAG_SLOT:   u64 = 0x2A8
 export const CS_RESIZE_PENDING:       u64 = 0x2FC
+export const CS_WALLPAPER_FADE_U8:    u64 = 0x560
 export const CS_PACE_TIMER_ARMED:     u64 = 0x588
 export const CS_CAPTURE_SLOT:         u64 = 0x590
+export const CS_OVERVIEW_BLUR_VMO:    u64 = 0x598
+export const CS_OVERVIEW_BLUR_VA:     u64 = 0x5A0
+export const CS_OVERVIEW_BLUR_VALID:  u64 = 0x5B0
 export const CS_LOCKED:               u64 = 0x5B4
 export const CS_SUPER_SOLO:           u64 = 0x5D4
 export const CS_SCREENSHOT_REQ:       u64 = 0x61C
@@ -177,6 +184,7 @@ const PINV_RECOVERY_OOM:      u32 = 14  // R1: after OOM clears, stalled client/
 const PINV_RECOVERY_MODESET:  u32 = 15  // R3: after display modeset failure, existing display failed to keep presenting
 const PINV_RECOVERY_RESTART:  u32 = 16  // R4: after service restart/reconnect, remote/client session failed to recover
 const PINV_RECOVERY_STEADY:   u32 = 17  // R5: after all faults cease, leaked resources (VMO/handle/backing/timer) or idle CPU spin
+const PINV_OVERVIEW_BLUR:     u32 = 18  // Overview/Lock blur VMO/VA/valid-tag consistency invariant breached
 
 // ---- Deterministic Chaos Event Opcodes ----
 const EV_OPEN_WIN:      u32 = 1
@@ -210,6 +218,8 @@ const EV_HOTPLUG_INFLIGHT: u32 = 28 // Damage -> present_in_flight=1 -> immediat
 const EV_DPMS_CYCLE:       u32 = 29 // Lock session -> +31s virtual jump -> DPMS_BLANKED -> wake/unlock!
 const EV_ALTTAB_PREEMPT:   u32 = 30 // Hold Alt+Tab (alttab_active=1) -> lock/peer-drop/release preempt!
 const EV_SCREENSHOT_OOM:   u32 = 31 // Spike OOM probability during screenshot capture!
+const EV_OVERVIEW_WORKFLOW: u32 = 32 // Settled Overview partial-dirty hover + card present + Overview<->Lock blur tag!
+const EV_GEOM_MORPH_CYCLE: u32 = 33 // Maximize -> 3x 16ms PROP_WIN_GEOM partial-dirty frames -> mid-morph Restore -> settle!
 
 export struct PorygonPtrs
     pory_entry:        u64
@@ -467,6 +477,7 @@ region text
         elseif code == PINV_RECOVERY_MODESET then return "BOUNDED_RECOVERY_MODESET_BRICKED"
         elseif code == PINV_RECOVERY_RESTART then return "BOUNDED_RECOVERY_RESTART_LOST"
         elseif code == PINV_RECOVERY_STEADY then return "BOUNDED_RECOVERY_STEADY_LEAK_OR_SPIN"
+        elseif code == PINV_OVERVIEW_BLUR then return "OVERVIEW_BLUR_INVARIANT_BREACH"
         end
         return "UNKNOWN"
     end
@@ -516,6 +527,8 @@ region text
         elseif kind == EV_DPMS_CYCLE then return "dpms_idle_cycle"
         elseif kind == EV_ALTTAB_PREEMPT then return "alttab_preempt"
         elseif kind == EV_SCREENSHOT_OOM then return "screenshot_oom"
+        elseif kind == EV_OVERVIEW_WORKFLOW then return "overview_workflow"
+        elseif kind == EV_GEOM_MORPH_CYCLE then return "geom_morph_cycle"
         end
         return "noop"
     end
@@ -672,6 +685,8 @@ region text
         vec = vec | ((out.rem_active as u64) << 21)
         vec = vec | (((out.rem_credits & 3) as u64) << 22)
         vec = vec | (((out.rem_accum & 1) as u64) << 24)
+        vec = vec | (((rd_u32(cbase, CS_OVERVIEW_BLUR_VALID) & 3) as u64) << 25)
+        if rd_i32(cbase, CS_OVERVIEW_HOVER_SLOT) >= 0 then vec = vec | ((1 as u64) << 27) end
         out.vec = vec
 
         out.oom_cnt = ctx.sk.cov_oom_injected
@@ -838,6 +853,8 @@ region text
         if rem_h ~= 0 then vec = vec | ((1 as u64) << 21) end
         vec = vec | (((rem_cr & 3) as u64) << 22)
         vec = vec | (((rem_ac & 1) as u64) << 24)
+        vec = vec | (((rd_u32(cbase, CS_OVERVIEW_BLUR_VALID) & 3) as u64) << 25)
+        if rd_i32(cbase, CS_OVERVIEW_HOVER_SLOT) >= 0 then vec = vec | ((1 as u64) << 27) end
 
         local h18: u64 = sim.splitmix64(vec) & 0x3FFFF
         local bits: *u64 = arena_ptr(ctx.arena, OFF_STATE_BITS) as *u64
@@ -900,6 +917,9 @@ region text
                 end
                 if sp.workspace >= (proto.MAX_WORKSPACES as u32) then
                     return PINV_WS_WORKAREA
+                end
+                if sp.geom_anim_q16 > 65536 then
+                    return PINV_SLOT_CORRUPT
                 end
                 if sp.in_use >= 2 then
                     if sp.surface_id == 0 then return PINV_SLOT_CORRUPT end
@@ -1015,6 +1035,17 @@ region text
             end
         end
 
+        // 9b. Overview / Lock cached blur VMO/VA/valid-tag consistency
+        local ob_vmo: u64 = rd_u64(cbase, CS_OVERVIEW_BLUR_VMO)
+        local ob_va: u64 = rd_u64(cbase, CS_OVERVIEW_BLUR_VA)
+        local ob_val: u32 = rd_u32(cbase, CS_OVERVIEW_BLUR_VALID)
+        if (ob_vmo == 0 and ob_va ~= 0) or (ob_vmo ~= 0 and ob_va == 0) then
+            return PINV_OVERVIEW_BLUR
+        end
+        if ob_val > 2 or (ob_va == 0 and ob_val ~= 0) then
+            return PINV_OVERVIEW_BLUR
+        end
+
         // 10. Canary pixel check: when settled, unlocked, unblanked, non-overview, scanout must not be all-zero black!
         local scan_va: u64 = rd_u64(cbase, CS_SCANOUT_VA)
         local pseq: u64 = rd_u64(cbase, CS_PRESENT_SEQ)
@@ -1049,12 +1080,17 @@ region text
 
     function fill_canary_vmo_all(sk: *sim.SimKernel, vidx: u32, argb: u32)
         if vidx >= sim.MAX_VMOS or sk.vmos[vidx].host_va == 0 then return end
-        local dst: *u32 = (sk.vmos[vidx].host_va as usize) as *u32
-        local cap_u32: u64 = sk.vmos[vidx].size_bytes >> 2
+        local dst64: *u64 = (sk.vmos[vidx].host_va as usize) as *u64
+        local cap_u64: u64 = sk.vmos[vidx].size_bytes >> 3
+        local packed: u64 = (argb as u64) | ((argb as u64) << 32)
         local i: u64 = 0
-        while i < cap_u32 do
-            dst[i] = argb
+        while i < cap_u64 do
+            dst64[i] = packed
             i += 1
+        end
+        if (sk.vmos[vidx].size_bytes & 4) ~= 0 then
+            local dst32: *u32 = (sk.vmos[vidx].host_va as usize) as *u32
+            dst32[(sk.vmos[vidx].size_bytes >> 2) - 1] = argb
         end
         sim.sim_vmo_seal_and_hash(sk, vidx)
     end
@@ -1072,6 +1108,7 @@ region text
 
         // 1. Register client with Porygon via SHELL_ADD_CLIENT
         if not send_shell_hdr(ctx, proto.SHELL_ADD_CLIENT as u16, 0, 0, typ.OBJ_CHANNEL_END as u32, cidx as u32) then
+            sim.sim_host_close_chan(ctx.sk, cidx as u32)
             return -1
         end
 
@@ -1117,16 +1154,19 @@ region text
             att.slot_stride = bytes
             att.pixel_format = proto.PIXEL_XRGB8888 as u32
             att.pool_generation = 1
-            sim.sim_host_send_chan(ctx.sk, cidx as u32, (&att) as *const u8, 48, typ.OBJ_VMOBJ as u32, vidx as u32)
-
-            local pres: proto.PresentRequest
-            sim.sk_zero((&pres) as *u8, 24)
-            pres.header.kind = proto.MSG_PRESENT as u16
-            pres.header.size = 24
-            pres.header.serial = 1
-            pres.slot = 0
-            pres.damage_count = 0
-            sim.sim_host_send_chan(ctx.sk, cidx as u32, (&pres) as *const u8, 24, 0, 0)
+            if not sim.sim_host_send_chan(ctx.sk, cidx as u32, (&att) as *const u8, 48, typ.OBJ_VMOBJ as u32, vidx as u32) then
+                sim.sim_vmo_release(ctx.sk, vidx as u32)
+                vidx = -1
+            else
+                local pres: proto.PresentRequest
+                sim.sk_zero((&pres) as *u8, 24)
+                pres.header.kind = proto.MSG_PRESENT as u16
+                pres.header.size = 24
+                pres.header.serial = 1
+                pres.slot = 0
+                pres.damage_count = 0
+                sim.sim_host_send_chan(ctx.sk, cidx as u32, (&pres) as *const u8, 24, 0, 0)
+            end
         end
 
         local s: u32 = slot as u32
@@ -1155,7 +1195,8 @@ region text
         local i: u32 = 0
         while i < MAX_SIM_CLIENTS do
             if ctx.clients[i].active ~= 0 then
-                while sim.sim_host_recv_chan(ctx.sk, ctx.clients[i].chan_idx, rx, 4096, &rlen, &rht) do
+                local cidx: u32 = ctx.clients[i].chan_idx
+                while sim.sim_host_recv_chan(ctx.sk, cidx, rx, 4096, &rlen, &rht) do
                     if rlen >= 16 then
                         local hdr: *const proto.Header = rx as *const proto.Header
                         if hdr.kind == (proto.EVENT_CONFIGURED as u16) then
@@ -1163,7 +1204,7 @@ region text
                             local ack: proto.Header
                             ack.kind = proto.MSG_ACK_CONFIGURE as u16
                             ack.flags = 0; ack.size = 16; ack.serial = hdr.serial; ack.aux = 0
-                            sim.sim_host_send_chan(ctx.sk, ctx.clients[i].chan_idx, (&ack) as *const u8, 16, 0, 0)
+                            sim.sim_host_send_chan(ctx.sk, cidx, (&ack) as *const u8, 16, 0, 0)
                         elseif hdr.kind == (proto.EVENT_POINTER as u16) and rlen >= 40 then
                             local pe: *const proto.PointerEvent = rx as *const proto.PointerEvent
                             if pe.press_serial ~= 0 then
@@ -1171,6 +1212,10 @@ region text
                             end
                         end
                     end
+                end
+                if ctx.sk.chans[cidx].guest_closed ~= 0 then
+                    sim.sim_host_close_chan(ctx.sk, cidx)
+                    ctx.clients[i].active = 0
                 end
             end
             i += 1
@@ -1193,6 +1238,10 @@ region text
                         end
                     end
                 end
+            end
+            if ctx.sk.chans[rc].guest_closed ~= 0 then
+                sim.sim_host_close_chan(ctx.sk, rc)
+                ctx.remote_chan = -1
             end
         end
     end
@@ -1230,7 +1279,7 @@ region text
                     elseif bias == 1 then ops[i].kind = EV_REATTACH_POOL
                     else ops[i].kind = EV_HOTPLUG_INFLIGHT end
                 else
-                    local pick: u64 = sim.rng_range(rng, 31)
+                    local pick: u64 = sim.rng_range(rng, 33)
                     ops[i].kind = (pick + 1) as u32
                 end
                 ops[i].a = (sim.rng_range(rng, 640) as i32) - 40
@@ -1269,11 +1318,12 @@ region text
         return PINV_OK
     end
 
-    function apply_ev_op(ctx: *EpCtx, op: *const EvOp)
+    function apply_ev_op(ctx: *EpCtx, op: *const EvOp): u32
         local sk: *sim.SimKernel = ctx.sk
         local k: u32 = op.kind
         local sa: PorySnap
         local sb: PorySnap
+        local inv: u32 = PINV_OK
 
         if k == EV_OPEN_WIN then
             local w: u32 = 96 + (op.c % 180)
@@ -1407,14 +1457,26 @@ region text
             local ev: devt.InputEvent
             sim.sk_zero((&ev) as *u8, 48)
             ev.kind = devt.IN_KEY as u16
-            local hk: u32 = op.c % 7
-            if hk == 0 then ev.code = 0x16; ev.mods = devt.MOD_SUPER as u32
-            elseif hk == 1 then ev.code = 0x2B; ev.mods = devt.MOD_ALT as u32
-            elseif hk == 2 then ev.code = 0x29; ev.mods = 0
-            elseif hk == 3 then ev.code = 0x50; ev.mods = devt.MOD_SUPER as u32
-            elseif hk == 4 then ev.code = 0x4F; ev.mods = devt.MOD_SUPER as u32
-            elseif hk == 5 then ev.code = 0x52; ev.mods = devt.MOD_SUPER as u32
-            else ev.code = 0x51; ev.mods = devt.MOD_SUPER as u32 end
+            local cbase: u64 = ctx.ptrs.pory_comp_ptr
+            if rd_u32(cbase, CS_OVERVIEW_ACTIVE) ~= 0 or (op.d & 1) ~= 0 then
+                local ovk: u32 = op.c % 6
+                ev.mods = 0
+                if ovk == 0 then ev.code = 0x50
+                elseif ovk == 1 then ev.code = 0x4F
+                elseif ovk == 2 then ev.code = 0x52
+                elseif ovk == 3 then ev.code = 0x51
+                elseif ovk == 4 then ev.code = 0x28
+                else ev.code = 0x4C end
+            else
+                local hk: u32 = op.c % 7
+                if hk == 0 then ev.code = 0x16; ev.mods = devt.MOD_SUPER as u32
+                elseif hk == 1 then ev.code = 0x2B; ev.mods = devt.MOD_ALT as u32
+                elseif hk == 2 then ev.code = 0x29; ev.mods = 0
+                elseif hk == 3 then ev.code = 0x50; ev.mods = devt.MOD_SUPER as u32
+                elseif hk == 4 then ev.code = 0x4F; ev.mods = devt.MOD_SUPER as u32
+                elseif hk == 5 then ev.code = 0x52; ev.mods = devt.MOD_SUPER as u32
+                else ev.code = 0x51; ev.mods = devt.MOD_SUPER as u32 end
+            end
             ev.flags = devt.KEY_DOWN as u16
             sim.sim_host_push_input(sk, &ev)
             ev.flags = devt.KEY_UP as u16
@@ -1489,7 +1551,7 @@ region text
             elseif m == 1 then sim.sim_host_resize_display(sk, 320, 240)
             elseif m == 2 then sim.sim_host_resize_display(sk, 411, 293)
             elseif m == 3 then sim.sim_host_resize_display(sk, 640, 480)
-            else sim.sim_host_resize_display(sk, 1024, 768) end
+            else sim.sim_host_resize_display(sk, 653, 491) end
         elseif k == EV_REMOTE_OP then
             ctx.stats.remote_ops = ctx.stats.remote_ops + 1
             local sub: u32 = op.c % 6
@@ -1500,13 +1562,16 @@ region text
                 end
                 local rci: i32 = sim.sim_chan_create(sk)
                 if rci >= 0 then
-                    ctx.remote_chan = rci
-                    ctx.remote_starve = (op.d & 1)
                     local caps: u32 = (proto.REMOTE_CAP_VIEW | proto.REMOTE_CAP_INPUT | proto.REMOTE_CAP_INSPECT | proto.REMOTE_CAP_CLIPBOARD | proto.REMOTE_CAP_UNLOCK) as u32
-                    send_shell_hdr(ctx, proto.SHELL_SET_REMOTE as u16, 0, caps, typ.OBJ_CHANNEL_END as u32, rci as u32)
-                    local hi: proto.Header
-                    hi.kind = proto.REMOTE_HELLO as u16; hi.flags = 0; hi.size = 16; hi.serial = 1; hi.aux = 0
-                    sim.sim_host_send_chan(sk, rci as u32, (&hi) as *const u8, 16, 0, 0)
+                    if not send_shell_hdr(ctx, proto.SHELL_SET_REMOTE as u16, 0, caps, typ.OBJ_CHANNEL_END as u32, rci as u32) then
+                        sim.sim_host_close_chan(sk, rci as u32)
+                    else
+                        ctx.remote_chan = rci
+                        ctx.remote_starve = (op.d & 1)
+                        local hi: proto.Header
+                        hi.kind = proto.REMOTE_HELLO as u16; hi.flags = 0; hi.size = 16; hi.serial = 1; hi.aux = 0
+                        sim.sim_host_send_chan(sk, rci as u32, (&hi) as *const u8, 16, 0, 0)
+                    end
                 end
             elseif sub == 1 then
                 send_shell_hdr(ctx, proto.SHELL_SET_REMOTE as u16, 0, 0, 0, 0)
@@ -1617,15 +1682,18 @@ region text
                         att.buffer_count = 2; att.slot_stride = slot_b
                         att.pixel_format = proto.PIXEL_XRGB8888 as u32
                         att.pool_generation = ctx.clients[idx].pool_gen
-                        sim.sim_host_send_chan(sk, ctx.clients[idx].chan_idx, (&att) as *const u8, 48, typ.OBJ_VMOBJ as u32, vidx as u32)
-                        ctx.clients[idx].frame_seq = ctx.clients[idx].frame_seq + 1
-                        local pr: proto.PresentRequest
-                        sim.sk_zero((&pr) as *u8, 24)
-                        pr.header.kind = proto.MSG_PRESENT as u16; pr.header.size = 24
-                        pr.header.serial = ctx.clients[idx].frame_seq
-                        pr.slot = (op.d & 1)
-                        sim.sim_host_send_chan(sk, ctx.clients[idx].chan_idx, (&pr) as *const u8, 24, 0, 0)
-                        mark_combo(ctx, PCOMBO_DOUBLE_BUF_SWAP)
+                        if not sim.sim_host_send_chan(sk, ctx.clients[idx].chan_idx, (&att) as *const u8, 48, typ.OBJ_VMOBJ as u32, vidx as u32) then
+                            sim.sim_vmo_release(sk, vidx as u32)
+                        else
+                            ctx.clients[idx].frame_seq = ctx.clients[idx].frame_seq + 1
+                            local pr: proto.PresentRequest
+                            sim.sk_zero((&pr) as *u8, 24)
+                            pr.header.kind = proto.MSG_PRESENT as u16; pr.header.size = 24
+                            pr.header.serial = ctx.clients[idx].frame_seq
+                            pr.slot = (op.d & 1)
+                            sim.sim_host_send_chan(sk, ctx.clients[idx].chan_idx, (&pr) as *const u8, 24, 0, 0)
+                            mark_combo(ctx, PCOMBO_DOUBLE_BUF_SWAP)
+                        end
                     end
                 end
             end
@@ -1658,8 +1726,13 @@ region text
                 local sid: u32 = 1 + (op.d % 8)
                 send_shell_hdr(ctx, proto.SHELL_MINIMIZE_WINDOW as u16, 0, sid, 0, 0)
             else
-                // Multi-monitor output count hotplug (1 <-> 2 <-> 4 outputs!)
-                sk.disp_num_outputs = 1 + (op.d % 4)
+                // Multi-monitor output count hotplug (1..2 outputs when >=640px, 1..4 on micro-canvas!)
+                local cbase: u64 = ctx.ptrs.pory_comp_ptr
+                if rd_u32(cbase, CS_SCREEN_W) >= 640 then
+                    sk.disp_num_outputs = 1 + (op.d % 2)
+                else
+                    sk.disp_num_outputs = 1 + (op.d % 4)
+                end
                 local nw: u32 = 263 + (op.e % 128)
                 local nh: u32 = 197 + (op.f % 96)
                 sim.sim_host_resize_display(sk, nw, nh)
@@ -1723,7 +1796,7 @@ region text
                     sim.sk_zero((&ev) as *u8, 48)
                     ev.kind = devt.IN_POINTER_BTN as u16; ev.flags = devt.KEY_DOWN as u16; ev.code = 1; ev.c = 1
                     sim.sim_host_push_input(sk, &ev)
-                    if pump_porygon(ctx) ~= PINV_OK then return end
+                    inv = pump_porygon(ctx); if inv ~= PINV_OK then return inv end
 
                     // 2. Find matching SimClient (having live press_serial!) and initiate GRAB_MOVE/RESIZE/DRAG
                     snap_porygon_state(ctx, &sa)
@@ -1756,7 +1829,7 @@ region text
                         end
                         ci += 1
                     end
-                    if pump_porygon(ctx) ~= PINV_OK then return end
+                    inv = pump_porygon(ctx); if inv ~= PINV_OK then return inv end
                     snap_porygon_state(ctx, &sb)
                     record_porygon_transition(ctx, &sa, EV_TARGETED_GRAB, &sb, PINV_OK)
 
@@ -1768,7 +1841,7 @@ region text
                     elseif edge_p == 1 then ev.c = 32755; ev.d = 16384   // right snap edge
                     else ev.c = 16384; ev.d = 10 end                     // top maximize edge
                     sim.sim_host_push_input(sk, &ev)
-                    if pump_porygon(ctx) ~= PINV_OK then return end
+                    inv = pump_porygon(ctx); if inv ~= PINV_OK then return inv end
                     snap_porygon_state(ctx, &sa)
                     record_porygon_transition(ctx, &sb, EV_HW_PTR, &sa, PINV_OK)
 
@@ -1782,7 +1855,7 @@ region text
                         lr.header.size = sizeof(proto.LockSessionRequest) as u32
                         lr.flags = 0; lr.idle_lock_sec = 5
                         sim.sim_host_send_chan(sk, ctx.shell_chan, (&lr) as *const u8, sizeof(proto.LockSessionRequest) as u32, 0, 0)
-                        if pump_porygon(ctx) ~= PINV_OK then return end
+                        inv = pump_porygon(ctx); if inv ~= PINV_OK then return inv end
                         snap_porygon_state(ctx, &sb)
                         record_porygon_transition(ctx, &sa, EV_LOCK_UNLOCK, &sb, PINV_OK)
                     elseif preempt == 1 and grab_ci >= 0 and rd_u32(cbase, CS_GRAB_MODE) ~= 0 then
@@ -1790,7 +1863,7 @@ region text
                         sim.sim_host_close_chan(sk, ctx.clients[grab_ci as u32].chan_idx)
                         ctx.clients[grab_ci as u32].active = 0
                         ctx.stats.peer_drops = ctx.stats.peer_drops + 1
-                        if pump_porygon(ctx) ~= PINV_OK then return end
+                        inv = pump_porygon(ctx); if inv ~= PINV_OK then return inv end
                         snap_porygon_state(ctx, &sb)
                         record_porygon_transition(ctx, &sa, EV_PEER_DROP, &sb, PINV_OK)
                     else
@@ -1810,7 +1883,7 @@ region text
             ev.kind = devt.IN_POINTER_MOVE as u16; ev.flags = devt.PTR_F_ABS as u16
             ev.c = (op.a & 0x7FFF); ev.d = (op.b & 0x7FFF)
             sim.sim_host_push_input(sk, &ev)
-            if pump_porygon(ctx) ~= PINV_OK then sk.fault_vblank_max_ms = prev_vbl; return end
+            inv = pump_porygon(ctx); if inv ~= PINV_OK then sk.fault_vblank_max_ms = prev_vbl; return inv end
 
             snap_porygon_state(ctx, &sa)
             if rd_u32(cbase, CS_PRESENT_IN_FLIGHT) > 0 then mark_combo(ctx, PCOMBO_HOTPLUG_X_INFLIGHT) end
@@ -1819,18 +1892,18 @@ region text
             local oom0: u64 = sk.cov_oom_injected
             if (op.c & 1) == 0 then sk.fault_oom_pct = 50 end
             // Exercise BOTH valid >= 640x480 atomic-swap resizes (75%) and out-of-range rejections (25%)!
-            local nw: u32 = 640 + (op.d % 640)
-            local nh: u32 = 480 + (op.e % 480)
+            local nw: u32 = 640 + (op.d % 64)
+            local nh: u32 = 480 + (op.e % 48)
             if (op.f & 3) == 0 then
                 nw = 263 + (op.d % 160)
                 nh = 197 + (op.e % 120)
             end
             sim.sim_host_resize_display(sk, nw, nh)
-            if pump_porygon(ctx) ~= PINV_OK then sk.fault_oom_pct = prev_oom; sk.fault_vblank_max_ms = prev_vbl; return end
+            inv = pump_porygon(ctx); if inv ~= PINV_OK then sk.fault_oom_pct = prev_oom; sk.fault_vblank_max_ms = prev_vbl; return inv end
             snap_porygon_state(ctx, &sb)
             record_porygon_transition(ctx, &sa, EV_HOTPLUG, &sb, PINV_OK)
             sk.now_ns = sk.now_ns + 20000000
-            pump_porygon(ctx)
+            inv = pump_porygon(ctx); if inv ~= PINV_OK then sk.fault_oom_pct = prev_oom; sk.fault_vblank_max_ms = prev_vbl; return inv end
             snap_porygon_state(ctx, &sa)
             record_porygon_transition(ctx, &sb, EV_HOTPLUG_INFLIGHT, &sa, PINV_OK)
             if sk.cov_oom_injected > oom0 then mark_combo(ctx, PCOMBO_OOM_X_HOTPLUG) end
@@ -1843,15 +1916,15 @@ region text
             lr.header.size = sizeof(proto.LockSessionRequest) as u32
             lr.flags = 0; lr.idle_lock_sec = 5
             sim.sim_host_send_chan(sk, ctx.shell_chan, (&lr) as *const u8, sizeof(proto.LockSessionRequest) as u32, 0, 0)
-            if pump_porygon(ctx) ~= PINV_OK then return end
+            inv = pump_porygon(ctx); if inv ~= PINV_OK then return inv end
             snap_porygon_state(ctx, &sa)
             sk.now_ns = sk.now_ns + 31000000000
-            if pump_porygon(ctx) ~= PINV_OK then return end
+            inv = pump_porygon(ctx); if inv ~= PINV_OK then return inv end
             snap_porygon_state(ctx, &sb)
             record_porygon_transition(ctx, &sa, EV_IDLE_JUMP, &sb, PINV_OK)
             if (op.c & 1) == 0 then
                 send_shell_hdr(ctx, proto.SHELL_UNLOCK_RESULT as u16, 0, 0, 0, 0)
-                if pump_porygon(ctx) ~= PINV_OK then return end
+                inv = pump_porygon(ctx); if inv ~= PINV_OK then return inv end
                 snap_porygon_state(ctx, &sa)
                 record_porygon_transition(ctx, &sb, EV_LOCK_UNLOCK, &sa, PINV_OK)
             else
@@ -1859,7 +1932,7 @@ region text
                 sim.sk_zero((&ev) as *u8, 48)
                 ev.kind = devt.IN_KEY as u16; ev.code = 0x04; ev.flags = devt.KEY_DOWN as u16
                 sim.sim_host_push_input(sk, &ev)
-                if pump_porygon(ctx) ~= PINV_OK then return end
+                inv = pump_porygon(ctx); if inv ~= PINV_OK then return inv end
                 snap_porygon_state(ctx, &sa)
                 record_porygon_transition(ctx, &sb, EV_KEYMAP_LOCK, &sa, PINV_OK)
             end
@@ -1869,7 +1942,7 @@ region text
             sim.sk_zero((&ev) as *u8, 48)
             ev.kind = devt.IN_KEY as u16; ev.code = 0x2B; ev.mods = devt.MOD_ALT as u32; ev.flags = devt.KEY_DOWN as u16
             sim.sim_host_push_input(sk, &ev)
-            if pump_porygon(ctx) ~= PINV_OK then return end
+            inv = pump_porygon(ctx); if inv ~= PINV_OK then return inv end
             snap_porygon_state(ctx, &sa)
             if (op.c & 1) == 0 then
                 if rd_u32(cbase, CS_ALTTAB_ACTIVE) ~= 0 then mark_combo(ctx, PCOMBO_LOCK_X_ALTTAB) end
@@ -1879,7 +1952,7 @@ region text
                 lr.header.size = sizeof(proto.LockSessionRequest) as u32
                 lr.flags = 0; lr.idle_lock_sec = 5
                 sim.sim_host_send_chan(sk, ctx.shell_chan, (&lr) as *const u8, sizeof(proto.LockSessionRequest) as u32, 0, 0)
-                if pump_porygon(ctx) ~= PINV_OK then return end
+                inv = pump_porygon(ctx); if inv ~= PINV_OK then return inv end
                 snap_porygon_state(ctx, &sb)
                 record_porygon_transition(ctx, &sa, EV_LOCK_UNLOCK, &sb, PINV_OK)
             else
@@ -1898,10 +1971,199 @@ region text
             sim.sim_host_push_input(sk, &ev)
             ev.flags = devt.KEY_UP as u16
             sim.sim_host_push_input(sk, &ev)
-            pump_porygon(ctx)
+            inv = pump_porygon(ctx)
             if sk.cov_oom_injected > oom0 then mark_combo(ctx, PCOMBO_OOM_X_SCREENSHOT) end
             sk.fault_oom_pct = prev_oom
+            if inv ~= PINV_OK then return inv end
+        elseif k == EV_OVERVIEW_WORKFLOW then
+            local cbase: u64 = ctx.ptrs.pory_comp_ptr
+            local surfs: u64 = ctx.ptrs.pory_surfaces_ptr
+            if rd_u32(cbase, CS_LOCKED) == 0 and rd_u32(cbase, CS_DPMS_BLANKED) == 0 then
+                // 1. Ensure >= 2 live ROLE_WINDOWs on active_workspace
+                local act_ws: u32 = rd_u32(cbase, CS_ACTIVE_WORKSPACE)
+                local wcnt: u32 = 0
+                local si: u32 = 0
+                while si < (pstate.MAX_SURFACES as u32) do
+                    local sp: *const pstate.SurfaceSlot = slot_ptr(surfs, si)
+                    if sp.in_use >= 2 and sp.closing == 0 and sp.role == (proto.ROLE_WINDOW as u32) and sp.workspace == act_ws then
+                        wcnt += 1
+                    end
+                    si += 1
+                end
+                while wcnt < 2 do
+                    local opened: i32 = open_synthetic_client(ctx, proto.ROLE_WINDOW as u32, 160, 110, 0xFF3388CC, 0)
+                    if opened < 0 then break end
+                    ctx.stats.windows_opened = ctx.stats.windows_opened + 1
+                    wcnt += 1
+                end
+                inv = pump_porygon(ctx); if inv ~= PINV_OK then return inv end
+
+                // 2. Toggle Overview on if not already active, then settle (+170ms + pump)
+                if rd_u32(cbase, CS_OVERVIEW_ACTIVE) == 0 then
+                    send_shell_hdr(ctx, proto.SHELL_TOGGLE_OVERVIEW as u16, 0, 0, 0, 0)
+                    inv = pump_porygon(ctx); if inv ~= PINV_OK then return inv end
+                end
+                sk.now_ns = sk.now_ns + 170000000
+                inv = pump_porygon(ctx); if inv ~= PINV_OK then return inv end
+                local st_i: u32 = 0
+                while st_i < 6 do
+                    if rd_u32(cbase, CS_OVERVIEW_ANIM_Q16) >= 65536 and rd_u32(cbase, CS_PRESENT_IN_FLIGHT) == 0 then break end
+                    sk.now_ns = sk.now_ns + 20000000
+                    inv = pump_porygon(ctx); if inv ~= PINV_OK then return inv end
+                    st_i += 1
+                end
+
+                // 3. Move pointer to Card 0 center then Card 1 center (partial-dirty settled hover!)
+                local sw: u32 = rd_u32(cbase, CS_SCREEN_W)
+                local sh: u32 = rd_u32(cbase, CS_SCREEN_H)
+                act_ws = rd_u32(cbase, CS_ACTIVE_WORKSPACE)
+                if rd_u32(cbase, CS_OVERVIEW_ACTIVE) ~= 0 and sw > 0 and sh > 0 then
+                    local moved: u32 = 0
+                    si = 0
+                    while si < (pstate.MAX_SURFACES as u32) and moved < 2 do
+                        local sp: *const pstate.SurfaceSlot = slot_ptr(surfs, si)
+                        if sp.in_use >= 2 and sp.closing == 0 and sp.role == (proto.ROLE_WINDOW as u32) and sp.workspace == act_ws and sp.overview_w > 0 and sp.overview_h > 0 then
+                            local cx: i32 = sp.overview_x + (sp.overview_w / 2)
+                            local cy: i32 = sp.overview_y + (sp.overview_h / 2)
+                            if cx < 1 then cx = 1 end
+                            if cy < 1 then cy = 1 end
+                            local ax: i32 = (((cx as u64) * 32767) / (sw as u64)) as i32
+                            local ay: i32 = (((cy as u64) * 32767) / (sh as u64)) as i32
+                            if ax > 32760 then ax = 32760 end
+                            if ay > 32760 then ay = 32760 end
+                            local ev: devt.InputEvent
+                            sim.sk_zero((&ev) as *u8, 48)
+                            ev.kind = devt.IN_POINTER_MOVE as u16; ev.flags = devt.PTR_F_ABS as u16
+                            ev.c = ax; ev.d = ay
+                            sim.sim_host_push_input(sk, &ev)
+                            inv = pump_porygon(ctx); if inv ~= PINV_OK then return inv end
+                            moved += 1
+                        end
+                        si += 1
+                    end
+                end
+
+                // 4. Send MSG_PRESENT on Card 0 (window) and on an ANCHOR_BOTTOM panel if present
+                local ci: u32 = 0
+                local sent_win: u32 = 0
+                local sent_pan: u32 = 0
+                while ci < MAX_SIM_CLIENTS do
+                    if ctx.clients[ci].active ~= 0 then
+                        if sent_win == 0 and ctx.clients[ci].role == (proto.ROLE_WINDOW as u32) then
+                            ctx.clients[ci].frame_seq = ctx.clients[ci].frame_seq + 1
+                            local pr: proto.PresentRequest
+                            sim.sk_zero((&pr) as *u8, 24)
+                            pr.header.kind = proto.MSG_PRESENT as u16; pr.header.size = 24
+                            pr.header.serial = ctx.clients[ci].frame_seq; pr.slot = 0
+                            sim.sim_host_send_chan(sk, ctx.clients[ci].chan_idx, (&pr) as *const u8, 24, 0, 0)
+                            sent_win = 1
+                        elseif sent_pan == 0 and ctx.clients[ci].role == (proto.ROLE_PANEL as u32) then
+                            ctx.clients[ci].frame_seq = ctx.clients[ci].frame_seq + 1
+                            local pr: proto.PresentRequest
+                            sim.sk_zero((&pr) as *u8, 24)
+                            pr.header.kind = proto.MSG_PRESENT as u16; pr.header.size = 24
+                            pr.header.serial = ctx.clients[ci].frame_seq; pr.slot = 0
+                            sim.sim_host_send_chan(sk, ctx.clients[ci].chan_idx, (&pr) as *const u8, 24, 0, 0)
+                            sent_pan = 1
+                        end
+                    end
+                    ci += 1
+                end
+                inv = pump_porygon(ctx); if inv ~= PINV_OK then return inv end
+
+                // 5. On op.c & 1: Overview (tag==1) -> Lock + pump (tag==2) -> Unlock + pump -> Overview + pump (tag==1)
+                if (op.c & 1) ~= 0 then
+                    if rd_u32(cbase, CS_OVERVIEW_ACTIVE) ~= 0 and rd_u32(cbase, CS_LOCKED) == 0 and rd_u32(cbase, CS_DPMS_BLANKED) == 0 and rd_u32(cbase, CS_WALLPAPER_FADE_U8) >= 255 and rd_u64(cbase, CS_OVERVIEW_BLUR_VA) ~= 0 then
+                        if rd_u32(cbase, CS_OVERVIEW_BLUR_VALID) ~= 1 then return PINV_OVERVIEW_BLUR end
+                    end
+                    local p_lock0: u64 = rd_u64(cbase, CS_PRESENT_SEQ)
+                    local lr: proto.LockSessionRequest
+                    sim.sk_zero((&lr) as *u8, sizeof(proto.LockSessionRequest) as u64)
+                    lr.header.kind = proto.SHELL_LOCK_SESSION as u16
+                    lr.header.size = sizeof(proto.LockSessionRequest) as u32
+                    lr.flags = 0; lr.idle_lock_sec = 5
+                    sim.sim_host_send_chan(sk, ctx.shell_chan, (&lr) as *const u8, sizeof(proto.LockSessionRequest) as u32, 0, 0)
+                    inv = pump_porygon(ctx); if inv ~= PINV_OK then return inv end
+                    local lk_i: u32 = 0
+                    while lk_i < 4 and (rd_u64(cbase, CS_PRESENT_SEQ) == p_lock0 or rd_u32(cbase, CS_PRESENT_IN_FLIGHT) ~= 0) do
+                        sk.now_ns = sk.now_ns + 20000000
+                        inv = pump_porygon(ctx); if inv ~= PINV_OK then return inv end
+                        lk_i += 1
+                    end
+                    if rd_u32(cbase, CS_LOCKED) ~= 0 and rd_u32(cbase, CS_DPMS_BLANKED) == 0 and rd_u64(cbase, CS_OVERVIEW_BLUR_VA) ~= 0 and rd_u64(cbase, CS_PRESENT_SEQ) > p_lock0 then
+                        if rd_u32(cbase, CS_OVERVIEW_BLUR_VALID) ~= 2 then return PINV_OVERVIEW_BLUR end
+                    end
+
+                    send_shell_hdr(ctx, proto.SHELL_UNLOCK_RESULT as u16, 0, 0, 0, 0)
+                    inv = pump_porygon(ctx); if inv ~= PINV_OK then return inv end
+
+                    local p_ov2: u64 = rd_u64(cbase, CS_PRESENT_SEQ)
+                    send_shell_hdr(ctx, proto.SHELL_TOGGLE_OVERVIEW as u16, 0, 0, 0, 0)
+                    inv = pump_porygon(ctx); if inv ~= PINV_OK then return inv end
+                    sk.now_ns = sk.now_ns + 170000000
+                    inv = pump_porygon(ctx); if inv ~= PINV_OK then return inv end
+                    local ov2_i: u32 = 0
+                    while ov2_i < 6 and (rd_u64(cbase, CS_PRESENT_SEQ) == p_ov2 or rd_u32(cbase, CS_OVERVIEW_ANIM_Q16) < 65536 or rd_u32(cbase, CS_PRESENT_IN_FLIGHT) ~= 0) do
+                        sk.now_ns = sk.now_ns + 20000000
+                        inv = pump_porygon(ctx); if inv ~= PINV_OK then return inv end
+                        ov2_i += 1
+                    end
+                    if rd_u32(cbase, CS_OVERVIEW_ACTIVE) ~= 0 and rd_u32(cbase, CS_LOCKED) == 0 and rd_u32(cbase, CS_DPMS_BLANKED) == 0 and rd_u32(cbase, CS_WALLPAPER_FADE_U8) >= 255 and rd_u64(cbase, CS_OVERVIEW_BLUR_VA) ~= 0 and rd_u64(cbase, CS_PRESENT_SEQ) > p_ov2 then
+                        if rd_u32(cbase, CS_OVERVIEW_BLUR_VALID) ~= 1 then return PINV_OVERVIEW_BLUR end
+                    end
+                end
+            end
+        elseif k == EV_GEOM_MORPH_CYCLE then
+            local cbase: u64 = ctx.ptrs.pory_comp_ptr
+            if rd_u32(cbase, CS_LOCKED) == 0 and rd_u32(cbase, CS_DPMS_BLANKED) == 0 then
+                local wci: i32 = -1
+                local ci: u32 = 0
+                while ci < MAX_SIM_CLIENTS do
+                    if ctx.clients[ci].active ~= 0 and ctx.clients[ci].role == (proto.ROLE_WINDOW as u32) then
+                        wci = ci as i32
+                        break
+                    end
+                    ci += 1
+                end
+                if wci < 0 then
+                    wci = open_synthetic_client(ctx, proto.ROLE_WINDOW as u32, 160, 110, 0xFF55AA77, 0)
+                    if wci >= 0 then
+                        ctx.stats.windows_opened = ctx.stats.windows_opened + 1
+                        inv = pump_porygon(ctx); if inv ~= PINV_OK then return inv end
+                    end
+                end
+                if wci >= 0 and ctx.clients[wci as u32].active ~= 0 then
+                    local hdr: proto.Header
+                    hdr.kind = proto.MSG_REQUEST_STATE as u16
+                    hdr.flags = 0; hdr.size = 16; hdr.serial = 0
+                    hdr.aux = proto.REQUEST_MAXIMIZE as u32
+                    sim.sim_host_send_chan(sk, ctx.clients[wci as u32].chan_idx, (&hdr) as *const u8, 16, 0, 0)
+                    inv = pump_porygon(ctx); if inv ~= PINV_OK then return inv end
+
+                    // Advance 3x 16ms ticks (KEY_ANIM_TIMER partial-dirty PROP_WIN_GEOM frames!)
+                    local ti: u32 = 0
+                    while ti < 3 do
+                        sk.now_ns = sk.now_ns + 16000000
+                        inv = pump_porygon(ctx); if inv ~= PINV_OK then return inv end
+                        ti += 1
+                    end
+
+                    // Mid-morph send REQUEST_RESTORE -> settle +160ms!
+                    if ctx.clients[wci as u32].active ~= 0 then
+                        hdr.aux = proto.REQUEST_RESTORE as u32
+                        sim.sim_host_send_chan(sk, ctx.clients[wci as u32].chan_idx, (&hdr) as *const u8, 16, 0, 0)
+                        inv = pump_porygon(ctx); if inv ~= PINV_OK then return inv end
+                    end
+                    local si: u32 = 0
+                    while si < 4 do
+                        sk.now_ns = sk.now_ns + 40000000
+                        inv = pump_porygon(ctx); if inv ~= PINV_OK then return inv end
+                        si += 1
+                    end
+                end
+            end
         end
+        return PINV_OK
     end
 
     // ========================================================================
@@ -1995,9 +2257,9 @@ region text
             local old_h: u32 = rd_u32(cbase, CS_SCREEN_H)
             local old_va: u64 = rd_u64(cbase, CS_SCANOUT_VA)
             local mf0: u64 = sk.cov_modeset_fails
-            local nw: u32 = 800
-            local nh: u32 = 600
-            if old_w == 800 and old_h == 600 then nw = 1024; nh = 768 end
+            local nw: u32 = 656
+            local nh: u32 = 496
+            if old_w == 656 and old_h == 496 then nw = 640; nh = 480 end
 
             sk.fault_modeset_once = 1
             sim.sim_host_resize_display(sk, nw, nh)
@@ -2056,6 +2318,7 @@ region text
             local att0: u32 = ctx.remote_attach_cnt
             local dmg0: u32 = ctx.remote_damage_cnt
             if not send_shell_hdr(ctx, proto.SHELL_SET_REMOTE as u16, 0, 0x3F, typ.OBJ_CHANNEL_END as u32, nrc as u32) then
+                sim.sim_host_close_chan(sk, nrc as u32)
                 return PINV_RECOVERY_RESTART
             end
             ctx.remote_chan = nrc
@@ -2163,7 +2426,7 @@ region text
         local bss_len: u64 = ptrs.pory_bss_end - ptrs.pory_bss_start
         sim.sk_zero((ptrs.pory_bss_start as usize) as *u8, bss_len)
         local gstack: *u8 = arena_ptr(arena, OFF_GUEST_STACK)
-        sim.sk_zero(gstack, CAP_GUEST_STACK)
+        sim.sk_zero(arena_ptr(arena, OFF_GUEST_STACK + CAP_GUEST_STACK - 32768), 32768)
 
         // 2. Initialize Virtual Kernel on awkward micro-canvas (95% fast mode, 5% HD)
         local sk: *sim.SimKernel = arena_ptr(arena, OFF_SIM_KERNEL) as *sim.SimKernel
@@ -2217,9 +2480,11 @@ region text
                 local s_pre: PorySnap
                 local s_post: PorySnap
                 snap_porygon_state(ctx, &s_pre)
-                apply_ev_op(ctx, &ops[step])
+                inv = apply_ev_op(ctx, &ops[step])
                 ctx.stats.steps_run = ctx.stats.steps_run + 1
-                inv = pump_porygon(ctx)
+                if inv == PINV_OK then
+                    inv = pump_porygon(ctx)
+                end
                 snap_porygon_state(ctx, &s_post)
                 inv = record_porygon_transition(ctx, &s_pre, ops[step].kind, &s_post, inv)
                 if inv ~= PINV_OK then

@@ -118,16 +118,23 @@ CS_FOCUSED_SLOT = 184
 CS_HOVER_SLOT = 188
 CS_GRAB_MODE = 236
 CS_GRAB_SLOT = 240
+CS_FULL_REPAINT = 280
+CS_DIRTY_COUNT = 284
 CS_DRAG_HANDLE = 552
 CS_ANIM_ACTIVE = 584
 CS_ANIM_TIMER_ARMED = 588
+CS_OVERVIEW_ANIM_Q16 = 596
 CS_SNAP_PREVIEW_MODE = 600
 CS_ALTTAB_ACTIVE = 604
 CS_OVERVIEW_HOVER_SLOT = 676
 CS_OVERVIEW_DRAG_SLOT = 680
 CS_RESIZE_PENDING = 764
+CS_WALLPAPER_FADE_U8 = 1376
 CS_PACE_TIMER_ARMED = 1416
 CS_CAPTURE_SLOT = 1424
+CS_OVERVIEW_BLUR_VMO = 1432
+CS_OVERVIEW_BLUR_VA = 1440
+CS_OVERVIEW_BLUR_VALID = 1456
 CS_LOCKED = 1460
 CS_SUPER_SOLO = 1492
 CS_SCREENSHOT_REQ = 1564
@@ -156,6 +163,7 @@ PINV_RECOVERY_OOM = 14
 PINV_RECOVERY_MODESET = 15
 PINV_RECOVERY_RESTART = 16
 PINV_RECOVERY_STEADY = 17
+PINV_OVERVIEW_BLUR = 18
 EV_OPEN_WIN = 1
 EV_OPEN_PANEL = 2
 EV_OPEN_POPOVER = 3
@@ -187,6 +195,8 @@ EV_HOTPLUG_INFLIGHT = 28
 EV_DPMS_CYCLE = 29
 EV_ALTTAB_PREEMPT = 30
 EV_SCREENSHOT_OOM = 31
+EV_OVERVIEW_WORKFLOW = 32
+EV_GEOM_MORPH_CYCLE = 33
 struct PorygonPtrs, layout=c
     pory_entry: u64
     pory_bss_start: u64
@@ -673,7 +683,7 @@ contract pump_porygon
 end
 contract apply_ev_op
     inputs    abi.arg0, abi.arg1
-    outputs   none
+    outputs   abi.ret0
     clobbers  abi.volatile_gp, flags
     stack_net 0
 end
@@ -1206,7 +1216,7 @@ ob_hex64:
         frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(e0: u64, e1: u64, e2: u64), align 16
             r_s1 := a0
             r_s2 := a1
-            addr.near @t0, _hstr_1200
+            addr.near @t0, _hstr_1230
             r_s3 := t0
             t0 = 60
             r_s0 := t0
@@ -1278,109 +1288,115 @@ inv_name:
             r_s0 := a0
             t0 := r_s0
             if t0 == 0 then
-            addr.near @t0, _hstr_1238
-            r0 := t0
-            goto .ret
-            else
-            t0 := r_s0
-            if t0 == 1 then
-            addr.near @t0, _hstr_1244
-            r0 := t0
-            goto .ret
-            else
-            t0 := r_s0
-            if t0 == 2 then
-            addr.near @t0, _hstr_1250
-            r0 := t0
-            goto .ret
-            else
-            t0 := r_s0
-            if t0 == 3 then
-            addr.near @t0, _hstr_1256
-            r0 := t0
-            goto .ret
-            else
-            t0 := r_s0
-            if t0 == 4 then
-            addr.near @t0, _hstr_1262
-            r0 := t0
-            goto .ret
-            else
-            t0 := r_s0
-            if t0 == 5 then
             addr.near @t0, _hstr_1268
             r0 := t0
             goto .ret
             else
             t0 := r_s0
-            if t0 == 6 then
+            if t0 == 1 then
             addr.near @t0, _hstr_1274
             r0 := t0
             goto .ret
             else
             t0 := r_s0
-            if t0 == 7 then
+            if t0 == 2 then
             addr.near @t0, _hstr_1280
             r0 := t0
             goto .ret
             else
             t0 := r_s0
-            if t0 == 8 then
+            if t0 == 3 then
             addr.near @t0, _hstr_1286
             r0 := t0
             goto .ret
             else
             t0 := r_s0
-            if t0 == 9 then
+            if t0 == 4 then
             addr.near @t0, _hstr_1292
             r0 := t0
             goto .ret
             else
             t0 := r_s0
-            if t0 == 10 then
+            if t0 == 5 then
             addr.near @t0, _hstr_1298
             r0 := t0
             goto .ret
             else
             t0 := r_s0
-            if t0 == 11 then
+            if t0 == 6 then
             addr.near @t0, _hstr_1304
             r0 := t0
             goto .ret
             else
             t0 := r_s0
-            if t0 == 12 then
+            if t0 == 7 then
             addr.near @t0, _hstr_1310
             r0 := t0
             goto .ret
             else
             t0 := r_s0
-            if t0 == 13 then
+            if t0 == 8 then
             addr.near @t0, _hstr_1316
             r0 := t0
             goto .ret
             else
             t0 := r_s0
-            if t0 == 14 then
+            if t0 == 9 then
             addr.near @t0, _hstr_1322
             r0 := t0
             goto .ret
             else
             t0 := r_s0
-            if t0 == 15 then
+            if t0 == 10 then
             addr.near @t0, _hstr_1328
             r0 := t0
             goto .ret
             else
             t0 := r_s0
-            if t0 == 16 then
+            if t0 == 11 then
             addr.near @t0, _hstr_1334
             r0 := t0
             goto .ret
             else
             t0 := r_s0
-            if t0 == 17 then
+            if t0 == 12 then
             addr.near @t0, _hstr_1340
+            r0 := t0
+            goto .ret
+            else
+            t0 := r_s0
+            if t0 == 13 then
+            addr.near @t0, _hstr_1346
+            r0 := t0
+            goto .ret
+            else
+            t0 := r_s0
+            if t0 == 14 then
+            addr.near @t0, _hstr_1352
+            r0 := t0
+            goto .ret
+            else
+            t0 := r_s0
+            if t0 == 15 then
+            addr.near @t0, _hstr_1358
+            r0 := t0
+            goto .ret
+            else
+            t0 := r_s0
+            if t0 == 16 then
+            addr.near @t0, _hstr_1364
+            r0 := t0
+            goto .ret
+            else
+            t0 := r_s0
+            if t0 == 17 then
+            addr.near @t0, _hstr_1370
+            r0 := t0
+            goto .ret
+            else
+            t0 := r_s0
+            if t0 == 18 then
+            addr.near @t0, _hstr_1376
             r0 := t0
             goto .ret
             end
@@ -1401,7 +1417,8 @@ inv_name:
             end
             end
             end
-            addr.near @t0, _hstr_1360
+            end
+            addr.near @t0, _hstr_1397
             r0 := t0
         .ret:
         end
@@ -1419,49 +1436,49 @@ kviol_name:
             r_s0 := a0
             t0 := r_s0
             if t0 == 0 then
-            addr.near @t0, _hstr_1373
+            addr.near @t0, _hstr_1410
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 1 then
-            addr.near @t0, _hstr_1380
+            addr.near @t0, _hstr_1417
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 2 then
-            addr.near @t0, _hstr_1387
+            addr.near @t0, _hstr_1424
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 3 then
-            addr.near @t0, _hstr_1394
+            addr.near @t0, _hstr_1431
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 4 then
-            addr.near @t0, _hstr_1401
+            addr.near @t0, _hstr_1438
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 5 then
-            addr.near @t0, _hstr_1408
+            addr.near @t0, _hstr_1445
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 6 then
-            addr.near @t0, _hstr_1415
+            addr.near @t0, _hstr_1452
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 7 then
-            addr.near @t0, _hstr_1422
+            addr.near @t0, _hstr_1459
             r0 := t0
             goto .ret
             end
@@ -1472,7 +1489,7 @@ kviol_name:
             end
             end
             end
-            addr.near @t0, _hstr_1432
+            addr.near @t0, _hstr_1469
             r0 := t0
         .ret:
         end
@@ -1490,187 +1507,199 @@ ev_name:
             r_s0 := a0
             t0 := r_s0
             if t0 == 1 then
-            addr.near @t0, _hstr_1444
+            addr.near @t0, _hstr_1481
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 2 then
-            addr.near @t0, _hstr_1450
+            addr.near @t0, _hstr_1487
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 3 then
-            addr.near @t0, _hstr_1456
+            addr.near @t0, _hstr_1493
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 4 then
-            addr.near @t0, _hstr_1462
+            addr.near @t0, _hstr_1499
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 5 then
-            addr.near @t0, _hstr_1468
+            addr.near @t0, _hstr_1505
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 6 then
-            addr.near @t0, _hstr_1474
+            addr.near @t0, _hstr_1511
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 7 then
-            addr.near @t0, _hstr_1480
+            addr.near @t0, _hstr_1517
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 8 then
-            addr.near @t0, _hstr_1486
+            addr.near @t0, _hstr_1523
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 9 then
-            addr.near @t0, _hstr_1492
+            addr.near @t0, _hstr_1529
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 10 then
-            addr.near @t0, _hstr_1498
+            addr.near @t0, _hstr_1535
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 11 then
-            addr.near @t0, _hstr_1504
+            addr.near @t0, _hstr_1541
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 12 then
-            addr.near @t0, _hstr_1510
+            addr.near @t0, _hstr_1547
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 13 then
-            addr.near @t0, _hstr_1516
+            addr.near @t0, _hstr_1553
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 14 then
-            addr.near @t0, _hstr_1522
+            addr.near @t0, _hstr_1559
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 15 then
-            addr.near @t0, _hstr_1528
+            addr.near @t0, _hstr_1565
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 16 then
-            addr.near @t0, _hstr_1534
+            addr.near @t0, _hstr_1571
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 17 then
-            addr.near @t0, _hstr_1540
+            addr.near @t0, _hstr_1577
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 18 then
-            addr.near @t0, _hstr_1546
+            addr.near @t0, _hstr_1583
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 19 then
-            addr.near @t0, _hstr_1552
+            addr.near @t0, _hstr_1589
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 20 then
-            addr.near @t0, _hstr_1558
+            addr.near @t0, _hstr_1595
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 21 then
-            addr.near @t0, _hstr_1564
+            addr.near @t0, _hstr_1601
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 22 then
-            addr.near @t0, _hstr_1570
+            addr.near @t0, _hstr_1607
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 23 then
-            addr.near @t0, _hstr_1576
+            addr.near @t0, _hstr_1613
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 24 then
-            addr.near @t0, _hstr_1582
+            addr.near @t0, _hstr_1619
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 25 then
-            addr.near @t0, _hstr_1588
+            addr.near @t0, _hstr_1625
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 26 then
-            addr.near @t0, _hstr_1594
+            addr.near @t0, _hstr_1631
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 27 then
-            addr.near @t0, _hstr_1600
+            addr.near @t0, _hstr_1637
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 28 then
-            addr.near @t0, _hstr_1606
+            addr.near @t0, _hstr_1643
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 29 then
-            addr.near @t0, _hstr_1612
+            addr.near @t0, _hstr_1649
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 30 then
-            addr.near @t0, _hstr_1618
+            addr.near @t0, _hstr_1655
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 31 then
-            addr.near @t0, _hstr_1624
+            addr.near @t0, _hstr_1661
+            r0 := t0
+            goto .ret
+            else
+            t0 := r_s0
+            if t0 == 32 then
+            addr.near @t0, _hstr_1667
+            r0 := t0
+            goto .ret
+            else
+            t0 := r_s0
+            if t0 == 33 then
+            addr.near @t0, _hstr_1673
             r0 := t0
             goto .ret
             end
@@ -1704,7 +1733,9 @@ ev_name:
             end
             end
             end
-            addr.near @t0, _hstr_1657
+            end
+            end
+            addr.near @t0, _hstr_1708
             r0 := t0
         .ret:
         end
@@ -1722,145 +1753,145 @@ pcombo_name:
             r_s0 := a0
             t0 := r_s0
             if t0 == 0 then
-            addr.near @t0, _hstr_1669
+            addr.near @t0, _hstr_1720
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 1 then
-            addr.near @t0, _hstr_1675
+            addr.near @t0, _hstr_1726
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 2 then
-            addr.near @t0, _hstr_1681
+            addr.near @t0, _hstr_1732
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 3 then
-            addr.near @t0, _hstr_1687
+            addr.near @t0, _hstr_1738
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 4 then
-            addr.near @t0, _hstr_1693
+            addr.near @t0, _hstr_1744
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 5 then
-            addr.near @t0, _hstr_1699
+            addr.near @t0, _hstr_1750
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 6 then
-            addr.near @t0, _hstr_1705
+            addr.near @t0, _hstr_1756
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 7 then
-            addr.near @t0, _hstr_1711
+            addr.near @t0, _hstr_1762
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 8 then
-            addr.near @t0, _hstr_1717
+            addr.near @t0, _hstr_1768
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 9 then
-            addr.near @t0, _hstr_1723
+            addr.near @t0, _hstr_1774
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 10 then
-            addr.near @t0, _hstr_1729
+            addr.near @t0, _hstr_1780
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 11 then
-            addr.near @t0, _hstr_1735
+            addr.near @t0, _hstr_1786
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 12 then
-            addr.near @t0, _hstr_1741
+            addr.near @t0, _hstr_1792
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 13 then
-            addr.near @t0, _hstr_1747
+            addr.near @t0, _hstr_1798
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 14 then
-            addr.near @t0, _hstr_1753
+            addr.near @t0, _hstr_1804
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 15 then
-            addr.near @t0, _hstr_1759
+            addr.near @t0, _hstr_1810
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 16 then
-            addr.near @t0, _hstr_1765
+            addr.near @t0, _hstr_1816
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 17 then
-            addr.near @t0, _hstr_1771
+            addr.near @t0, _hstr_1822
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 18 then
-            addr.near @t0, _hstr_1777
+            addr.near @t0, _hstr_1828
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 19 then
-            addr.near @t0, _hstr_1783
+            addr.near @t0, _hstr_1834
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 20 then
-            addr.near @t0, _hstr_1789
+            addr.near @t0, _hstr_1840
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 21 then
-            addr.near @t0, _hstr_1795
+            addr.near @t0, _hstr_1846
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 22 then
-            addr.near @t0, _hstr_1801
+            addr.near @t0, _hstr_1852
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 23 then
-            addr.near @t0, _hstr_1807
+            addr.near @t0, _hstr_1858
             r0 := t0
             goto .ret
             end
@@ -1887,7 +1918,7 @@ pcombo_name:
             end
             end
             end
-            addr.near @t0, _hstr_1833
+            addr.near @t0, _hstr_1884
             r0 := t0
         .ret:
         end
@@ -2110,145 +2141,145 @@ ptrans_name:
             r_s0 := a0
             t0 := r_s0
             if t0 == 0 then
-            addr.near @t0, _hstr_1958
+            addr.near @t0, _hstr_2009
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 1 then
-            addr.near @t0, _hstr_1964
+            addr.near @t0, _hstr_2015
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 2 then
-            addr.near @t0, _hstr_1970
+            addr.near @t0, _hstr_2021
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 3 then
-            addr.near @t0, _hstr_1976
+            addr.near @t0, _hstr_2027
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 4 then
-            addr.near @t0, _hstr_1982
+            addr.near @t0, _hstr_2033
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 5 then
-            addr.near @t0, _hstr_1988
+            addr.near @t0, _hstr_2039
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 6 then
-            addr.near @t0, _hstr_1994
+            addr.near @t0, _hstr_2045
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 7 then
-            addr.near @t0, _hstr_2000
+            addr.near @t0, _hstr_2051
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 8 then
-            addr.near @t0, _hstr_2006
+            addr.near @t0, _hstr_2057
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 9 then
-            addr.near @t0, _hstr_2012
+            addr.near @t0, _hstr_2063
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 10 then
-            addr.near @t0, _hstr_2018
+            addr.near @t0, _hstr_2069
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 11 then
-            addr.near @t0, _hstr_2024
+            addr.near @t0, _hstr_2075
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 12 then
-            addr.near @t0, _hstr_2030
+            addr.near @t0, _hstr_2081
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 13 then
-            addr.near @t0, _hstr_2036
+            addr.near @t0, _hstr_2087
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 14 then
-            addr.near @t0, _hstr_2042
+            addr.near @t0, _hstr_2093
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 15 then
-            addr.near @t0, _hstr_2048
+            addr.near @t0, _hstr_2099
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 16 then
-            addr.near @t0, _hstr_2054
+            addr.near @t0, _hstr_2105
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 17 then
-            addr.near @t0, _hstr_2060
+            addr.near @t0, _hstr_2111
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 18 then
-            addr.near @t0, _hstr_2066
+            addr.near @t0, _hstr_2117
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 19 then
-            addr.near @t0, _hstr_2072
+            addr.near @t0, _hstr_2123
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 20 then
-            addr.near @t0, _hstr_2078
+            addr.near @t0, _hstr_2129
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 21 then
-            addr.near @t0, _hstr_2084
+            addr.near @t0, _hstr_2135
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 22 then
-            addr.near @t0, _hstr_2090
+            addr.near @t0, _hstr_2141
             r0 := t0
             goto .ret
             else
             t0 := r_s0
             if t0 == 23 then
-            addr.near @t0, _hstr_2096
+            addr.near @t0, _hstr_2147
             r0 := t0
             goto .ret
             end
@@ -2275,7 +2306,7 @@ ptrans_name:
             end
             end
             end
-            addr.near @t0, _hstr_2122
+            addr.near @t0, _hstr_2173
             r0 := t0
         .ret:
         end
@@ -2662,6 +2693,33 @@ snap_porygon_state:
             t0 = mem64[stack + frame.e0]
             t0 |= t1
             r_s0 := t0
+            t0 := r_s0
+            mem64[stack + frame.e0] = t0
+            a0 := r_s2
+            a1 = 1456
+            invoke rd_u32
+            t0 := r0
+            t1 = 3
+            t0 &= t1
+            t0 <<= 25
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
+            t0 |= t1
+            r_s0 := t0
+            a0 := r_s2
+            a1 = 676
+            invoke rd_i32
+            t0 := r0
+            if t0 >=s 0 then
+            t0 := r_s0
+            mem64[stack + frame.e0] = t0
+            t0 = 1
+            t0 <<= 27
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
+            t0 |= t1
+            r_s0 := t0
+            end
             t0 := r_s0
             mem64[r_s1] = t0
             t0 = mem64[stack + frame.l0]
@@ -3903,6 +3961,33 @@ record_porygon_state_cov:
             t0 = mem64[stack + frame.e0]
             t0 |= t1
             r_s0 := t0
+            t0 := r_s0
+            mem64[stack + frame.e0] = t0
+            a0 := r_s3
+            a1 = 1456
+            invoke rd_u32
+            t0 := r0
+            t1 = 3
+            t0 &= t1
+            t0 <<= 25
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
+            t0 |= t1
+            r_s0 := t0
+            a0 := r_s3
+            a1 = 676
+            invoke rd_i32
+            t0 := r0
+            if t0 >=s 0 then
+            t0 := r_s0
+            mem64[stack + frame.e0] = t0
+            t0 = 1
+            t0 <<= 27
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
+            t0 |= t1
+            r_s0 := t0
+            end
             a0 := r_s0
             invoke sim.splitmix64
             t0 := r0
@@ -4110,7 +4195,7 @@ check_porygon_invariants:
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l0: u64, l1: u64, l3: u64, l4: u64, l5: u64, l6: u8[128], l7: u8[128], l12: u64, l13: u64, l14: u64, l15: u64, l16: u64, l17: u64, l18: u64, l19: u64, l20: u64, l21: u64, l22: u64, l23: u64, l24: u64, l25: u64, l26: u64, l27: u64, l28: u64, l29: u64, l30: u64, l31: u64, l32: u64, l33: u64, l34: u64, l35: u64, l36: u64, l37: u64, l38: u64, l39: u64, l40: u64, e0: u64), align 16
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l0: u64, l1: u64, l3: u64, l4: u64, l5: u64, l6: u8[128], l7: u8[128], l12: u64, l13: u64, l14: u64, l15: u64, l16: u64, l17: u64, l18: u64, l19: u64, l20: u64, l21: u64, l22: u64, l23: u64, l24: u64, l25: u64, l26: u64, l27: u64, l28: u64, l29: u64, l30: u64, l31: u64, l32: u64, l33: u64, l34: u64, l35: u64, l36: u64, l37: u64, l38: u64, l39: u64, l40: u64, l41: u64, l42: u64, l43: u64, e0: u64), align 16
             mem64[stack + frame.l0] = a0
             mem64[stack + frame.l1] = a1
             t0 = mem64[stack + frame.l0]
@@ -4232,6 +4317,13 @@ check_porygon_invariants:
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
             t0 = 7
+            r0 := t0
+            goto .ret
+            end
+            t0 = mem32[r_s0 + 364]
+            movi @t1, 65536
+            if t0 >u t1 then
+            t0 = 2
             r0 := t0
             goto .ret
             end
@@ -4871,93 +4963,147 @@ check_porygon_invariants:
             .L99:
             end
             a0 := r_s2
-            a1 = 16
+            a1 = 1432
             invoke rd_u64
             t0 := r0
             mem64[stack + frame.l33] = t0
             a0 := r_s2
-            a1 = 80
+            a1 = 1440
             invoke rd_u64
             t0 := r0
             mem64[stack + frame.l34] = t0
-            t0 = mem64[stack + frame.l16]
+            a0 := r_s2
+            a1 = 1456
+            invoke rd_u32
+            t0 := r0
+            mem64[stack + frame.l35] = t0
+            t0 = mem64[stack + frame.l33]
             if t0 ~= 0 then
-                goto .L101
-            end
-            t0 = mem64[stack + frame.l17]
-            if t0 ~= 0 then
-                goto .L101
-            end
-            t0 = mem64[stack + frame.l18]
-            if t0 ~= 0 then
-                goto .L101
-            end
-            t0 = mem64[stack + frame.l23]
-            if t0 ~= 0 then
-                goto .L101
+                goto .L103
             end
             t0 = mem64[stack + frame.l34]
-            if t0 <=u 0 then
-                goto .L101
+            if t0 ~= 0 then
+                goto .L102
             end
+            .L103:
             t0 = mem64[stack + frame.l33]
             if t0 == 0 then
                 goto .L101
             end
+            t0 = mem64[stack + frame.l34]
+            if t0 ~= 0 then
+                goto .L101
+            end
+            .L102:
+            t0 = 18
+            r0 := t0
+            goto .ret
+            .L101:
+            t0 = mem64[stack + frame.l35]
+            if t0 >u 2 then
+                goto .L105
+            end
+            t0 = mem64[stack + frame.l34]
+            if t0 ~= 0 then
+                goto .L104
+            end
+            t0 = mem64[stack + frame.l35]
+            if t0 == 0 then
+                goto .L104
+            end
+            .L105:
+            t0 = 18
+            r0 := t0
+            goto .ret
+            .L104:
+            a0 := r_s2
+            a1 = 16
+            invoke rd_u64
+            t0 := r0
+            mem64[stack + frame.l36] = t0
+            a0 := r_s2
+            a1 = 80
+            invoke rd_u64
+            t0 := r0
+            mem64[stack + frame.l37] = t0
+            t0 = mem64[stack + frame.l16]
+            if t0 ~= 0 then
+                goto .L106
+            end
+            t0 = mem64[stack + frame.l17]
+            if t0 ~= 0 then
+                goto .L106
+            end
+            t0 = mem64[stack + frame.l18]
+            if t0 ~= 0 then
+                goto .L106
+            end
+            t0 = mem64[stack + frame.l23]
+            if t0 ~= 0 then
+                goto .L106
+            end
+            t0 = mem64[stack + frame.l37]
+            if t0 <=u 0 then
+                goto .L106
+            end
+            t0 = mem64[stack + frame.l36]
+            if t0 == 0 then
+                goto .L106
+            end
             t0 = mem64[stack + frame.l21]
             if t0 <u 16 then
-                goto .L101
+                goto .L106
             end
             t0 = mem64[stack + frame.l22]
             if t0 <u 16 then
-                goto .L101
+                goto .L106
             end
-            t0 = mem64[stack + frame.l33]
-            mem64[stack + frame.l35] = t0
+            t0 = mem64[stack + frame.l36]
+            mem64[stack + frame.l38] = t0
             a0 := r_s2
             a1 = 96
             invoke rd_u32
             t0 := r0
             t0 >>= 2
-            mem64[stack + frame.l36] = t0
+            mem64[stack + frame.l39] = t0
             t0 = mem64[stack + frame.l22]
             t0 >>= 1
-            mem64[stack + frame.l37] = t0
+            mem64[stack + frame.l40] = t0
             t0 = mem64[stack + frame.l21]
             t0 >>= 1
-            mem64[stack + frame.l38] = t0
-            t0 = mem64[stack + frame.l35]
+            mem64[stack + frame.l41] = t0
+            t0 = mem64[stack + frame.l38]
             t0 = mem32[t0]
-            mem64[stack + frame.l39] = t0
-            t0 = mem64[stack + frame.l35]
+            mem64[stack + frame.l42] = t0
+            t0 = mem64[stack + frame.l38]
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l37]
-            t1 = mem64[stack + frame.l36]
+            t0 = mem64[stack + frame.l40]
+            t1 = mem64[stack + frame.l39]
             t0 *= t1
-            t1 = mem64[stack + frame.l38]
+            t1 = mem64[stack + frame.l41]
             t0 += t1
             t0 <<= 2
             t1 = mem64[stack + frame.e0]
             t0 += t1
             t0 = mem32[t0]
-            mem64[stack + frame.l40] = t0
-            t0 = mem64[stack + frame.l39]
+            mem64[stack + frame.l43] = t0
+            t0 = mem64[stack + frame.l42]
             movi @t1, 16777215
             t0 &= t1
             if t0 ~= 0 then
-                goto .L102
+                goto .L107
             end
-            t0 = mem64[stack + frame.l40]
+            t0 = mem64[stack + frame.l43]
             movi @t1, 16777215
             t0 &= t1
             if t0 ~= 0 then
-                goto .L102
+                goto .L107
             end
             t0 = 11
             r0 := t0
             goto .ret
-            .L102:
-            .L101:
+            .L107:
+            .L106:
             t0 = 0
             r0 := t0
         .ret:
@@ -5030,13 +5176,13 @@ fill_canary_vmo_all:
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l4: u64, e0: u64), align 16
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l2: u64, l5: u64, l7: u64, e0: u64, e1: u64), align 16
             r_s2 := a0
             r_s1 := a1
-            r_s3 := a2
+            mem64[stack + frame.l2] = a2
             t0 := r_s1
             if t0 >=u 96 then
-                goto .L104
+                goto .L109
             end
             t0 := r_s2
             t1 = 7008
@@ -5049,11 +5195,11 @@ fill_canary_vmo_all:
             t0 += t1
             t0 = mem64[t0 + 24]
             if t0 ~= 0 then
-                goto .L103
+                goto .L108
             end
-            .L104:
+            .L109:
             goto .ret
-            .L103:
+            .L108:
             t0 := r_s2
             t1 = 7008
             t0 += t1
@@ -5064,7 +5210,7 @@ fill_canary_vmo_all:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             t0 = mem64[t0 + 24]
-            r_s4 := t0
+            r_s3 := t0
             t0 := r_s2
             t1 = 7008
             t0 += t1
@@ -5075,31 +5221,85 @@ fill_canary_vmo_all:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             t0 = mem64[t0 + 8]
-            t0 >>= 2
-            mem64[stack + frame.l4] = t0
+            t0 >>= 3
+            r_s4 := t0
+            t0 = mem64[stack + frame.l2]
+            mem64[stack + frame.e0] = t0
+            t0 = mem64[stack + frame.l2]
+            t0 <<= 32
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
+            t0 |= t1
+            mem64[stack + frame.l5] = t0
             t0 = 0
             r_s0 := t0
-            .L105:
+            .L110:
             t0 := r_s0
-            t1 = mem64[stack + frame.l4]
+            t1 := r_s4
             if t0 >=u t1 then
-                goto .L106
+                goto .L111
             end
-            t0 := r_s4
+            t0 := r_s3
             mem64[stack + frame.e0] = t0
             t0 := r_s0
+            t0 <<= 3
+            t1 = mem64[stack + frame.e0]
+            t0 += t1
+            mem64[stack + frame.e0] = t0
+            t0 = mem64[stack + frame.l5]
+            t1 = mem64[stack + frame.e0]
+            mem64[t1] = t0
+            t0 := r_s0
+            t0 += 1
+            r_s0 := t0
+            goto .L110
+            .L111:
+            t0 := r_s2
+            t1 = 7008
+            t0 += t1
+            mem64[stack + frame.e0] = t0
+            t0 := r_s1
+            t1 = 80
+            t0 *= t1
+            t1 = mem64[stack + frame.e0]
+            t0 += t1
+            t0 = mem64[t0 + 8]
+            t1 = 4
+            t0 &= t1
+            if t0 ~= 0 then
+            t0 := r_s2
+            t1 = 7008
+            t0 += t1
+            mem64[stack + frame.e0] = t0
+            t0 := r_s1
+            t1 = 80
+            t0 *= t1
+            t1 = mem64[stack + frame.e0]
+            t0 += t1
+            t0 = mem64[t0 + 24]
+            mem64[stack + frame.l7] = t0
+            t0 = mem64[stack + frame.l7]
+            mem64[stack + frame.e0] = t0
+            t0 := r_s2
+            t1 = 7008
+            t0 += t1
+            mem64[stack + frame.e1] = t0
+            t0 := r_s1
+            t1 = 80
+            t0 *= t1
+            t1 = mem64[stack + frame.e1]
+            t0 += t1
+            t0 = mem64[t0 + 8]
+            t0 >>= 2
+            t0 -= 1
             t0 <<= 2
             t1 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.e0] = t0
-            t0 := r_s3
+            t0 = mem64[stack + frame.l2]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            t0 := r_s0
-            t0 += 1
-            r_s0 := t0
-            goto .L105
-            .L106:
+            end
             a0 := r_s2
             a1 := r_s1
             invoke sim.sim_vmo_seal_and_hash
@@ -5128,10 +5328,10 @@ open_synthetic_client:
             r_s3 := t0
             t0 = 0
             r_s1 := t0
-            .L107:
+            .L112:
             t0 := r_s1
             if t0 >=u 8 then
-                goto .L108
+                goto .L113
             end
             t0 := r_s0
             t0 += 56
@@ -5146,14 +5346,14 @@ open_synthetic_client:
             t0 := r_s1
             t0 = sext32(t0)
             r_s3 := t0
-            goto .L108
+            goto .L113
             end
             t0 := r_s1
             t0 += 1
             t0:32 := t0:32
             r_s1 := t0
-            goto .L107
-            .L108:
+            goto .L112
+            .L113:
             t0 := r_s3
             if t0 <s 0 then
             t0 = 1
@@ -5190,14 +5390,20 @@ open_synthetic_client:
             invoke send_shell_hdr
             t0 := r0
             if t0 ~= 0 then
-                goto .L109
+                goto .L114
             end
+            t0 = mem64[r_s0 + 16]
+            a0 := t0
+            t0 := r_s4
+            t0:32 := t0:32
+            a1 := t0
+            invoke sim.sim_host_close_chan
             t0 = 1
             t0 = -t0
             t0 = sext32(t0)
             r0 := t0
             goto .ret
-            .L109:
+            .L114:
             addr_stack @t0, frame.l9
             a0 := t0
             a1 = 160
@@ -5530,6 +5736,21 @@ open_synthetic_client:
             a5 := t0
             invoke sim.sim_host_send_chan
             t0 := r0
+            if t0 ~= 0 then
+                goto .L115
+            end
+            t0 = mem64[r_s0 + 16]
+            a0 := t0
+            t0 = mem64[stack + frame.l13]
+            t0:32 := t0:32
+            a1 := t0
+            invoke sim.sim_vmo_release
+            t0 = 1
+            t0 = -t0
+            t0 = sext32(t0)
+            mem64[stack + frame.l13] = t0
+            goto .L116
+            .L115:
             addr_stack @t0, frame.l15
             a0 := t0
             a1 = 24
@@ -5576,6 +5797,7 @@ open_synthetic_client:
             a5 = 0
             invoke sim.sim_host_send_chan
             t0 := r0
+            .L116:
             end
             t0 := r_s3
             t0:32 := t0:32
@@ -5737,204 +5959,24 @@ drain_host_peers:
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l2: u64, l3: u64, l6: u8[16], l8: u64, l9: u64, l10: u8[16], e0: u64), align 16
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l2: u64, l3: u64, l5: u64, l7: u8[16], l9: u64, l10: u64, l11: u8[16], e0: u64), align 16
             r_s0 := a0
             t0 = mem64[r_s0]
             a0 := t0
             movi @a1, 7856128
             invoke arena_ptr
             t0 := r0
-            r_s3 := t0
+            r_s2 := t0
             t0 = 0
             mem64[stack + frame.l2] = t0
             t0 = 0
             mem64[stack + frame.l3] = t0
-            .L110:
+            .L117:
             t0 = mem64[r_s0 + 16]
             a0 := t0
             t0 = mem32[r_s0 + 24]
             a1 := t0
-            a2 := r_s3
-            a3 = 4096
-            addr_stack @t0, frame.l2
-            a4 := t0
-            addr_stack @t0, frame.l3
-            a5 := t0
-            invoke sim.sim_host_recv_chan
-            t0 := r0
-            if t0 == 0 then
-                goto .L111
-            end
-            goto .L110
-            .L111:
-            t0 = 0
-            r_s1 := t0
-            .L112:
-            t0 := r_s1
-            if t0 >=u 8 then
-                goto .L113
-            end
-            t0 := r_s0
-            t0 += 56
-            mem64[stack + frame.e0] = t0
-            t0 := r_s1
-            t1 = 48
-            t0 *= t1
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            t0 = mem32[t0]
-            if t0 ~= 0 then
-            .L114:
-            t0 = mem64[r_s0 + 16]
-            a0 := t0
-            t0 := r_s0
-            t0 += 56
-            mem64[stack + frame.e0] = t0
-            t0 := r_s1
-            t1 = 48
-            t0 *= t1
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            t0 = mem32[t0 + 4]
-            a1 := t0
-            a2 := r_s3
-            a3 = 4096
-            addr_stack @t0, frame.l2
-            a4 := t0
-            addr_stack @t0, frame.l3
-            a5 := t0
-            invoke sim.sim_host_recv_chan
-            t0 := r0
-            if t0 == 0 then
-                goto .L115
-            end
-            t0 = mem64[stack + frame.l2]
-            if t0 >=u 16 then
-            t0 := r_s3
-            r_s2 := t0
-            t0 = mem16[r_s2]
-            mem64[stack + frame.e0] = t0
-            t0 = 101
-            t0 = zext16(t0)
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            if t0 == t1 then
-            t0 := r_s0
-            t0 += 56
-            mem64[stack + frame.e0] = t0
-            t0 := r_s1
-            t1 = 48
-            t0 *= t1
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            t0 += 32
-            mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s2 + 8]
-            t1 = mem64[stack + frame.e0]
-            mem32[t1] = t0
-            addr_stack @t0, frame.l6
-            mem64[stack + frame.e0] = t0
-            t0 = 8
-            t0 = zext16(t0)
-            t1 = mem64[stack + frame.e0]
-            mem16[t1] = t0
-            addr_stack @t0, frame.l6
-            t0 += 2
-            mem64[stack + frame.e0] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e0]
-            mem16[t1] = t0
-            addr_stack @t0, frame.l6
-            t0 += 4
-            mem64[stack + frame.e0] = t0
-            t0 = 16
-            t1 = mem64[stack + frame.e0]
-            mem32[t1] = t0
-            addr_stack @t0, frame.l6
-            t0 += 8
-            mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s2 + 8]
-            t1 = mem64[stack + frame.e0]
-            mem32[t1] = t0
-            addr_stack @t0, frame.l6
-            t0 += 12
-            mem64[stack + frame.e0] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e0]
-            mem32[t1] = t0
-            t0 = mem64[r_s0 + 16]
-            a0 := t0
-            t0 := r_s0
-            t0 += 56
-            mem64[stack + frame.e0] = t0
-            t0 := r_s1
-            t1 = 48
-            t0 *= t1
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            t0 = mem32[t0 + 4]
-            a1 := t0
-            addr_stack @t0, frame.l6
-            a2 := t0
-            a3 = 16
-            a4 = 0
-            a5 = 0
-            invoke sim.sim_host_send_chan
-            t0 := r0
-            else
-            t0 = mem16[r_s2]
-            mem64[stack + frame.e0] = t0
-            t0 = 103
-            t0 = zext16(t0)
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            if t0 ~= t1 then
-                goto .L116
-            end
-            t0 = mem64[stack + frame.l2]
-            if t0 <u 40 then
-                goto .L116
-            end
-            t0 := r_s3
-            r_s4 := t0
-            t0 = mem32[r_s4 + 36]
-            if t0 ~= 0 then
-            t0 := r_s0
-            t0 += 56
-            mem64[stack + frame.e0] = t0
-            t0 := r_s1
-            t1 = 48
-            t0 *= t1
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            t0 += 36
-            mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s4 + 36]
-            t1 = mem64[stack + frame.e0]
-            mem32[t1] = t0
-            end
-            .L116:
-            end
-            end
-            goto .L114
-            .L115:
-            end
-            t0 := r_s1
-            t0 += 1
-            t0:32 := t0:32
-            r_s1 := t0
-            goto .L112
-            .L113:
-            t0 = smem32[r_s0 + 28]
-            if t0 >=s 0 then
-            t0 = smem32[r_s0 + 28]
-            t0:32 := t0:32
-            mem64[stack + frame.l8] = t0
-            .L117:
-            t0 = mem64[r_s0 + 16]
-            a0 := t0
-            a1 = mem64[stack + frame.l8]
-            a2 := r_s3
+            a2 := r_s2
             a3 = 4096
             addr_stack @t0, frame.l2
             a4 := t0
@@ -5945,11 +5987,211 @@ drain_host_peers:
             if t0 == 0 then
                 goto .L118
             end
+            goto .L117
+            .L118:
+            t0 = 0
+            r_s3 := t0
+            .L119:
+            t0 := r_s3
+            if t0 >=u 8 then
+                goto .L120
+            end
+            t0 := r_s0
+            t0 += 56
+            mem64[stack + frame.e0] = t0
+            t0 := r_s3
+            t1 = 48
+            t0 *= t1
+            t1 = mem64[stack + frame.e0]
+            t0 += t1
+            t0 = mem32[t0]
+            if t0 ~= 0 then
+            t0 := r_s0
+            t0 += 56
+            mem64[stack + frame.e0] = t0
+            t0 := r_s3
+            t1 = 48
+            t0 *= t1
+            t1 = mem64[stack + frame.e0]
+            t0 += t1
+            t0 = mem32[t0 + 4]
+            mem64[stack + frame.l5] = t0
+            .L121:
+            t0 = mem64[r_s0 + 16]
+            a0 := t0
+            a1 = mem64[stack + frame.l5]
+            a2 := r_s2
+            a3 = 4096
+            addr_stack @t0, frame.l2
+            a4 := t0
+            addr_stack @t0, frame.l3
+            a5 := t0
+            invoke sim.sim_host_recv_chan
+            t0 := r0
+            if t0 == 0 then
+                goto .L122
+            end
             t0 = mem64[stack + frame.l2]
             if t0 >=u 16 then
+            t0 := r_s2
+            r_s1 := t0
+            t0 = mem16[r_s1]
+            mem64[stack + frame.e0] = t0
+            t0 = 101
+            t0 = zext16(t0)
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
+            if t0 == t1 then
+            t0 := r_s0
+            t0 += 56
+            mem64[stack + frame.e0] = t0
             t0 := r_s3
+            t1 = 48
+            t0 *= t1
+            t1 = mem64[stack + frame.e0]
+            t0 += t1
+            t0 += 32
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[r_s1 + 8]
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+            addr_stack @t0, frame.l7
+            mem64[stack + frame.e0] = t0
+            t0 = 8
+            t0 = zext16(t0)
+            t1 = mem64[stack + frame.e0]
+            mem16[t1] = t0
+            addr_stack @t0, frame.l7
+            t0 += 2
+            mem64[stack + frame.e0] = t0
+            t0 = 0
+            t1 = mem64[stack + frame.e0]
+            mem16[t1] = t0
+            addr_stack @t0, frame.l7
+            t0 += 4
+            mem64[stack + frame.e0] = t0
+            t0 = 16
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+            addr_stack @t0, frame.l7
+            t0 += 8
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[r_s1 + 8]
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+            addr_stack @t0, frame.l7
+            t0 += 12
+            mem64[stack + frame.e0] = t0
+            t0 = 0
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+            t0 = mem64[r_s0 + 16]
+            a0 := t0
+            a1 = mem64[stack + frame.l5]
+            addr_stack @t0, frame.l7
+            a2 := t0
+            a3 = 16
+            a4 = 0
+            a5 = 0
+            invoke sim.sim_host_send_chan
+            t0 := r0
+            else
+            t0 = mem16[r_s1]
+            mem64[stack + frame.e0] = t0
+            t0 = 103
+            t0 = zext16(t0)
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
+            if t0 ~= t1 then
+                goto .L123
+            end
+            t0 = mem64[stack + frame.l2]
+            if t0 <u 40 then
+                goto .L123
+            end
+            t0 := r_s2
+            r_s4 := t0
+            t0 = mem32[r_s4 + 36]
+            if t0 ~= 0 then
+            t0 := r_s0
+            t0 += 56
+            mem64[stack + frame.e0] = t0
+            t0 := r_s3
+            t1 = 48
+            t0 *= t1
+            t1 = mem64[stack + frame.e0]
+            t0 += t1
+            t0 += 36
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[r_s4 + 36]
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+            end
+            .L123:
+            end
+            end
+            goto .L121
+            .L122:
+            t0 = mem64[r_s0 + 16]
+            t1 = 14688
+            t0 += t1
+            mem64[stack + frame.e0] = t0
+            t0 = mem64[stack + frame.l5]
+            t1 = 32
+            t0 *= t1
+            t1 = mem64[stack + frame.e0]
+            t0 += t1
+            t0 = mem32[t0 + 4]
+            if t0 ~= 0 then
+            t0 = mem64[r_s0 + 16]
+            a0 := t0
+            a1 = mem64[stack + frame.l5]
+            invoke sim.sim_host_close_chan
+            t0 := r_s0
+            t0 += 56
+            mem64[stack + frame.e0] = t0
+            t0 := r_s3
+            t1 = 48
+            t0 *= t1
+            t1 = mem64[stack + frame.e0]
+            t0 += t1
+            mem64[stack + frame.e0] = t0
+            t0 = 0
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+            end
+            end
+            t0 := r_s3
+            t0 += 1
+            t0:32 := t0:32
+            r_s3 := t0
+            goto .L119
+            .L120:
+            t0 = smem32[r_s0 + 28]
+            if t0 >=s 0 then
+            t0 = smem32[r_s0 + 28]
+            t0:32 := t0:32
             mem64[stack + frame.l9] = t0
-            t0 = mem64[stack + frame.l9]
+            .L124:
+            t0 = mem64[r_s0 + 16]
+            a0 := t0
+            a1 = mem64[stack + frame.l9]
+            a2 := r_s2
+            a3 = 4096
+            addr_stack @t0, frame.l2
+            a4 := t0
+            addr_stack @t0, frame.l3
+            a5 := t0
+            invoke sim.sim_host_recv_chan
+            t0 := r0
+            if t0 == 0 then
+                goto .L125
+            end
+            t0 = mem64[stack + frame.l2]
+            if t0 >=u 16 then
+            t0 := r_s2
+            mem64[stack + frame.l10] = t0
+            t0 = mem64[stack + frame.l10]
             t0 = mem16[t0]
             mem64[stack + frame.e0] = t0
             t0 = 241
@@ -5962,7 +6204,7 @@ drain_host_peers:
             t0:32 := t0:32
             mem32[r_s0 + 48] = t0
             else
-            t0 = mem64[stack + frame.l9]
+            t0 = mem64[stack + frame.l10]
             t0 = mem16[t0]
             mem64[stack + frame.e0] = t0
             t0 = 242
@@ -5976,32 +6218,32 @@ drain_host_peers:
             mem32[r_s0 + 52] = t0
             t0 = mem32[r_s0 + 32]
             if t0 == 0 then
-            addr_stack @t0, frame.l10
+            addr_stack @t0, frame.l11
             mem64[stack + frame.e0] = t0
             t0 = 243
             t0 = zext16(t0)
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-            addr_stack @t0, frame.l10
+            addr_stack @t0, frame.l11
             t0 += 2
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-            addr_stack @t0, frame.l10
+            addr_stack @t0, frame.l11
             t0 += 4
             mem64[stack + frame.e0] = t0
             t0 = 16
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l10
+            addr_stack @t0, frame.l11
             t0 += 8
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l9]
+            t0 = mem64[stack + frame.l10]
             t0 = mem32[t0 + 8]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l10
+            addr_stack @t0, frame.l11
             t0 += 12
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -6009,8 +6251,8 @@ drain_host_peers:
             mem32[t1] = t0
             t0 = mem64[r_s0 + 16]
             a0 := t0
-            a1 = mem64[stack + frame.l8]
-            addr_stack @t0, frame.l10
+            a1 = mem64[stack + frame.l9]
+            addr_stack @t0, frame.l11
             a2 := t0
             a3 = 16
             a4 = 0
@@ -6021,8 +6263,28 @@ drain_host_peers:
             end
             end
             end
-            goto .L117
-            .L118:
+            goto .L124
+            .L125:
+            t0 = mem64[r_s0 + 16]
+            t1 = 14688
+            t0 += t1
+            mem64[stack + frame.e0] = t0
+            t0 = mem64[stack + frame.l9]
+            t1 = 32
+            t0 *= t1
+            t1 = mem64[stack + frame.e0]
+            t0 += t1
+            t0 = mem32[t0 + 4]
+            if t0 ~= 0 then
+            t0 = mem64[r_s0 + 16]
+            a0 := t0
+            a1 = mem64[stack + frame.l9]
+            invoke sim.sim_host_close_chan
+            t0 = 1
+            t0 = -t0
+            t0 = sext32(t0)
+            mem32[r_s0 + 28] = t0
+            end
             end
         .ret:
         end
@@ -6044,11 +6306,11 @@ gen_chaos_schedule:
             r_s4 := a4
             t0 = 0
             r_s0 := t0
-            .L119:
+            .L126:
             t0 := r_s0
             t1 = mem64[stack + frame.l2]
             if t0 >=u t1 then
-                goto .L120
+                goto .L127
             end
             t0 := r_s1
             mem64[stack + frame.e0] = t0
@@ -6164,11 +6426,11 @@ gen_chaos_schedule:
             else
             t0 = mem64[stack + frame.l3]
             if t0 == 0 then
-                goto .L121
+                goto .L128
             end
             t0 := r_s0
             if t0 ~= 4 then
-                goto .L121
+                goto .L128
             end
             t0 := r_s1
             mem64[stack + frame.e0] = t0
@@ -6181,8 +6443,8 @@ gen_chaos_schedule:
             t0 = 26
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            goto .L122
-            .L121:
+            goto .L129
+            .L128:
             a0 := r_s2
             a1 = 10
             invoke sim.rng_range
@@ -6190,11 +6452,11 @@ gen_chaos_schedule:
             r_s3 := t0
             t0 := r_s4
             if t0 ~= 1 then
-                goto .L123
+                goto .L130
             end
             t0 := r_s3
             if t0 >=u 4 then
-                goto .L123
+                goto .L130
             end
             t0 := r_s1
             mem64[stack + frame.e0] = t0
@@ -6207,15 +6469,15 @@ gen_chaos_schedule:
             t0 = 27
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            goto .L124
-            .L123:
+            goto .L131
+            .L130:
             t0 := r_s4
             if t0 ~= 2 then
-                goto .L125
+                goto .L132
             end
             t0 := r_s3
             if t0 >=u 4 then
-                goto .L125
+                goto .L132
             end
             t0 := r_s1
             mem64[stack + frame.e0] = t0
@@ -6228,15 +6490,15 @@ gen_chaos_schedule:
             t0 = 28
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            goto .L126
-            .L125:
+            goto .L133
+            .L132:
             t0 := r_s4
             if t0 ~= 3 then
-                goto .L127
+                goto .L134
             end
             t0 := r_s3
             if t0 >=u 3 then
-                goto .L127
+                goto .L134
             end
             t0 := r_s3
             if t0 == 0 then
@@ -6279,15 +6541,15 @@ gen_chaos_schedule:
             mem32[t1] = t0
             end
             end
-            goto .L128
-            .L127:
+            goto .L135
+            .L134:
             t0 := r_s4
             if t0 ~= 4 then
-                goto .L129
+                goto .L136
             end
             t0 := r_s3
             if t0 >=u 3 then
-                goto .L129
+                goto .L136
             end
             t0 := r_s3
             if t0 == 0 then
@@ -6330,10 +6592,10 @@ gen_chaos_schedule:
             mem32[t1] = t0
             end
             end
-            goto .L130
-            .L129:
+            goto .L137
+            .L136:
             a0 := r_s2
-            a1 = 31
+            a1 = 33
             invoke sim.rng_range
             t0 := r0
             mem64[stack + frame.l7] = t0
@@ -6350,10 +6612,10 @@ gen_chaos_schedule:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            .L130:
-            .L128:
-            .L126:
-            .L124:
+            .L137:
+            .L135:
+            .L133:
+            .L131:
             t0 := r_s1
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -6465,15 +6727,15 @@ gen_chaos_schedule:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            .L122:
+            .L129:
             end
             end
             t0 := r_s0
             t0 += 1
             t0:32 := t0:32
             r_s0 := t0
-            goto .L119
-            .L120:
+            goto .L126
+            .L127:
         .ret:
         end
         ret
@@ -6490,10 +6752,10 @@ pump_porygon:
             r_s0 := a0
             t0 = 0
             r_s1 := t0
-            .L131:
+            .L138:
             t0 := r_s1
             if t0 >=u 32 then
-                goto .L132
+                goto .L139
             end
             a0 := r_s0
             invoke drain_host_peers
@@ -6504,7 +6766,7 @@ pump_porygon:
             r_s3 := t0
             t0 := r_s3
             if t0 == 0 then
-            goto .L132
+            goto .L139
             end
             t0 = mem64[r_s0 + 16]
             t0 = mem64[t0 + 704]
@@ -6538,7 +6800,7 @@ pump_porygon:
             t0 = mem64[t0 + 704]
             t1 := r_s4
             if t0 <=u t1 then
-                goto .L133
+                goto .L140
             end
             t0 = mem64[r_s0 + 8]
             t0 = mem64[t0 + 24]
@@ -6547,12 +6809,12 @@ pump_porygon:
             invoke rd_u64
             t0 := r0
             if t0 == 0 then
-                goto .L133
+                goto .L140
             end
             a0 := r_s0
             a1 = 17
             invoke mark_combo
-            .L133:
+            .L140:
             a0 := r_s0
             invoke record_porygon_state_cov
             t0 = mem64[r_s0 + 16]
@@ -6572,8 +6834,8 @@ pump_porygon:
             t0 += 1
             t0:32 := t0:32
             r_s1 := t0
-            goto .L131
-            .L132:
+            goto .L138
+            .L139:
             t0 = 0
             r0 := t0
         .ret:
@@ -6588,18 +6850,20 @@ apply_ev_op:
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l3: u64, l4: u8[128], l5: u8[128], l6: u64, l7: u64, l8: u64, l9: u64, l10: u64, l11: u64, l12: u8[40], l13: u64, l14: u64, l15: u64, l16: u8[16], l17: u64, l18: u8[16], l19: u64, l20: u8[280], l21: u64, l22: u8[32], l23: u64, l24: u64, l25: u8[16], l26: u64, l27: u8[48], l28: u8[48], l29: u64, l30: u8[48], l31: u8[48], l32: u64, l33: u8[48], l34: u8[32], l35: u64, l36: u8[56], l37: u64, l38: u64, l39: u8[144], l40: u64, l41: u64, l42: u64, l43: u64, l44: u64, l45: u64, l46: u8[16], l47: u64, l48: u8[16], l49: u8[24], l50: u64, l51: u8[32], l52: u64, l53: u8[16], l54: u64, l55: u8[64], l56: u64, l57: u64, l58: u64, l59: u64, l60: u64, l61: u64, l62: u64, l63: u64, l64: u64, l65: u8[48], l66: u64, l67: u64, l68: u64, l69: u64, l70: u8[48], l71: u8[24], l72: u8[48], l73: u64, l74: u64, l75: u64, l76: u64, l77: u64, l78: u64, l79: u64, l80: u64, l81: u8[64], l82: u64, l83: u64, l84: u64, l85: u64, l86: u64, l87: u64, l88: u64, l89: u64, l90: u64, l92: u64, l93: u64, l94: u64, l95: u64, l96: u64, l97: u8[48], l98: u64, l100: u64, l101: u8[16], l102: u8[16], l103: u8[280], l104: u64, l105: u64, l106: u8[144], l107: u64, l108: u64, l109: u8[48], l110: u64, l111: u64, l112: u64, l113: u64, l114: u8[144], l115: u8[48], l116: u64, l117: u8[48], l118: u8[144], l119: u64, l120: u64, l121: u8[48], e0: u64, e1: u64), align 16
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l3: u64, l4: u8[128], l5: u8[128], l7: u64, l8: u64, l9: u64, l10: u64, l11: u64, l12: u64, l13: u8[40], l14: u64, l15: u64, l16: u64, l17: u8[16], l18: u64, l19: u8[16], l20: u64, l21: u8[280], l22: u64, l23: u8[32], l24: u64, l25: u64, l26: u8[16], l27: u64, l28: u8[48], l29: u8[48], l30: u64, l31: u8[48], l32: u8[48], l33: u64, l34: u64, l35: u64, l36: u8[48], l37: u8[32], l38: u64, l39: u8[56], l40: u64, l41: u64, l42: u8[144], l43: u64, l44: u64, l45: u64, l46: u64, l47: u64, l48: u64, l49: u8[16], l50: u64, l51: u8[16], l52: u8[24], l53: u64, l54: u8[32], l55: u64, l56: u8[16], l57: u64, l58: u8[64], l59: u64, l60: u64, l61: u64, l62: u64, l63: u64, l64: u64, l65: u64, l66: u64, l67: u64, l68: u8[48], l69: u64, l70: u64, l71: u64, l72: u64, l73: u8[48], l74: u8[24], l75: u8[48], l76: u64, l77: u64, l78: u64, l79: u64, l80: u64, l81: u64, l82: u64, l83: u64, l84: u64, l85: u8[64], l86: u64, l87: u64, l88: u64, l89: u64, l90: u64, l91: u64, l92: u64, l93: u64, l94: u64, l95: u64, l96: u64, l97: u64, l98: u64, l99: u64, l100: u64, l101: u8[48], l102: u64, l103: u64, l104: u64, l105: u8[16], l106: u8[16], l107: u8[280], l108: u64, l109: u64, l110: u8[144], l111: u64, l112: u64, l113: u8[48], l114: u64, l115: u64, l116: u64, l117: u64, l118: u8[144], l119: u8[48], l120: u64, l121: u8[48], l122: u8[144], l123: u64, l124: u64, l125: u8[48], l127: u64, l128: u64, l129: u64, l130: u64, l131: u64, l132: u64, l133: u64, l134: u64, l135: u64, l136: u64, l137: u64, l138: u64, l139: u64, l140: u64, l141: u64, l142: u8[48], l143: u64, l144: u64, l145: u64, l146: u8[24], l147: u8[24], l148: u64, l149: u8[144], l150: u64, l151: u64, l152: u64, l153: u64, l154: u64, l155: u64, l156: u8[16], l157: u64, l158: u64, e0: u64, e1: u64), align 16
             r_s0 := a0
-            r_s1 := a1
+            r_s3 := a1
             t0 = mem64[r_s0 + 16]
-            r_s2 := t0
-            t0 = mem32[r_s1]
+            r_s1 := t0
+            t0 = mem32[r_s3]
             mem64[stack + frame.l3] = t0
+            t0 = 0
+            r_s2 := t0
             t0 = mem64[stack + frame.l3]
             if t0 == 1 then
             t0 = 96
             mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s1 + 12]
+            t0 = mem32[r_s3 + 12]
             t1 = 180
             if t1 == 0 then
                 t0 = 0
@@ -6619,10 +6883,10 @@ apply_ev_op:
             t0 = mem64[stack + frame.e0]
             t0 += t1
             t0:32 := t0:32
-            mem64[stack + frame.l6] = t0
+            mem64[stack + frame.l7] = t0
             t0 = 72
             mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s1 + 16]
+            t0 = mem32[r_s3 + 16]
             t1 = 120
             if t1 == 0 then
                 t0 = 0
@@ -6642,10 +6906,10 @@ apply_ev_op:
             t0 = mem64[stack + frame.e0]
             t0 += t1
             t0:32 := t0:32
-            mem64[stack + frame.l7] = t0
+            mem64[stack + frame.l8] = t0
             movi @t0, 4278190080
             mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s1 + 12]
+            t0 = mem32[r_s3 + 12]
             movi @t1, 16777215
             t0 &= t1
             t1 := t0
@@ -6653,14 +6917,14 @@ apply_ev_op:
             t0 |= t1
             movi @t1, 2105376
             t0 |= t1
-            mem64[stack + frame.l8] = t0
+            mem64[stack + frame.l9] = t0
             a0 := r_s0
             t0 = 1
             t0:32 := t0:32
             a1 := t0
-            a2 = mem64[stack + frame.l6]
-            a3 = mem64[stack + frame.l7]
-            a4 = mem64[stack + frame.l8]
+            a2 = mem64[stack + frame.l7]
+            a3 = mem64[stack + frame.l8]
+            a4 = mem64[stack + frame.l9]
             a5 = 0
             invoke open_synthetic_client
             t0 := r0
@@ -6681,14 +6945,14 @@ apply_ev_op:
             if t0 == 2 then
             t0 = 1
             t0:32 := t0:32
-            mem64[stack + frame.l9] = t0
-            t0 = mem32[r_s1 + 12]
+            mem64[stack + frame.l10] = t0
+            t0 = mem32[r_s3 + 12]
             t1 = 1
             t0 &= t1
             if t0 ~= 0 then
             t0 = 2
             t0:32 := t0:32
-            mem64[stack + frame.l9] = t0
+            mem64[stack + frame.l10] = t0
             end
             a0 := r_s0
             t0 = 2
@@ -6697,7 +6961,7 @@ apply_ev_op:
             a2 = 240
             a3 = 28
             movi @a4, 4280823872
-            a5 = mem64[stack + frame.l9]
+            a5 = mem64[stack + frame.l10]
             invoke open_synthetic_client
             t0 := r0
             else
@@ -6705,17 +6969,17 @@ apply_ev_op:
             if t0 == 3 then
             t0 = 3
             t0:32 := t0:32
-            mem64[stack + frame.l10] = t0
-            t0 = mem32[r_s1 + 12]
+            mem64[stack + frame.l11] = t0
+            t0 = mem32[r_s3 + 12]
             t1 = 1
             t0 &= t1
             if t0 ~= 0 then
             t0 = 4
             t0:32 := t0:32
-            mem64[stack + frame.l10] = t0
+            mem64[stack + frame.l11] = t0
             end
             a0 := r_s0
-            a1 = mem64[stack + frame.l10]
+            a1 = mem64[stack + frame.l11]
             a2 = 120
             a3 = 90
             movi @a4, 4282690184
@@ -6725,13 +6989,13 @@ apply_ev_op:
             else
             t0 = mem64[stack + frame.l3]
             if t0 == 4 then
-            t0 = mem32[r_s1 + 12]
+            t0 = mem32[r_s3 + 12]
             t0 &= 7
-            mem64[stack + frame.l11] = t0
+            mem64[stack + frame.l12] = t0
             t0 := r_s0
             t0 += 56
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l11]
+            t0 = mem64[stack + frame.l12]
             t1 = 48
             t0 *= t1
             t1 = mem64[stack + frame.e0]
@@ -6741,7 +7005,7 @@ apply_ev_op:
             t0 := r_s0
             t0 += 56
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l11]
+            t0 = mem64[stack + frame.l12]
             t1 = 48
             t0 *= t1
             t1 = mem64[stack + frame.e0]
@@ -6751,7 +7015,7 @@ apply_ev_op:
             t0 := r_s0
             t0 += 56
             mem64[stack + frame.e1] = t0
-            t0 = mem64[stack + frame.l11]
+            t0 = mem64[stack + frame.l12]
             t1 = 48
             t0 *= t1
             t1 = mem64[stack + frame.e1]
@@ -6761,7 +7025,7 @@ apply_ev_op:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l12
+            addr_stack @t0, frame.l13
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
@@ -6769,31 +7033,31 @@ apply_ev_op:
             a0 := t0
             a1 = 40
             invoke sim.sk_zero
-            addr_stack @t0, frame.l12
+            addr_stack @t0, frame.l13
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             t0 += t1
-            mem64[stack + frame.l13] = t0
-            t0 = mem64[stack + frame.l13]
+            mem64[stack + frame.l14] = t0
+            t0 = mem64[stack + frame.l14]
             mem64[stack + frame.e0] = t0
             t0 = 3
             t0 = zext16(t0)
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-            t0 = mem64[stack + frame.l13]
+            t0 = mem64[stack + frame.l14]
             t0 += 4
             mem64[stack + frame.e0] = t0
             t0 = 40
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            t0 = mem64[stack + frame.l13]
+            t0 = mem64[stack + frame.l14]
             t0 += 8
             mem64[stack + frame.e0] = t0
             t0 := r_s0
             t0 += 56
             mem64[stack + frame.e1] = t0
-            t0 = mem64[stack + frame.l11]
+            t0 = mem64[stack + frame.l12]
             t1 = 48
             t0 *= t1
             t1 = mem64[stack + frame.e1]
@@ -6801,13 +7065,13 @@ apply_ev_op:
             t0 = mem32[t0 + 28]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            t0 = mem64[stack + frame.l13]
+            t0 = mem64[stack + frame.l14]
             t0 += 12
             mem64[stack + frame.e0] = t0
             t0 := r_s0
             t0 += 56
             mem64[stack + frame.e1] = t0
-            t0 = mem64[stack + frame.l11]
+            t0 = mem64[stack + frame.l12]
             t1 = 48
             t0 *= t1
             t1 = mem64[stack + frame.e1]
@@ -6815,62 +7079,62 @@ apply_ev_op:
             t0 = mem32[t0 + 32]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            t0 = mem64[stack + frame.l13]
+            t0 = mem64[stack + frame.l14]
             t0 += 16
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            t0 = mem64[stack + frame.l13]
+            t0 = mem64[stack + frame.l14]
             t0 += 20
             mem64[stack + frame.e0] = t0
             t0 = 1
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l12
+            addr_stack @t0, frame.l13
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             t0 += t1
             t0 += 24
-            mem64[stack + frame.l14] = t0
-            t0 = mem64[stack + frame.l14]
+            mem64[stack + frame.l15] = t0
+            t0 = mem64[stack + frame.l15]
             mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s1 + 16]
+            t0 = mem32[r_s3 + 16]
             t0 &= 63
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            t0 = mem64[stack + frame.l14]
+            t0 = mem64[stack + frame.l15]
             t0 += 4
             mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s1 + 20]
+            t0 = mem32[r_s3 + 20]
             t0 &= 63
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            t0 = mem64[stack + frame.l14]
+            t0 = mem64[stack + frame.l15]
             t0 += 8
             mem64[stack + frame.e0] = t0
             t0 = 48
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            t0 = mem64[stack + frame.l14]
+            t0 = mem64[stack + frame.l15]
             t0 += 12
             mem64[stack + frame.e0] = t0
             t0 = 48
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            a0 := r_s2
+            a0 := r_s1
             t0 := r_s0
             t0 += 56
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l11]
+            t0 = mem64[stack + frame.l12]
             t1 = 48
             t0 *= t1
             t1 = mem64[stack + frame.e0]
             t0 += t1
             t0 = mem32[t0 + 4]
             a1 := t0
-            addr_stack @t0, frame.l12
+            addr_stack @t0, frame.l13
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
@@ -6885,54 +7149,54 @@ apply_ev_op:
             else
             t0 = mem64[stack + frame.l3]
             if t0 == 5 then
-            t0 = mem32[r_s1 + 12]
+            t0 = mem32[r_s3 + 12]
             t0 &= 7
-            mem64[stack + frame.l15] = t0
+            mem64[stack + frame.l16] = t0
             t0 := r_s0
             t0 += 56
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l15]
+            t0 = mem64[stack + frame.l16]
             t1 = 48
             t0 *= t1
             t1 = mem64[stack + frame.e0]
             t0 += t1
             t0 = mem32[t0]
             if t0 ~= 0 then
-            addr_stack @t0, frame.l16
+            addr_stack @t0, frame.l17
             mem64[stack + frame.e0] = t0
             t0 = 5
             t0 = zext16(t0)
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-            addr_stack @t0, frame.l16
+            addr_stack @t0, frame.l17
             t0 += 2
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-            addr_stack @t0, frame.l16
+            addr_stack @t0, frame.l17
             t0 += 4
             mem64[stack + frame.e0] = t0
             t0 = 16
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l16
+            addr_stack @t0, frame.l17
             t0 += 12
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            t0 = mem32[r_s1 + 16]
+            t0 = mem32[r_s3 + 16]
             t1 = 1
             t0 &= t1
             if t0 == 0 then
-            addr_stack @t0, frame.l16
+            addr_stack @t0, frame.l17
             t0 += 8
             mem64[stack + frame.e0] = t0
             t0 := r_s0
             t0 += 56
             mem64[stack + frame.e1] = t0
-            t0 = mem64[stack + frame.l15]
+            t0 = mem64[stack + frame.l16]
             t1 = 48
             t0 *= t1
             t1 = mem64[stack + frame.e1]
@@ -6941,25 +7205,25 @@ apply_ev_op:
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             else
-            addr_stack @t0, frame.l16
+            addr_stack @t0, frame.l17
             t0 += 8
             mem64[stack + frame.e0] = t0
             t0 = 57005
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             end
-            a0 := r_s2
+            a0 := r_s1
             t0 := r_s0
             t0 += 56
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l15]
+            t0 = mem64[stack + frame.l16]
             t1 = 48
             t0 *= t1
             t1 = mem64[stack + frame.e0]
             t0 += t1
             t0 = mem32[t0 + 4]
             a1 := t0
-            addr_stack @t0, frame.l16
+            addr_stack @t0, frame.l17
             a2 := t0
             a3 = 16
             a4 = 0
@@ -6970,43 +7234,43 @@ apply_ev_op:
             else
             t0 = mem64[stack + frame.l3]
             if t0 == 6 then
-            t0 = mem32[r_s1 + 12]
+            t0 = mem32[r_s3 + 12]
             t0 &= 7
-            mem64[stack + frame.l17] = t0
+            mem64[stack + frame.l18] = t0
             t0 := r_s0
             t0 += 56
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l17]
+            t0 = mem64[stack + frame.l18]
             t1 = 48
             t0 *= t1
             t1 = mem64[stack + frame.e0]
             t0 += t1
             t0 = mem32[t0]
             if t0 ~= 0 then
-            addr_stack @t0, frame.l18
+            addr_stack @t0, frame.l19
             mem64[stack + frame.e0] = t0
             t0 = 6
             t0 = zext16(t0)
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-            addr_stack @t0, frame.l18
+            addr_stack @t0, frame.l19
             t0 += 2
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-            addr_stack @t0, frame.l18
+            addr_stack @t0, frame.l19
             t0 += 4
             mem64[stack + frame.e0] = t0
             t0 = 16
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l18
+            addr_stack @t0, frame.l19
             t0 += 12
             mem64[stack + frame.e0] = t0
             t0 = 1
             mem64[stack + frame.e1] = t0
-            t0 = mem32[r_s1 + 20]
+            t0 = mem32[r_s3 + 20]
             t1 = 15
             if t1 == 0 then
                 t0 = 0
@@ -7028,17 +7292,17 @@ apply_ev_op:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            t0 = mem32[r_s1 + 16]
+            t0 = mem32[r_s3 + 16]
             t1 = 1
             t0 &= t1
             if t0 == 0 then
-            addr_stack @t0, frame.l18
+            addr_stack @t0, frame.l19
             t0 += 8
             mem64[stack + frame.e0] = t0
             t0 := r_s0
             t0 += 56
             mem64[stack + frame.e1] = t0
-            t0 = mem64[stack + frame.l17]
+            t0 = mem64[stack + frame.l18]
             t1 = 48
             t0 *= t1
             t1 = mem64[stack + frame.e1]
@@ -7047,25 +7311,25 @@ apply_ev_op:
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             else
-            addr_stack @t0, frame.l18
+            addr_stack @t0, frame.l19
             t0 += 8
             mem64[stack + frame.e0] = t0
             t0 = 48879
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             end
-            a0 := r_s2
+            a0 := r_s1
             t0 := r_s0
             t0 += 56
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l17]
+            t0 = mem64[stack + frame.l18]
             t1 = 48
             t0 *= t1
             t1 = mem64[stack + frame.e0]
             t0 += t1
             t0 = mem32[t0 + 4]
             a1 := t0
-            addr_stack @t0, frame.l18
+            addr_stack @t0, frame.l19
             a2 := t0
             a3 = 16
             a4 = 0
@@ -7076,44 +7340,44 @@ apply_ev_op:
             else
             t0 = mem64[stack + frame.l3]
             if t0 == 7 then
-            t0 = mem32[r_s1 + 12]
+            t0 = mem32[r_s3 + 12]
             t0 &= 7
-            mem64[stack + frame.l19] = t0
+            mem64[stack + frame.l20] = t0
             t0 := r_s0
             t0 += 56
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l19]
+            t0 = mem64[stack + frame.l20]
             t1 = 48
             t0 *= t1
             t1 = mem64[stack + frame.e0]
             t0 += t1
             t0 = mem32[t0]
             if t0 ~= 0 then
-            addr_stack @t0, frame.l20
+            addr_stack @t0, frame.l21
             a0 := t0
             t0 = 280
             a1 := t0
             invoke sim.sk_zero
-            addr_stack @t0, frame.l20
+            addr_stack @t0, frame.l21
             mem64[stack + frame.e0] = t0
             t0 = 9
             t0 = zext16(t0)
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-            addr_stack @t0, frame.l20
+            addr_stack @t0, frame.l21
             t0 += 4
             mem64[stack + frame.e0] = t0
             t0 = 280
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l20
+            addr_stack @t0, frame.l21
             t0 += 8
             mem64[stack + frame.e0] = t0
             t0 := r_s0
             t0 += 56
             mem64[stack + frame.e1] = t0
-            t0 = mem64[stack + frame.l19]
+            t0 = mem64[stack + frame.l20]
             t1 = 48
             t0 *= t1
             t1 = mem64[stack + frame.e1]
@@ -7121,19 +7385,19 @@ apply_ev_op:
             t0 = mem32[t0 + 36]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l20
+            addr_stack @t0, frame.l21
             t0 += 16
             mem64[stack + frame.e0] = t0
             t0 = 1
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l20
+            addr_stack @t0, frame.l21
             t0 += 20
             mem64[stack + frame.e0] = t0
             t0 = 5
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l20
+            addr_stack @t0, frame.l21
             t0 += 24
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -7143,7 +7407,7 @@ apply_ev_op:
             t0 = 68
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-            addr_stack @t0, frame.l20
+            addr_stack @t0, frame.l21
             t0 += 24
             mem64[stack + frame.e0] = t0
             t0 = 1
@@ -7153,7 +7417,7 @@ apply_ev_op:
             t0 = 114
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-            addr_stack @t0, frame.l20
+            addr_stack @t0, frame.l21
             t0 += 24
             mem64[stack + frame.e0] = t0
             t0 = 2
@@ -7163,7 +7427,7 @@ apply_ev_op:
             t0 = 111
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-            addr_stack @t0, frame.l20
+            addr_stack @t0, frame.l21
             t0 += 24
             mem64[stack + frame.e0] = t0
             t0 = 3
@@ -7173,7 +7437,7 @@ apply_ev_op:
             t0 = 112
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-            addr_stack @t0, frame.l20
+            addr_stack @t0, frame.l21
             t0 += 24
             mem64[stack + frame.e0] = t0
             t0 = 4
@@ -7183,18 +7447,18 @@ apply_ev_op:
             t0 = 33
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-            a0 := r_s2
+            a0 := r_s1
             t0 := r_s0
             t0 += 56
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l19]
+            t0 = mem64[stack + frame.l20]
             t1 = 48
             t0 *= t1
             t1 = mem64[stack + frame.e0]
             t0 += t1
             t0 = mem32[t0 + 4]
             a1 := t0
-            addr_stack @t0, frame.l20
+            addr_stack @t0, frame.l21
             a2 := t0
             t0 = 280
             t0:32 := t0:32
@@ -7207,20 +7471,20 @@ apply_ev_op:
             else
             t0 = mem64[stack + frame.l3]
             if t0 == 8 then
-            t0 = mem32[r_s1 + 12]
+            t0 = mem32[r_s3 + 12]
             t0 &= 7
-            mem64[stack + frame.l21] = t0
+            mem64[stack + frame.l22] = t0
             t0 := r_s0
             t0 += 56
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l21]
+            t0 = mem64[stack + frame.l22]
             t1 = 48
             t0 *= t1
             t1 = mem64[stack + frame.e0]
             t0 += t1
             t0 = mem32[t0]
             if t0 ~= 0 then
-            addr_stack @t0, frame.l22
+            addr_stack @t0, frame.l23
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
@@ -7228,35 +7492,35 @@ apply_ev_op:
             a0 := t0
             a1 = 32
             invoke sim.sk_zero
-            addr_stack @t0, frame.l22
+            addr_stack @t0, frame.l23
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             t0 += t1
-            mem64[stack + frame.l23] = t0
-            t0 = mem32[r_s1 + 16]
+            mem64[stack + frame.l24] = t0
+            t0 = mem32[r_s3 + 16]
             t1 = 1
             t0 &= t1
             if t0 == 0 then
-            t0 = mem64[stack + frame.l23]
+            t0 = mem64[stack + frame.l24]
             mem64[stack + frame.e0] = t0
             t0 = 13
             t0 = zext16(t0)
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-            t0 = mem64[stack + frame.l23]
+            t0 = mem64[stack + frame.l24]
             t0 += 4
             mem64[stack + frame.e0] = t0
             t0 = 24
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            t0 = mem64[stack + frame.l23]
+            t0 = mem64[stack + frame.l24]
             t0 += 12
             mem64[stack + frame.e0] = t0
             t0 = 8
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l22
+            addr_stack @t0, frame.l23
             mem64[stack + frame.e0] = t0
             t0 = 16
             t1 = mem64[stack + frame.e0]
@@ -7265,7 +7529,7 @@ apply_ev_op:
             t0 = 86
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-            addr_stack @t0, frame.l22
+            addr_stack @t0, frame.l23
             mem64[stack + frame.e0] = t0
             t0 = 17
             t1 = mem64[stack + frame.e0]
@@ -7274,7 +7538,7 @@ apply_ev_op:
             t0 = 79
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-            addr_stack @t0, frame.l22
+            addr_stack @t0, frame.l23
             mem64[stack + frame.e0] = t0
             t0 = 18
             t1 = mem64[stack + frame.e0]
@@ -7283,7 +7547,7 @@ apply_ev_op:
             t0 = 80
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-            addr_stack @t0, frame.l22
+            addr_stack @t0, frame.l23
             mem64[stack + frame.e0] = t0
             t0 = 19
             t1 = mem64[stack + frame.e0]
@@ -7292,18 +7556,18 @@ apply_ev_op:
             t0 = 82
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-            a0 := r_s2
+            a0 := r_s1
             t0 := r_s0
             t0 += 56
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l21]
+            t0 = mem64[stack + frame.l22]
             t1 = 48
             t0 *= t1
             t1 = mem64[stack + frame.e0]
             t0 += t1
             t0 = mem32[t0 + 4]
             a1 := t0
-            addr_stack @t0, frame.l22
+            addr_stack @t0, frame.l23
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
@@ -7315,30 +7579,30 @@ apply_ev_op:
             invoke sim.sim_host_send_chan
             t0 := r0
             else
-            t0 = mem64[stack + frame.l23]
+            t0 = mem64[stack + frame.l24]
             mem64[stack + frame.e0] = t0
             t0 = 14
             t0 = zext16(t0)
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-            t0 = mem64[stack + frame.l23]
+            t0 = mem64[stack + frame.l24]
             t0 += 4
             mem64[stack + frame.e0] = t0
             t0 = 16
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            a0 := r_s2
+            a0 := r_s1
             t0 := r_s0
             t0 += 56
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l21]
+            t0 = mem64[stack + frame.l22]
             t1 = 48
             t0 *= t1
             t1 = mem64[stack + frame.e0]
             t0 += t1
             t0 = mem32[t0 + 4]
             a1 := t0
-            addr_stack @t0, frame.l22
+            addr_stack @t0, frame.l23
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
@@ -7354,82 +7618,82 @@ apply_ev_op:
             else
             t0 = mem64[stack + frame.l3]
             if t0 == 9 then
-            t0 = mem32[r_s1 + 12]
+            t0 = mem32[r_s3 + 12]
             t0 &= 7
-            mem64[stack + frame.l24] = t0
+            mem64[stack + frame.l25] = t0
             t0 := r_s0
             t0 += 56
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l24]
+            t0 = mem64[stack + frame.l25]
             t1 = 48
             t0 *= t1
             t1 = mem64[stack + frame.e0]
             t0 += t1
             t0 = mem32[t0]
             if t0 ~= 0 then
-            addr_stack @t0, frame.l25
+            addr_stack @t0, frame.l26
             t0 += 2
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-            addr_stack @t0, frame.l25
+            addr_stack @t0, frame.l26
             t0 += 4
             mem64[stack + frame.e0] = t0
             t0 = 16
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l25
+            addr_stack @t0, frame.l26
             t0 += 8
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            t0 = mem32[r_s1 + 16]
+            t0 = mem32[r_s3 + 16]
             t0 &= 3
-            mem64[stack + frame.l26] = t0
-            t0 = mem64[stack + frame.l26]
+            mem64[stack + frame.l27] = t0
+            t0 = mem64[stack + frame.l27]
             if t0 == 3 then
-            addr_stack @t0, frame.l25
+            addr_stack @t0, frame.l26
             mem64[stack + frame.e0] = t0
             t0 = 10
             t0 = zext16(t0)
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-            addr_stack @t0, frame.l25
+            addr_stack @t0, frame.l26
             t0 += 12
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             else
-            addr_stack @t0, frame.l25
+            addr_stack @t0, frame.l26
             mem64[stack + frame.e0] = t0
             t0 = 7
             t0 = zext16(t0)
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-            addr_stack @t0, frame.l25
+            addr_stack @t0, frame.l26
             t0 += 12
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l26]
+            t0 = mem64[stack + frame.l27]
             t0 += 1
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             end
-            a0 := r_s2
+            a0 := r_s1
             t0 := r_s0
             t0 += 56
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l24]
+            t0 = mem64[stack + frame.l25]
             t1 = 48
             t0 *= t1
             t1 = mem64[stack + frame.e0]
             t0 += t1
             t0 = mem32[t0 + 4]
             a1 := t0
-            addr_stack @t0, frame.l25
+            addr_stack @t0, frame.l26
             a2 := t0
             a3 = 16
             a4 = 0
@@ -7440,29 +7704,29 @@ apply_ev_op:
             else
             t0 = mem64[stack + frame.l3]
             if t0 == 10 then
-            addr_stack @t0, frame.l27
+            addr_stack @t0, frame.l28
             a0 := t0
             a1 = 48
             invoke sim.sk_zero
-            addr_stack @t0, frame.l27
+            addr_stack @t0, frame.l28
             t0 += 16
             mem64[stack + frame.e0] = t0
             t0 = 3
             t0 = zext16(t0)
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-            addr_stack @t0, frame.l27
+            addr_stack @t0, frame.l28
             t0 += 18
             mem64[stack + frame.e0] = t0
             t0 = 1
             t0 = zext16(t0)
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-            t0 = mem32[r_s1 + 12]
+            t0 = mem32[r_s3 + 12]
             t1 = 7
             t0 &= t1
             if t0 == 0 then
-            addr_stack @t0, frame.l27
+            addr_stack @t0, frame.l28
             t0 += 40
             mem64[stack + frame.e0] = t0
             t0 = 1
@@ -7470,7 +7734,7 @@ apply_ev_op:
             t0 = sext32(t0)
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l27
+            addr_stack @t0, frame.l28
             t0 += 44
             mem64[stack + frame.e0] = t0
             t0 = 1
@@ -7479,36 +7743,36 @@ apply_ev_op:
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             else
-            addr_stack @t0, frame.l27
+            addr_stack @t0, frame.l28
             t0 += 40
             mem64[stack + frame.e0] = t0
-            t0 = smem32[r_s1 + 4]
+            t0 = smem32[r_s3 + 4]
             t1 = 32767
             t0 &= t1
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l27
+            addr_stack @t0, frame.l28
             t0 += 44
             mem64[stack + frame.e0] = t0
-            t0 = smem32[r_s1 + 8]
+            t0 = smem32[r_s3 + 8]
             t1 = 32767
             t0 &= t1
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             end
-            a0 := r_s2
-            addr_stack @t0, frame.l27
+            a0 := r_s1
+            addr_stack @t0, frame.l28
             a1 := t0
             invoke sim.sim_host_push_input
             t0 := r0
             else
             t0 = mem64[stack + frame.l3]
             if t0 == 11 then
-            addr_stack @t0, frame.l28
+            addr_stack @t0, frame.l29
             a0 := t0
             a1 = 48
             invoke sim.sk_zero
-            addr_stack @t0, frame.l28
+            addr_stack @t0, frame.l29
             t0 += 16
             mem64[stack + frame.e0] = t0
             t0 = 4
@@ -7517,7 +7781,7 @@ apply_ev_op:
             mem16[t1] = t0
             t0 = 1
             mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s1 + 12]
+            t0 = mem32[r_s3 + 12]
             t1 = 3
             if t1 == 0 then
                 t0 = 0
@@ -7537,31 +7801,31 @@ apply_ev_op:
             t0 = mem64[stack + frame.e0]
             t0 += t1
             t0:32 := t0:32
-            mem64[stack + frame.l29] = t0
-            addr_stack @t0, frame.l28
+            mem64[stack + frame.l30] = t0
+            addr_stack @t0, frame.l29
             t0 += 28
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l29]
+            t0 = mem64[stack + frame.l30]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            t0 = mem32[r_s1 + 16]
+            t0 = mem32[r_s3 + 16]
             t1 = 1
             t0 &= t1
             if t0 ~= 0 then
-            addr_stack @t0, frame.l28
+            addr_stack @t0, frame.l29
             t0 += 18
             mem64[stack + frame.e0] = t0
             t0 = 1
             t0 = zext16(t0)
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-            addr_stack @t0, frame.l28
+            addr_stack @t0, frame.l29
             t0 += 40
             mem64[stack + frame.e0] = t0
             t0 = 1
             t0:32 := t0:32
             mem64[stack + frame.e1] = t0
-            t0 = mem64[stack + frame.l29]
+            t0 = mem64[stack + frame.l30]
             t0 -= 1
             t0:32 := t0:32
             t1 := t0
@@ -7591,42 +7855,42 @@ apply_ev_op:
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             else
-            addr_stack @t0, frame.l28
+            addr_stack @t0, frame.l29
             t0 += 18
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-            addr_stack @t0, frame.l28
+            addr_stack @t0, frame.l29
             t0 += 40
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             end
-            a0 := r_s2
-            addr_stack @t0, frame.l28
+            a0 := r_s1
+            addr_stack @t0, frame.l29
             a1 := t0
             invoke sim.sim_host_push_input
             t0 := r0
             else
             t0 = mem64[stack + frame.l3]
             if t0 == 12 then
-            addr_stack @t0, frame.l30
+            addr_stack @t0, frame.l31
             a0 := t0
             a1 = 48
             invoke sim.sk_zero
-            addr_stack @t0, frame.l30
+            addr_stack @t0, frame.l31
             t0 += 16
             mem64[stack + frame.e0] = t0
             t0 = 5
             t0 = zext16(t0)
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-            addr_stack @t0, frame.l30
+            addr_stack @t0, frame.l31
             t0 += 32
             mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s1 + 12]
+            t0 = mem32[r_s3 + 12]
             t1 = 7
             if t1 == 0 then
                 t0 = 0
@@ -7647,10 +7911,10 @@ apply_ev_op:
             t0 = sext32(t0)
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l30
+            addr_stack @t0, frame.l31
             t0 += 36
             mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s1 + 16]
+            t0 = mem32[r_s3 + 16]
             t1 = 7
             if t1 == 0 then
                 t0 = 0
@@ -7671,27 +7935,44 @@ apply_ev_op:
             t0 = sext32(t0)
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            a0 := r_s2
-            addr_stack @t0, frame.l30
+            a0 := r_s1
+            addr_stack @t0, frame.l31
             a1 := t0
             invoke sim.sim_host_push_input
             t0 := r0
             else
             t0 = mem64[stack + frame.l3]
             if t0 == 13 then
-            addr_stack @t0, frame.l31
+            addr_stack @t0, frame.l32
             a0 := t0
             a1 = 48
             invoke sim.sk_zero
-            addr_stack @t0, frame.l31
+            addr_stack @t0, frame.l32
             t0 += 16
             mem64[stack + frame.e0] = t0
             t0 = 1
             t0 = zext16(t0)
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-            t0 = mem32[r_s1 + 12]
-            t1 = 7
+            t0 = mem64[r_s0 + 8]
+            t0 = mem64[t0 + 24]
+            mem64[stack + frame.l33] = t0
+            a0 = mem64[stack + frame.l33]
+            a1 = 144
+            invoke rd_u32
+            t0 := r0
+            if t0 ~= 0 then
+                goto .L142
+            end
+            t0 = mem32[r_s3 + 16]
+            t1 = 1
+            t0 &= t1
+            if t0 == 0 then
+                goto .L141
+            end
+            .L142:
+            t0 = mem32[r_s3 + 12]
+            t1 = 6
             if t1 == 0 then
                 t0 = 0
             else
@@ -7706,280 +7987,73 @@ apply_ev_op:
                 end
             end
             t0:32 := t0:32
-            mem64[stack + frame.l32] = t0
-            t0 = mem64[stack + frame.l32]
-            if t0 == 0 then
-            addr_stack @t0, frame.l31
-            t0 += 28
-            mem64[stack + frame.e0] = t0
-            t0 = 22
-            t1 = mem64[stack + frame.e0]
-            mem32[t1] = t0
-            addr_stack @t0, frame.l31
-            t0 += 20
-            mem64[stack + frame.e0] = t0
-            t0 = 16
-            t0:32 := t0:32
-            t1 = mem64[stack + frame.e0]
-            mem32[t1] = t0
-            else
-            t0 = mem64[stack + frame.l32]
-            if t0 == 1 then
-            addr_stack @t0, frame.l31
-            t0 += 28
-            mem64[stack + frame.e0] = t0
-            t0 = 43
-            t1 = mem64[stack + frame.e0]
-            mem32[t1] = t0
-            addr_stack @t0, frame.l31
-            t0 += 20
-            mem64[stack + frame.e0] = t0
-            t0 = 8
-            t0:32 := t0:32
-            t1 = mem64[stack + frame.e0]
-            mem32[t1] = t0
-            else
-            t0 = mem64[stack + frame.l32]
-            if t0 == 2 then
-            addr_stack @t0, frame.l31
-            t0 += 28
-            mem64[stack + frame.e0] = t0
-            t0 = 41
-            t1 = mem64[stack + frame.e0]
-            mem32[t1] = t0
-            addr_stack @t0, frame.l31
+            mem64[stack + frame.l34] = t0
+            addr_stack @t0, frame.l32
             t0 += 20
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            else
-            t0 = mem64[stack + frame.l32]
-            if t0 == 3 then
-            addr_stack @t0, frame.l31
+            t0 = mem64[stack + frame.l34]
+            if t0 == 0 then
+            addr_stack @t0, frame.l32
             t0 += 28
             mem64[stack + frame.e0] = t0
             t0 = 80
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l31
-            t0 += 20
-            mem64[stack + frame.e0] = t0
-            t0 = 16
-            t0:32 := t0:32
-            t1 = mem64[stack + frame.e0]
-            mem32[t1] = t0
             else
-            t0 = mem64[stack + frame.l32]
-            if t0 == 4 then
-            addr_stack @t0, frame.l31
+            t0 = mem64[stack + frame.l34]
+            if t0 == 1 then
+            addr_stack @t0, frame.l32
             t0 += 28
             mem64[stack + frame.e0] = t0
             t0 = 79
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l31
-            t0 += 20
-            mem64[stack + frame.e0] = t0
-            t0 = 16
-            t0:32 := t0:32
-            t1 = mem64[stack + frame.e0]
-            mem32[t1] = t0
             else
-            t0 = mem64[stack + frame.l32]
-            if t0 == 5 then
-            addr_stack @t0, frame.l31
+            t0 = mem64[stack + frame.l34]
+            if t0 == 2 then
+            addr_stack @t0, frame.l32
             t0 += 28
             mem64[stack + frame.e0] = t0
             t0 = 82
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l31
-            t0 += 20
-            mem64[stack + frame.e0] = t0
-            t0 = 16
-            t0:32 := t0:32
-            t1 = mem64[stack + frame.e0]
-            mem32[t1] = t0
             else
-            addr_stack @t0, frame.l31
+            t0 = mem64[stack + frame.l34]
+            if t0 == 3 then
+            addr_stack @t0, frame.l32
             t0 += 28
             mem64[stack + frame.e0] = t0
             t0 = 81
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l31
-            t0 += 20
-            mem64[stack + frame.e0] = t0
-            t0 = 16
-            t0:32 := t0:32
-            t1 = mem64[stack + frame.e0]
-            mem32[t1] = t0
-            end
-            end
-            end
-            end
-            end
-            end
-            addr_stack @t0, frame.l31
-            t0 += 18
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            t0 = zext16(t0)
-            t1 = mem64[stack + frame.e0]
-            mem16[t1] = t0
-            a0 := r_s2
-            addr_stack @t0, frame.l31
-            a1 := t0
-            invoke sim.sim_host_push_input
-            t0 := r0
-            addr_stack @t0, frame.l31
-            t0 += 18
-            mem64[stack + frame.e0] = t0
-            t0 = 2
-            t0 = zext16(t0)
-            t1 = mem64[stack + frame.e0]
-            mem16[t1] = t0
-            a0 := r_s2
-            addr_stack @t0, frame.l31
-            a1 := t0
-            invoke sim.sim_host_push_input
-            t0 := r0
             else
-            t0 = mem64[stack + frame.l3]
-            if t0 == 26 then
-            addr_stack @t0, frame.l33
-            a0 := t0
-            a1 = 48
-            invoke sim.sk_zero
-            addr_stack @t0, frame.l33
-            t0 += 16
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            t0 = zext16(t0)
-            t1 = mem64[stack + frame.e0]
-            mem16[t1] = t0
-            addr_stack @t0, frame.l33
+            t0 = mem64[stack + frame.l34]
+            if t0 == 4 then
+            addr_stack @t0, frame.l32
             t0 += 28
             mem64[stack + frame.e0] = t0
-            t0 = 22
-            t1 = mem64[stack + frame.e0]
-            mem32[t1] = t0
-            t0 = mem32[r_s1 + 12]
-            t1 = 1
-            t0 &= t1
-            if t0 == 0 then
-            addr_stack @t0, frame.l33
-            t0 += 20
-            mem64[stack + frame.e0] = t0
-            t0 = 16
-            t1 = 1
-            t0 |= t1
-            t0:32 := t0:32
+            t0 = 40
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             else
-            addr_stack @t0, frame.l33
-            t0 += 20
+            addr_stack @t0, frame.l32
+            t0 += 28
             mem64[stack + frame.e0] = t0
-            t0 = 16
-            t1 = 1
-            t0 |= t1
-            t1 = 4
-            t0 |= t1
-            t0:32 := t0:32
+            t0 = 76
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             end
-            addr_stack @t0, frame.l33
-            t0 += 18
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            t0 = zext16(t0)
-            t1 = mem64[stack + frame.e0]
-            mem16[t1] = t0
-            a0 := r_s2
-            addr_stack @t0, frame.l33
-            a1 := t0
-            invoke sim.sim_host_push_input
-            t0 := r0
-            addr_stack @t0, frame.l33
-            t0 += 18
-            mem64[stack + frame.e0] = t0
-            t0 = 2
-            t0 = zext16(t0)
-            t1 = mem64[stack + frame.e0]
-            mem16[t1] = t0
-            a0 := r_s2
-            addr_stack @t0, frame.l33
-            a1 := t0
-            invoke sim.sim_host_push_input
-            t0 := r0
-            else
-            t0 = mem64[stack + frame.l3]
-            if t0 == 14 then
-            addr_stack @t0, frame.l34
-            a0 := t0
-            t0 = 28
-            a1 := t0
-            invoke sim.sk_zero
-            addr_stack @t0, frame.l34
-            mem64[stack + frame.e0] = t0
-            t0 = 208
-            t0 = zext16(t0)
-            t1 = mem64[stack + frame.e0]
-            mem16[t1] = t0
-            addr_stack @t0, frame.l34
-            t0 += 4
-            mem64[stack + frame.e0] = t0
-            t0 = 28
-            t0:32 := t0:32
-            t1 = mem64[stack + frame.e0]
-            mem32[t1] = t0
-            addr_stack @t0, frame.l34
-            t0 += 16
-            mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s1 + 12]
-            t1 = 3
-            if t1 == 0 then
-                t0 = 0
-            else
-                if_arch x86
-                    mov rax, @t0
-                    xor edx, edx
-                    div @t1
-                    mov @t0, rdx
-                elseif_arch aarch64
-                    udiv @r0, @t0, @t1
-                    msub @t0, @r0, @t1, @t0
-                end
             end
-            t0:32 := t0:32
-            t1 = mem64[stack + frame.e0]
-            mem32[t1] = t0
-            addr_stack @t0, frame.l34
-            t0 += 20
-            mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s1 + 16]
-            t1 = 9
-            if t1 == 0 then
-                t0 = 0
-            else
-                if_arch x86
-                    mov rax, @t0
-                    xor edx, edx
-                    div @t1
-                    mov @t0, rdx
-                elseif_arch aarch64
-                    udiv @r0, @t0, @t1
-                    msub @t0, @r0, @t1, @t0
-                end
             end
-            t0:32 := t0:32
-            t1 = mem64[stack + frame.e0]
-            mem32[t1] = t0
-            t0 = mem32[r_s1 + 20]
-            t1 = 6
+            end
+            end
+            goto .L143
+            .L141:
+            t0 = mem32[r_s3 + 12]
+            t1 = 7
             if t1 == 0 then
                 t0 = 0
             else
@@ -7997,50 +8071,339 @@ apply_ev_op:
             mem64[stack + frame.l35] = t0
             t0 = mem64[stack + frame.l35]
             if t0 == 0 then
-            addr_stack @t0, frame.l34
+            addr_stack @t0, frame.l32
+            t0 += 28
+            mem64[stack + frame.e0] = t0
+            t0 = 22
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+            addr_stack @t0, frame.l32
+            t0 += 20
+            mem64[stack + frame.e0] = t0
+            t0 = 16
+            t0:32 := t0:32
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+            else
+            t0 = mem64[stack + frame.l35]
+            if t0 == 1 then
+            addr_stack @t0, frame.l32
+            t0 += 28
+            mem64[stack + frame.e0] = t0
+            t0 = 43
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+            addr_stack @t0, frame.l32
+            t0 += 20
+            mem64[stack + frame.e0] = t0
+            t0 = 8
+            t0:32 := t0:32
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+            else
+            t0 = mem64[stack + frame.l35]
+            if t0 == 2 then
+            addr_stack @t0, frame.l32
+            t0 += 28
+            mem64[stack + frame.e0] = t0
+            t0 = 41
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+            addr_stack @t0, frame.l32
+            t0 += 20
+            mem64[stack + frame.e0] = t0
+            t0 = 0
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+            else
+            t0 = mem64[stack + frame.l35]
+            if t0 == 3 then
+            addr_stack @t0, frame.l32
+            t0 += 28
+            mem64[stack + frame.e0] = t0
+            t0 = 80
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+            addr_stack @t0, frame.l32
+            t0 += 20
+            mem64[stack + frame.e0] = t0
+            t0 = 16
+            t0:32 := t0:32
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+            else
+            t0 = mem64[stack + frame.l35]
+            if t0 == 4 then
+            addr_stack @t0, frame.l32
+            t0 += 28
+            mem64[stack + frame.e0] = t0
+            t0 = 79
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+            addr_stack @t0, frame.l32
+            t0 += 20
+            mem64[stack + frame.e0] = t0
+            t0 = 16
+            t0:32 := t0:32
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+            else
+            t0 = mem64[stack + frame.l35]
+            if t0 == 5 then
+            addr_stack @t0, frame.l32
+            t0 += 28
+            mem64[stack + frame.e0] = t0
+            t0 = 82
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+            addr_stack @t0, frame.l32
+            t0 += 20
+            mem64[stack + frame.e0] = t0
+            t0 = 16
+            t0:32 := t0:32
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+            else
+            addr_stack @t0, frame.l32
+            t0 += 28
+            mem64[stack + frame.e0] = t0
+            t0 = 81
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+            addr_stack @t0, frame.l32
+            t0 += 20
+            mem64[stack + frame.e0] = t0
+            t0 = 16
+            t0:32 := t0:32
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+            end
+            end
+            end
+            end
+            end
+            end
+            .L143:
+            addr_stack @t0, frame.l32
+            t0 += 18
+            mem64[stack + frame.e0] = t0
+            t0 = 1
+            t0 = zext16(t0)
+            t1 = mem64[stack + frame.e0]
+            mem16[t1] = t0
+            a0 := r_s1
+            addr_stack @t0, frame.l32
+            a1 := t0
+            invoke sim.sim_host_push_input
+            t0 := r0
+            addr_stack @t0, frame.l32
+            t0 += 18
+            mem64[stack + frame.e0] = t0
+            t0 = 2
+            t0 = zext16(t0)
+            t1 = mem64[stack + frame.e0]
+            mem16[t1] = t0
+            a0 := r_s1
+            addr_stack @t0, frame.l32
+            a1 := t0
+            invoke sim.sim_host_push_input
+            t0 := r0
+            else
+            t0 = mem64[stack + frame.l3]
+            if t0 == 26 then
+            addr_stack @t0, frame.l36
+            a0 := t0
+            a1 = 48
+            invoke sim.sk_zero
+            addr_stack @t0, frame.l36
+            t0 += 16
+            mem64[stack + frame.e0] = t0
+            t0 = 1
+            t0 = zext16(t0)
+            t1 = mem64[stack + frame.e0]
+            mem16[t1] = t0
+            addr_stack @t0, frame.l36
+            t0 += 28
+            mem64[stack + frame.e0] = t0
+            t0 = 22
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+            t0 = mem32[r_s3 + 12]
+            t1 = 1
+            t0 &= t1
+            if t0 == 0 then
+            addr_stack @t0, frame.l36
+            t0 += 20
+            mem64[stack + frame.e0] = t0
+            t0 = 16
+            t1 = 1
+            t0 |= t1
+            t0:32 := t0:32
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+            else
+            addr_stack @t0, frame.l36
+            t0 += 20
+            mem64[stack + frame.e0] = t0
+            t0 = 16
+            t1 = 1
+            t0 |= t1
+            t1 = 4
+            t0 |= t1
+            t0:32 := t0:32
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+            end
+            addr_stack @t0, frame.l36
+            t0 += 18
+            mem64[stack + frame.e0] = t0
+            t0 = 1
+            t0 = zext16(t0)
+            t1 = mem64[stack + frame.e0]
+            mem16[t1] = t0
+            a0 := r_s1
+            addr_stack @t0, frame.l36
+            a1 := t0
+            invoke sim.sim_host_push_input
+            t0 := r0
+            addr_stack @t0, frame.l36
+            t0 += 18
+            mem64[stack + frame.e0] = t0
+            t0 = 2
+            t0 = zext16(t0)
+            t1 = mem64[stack + frame.e0]
+            mem16[t1] = t0
+            a0 := r_s1
+            addr_stack @t0, frame.l36
+            a1 := t0
+            invoke sim.sim_host_push_input
+            t0 := r0
+            else
+            t0 = mem64[stack + frame.l3]
+            if t0 == 14 then
+            addr_stack @t0, frame.l37
+            a0 := t0
+            t0 = 28
+            a1 := t0
+            invoke sim.sk_zero
+            addr_stack @t0, frame.l37
+            mem64[stack + frame.e0] = t0
+            t0 = 208
+            t0 = zext16(t0)
+            t1 = mem64[stack + frame.e0]
+            mem16[t1] = t0
+            addr_stack @t0, frame.l37
+            t0 += 4
+            mem64[stack + frame.e0] = t0
+            t0 = 28
+            t0:32 := t0:32
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+            addr_stack @t0, frame.l37
+            t0 += 16
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[r_s3 + 12]
+            t1 = 3
+            if t1 == 0 then
+                t0 = 0
+            else
+                if_arch x86
+                    mov rax, @t0
+                    xor edx, edx
+                    div @t1
+                    mov @t0, rdx
+                elseif_arch aarch64
+                    udiv @r0, @t0, @t1
+                    msub @t0, @r0, @t1, @t0
+                end
+            end
+            t0:32 := t0:32
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+            addr_stack @t0, frame.l37
+            t0 += 20
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[r_s3 + 16]
+            t1 = 9
+            if t1 == 0 then
+                t0 = 0
+            else
+                if_arch x86
+                    mov rax, @t0
+                    xor edx, edx
+                    div @t1
+                    mov @t0, rdx
+                elseif_arch aarch64
+                    udiv @r0, @t0, @t1
+                    msub @t0, @r0, @t1, @t0
+                end
+            end
+            t0:32 := t0:32
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+            t0 = mem32[r_s3 + 20]
+            t1 = 6
+            if t1 == 0 then
+                t0 = 0
+            else
+                if_arch x86
+                    mov rax, @t0
+                    xor edx, edx
+                    div @t1
+                    mov @t0, rdx
+                elseif_arch aarch64
+                    udiv @r0, @t0, @t1
+                    msub @t0, @r0, @t1, @t0
+                end
+            end
+            t0:32 := t0:32
+            mem64[stack + frame.l38] = t0
+            t0 = mem64[stack + frame.l38]
+            if t0 == 0 then
+            addr_stack @t0, frame.l37
             t0 += 24
             mem64[stack + frame.e0] = t0
             movi @t0, 65536
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             else
-            t0 = mem64[stack + frame.l35]
+            t0 = mem64[stack + frame.l38]
             if t0 == 1 then
-            addr_stack @t0, frame.l34
+            addr_stack @t0, frame.l37
             t0 += 24
             mem64[stack + frame.e0] = t0
             movi @t0, 81920
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             else
-            t0 = mem64[stack + frame.l35]
+            t0 = mem64[stack + frame.l38]
             if t0 == 2 then
-            addr_stack @t0, frame.l34
+            addr_stack @t0, frame.l37
             t0 += 24
             mem64[stack + frame.e0] = t0
             movi @t0, 98304
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             else
-            t0 = mem64[stack + frame.l35]
+            t0 = mem64[stack + frame.l38]
             if t0 == 3 then
-            addr_stack @t0, frame.l34
+            addr_stack @t0, frame.l37
             t0 += 24
             mem64[stack + frame.e0] = t0
             movi @t0, 131072
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             else
-            t0 = mem64[stack + frame.l35]
+            t0 = mem64[stack + frame.l38]
             if t0 == 4 then
-            addr_stack @t0, frame.l34
+            addr_stack @t0, frame.l37
             t0 += 24
             mem64[stack + frame.e0] = t0
             movi @t0, 196608
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             else
-            addr_stack @t0, frame.l34
+            addr_stack @t0, frame.l37
             t0 += 24
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -8051,10 +8414,10 @@ apply_ev_op:
             end
             end
             end
-            a0 := r_s2
+            a0 := r_s1
             t0 = mem32[r_s0 + 24]
             a1 := t0
-            addr_stack @t0, frame.l34
+            addr_stack @t0, frame.l37
             a2 := t0
             t0 = 28
             t0:32 := t0:32
@@ -8063,28 +8426,28 @@ apply_ev_op:
             a5 = 0
             invoke sim.sim_host_send_chan
             t0 := r0
-            addr_stack @t0, frame.l36
+            addr_stack @t0, frame.l39
             a0 := t0
             t0 = 56
             a1 := t0
             invoke sim.sk_zero
-            addr_stack @t0, frame.l36
+            addr_stack @t0, frame.l39
             mem64[stack + frame.e0] = t0
             t0 = 214
             t0 = zext16(t0)
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-            addr_stack @t0, frame.l36
+            addr_stack @t0, frame.l39
             t0 += 4
             mem64[stack + frame.e0] = t0
             t0 = 56
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l36
+            addr_stack @t0, frame.l39
             t0 += 16
             mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s1 + 24]
+            t0 = mem32[r_s3 + 24]
             t1 = 105
             if t1 == 0 then
                 t0 = 0
@@ -8102,33 +8465,33 @@ apply_ev_op:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l36
+            addr_stack @t0, frame.l39
             t0 += 20
             mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s1 + 28]
+            t0 = mem32[r_s3 + 28]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l36
+            addr_stack @t0, frame.l39
             t0 += 44
             mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s1 + 12]
+            t0 = mem32[r_s3 + 12]
             t0 >>= 4
             t0 &= 3
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l36
+            addr_stack @t0, frame.l39
             t0 += 52
             mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s1 + 16]
+            t0 = mem32[r_s3 + 16]
             t0 >>= 4
             t1 = 1
             t0 &= t1
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            a0 := r_s2
+            a0 := r_s1
             t0 = mem32[r_s0 + 24]
             a1 := t0
-            addr_stack @t0, frame.l36
+            addr_stack @t0, frame.l39
             a2 := t0
             t0 = 56
             t0:32 := t0:32
@@ -8140,7 +8503,7 @@ apply_ev_op:
             else
             t0 = mem64[stack + frame.l3]
             if t0 == 15 then
-            t0 = mem32[r_s1 + 12]
+            t0 = mem32[r_s3 + 12]
             t1 = 10
             if t1 == 0 then
                 t0 = 0
@@ -8156,13 +8519,13 @@ apply_ev_op:
                 end
             end
             t0:32 := t0:32
-            mem64[stack + frame.l37] = t0
+            mem64[stack + frame.l40] = t0
             a0 := r_s0
             t0 = 206
             t0 = zext16(t0)
             a1 := t0
             a2 = 0
-            a3 = mem64[stack + frame.l37]
+            a3 = mem64[stack + frame.l40]
             a4 = 0
             a5 = 0
             invoke send_shell_hdr
@@ -8182,12 +8545,12 @@ apply_ev_op:
             mem64[t1] = t0
             t0 = mem64[r_s0 + 8]
             t0 = mem64[t0 + 24]
-            mem64[stack + frame.l38] = t0
-            t0 = mem32[r_s1 + 12]
+            mem64[stack + frame.l41] = t0
+            t0 = mem32[r_s3 + 12]
             t1 = 1
             t0 &= t1
             if t0 == 0 then
-            a0 = mem64[stack + frame.l38]
+            a0 = mem64[stack + frame.l41]
             a1 = 236
             invoke rd_u32
             t0 := r0
@@ -8196,7 +8559,7 @@ apply_ev_op:
             a1 = 19
             invoke mark_combo
             end
-            a0 = mem64[stack + frame.l38]
+            a0 = mem64[stack + frame.l41]
             a1 = 144
             invoke rd_u32
             t0 := r0
@@ -8205,7 +8568,7 @@ apply_ev_op:
             a1 = 20
             invoke mark_combo
             end
-            a0 = mem64[stack + frame.l38]
+            a0 = mem64[stack + frame.l41]
             a1 = 604
             invoke rd_u32
             t0 := r0
@@ -8214,48 +8577,48 @@ apply_ev_op:
             a1 = 21
             invoke mark_combo
             end
-            addr_stack @t0, frame.l39
+            addr_stack @t0, frame.l42
             a0 := t0
             t0 = 144
             a1 := t0
             invoke sim.sk_zero
-            addr_stack @t0, frame.l39
+            addr_stack @t0, frame.l42
             mem64[stack + frame.e0] = t0
             t0 = 223
             t0 = zext16(t0)
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-            addr_stack @t0, frame.l39
+            addr_stack @t0, frame.l42
             t0 += 4
             mem64[stack + frame.e0] = t0
             t0 = 144
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l39
+            addr_stack @t0, frame.l42
             t0 += 12
             mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s1 + 16]
+            t0 = mem32[r_s3 + 16]
             t1 = 1
             t0 &= t1
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l39
+            addr_stack @t0, frame.l42
             t0 += 24
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l39
+            addr_stack @t0, frame.l42
             t0 += 16
             mem64[stack + frame.e0] = t0
             t0 = 5
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            a0 := r_s2
+            a0 := r_s1
             t0 = mem32[r_s0 + 24]
             a1 := t0
-            addr_stack @t0, frame.l39
+            addr_stack @t0, frame.l42
             a2 := t0
             t0 = 144
             t0:32 := t0:32
@@ -8265,7 +8628,7 @@ apply_ev_op:
             invoke sim.sim_host_send_chan
             t0 := r0
             else
-            t0 = mem32[r_s1 + 16]
+            t0 = mem32[r_s3 + 16]
             t1 = 3
             if t1 == 0 then
                 t0 = 0
@@ -8281,13 +8644,13 @@ apply_ev_op:
                 end
             end
             t0:32 := t0:32
-            mem64[stack + frame.l40] = t0
+            mem64[stack + frame.l43] = t0
             a0 := r_s0
             t0 = 225
             t0 = zext16(t0)
             a1 := t0
             a2 = 500
-            a3 = mem64[stack + frame.l40]
+            a3 = mem64[stack + frame.l43]
             a4 = 0
             a5 = 0
             invoke send_shell_hdr
@@ -8298,8 +8661,8 @@ apply_ev_op:
             if t0 == 17 then
             t0 = mem64[r_s0 + 8]
             t0 = mem64[t0 + 24]
-            mem64[stack + frame.l41] = t0
-            a0 = mem64[stack + frame.l41]
+            mem64[stack + frame.l44] = t0
+            a0 = mem64[stack + frame.l44]
             a1 = 116
             invoke rd_u32
             t0 := r0
@@ -8308,7 +8671,7 @@ apply_ev_op:
             a1 = 22
             invoke mark_combo
             end
-            a0 = mem64[stack + frame.l41]
+            a0 = mem64[stack + frame.l44]
             a1 = 1848
             invoke rd_u64
             t0 := r0
@@ -8317,7 +8680,7 @@ apply_ev_op:
             a1 = 23
             invoke mark_combo
             end
-            t0 = mem32[r_s1 + 12]
+            t0 = mem32[r_s3 + 12]
             t1 = 5
             if t1 == 0 then
                 t0 = 0
@@ -8333,38 +8696,38 @@ apply_ev_op:
                 end
             end
             t0:32 := t0:32
-            mem64[stack + frame.l42] = t0
-            t0 = mem64[stack + frame.l42]
+            mem64[stack + frame.l45] = t0
+            t0 = mem64[stack + frame.l45]
             if t0 == 0 then
-            a0 := r_s2
+            a0 := r_s1
             a1 = 263
             a2 = 197
             invoke sim.sim_host_resize_display
             else
-            t0 = mem64[stack + frame.l42]
+            t0 = mem64[stack + frame.l45]
             if t0 == 1 then
-            a0 := r_s2
+            a0 := r_s1
             a1 = 320
             a2 = 240
             invoke sim.sim_host_resize_display
             else
-            t0 = mem64[stack + frame.l42]
+            t0 = mem64[stack + frame.l45]
             if t0 == 2 then
-            a0 := r_s2
+            a0 := r_s1
             a1 = 411
             a2 = 293
             invoke sim.sim_host_resize_display
             else
-            t0 = mem64[stack + frame.l42]
+            t0 = mem64[stack + frame.l45]
             if t0 == 3 then
-            a0 := r_s2
+            a0 := r_s1
             a1 = 640
             a2 = 480
             invoke sim.sim_host_resize_display
             else
-            a0 := r_s2
-            a1 = 1024
-            a2 = 768
+            a0 := r_s1
+            a1 = 653
+            a2 = 491
             invoke sim.sim_host_resize_display
             end
             end
@@ -8383,7 +8746,7 @@ apply_ev_op:
             t0 += 1
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
-            t0 = mem32[r_s1 + 12]
+            t0 = mem32[r_s3 + 12]
             t1 = 6
             if t1 == 0 then
                 t0 = 0
@@ -8399,19 +8762,19 @@ apply_ev_op:
                 end
             end
             t0:32 := t0:32
-            mem64[stack + frame.l43] = t0
+            mem64[stack + frame.l46] = t0
             t0 = smem32[r_s0 + 28]
             if t0 <s 0 then
-                goto .L135
+                goto .L145
             end
-            t0 = mem64[stack + frame.l43]
+            t0 = mem64[stack + frame.l46]
             if t0 ~= 0 then
-                goto .L134
+                goto .L144
             end
-            .L135:
+            .L145:
             t0 = smem32[r_s0 + 28]
             if t0 >=s 0 then
-            a0 := r_s2
+            a0 := r_s1
             t0 = smem32[r_s0 + 28]
             t0:32 := t0:32
             a1 := t0
@@ -8421,18 +8784,12 @@ apply_ev_op:
             t0 = sext32(t0)
             mem32[r_s0 + 28] = t0
             end
-            a0 := r_s2
+            a0 := r_s1
             invoke sim.sim_chan_create
             t0 := r0
-            mem64[stack + frame.l44] = t0
-            t0 = mem64[stack + frame.l44]
+            mem64[stack + frame.l47] = t0
+            t0 = mem64[stack + frame.l47]
             if t0 >=s 0 then
-            t0 = mem64[stack + frame.l44]
-            mem32[r_s0 + 28] = t0
-            t0 = mem32[r_s1 + 16]
-            t1 = 1
-            t0 &= t1
-            mem32[r_s0 + 32] = t0
             t0 = 1
             t1 = 2
             t0 |= t1
@@ -8443,66 +8800,83 @@ apply_ev_op:
             t1 = 16
             t0 |= t1
             t0:32 := t0:32
-            mem64[stack + frame.l45] = t0
+            mem64[stack + frame.l48] = t0
             a0 := r_s0
             t0 = 233
             t0 = zext16(t0)
             a1 := t0
             a2 = 0
-            a3 = mem64[stack + frame.l45]
+            a3 = mem64[stack + frame.l48]
             t0 = 7
             t0:32 := t0:32
             a4 := t0
-            t0 = mem64[stack + frame.l44]
+            t0 = mem64[stack + frame.l47]
             t0:32 := t0:32
             a5 := t0
             invoke send_shell_hdr
             t0 := r0
-            addr_stack @t0, frame.l46
+            if t0 ~= 0 then
+                goto .L146
+            end
+            a0 := r_s1
+            t0 = mem64[stack + frame.l47]
+            t0:32 := t0:32
+            a1 := t0
+            invoke sim.sim_host_close_chan
+            goto .L147
+            .L146:
+            t0 = mem64[stack + frame.l47]
+            mem32[r_s0 + 28] = t0
+            t0 = mem32[r_s3 + 16]
+            t1 = 1
+            t0 &= t1
+            mem32[r_s0 + 32] = t0
+            addr_stack @t0, frame.l49
             mem64[stack + frame.e0] = t0
             t0 = 240
             t0 = zext16(t0)
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-            addr_stack @t0, frame.l46
+            addr_stack @t0, frame.l49
             t0 += 2
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-            addr_stack @t0, frame.l46
+            addr_stack @t0, frame.l49
             t0 += 4
             mem64[stack + frame.e0] = t0
             t0 = 16
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l46
+            addr_stack @t0, frame.l49
             t0 += 8
             mem64[stack + frame.e0] = t0
             t0 = 1
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l46
+            addr_stack @t0, frame.l49
             t0 += 12
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            a0 := r_s2
-            t0 = mem64[stack + frame.l44]
+            a0 := r_s1
+            t0 = mem64[stack + frame.l47]
             t0:32 := t0:32
             a1 := t0
-            addr_stack @t0, frame.l46
+            addr_stack @t0, frame.l49
             a2 := t0
             a3 = 16
             a4 = 0
             a5 = 0
             invoke sim.sim_host_send_chan
             t0 := r0
+            .L147:
             end
-            goto .L136
-            .L134:
-            t0 = mem64[stack + frame.l43]
+            goto .L148
+            .L144:
+            t0 = mem64[stack + frame.l46]
             if t0 == 1 then
             a0 := r_s0
             t0 = 233
@@ -8514,7 +8888,7 @@ apply_ev_op:
             a5 = 0
             invoke send_shell_hdr
             t0 := r0
-            a0 := r_s2
+            a0 := r_s1
             t0 = smem32[r_s0 + 28]
             t0:32 := t0:32
             a1 := t0
@@ -8524,110 +8898,110 @@ apply_ev_op:
             t0 = sext32(t0)
             mem32[r_s0 + 28] = t0
             else
-            t0 = mem64[stack + frame.l43]
+            t0 = mem64[stack + frame.l46]
             if t0 == 2 then
             t0 = smem32[r_s0 + 28]
             t0:32 := t0:32
-            mem64[stack + frame.l47] = t0
-            addr_stack @t0, frame.l48
+            mem64[stack + frame.l50] = t0
+            addr_stack @t0, frame.l51
             mem64[stack + frame.e0] = t0
             t0 = 245
             t0 = zext16(t0)
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-            addr_stack @t0, frame.l48
+            addr_stack @t0, frame.l51
             t0 += 2
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-            addr_stack @t0, frame.l48
+            addr_stack @t0, frame.l51
             t0 += 4
             mem64[stack + frame.e0] = t0
             t0 = 16
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l48
+            addr_stack @t0, frame.l51
             t0 += 8
             mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s1 + 16]
+            t0 = mem32[r_s3 + 16]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l48
+            addr_stack @t0, frame.l51
             t0 += 12
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            a0 := r_s2
-            a1 = mem64[stack + frame.l47]
-            addr_stack @t0, frame.l48
+            a0 := r_s1
+            a1 = mem64[stack + frame.l50]
+            addr_stack @t0, frame.l51
             a2 := t0
             a3 = 16
             a4 = 0
             a5 = 0
             invoke sim.sim_host_send_chan
             t0 := r0
-            addr_stack @t0, frame.l48
+            addr_stack @t0, frame.l51
             mem64[stack + frame.e0] = t0
             t0 = 252
             t0 = zext16(t0)
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-            a0 := r_s2
-            a1 = mem64[stack + frame.l47]
-            addr_stack @t0, frame.l48
+            a0 := r_s1
+            a1 = mem64[stack + frame.l50]
+            addr_stack @t0, frame.l51
             a2 := t0
             a3 = 16
             a4 = 0
             a5 = 0
             invoke sim.sim_host_send_chan
             t0 := r0
-            addr_stack @t0, frame.l49
+            addr_stack @t0, frame.l52
             mem64[stack + frame.e0] = t0
             t0 = 247
             t0 = zext16(t0)
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-            addr_stack @t0, frame.l49
+            addr_stack @t0, frame.l52
             t0 += 2
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-            addr_stack @t0, frame.l49
+            addr_stack @t0, frame.l52
             t0 += 4
             mem64[stack + frame.e0] = t0
             t0 = 24
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l49
+            addr_stack @t0, frame.l52
             t0 += 8
             mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s1 + 20]
+            t0 = mem32[r_s3 + 20]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l49
+            addr_stack @t0, frame.l52
             t0 += 12
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l49
+            addr_stack @t0, frame.l52
             t0 += 16
             mem64[stack + frame.e0] = t0
-            t0 = smem32[r_s1 + 4]
+            t0 = smem32[r_s3 + 4]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l49
+            addr_stack @t0, frame.l52
             t0 += 20
             mem64[stack + frame.e0] = t0
-            t0 = smem32[r_s1 + 8]
+            t0 = smem32[r_s3 + 8]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            a0 := r_s2
-            a1 = mem64[stack + frame.l47]
-            addr_stack @t0, frame.l49
+            a0 := r_s1
+            a1 = mem64[stack + frame.l50]
+            addr_stack @t0, frame.l52
             a2 := t0
             a3 = 24
             a4 = 0
@@ -8635,31 +9009,31 @@ apply_ev_op:
             invoke sim.sim_host_send_chan
             t0 := r0
             else
-            t0 = mem64[stack + frame.l43]
+            t0 = mem64[stack + frame.l46]
             if t0 == 3 then
             t0 = smem32[r_s0 + 28]
             t0:32 := t0:32
-            mem64[stack + frame.l50] = t0
-            addr_stack @t0, frame.l51
+            mem64[stack + frame.l53] = t0
+            addr_stack @t0, frame.l54
             a0 := t0
             a1 = 32
             invoke sim.sk_zero
-            addr_stack @t0, frame.l51
+            addr_stack @t0, frame.l54
             mem64[stack + frame.e0] = t0
             t0 = 244
             t0 = zext16(t0)
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-            addr_stack @t0, frame.l51
+            addr_stack @t0, frame.l54
             t0 += 4
             mem64[stack + frame.e0] = t0
             t0 = 32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l51
+            addr_stack @t0, frame.l54
             t0 += 16
             mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s1 + 16]
+            t0 = mem32[r_s3 + 16]
             t1 = 6
             if t1 == 0 then
                 t0 = 0
@@ -8678,12 +9052,12 @@ apply_ev_op:
             t0 = zext8(t0)
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-            addr_stack @t0, frame.l51
+            addr_stack @t0, frame.l54
             t0 += 17
             mem64[stack + frame.e0] = t0
             t0 = 1
             mem64[stack + frame.e1] = t0
-            t0 = mem32[r_s1 + 20]
+            t0 = mem32[r_s3 + 20]
             t1 = 3
             if t1 == 0 then
                 t0 = 0
@@ -8706,30 +9080,30 @@ apply_ev_op:
             t0 = zext8(t0)
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-            addr_stack @t0, frame.l51
+            addr_stack @t0, frame.l54
             t0 += 18
             mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s1 + 24]
+            t0 = mem32[r_s3 + 24]
             t1 = 1
             t0 &= t1
             t0 = zext16(t0)
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-            addr_stack @t0, frame.l51
+            addr_stack @t0, frame.l54
             t0 += 20
             mem64[stack + frame.e0] = t0
-            t0 = smem32[r_s1 + 4]
+            t0 = smem32[r_s3 + 4]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l51
+            addr_stack @t0, frame.l54
             t0 += 24
             mem64[stack + frame.e0] = t0
-            t0 = smem32[r_s1 + 8]
+            t0 = smem32[r_s3 + 8]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            a0 := r_s2
-            a1 = mem64[stack + frame.l50]
-            addr_stack @t0, frame.l51
+            a0 := r_s1
+            a1 = mem64[stack + frame.l53]
+            addr_stack @t0, frame.l54
             a2 := t0
             a3 = 32
             a4 = 0
@@ -8747,40 +9121,40 @@ apply_ev_op:
             mem32[r_s0 + 32] = t0
             t0 = smem32[r_s0 + 28]
             t0:32 := t0:32
-            mem64[stack + frame.l52] = t0
-            addr_stack @t0, frame.l53
+            mem64[stack + frame.l55] = t0
+            addr_stack @t0, frame.l56
             mem64[stack + frame.e0] = t0
             t0 = 243
             t0 = zext16(t0)
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-            addr_stack @t0, frame.l53
+            addr_stack @t0, frame.l56
             t0 += 2
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-            addr_stack @t0, frame.l53
+            addr_stack @t0, frame.l56
             t0 += 4
             mem64[stack + frame.e0] = t0
             t0 = 16
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l53
+            addr_stack @t0, frame.l56
             t0 += 8
             mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s1 + 16]
+            t0 = mem32[r_s3 + 16]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l53
+            addr_stack @t0, frame.l56
             t0 += 12
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            a0 := r_s2
-            a1 = mem64[stack + frame.l52]
-            addr_stack @t0, frame.l53
+            a0 := r_s1
+            a1 = mem64[stack + frame.l55]
+            addr_stack @t0, frame.l56
             a2 := t0
             a3 = 16
             a4 = 0
@@ -8790,7 +9164,7 @@ apply_ev_op:
             end
             end
             end
-            .L136:
+            .L148:
             else
             t0 = mem64[stack + frame.l3]
             if t0 == 19 then
@@ -8804,13 +9178,13 @@ apply_ev_op:
             t0 += 1
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
-            t0 = mem32[r_s1 + 12]
+            t0 = mem32[r_s3 + 12]
             t0 &= 7
-            mem64[stack + frame.l54] = t0
+            mem64[stack + frame.l57] = t0
             t0 := r_s0
             t0 += 56
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l54]
+            t0 = mem64[stack + frame.l57]
             t1 = 48
             t0 *= t1
             t1 = mem64[stack + frame.e0]
@@ -8818,21 +9192,21 @@ apply_ev_op:
             t0 = mem32[t0]
             if t0 ~= 0 then
             t0 = 0
-            mem64[stack + frame.l56] = t0
-            .L137:
-            t0 = mem64[stack + frame.l56]
+            mem64[stack + frame.l59] = t0
+            .L149:
+            t0 = mem64[stack + frame.l59]
             if t0 >=u 64 then
-                goto .L138
+                goto .L150
             end
-            addr_stack @t0, frame.l55
+            addr_stack @t0, frame.l58
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l56]
+            t0 = mem64[stack + frame.l59]
             t1 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s1 + 16]
+            t0 = mem32[r_s3 + 16]
             mem64[stack + frame.e1] = t0
-            t0 = mem64[stack + frame.l56]
+            t0 = mem64[stack + frame.l59]
             t1 = 37
             t0 *= t1
             t0:32 := t0:32
@@ -8845,27 +9219,27 @@ apply_ev_op:
             t0 = zext8(t0)
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-            t0 = mem64[stack + frame.l56]
+            t0 = mem64[stack + frame.l59]
             t0 += 1
             t0:32 := t0:32
-            mem64[stack + frame.l56] = t0
-            goto .L137
-            .L138:
-            addr_stack @t0, frame.l55
+            mem64[stack + frame.l59] = t0
+            goto .L149
+            .L150:
+            addr_stack @t0, frame.l58
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             t0 += t1
-            mem64[stack + frame.l57] = t0
-            t0 = mem32[r_s1 + 20]
+            mem64[stack + frame.l60] = t0
+            t0 = mem32[r_s3 + 20]
             t1 = 1
             t0 &= t1
             if t0 == 0 then
-            t0 = mem64[stack + frame.l57]
+            t0 = mem64[stack + frame.l60]
             mem64[stack + frame.e0] = t0
             t0 = 201
             mem64[stack + frame.e1] = t0
-            t0 = mem32[r_s1 + 24]
+            t0 = mem32[r_s3 + 24]
             t1 = 35
             if t1 == 0 then
                 t0 = 0
@@ -8888,25 +9262,25 @@ apply_ev_op:
             t0 = zext16(t0)
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-            t0 = mem64[stack + frame.l57]
+            t0 = mem64[stack + frame.l60]
             t0 += 4
             mem64[stack + frame.e0] = t0
             t0 = 32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             else
-            t0 = mem64[stack + frame.l57]
+            t0 = mem64[stack + frame.l60]
             mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s1 + 24]
+            t0 = mem32[r_s3 + 24]
             t1 = 255
             t0 &= t1
             t0 = zext16(t0)
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-            t0 = mem64[stack + frame.l57]
+            t0 = mem64[stack + frame.l60]
             t0 += 4
             mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s1 + 28]
+            t0 = mem32[r_s3 + 28]
             t1 = 80
             if t1 == 0 then
                 t0 = 0
@@ -8927,7 +9301,7 @@ apply_ev_op:
             end
             t0 = 1
             mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s1 + 20]
+            t0 = mem32[r_s3 + 20]
             t1 = 63
             if t1 == 0 then
                 t0 = 0
@@ -8947,25 +9321,25 @@ apply_ev_op:
             t0 = mem64[stack + frame.e0]
             t0 += t1
             t0:32 := t0:32
-            mem64[stack + frame.l58] = t0
-            a0 := r_s2
+            mem64[stack + frame.l61] = t0
+            a0 := r_s1
             t0 := r_s0
             t0 += 56
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l54]
+            t0 = mem64[stack + frame.l57]
             t1 = 48
             t0 *= t1
             t1 = mem64[stack + frame.e0]
             t0 += t1
             t0 = mem32[t0 + 4]
             a1 := t0
-            addr_stack @t0, frame.l55
+            addr_stack @t0, frame.l58
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             t0 += t1
             a2 := t0
-            a3 = mem64[stack + frame.l58]
+            a3 = mem64[stack + frame.l61]
             a4 = 0
             a5 = 0
             invoke sim.sim_host_send_chan
@@ -8976,21 +9350,21 @@ apply_ev_op:
             if t0 == 20 then
             t0 = mem64[r_s0 + 8]
             t0 = mem64[t0 + 24]
-            mem64[stack + frame.l59] = t0
-            t0 = mem32[r_s1 + 12]
+            mem64[stack + frame.l62] = t0
+            t0 = mem32[r_s3 + 12]
             t0 &= 7
-            mem64[stack + frame.l60] = t0
+            mem64[stack + frame.l63] = t0
             t0 := r_s0
             t0 += 56
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l60]
+            t0 = mem64[stack + frame.l63]
             t1 = 48
             t0 *= t1
             t1 = mem64[stack + frame.e0]
             t0 += t1
             t0 = mem32[t0]
             if t0 ~= 0 then
-            a0 = mem64[stack + frame.l59]
+            a0 = mem64[stack + frame.l62]
             a1 = 236
             invoke rd_u32
             t0 := r0
@@ -8999,11 +9373,11 @@ apply_ev_op:
             a1 = 18
             invoke mark_combo
             end
-            a0 := r_s2
+            a0 := r_s1
             t0 := r_s0
             t0 += 56
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l60]
+            t0 = mem64[stack + frame.l63]
             t1 = 48
             t0 *= t1
             t1 = mem64[stack + frame.e0]
@@ -9014,7 +9388,7 @@ apply_ev_op:
             t0 := r_s0
             t0 += 56
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l60]
+            t0 = mem64[stack + frame.l63]
             t1 = 48
             t0 *= t1
             t1 = mem64[stack + frame.e0]
@@ -9036,7 +9410,7 @@ apply_ev_op:
             else
             t0 = smem32[r_s0 + 28]
             if t0 >=s 0 then
-            a0 := r_s2
+            a0 := r_s1
             t0 = smem32[r_s0 + 28]
             t0:32 := t0:32
             a1 := t0
@@ -9062,7 +9436,7 @@ apply_ev_op:
             if t0 == 21 then
             t0 = 16
             mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s1 + 12]
+            t0 = mem32[r_s3 + 12]
             t1 = 35000
             if t1 == 0 then
                 t0 = 0
@@ -9080,46 +9454,46 @@ apply_ev_op:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             t0 += t1
-            mem64[stack + frame.l61] = t0
-            t0 = mem64[r_s2 + 544]
+            mem64[stack + frame.l64] = t0
+            t0 = mem64[r_s1 + 544]
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l61]
+            t0 = mem64[stack + frame.l64]
             movi @t1, 1000000
             t0 *= t1
             t1 := t0
             t0 = mem64[stack + frame.e0]
             t0 += t1
-            mem64[stack + frame.l62] = t0
-            a0 := r_s2
+            mem64[stack + frame.l65] = t0
+            a0 := r_s1
             invoke sim.sim_next_deadline_ns
             t0 := r0
-            mem64[stack + frame.l63] = t0
-            t0 = mem64[stack + frame.l63]
+            mem64[stack + frame.l66] = t0
+            t0 = mem64[stack + frame.l66]
             if t0 == 0 then
-                goto .L139
+                goto .L151
             end
-            t0 = mem64[stack + frame.l63]
-            t1 = mem64[stack + frame.l62]
+            t0 = mem64[stack + frame.l66]
+            t1 = mem64[stack + frame.l65]
             if t0 >=u t1 then
-                goto .L139
+                goto .L151
             end
-            t0 = mem64[stack + frame.l63]
-            mem64[r_s2 + 544] = t0
-            goto .L140
-            .L139:
-            t0 = mem64[stack + frame.l62]
-            mem64[r_s2 + 544] = t0
-            .L140:
+            t0 = mem64[stack + frame.l66]
+            mem64[r_s1 + 544] = t0
+            goto .L152
+            .L151:
+            t0 = mem64[stack + frame.l65]
+            mem64[r_s1 + 544] = t0
+            .L152:
             else
             t0 = mem64[stack + frame.l3]
             if t0 == 22 then
-            t0 = mem32[r_s1 + 12]
+            t0 = mem32[r_s3 + 12]
             t0 &= 7
-            mem64[stack + frame.l64] = t0
+            mem64[stack + frame.l67] = t0
             t0 := r_s0
             t0 += 56
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l64]
+            t0 = mem64[stack + frame.l67]
             t1 = 48
             t0 *= t1
             t1 = mem64[stack + frame.e0]
@@ -9129,7 +9503,7 @@ apply_ev_op:
             t0 := r_s0
             t0 += 56
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l64]
+            t0 = mem64[stack + frame.l67]
             t1 = 48
             t0 *= t1
             t1 = mem64[stack + frame.e0]
@@ -9139,7 +9513,7 @@ apply_ev_op:
             t0 := r_s0
             t0 += 56
             mem64[stack + frame.e1] = t0
-            t0 = mem64[stack + frame.l64]
+            t0 = mem64[stack + frame.l67]
             t1 = 48
             t0 *= t1
             t1 = mem64[stack + frame.e1]
@@ -9149,30 +9523,30 @@ apply_ev_op:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            t0 = mem32[r_s1 + 16]
+            t0 = mem32[r_s3 + 16]
             t1 = 3
             t0 &= t1
             if t0 == 0 then
-            addr_stack @t0, frame.l65
+            addr_stack @t0, frame.l68
             a0 := t0
             a1 = 48
             invoke sim.sk_zero
-            addr_stack @t0, frame.l65
+            addr_stack @t0, frame.l68
             mem64[stack + frame.e0] = t0
             t0 = 2
             t0 = zext16(t0)
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-            addr_stack @t0, frame.l65
+            addr_stack @t0, frame.l68
             t0 += 4
             mem64[stack + frame.e0] = t0
             t0 = 48
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l65
+            addr_stack @t0, frame.l68
             t0 += 16
             mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s1 + 20]
+            t0 = mem32[r_s3 + 20]
             t1 = 20000
             if t1 == 0 then
                 t0 = 0
@@ -9190,10 +9564,10 @@ apply_ev_op:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l65
+            addr_stack @t0, frame.l68
             t0 += 20
             mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s1 + 24]
+            t0 = mem32[r_s3 + 24]
             t1 = 20000
             if t1 == 0 then
                 t0 = 0
@@ -9211,17 +9585,17 @@ apply_ev_op:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l65
+            addr_stack @t0, frame.l68
             t0 += 24
             mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s1 + 28]
+            t0 = mem32[r_s3 + 28]
             t0 &= 15
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l65
+            addr_stack @t0, frame.l68
             t0 += 28
             mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s1 + 16]
+            t0 = mem32[r_s3 + 16]
             t1 = 5
             if t1 == 0 then
                 t0 = 0
@@ -9239,19 +9613,19 @@ apply_ev_op:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l65
+            addr_stack @t0, frame.l68
             t0 += 32
             mem64[stack + frame.e0] = t0
             movi @t0, 18446744073709486080
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
-            addr_stack @t0, frame.l65
+            addr_stack @t0, frame.l68
             t0 += 44
             mem64[stack + frame.e0] = t0
             t0 := r_s0
             t0 += 56
             mem64[stack + frame.e1] = t0
-            t0 = mem64[stack + frame.l64]
+            t0 = mem64[stack + frame.l67]
             t1 = 48
             t0 *= t1
             t1 = mem64[stack + frame.e1]
@@ -9259,18 +9633,18 @@ apply_ev_op:
             t0 = mem32[t0 + 24]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            a0 := r_s2
+            a0 := r_s1
             t0 := r_s0
             t0 += 56
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l64]
+            t0 = mem64[stack + frame.l67]
             t1 = 48
             t0 *= t1
             t1 = mem64[stack + frame.e0]
             t0 += t1
             t0 = mem32[t0 + 4]
             a1 := t0
-            addr_stack @t0, frame.l65
+            addr_stack @t0, frame.l68
             a2 := t0
             a3 = 48
             a4 = 0
@@ -9280,7 +9654,7 @@ apply_ev_op:
             else
             t0 = 64
             mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s1 + 20]
+            t0 = mem32[r_s3 + 20]
             t1 = 160
             if t1 == 0 then
                 t0 = 0
@@ -9300,10 +9674,10 @@ apply_ev_op:
             t0 = mem64[stack + frame.e0]
             t0 += t1
             t0:32 := t0:32
-            mem64[stack + frame.l66] = t0
+            mem64[stack + frame.l69] = t0
             t0 = 48
             mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s1 + 24]
+            t0 = mem32[r_s3 + 24]
             t1 = 120
             if t1 == 0 then
                 t0 = 0
@@ -9323,17 +9697,17 @@ apply_ev_op:
             t0 = mem64[stack + frame.e0]
             t0 += t1
             t0:32 := t0:32
-            mem64[stack + frame.l67] = t0
-            t0 = mem64[stack + frame.l66]
+            mem64[stack + frame.l70] = t0
+            t0 = mem64[stack + frame.l69]
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l67]
+            t0 = mem64[stack + frame.l70]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             t0 *= t1
             t1 = 4
             t0 *= t1
-            mem64[stack + frame.l68] = t0
-            t0 = mem64[stack + frame.l68]
+            mem64[stack + frame.l71] = t0
+            t0 = mem64[stack + frame.l71]
             t0 += 4095
             mem64[stack + frame.e0] = t0
             t0 = 4095
@@ -9341,25 +9715,25 @@ apply_ev_op:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             t0 &= t1
-            mem64[stack + frame.l68] = t0
-            a0 := r_s2
-            t0 = mem64[stack + frame.l68]
+            mem64[stack + frame.l71] = t0
+            a0 := r_s1
+            t0 = mem64[stack + frame.l71]
             t1 = 2
             t0 *= t1
             a1 := t0
             a2 = 0
             invoke sim.sim_vmo_create
             t0 := r0
-            mem64[stack + frame.l69] = t0
-            t0 = mem64[stack + frame.l69]
+            mem64[stack + frame.l72] = t0
+            t0 = mem64[stack + frame.l72]
             if t0 >=s 0 then
-            a0 := r_s2
-            t0 = mem64[stack + frame.l69]
+            a0 := r_s1
+            t0 = mem64[stack + frame.l72]
             t0:32 := t0:32
             a1 := t0
             movi @t0, 4278190080
             mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s1 + 28]
+            t0 = mem32[r_s3 + 28]
             movi @t1, 16777215
             t0 &= t1
             t1 := t0
@@ -9369,69 +9743,69 @@ apply_ev_op:
             t0 |= t1
             a2 := t0
             invoke fill_canary_vmo_all
-            addr_stack @t0, frame.l70
+            addr_stack @t0, frame.l73
             a0 := t0
             a1 = 48
             invoke sim.sk_zero
-            addr_stack @t0, frame.l70
+            addr_stack @t0, frame.l73
             mem64[stack + frame.e0] = t0
             t0 = 2
             t0 = zext16(t0)
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-            addr_stack @t0, frame.l70
+            addr_stack @t0, frame.l73
             t0 += 4
             mem64[stack + frame.e0] = t0
             t0 = 48
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l70
+            addr_stack @t0, frame.l73
             t0 += 16
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l66]
+            t0 = mem64[stack + frame.l69]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l70
+            addr_stack @t0, frame.l73
             t0 += 20
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l67]
+            t0 = mem64[stack + frame.l70]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l70
+            addr_stack @t0, frame.l73
             t0 += 24
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l66]
+            t0 = mem64[stack + frame.l69]
             t1 = 4
             t0 *= t1
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l70
+            addr_stack @t0, frame.l73
             t0 += 28
             mem64[stack + frame.e0] = t0
             t0 = 2
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l70
+            addr_stack @t0, frame.l73
             t0 += 32
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l68]
+            t0 = mem64[stack + frame.l71]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
-            addr_stack @t0, frame.l70
+            addr_stack @t0, frame.l73
             t0 += 40
             mem64[stack + frame.e0] = t0
             t0 = 0
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l70
+            addr_stack @t0, frame.l73
             t0 += 44
             mem64[stack + frame.e0] = t0
             t0 := r_s0
             t0 += 56
             mem64[stack + frame.e1] = t0
-            t0 = mem64[stack + frame.l64]
+            t0 = mem64[stack + frame.l67]
             t1 = 48
             t0 *= t1
             t1 = mem64[stack + frame.e1]
@@ -9439,32 +9813,42 @@ apply_ev_op:
             t0 = mem32[t0 + 24]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            a0 := r_s2
+            a0 := r_s1
             t0 := r_s0
             t0 += 56
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l64]
+            t0 = mem64[stack + frame.l67]
             t1 = 48
             t0 *= t1
             t1 = mem64[stack + frame.e0]
             t0 += t1
             t0 = mem32[t0 + 4]
             a1 := t0
-            addr_stack @t0, frame.l70
+            addr_stack @t0, frame.l73
             a2 := t0
             a3 = 48
             t0 = 5
             t0:32 := t0:32
             a4 := t0
-            t0 = mem64[stack + frame.l69]
+            t0 = mem64[stack + frame.l72]
             t0:32 := t0:32
             a5 := t0
             invoke sim.sim_host_send_chan
             t0 := r0
+            if t0 ~= 0 then
+                goto .L153
+            end
+            a0 := r_s1
+            t0 = mem64[stack + frame.l72]
+            t0:32 := t0:32
+            a1 := t0
+            invoke sim.sim_vmo_release
+            goto .L154
+            .L153:
             t0 := r_s0
             t0 += 56
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l64]
+            t0 = mem64[stack + frame.l67]
             t1 = 48
             t0 *= t1
             t1 = mem64[stack + frame.e0]
@@ -9474,7 +9858,7 @@ apply_ev_op:
             t0 := r_s0
             t0 += 56
             mem64[stack + frame.e1] = t0
-            t0 = mem64[stack + frame.l64]
+            t0 = mem64[stack + frame.l67]
             t1 = 48
             t0 *= t1
             t1 = mem64[stack + frame.e1]
@@ -9484,29 +9868,29 @@ apply_ev_op:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l71
+            addr_stack @t0, frame.l74
             a0 := t0
             a1 = 24
             invoke sim.sk_zero
-            addr_stack @t0, frame.l71
+            addr_stack @t0, frame.l74
             mem64[stack + frame.e0] = t0
             t0 = 3
             t0 = zext16(t0)
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-            addr_stack @t0, frame.l71
+            addr_stack @t0, frame.l74
             t0 += 4
             mem64[stack + frame.e0] = t0
             t0 = 24
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l71
+            addr_stack @t0, frame.l74
             t0 += 8
             mem64[stack + frame.e0] = t0
             t0 := r_s0
             t0 += 56
             mem64[stack + frame.e1] = t0
-            t0 = mem64[stack + frame.l64]
+            t0 = mem64[stack + frame.l67]
             t1 = 48
             t0 *= t1
             t1 = mem64[stack + frame.e1]
@@ -9514,26 +9898,26 @@ apply_ev_op:
             t0 = mem32[t0 + 28]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l71
+            addr_stack @t0, frame.l74
             t0 += 16
             mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s1 + 16]
+            t0 = mem32[r_s3 + 16]
             t1 = 1
             t0 &= t1
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            a0 := r_s2
+            a0 := r_s1
             t0 := r_s0
             t0 += 56
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l64]
+            t0 = mem64[stack + frame.l67]
             t1 = 48
             t0 *= t1
             t1 = mem64[stack + frame.e0]
             t0 += t1
             t0 = mem32[t0 + 4]
             a1 := t0
-            addr_stack @t0, frame.l71
+            addr_stack @t0, frame.l74
             a2 := t0
             a3 = 24
             a4 = 0
@@ -9543,24 +9927,25 @@ apply_ev_op:
             a0 := r_s0
             a1 = 14
             invoke mark_combo
+            .L154:
             end
             end
             end
             else
             t0 = mem64[stack + frame.l3]
             if t0 == 23 then
-            addr_stack @t0, frame.l72
+            addr_stack @t0, frame.l75
             a0 := t0
             a1 = 48
             invoke sim.sk_zero
-            addr_stack @t0, frame.l72
+            addr_stack @t0, frame.l75
             t0 += 16
             mem64[stack + frame.e0] = t0
             t0 = 1
             t0 = zext16(t0)
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-            t0 = mem32[r_s1 + 12]
+            t0 = mem32[r_s3 + 12]
             t1 = 5
             if t1 == 0 then
                 t0 = 0
@@ -9576,16 +9961,16 @@ apply_ev_op:
                 end
             end
             t0:32 := t0:32
-            mem64[stack + frame.l73] = t0
-            t0 = mem64[stack + frame.l73]
+            mem64[stack + frame.l76] = t0
+            t0 = mem64[stack + frame.l76]
             if t0 == 0 then
-            addr_stack @t0, frame.l72
+            addr_stack @t0, frame.l75
             t0 += 28
             mem64[stack + frame.e0] = t0
             t0 = 44
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l72
+            addr_stack @t0, frame.l75
             t0 += 20
             mem64[stack + frame.e0] = t0
             t0 = 16
@@ -9595,45 +9980,45 @@ apply_ev_op:
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             else
-            t0 = mem64[stack + frame.l73]
+            t0 = mem64[stack + frame.l76]
             if t0 == 1 then
-            addr_stack @t0, frame.l72
+            addr_stack @t0, frame.l75
             t0 += 28
             mem64[stack + frame.e0] = t0
             t0 = 40
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l72
+            addr_stack @t0, frame.l75
             t0 += 20
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             else
-            t0 = mem64[stack + frame.l73]
+            t0 = mem64[stack + frame.l76]
             if t0 == 2 then
-            addr_stack @t0, frame.l72
+            addr_stack @t0, frame.l75
             t0 += 28
             mem64[stack + frame.e0] = t0
             t0 = 42
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l72
+            addr_stack @t0, frame.l75
             t0 += 20
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             else
-            t0 = mem64[stack + frame.l73]
+            t0 = mem64[stack + frame.l76]
             if t0 == 3 then
-            addr_stack @t0, frame.l72
+            addr_stack @t0, frame.l75
             t0 += 28
             mem64[stack + frame.e0] = t0
             t0 = 52
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l72
+            addr_stack @t0, frame.l75
             t0 += 20
             mem64[stack + frame.e0] = t0
             t0 = 8
@@ -9641,12 +10026,12 @@ apply_ev_op:
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             else
-            addr_stack @t0, frame.l72
+            addr_stack @t0, frame.l75
             t0 += 28
             mem64[stack + frame.e0] = t0
             t0 = 4
             mem64[stack + frame.e1] = t0
-            t0 = mem32[r_s1 + 16]
+            t0 = mem32[r_s3 + 16]
             t1 = 26
             if t1 == 0 then
                 t0 = 0
@@ -9668,10 +10053,10 @@ apply_ev_op:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l72
+            addr_stack @t0, frame.l75
             t0 += 20
             mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s1 + 20]
+            t0 = mem32[r_s3 + 20]
             t1 = 3
             t0 &= t1
             t1 = mem64[stack + frame.e0]
@@ -9680,34 +10065,34 @@ apply_ev_op:
             end
             end
             end
-            addr_stack @t0, frame.l72
+            addr_stack @t0, frame.l75
             t0 += 18
             mem64[stack + frame.e0] = t0
             t0 = 1
             t0 = zext16(t0)
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-            a0 := r_s2
-            addr_stack @t0, frame.l72
+            a0 := r_s1
+            addr_stack @t0, frame.l75
             a1 := t0
             invoke sim.sim_host_push_input
             t0 := r0
-            addr_stack @t0, frame.l72
+            addr_stack @t0, frame.l75
             t0 += 18
             mem64[stack + frame.e0] = t0
             t0 = 2
             t0 = zext16(t0)
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-            a0 := r_s2
-            addr_stack @t0, frame.l72
+            a0 := r_s1
+            addr_stack @t0, frame.l75
             a1 := t0
             invoke sim.sim_host_push_input
             t0 := r0
             else
             t0 = mem64[stack + frame.l3]
             if t0 == 24 then
-            t0 = mem32[r_s1 + 12]
+            t0 = mem32[r_s3 + 12]
             t1 = 5
             if t1 == 0 then
                 t0 = 0
@@ -9723,8 +10108,8 @@ apply_ev_op:
                 end
             end
             t0:32 := t0:32
-            mem64[stack + frame.l74] = t0
-            t0 = mem64[stack + frame.l74]
+            mem64[stack + frame.l77] = t0
+            t0 = mem64[stack + frame.l77]
             if t0 == 0 then
             a0 := r_s0
             t0 = 207
@@ -9737,93 +10122,112 @@ apply_ev_op:
             invoke send_shell_hdr
             t0 := r0
             else
-            t0 = mem64[stack + frame.l74]
+            t0 = mem64[stack + frame.l77]
             if t0 == 1 then
             t0 = 1
             mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s1 + 16]
+            t0 = mem32[r_s3 + 16]
             t0 &= 7
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            t0 += t1
-            t0:32 := t0:32
-            mem64[stack + frame.l75] = t0
-            a0 := r_s0
-            t0 = 203
-            t0 = zext16(t0)
-            a1 := t0
-            a2 = 0
-            a3 = mem64[stack + frame.l75]
-            a4 = 0
-            a5 = 0
-            invoke send_shell_hdr
-            t0 := r0
-            else
-            t0 = mem64[stack + frame.l74]
-            if t0 == 2 then
-            t0 = 1
-            mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s1 + 16]
-            t0 &= 7
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            t0 += t1
-            t0:32 := t0:32
-            mem64[stack + frame.l76] = t0
-            a0 := r_s0
-            t0 = 205
-            t0 = zext16(t0)
-            a1 := t0
-            a2 = 0
-            a3 = mem64[stack + frame.l76]
-            a4 = 0
-            a5 = 0
-            invoke send_shell_hdr
-            t0 := r0
-            else
-            t0 = mem64[stack + frame.l74]
-            if t0 == 3 then
-            t0 = 1
-            mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s1 + 16]
-            t0 &= 7
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            t0 += t1
-            t0:32 := t0:32
-            mem64[stack + frame.l77] = t0
-            a0 := r_s0
-            t0 = 204
-            t0 = zext16(t0)
-            a1 := t0
-            a2 = 0
-            a3 = mem64[stack + frame.l77]
-            a4 = 0
-            a5 = 0
-            invoke send_shell_hdr
-            t0 := r0
-            else
-            t0 = 1
-            mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s1 + 16]
-            t0 &= 3
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            t0 += t1
-            t0:32 := t0:32
-            mem32[r_s2 + 800] = t0
-            t0 = 263
-            mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s1 + 20]
-            t0 &= 127
             t1 := t0
             t0 = mem64[stack + frame.e0]
             t0 += t1
             t0:32 := t0:32
             mem64[stack + frame.l78] = t0
+            a0 := r_s0
+            t0 = 203
+            t0 = zext16(t0)
+            a1 := t0
+            a2 = 0
+            a3 = mem64[stack + frame.l78]
+            a4 = 0
+            a5 = 0
+            invoke send_shell_hdr
+            t0 := r0
+            else
+            t0 = mem64[stack + frame.l77]
+            if t0 == 2 then
+            t0 = 1
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[r_s3 + 16]
+            t0 &= 7
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
+            t0 += t1
+            t0:32 := t0:32
+            mem64[stack + frame.l79] = t0
+            a0 := r_s0
+            t0 = 205
+            t0 = zext16(t0)
+            a1 := t0
+            a2 = 0
+            a3 = mem64[stack + frame.l79]
+            a4 = 0
+            a5 = 0
+            invoke send_shell_hdr
+            t0 := r0
+            else
+            t0 = mem64[stack + frame.l77]
+            if t0 == 3 then
+            t0 = 1
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[r_s3 + 16]
+            t0 &= 7
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
+            t0 += t1
+            t0:32 := t0:32
+            mem64[stack + frame.l80] = t0
+            a0 := r_s0
+            t0 = 204
+            t0 = zext16(t0)
+            a1 := t0
+            a2 = 0
+            a3 = mem64[stack + frame.l80]
+            a4 = 0
+            a5 = 0
+            invoke send_shell_hdr
+            t0 := r0
+            else
+            t0 = mem64[r_s0 + 8]
+            t0 = mem64[t0 + 24]
+            mem64[stack + frame.l81] = t0
+            a0 = mem64[stack + frame.l81]
+            a1 = 88
+            invoke rd_u32
+            t0 := r0
+            if t0 >=u 640 then
+            t0 = 1
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[r_s3 + 16]
+            t0 &= 1
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
+            t0 += t1
+            t0:32 := t0:32
+            mem32[r_s1 + 800] = t0
+            else
+            t0 = 1
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[r_s3 + 16]
+            t0 &= 3
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
+            t0 += t1
+            t0:32 := t0:32
+            mem32[r_s1 + 800] = t0
+            end
+            t0 = 263
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[r_s3 + 20]
+            t0 &= 127
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
+            t0 += t1
+            t0:32 := t0:32
+            mem64[stack + frame.l82] = t0
             t0 = 197
             mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s1 + 24]
+            t0 = mem32[r_s3 + 24]
             t1 = 96
             if t1 == 0 then
                 t0 = 0
@@ -9843,10 +10247,10 @@ apply_ev_op:
             t0 = mem64[stack + frame.e0]
             t0 += t1
             t0:32 := t0:32
-            mem64[stack + frame.l79] = t0
-            a0 := r_s2
-            a1 = mem64[stack + frame.l78]
-            a2 = mem64[stack + frame.l79]
+            mem64[stack + frame.l83] = t0
+            a0 := r_s1
+            a1 = mem64[stack + frame.l82]
+            a2 = mem64[stack + frame.l83]
             invoke sim.sim_host_resize_display
             end
             end
@@ -9855,20 +10259,20 @@ apply_ev_op:
             else
             t0 = mem64[stack + frame.l3]
             if t0 == 25 then
-            t0 = mem32[r_s1 + 12]
+            t0 = mem32[r_s3 + 12]
             t0 &= 7
-            mem64[stack + frame.l80] = t0
+            mem64[stack + frame.l84] = t0
             t0 := r_s0
             t0 += 56
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l80]
+            t0 = mem64[stack + frame.l84]
             t1 = 48
             t0 *= t1
             t1 = mem64[stack + frame.e0]
             t0 += t1
             t0 = mem32[t0]
             if t0 ~= 0 then
-            addr_stack @t0, frame.l81
+            addr_stack @t0, frame.l85
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
@@ -9876,36 +10280,36 @@ apply_ev_op:
             a0 := t0
             a1 = 64
             invoke sim.sk_zero
-            addr_stack @t0, frame.l81
+            addr_stack @t0, frame.l85
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             t0 += t1
-            mem64[stack + frame.l82] = t0
-            t0 = mem32[r_s1 + 16]
+            mem64[stack + frame.l86] = t0
+            t0 = mem32[r_s3 + 16]
             t1 = 1
             t0 &= t1
             if t0 == 0 then
-            t0 = mem64[stack + frame.l82]
+            t0 = mem64[stack + frame.l86]
             mem64[stack + frame.e0] = t0
             t0 = 16
             t0 = zext16(t0)
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-            t0 = mem64[stack + frame.l82]
+            t0 = mem64[stack + frame.l86]
             t0 += 4
             mem64[stack + frame.e0] = t0
             t0 = 48
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            t0 = mem64[stack + frame.l82]
+            t0 = mem64[stack + frame.l86]
             t0 += 12
             mem64[stack + frame.e0] = t0
             t0 = 1
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l81
+            addr_stack @t0, frame.l85
             mem64[stack + frame.e0] = t0
             t0 = 16
             t1 = mem64[stack + frame.e0]
@@ -9914,7 +10318,7 @@ apply_ev_op:
             t0 = 1
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-            addr_stack @t0, frame.l81
+            addr_stack @t0, frame.l85
             mem64[stack + frame.e0] = t0
             t0 = 20
             t1 = mem64[stack + frame.e0]
@@ -9923,7 +10327,7 @@ apply_ev_op:
             t0 = 116
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-            addr_stack @t0, frame.l81
+            addr_stack @t0, frame.l85
             mem64[stack + frame.e0] = t0
             t0 = 21
             t1 = mem64[stack + frame.e0]
@@ -9932,7 +10336,7 @@ apply_ev_op:
             t0 = 101
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-            addr_stack @t0, frame.l81
+            addr_stack @t0, frame.l85
             mem64[stack + frame.e0] = t0
             t0 = 22
             t1 = mem64[stack + frame.e0]
@@ -9941,7 +10345,7 @@ apply_ev_op:
             t0 = 120
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-            addr_stack @t0, frame.l81
+            addr_stack @t0, frame.l85
             mem64[stack + frame.e0] = t0
             t0 = 23
             t1 = mem64[stack + frame.e0]
@@ -9950,18 +10354,18 @@ apply_ev_op:
             t0 = 116
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-            a0 := r_s2
+            a0 := r_s1
             t0 := r_s0
             t0 += 56
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l80]
+            t0 = mem64[stack + frame.l84]
             t1 = 48
             t0 *= t1
             t1 = mem64[stack + frame.e0]
             t0 += t1
             t0 = mem32[t0 + 4]
             a1 := t0
-            addr_stack @t0, frame.l81
+            addr_stack @t0, frame.l85
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
@@ -9973,36 +10377,36 @@ apply_ev_op:
             invoke sim.sim_host_send_chan
             t0 := r0
             else
-            t0 = mem64[stack + frame.l82]
+            t0 = mem64[stack + frame.l86]
             mem64[stack + frame.e0] = t0
             t0 = 17
             t0 = zext16(t0)
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-            t0 = mem64[stack + frame.l82]
+            t0 = mem64[stack + frame.l86]
             t0 += 4
             mem64[stack + frame.e0] = t0
             t0 = 48
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            t0 = mem64[stack + frame.l82]
+            t0 = mem64[stack + frame.l86]
             t0 += 12
             mem64[stack + frame.e0] = t0
             t0 = 1
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            a0 := r_s2
+            a0 := r_s1
             t0 := r_s0
             t0 += 56
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l80]
+            t0 = mem64[stack + frame.l84]
             t1 = 48
             t0 *= t1
             t1 = mem64[stack + frame.e0]
             t0 += t1
             t0 = mem32[t0 + 4]
             a1 := t0
-            addr_stack @t0, frame.l81
+            addr_stack @t0, frame.l85
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
@@ -10020,131 +10424,139 @@ apply_ev_op:
             if t0 == 27 then
             t0 = mem64[r_s0 + 8]
             t0 = mem64[t0 + 24]
-            mem64[stack + frame.l83] = t0
-            a0 = mem64[stack + frame.l83]
+            mem64[stack + frame.l87] = t0
+            a0 = mem64[stack + frame.l87]
             a1 = 1460
             invoke rd_u32
             t0 := r0
             if t0 ~= 0 then
-                goto .L141
+                goto .L155
             end
-            a0 = mem64[stack + frame.l83]
+            a0 = mem64[stack + frame.l87]
             a1 = 144
             invoke rd_u32
             t0 := r0
             if t0 ~= 0 then
-                goto .L141
+                goto .L155
             end
-            a0 = mem64[stack + frame.l83]
+            a0 = mem64[stack + frame.l87]
             a1 = 88
             invoke rd_u32
             t0 := r0
-            mem64[stack + frame.l84] = t0
-            a0 = mem64[stack + frame.l83]
+            mem64[stack + frame.l88] = t0
+            a0 = mem64[stack + frame.l87]
             a1 = 92
             invoke rd_u32
             t0 := r0
-            mem64[stack + frame.l85] = t0
-            a0 = mem64[stack + frame.l83]
+            mem64[stack + frame.l89] = t0
+            a0 = mem64[stack + frame.l87]
             a1 = 136
             invoke rd_u32
             t0 := r0
-            mem64[stack + frame.l86] = t0
+            mem64[stack + frame.l90] = t0
             t0 = mem64[r_s0 + 8]
             t0 = mem64[t0 + 32]
-            mem64[stack + frame.l87] = t0
+            mem64[stack + frame.l91] = t0
             t0 = 1
             t0 = -t0
             t0 = sext32(t0)
-            mem64[stack + frame.l88] = t0
+            mem64[stack + frame.l92] = t0
             t0 = 0
-            mem64[stack + frame.l89] = t0
+            mem64[stack + frame.l93] = t0
             t0 = 0
-            mem64[stack + frame.l90] = t0
-            .L142:
-            t0 = mem64[stack + frame.l90]
+            mem64[stack + frame.l94] = t0
+            .L156:
+            t0 = mem64[stack + frame.l94]
             mem64[stack + frame.e0] = t0
             t0 = 32
             t0:32 := t0:32
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
-                goto .L143
+                goto .L157
             end
-            a0 = mem64[stack + frame.l87]
-            a1 = mem64[stack + frame.l90]
+            a0 = mem64[stack + frame.l91]
+            a1 = mem64[stack + frame.l94]
             invoke slot_ptr
             t0 := r0
-            r_s4 := t0
-            t0 = mem32[r_s4]
+            mem64[stack + frame.l95] = t0
+            t0 = mem64[stack + frame.l95]
+            t0 = mem32[t0]
             if t0 <u 2 then
-                goto .L144
+                goto .L158
             end
-            t0 = mem32[r_s4 + 360]
+            t0 = mem64[stack + frame.l95]
+            t0 = mem32[t0 + 360]
             if t0 ~= 0 then
-                goto .L144
+                goto .L158
             end
-            t0 = mem32[r_s4 + 8]
+            t0 = mem64[stack + frame.l95]
+            t0 = mem32[t0 + 8]
             mem64[stack + frame.e0] = t0
             t0 = 1
             t0:32 := t0:32
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 ~= t1 then
-                goto .L144
+                goto .L158
             end
-            t0 = mem32[r_s4 + 32]
-            t1 = mem64[stack + frame.l86]
+            t0 = mem64[stack + frame.l95]
+            t0 = mem32[t0 + 32]
+            t1 = mem64[stack + frame.l90]
             if t0 ~= t1 then
-                goto .L144
+                goto .L158
             end
-            t0 = smem32[r_s4 + 56]
+            t0 = mem64[stack + frame.l95]
+            t0 = smem32[t0 + 56]
             if t0 <=s 10 then
-                goto .L144
+                goto .L158
             end
-            t0 = smem32[r_s4 + 60]
+            t0 = mem64[stack + frame.l95]
+            t0 = smem32[t0 + 60]
             if t0 <=s 10 then
-                goto .L144
+                goto .L158
             end
-            t0 = mem32[r_s4 + 40]
-            t1 = mem64[stack + frame.l89]
+            t0 = mem64[stack + frame.l95]
+            t0 = mem32[t0 + 40]
+            t1 = mem64[stack + frame.l93]
             if t0 >=u t1 then
-            t0 = mem32[r_s4 + 40]
-            mem64[stack + frame.l89] = t0
-            t0 = mem64[stack + frame.l90]
+            t0 = mem64[stack + frame.l95]
+            t0 = mem32[t0 + 40]
+            mem64[stack + frame.l93] = t0
+            t0 = mem64[stack + frame.l94]
             t0 = sext32(t0)
-            mem64[stack + frame.l88] = t0
+            mem64[stack + frame.l92] = t0
             end
-            .L144:
-            t0 = mem64[stack + frame.l90]
+            .L158:
+            t0 = mem64[stack + frame.l94]
             t0 += 1
             t0:32 := t0:32
-            mem64[stack + frame.l90] = t0
-            goto .L142
-            .L143:
-            t0 = mem64[stack + frame.l88]
+            mem64[stack + frame.l94] = t0
+            goto .L156
+            .L157:
+            t0 = mem64[stack + frame.l92]
             if t0 <s 0 then
-                goto .L145
+                goto .L159
             end
-            t0 = mem64[stack + frame.l84]
-            if t0 <=u 0 then
-                goto .L145
-            end
-            t0 = mem64[stack + frame.l85]
-            if t0 <=u 0 then
-                goto .L145
-            end
-            a0 = mem64[stack + frame.l87]
             t0 = mem64[stack + frame.l88]
+            if t0 <=u 0 then
+                goto .L159
+            end
+            t0 = mem64[stack + frame.l89]
+            if t0 <=u 0 then
+                goto .L159
+            end
+            a0 = mem64[stack + frame.l91]
+            t0 = mem64[stack + frame.l92]
             t0:32 := t0:32
             a1 := t0
             invoke slot_ptr
             t0 := r0
-            mem64[stack + frame.l92] = t0
-            t0 = mem64[stack + frame.l92]
+            mem64[stack + frame.l96] = t0
+            t0 = mem64[stack + frame.l96]
             t0 = smem32[t0 + 48]
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l92]
+            t0 = mem64[stack + frame.l96]
             t0 = smem32[t0 + 56]
             t1 = 2
             if t1 == 0 then
@@ -10152,15 +10564,15 @@ apply_ev_op:
             else
                 if_arch x86
                     cmp @t1, -1
-                    je .L146
+                    je .L160
                     mov rax, @t0
                     cqo
                     idiv @t1
                     mov @t0, rax
-                    jmp .L147
-                .L146:
+                    jmp .L161
+                .L160:
                     neg @t0
-                .L147:
+                .L161:
                 elseif_arch aarch64
                     sdiv @t0, @t0, @t1
                 end
@@ -10170,11 +10582,11 @@ apply_ev_op:
             t0 = mem64[stack + frame.e0]
             t0 += t1
             t0 = sext32(t0)
-            mem64[stack + frame.l93] = t0
-            t0 = mem64[stack + frame.l92]
+            mem64[stack + frame.l97] = t0
+            t0 = mem64[stack + frame.l96]
             t0 = smem32[t0 + 52]
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l92]
+            t0 = mem64[stack + frame.l96]
             t0 = smem32[t0 + 60]
             t1 = 2
             if t1 == 0 then
@@ -10182,15 +10594,15 @@ apply_ev_op:
             else
                 if_arch x86
                     cmp @t1, -1
-                    je .L148
+                    je .L162
                     mov rax, @t0
                     cqo
                     idiv @t1
                     mov @t0, rax
-                    jmp .L149
-                .L148:
+                    jmp .L163
+                .L162:
                     neg @t0
-                .L149:
+                .L163:
                 elseif_arch aarch64
                     sdiv @t0, @t0, @t1
                 end
@@ -10200,22 +10612,22 @@ apply_ev_op:
             t0 = mem64[stack + frame.e0]
             t0 += t1
             t0 = sext32(t0)
-            mem64[stack + frame.l94] = t0
-            t0 = mem64[stack + frame.l93]
+            mem64[stack + frame.l98] = t0
+            t0 = mem64[stack + frame.l97]
             if t0 <s 1 then
             t0 = 1
-            mem64[stack + frame.l93] = t0
+            mem64[stack + frame.l97] = t0
             end
-            t0 = mem64[stack + frame.l94]
+            t0 = mem64[stack + frame.l98]
             if t0 <s 1 then
             t0 = 1
-            mem64[stack + frame.l94] = t0
+            mem64[stack + frame.l98] = t0
             end
-            t0 = mem64[stack + frame.l93]
+            t0 = mem64[stack + frame.l97]
             t1 = 32767
             t0 *= t1
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l84]
+            t0 = mem64[stack + frame.l88]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t1 == 0 then
@@ -10231,12 +10643,12 @@ apply_ev_op:
                 end
             end
             t0 = sext32(t0)
-            mem64[stack + frame.l95] = t0
-            t0 = mem64[stack + frame.l94]
+            mem64[stack + frame.l99] = t0
+            t0 = mem64[stack + frame.l98]
             t1 = 32767
             t0 *= t1
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l85]
+            t0 = mem64[stack + frame.l89]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t1 == 0 then
@@ -10252,100 +10664,104 @@ apply_ev_op:
                 end
             end
             t0 = sext32(t0)
-            mem64[stack + frame.l96] = t0
-            t0 = mem64[stack + frame.l95]
+            mem64[stack + frame.l100] = t0
+            t0 = mem64[stack + frame.l99]
             t1 = 32760
             if t0 >s t1 then
             t0 = 32760
-            mem64[stack + frame.l95] = t0
+            mem64[stack + frame.l99] = t0
             end
-            t0 = mem64[stack + frame.l96]
+            t0 = mem64[stack + frame.l100]
             t1 = 32760
             if t0 >s t1 then
             t0 = 32760
-            mem64[stack + frame.l96] = t0
+            mem64[stack + frame.l100] = t0
             end
-            addr_stack @t0, frame.l97
+            addr_stack @t0, frame.l101
             a0 := t0
             a1 = 48
             invoke sim.sk_zero
-            addr_stack @t0, frame.l97
+            addr_stack @t0, frame.l101
             t0 += 16
             mem64[stack + frame.e0] = t0
             t0 = 3
             t0 = zext16(t0)
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-            addr_stack @t0, frame.l97
+            addr_stack @t0, frame.l101
             t0 += 18
             mem64[stack + frame.e0] = t0
             t0 = 1
             t0 = zext16(t0)
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-            addr_stack @t0, frame.l97
+            addr_stack @t0, frame.l101
             t0 += 40
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l95]
+            t0 = mem64[stack + frame.l99]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l97
+            addr_stack @t0, frame.l101
             t0 += 44
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l96]
+            t0 = mem64[stack + frame.l100]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            a0 := r_s2
-            addr_stack @t0, frame.l97
+            a0 := r_s1
+            addr_stack @t0, frame.l101
             a1 := t0
             invoke sim.sim_host_push_input
             t0 := r0
-            addr_stack @t0, frame.l97
+            addr_stack @t0, frame.l101
             a0 := t0
             a1 = 48
             invoke sim.sk_zero
-            addr_stack @t0, frame.l97
+            addr_stack @t0, frame.l101
             t0 += 16
             mem64[stack + frame.e0] = t0
             t0 = 4
             t0 = zext16(t0)
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-            addr_stack @t0, frame.l97
+            addr_stack @t0, frame.l101
             t0 += 18
             mem64[stack + frame.e0] = t0
             t0 = 1
             t0 = zext16(t0)
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-            addr_stack @t0, frame.l97
+            addr_stack @t0, frame.l101
             t0 += 28
             mem64[stack + frame.e0] = t0
             t0 = 1
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l97
+            addr_stack @t0, frame.l101
             t0 += 40
             mem64[stack + frame.e0] = t0
             t0 = 1
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            a0 := r_s2
-            addr_stack @t0, frame.l97
+            a0 := r_s1
+            addr_stack @t0, frame.l101
             a1 := t0
             invoke sim.sim_host_push_input
             t0 := r0
             a0 := r_s0
             invoke pump_porygon
             t0 := r0
+            r_s2 := t0
+            t0 := r_s2
             if t0 ~= 0 then
+            t0 := r_s2
+            r0 := t0
             goto .ret
             end
             a0 := r_s0
             addr_stack @t0, frame.l4
             a1 := t0
             invoke snap_porygon_state
-            t0 = mem32[r_s1 + 12]
+            t0 = mem32[r_s3 + 12]
             t1 = 3
             if t1 == 0 then
                 t0 = 0
@@ -10361,72 +10777,72 @@ apply_ev_op:
                 end
             end
             t0:32 := t0:32
-            mem64[stack + frame.l98] = t0
+            mem64[stack + frame.l102] = t0
             t0 = 0
-            r_s3 := t0
+            mem64[stack + frame.l103] = t0
             t0 = 1
             t0 = -t0
             t0 = sext32(t0)
-            mem64[stack + frame.l100] = t0
-            .L150:
-            t0 := r_s3
+            mem64[stack + frame.l104] = t0
+            .L164:
+            t0 = mem64[stack + frame.l103]
             if t0 >=u 8 then
-                goto .L151
+                goto .L165
             end
             t0 := r_s0
             t0 += 56
             mem64[stack + frame.e0] = t0
-            t0 := r_s3
+            t0 = mem64[stack + frame.l103]
             t1 = 48
             t0 *= t1
             t1 = mem64[stack + frame.e0]
             t0 += t1
             t0 = mem32[t0]
             if t0 == 0 then
-                goto .L152
+                goto .L166
             end
             t0 := r_s0
             t0 += 56
             mem64[stack + frame.e0] = t0
-            t0 := r_s3
+            t0 = mem64[stack + frame.l103]
             t1 = 48
             t0 *= t1
             t1 = mem64[stack + frame.e0]
             t0 += t1
             t0 = mem32[t0 + 36]
             if t0 == 0 then
-                goto .L152
+                goto .L166
             end
-            t0 := r_s3
+            t0 = mem64[stack + frame.l103]
             t0 = sext32(t0)
-            mem64[stack + frame.l100] = t0
-            t0 = mem64[stack + frame.l98]
+            mem64[stack + frame.l104] = t0
+            t0 = mem64[stack + frame.l102]
             if t0 == 0 then
-            addr_stack @t0, frame.l101
+            addr_stack @t0, frame.l105
             mem64[stack + frame.e0] = t0
             t0 = 5
             t0 = zext16(t0)
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-            addr_stack @t0, frame.l101
+            addr_stack @t0, frame.l105
             t0 += 2
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-            addr_stack @t0, frame.l101
+            addr_stack @t0, frame.l105
             t0 += 4
             mem64[stack + frame.e0] = t0
             t0 = 16
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l101
+            addr_stack @t0, frame.l105
             t0 += 8
             mem64[stack + frame.e0] = t0
             t0 := r_s0
             t0 += 56
             mem64[stack + frame.e1] = t0
-            t0 := r_s3
+            t0 = mem64[stack + frame.l103]
             t1 = 48
             t0 *= t1
             t1 = mem64[stack + frame.e1]
@@ -10434,24 +10850,24 @@ apply_ev_op:
             t0 = mem32[t0 + 36]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l101
+            addr_stack @t0, frame.l105
             t0 += 12
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            a0 := r_s2
+            a0 := r_s1
             t0 := r_s0
             t0 += 56
             mem64[stack + frame.e0] = t0
-            t0 := r_s3
+            t0 = mem64[stack + frame.l103]
             t1 = 48
             t0 *= t1
             t1 = mem64[stack + frame.e0]
             t0 += t1
             t0 = mem32[t0 + 4]
             a1 := t0
-            addr_stack @t0, frame.l101
+            addr_stack @t0, frame.l105
             a2 := t0
             a3 = 16
             a4 = 0
@@ -10459,33 +10875,33 @@ apply_ev_op:
             invoke sim.sim_host_send_chan
             t0 := r0
             else
-            t0 = mem64[stack + frame.l98]
+            t0 = mem64[stack + frame.l102]
             if t0 == 1 then
-            addr_stack @t0, frame.l102
+            addr_stack @t0, frame.l106
             mem64[stack + frame.e0] = t0
             t0 = 6
             t0 = zext16(t0)
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-            addr_stack @t0, frame.l102
+            addr_stack @t0, frame.l106
             t0 += 2
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-            addr_stack @t0, frame.l102
+            addr_stack @t0, frame.l106
             t0 += 4
             mem64[stack + frame.e0] = t0
             t0 = 16
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l102
+            addr_stack @t0, frame.l106
             t0 += 8
             mem64[stack + frame.e0] = t0
             t0 := r_s0
             t0 += 56
             mem64[stack + frame.e1] = t0
-            t0 := r_s3
+            t0 = mem64[stack + frame.l103]
             t1 = 48
             t0 *= t1
             t1 = mem64[stack + frame.e1]
@@ -10493,12 +10909,12 @@ apply_ev_op:
             t0 = mem32[t0 + 36]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l102
+            addr_stack @t0, frame.l106
             t0 += 12
             mem64[stack + frame.e0] = t0
             t0 = 1
             mem64[stack + frame.e1] = t0
-            t0 = mem32[r_s1 + 16]
+            t0 = mem32[r_s3 + 16]
             t1 = 15
             if t1 == 0 then
                 t0 = 0
@@ -10520,18 +10936,18 @@ apply_ev_op:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            a0 := r_s2
+            a0 := r_s1
             t0 := r_s0
             t0 += 56
             mem64[stack + frame.e0] = t0
-            t0 := r_s3
+            t0 = mem64[stack + frame.l103]
             t1 = 48
             t0 *= t1
             t1 = mem64[stack + frame.e0]
             t0 += t1
             t0 = mem32[t0 + 4]
             a1 := t0
-            addr_stack @t0, frame.l102
+            addr_stack @t0, frame.l106
             a2 := t0
             a3 = 16
             a4 = 0
@@ -10539,31 +10955,31 @@ apply_ev_op:
             invoke sim.sim_host_send_chan
             t0 := r0
             else
-            addr_stack @t0, frame.l103
+            addr_stack @t0, frame.l107
             a0 := t0
             t0 = 280
             a1 := t0
             invoke sim.sk_zero
-            addr_stack @t0, frame.l103
+            addr_stack @t0, frame.l107
             mem64[stack + frame.e0] = t0
             t0 = 9
             t0 = zext16(t0)
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-            addr_stack @t0, frame.l103
+            addr_stack @t0, frame.l107
             t0 += 4
             mem64[stack + frame.e0] = t0
             t0 = 280
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l103
+            addr_stack @t0, frame.l107
             t0 += 8
             mem64[stack + frame.e0] = t0
             t0 := r_s0
             t0 += 56
             mem64[stack + frame.e1] = t0
-            t0 := r_s3
+            t0 = mem64[stack + frame.l103]
             t1 = 48
             t0 *= t1
             t1 = mem64[stack + frame.e1]
@@ -10571,19 +10987,19 @@ apply_ev_op:
             t0 = mem32[t0 + 36]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l103
+            addr_stack @t0, frame.l107
             t0 += 16
             mem64[stack + frame.e0] = t0
             t0 = 1
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l103
+            addr_stack @t0, frame.l107
             t0 += 20
             mem64[stack + frame.e0] = t0
             t0 = 4
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l103
+            addr_stack @t0, frame.l107
             t0 += 24
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -10593,7 +11009,7 @@ apply_ev_op:
             t0 = 68
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-            addr_stack @t0, frame.l103
+            addr_stack @t0, frame.l107
             t0 += 24
             mem64[stack + frame.e0] = t0
             t0 = 1
@@ -10603,7 +11019,7 @@ apply_ev_op:
             t0 = 114
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-            addr_stack @t0, frame.l103
+            addr_stack @t0, frame.l107
             t0 += 24
             mem64[stack + frame.e0] = t0
             t0 = 2
@@ -10613,7 +11029,7 @@ apply_ev_op:
             t0 = 97
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-            addr_stack @t0, frame.l103
+            addr_stack @t0, frame.l107
             t0 += 24
             mem64[stack + frame.e0] = t0
             t0 = 3
@@ -10623,18 +11039,18 @@ apply_ev_op:
             t0 = 103
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-            a0 := r_s2
+            a0 := r_s1
             t0 := r_s0
             t0 += 56
             mem64[stack + frame.e0] = t0
-            t0 := r_s3
+            t0 = mem64[stack + frame.l103]
             t1 = 48
             t0 *= t1
             t1 = mem64[stack + frame.e0]
             t0 += t1
             t0 = mem32[t0 + 4]
             a1 := t0
-            addr_stack @t0, frame.l103
+            addr_stack @t0, frame.l107
             a2 := t0
             t0 = 280
             t0:32 := t0:32
@@ -10645,17 +11061,21 @@ apply_ev_op:
             t0 := r0
             end
             end
-            .L152:
-            t0 := r_s3
+            .L166:
+            t0 = mem64[stack + frame.l103]
             t0 += 1
             t0:32 := t0:32
-            r_s3 := t0
-            goto .L150
-            .L151:
+            mem64[stack + frame.l103] = t0
+            goto .L164
+            .L165:
             a0 := r_s0
             invoke pump_porygon
             t0 := r0
+            r_s2 := t0
+            t0 := r_s2
             if t0 ~= 0 then
+            t0 := r_s2
+            r0 := t0
             goto .ret
             end
             a0 := r_s0
@@ -10671,25 +11091,25 @@ apply_ev_op:
             a4 = 0
             invoke record_porygon_transition
             t0 := r0
-            addr_stack @t0, frame.l97
+            addr_stack @t0, frame.l101
             a0 := t0
             a1 = 48
             invoke sim.sk_zero
-            addr_stack @t0, frame.l97
+            addr_stack @t0, frame.l101
             t0 += 16
             mem64[stack + frame.e0] = t0
             t0 = 3
             t0 = zext16(t0)
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-            addr_stack @t0, frame.l97
+            addr_stack @t0, frame.l101
             t0 += 18
             mem64[stack + frame.e0] = t0
             t0 = 1
             t0 = zext16(t0)
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-            t0 = mem32[r_s1 + 20]
+            t0 = mem32[r_s3 + 20]
             t1 = 3
             if t1 == 0 then
                 t0 = 0
@@ -10705,44 +11125,44 @@ apply_ev_op:
                 end
             end
             t0:32 := t0:32
-            mem64[stack + frame.l104] = t0
-            t0 = mem64[stack + frame.l104]
+            mem64[stack + frame.l108] = t0
+            t0 = mem64[stack + frame.l108]
             if t0 == 0 then
-            addr_stack @t0, frame.l97
+            addr_stack @t0, frame.l101
             t0 += 40
             mem64[stack + frame.e0] = t0
             t0 = 10
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l97
+            addr_stack @t0, frame.l101
             t0 += 44
             mem64[stack + frame.e0] = t0
             t0 = 16384
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             else
-            t0 = mem64[stack + frame.l104]
+            t0 = mem64[stack + frame.l108]
             if t0 == 1 then
-            addr_stack @t0, frame.l97
+            addr_stack @t0, frame.l101
             t0 += 40
             mem64[stack + frame.e0] = t0
             t0 = 32755
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l97
+            addr_stack @t0, frame.l101
             t0 += 44
             mem64[stack + frame.e0] = t0
             t0 = 16384
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             else
-            addr_stack @t0, frame.l97
+            addr_stack @t0, frame.l101
             t0 += 40
             mem64[stack + frame.e0] = t0
             t0 = 16384
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l97
+            addr_stack @t0, frame.l101
             t0 += 44
             mem64[stack + frame.e0] = t0
             t0 = 10
@@ -10750,15 +11170,19 @@ apply_ev_op:
             mem32[t1] = t0
             end
             end
-            a0 := r_s2
-            addr_stack @t0, frame.l97
+            a0 := r_s1
+            addr_stack @t0, frame.l101
             a1 := t0
             invoke sim.sim_host_push_input
             t0 := r0
             a0 := r_s0
             invoke pump_porygon
             t0 := r0
+            r_s2 := t0
+            t0 := r_s2
             if t0 ~= 0 then
+            t0 := r_s2
+            r0 := t0
             goto .ret
             end
             a0 := r_s0
@@ -10774,57 +11198,57 @@ apply_ev_op:
             a4 = 0
             invoke record_porygon_transition
             t0 := r0
-            t0 = mem32[r_s1 + 24]
+            t0 = mem32[r_s3 + 24]
             t0 &= 3
-            mem64[stack + frame.l105] = t0
-            t0 = mem64[stack + frame.l105]
+            mem64[stack + frame.l109] = t0
+            t0 = mem64[stack + frame.l109]
             if t0 ~= 0 then
-                goto .L153
+                goto .L167
             end
-            a0 = mem64[stack + frame.l83]
+            a0 = mem64[stack + frame.l87]
             a1 = 236
             invoke rd_u32
             t0 := r0
             if t0 == 0 then
-                goto .L153
+                goto .L167
             end
             a0 := r_s0
             a1 = 19
             invoke mark_combo
-            addr_stack @t0, frame.l106
+            addr_stack @t0, frame.l110
             a0 := t0
             t0 = 144
             a1 := t0
             invoke sim.sk_zero
-            addr_stack @t0, frame.l106
+            addr_stack @t0, frame.l110
             mem64[stack + frame.e0] = t0
             t0 = 223
             t0 = zext16(t0)
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-            addr_stack @t0, frame.l106
+            addr_stack @t0, frame.l110
             t0 += 4
             mem64[stack + frame.e0] = t0
             t0 = 144
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l106
+            addr_stack @t0, frame.l110
             t0 += 24
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l106
+            addr_stack @t0, frame.l110
             t0 += 16
             mem64[stack + frame.e0] = t0
             t0 = 5
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            a0 := r_s2
+            a0 := r_s1
             t0 = mem32[r_s0 + 24]
             a1 := t0
-            addr_stack @t0, frame.l106
+            addr_stack @t0, frame.l110
             a2 := t0
             t0 = 144
             t0:32 := t0:32
@@ -10836,7 +11260,11 @@ apply_ev_op:
             a0 := r_s0
             invoke pump_porygon
             t0 := r0
+            r_s2 := t0
+            t0 := r_s2
             if t0 ~= 0 then
+            t0 := r_s2
+            r0 := t0
             goto .ret
             end
             a0 := r_s0
@@ -10852,31 +11280,31 @@ apply_ev_op:
             a4 = 0
             invoke record_porygon_transition
             t0 := r0
-            goto .L154
-            .L153:
-            t0 = mem64[stack + frame.l105]
+            goto .L168
+            .L167:
+            t0 = mem64[stack + frame.l109]
             if t0 ~= 1 then
-                goto .L155
+                goto .L169
             end
-            t0 = mem64[stack + frame.l100]
+            t0 = mem64[stack + frame.l104]
             if t0 <s 0 then
-                goto .L155
+                goto .L169
             end
-            a0 = mem64[stack + frame.l83]
+            a0 = mem64[stack + frame.l87]
             a1 = 236
             invoke rd_u32
             t0 := r0
             if t0 == 0 then
-                goto .L155
+                goto .L169
             end
             a0 := r_s0
             a1 = 18
             invoke mark_combo
-            a0 := r_s2
+            a0 := r_s1
             t0 := r_s0
             t0 += 56
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l100]
+            t0 = mem64[stack + frame.l104]
             t0:32 := t0:32
             t1 = 48
             t0 *= t1
@@ -10888,7 +11316,7 @@ apply_ev_op:
             t0 := r_s0
             t0 += 56
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l100]
+            t0 = mem64[stack + frame.l104]
             t0:32 := t0:32
             t1 = 48
             t0 *= t1
@@ -10911,7 +11339,11 @@ apply_ev_op:
             a0 := r_s0
             invoke pump_porygon
             t0 := r0
+            r_s2 := t0
+            t0 := r_s2
             if t0 ~= 0 then
+            t0 := r_s2
+            r0 := t0
             goto .ret
             end
             a0 := r_s0
@@ -10927,111 +11359,115 @@ apply_ev_op:
             a4 = 0
             invoke record_porygon_transition
             t0 := r0
-            goto .L156
-            .L155:
-            addr_stack @t0, frame.l97
+            goto .L170
+            .L169:
+            addr_stack @t0, frame.l101
             a0 := t0
             a1 = 48
             invoke sim.sk_zero
-            addr_stack @t0, frame.l97
+            addr_stack @t0, frame.l101
             t0 += 16
             mem64[stack + frame.e0] = t0
             t0 = 4
             t0 = zext16(t0)
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-            addr_stack @t0, frame.l97
+            addr_stack @t0, frame.l101
             t0 += 18
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-            addr_stack @t0, frame.l97
+            addr_stack @t0, frame.l101
             t0 += 28
             mem64[stack + frame.e0] = t0
             t0 = 1
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l97
+            addr_stack @t0, frame.l101
             t0 += 40
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            a0 := r_s2
-            addr_stack @t0, frame.l97
+            a0 := r_s1
+            addr_stack @t0, frame.l101
             a1 := t0
             invoke sim.sim_host_push_input
             t0 := r0
-            .L156:
-            .L154:
-            .L145:
-            .L141:
+            .L170:
+            .L168:
+            .L159:
+            .L155:
             else
             t0 = mem64[stack + frame.l3]
             if t0 == 28 then
             t0 = mem64[r_s0 + 8]
             t0 = mem64[t0 + 24]
-            mem64[stack + frame.l107] = t0
-            t0 = mem32[r_s2 + 656]
-            mem64[stack + frame.l108] = t0
-            t0 = mem32[r_s2 + 656]
+            mem64[stack + frame.l111] = t0
+            t0 = mem32[r_s1 + 656]
+            mem64[stack + frame.l112] = t0
+            t0 = mem32[r_s1 + 656]
             if t0 <u 8 then
             t0 = 12
-            mem32[r_s2 + 656] = t0
+            mem32[r_s1 + 656] = t0
             end
-            addr_stack @t0, frame.l109
+            addr_stack @t0, frame.l113
             a0 := t0
             a1 = 48
             invoke sim.sk_zero
-            addr_stack @t0, frame.l109
+            addr_stack @t0, frame.l113
             t0 += 16
             mem64[stack + frame.e0] = t0
             t0 = 3
             t0 = zext16(t0)
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-            addr_stack @t0, frame.l109
+            addr_stack @t0, frame.l113
             t0 += 18
             mem64[stack + frame.e0] = t0
             t0 = 1
             t0 = zext16(t0)
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-            addr_stack @t0, frame.l109
+            addr_stack @t0, frame.l113
             t0 += 40
             mem64[stack + frame.e0] = t0
-            t0 = smem32[r_s1 + 4]
+            t0 = smem32[r_s3 + 4]
             t1 = 32767
             t0 &= t1
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l109
+            addr_stack @t0, frame.l113
             t0 += 44
             mem64[stack + frame.e0] = t0
-            t0 = smem32[r_s1 + 8]
+            t0 = smem32[r_s3 + 8]
             t1 = 32767
             t0 &= t1
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            a0 := r_s2
-            addr_stack @t0, frame.l109
+            a0 := r_s1
+            addr_stack @t0, frame.l113
             a1 := t0
             invoke sim.sim_host_push_input
             t0 := r0
             a0 := r_s0
             invoke pump_porygon
             t0 := r0
+            r_s2 := t0
+            t0 := r_s2
             if t0 ~= 0 then
-            t0 = mem64[stack + frame.l108]
-            mem32[r_s2 + 656] = t0
+            t0 = mem64[stack + frame.l112]
+            mem32[r_s1 + 656] = t0
+            t0 := r_s2
+            r0 := t0
             goto .ret
             end
             a0 := r_s0
             addr_stack @t0, frame.l4
             a1 := t0
             invoke snap_porygon_state
-            a0 = mem64[stack + frame.l107]
+            a0 = mem64[stack + frame.l111]
             a1 = 116
             invoke rd_u32
             t0 := r0
@@ -11040,7 +11476,7 @@ apply_ev_op:
             a1 = 22
             invoke mark_combo
             end
-            a0 = mem64[stack + frame.l107]
+            a0 = mem64[stack + frame.l111]
             a1 = 1848
             invoke rd_u64
             t0 := r0
@@ -11049,44 +11485,30 @@ apply_ev_op:
             a1 = 23
             invoke mark_combo
             end
-            t0 = mem32[r_s2 + 644]
-            mem64[stack + frame.l110] = t0
-            t0 = mem64[r_s2 + 696]
-            mem64[stack + frame.l111] = t0
-            t0 = mem32[r_s1 + 12]
+            t0 = mem32[r_s1 + 644]
+            mem64[stack + frame.l114] = t0
+            t0 = mem64[r_s1 + 696]
+            mem64[stack + frame.l115] = t0
+            t0 = mem32[r_s3 + 12]
             t1 = 1
             t0 &= t1
             if t0 == 0 then
             t0 = 50
-            mem32[r_s2 + 644] = t0
+            mem32[r_s1 + 644] = t0
             end
             t0 = 640
             mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s1 + 16]
-            t1 = 640
-            if t1 == 0 then
-                t0 = 0
-            else
-                if_arch x86
-                    mov rax, @t0
-                    xor edx, edx
-                    div @t1
-                    mov @t0, rdx
-                elseif_arch aarch64
-                    udiv @r0, @t0, @t1
-                    msub @t0, @r0, @t1, @t0
-                end
-            end
-            t0:32 := t0:32
+            t0 = mem32[r_s3 + 16]
+            t0 &= 63
             t1 := t0
             t0 = mem64[stack + frame.e0]
             t0 += t1
             t0:32 := t0:32
-            mem64[stack + frame.l112] = t0
+            mem64[stack + frame.l116] = t0
             t0 = 480
             mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s1 + 20]
-            t1 = 480
+            t0 = mem32[r_s3 + 20]
+            t1 = 48
             if t1 == 0 then
                 t0 = 0
             else
@@ -11105,14 +11527,14 @@ apply_ev_op:
             t0 = mem64[stack + frame.e0]
             t0 += t1
             t0:32 := t0:32
-            mem64[stack + frame.l113] = t0
-            t0 = mem32[r_s1 + 24]
+            mem64[stack + frame.l117] = t0
+            t0 = mem32[r_s3 + 24]
             t1 = 3
             t0 &= t1
             if t0 == 0 then
             t0 = 263
             mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s1 + 16]
+            t0 = mem32[r_s3 + 16]
             t1 = 160
             if t1 == 0 then
                 t0 = 0
@@ -11132,10 +11554,10 @@ apply_ev_op:
             t0 = mem64[stack + frame.e0]
             t0 += t1
             t0:32 := t0:32
-            mem64[stack + frame.l112] = t0
+            mem64[stack + frame.l116] = t0
             t0 = 197
             mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s1 + 20]
+            t0 = mem32[r_s3 + 20]
             t1 = 120
             if t1 == 0 then
                 t0 = 0
@@ -11155,20 +11577,24 @@ apply_ev_op:
             t0 = mem64[stack + frame.e0]
             t0 += t1
             t0:32 := t0:32
-            mem64[stack + frame.l113] = t0
+            mem64[stack + frame.l117] = t0
             end
-            a0 := r_s2
-            a1 = mem64[stack + frame.l112]
-            a2 = mem64[stack + frame.l113]
+            a0 := r_s1
+            a1 = mem64[stack + frame.l116]
+            a2 = mem64[stack + frame.l117]
             invoke sim.sim_host_resize_display
             a0 := r_s0
             invoke pump_porygon
             t0 := r0
+            r_s2 := t0
+            t0 := r_s2
             if t0 ~= 0 then
-            t0 = mem64[stack + frame.l110]
-            mem32[r_s2 + 644] = t0
-            t0 = mem64[stack + frame.l108]
-            mem32[r_s2 + 656] = t0
+            t0 = mem64[stack + frame.l114]
+            mem32[r_s1 + 644] = t0
+            t0 = mem64[stack + frame.l112]
+            mem32[r_s1 + 656] = t0
+            t0 := r_s2
+            r0 := t0
             goto .ret
             end
             a0 := r_s0
@@ -11184,13 +11610,24 @@ apply_ev_op:
             a4 = 0
             invoke record_porygon_transition
             t0 := r0
-            t0 = mem64[r_s2 + 544]
+            t0 = mem64[r_s1 + 544]
             movi @t1, 20000000
             t0 += t1
-            mem64[r_s2 + 544] = t0
+            mem64[r_s1 + 544] = t0
             a0 := r_s0
             invoke pump_porygon
             t0 := r0
+            r_s2 := t0
+            t0 := r_s2
+            if t0 ~= 0 then
+            t0 = mem64[stack + frame.l114]
+            mem32[r_s1 + 644] = t0
+            t0 = mem64[stack + frame.l112]
+            mem32[r_s1 + 656] = t0
+            t0 := r_s2
+            r0 := t0
+            goto .ret
+            end
             a0 := r_s0
             addr_stack @t0, frame.l4
             a1 := t0
@@ -11204,54 +11641,54 @@ apply_ev_op:
             a4 = 0
             invoke record_porygon_transition
             t0 := r0
-            t0 = mem64[r_s2 + 696]
-            t1 = mem64[stack + frame.l111]
+            t0 = mem64[r_s1 + 696]
+            t1 = mem64[stack + frame.l115]
             if t0 >u t1 then
             a0 := r_s0
             a1 = 15
             invoke mark_combo
             end
-            t0 = mem64[stack + frame.l110]
-            mem32[r_s2 + 644] = t0
-            t0 = mem64[stack + frame.l108]
-            mem32[r_s2 + 656] = t0
+            t0 = mem64[stack + frame.l114]
+            mem32[r_s1 + 644] = t0
+            t0 = mem64[stack + frame.l112]
+            mem32[r_s1 + 656] = t0
             else
             t0 = mem64[stack + frame.l3]
             if t0 == 29 then
-            addr_stack @t0, frame.l114
+            addr_stack @t0, frame.l118
             a0 := t0
             t0 = 144
             a1 := t0
             invoke sim.sk_zero
-            addr_stack @t0, frame.l114
+            addr_stack @t0, frame.l118
             mem64[stack + frame.e0] = t0
             t0 = 223
             t0 = zext16(t0)
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-            addr_stack @t0, frame.l114
+            addr_stack @t0, frame.l118
             t0 += 4
             mem64[stack + frame.e0] = t0
             t0 = 144
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l114
+            addr_stack @t0, frame.l118
             t0 += 24
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l114
+            addr_stack @t0, frame.l118
             t0 += 16
             mem64[stack + frame.e0] = t0
             t0 = 5
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            a0 := r_s2
+            a0 := r_s1
             t0 = mem32[r_s0 + 24]
             a1 := t0
-            addr_stack @t0, frame.l114
+            addr_stack @t0, frame.l118
             a2 := t0
             t0 = 144
             t0:32 := t0:32
@@ -11263,21 +11700,29 @@ apply_ev_op:
             a0 := r_s0
             invoke pump_porygon
             t0 := r0
+            r_s2 := t0
+            t0 := r_s2
             if t0 ~= 0 then
+            t0 := r_s2
+            r0 := t0
             goto .ret
             end
             a0 := r_s0
             addr_stack @t0, frame.l4
             a1 := t0
             invoke snap_porygon_state
-            t0 = mem64[r_s2 + 544]
+            t0 = mem64[r_s1 + 544]
             movi @t1, 31000000000
             t0 += t1
-            mem64[r_s2 + 544] = t0
+            mem64[r_s1 + 544] = t0
             a0 := r_s0
             invoke pump_porygon
             t0 := r0
+            r_s2 := t0
+            t0 := r_s2
             if t0 ~= 0 then
+            t0 := r_s2
+            r0 := t0
             goto .ret
             end
             a0 := r_s0
@@ -11293,7 +11738,7 @@ apply_ev_op:
             a4 = 0
             invoke record_porygon_transition
             t0 := r0
-            t0 = mem32[r_s1 + 12]
+            t0 = mem32[r_s3 + 12]
             t1 = 1
             t0 &= t1
             if t0 == 0 then
@@ -11310,7 +11755,11 @@ apply_ev_op:
             a0 := r_s0
             invoke pump_porygon
             t0 := r0
+            r_s2 := t0
+            t0 := r_s2
             if t0 ~= 0 then
+            t0 := r_s2
+            r0 := t0
             goto .ret
             end
             a0 := r_s0
@@ -11327,39 +11776,43 @@ apply_ev_op:
             invoke record_porygon_transition
             t0 := r0
             else
-            addr_stack @t0, frame.l115
+            addr_stack @t0, frame.l119
             a0 := t0
             a1 = 48
             invoke sim.sk_zero
-            addr_stack @t0, frame.l115
+            addr_stack @t0, frame.l119
             t0 += 16
             mem64[stack + frame.e0] = t0
             t0 = 1
             t0 = zext16(t0)
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-            addr_stack @t0, frame.l115
+            addr_stack @t0, frame.l119
             t0 += 28
             mem64[stack + frame.e0] = t0
             t0 = 4
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l115
+            addr_stack @t0, frame.l119
             t0 += 18
             mem64[stack + frame.e0] = t0
             t0 = 1
             t0 = zext16(t0)
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-            a0 := r_s2
-            addr_stack @t0, frame.l115
+            a0 := r_s1
+            addr_stack @t0, frame.l119
             a1 := t0
             invoke sim.sim_host_push_input
             t0 := r0
             a0 := r_s0
             invoke pump_porygon
             t0 := r0
+            r_s2 := t0
+            t0 := r_s2
             if t0 ~= 0 then
+            t0 := r_s2
+            r0 := t0
             goto .ret
             end
             a0 := r_s0
@@ -11381,58 +11834,62 @@ apply_ev_op:
             if t0 == 30 then
             t0 = mem64[r_s0 + 8]
             t0 = mem64[t0 + 24]
-            mem64[stack + frame.l116] = t0
-            addr_stack @t0, frame.l117
+            mem64[stack + frame.l120] = t0
+            addr_stack @t0, frame.l121
             a0 := t0
             a1 = 48
             invoke sim.sk_zero
-            addr_stack @t0, frame.l117
+            addr_stack @t0, frame.l121
             t0 += 16
             mem64[stack + frame.e0] = t0
             t0 = 1
             t0 = zext16(t0)
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-            addr_stack @t0, frame.l117
+            addr_stack @t0, frame.l121
             t0 += 28
             mem64[stack + frame.e0] = t0
             t0 = 43
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l117
+            addr_stack @t0, frame.l121
             t0 += 20
             mem64[stack + frame.e0] = t0
             t0 = 8
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l117
+            addr_stack @t0, frame.l121
             t0 += 18
             mem64[stack + frame.e0] = t0
             t0 = 1
             t0 = zext16(t0)
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-            a0 := r_s2
-            addr_stack @t0, frame.l117
+            a0 := r_s1
+            addr_stack @t0, frame.l121
             a1 := t0
             invoke sim.sim_host_push_input
             t0 := r0
             a0 := r_s0
             invoke pump_porygon
             t0 := r0
+            r_s2 := t0
+            t0 := r_s2
             if t0 ~= 0 then
+            t0 := r_s2
+            r0 := t0
             goto .ret
             end
             a0 := r_s0
             addr_stack @t0, frame.l4
             a1 := t0
             invoke snap_porygon_state
-            t0 = mem32[r_s1 + 12]
+            t0 = mem32[r_s3 + 12]
             t1 = 1
             t0 &= t1
             if t0 == 0 then
-            a0 = mem64[stack + frame.l116]
+            a0 = mem64[stack + frame.l120]
             a1 = 604
             invoke rd_u32
             t0 := r0
@@ -11441,40 +11898,40 @@ apply_ev_op:
             a1 = 21
             invoke mark_combo
             end
-            addr_stack @t0, frame.l118
+            addr_stack @t0, frame.l122
             a0 := t0
             t0 = 144
             a1 := t0
             invoke sim.sk_zero
-            addr_stack @t0, frame.l118
+            addr_stack @t0, frame.l122
             mem64[stack + frame.e0] = t0
             t0 = 223
             t0 = zext16(t0)
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-            addr_stack @t0, frame.l118
+            addr_stack @t0, frame.l122
             t0 += 4
             mem64[stack + frame.e0] = t0
             t0 = 144
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l118
+            addr_stack @t0, frame.l122
             t0 += 24
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l118
+            addr_stack @t0, frame.l122
             t0 += 16
             mem64[stack + frame.e0] = t0
             t0 = 5
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            a0 := r_s2
+            a0 := r_s1
             t0 = mem32[r_s0 + 24]
             a1 := t0
-            addr_stack @t0, frame.l118
+            addr_stack @t0, frame.l122
             a2 := t0
             t0 = 144
             t0:32 := t0:32
@@ -11486,7 +11943,11 @@ apply_ev_op:
             a0 := r_s0
             invoke pump_porygon
             t0 := r0
+            r_s2 := t0
+            t0 := r_s2
             if t0 ~= 0 then
+            t0 := r_s2
+            r0 := t0
             goto .ret
             end
             a0 := r_s0
@@ -11503,27 +11964,27 @@ apply_ev_op:
             invoke record_porygon_transition
             t0 := r0
             else
-            addr_stack @t0, frame.l117
+            addr_stack @t0, frame.l121
             t0 += 28
             mem64[stack + frame.e0] = t0
             t0 = 226
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l117
+            addr_stack @t0, frame.l121
             t0 += 20
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l117
+            addr_stack @t0, frame.l121
             t0 += 18
             mem64[stack + frame.e0] = t0
             t0 = 2
             t0 = zext16(t0)
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-            a0 := r_s2
-            addr_stack @t0, frame.l117
+            a0 := r_s1
+            addr_stack @t0, frame.l121
             a1 := t0
             invoke sim.sim_host_push_input
             t0 := r0
@@ -11531,30 +11992,30 @@ apply_ev_op:
             else
             t0 = mem64[stack + frame.l3]
             if t0 == 31 then
-            t0 = mem32[r_s2 + 644]
-            mem64[stack + frame.l119] = t0
-            t0 = mem64[r_s2 + 696]
-            mem64[stack + frame.l120] = t0
+            t0 = mem32[r_s1 + 644]
+            mem64[stack + frame.l123] = t0
+            t0 = mem64[r_s1 + 696]
+            mem64[stack + frame.l124] = t0
             t0 = 75
-            mem32[r_s2 + 644] = t0
-            addr_stack @t0, frame.l121
+            mem32[r_s1 + 644] = t0
+            addr_stack @t0, frame.l125
             a0 := t0
             a1 = 48
             invoke sim.sk_zero
-            addr_stack @t0, frame.l121
+            addr_stack @t0, frame.l125
             t0 += 16
             mem64[stack + frame.e0] = t0
             t0 = 1
             t0 = zext16(t0)
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-            addr_stack @t0, frame.l121
+            addr_stack @t0, frame.l125
             t0 += 28
             mem64[stack + frame.e0] = t0
             t0 = 22
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l121
+            addr_stack @t0, frame.l125
             t0 += 20
             mem64[stack + frame.e0] = t0
             t0 = 16
@@ -11563,42 +12024,1417 @@ apply_ev_op:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l121
+            addr_stack @t0, frame.l125
             t0 += 18
             mem64[stack + frame.e0] = t0
             t0 = 1
             t0 = zext16(t0)
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-            a0 := r_s2
-            addr_stack @t0, frame.l121
+            a0 := r_s1
+            addr_stack @t0, frame.l125
             a1 := t0
             invoke sim.sim_host_push_input
             t0 := r0
-            addr_stack @t0, frame.l121
+            addr_stack @t0, frame.l125
             t0 += 18
             mem64[stack + frame.e0] = t0
             t0 = 2
             t0 = zext16(t0)
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-            a0 := r_s2
-            addr_stack @t0, frame.l121
+            a0 := r_s1
+            addr_stack @t0, frame.l125
             a1 := t0
             invoke sim.sim_host_push_input
             t0 := r0
             a0 := r_s0
             invoke pump_porygon
             t0 := r0
-            t0 = mem64[r_s2 + 696]
-            t1 = mem64[stack + frame.l120]
+            r_s2 := t0
+            t0 = mem64[r_s1 + 696]
+            t1 = mem64[stack + frame.l124]
             if t0 >u t1 then
             a0 := r_s0
             a1 = 16
             invoke mark_combo
             end
-            t0 = mem64[stack + frame.l119]
-            mem32[r_s2 + 644] = t0
+            t0 = mem64[stack + frame.l123]
+            mem32[r_s1 + 644] = t0
+            t0 := r_s2
+            if t0 ~= 0 then
+            t0 := r_s2
+            r0 := t0
+            goto .ret
+            end
+            else
+            t0 = mem64[stack + frame.l3]
+            if t0 == 32 then
+            t0 = mem64[r_s0 + 8]
+            t0 = mem64[t0 + 24]
+            r_s4 := t0
+            t0 = mem64[r_s0 + 8]
+            t0 = mem64[t0 + 32]
+            mem64[stack + frame.l127] = t0
+            a0 := r_s4
+            a1 = 1460
+            invoke rd_u32
+            t0 := r0
+            if t0 ~= 0 then
+                goto .L171
+            end
+            a0 := r_s4
+            a1 = 1568
+            invoke rd_u32
+            t0 := r0
+            if t0 ~= 0 then
+                goto .L171
+            end
+            a0 := r_s4
+            a1 = 136
+            invoke rd_u32
+            t0 := r0
+            mem64[stack + frame.l128] = t0
+            t0 = 0
+            mem64[stack + frame.l129] = t0
+            t0 = 0
+            mem64[stack + frame.l130] = t0
+            .L172:
+            t0 = mem64[stack + frame.l130]
+            mem64[stack + frame.e0] = t0
+            t0 = 32
+            t0:32 := t0:32
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
+            if t0 >=u t1 then
+                goto .L173
+            end
+            a0 = mem64[stack + frame.l127]
+            a1 = mem64[stack + frame.l130]
+            invoke slot_ptr
+            t0 := r0
+            mem64[stack + frame.l131] = t0
+            t0 = mem64[stack + frame.l131]
+            t0 = mem32[t0]
+            if t0 <u 2 then
+                goto .L174
+            end
+            t0 = mem64[stack + frame.l131]
+            t0 = mem32[t0 + 360]
+            if t0 ~= 0 then
+                goto .L174
+            end
+            t0 = mem64[stack + frame.l131]
+            t0 = mem32[t0 + 8]
+            mem64[stack + frame.e0] = t0
+            t0 = 1
+            t0:32 := t0:32
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
+            if t0 ~= t1 then
+                goto .L174
+            end
+            t0 = mem64[stack + frame.l131]
+            t0 = mem32[t0 + 32]
+            t1 = mem64[stack + frame.l128]
+            if t0 ~= t1 then
+                goto .L174
+            end
+            t0 = mem64[stack + frame.l129]
+            t0 += 1
+            t0:32 := t0:32
+            mem64[stack + frame.l129] = t0
+            .L174:
+            t0 = mem64[stack + frame.l130]
+            t0 += 1
+            t0:32 := t0:32
+            mem64[stack + frame.l130] = t0
+            goto .L172
+            .L173:
+            .L175:
+            t0 = mem64[stack + frame.l129]
+            if t0 >=u 2 then
+                goto .L176
+            end
+            a0 := r_s0
+            t0 = 1
+            t0:32 := t0:32
+            a1 := t0
+            a2 = 160
+            a3 = 110
+            movi @a4, 4281567436
+            a5 = 0
+            invoke open_synthetic_client
+            t0 := r0
+            mem64[stack + frame.l132] = t0
+            t0 = mem64[stack + frame.l132]
+            if t0 <s 0 then
+            goto .L176
+            end
+            t0 := r_s0
+            t0 += 440
+            t0 += 48
+            mem64[stack + frame.e0] = t0
+            t0 := r_s0
+            t0 += 440
+            t0 = mem64[t0 + 48]
+            t0 += 1
+            t1 = mem64[stack + frame.e0]
+            mem64[t1] = t0
+            t0 = mem64[stack + frame.l129]
+            t0 += 1
+            t0:32 := t0:32
+            mem64[stack + frame.l129] = t0
+            goto .L175
+            .L176:
+            a0 := r_s0
+            invoke pump_porygon
+            t0 := r0
+            r_s2 := t0
+            t0 := r_s2
+            if t0 ~= 0 then
+            t0 := r_s2
+            r0 := t0
+            goto .ret
+            end
+            a0 := r_s4
+            a1 = 144
+            invoke rd_u32
+            t0 := r0
+            if t0 == 0 then
+            a0 := r_s0
+            t0 = 207
+            t0 = zext16(t0)
+            a1 := t0
+            a2 = 0
+            a3 = 0
+            a4 = 0
+            a5 = 0
+            invoke send_shell_hdr
+            t0 := r0
+            a0 := r_s0
+            invoke pump_porygon
+            t0 := r0
+            r_s2 := t0
+            t0 := r_s2
+            if t0 ~= 0 then
+            t0 := r_s2
+            r0 := t0
+            goto .ret
+            end
+            end
+            t0 = mem64[r_s1 + 544]
+            movi @t1, 170000000
+            t0 += t1
+            mem64[r_s1 + 544] = t0
+            a0 := r_s0
+            invoke pump_porygon
+            t0 := r0
+            r_s2 := t0
+            t0 := r_s2
+            if t0 ~= 0 then
+            t0 := r_s2
+            r0 := t0
+            goto .ret
+            end
+            t0 = 0
+            mem64[stack + frame.l133] = t0
+            .L177:
+            t0 = mem64[stack + frame.l133]
+            if t0 >=u 6 then
+                goto .L178
+            end
+            a0 := r_s4
+            a1 = 596
+            invoke rd_u32
+            t0 := r0
+            movi @t1, 65536
+            if t0 <u t1 then
+                goto .L179
+            end
+            a0 := r_s4
+            a1 = 116
+            invoke rd_u32
+            t0 := r0
+            if t0 ~= 0 then
+                goto .L179
+            end
+            goto .L178
+            .L179:
+            t0 = mem64[r_s1 + 544]
+            movi @t1, 20000000
+            t0 += t1
+            mem64[r_s1 + 544] = t0
+            a0 := r_s0
+            invoke pump_porygon
+            t0 := r0
+            r_s2 := t0
+            t0 := r_s2
+            if t0 ~= 0 then
+            t0 := r_s2
+            r0 := t0
+            goto .ret
+            end
+            t0 = mem64[stack + frame.l133]
+            t0 += 1
+            t0:32 := t0:32
+            mem64[stack + frame.l133] = t0
+            goto .L177
+            .L178:
+            a0 := r_s4
+            a1 = 88
+            invoke rd_u32
+            t0 := r0
+            mem64[stack + frame.l134] = t0
+            a0 := r_s4
+            a1 = 92
+            invoke rd_u32
+            t0 := r0
+            mem64[stack + frame.l135] = t0
+            a0 := r_s4
+            a1 = 136
+            invoke rd_u32
+            t0 := r0
+            mem64[stack + frame.l128] = t0
+            a0 := r_s4
+            a1 = 144
+            invoke rd_u32
+            t0 := r0
+            if t0 == 0 then
+                goto .L180
+            end
+            t0 = mem64[stack + frame.l134]
+            if t0 <=u 0 then
+                goto .L180
+            end
+            t0 = mem64[stack + frame.l135]
+            if t0 <=u 0 then
+                goto .L180
+            end
+            t0 = 0
+            mem64[stack + frame.l136] = t0
+            t0 = 0
+            mem64[stack + frame.l130] = t0
+            .L181:
+            t0 = mem64[stack + frame.l130]
+            mem64[stack + frame.e0] = t0
+            t0 = 32
+            t0:32 := t0:32
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
+            if t0 >=u t1 then
+                goto .L182
+            end
+            t0 = mem64[stack + frame.l136]
+            if t0 >=u 2 then
+                goto .L182
+            end
+            a0 = mem64[stack + frame.l127]
+            a1 = mem64[stack + frame.l130]
+            invoke slot_ptr
+            t0 := r0
+            mem64[stack + frame.l137] = t0
+            t0 = mem64[stack + frame.l137]
+            t0 = mem32[t0]
+            if t0 <u 2 then
+                goto .L183
+            end
+            t0 = mem64[stack + frame.l137]
+            t0 = mem32[t0 + 360]
+            if t0 ~= 0 then
+                goto .L183
+            end
+            t0 = mem64[stack + frame.l137]
+            t0 = mem32[t0 + 8]
+            mem64[stack + frame.e0] = t0
+            t0 = 1
+            t0:32 := t0:32
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
+            if t0 ~= t1 then
+                goto .L183
+            end
+            t0 = mem64[stack + frame.l137]
+            t0 = mem32[t0 + 32]
+            t1 = mem64[stack + frame.l128]
+            if t0 ~= t1 then
+                goto .L183
+            end
+            t0 = mem64[stack + frame.l137]
+            t0 = smem32[t0 + 248]
+            if t0 <=s 0 then
+                goto .L183
+            end
+            t0 = mem64[stack + frame.l137]
+            t0 = smem32[t0 + 252]
+            if t0 <=s 0 then
+                goto .L183
+            end
+            t0 = mem64[stack + frame.l137]
+            t0 = smem32[t0 + 240]
+            mem64[stack + frame.e0] = t0
+            t0 = mem64[stack + frame.l137]
+            t0 = smem32[t0 + 248]
+            t1 = 2
+            if t1 == 0 then
+                t0 = 0
+            else
+                if_arch x86
+                    cmp @t1, -1
+                    je .L184
+                    mov rax, @t0
+                    cqo
+                    idiv @t1
+                    mov @t0, rax
+                    jmp .L185
+                .L184:
+                    neg @t0
+                .L185:
+                elseif_arch aarch64
+                    sdiv @t0, @t0, @t1
+                end
+            end
+            t0 = sext32(t0)
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
+            t0 += t1
+            t0 = sext32(t0)
+            mem64[stack + frame.l138] = t0
+            t0 = mem64[stack + frame.l137]
+            t0 = smem32[t0 + 244]
+            mem64[stack + frame.e0] = t0
+            t0 = mem64[stack + frame.l137]
+            t0 = smem32[t0 + 252]
+            t1 = 2
+            if t1 == 0 then
+                t0 = 0
+            else
+                if_arch x86
+                    cmp @t1, -1
+                    je .L186
+                    mov rax, @t0
+                    cqo
+                    idiv @t1
+                    mov @t0, rax
+                    jmp .L187
+                .L186:
+                    neg @t0
+                .L187:
+                elseif_arch aarch64
+                    sdiv @t0, @t0, @t1
+                end
+            end
+            t0 = sext32(t0)
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
+            t0 += t1
+            t0 = sext32(t0)
+            mem64[stack + frame.l139] = t0
+            t0 = mem64[stack + frame.l138]
+            if t0 <s 1 then
+            t0 = 1
+            mem64[stack + frame.l138] = t0
+            end
+            t0 = mem64[stack + frame.l139]
+            if t0 <s 1 then
+            t0 = 1
+            mem64[stack + frame.l139] = t0
+            end
+            t0 = mem64[stack + frame.l138]
+            t1 = 32767
+            t0 *= t1
+            mem64[stack + frame.e0] = t0
+            t0 = mem64[stack + frame.l134]
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
+            if t1 == 0 then
+                t0 = 0
+            else
+                if_arch x86
+                    mov rax, @t0
+                    xor edx, edx
+                    div @t1
+                    mov @t0, rax
+                elseif_arch aarch64
+                    udiv @t0, @t0, @t1
+                end
+            end
+            t0 = sext32(t0)
+            mem64[stack + frame.l140] = t0
+            t0 = mem64[stack + frame.l139]
+            t1 = 32767
+            t0 *= t1
+            mem64[stack + frame.e0] = t0
+            t0 = mem64[stack + frame.l135]
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
+            if t1 == 0 then
+                t0 = 0
+            else
+                if_arch x86
+                    mov rax, @t0
+                    xor edx, edx
+                    div @t1
+                    mov @t0, rax
+                elseif_arch aarch64
+                    udiv @t0, @t0, @t1
+                end
+            end
+            t0 = sext32(t0)
+            mem64[stack + frame.l141] = t0
+            t0 = mem64[stack + frame.l140]
+            t1 = 32760
+            if t0 >s t1 then
+            t0 = 32760
+            mem64[stack + frame.l140] = t0
+            end
+            t0 = mem64[stack + frame.l141]
+            t1 = 32760
+            if t0 >s t1 then
+            t0 = 32760
+            mem64[stack + frame.l141] = t0
+            end
+            addr_stack @t0, frame.l142
+            a0 := t0
+            a1 = 48
+            invoke sim.sk_zero
+            addr_stack @t0, frame.l142
+            t0 += 16
+            mem64[stack + frame.e0] = t0
+            t0 = 3
+            t0 = zext16(t0)
+            t1 = mem64[stack + frame.e0]
+            mem16[t1] = t0
+            addr_stack @t0, frame.l142
+            t0 += 18
+            mem64[stack + frame.e0] = t0
+            t0 = 1
+            t0 = zext16(t0)
+            t1 = mem64[stack + frame.e0]
+            mem16[t1] = t0
+            addr_stack @t0, frame.l142
+            t0 += 40
+            mem64[stack + frame.e0] = t0
+            t0 = mem64[stack + frame.l140]
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+            addr_stack @t0, frame.l142
+            t0 += 44
+            mem64[stack + frame.e0] = t0
+            t0 = mem64[stack + frame.l141]
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+            a0 := r_s1
+            addr_stack @t0, frame.l142
+            a1 := t0
+            invoke sim.sim_host_push_input
+            t0 := r0
+            a0 := r_s0
+            invoke pump_porygon
+            t0 := r0
+            r_s2 := t0
+            t0 := r_s2
+            if t0 ~= 0 then
+            t0 := r_s2
+            r0 := t0
+            goto .ret
+            end
+            t0 = mem64[stack + frame.l136]
+            t0 += 1
+            t0:32 := t0:32
+            mem64[stack + frame.l136] = t0
+            .L183:
+            t0 = mem64[stack + frame.l130]
+            t0 += 1
+            t0:32 := t0:32
+            mem64[stack + frame.l130] = t0
+            goto .L181
+            .L182:
+            .L180:
+            t0 = 0
+            mem64[stack + frame.l143] = t0
+            t0 = 0
+            mem64[stack + frame.l144] = t0
+            t0 = 0
+            mem64[stack + frame.l145] = t0
+            .L188:
+            t0 = mem64[stack + frame.l143]
+            if t0 >=u 8 then
+                goto .L189
+            end
+            t0 := r_s0
+            t0 += 56
+            mem64[stack + frame.e0] = t0
+            t0 = mem64[stack + frame.l143]
+            t1 = 48
+            t0 *= t1
+            t1 = mem64[stack + frame.e0]
+            t0 += t1
+            t0 = mem32[t0]
+            if t0 ~= 0 then
+            t0 = mem64[stack + frame.l144]
+            if t0 ~= 0 then
+                goto .L190
+            end
+            t0 := r_s0
+            t0 += 56
+            mem64[stack + frame.e0] = t0
+            t0 = mem64[stack + frame.l143]
+            t1 = 48
+            t0 *= t1
+            t1 = mem64[stack + frame.e0]
+            t0 += t1
+            t0 = mem32[t0 + 8]
+            mem64[stack + frame.e0] = t0
+            t0 = 1
+            t0:32 := t0:32
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
+            if t0 ~= t1 then
+                goto .L190
+            end
+            t0 := r_s0
+            t0 += 56
+            mem64[stack + frame.e0] = t0
+            t0 = mem64[stack + frame.l143]
+            t1 = 48
+            t0 *= t1
+            t1 = mem64[stack + frame.e0]
+            t0 += t1
+            t0 += 28
+            mem64[stack + frame.e0] = t0
+            t0 := r_s0
+            t0 += 56
+            mem64[stack + frame.e1] = t0
+            t0 = mem64[stack + frame.l143]
+            t1 = 48
+            t0 *= t1
+            t1 = mem64[stack + frame.e1]
+            t0 += t1
+            t0 = mem32[t0 + 28]
+            t0 += 1
+            t0:32 := t0:32
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+            addr_stack @t0, frame.l146
+            a0 := t0
+            a1 = 24
+            invoke sim.sk_zero
+            addr_stack @t0, frame.l146
+            mem64[stack + frame.e0] = t0
+            t0 = 3
+            t0 = zext16(t0)
+            t1 = mem64[stack + frame.e0]
+            mem16[t1] = t0
+            addr_stack @t0, frame.l146
+            t0 += 4
+            mem64[stack + frame.e0] = t0
+            t0 = 24
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+            addr_stack @t0, frame.l146
+            t0 += 8
+            mem64[stack + frame.e0] = t0
+            t0 := r_s0
+            t0 += 56
+            mem64[stack + frame.e1] = t0
+            t0 = mem64[stack + frame.l143]
+            t1 = 48
+            t0 *= t1
+            t1 = mem64[stack + frame.e1]
+            t0 += t1
+            t0 = mem32[t0 + 28]
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+            addr_stack @t0, frame.l146
+            t0 += 16
+            mem64[stack + frame.e0] = t0
+            t0 = 0
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+            a0 := r_s1
+            t0 := r_s0
+            t0 += 56
+            mem64[stack + frame.e0] = t0
+            t0 = mem64[stack + frame.l143]
+            t1 = 48
+            t0 *= t1
+            t1 = mem64[stack + frame.e0]
+            t0 += t1
+            t0 = mem32[t0 + 4]
+            a1 := t0
+            addr_stack @t0, frame.l146
+            a2 := t0
+            a3 = 24
+            a4 = 0
+            a5 = 0
+            invoke sim.sim_host_send_chan
+            t0 := r0
+            t0 = 1
+            mem64[stack + frame.l144] = t0
+            goto .L191
+            .L190:
+            t0 = mem64[stack + frame.l145]
+            if t0 ~= 0 then
+                goto .L192
+            end
+            t0 := r_s0
+            t0 += 56
+            mem64[stack + frame.e0] = t0
+            t0 = mem64[stack + frame.l143]
+            t1 = 48
+            t0 *= t1
+            t1 = mem64[stack + frame.e0]
+            t0 += t1
+            t0 = mem32[t0 + 8]
+            mem64[stack + frame.e0] = t0
+            t0 = 2
+            t0:32 := t0:32
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
+            if t0 ~= t1 then
+                goto .L192
+            end
+            t0 := r_s0
+            t0 += 56
+            mem64[stack + frame.e0] = t0
+            t0 = mem64[stack + frame.l143]
+            t1 = 48
+            t0 *= t1
+            t1 = mem64[stack + frame.e0]
+            t0 += t1
+            t0 += 28
+            mem64[stack + frame.e0] = t0
+            t0 := r_s0
+            t0 += 56
+            mem64[stack + frame.e1] = t0
+            t0 = mem64[stack + frame.l143]
+            t1 = 48
+            t0 *= t1
+            t1 = mem64[stack + frame.e1]
+            t0 += t1
+            t0 = mem32[t0 + 28]
+            t0 += 1
+            t0:32 := t0:32
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+            addr_stack @t0, frame.l147
+            a0 := t0
+            a1 = 24
+            invoke sim.sk_zero
+            addr_stack @t0, frame.l147
+            mem64[stack + frame.e0] = t0
+            t0 = 3
+            t0 = zext16(t0)
+            t1 = mem64[stack + frame.e0]
+            mem16[t1] = t0
+            addr_stack @t0, frame.l147
+            t0 += 4
+            mem64[stack + frame.e0] = t0
+            t0 = 24
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+            addr_stack @t0, frame.l147
+            t0 += 8
+            mem64[stack + frame.e0] = t0
+            t0 := r_s0
+            t0 += 56
+            mem64[stack + frame.e1] = t0
+            t0 = mem64[stack + frame.l143]
+            t1 = 48
+            t0 *= t1
+            t1 = mem64[stack + frame.e1]
+            t0 += t1
+            t0 = mem32[t0 + 28]
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+            addr_stack @t0, frame.l147
+            t0 += 16
+            mem64[stack + frame.e0] = t0
+            t0 = 0
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+            a0 := r_s1
+            t0 := r_s0
+            t0 += 56
+            mem64[stack + frame.e0] = t0
+            t0 = mem64[stack + frame.l143]
+            t1 = 48
+            t0 *= t1
+            t1 = mem64[stack + frame.e0]
+            t0 += t1
+            t0 = mem32[t0 + 4]
+            a1 := t0
+            addr_stack @t0, frame.l147
+            a2 := t0
+            a3 = 24
+            a4 = 0
+            a5 = 0
+            invoke sim.sim_host_send_chan
+            t0 := r0
+            t0 = 1
+            mem64[stack + frame.l145] = t0
+            .L192:
+            .L191:
+            end
+            t0 = mem64[stack + frame.l143]
+            t0 += 1
+            t0:32 := t0:32
+            mem64[stack + frame.l143] = t0
+            goto .L188
+            .L189:
+            a0 := r_s0
+            invoke pump_porygon
+            t0 := r0
+            r_s2 := t0
+            t0 := r_s2
+            if t0 ~= 0 then
+            t0 := r_s2
+            r0 := t0
+            goto .ret
+            end
+            t0 = mem32[r_s3 + 12]
+            t1 = 1
+            t0 &= t1
+            if t0 ~= 0 then
+            a0 := r_s4
+            a1 = 144
+            invoke rd_u32
+            t0 := r0
+            if t0 == 0 then
+                goto .L193
+            end
+            a0 := r_s4
+            a1 = 1460
+            invoke rd_u32
+            t0 := r0
+            if t0 ~= 0 then
+                goto .L193
+            end
+            a0 := r_s4
+            a1 = 1568
+            invoke rd_u32
+            t0 := r0
+            if t0 ~= 0 then
+                goto .L193
+            end
+            a0 := r_s4
+            a1 = 1376
+            invoke rd_u32
+            t0 := r0
+            if t0 <u 255 then
+                goto .L193
+            end
+            a0 := r_s4
+            a1 = 1440
+            invoke rd_u64
+            t0 := r0
+            if t0 == 0 then
+                goto .L193
+            end
+            a0 := r_s4
+            a1 = 1456
+            invoke rd_u32
+            t0 := r0
+            if t0 ~= 1 then
+            t0 = 18
+            r0 := t0
+            goto .ret
+            end
+            .L193:
+            a0 := r_s4
+            a1 = 80
+            invoke rd_u64
+            t0 := r0
+            mem64[stack + frame.l148] = t0
+            addr_stack @t0, frame.l149
+            a0 := t0
+            t0 = 144
+            a1 := t0
+            invoke sim.sk_zero
+            addr_stack @t0, frame.l149
+            mem64[stack + frame.e0] = t0
+            t0 = 223
+            t0 = zext16(t0)
+            t1 = mem64[stack + frame.e0]
+            mem16[t1] = t0
+            addr_stack @t0, frame.l149
+            t0 += 4
+            mem64[stack + frame.e0] = t0
+            t0 = 144
+            t0:32 := t0:32
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+            addr_stack @t0, frame.l149
+            t0 += 24
+            mem64[stack + frame.e0] = t0
+            t0 = 0
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+            addr_stack @t0, frame.l149
+            t0 += 16
+            mem64[stack + frame.e0] = t0
+            t0 = 5
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+            a0 := r_s1
+            t0 = mem32[r_s0 + 24]
+            a1 := t0
+            addr_stack @t0, frame.l149
+            a2 := t0
+            t0 = 144
+            t0:32 := t0:32
+            a3 := t0
+            a4 = 0
+            a5 = 0
+            invoke sim.sim_host_send_chan
+            t0 := r0
+            a0 := r_s0
+            invoke pump_porygon
+            t0 := r0
+            r_s2 := t0
+            t0 := r_s2
+            if t0 ~= 0 then
+            t0 := r_s2
+            r0 := t0
+            goto .ret
+            end
+            t0 = 0
+            mem64[stack + frame.l150] = t0
+            .L194:
+            t0 = mem64[stack + frame.l150]
+            if t0 >=u 4 then
+                goto .L195
+            end
+            a0 := r_s4
+            a1 = 80
+            invoke rd_u64
+            t0 := r0
+            t1 = mem64[stack + frame.l148]
+            if t0 == t1 then
+                goto .L196
+            end
+            a0 := r_s4
+            a1 = 116
+            invoke rd_u32
+            t0 := r0
+            if t0 == 0 then
+                goto .L195
+            end
+            .L196:
+            t0 = mem64[r_s1 + 544]
+            movi @t1, 20000000
+            t0 += t1
+            mem64[r_s1 + 544] = t0
+            a0 := r_s0
+            invoke pump_porygon
+            t0 := r0
+            r_s2 := t0
+            t0 := r_s2
+            if t0 ~= 0 then
+            t0 := r_s2
+            r0 := t0
+            goto .ret
+            end
+            t0 = mem64[stack + frame.l150]
+            t0 += 1
+            t0:32 := t0:32
+            mem64[stack + frame.l150] = t0
+            goto .L194
+            .L195:
+            a0 := r_s4
+            a1 = 1460
+            invoke rd_u32
+            t0 := r0
+            if t0 == 0 then
+                goto .L197
+            end
+            a0 := r_s4
+            a1 = 1568
+            invoke rd_u32
+            t0 := r0
+            if t0 ~= 0 then
+                goto .L197
+            end
+            a0 := r_s4
+            a1 = 1440
+            invoke rd_u64
+            t0 := r0
+            if t0 == 0 then
+                goto .L197
+            end
+            a0 := r_s4
+            a1 = 80
+            invoke rd_u64
+            t0 := r0
+            t1 = mem64[stack + frame.l148]
+            if t0 <=u t1 then
+                goto .L197
+            end
+            a0 := r_s4
+            a1 = 1456
+            invoke rd_u32
+            t0 := r0
+            if t0 ~= 2 then
+            t0 = 18
+            r0 := t0
+            goto .ret
+            end
+            .L197:
+            a0 := r_s0
+            t0 = 225
+            t0 = zext16(t0)
+            a1 := t0
+            a2 = 0
+            a3 = 0
+            a4 = 0
+            a5 = 0
+            invoke send_shell_hdr
+            t0 := r0
+            a0 := r_s0
+            invoke pump_porygon
+            t0 := r0
+            r_s2 := t0
+            t0 := r_s2
+            if t0 ~= 0 then
+            t0 := r_s2
+            r0 := t0
+            goto .ret
+            end
+            a0 := r_s4
+            a1 = 80
+            invoke rd_u64
+            t0 := r0
+            mem64[stack + frame.l151] = t0
+            a0 := r_s0
+            t0 = 207
+            t0 = zext16(t0)
+            a1 := t0
+            a2 = 0
+            a3 = 0
+            a4 = 0
+            a5 = 0
+            invoke send_shell_hdr
+            t0 := r0
+            a0 := r_s0
+            invoke pump_porygon
+            t0 := r0
+            r_s2 := t0
+            t0 := r_s2
+            if t0 ~= 0 then
+            t0 := r_s2
+            r0 := t0
+            goto .ret
+            end
+            t0 = mem64[r_s1 + 544]
+            movi @t1, 170000000
+            t0 += t1
+            mem64[r_s1 + 544] = t0
+            a0 := r_s0
+            invoke pump_porygon
+            t0 := r0
+            r_s2 := t0
+            t0 := r_s2
+            if t0 ~= 0 then
+            t0 := r_s2
+            r0 := t0
+            goto .ret
+            end
+            t0 = 0
+            mem64[stack + frame.l152] = t0
+            .L198:
+            t0 = mem64[stack + frame.l152]
+            if t0 >=u 6 then
+                goto .L199
+            end
+            a0 := r_s4
+            a1 = 80
+            invoke rd_u64
+            t0 := r0
+            t1 = mem64[stack + frame.l151]
+            if t0 == t1 then
+                goto .L200
+            end
+            a0 := r_s4
+            a1 = 596
+            invoke rd_u32
+            t0 := r0
+            movi @t1, 65536
+            if t0 <u t1 then
+                goto .L200
+            end
+            a0 := r_s4
+            a1 = 116
+            invoke rd_u32
+            t0 := r0
+            if t0 == 0 then
+                goto .L199
+            end
+            .L200:
+            t0 = mem64[r_s1 + 544]
+            movi @t1, 20000000
+            t0 += t1
+            mem64[r_s1 + 544] = t0
+            a0 := r_s0
+            invoke pump_porygon
+            t0 := r0
+            r_s2 := t0
+            t0 := r_s2
+            if t0 ~= 0 then
+            t0 := r_s2
+            r0 := t0
+            goto .ret
+            end
+            t0 = mem64[stack + frame.l152]
+            t0 += 1
+            t0:32 := t0:32
+            mem64[stack + frame.l152] = t0
+            goto .L198
+            .L199:
+            a0 := r_s4
+            a1 = 144
+            invoke rd_u32
+            t0 := r0
+            if t0 == 0 then
+                goto .L201
+            end
+            a0 := r_s4
+            a1 = 1460
+            invoke rd_u32
+            t0 := r0
+            if t0 ~= 0 then
+                goto .L201
+            end
+            a0 := r_s4
+            a1 = 1568
+            invoke rd_u32
+            t0 := r0
+            if t0 ~= 0 then
+                goto .L201
+            end
+            a0 := r_s4
+            a1 = 1376
+            invoke rd_u32
+            t0 := r0
+            if t0 <u 255 then
+                goto .L201
+            end
+            a0 := r_s4
+            a1 = 1440
+            invoke rd_u64
+            t0 := r0
+            if t0 == 0 then
+                goto .L201
+            end
+            a0 := r_s4
+            a1 = 80
+            invoke rd_u64
+            t0 := r0
+            t1 = mem64[stack + frame.l151]
+            if t0 <=u t1 then
+                goto .L201
+            end
+            a0 := r_s4
+            a1 = 1456
+            invoke rd_u32
+            t0 := r0
+            if t0 ~= 1 then
+            t0 = 18
+            r0 := t0
+            goto .ret
+            end
+            .L201:
+            end
+            .L171:
+            else
+            t0 = mem64[stack + frame.l3]
+            if t0 == 33 then
+            t0 = mem64[r_s0 + 8]
+            t0 = mem64[t0 + 24]
+            mem64[stack + frame.l153] = t0
+            a0 = mem64[stack + frame.l153]
+            a1 = 1460
+            invoke rd_u32
+            t0 := r0
+            if t0 ~= 0 then
+                goto .L202
+            end
+            a0 = mem64[stack + frame.l153]
+            a1 = 1568
+            invoke rd_u32
+            t0 := r0
+            if t0 ~= 0 then
+                goto .L202
+            end
+            t0 = 1
+            t0 = -t0
+            t0 = sext32(t0)
+            mem64[stack + frame.l154] = t0
+            t0 = 0
+            mem64[stack + frame.l155] = t0
+            .L203:
+            t0 = mem64[stack + frame.l155]
+            if t0 >=u 8 then
+                goto .L204
+            end
+            t0 := r_s0
+            t0 += 56
+            mem64[stack + frame.e0] = t0
+            t0 = mem64[stack + frame.l155]
+            t1 = 48
+            t0 *= t1
+            t1 = mem64[stack + frame.e0]
+            t0 += t1
+            t0 = mem32[t0]
+            if t0 == 0 then
+                goto .L205
+            end
+            t0 := r_s0
+            t0 += 56
+            mem64[stack + frame.e0] = t0
+            t0 = mem64[stack + frame.l155]
+            t1 = 48
+            t0 *= t1
+            t1 = mem64[stack + frame.e0]
+            t0 += t1
+            t0 = mem32[t0 + 8]
+            mem64[stack + frame.e0] = t0
+            t0 = 1
+            t0:32 := t0:32
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
+            if t0 ~= t1 then
+                goto .L205
+            end
+            t0 = mem64[stack + frame.l155]
+            t0 = sext32(t0)
+            mem64[stack + frame.l154] = t0
+            goto .L204
+            .L205:
+            t0 = mem64[stack + frame.l155]
+            t0 += 1
+            t0:32 := t0:32
+            mem64[stack + frame.l155] = t0
+            goto .L203
+            .L204:
+            t0 = mem64[stack + frame.l154]
+            if t0 <s 0 then
+            a0 := r_s0
+            t0 = 1
+            t0:32 := t0:32
+            a1 := t0
+            a2 = 160
+            a3 = 110
+            movi @a4, 4283804279
+            a5 = 0
+            invoke open_synthetic_client
+            t0 := r0
+            mem64[stack + frame.l154] = t0
+            t0 = mem64[stack + frame.l154]
+            if t0 >=s 0 then
+            t0 := r_s0
+            t0 += 440
+            t0 += 48
+            mem64[stack + frame.e0] = t0
+            t0 := r_s0
+            t0 += 440
+            t0 = mem64[t0 + 48]
+            t0 += 1
+            t1 = mem64[stack + frame.e0]
+            mem64[t1] = t0
+            a0 := r_s0
+            invoke pump_porygon
+            t0 := r0
+            r_s2 := t0
+            t0 := r_s2
+            if t0 ~= 0 then
+            t0 := r_s2
+            r0 := t0
+            goto .ret
+            end
+            end
+            end
+            t0 = mem64[stack + frame.l154]
+            if t0 <s 0 then
+                goto .L206
+            end
+            t0 := r_s0
+            t0 += 56
+            mem64[stack + frame.e0] = t0
+            t0 = mem64[stack + frame.l154]
+            t0:32 := t0:32
+            t1 = 48
+            t0 *= t1
+            t1 = mem64[stack + frame.e0]
+            t0 += t1
+            t0 = mem32[t0]
+            if t0 == 0 then
+                goto .L206
+            end
+            addr_stack @t0, frame.l156
+            mem64[stack + frame.e0] = t0
+            t0 = 7
+            t0 = zext16(t0)
+            t1 = mem64[stack + frame.e0]
+            mem16[t1] = t0
+            addr_stack @t0, frame.l156
+            t0 += 2
+            mem64[stack + frame.e0] = t0
+            t0 = 0
+            t1 = mem64[stack + frame.e0]
+            mem16[t1] = t0
+            addr_stack @t0, frame.l156
+            t0 += 4
+            mem64[stack + frame.e0] = t0
+            t0 = 16
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+            addr_stack @t0, frame.l156
+            t0 += 8
+            mem64[stack + frame.e0] = t0
+            t0 = 0
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+            addr_stack @t0, frame.l156
+            t0 += 12
+            mem64[stack + frame.e0] = t0
+            t0 = 2
+            t0:32 := t0:32
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+            a0 := r_s1
+            t0 := r_s0
+            t0 += 56
+            mem64[stack + frame.e0] = t0
+            t0 = mem64[stack + frame.l154]
+            t0:32 := t0:32
+            t1 = 48
+            t0 *= t1
+            t1 = mem64[stack + frame.e0]
+            t0 += t1
+            t0 = mem32[t0 + 4]
+            a1 := t0
+            addr_stack @t0, frame.l156
+            a2 := t0
+            a3 = 16
+            a4 = 0
+            a5 = 0
+            invoke sim.sim_host_send_chan
+            t0 := r0
+            a0 := r_s0
+            invoke pump_porygon
+            t0 := r0
+            r_s2 := t0
+            t0 := r_s2
+            if t0 ~= 0 then
+            t0 := r_s2
+            r0 := t0
+            goto .ret
+            end
+            t0 = 0
+            mem64[stack + frame.l157] = t0
+            .L207:
+            t0 = mem64[stack + frame.l157]
+            if t0 >=u 3 then
+                goto .L208
+            end
+            t0 = mem64[r_s1 + 544]
+            movi @t1, 16000000
+            t0 += t1
+            mem64[r_s1 + 544] = t0
+            a0 := r_s0
+            invoke pump_porygon
+            t0 := r0
+            r_s2 := t0
+            t0 := r_s2
+            if t0 ~= 0 then
+            t0 := r_s2
+            r0 := t0
+            goto .ret
+            end
+            t0 = mem64[stack + frame.l157]
+            t0 += 1
+            t0:32 := t0:32
+            mem64[stack + frame.l157] = t0
+            goto .L207
+            .L208:
+            t0 := r_s0
+            t0 += 56
+            mem64[stack + frame.e0] = t0
+            t0 = mem64[stack + frame.l154]
+            t0:32 := t0:32
+            t1 = 48
+            t0 *= t1
+            t1 = mem64[stack + frame.e0]
+            t0 += t1
+            t0 = mem32[t0]
+            if t0 ~= 0 then
+            addr_stack @t0, frame.l156
+            t0 += 12
+            mem64[stack + frame.e0] = t0
+            t0 = 3
+            t0:32 := t0:32
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+            a0 := r_s1
+            t0 := r_s0
+            t0 += 56
+            mem64[stack + frame.e0] = t0
+            t0 = mem64[stack + frame.l154]
+            t0:32 := t0:32
+            t1 = 48
+            t0 *= t1
+            t1 = mem64[stack + frame.e0]
+            t0 += t1
+            t0 = mem32[t0 + 4]
+            a1 := t0
+            addr_stack @t0, frame.l156
+            a2 := t0
+            a3 = 16
+            a4 = 0
+            a5 = 0
+            invoke sim.sim_host_send_chan
+            t0 := r0
+            a0 := r_s0
+            invoke pump_porygon
+            t0 := r0
+            r_s2 := t0
+            t0 := r_s2
+            if t0 ~= 0 then
+            t0 := r_s2
+            r0 := t0
+            goto .ret
+            end
+            end
+            t0 = 0
+            mem64[stack + frame.l158] = t0
+            .L209:
+            t0 = mem64[stack + frame.l158]
+            if t0 >=u 4 then
+                goto .L210
+            end
+            t0 = mem64[r_s1 + 544]
+            movi @t1, 40000000
+            t0 += t1
+            mem64[r_s1 + 544] = t0
+            a0 := r_s0
+            invoke pump_porygon
+            t0 := r0
+            r_s2 := t0
+            t0 := r_s2
+            if t0 ~= 0 then
+            t0 := r_s2
+            r0 := t0
+            goto .ret
+            end
+            t0 = mem64[stack + frame.l158]
+            t0 += 1
+            t0:32 := t0:32
+            mem64[stack + frame.l158] = t0
+            goto .L209
+            .L210:
+            .L206:
+            .L202:
             end
             end
             end
@@ -11630,6 +13466,10 @@ apply_ev_op:
             end
             end
             end
+            end
+            end
+            t0 = 0
+            r0 := t0
         .ret:
         end
         ret
@@ -11673,16 +13513,16 @@ verify_porygon_bounded_recovery:
             invoke rd_u32
             t0 := r0
             if t0 ~= 0 then
-                goto .L158
+                goto .L212
             end
             a0 := r_s3
             a1 = 1568
             invoke rd_u32
             t0 := r0
             if t0 == 0 then
-                goto .L157
+                goto .L211
             end
-            .L158:
+            .L212:
             a0 := r_s0
             t0 = 225
             t0 = zext16(t0)
@@ -11703,37 +13543,37 @@ verify_porygon_bounded_recovery:
             r0 := t0
             goto .ret
             end
-            .L157:
+            .L211:
             t0 = 0
             mem64[stack + frame.l7] = t0
-            .L159:
+            .L213:
             t0 = mem64[stack + frame.l7]
             if t0 >=u 30 then
-                goto .L160
+                goto .L214
             end
             a0 := r_s3
             a1 = 116
             invoke rd_u32
             t0 := r0
             if t0 ~= 0 then
-                goto .L161
+                goto .L215
             end
             a0 := r_s3
             a1 = 764
             invoke rd_u32
             t0 := r0
             if t0 ~= 0 then
-                goto .L161
+                goto .L215
             end
             a0 := r_s3
             a1 = 584
             invoke rd_u32
             t0 := r0
             if t0 ~= 0 then
-                goto .L161
+                goto .L215
             end
-            goto .L160
-            .L161:
+            goto .L214
+            .L215:
             t0 = mem64[r_s2 + 544]
             movi @t1, 20000000
             t0 += t1
@@ -11752,30 +13592,30 @@ verify_porygon_bounded_recovery:
             t0 += 1
             t0:32 := t0:32
             mem64[stack + frame.l7] = t0
-            goto .L159
-            .L160:
+            goto .L213
+            .L214:
             a0 := r_s3
             a1 = 116
             invoke rd_u32
             t0 := r0
             if t0 ~= 0 then
-                goto .L163
+                goto .L217
             end
             a0 := r_s3
             a1 = 764
             invoke rd_u32
             t0 := r0
             if t0 ~= 0 then
-                goto .L163
+                goto .L217
             end
             a0 := r_s3
             a1 = 584
             invoke rd_u32
             t0 := r0
             if t0 == 0 then
-                goto .L162
+                goto .L216
             end
-            .L163:
+            .L217:
             t0 := r_s0
             t0 += 440
             t0 += 16
@@ -11814,18 +13654,18 @@ verify_porygon_bounded_recovery:
             t0 = 17
             r0 := t0
             goto .ret
-            .L162:
+            .L216:
             t0 = mem64[r_s2 + 696]
             if t0 >u 0 then
-                goto .L165
+                goto .L219
             end
             t0 = mem64[stack + frame.l1]
             t1 = 1
             t0 &= t1
             if t0 ~= 0 then
-                goto .L164
+                goto .L218
             end
-            .L165:
+            .L219:
             a0 := r_s0
             addr_stack @t0, frame.l5
             a1 := t0
@@ -11885,10 +13725,10 @@ verify_porygon_bounded_recovery:
             mem64[stack + frame.l11] = t0
             t0 = 0
             mem64[stack + frame.l12] = t0
-            .L166:
+            .L220:
             t0 = mem64[stack + frame.l12]
             if t0 >=u 12 then
-                goto .L167
+                goto .L221
             end
             a0 := r_s0
             invoke pump_porygon
@@ -11905,7 +13745,7 @@ verify_porygon_bounded_recovery:
             invoke rd_u64
             t0 := r0
             if t0 == 0 then
-                goto .L168
+                goto .L222
             end
             a0 := r_s3
             a1 = 80
@@ -11913,11 +13753,11 @@ verify_porygon_bounded_recovery:
             t0 := r0
             t1 = mem64[stack + frame.l8]
             if t0 <=u t1 then
-                goto .L168
+                goto .L222
             end
             t0 = mem64[stack + frame.l9]
             if t0 <s 0 then
-                goto .L170
+                goto .L224
             end
             t0 := r_s0
             t0 += 56
@@ -11930,14 +13770,14 @@ verify_porygon_bounded_recovery:
             t0 += t1
             t0 = mem32[t0 + 32]
             if t0 == 0 then
-                goto .L169
+                goto .L223
             end
-            .L170:
+            .L224:
             t0 = 1
             mem64[stack + frame.l11] = t0
-            goto .L167
-            .L169:
-            .L168:
+            goto .L221
+            .L223:
+            .L222:
             t0 = mem64[r_s2 + 544]
             movi @t1, 20000000
             t0 += t1
@@ -11946,16 +13786,16 @@ verify_porygon_bounded_recovery:
             t0 += 1
             t0:32 := t0:32
             mem64[stack + frame.l12] = t0
-            goto .L166
-            .L167:
+            goto .L220
+            .L221:
             t0 = mem64[stack + frame.l11]
             if t0 ~= 0 then
-                goto .L171
+                goto .L225
             end
             t0 = 14
             r0 := t0
             goto .ret
-            .L171:
+            .L225:
             a0 := r_s0
             addr_stack @t0, frame.l6
             a1 := t0
@@ -11979,7 +13819,7 @@ verify_porygon_bounded_recovery:
             r0 := t0
             goto .ret
             end
-            .L164:
+            .L218:
             t0 = mem64[stack + frame.l1]
             t1 = 3
             if t1 == 0 then
@@ -11996,26 +13836,26 @@ verify_porygon_bounded_recovery:
                 end
             end
             if t0 == 0 then
-                goto .L173
+                goto .L227
             end
             t0 = mem64[r_s2 + 776]
             if t0 ~= 0 then
-                goto .L172
+                goto .L226
             end
-            .L173:
+            .L227:
             t0 = 0
             mem64[stack + frame.l13] = t0
-            .L174:
+            .L228:
             t0 = mem64[stack + frame.l13]
             if t0 >=u 8 then
-                goto .L175
+                goto .L229
             end
             a0 := r_s3
             a1 = 116
             invoke rd_u32
             t0 := r0
             if t0 == 0 then
-                goto .L175
+                goto .L229
             end
             t0 = mem64[r_s2 + 544]
             movi @t1, 20000000
@@ -12035,8 +13875,8 @@ verify_porygon_bounded_recovery:
             t0 += 1
             t0:32 := t0:32
             mem64[stack + frame.l13] = t0
-            goto .L174
-            .L175:
+            goto .L228
+            .L229:
             a0 := r_s0
             addr_stack @t0, frame.l5
             a1 := t0
@@ -12058,23 +13898,23 @@ verify_porygon_bounded_recovery:
             mem64[stack + frame.l16] = t0
             t0 = mem64[r_s2 + 776]
             mem64[stack + frame.l17] = t0
-            t0 = 800
+            t0 = 656
             mem64[stack + frame.l18] = t0
-            t0 = 600
+            t0 = 496
             mem64[stack + frame.l19] = t0
             t0 = mem64[stack + frame.l14]
-            if t0 ~= 800 then
-                goto .L176
+            if t0 ~= 656 then
+                goto .L230
             end
             t0 = mem64[stack + frame.l15]
-            if t0 ~= 600 then
-                goto .L176
+            if t0 ~= 496 then
+                goto .L230
             end
-            t0 = 1024
+            t0 = 640
             mem64[stack + frame.l18] = t0
-            t0 = 768
+            t0 = 480
             mem64[stack + frame.l19] = t0
-            .L176:
+            .L230:
             t0 = 1
             mem32[r_s2 + 668] = t0
             a0 := r_s2
@@ -12124,7 +13964,7 @@ verify_porygon_bounded_recovery:
             t0 := r0
             t1 = mem64[stack + frame.l14]
             if t0 ~= t1 then
-                goto .L178
+                goto .L232
             end
             a0 := r_s3
             a1 = 92
@@ -12132,9 +13972,9 @@ verify_porygon_bounded_recovery:
             t0 := r0
             t1 = mem64[stack + frame.l15]
             if t0 == t1 then
-                goto .L177
+                goto .L231
             end
-            .L178:
+            .L232:
             t0 := r_s0
             t0 += 440
             t0 += 16
@@ -12161,20 +14001,20 @@ verify_porygon_bounded_recovery:
             t0 = 15
             r0 := t0
             goto .ret
-            .L177:
+            .L231:
             a0 := r_s3
             a1 = 16
             invoke rd_u64
             t0 := r0
             t1 = mem64[stack + frame.l16]
             if t0 ~= t1 then
-                goto .L180
+                goto .L234
             end
             t0 = mem64[stack + frame.l16]
             if t0 ~= 0 then
-                goto .L179
+                goto .L233
             end
-            .L180:
+            .L234:
             t0 := r_s0
             t0 += 440
             t0 += 16
@@ -12195,7 +14035,7 @@ verify_porygon_bounded_recovery:
             t0 = 15
             r0 := t0
             goto .ret
-            .L179:
+            .L233:
             a0 := r_s2
             invoke sim.sim_count_live_backings
             t0 := r0
@@ -12276,10 +14116,10 @@ verify_porygon_bounded_recovery:
             mem64[stack + frame.l24] = t0
             t0 = 0
             mem64[stack + frame.l25] = t0
-            .L181:
+            .L235:
             t0 = mem64[stack + frame.l25]
             if t0 >=u 8 then
-                goto .L182
+                goto .L236
             end
             a0 := r_s0
             invoke pump_porygon
@@ -12299,7 +14139,7 @@ verify_porygon_bounded_recovery:
             if t0 >u t1 then
             t0 = 1
             mem64[stack + frame.l24] = t0
-            goto .L182
+            goto .L236
             end
             t0 = mem64[r_s2 + 544]
             movi @t1, 20000000
@@ -12309,15 +14149,15 @@ verify_porygon_bounded_recovery:
             t0 += 1
             t0:32 := t0:32
             mem64[stack + frame.l25] = t0
-            goto .L181
-            .L182:
+            goto .L235
+            .L236:
             t0 = mem64[stack + frame.l14]
             mem32[r_s2 + 792] = t0
             t0 = mem64[stack + frame.l15]
             mem32[r_s2 + 796] = t0
             t0 = mem64[stack + frame.l24]
             if t0 ~= 0 then
-                goto .L183
+                goto .L237
             end
             t0 := r_s0
             t0 += 440
@@ -12383,7 +14223,7 @@ verify_porygon_bounded_recovery:
             t0 = 15
             r0 := t0
             goto .ret
-            .L183:
+            .L237:
             a0 := r_s0
             addr_stack @t0, frame.l6
             a1 := t0
@@ -12407,7 +14247,7 @@ verify_porygon_bounded_recovery:
             r0 := t0
             goto .ret
             end
-            .L172:
+            .L226:
             t0 = mem64[stack + frame.l1]
             t1 = 3
             if t1 == 0 then
@@ -12424,13 +14264,13 @@ verify_porygon_bounded_recovery:
                 end
             end
             if t0 == 1 then
-                goto .L185
+                goto .L239
             end
             t0 = smem32[r_s0 + 28]
             if t0 <s 0 then
-                goto .L184
+                goto .L238
             end
-            .L185:
+            .L239:
             a0 := r_s0
             addr_stack @t0, frame.l5
             a1 := t0
@@ -12495,12 +14335,17 @@ verify_porygon_bounded_recovery:
             invoke send_shell_hdr
             t0 := r0
             if t0 ~= 0 then
-                goto .L186
+                goto .L240
             end
+            a0 := r_s2
+            t0 = mem64[stack + frame.l26]
+            t0:32 := t0:32
+            a1 := t0
+            invoke sim.sim_host_close_chan
             t0 = 16
             r0 := t0
             goto .ret
-            .L186:
+            .L240:
             t0 = mem64[stack + frame.l26]
             mem32[r_s0 + 28] = t0
             addr_stack @t0, frame.l29
@@ -12583,10 +14428,10 @@ verify_porygon_bounded_recovery:
             mem64[stack + frame.l31] = t0
             t0 = 0
             mem64[stack + frame.l32] = t0
-            .L187:
+            .L241:
             t0 = mem64[stack + frame.l32]
             if t0 >=u 12 then
-                goto .L188
+                goto .L242
             end
             a0 := r_s0
             invoke pump_porygon
@@ -12603,22 +14448,22 @@ verify_porygon_bounded_recovery:
             invoke rd_u64
             t0 := r0
             if t0 == 0 then
-                goto .L189
+                goto .L243
             end
             t0 = mem32[r_s0 + 48]
             t1 = mem64[stack + frame.l27]
             if t0 <=u t1 then
-                goto .L189
+                goto .L243
             end
             t0 = mem32[r_s0 + 52]
             t1 = mem64[stack + frame.l28]
             if t0 <=u t1 then
-                goto .L189
+                goto .L243
             end
             t0 = 1
             mem64[stack + frame.l31] = t0
-            goto .L188
-            .L189:
+            goto .L242
+            .L243:
             t0 = mem64[r_s2 + 544]
             movi @t1, 20000000
             t0 += t1
@@ -12627,16 +14472,16 @@ verify_porygon_bounded_recovery:
             t0 += 1
             t0:32 := t0:32
             mem64[stack + frame.l32] = t0
-            goto .L187
-            .L188:
+            goto .L241
+            .L242:
             t0 = mem64[stack + frame.l31]
             if t0 ~= 0 then
-                goto .L190
+                goto .L244
             end
             t0 = 16
             r0 := t0
             goto .ret
-            .L190:
+            .L244:
             a0 := r_s0
             addr_stack @t0, frame.l6
             a1 := t0
@@ -12660,17 +14505,17 @@ verify_porygon_bounded_recovery:
             r0 := t0
             goto .ret
             end
-            .L184:
+            .L238:
             a0 := r_s0
             addr_stack @t0, frame.l5
             a1 := t0
             invoke snap_porygon_state
             t0 = 0
             r_s4 := t0
-            .L191:
+            .L245:
             t0 := r_s4
             if t0 >=u 8 then
-                goto .L192
+                goto .L246
             end
             t0 := r_s0
             t0 += 56
@@ -12711,8 +14556,8 @@ verify_porygon_bounded_recovery:
             t0 += 1
             t0:32 := t0:32
             r_s4 := t0
-            goto .L191
-            .L192:
+            goto .L245
+            .L246:
             t0 = smem32[r_s0 + 28]
             if t0 >=s 0 then
             a0 := r_s2
@@ -12727,10 +14572,10 @@ verify_porygon_bounded_recovery:
             end
             t0 = 0
             mem64[stack + frame.l34] = t0
-            .L193:
+            .L247:
             t0 = mem64[stack + frame.l34]
             if t0 >=u 40 then
-                goto .L194
+                goto .L248
             end
             a0 := r_s0
             invoke pump_porygon
@@ -12748,7 +14593,7 @@ verify_porygon_bounded_recovery:
             mem64[stack + frame.l35] = t0
             t0 = mem64[stack + frame.l35]
             if t0 == 0 then
-                goto .L196
+                goto .L250
             end
             t0 = mem64[stack + frame.l35]
             mem64[stack + frame.e0] = t0
@@ -12758,22 +14603,22 @@ verify_porygon_bounded_recovery:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 <=u t1 then
-                goto .L195
+                goto .L249
             end
-            .L196:
-            goto .L194
-            .L195:
+            .L250:
+            goto .L248
+            .L249:
             t0 = mem64[stack + frame.l35]
             mem64[r_s2 + 544] = t0
             t0 = mem64[stack + frame.l34]
             t0 += 1
             t0:32 := t0:32
             mem64[stack + frame.l34] = t0
-            goto .L193
-            .L194:
+            goto .L247
+            .L248:
             t0 = 0
             mem64[stack + frame.l36] = t0
-            .L197:
+            .L251:
             t0 = mem64[stack + frame.l36]
             mem64[stack + frame.e0] = t0
             t0 = 32
@@ -12781,7 +14626,7 @@ verify_porygon_bounded_recovery:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
-                goto .L198
+                goto .L252
             end
             t0 = mem64[r_s0 + 8]
             t0 = mem64[t0 + 32]
@@ -12801,23 +14646,23 @@ verify_porygon_bounded_recovery:
             t0 += 1
             t0:32 := t0:32
             mem64[stack + frame.l36] = t0
-            goto .L197
-            .L198:
+            goto .L251
+            .L252:
             a0 := r_s3
             a1 = 116
             invoke rd_u32
             t0 := r0
             if t0 ~= 0 then
-                goto .L200
+                goto .L254
             end
             a0 := r_s3
             a1 = 764
             invoke rd_u32
             t0 := r0
             if t0 == 0 then
-                goto .L199
+                goto .L253
             end
-            .L200:
+            .L254:
             t0 := r_s0
             t0 += 440
             t0 += 16
@@ -12847,29 +14692,29 @@ verify_porygon_bounded_recovery:
             t0 = 17
             r0 := t0
             goto .ret
-            .L199:
+            .L253:
             a0 := r_s3
             a1 = 584
             invoke rd_u32
             t0 := r0
             if t0 ~= 0 then
-                goto .L202
+                goto .L256
             end
             a0 := r_s3
             a1 = 236
             invoke rd_u32
             t0 := r0
             if t0 ~= 0 then
-                goto .L202
+                goto .L256
             end
             a0 := r_s3
             a1 = 1848
             invoke rd_u64
             t0 := r0
             if t0 == 0 then
-                goto .L201
+                goto .L255
             end
-            .L202:
+            .L256:
             t0 := r_s0
             t0 += 440
             t0 += 16
@@ -12899,7 +14744,7 @@ verify_porygon_bounded_recovery:
             t0 = 17
             r0 := t0
             goto .ret
-            .L201:
+            .L255:
             a0 := r_s2
             invoke sim.sim_count_live_backings
             t0 := r0
@@ -13041,10 +14886,10 @@ verify_porygon_bounded_recovery:
             mem64[stack + frame.l44] = t0
             t0 = 0
             mem64[stack + frame.l45] = t0
-            .L203:
+            .L257:
             t0 = mem64[stack + frame.l45]
             if t0 >=u 5 then
-                goto .L204
+                goto .L258
             end
             t0 = mem64[r_s2 + 544]
             movi @t1, 500000000
@@ -13064,8 +14909,8 @@ verify_porygon_bounded_recovery:
             t0 += 1
             t0:32 := t0:32
             mem64[stack + frame.l45] = t0
-            goto .L203
-            .L204:
+            goto .L257
+            .L258:
             a0 := r_s3
             a1 = 80
             invoke rd_u64
@@ -13209,8 +15054,18 @@ run_porygon_episode:
             invoke arena_ptr
             t0 := r0
             mem64[stack + frame.l8] = t0
-            a0 = mem64[stack + frame.l8]
-            movi @a1, 131072
+            a0 = mem64[stack + frame.l5]
+            movi @t0, 7602176
+            movi @t1, 131072
+            t0 += t1
+            t1 = 32768
+            t0 -= t1
+            a1 := t0
+            invoke arena_ptr
+            t0 := r0
+            mem64[stack + frame.e0] = t0
+            a1 = 32768
+            a0 = mem64[stack + frame.e0]
             invoke sim.sk_zero
             a0 = mem64[stack + frame.l5]
             a1 = 0
@@ -13495,11 +15350,11 @@ run_porygon_episode:
             mem32[r_s2 + 640] = t0
             t0 = 0
             r_s3 := t0
-            .L205:
+            .L259:
             t0 := r_s3
             t1 = mem64[stack + frame.l4]
             if t0 >=u t1 then
-                goto .L206
+                goto .L260
             end
             t0 = mem64[stack + frame.l3]
             mem64[stack + frame.e0] = t0
@@ -13507,7 +15362,7 @@ run_porygon_episode:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
-                goto .L208
+                goto .L262
             end
             t0 = mem64[stack + frame.l3]
             mem64[stack + frame.e0] = t0
@@ -13516,9 +15371,9 @@ run_porygon_episode:
             t0 += t1
             t0 = mem8[t0]
             if t0 == 0 then
-                goto .L207
+                goto .L261
             end
-            .L208:
+            .L262:
             a0 := r_s0
             addr_stack @t0, frame.l16
             a1 := t0
@@ -13533,6 +15388,8 @@ run_porygon_episode:
             t0 += t1
             a1 := t0
             invoke apply_ev_op
+            t0 := r0
+            r_s1 := t0
             t0 := r_s0
             t0 += 440
             t0 += 32
@@ -13544,10 +15401,13 @@ run_porygon_episode:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+            t0 := r_s1
+            if t0 == 0 then
             a0 := r_s0
             invoke pump_porygon
             t0 := r0
             r_s1 := t0
+            end
             a0 := r_s0
             addr_stack @t0, frame.l17
             a1 := t0
@@ -13606,7 +15466,7 @@ run_porygon_episode:
             t0 = mem32[t0]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            goto .L206
+            goto .L260
             end
             a0 := r_s2
             invoke sim.sim_next_deadline_ns
@@ -13614,7 +15474,7 @@ run_porygon_episode:
             mem64[stack + frame.l18] = t0
             t0 = mem64[stack + frame.l18]
             if t0 == 0 then
-                goto .L209
+                goto .L263
             end
             t0 = mem64[stack + frame.l18]
             mem64[stack + frame.e0] = t0
@@ -13624,7 +15484,7 @@ run_porygon_episode:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >u t1 then
-                goto .L209
+                goto .L263
             end
             t0 = mem64[stack + frame.l18]
             mem64[r_s2 + 544] = t0
@@ -13682,16 +15542,16 @@ run_porygon_episode:
             t0 = mem32[t0]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            goto .L206
+            goto .L260
             end
-            .L209:
-            .L207:
+            .L263:
+            .L261:
             t0 := r_s3
             t0 += 1
             t0:32 := t0:32
             r_s3 := t0
-            goto .L205
-            .L206:
+            goto .L259
+            .L260:
             t0 := r_s1
             if t0 == 0 then
             a0 := r_s0
@@ -13791,7 +15651,7 @@ compute_sig_hash:
             invoke ob_init
             addr_stack @t0, frame.l3
             a0 := t0
-            addr.near @t0, _hstr_13641
+            addr.near @t0, _hstr_15529
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l3
@@ -13828,10 +15688,10 @@ compute_sig_hash:
             r_s1 := t0
             t0 = 0
             r_s0 := t0
-            .L210:
+            .L264:
             t0 := r_s0
             if t0 >=u 8 then
-                goto .L211
+                goto .L265
             end
             t0 := r_s1
             t0 <<= 8
@@ -13849,8 +15709,8 @@ compute_sig_hash:
             t0 := r_s0
             t0 += 1
             r_s0 := t0
-            goto .L210
-            .L211:
+            goto .L264
+            .L265:
             t0 := r_s1
             r0 := t0
         .ret:
@@ -13872,11 +15732,11 @@ ddmin_mask_count:
             r_s1 := t0
             t0 = 0
             r_s0 := t0
-            .L212:
+            .L266:
             t0 := r_s0
             t1 := r_s3
             if t0 >=u t1 then
-                goto .L213
+                goto .L267
             end
             t0 := r_s2
             mem64[stack + frame.e0] = t0
@@ -13894,8 +15754,8 @@ ddmin_mask_count:
             t0 += 1
             t0:32 := t0:32
             r_s0 := t0
-            goto .L212
-            .L213:
+            goto .L266
+            .L267:
             t0 := r_s1
             r0 := t0
         .ret:
@@ -13968,11 +15828,11 @@ ddmin_build:
             mem64[stack + frame.l10] = t0
             t0 = 0
             r_s0 := t0
-            .L214:
+            .L268:
             t0 := r_s0
             t1 = mem64[stack + frame.l2]
             if t0 >=u t1 then
-                goto .L215
+                goto .L269
             end
             t0 = mem64[stack + frame.l0]
             mem64[stack + frame.e0] = t0
@@ -13989,7 +15849,7 @@ ddmin_build:
                 t0 = 0
             end
             if t0 == 0 then
-                goto .L216
+                goto .L270
             end
             t0 := r_s1
             t1 = mem64[stack + frame.l8]
@@ -13998,7 +15858,7 @@ ddmin_build:
             else
                 t0 = 0
             end
-            .L216:
+            .L270:
             r_s4 := t0
             t0 = 0
             r_s2 := t0
@@ -14060,8 +15920,8 @@ ddmin_build:
             t0 += 1
             t0:32 := t0:32
             r_s0 := t0
-            goto .L214
-            .L215:
+            goto .L268
+            .L269:
             t0 = mem64[stack + frame.l10]
             r0 := t0
         .ret:
@@ -14099,11 +15959,11 @@ minimize_failing_seed:
             mem64[stack + frame.l7] = t0
             t0 = 0
             mem64[stack + frame.l8] = t0
-            .L217:
+            .L271:
             t0 = mem64[stack + frame.l8]
             t1 := r_s3
             if t0 >=u t1 then
-                goto .L218
+                goto .L272
             end
             t0 = mem64[stack + frame.l6]
             mem64[stack + frame.e0] = t0
@@ -14118,22 +15978,22 @@ minimize_failing_seed:
             t0 += 1
             t0:32 := t0:32
             mem64[stack + frame.l8] = t0
-            goto .L217
-            .L218:
+            goto .L271
+            .L272:
             t0 := r_s3
             r_s2 := t0
             t0 = 2
             r_s0 := t0
             t0 = 0
             r_s4 := t0
-            .L219:
+            .L273:
             t0 := r_s2
             if t0 <u 2 then
-                goto .L220
+                goto .L274
             end
             t0 := r_s4
             if t0 >=u 120 then
-                goto .L220
+                goto .L274
             end
             t0 = 0
             mem64[stack + frame.l12] = t0
@@ -14141,15 +16001,15 @@ minimize_failing_seed:
             r_s1 := t0
             t0 := r_s0
             if t0 <=u 4 then
-            .L221:
+            .L275:
             t0 := r_s1
             t1 := r_s0
             if t0 >=u t1 then
-                goto .L222
+                goto .L276
             end
             t0 := r_s4
             if t0 >=u 120 then
-                goto .L222
+                goto .L276
             end
             t0 = mem64[stack + frame.l6]
             a0 := t0
@@ -14163,12 +16023,12 @@ minimize_failing_seed:
             mem64[stack + frame.l14] = t0
             t0 = mem64[stack + frame.l14]
             if t0 <=u 0 then
-                goto .L223
+                goto .L277
             end
             t0 = mem64[stack + frame.l14]
             t1 := r_s2
             if t0 >=u t1 then
-                goto .L223
+                goto .L277
             end
             t0 := r_s4
             t0 += 1
@@ -14186,14 +16046,14 @@ minimize_failing_seed:
             t0 = mem64[stack + frame.l15]
             t1 = mem64[stack + frame.l4]
             if t0 ~= t1 then
-                goto .L224
+                goto .L278
             end
             t0 = mem64[stack + frame.l0]
             t0 += 440
             t0 = mem32[t0 + 4]
             t1 = mem64[stack + frame.l5]
             if t0 ~= t1 then
-                goto .L224
+                goto .L278
             end
             a0 = mem64[stack + frame.l6]
             t0 = mem64[stack + frame.l7]
@@ -14207,31 +16067,31 @@ minimize_failing_seed:
             r_s0 := t0
             t0 = 1
             mem64[stack + frame.l12] = t0
-            goto .L222
-            .L224:
-            .L223:
+            goto .L276
+            .L278:
+            .L277:
             t0 := r_s1
             t0 += 1
             t0:32 := t0:32
             r_s1 := t0
-            goto .L221
-            .L222:
+            goto .L275
+            .L276:
             end
             t0 = mem64[stack + frame.l12]
             if t0 ~= 0 then
-                goto .L225
+                goto .L279
             end
             t0 = 0
             r_s1 := t0
-            .L226:
+            .L280:
             t0 := r_s1
             t1 := r_s0
             if t0 >=u t1 then
-                goto .L227
+                goto .L281
             end
             t0 := r_s4
             if t0 >=u 120 then
-                goto .L227
+                goto .L281
             end
             t0 = mem64[stack + frame.l6]
             a0 := t0
@@ -14245,12 +16105,12 @@ minimize_failing_seed:
             mem64[stack + frame.l16] = t0
             t0 = mem64[stack + frame.l16]
             if t0 <=u 0 then
-                goto .L228
+                goto .L282
             end
             t0 = mem64[stack + frame.l16]
             t1 := r_s2
             if t0 >=u t1 then
-                goto .L228
+                goto .L282
             end
             t0 := r_s4
             t0 += 1
@@ -14268,14 +16128,14 @@ minimize_failing_seed:
             t0 = mem64[stack + frame.l17]
             t1 = mem64[stack + frame.l4]
             if t0 ~= t1 then
-                goto .L229
+                goto .L283
             end
             t0 = mem64[stack + frame.l0]
             t0 += 440
             t0 = mem32[t0 + 4]
             t1 = mem64[stack + frame.l5]
             if t0 ~= t1 then
-                goto .L229
+                goto .L283
             end
             a0 = mem64[stack + frame.l6]
             t0 = mem64[stack + frame.l7]
@@ -14300,31 +16160,31 @@ minimize_failing_seed:
             end
             t0 = 1
             mem64[stack + frame.l12] = t0
-            goto .L230
-            .L229:
+            goto .L284
+            .L283:
             t0 := r_s1
             t0 += 1
             t0:32 := t0:32
             r_s1 := t0
-            .L230:
-            goto .L231
-            .L228:
+            .L284:
+            goto .L285
+            .L282:
             t0 := r_s1
             t0 += 1
             t0:32 := t0:32
             r_s1 := t0
-            .L231:
-            goto .L226
-            .L227:
-            .L225:
+            .L285:
+            goto .L280
+            .L281:
+            .L279:
             t0 = mem64[stack + frame.l12]
             if t0 ~= 0 then
-                goto .L232
+                goto .L286
             end
             t0 := r_s0
             t1 := r_s2
             if t0 >=u t1 then
-            goto .L220
+            goto .L274
             end
             t0 := r_s0
             t1 = 2
@@ -14337,9 +16197,9 @@ minimize_failing_seed:
             t0 := r_s2
             r_s0 := t0
             end
-            .L232:
-            goto .L219
-            .L220:
+            .L286:
+            goto .L273
+            .L274:
             t0 := r_s2
             r0 := t0
         .ret:
@@ -14382,7 +16242,7 @@ write_bug_toml:
             invoke ob_cstr
             addr_stack @t0, frame.l7
             a0 := t0
-            addr.near @t0, _hstr_14201
+            addr.near @t0, _hstr_16089
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l7
@@ -14414,7 +16274,7 @@ write_bug_toml:
             invoke ob_cstr
             addr_stack @t0, frame.l7
             a0 := t0
-            addr.near @t0, _hstr_14242
+            addr.near @t0, _hstr_16130
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l7
@@ -14454,7 +16314,7 @@ write_bug_toml:
             invoke ob_cstr
             addr_stack @t0, frame.l7
             a0 := t0
-            addr.near @t0, _hstr_14291
+            addr.near @t0, _hstr_16179
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l7
@@ -14493,7 +16353,7 @@ write_bug_toml:
             invoke ob_cstr
             addr_stack @t0, frame.l7
             a0 := t0
-            addr.near @t0, _hstr_14336
+            addr.near @t0, _hstr_16224
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l7
@@ -14520,7 +16380,7 @@ write_bug_toml:
             invoke ob_init
             addr_stack @t0, frame.l13
             a0 := t0
-            addr.near @t0, _hstr_14374
+            addr.near @t0, _hstr_16262
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l13
@@ -14529,17 +16389,17 @@ write_bug_toml:
             invoke ob_hex64
             addr_stack @t0, frame.l13
             a0 := t0
-            addr.near @t0, _hstr_14386
+            addr.near @t0, _hstr_16274
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l13
             a0 := t0
-            addr.near @t0, _hstr_14392
+            addr.near @t0, _hstr_16280
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l13
             a0 := t0
-            addr.near @t0, _hstr_14398
+            addr.near @t0, _hstr_16286
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l13
@@ -14552,7 +16412,7 @@ write_bug_toml:
             invoke ob_ch
             addr_stack @t0, frame.l13
             a0 := t0
-            addr.near @t0, _hstr_14416
+            addr.near @t0, _hstr_16304
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l13
@@ -14566,7 +16426,7 @@ write_bug_toml:
             invoke ob_ch
             addr_stack @t0, frame.l13
             a0 := t0
-            addr.near @t0, _hstr_14437
+            addr.near @t0, _hstr_16325
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l13
@@ -14580,12 +16440,12 @@ write_bug_toml:
             invoke ob_cstr
             addr_stack @t0, frame.l13
             a0 := t0
-            addr.near @t0, _hstr_14452
+            addr.near @t0, _hstr_16340
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l13
             a0 := t0
-            addr.near @t0, _hstr_14458
+            addr.near @t0, _hstr_16346
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l13
@@ -14599,12 +16459,12 @@ write_bug_toml:
             invoke ob_cstr
             addr_stack @t0, frame.l13
             a0 := t0
-            addr.near @t0, _hstr_14473
+            addr.near @t0, _hstr_16361
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l13
             a0 := t0
-            addr.near @t0, _hstr_14479
+            addr.near @t0, _hstr_16367
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l13
@@ -14618,7 +16478,7 @@ write_bug_toml:
             invoke ob_ch
             addr_stack @t0, frame.l13
             a0 := t0
-            addr.near @t0, _hstr_14500
+            addr.near @t0, _hstr_16388
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l13
@@ -14632,12 +16492,12 @@ write_bug_toml:
             invoke ob_cstr
             addr_stack @t0, frame.l13
             a0 := t0
-            addr.near @t0, _hstr_14515
+            addr.near @t0, _hstr_16403
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l13
             a0 := t0
-            addr.near @t0, _hstr_14521
+            addr.near @t0, _hstr_16409
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l13
@@ -14651,7 +16511,7 @@ write_bug_toml:
             invoke ob_ch
             addr_stack @t0, frame.l13
             a0 := t0
-            addr.near @t0, _hstr_14541
+            addr.near @t0, _hstr_16429
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l13
@@ -14665,7 +16525,7 @@ write_bug_toml:
             invoke ob_ch
             addr_stack @t0, frame.l13
             a0 := t0
-            addr.near @t0, _hstr_14561
+            addr.near @t0, _hstr_16449
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l13
@@ -14676,18 +16536,18 @@ write_bug_toml:
             if t0 ~= 0 then
             addr_stack @t0, frame.l13
             a0 := t0
-            addr.near @t0, _hstr_14578
+            addr.near @t0, _hstr_16466
             a1 := t0
             invoke ob_cstr
             end
             addr_stack @t0, frame.l13
             a0 := t0
-            addr.near @t0, _hstr_14585
+            addr.near @t0, _hstr_16473
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l13
             a0 := t0
-            addr.near @t0, _hstr_14591
+            addr.near @t0, _hstr_16479
             a1 := t0
             invoke ob_cstr
             a0 = mem64[stack + frame.l0]
@@ -14699,11 +16559,11 @@ write_bug_toml:
             r_s1 := t0
             t0 = 0
             r_s0 := t0
-            .L233:
+            .L287:
             t0 := r_s0
             t1 := r_s4
             if t0 >=u t1 then
-                goto .L234
+                goto .L288
             end
             t0 = mem64[stack + frame.l14]
             mem64[stack + frame.e0] = t0
@@ -14714,14 +16574,14 @@ write_bug_toml:
             if t0 ~= 0 then
             t0 := r_s1
             if t0 ~= 0 then
-                goto .L235
+                goto .L289
             end
             addr_stack @t0, frame.l13
             a0 := t0
-            addr.near @t0, _hstr_14626
+            addr.near @t0, _hstr_16514
             a1 := t0
             invoke ob_cstr
-            .L235:
+            .L289:
             addr_stack @t0, frame.l13
             a0 := t0
             a1 = 34
@@ -14753,11 +16613,11 @@ write_bug_toml:
             t0 += 1
             t0:32 := t0:32
             r_s0 := t0
-            goto .L233
-            .L234:
+            goto .L287
+            .L288:
             addr_stack @t0, frame.l13
             a0 := t0
-            addr.near @t0, _hstr_14664
+            addr.near @t0, _hstr_16552
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l10
@@ -14805,11 +16665,11 @@ dedup_has_or_add:
             r_s1 := t0
             t0 = 0
             r_s0 := t0
-            .L236:
+            .L290:
             t0 := r_s0
             t1 := r_s1
             if t0 >=u t1 then
-                goto .L237
+                goto .L291
             end
             t0 := r_s3
             mem64[stack + frame.e0] = t0
@@ -14828,8 +16688,8 @@ dedup_has_or_add:
             t0 += 1
             t0:32 := t0:32
             r_s0 := t0
-            goto .L236
-            .L237:
+            goto .L290
+            .L291:
             t0 := r_s1
             t1 = 4096
             if t0 <u t1 then
@@ -14890,7 +16750,7 @@ write_coverage_toml:
             invoke ob_cstr
             addr_stack @t0, frame.l8
             a0 := t0
-            addr.near @t0, _hstr_14804
+            addr.near @t0, _hstr_16692
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l8
@@ -14914,7 +16774,7 @@ write_coverage_toml:
             invoke ob_cstr
             addr_stack @t0, frame.l8
             a0 := t0
-            addr.near @t0, _hstr_14833
+            addr.near @t0, _hstr_16721
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l8
@@ -14964,12 +16824,12 @@ write_coverage_toml:
             invoke ob_init
             addr_stack @t0, frame.l13
             a0 := t0
-            addr.near @t0, _hstr_14894
+            addr.near @t0, _hstr_16782
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l13
             a0 := t0
-            addr.near @t0, _hstr_14900
+            addr.near @t0, _hstr_16788
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l13
@@ -14983,7 +16843,7 @@ write_coverage_toml:
             invoke ob_ch
             addr_stack @t0, frame.l13
             a0 := t0
-            addr.near @t0, _hstr_14919
+            addr.near @t0, _hstr_16807
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l13
@@ -14997,7 +16857,7 @@ write_coverage_toml:
             invoke ob_ch
             addr_stack @t0, frame.l13
             a0 := t0
-            addr.near @t0, _hstr_14938
+            addr.near @t0, _hstr_16826
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l13
@@ -15010,7 +16870,7 @@ write_coverage_toml:
             invoke ob_ch
             addr_stack @t0, frame.l13
             a0 := t0
-            addr.near @t0, _hstr_14956
+            addr.near @t0, _hstr_16844
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l13
@@ -15024,7 +16884,7 @@ write_coverage_toml:
             invoke ob_ch
             addr_stack @t0, frame.l13
             a0 := t0
-            addr.near @t0, _hstr_14975
+            addr.near @t0, _hstr_16863
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l13
@@ -15037,7 +16897,7 @@ write_coverage_toml:
             invoke ob_ch
             addr_stack @t0, frame.l13
             a0 := t0
-            addr.near @t0, _hstr_14993
+            addr.near @t0, _hstr_16881
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l13
@@ -15050,7 +16910,7 @@ write_coverage_toml:
             invoke ob_ch
             addr_stack @t0, frame.l13
             a0 := t0
-            addr.near @t0, _hstr_15011
+            addr.near @t0, _hstr_16899
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l13
@@ -15064,7 +16924,7 @@ write_coverage_toml:
             invoke ob_ch
             addr_stack @t0, frame.l13
             a0 := t0
-            addr.near @t0, _hstr_15031
+            addr.near @t0, _hstr_16919
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l13
@@ -15074,12 +16934,12 @@ write_coverage_toml:
             invoke ob_hex64
             addr_stack @t0, frame.l13
             a0 := t0
-            addr.near @t0, _hstr_15044
+            addr.near @t0, _hstr_16932
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l13
             a0 := t0
-            addr.near @t0, _hstr_15050
+            addr.near @t0, _hstr_16938
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l13
@@ -15093,7 +16953,7 @@ write_coverage_toml:
             invoke ob_ch
             addr_stack @t0, frame.l13
             a0 := t0
-            addr.near @t0, _hstr_15069
+            addr.near @t0, _hstr_16957
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l13
@@ -15106,7 +16966,7 @@ write_coverage_toml:
             invoke ob_ch
             addr_stack @t0, frame.l13
             a0 := t0
-            addr.near @t0, _hstr_15087
+            addr.near @t0, _hstr_16975
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l13
@@ -15119,7 +16979,7 @@ write_coverage_toml:
             invoke ob_ch
             addr_stack @t0, frame.l13
             a0 := t0
-            addr.near @t0, _hstr_15105
+            addr.near @t0, _hstr_16993
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l13
@@ -15132,7 +16992,7 @@ write_coverage_toml:
             invoke ob_ch
             addr_stack @t0, frame.l13
             a0 := t0
-            addr.near @t0, _hstr_15123
+            addr.near @t0, _hstr_17011
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l13
@@ -15145,7 +17005,7 @@ write_coverage_toml:
             invoke ob_ch
             addr_stack @t0, frame.l13
             a0 := t0
-            addr.near @t0, _hstr_15141
+            addr.near @t0, _hstr_17029
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l13
@@ -15158,7 +17018,7 @@ write_coverage_toml:
             invoke ob_ch
             addr_stack @t0, frame.l13
             a0 := t0
-            addr.near @t0, _hstr_15159
+            addr.near @t0, _hstr_17047
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l13
@@ -15172,7 +17032,7 @@ write_coverage_toml:
             invoke ob_ch
             addr_stack @t0, frame.l13
             a0 := t0
-            addr.near @t0, _hstr_15179
+            addr.near @t0, _hstr_17067
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l13
@@ -15182,12 +17042,12 @@ write_coverage_toml:
             invoke ob_hex64
             addr_stack @t0, frame.l13
             a0 := t0
-            addr.near @t0, _hstr_15192
+            addr.near @t0, _hstr_17080
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l13
             a0 := t0
-            addr.near @t0, _hstr_15198
+            addr.near @t0, _hstr_17086
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l13
@@ -15201,7 +17061,7 @@ write_coverage_toml:
             invoke ob_ch
             addr_stack @t0, frame.l13
             a0 := t0
-            addr.near @t0, _hstr_15217
+            addr.near @t0, _hstr_17105
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l13
@@ -15215,7 +17075,7 @@ write_coverage_toml:
             invoke ob_ch
             addr_stack @t0, frame.l13
             a0 := t0
-            addr.near @t0, _hstr_15236
+            addr.near @t0, _hstr_17124
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l13
@@ -15229,7 +17089,7 @@ write_coverage_toml:
             invoke ob_ch
             addr_stack @t0, frame.l13
             a0 := t0
-            addr.near @t0, _hstr_15255
+            addr.near @t0, _hstr_17143
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l13
@@ -15243,17 +17103,17 @@ write_coverage_toml:
             invoke ob_ch
             addr_stack @t0, frame.l13
             a0 := t0
-            addr.near @t0, _hstr_15274
+            addr.near @t0, _hstr_17162
             a1 := t0
             invoke ob_cstr
             t0 = 1
             r_s2 := t0
             t0 = 0
             r_s0 := t0
-            .L238:
+            .L292:
             t0 := r_s0
             if t0 >=u 24 then
-                goto .L239
+                goto .L293
             end
             t0 = mem64[r_s1 + 112]
             mem64[stack + frame.e0] = t0
@@ -15292,14 +17152,14 @@ write_coverage_toml:
             if t0 == 0 then
             t0 := r_s2
             if t0 ~= 0 then
-                goto .L240
+                goto .L294
             end
             addr_stack @t0, frame.l13
             a0 := t0
-            addr.near @t0, _hstr_15306
+            addr.near @t0, _hstr_17194
             a1 := t0
             invoke ob_cstr
-            .L240:
+            .L294:
             addr_stack @t0, frame.l13
             a0 := t0
             a1 = 34
@@ -15323,26 +17183,26 @@ write_coverage_toml:
             t0 += 1
             t0:32 := t0:32
             r_s0 := t0
-            goto .L238
-            .L239:
+            goto .L292
+            .L293:
             addr_stack @t0, frame.l13
             a0 := t0
-            addr.near @t0, _hstr_15341
+            addr.near @t0, _hstr_17229
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l13
             a0 := t0
-            addr.near @t0, _hstr_15347
+            addr.near @t0, _hstr_17235
             a1 := t0
             invoke ob_cstr
             t0 = 1
             r_s2 := t0
             t0 = 0
             r_s0 := t0
-            .L241:
+            .L295:
             t0 := r_s0
             if t0 >=u 24 then
-                goto .L242
+                goto .L296
             end
             t0 = mem64[r_s1 + 128]
             mem64[stack + frame.e0] = t0
@@ -15381,14 +17241,14 @@ write_coverage_toml:
             if t0 == 0 then
             t0 := r_s2
             if t0 ~= 0 then
-                goto .L243
+                goto .L297
             end
             addr_stack @t0, frame.l13
             a0 := t0
-            addr.near @t0, _hstr_15379
+            addr.near @t0, _hstr_17267
             a1 := t0
             invoke ob_cstr
-            .L243:
+            .L297:
             addr_stack @t0, frame.l13
             a0 := t0
             a1 = 34
@@ -15412,11 +17272,11 @@ write_coverage_toml:
             t0 += 1
             t0:32 := t0:32
             r_s0 := t0
-            goto .L241
-            .L242:
+            goto .L295
+            .L296:
             addr_stack @t0, frame.l13
             a0 := t0
-            addr.near @t0, _hstr_15414
+            addr.near @t0, _hstr_17302
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l7
@@ -15519,14 +17379,14 @@ run_worker_slice:
             mem64[t1] = t0
             t0 = mem64[stack + frame.l3]
             r_s4 := t0
-            .L244:
+            .L298:
             t0 := r_s4
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s1 + 8]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
-                goto .L245
+                goto .L299
             end
             t0 = mem64[r_s1]
             mem64[stack + frame.e0] = t0
@@ -15781,7 +17641,7 @@ run_worker_slice:
             invoke dedup_has_or_add
             t0 := r0
             if t0 ~= 0 then
-                goto .L246
+                goto .L300
             end
             t0 = mem64[r_s0 + 24]
             t0 += 1
@@ -15823,14 +17683,14 @@ run_worker_slice:
             t0 = mem64[stack + frame.l18]
             mem32[r_s0 + 196] = t0
             end
-            .L246:
+            .L300:
             end
             t0 := r_s4
             t1 = mem64[stack + frame.l4]
             t0 += t1
             r_s4 := t0
-            goto .L244
-            .L245:
+            goto .L298
+            .L299:
         .ret:
         end
         ret
@@ -15880,7 +17740,7 @@ run_vopr_porygon:
             addr_stack @t0, frame.l4
             t0 += 32
             mem64[stack + frame.e0] = t0
-            addr.near @t0, _hstr_15930
+            addr.near @t0, _hstr_17818
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
             t0 = 0
@@ -15889,11 +17749,11 @@ run_vopr_porygon:
             mem64[stack + frame.l6] = t0
             t0 = 1
             r_s0 := t0
-            .L247:
+            .L301:
             t0 := r_s0
             t1 = mem64[stack + frame.l0]
             if t0 >=s t1 then
-                goto .L248
+                goto .L302
             end
             t0 = mem64[stack + frame.l1]
             mem64[stack + frame.e0] = t0
@@ -15904,18 +17764,18 @@ run_vopr_porygon:
             t0 = mem64[t0]
             mem64[stack + frame.l8] = t0
             a0 = mem64[stack + frame.l8]
-            addr.near @t0, _hstr_15953
+            addr.near @t0, _hstr_17841
             a1 := t0
             invoke cstr_eq
             t0 := r0
             if t0 == 0 then
-                goto .L249
+                goto .L303
             end
             t0 := r_s0
             t0 += 1
             t1 = mem64[stack + frame.l0]
             if t0 >=s t1 then
-                goto .L249
+                goto .L303
             end
             t0 := r_s0
             t0 += 1
@@ -15933,21 +17793,21 @@ run_vopr_porygon:
             a1 := t0
             invoke parse_u64
             t0 := r0
-            goto .L250
-            .L249:
+            goto .L304
+            .L303:
             a0 = mem64[stack + frame.l8]
-            addr.near @t0, _hstr_15976
+            addr.near @t0, _hstr_17864
             a1 := t0
             invoke cstr_eq
             t0 := r0
             if t0 == 0 then
-                goto .L251
+                goto .L305
             end
             t0 := r_s0
             t0 += 1
             t1 = mem64[stack + frame.l0]
             if t0 >=s t1 then
-                goto .L251
+                goto .L305
             end
             t0 = 80
             mem64[stack + frame.l9] = t0
@@ -15982,21 +17842,21 @@ run_vopr_porygon:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            goto .L252
-            .L251:
+            goto .L306
+            .L305:
             a0 = mem64[stack + frame.l8]
-            addr.near @t0, _hstr_16019
+            addr.near @t0, _hstr_17907
             a1 := t0
             invoke cstr_eq
             t0 := r0
             if t0 == 0 then
-                goto .L253
+                goto .L307
             end
             t0 := r_s0
             t0 += 1
             t1 = mem64[stack + frame.l0]
             if t0 >=s t1 then
-                goto .L253
+                goto .L307
             end
             t0 = 1
             mem64[stack + frame.l10] = t0
@@ -16032,21 +17892,21 @@ run_vopr_porygon:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            goto .L254
-            .L253:
+            goto .L308
+            .L307:
             a0 = mem64[stack + frame.l8]
-            addr.near @t0, _hstr_16066
+            addr.near @t0, _hstr_17954
             a1 := t0
             invoke cstr_eq
             t0 := r0
             if t0 == 0 then
-                goto .L255
+                goto .L309
             end
             t0 := r_s0
             t0 += 1
             t1 = mem64[stack + frame.l0]
             if t0 >=s t1 then
-                goto .L255
+                goto .L309
             end
             t0 := r_s0
             t0 += 1
@@ -16063,21 +17923,21 @@ run_vopr_porygon:
             a1 := t0
             invoke parse_u64
             t0 := r0
-            goto .L256
-            .L255:
+            goto .L310
+            .L309:
             a0 = mem64[stack + frame.l8]
-            addr.near @t0, _hstr_16089
+            addr.near @t0, _hstr_17977
             a1 := t0
             invoke cstr_eq
             t0 := r0
             if t0 == 0 then
-                goto .L257
+                goto .L311
             end
             t0 := r_s0
             t0 += 1
             t1 = mem64[stack + frame.l0]
             if t0 >=s t1 then
-                goto .L257
+                goto .L311
             end
             t0 := r_s0
             t0 += 1
@@ -16096,21 +17956,21 @@ run_vopr_porygon:
             t0 := r0
             t0 = 1
             mem64[stack + frame.l5] = t0
-            goto .L258
-            .L257:
+            goto .L312
+            .L311:
             a0 = mem64[stack + frame.l8]
-            addr.near @t0, _hstr_16114
+            addr.near @t0, _hstr_18002
             a1 := t0
             invoke cstr_eq
             t0 := r0
             if t0 == 0 then
-                goto .L259
+                goto .L313
             end
             t0 := r_s0
             t0 += 1
             t1 = mem64[stack + frame.l0]
             if t0 >=s t1 then
-                goto .L259
+                goto .L313
             end
             t0 := r_s0
             t0 += 1
@@ -16127,10 +17987,10 @@ run_vopr_porygon:
             t0 = mem64[t0]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
-            goto .L260
-            .L259:
+            goto .L314
+            .L313:
             a0 = mem64[stack + frame.l8]
-            addr.near @t0, _hstr_16134
+            addr.near @t0, _hstr_18022
             a1 := t0
             invoke cstr_eq
             t0 := r0
@@ -16142,17 +18002,17 @@ run_vopr_porygon:
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             end
-            .L260:
-            .L258:
-            .L256:
-            .L254:
-            .L252:
-            .L250:
+            .L314:
+            .L312:
+            .L310:
+            .L308:
+            .L306:
+            .L304:
             t0 := r_s0
             t0 += 1
             r_s0 := t0
-            goto .L247
-            .L248:
+            goto .L301
+            .L302:
             t0 = mem64[stack + frame.l5]
             if t0 ~= 0 then
             a0 = mem64[stack + frame.l2]
@@ -16281,7 +18141,7 @@ run_vopr_porygon:
             if t0 == 0 then
             addr_stack @t0, frame.l17
             a0 := t0
-            addr.near @t0, _hstr_16306
+            addr.near @t0, _hstr_18194
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l17
@@ -16290,7 +18150,7 @@ run_vopr_porygon:
             invoke ob_u64
             addr_stack @t0, frame.l17
             a0 := t0
-            addr.near @t0, _hstr_16318
+            addr.near @t0, _hstr_18206
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l17
@@ -16301,7 +18161,7 @@ run_vopr_porygon:
             invoke ob_u64
             addr_stack @t0, frame.l17
             a0 := t0
-            addr.near @t0, _hstr_16333
+            addr.near @t0, _hstr_18221
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l17
@@ -16312,7 +18172,7 @@ run_vopr_porygon:
             invoke ob_u64
             addr_stack @t0, frame.l17
             a0 := t0
-            addr.near @t0, _hstr_16346
+            addr.near @t0, _hstr_18234
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l17
@@ -16382,7 +18242,7 @@ run_vopr_porygon:
             invoke write_bug_toml
             addr_stack @t0, frame.l17
             a0 := t0
-            addr.near @t0, _hstr_16429
+            addr.near @t0, _hstr_18317
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l17
@@ -16391,7 +18251,7 @@ run_vopr_porygon:
             invoke ob_u64
             addr_stack @t0, frame.l17
             a0 := t0
-            addr.near @t0, _hstr_16441
+            addr.near @t0, _hstr_18329
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l17
@@ -16400,7 +18260,7 @@ run_vopr_porygon:
             invoke ob_hex64
             addr_stack @t0, frame.l17
             a0 := t0
-            addr.near @t0, _hstr_16453
+            addr.near @t0, _hstr_18341
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l17
@@ -16413,7 +18273,7 @@ run_vopr_porygon:
             invoke ob_cstr
             addr_stack @t0, frame.l17
             a0 := t0
-            addr.near @t0, _hstr_16467
+            addr.near @t0, _hstr_18355
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l17
@@ -16428,7 +18288,7 @@ run_vopr_porygon:
             invoke ob_cstr
             addr_stack @t0, frame.l17
             a0 := t0
-            addr.near @t0, _hstr_16482
+            addr.near @t0, _hstr_18370
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l17
@@ -16439,7 +18299,7 @@ run_vopr_porygon:
             invoke ob_u64
             addr_stack @t0, frame.l17
             a0 := t0
-            addr.near @t0, _hstr_16497
+            addr.near @t0, _hstr_18385
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l17
@@ -16454,7 +18314,7 @@ run_vopr_porygon:
             invoke ob_cstr
             addr_stack @t0, frame.l17
             a0 := t0
-            addr.near @t0, _hstr_16512
+            addr.near @t0, _hstr_18400
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l17
@@ -16465,7 +18325,7 @@ run_vopr_porygon:
             invoke ob_hex64
             addr_stack @t0, frame.l17
             a0 := t0
-            addr.near @t0, _hstr_16525
+            addr.near @t0, _hstr_18413
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l17
@@ -16476,7 +18336,7 @@ run_vopr_porygon:
             invoke ob_hex64
             addr_stack @t0, frame.l17
             a0 := t0
-            addr.near @t0, _hstr_16538
+            addr.near @t0, _hstr_18426
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l17
@@ -16603,7 +18463,7 @@ run_vopr_porygon:
             else
             t0 = 0
             r_s4 := t0
-            .L261:
+            .L315:
             t0 := r_s4
             mem64[stack + frame.e0] = t0
             addr_stack @t0, frame.l4
@@ -16611,7 +18471,7 @@ run_vopr_porygon:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
-                goto .L262
+                goto .L316
             end
             addr_stack @t0, frame.l30
             mem64[stack + frame.e0] = t0
@@ -16757,11 +18617,11 @@ run_vopr_porygon:
             t0 += 1
             t0:32 := t0:32
             r_s4 := t0
-            goto .L261
-            .L262:
+            goto .L315
+            .L316:
             t0 = 0
             r_s4 := t0
-            .L263:
+            .L317:
             t0 := r_s4
             mem64[stack + frame.e0] = t0
             addr_stack @t0, frame.l4
@@ -16769,7 +18629,7 @@ run_vopr_porygon:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
-                goto .L264
+                goto .L318
             end
             addr_stack @t0, frame.l28
             mem64[stack + frame.e0] = t0
@@ -16826,11 +18686,11 @@ run_vopr_porygon:
             if t0 == t1 then
             t0 = 0
             r_s1 := t0
-            .L265:
+            .L319:
             t0 := r_s1
             t1 = 4096
             if t0 >=u t1 then
-                goto .L266
+                goto .L320
             end
             t0 = mem64[stack + frame.l24]
             mem64[stack + frame.e0] = t0
@@ -16863,8 +18723,8 @@ run_vopr_porygon:
             t0 += 1
             t0:32 := t0:32
             r_s1 := t0
-            goto .L265
-            .L266:
+            goto .L319
+            .L320:
             end
             addr_stack @t0, frame.l28
             mem64[stack + frame.e0] = t0
@@ -16888,11 +18748,11 @@ run_vopr_porygon:
             if t0 == t1 then
             t0 = 0
             r_s2 := t0
-            .L267:
+            .L321:
             t0 := r_s2
             t1 = 32768
             if t0 >=u t1 then
-                goto .L268
+                goto .L322
             end
             t0 = mem64[stack + frame.l25]
             mem64[stack + frame.e0] = t0
@@ -16925,8 +18785,8 @@ run_vopr_porygon:
             t0 += 1
             t0:32 := t0:32
             r_s2 := t0
-            goto .L267
-            .L268:
+            goto .L321
+            .L322:
             end
             addr_stack @t0, frame.l28
             mem64[stack + frame.e0] = t0
@@ -16950,11 +18810,11 @@ run_vopr_porygon:
             if t0 == t1 then
             t0 = 0
             r_s3 := t0
-            .L269:
+            .L323:
             t0 := r_s3
             t1 = 32768
             if t0 >=u t1 then
-                goto .L270
+                goto .L324
             end
             t0 = mem64[stack + frame.l26]
             mem64[stack + frame.e0] = t0
@@ -16987,8 +18847,8 @@ run_vopr_porygon:
             t0 += 1
             t0:32 := t0:32
             r_s3 := t0
-            goto .L269
-            .L270:
+            goto .L323
+            .L324:
             end
             addr_stack @t0, frame.l28
             mem64[stack + frame.e0] = t0
@@ -17237,12 +19097,12 @@ run_vopr_porygon:
             addr_stack @t0, frame.l33
             t0 = mem64[t0 + 176]
             if t0 == 0 then
-                goto .L271
+                goto .L325
             end
             addr_stack @t0, frame.l21
             t0 = mem64[t0 + 176]
             if t0 == 0 then
-                goto .L272
+                goto .L326
             end
             addr_stack @t0, frame.l33
             t0 = mem64[t0 + 152]
@@ -17252,9 +19112,9 @@ run_vopr_porygon:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
-                goto .L271
+                goto .L325
             end
-            .L272:
+            .L326:
             addr_stack @t0, frame.l21
             t0 += 176
             mem64[stack + frame.e0] = t0
@@ -17311,7 +19171,7 @@ run_vopr_porygon:
             t0 = mem64[t0 + 168]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
-            .L271:
+            .L325:
             end
             end
             addr_stack @t0, frame.l27
@@ -17361,8 +19221,8 @@ run_vopr_porygon:
             t0 += 1
             t0:32 := t0:32
             r_s4 := t0
-            goto .L263
-            .L264:
+            goto .L317
+            .L318:
             end
             invoke vabi.clock_mono_ns
             t0 := r0
@@ -17519,46 +19379,46 @@ run_vopr_porygon:
             addr_stack @t0, frame.l4
             t0 = mem64[t0 + 8]
             if t0 <u 200 then
-                goto .L273
+                goto .L327
             end
             addr_stack @t0, frame.l21
             t0 = mem64[t0 + 16]
             if t0 ~= 0 then
-                goto .L273
+                goto .L327
             end
             addr_stack @t0, frame.l21
             t0 = mem64[t0 + 40]
             if t0 == 0 then
-                goto .L275
+                goto .L329
             end
             addr_stack @t0, frame.l21
             t0 = mem64[t0 + 48]
             if t0 == 0 then
-                goto .L275
+                goto .L329
             end
             addr_stack @t0, frame.l21
             t0 = mem64[t0 + 72]
             if t0 == 0 then
-                goto .L275
+                goto .L329
             end
             addr_stack @t0, frame.l21
             t0 = mem64[t0 + 80]
             if t0 == 0 then
-                goto .L275
+                goto .L329
             end
             addr_stack @t0, frame.l21
             t0 = mem64[t0 + 88]
             if t0 == 0 then
-                goto .L275
+                goto .L329
             end
             addr_stack @t0, frame.l21
             t0 = mem64[t0 + 96]
             if t0 == 0 then
-                goto .L275
+                goto .L329
             end
             t0 = mem64[stack + frame.l47]
             if t0 <u 512 then
-                goto .L275
+                goto .L329
             end
             t0 = mem64[stack + frame.l53]
             mem64[stack + frame.e0] = t0
@@ -17566,7 +19426,7 @@ run_vopr_porygon:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 <u t1 then
-                goto .L275
+                goto .L329
             end
             t0 = mem64[stack + frame.l54]
             mem64[stack + frame.e0] = t0
@@ -17574,72 +19434,72 @@ run_vopr_porygon:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
-                goto .L274
+                goto .L328
             end
-            .L275:
+            .L329:
             t0 = 1
             mem64[stack + frame.l55] = t0
-            .L274:
-            goto .L276
-            .L273:
+            .L328:
+            goto .L330
+            .L327:
             addr_stack @t0, frame.l4
             t0 = mem64[t0 + 8]
             if t0 <u 50 then
-                goto .L277
+                goto .L331
             end
             addr_stack @t0, frame.l21
             t0 = mem64[t0 + 16]
             if t0 ~= 0 then
-                goto .L277
+                goto .L331
             end
             addr_stack @t0, frame.l21
             t0 = mem64[t0 + 40]
             if t0 == 0 then
-                goto .L279
+                goto .L333
             end
             addr_stack @t0, frame.l21
             t0 = mem64[t0 + 48]
             if t0 == 0 then
-                goto .L279
+                goto .L333
             end
             addr_stack @t0, frame.l21
             t0 = mem64[t0 + 72]
             if t0 == 0 then
-                goto .L279
+                goto .L333
             end
             addr_stack @t0, frame.l21
             t0 = mem64[t0 + 80]
             if t0 == 0 then
-                goto .L279
+                goto .L333
             end
             addr_stack @t0, frame.l21
             t0 = mem64[t0 + 88]
             if t0 == 0 then
-                goto .L279
+                goto .L333
             end
             addr_stack @t0, frame.l21
             t0 = mem64[t0 + 96]
             if t0 == 0 then
-                goto .L279
+                goto .L333
             end
             t0 = mem64[stack + frame.l47]
             if t0 <u 256 then
-                goto .L279
+                goto .L333
             end
             t0 = mem64[stack + frame.l53]
             if t0 <u 22 then
-                goto .L279
+                goto .L333
             end
             t0 = mem64[stack + frame.l54]
             if t0 >=u 17 then
-                goto .L278
+                goto .L332
             end
-            .L279:
+            .L333:
             t0 = 1
             mem64[stack + frame.l55] = t0
-            .L278:
-            .L277:
-            .L276:
+            .L332:
+            .L331:
+            .L330:
             addr_stack @t0, frame.l56
             mem64[stack + frame.e0] = t0
             a0 = mem64[stack + frame.l2]
@@ -17656,7 +19516,7 @@ run_vopr_porygon:
             if t0 >u 0 then
             addr_stack @t0, frame.l56
             a0 := t0
-            addr.near @t0, _hstr_17559
+            addr.near @t0, _hstr_19447
             a1 := t0
             invoke ob_cstr
             else
@@ -17664,20 +19524,20 @@ run_vopr_porygon:
             if t0 ~= 0 then
             addr_stack @t0, frame.l56
             a0 := t0
-            addr.near @t0, _hstr_17567
+            addr.near @t0, _hstr_19455
             a1 := t0
             invoke ob_cstr
             else
             addr_stack @t0, frame.l56
             a0 := t0
-            addr.near @t0, _hstr_17574
+            addr.near @t0, _hstr_19462
             a1 := t0
             invoke ob_cstr
             end
             end
             addr_stack @t0, frame.l56
             a0 := t0
-            addr.near @t0, _hstr_17582
+            addr.near @t0, _hstr_19470
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l56
@@ -17688,7 +19548,7 @@ run_vopr_porygon:
             invoke ob_u64
             addr_stack @t0, frame.l56
             a0 := t0
-            addr.near @t0, _hstr_17595
+            addr.near @t0, _hstr_19483
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l56
@@ -17699,7 +19559,7 @@ run_vopr_porygon:
             invoke ob_u64
             addr_stack @t0, frame.l56
             a0 := t0
-            addr.near @t0, _hstr_17610
+            addr.near @t0, _hstr_19498
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l56
@@ -17710,7 +19570,7 @@ run_vopr_porygon:
             invoke ob_u64
             addr_stack @t0, frame.l56
             a0 := t0
-            addr.near @t0, _hstr_17623
+            addr.near @t0, _hstr_19511
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l56
@@ -17719,7 +19579,7 @@ run_vopr_porygon:
             invoke ob_u64
             addr_stack @t0, frame.l56
             a0 := t0
-            addr.near @t0, _hstr_17635
+            addr.near @t0, _hstr_19523
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l56
@@ -17728,7 +19588,7 @@ run_vopr_porygon:
             invoke ob_u64
             addr_stack @t0, frame.l56
             a0 := t0
-            addr.near @t0, _hstr_17647
+            addr.near @t0, _hstr_19535
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l56
@@ -17737,12 +19597,12 @@ run_vopr_porygon:
             invoke ob_u64
             addr_stack @t0, frame.l56
             a0 := t0
-            addr.near @t0, _hstr_17659
+            addr.near @t0, _hstr_19547
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l56
             a0 := t0
-            addr.near @t0, _hstr_17665
+            addr.near @t0, _hstr_19553
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l56
@@ -17751,7 +19611,7 @@ run_vopr_porygon:
             invoke ob_u64
             addr_stack @t0, frame.l56
             a0 := t0
-            addr.near @t0, _hstr_17677
+            addr.near @t0, _hstr_19565
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l56
@@ -17762,7 +19622,7 @@ run_vopr_porygon:
             invoke ob_u64
             addr_stack @t0, frame.l56
             a0 := t0
-            addr.near @t0, _hstr_17690
+            addr.near @t0, _hstr_19578
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l56
@@ -17777,7 +19637,7 @@ run_vopr_porygon:
             invoke ob_ch
             addr_stack @t0, frame.l56
             a0 := t0
-            addr.near @t0, _hstr_17709
+            addr.near @t0, _hstr_19597
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l56
@@ -17786,7 +19646,7 @@ run_vopr_porygon:
             invoke ob_u64
             addr_stack @t0, frame.l56
             a0 := t0
-            addr.near @t0, _hstr_17721
+            addr.near @t0, _hstr_19609
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l56
@@ -17797,7 +19657,7 @@ run_vopr_porygon:
             invoke ob_u64
             addr_stack @t0, frame.l56
             a0 := t0
-            addr.near @t0, _hstr_17734
+            addr.near @t0, _hstr_19622
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l56
@@ -17818,7 +19678,7 @@ run_vopr_porygon:
             if t0 >u 0 then
             addr_stack @t0, frame.l56
             a0 := t0
-            addr.near @t0, _hstr_17765
+            addr.near @t0, _hstr_19653
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l56
@@ -17829,7 +19689,7 @@ run_vopr_porygon:
             invoke ob_u64
             addr_stack @t0, frame.l56
             a0 := t0
-            addr.near @t0, _hstr_17778
+            addr.near @t0, _hstr_19666
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l56
@@ -17840,7 +19700,7 @@ run_vopr_porygon:
             invoke ob_u64
             addr_stack @t0, frame.l56
             a0 := t0
-            addr.near @t0, _hstr_17791
+            addr.near @t0, _hstr_19679
             a1 := t0
             invoke ob_cstr
             end
@@ -17850,7 +19710,7 @@ run_vopr_porygon:
             invoke ob_ch
             addr_stack @t0, frame.l56
             a0 := t0
-            addr.near @t0, _hstr_17804
+            addr.near @t0, _hstr_19692
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l56
@@ -17859,7 +19719,7 @@ run_vopr_porygon:
             invoke ob_u64
             addr_stack @t0, frame.l56
             a0 := t0
-            addr.near @t0, _hstr_17816
+            addr.near @t0, _hstr_19704
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l56
@@ -17876,12 +19736,12 @@ run_vopr_porygon:
             invoke ob_u64
             addr_stack @t0, frame.l56
             a0 := t0
-            addr.near @t0, _hstr_17840
+            addr.near @t0, _hstr_19728
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l56
             a0 := t0
-            addr.near @t0, _hstr_17846
+            addr.near @t0, _hstr_19734
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l56
@@ -17890,7 +19750,7 @@ run_vopr_porygon:
             invoke ob_u64
             addr_stack @t0, frame.l56
             a0 := t0
-            addr.near @t0, _hstr_17858
+            addr.near @t0, _hstr_19746
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l56
@@ -17901,7 +19761,7 @@ run_vopr_porygon:
             invoke ob_u64
             addr_stack @t0, frame.l56
             a0 := t0
-            addr.near @t0, _hstr_17871
+            addr.near @t0, _hstr_19759
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l56
@@ -17929,17 +19789,17 @@ run_vopr_porygon:
             if t0 <u t1 then
             addr_stack @t0, frame.l56
             a0 := t0
-            addr.near @t0, _hstr_17909
+            addr.near @t0, _hstr_19797
             a1 := t0
             invoke ob_cstr
             t0 = 1
             mem64[stack + frame.l57] = t0
             t0 = 0
             mem64[stack + frame.l58] = t0
-            .L280:
+            .L334:
             t0 = mem64[stack + frame.l58]
             if t0 >=u 24 then
-                goto .L281
+                goto .L335
             end
             addr_stack @t0, frame.l21
             t0 = mem64[t0 + 112]
@@ -17979,14 +19839,14 @@ run_vopr_porygon:
             if t0 == 0 then
             t0 = mem64[stack + frame.l57]
             if t0 ~= 0 then
-                goto .L282
+                goto .L336
             end
             addr_stack @t0, frame.l56
             a0 := t0
-            addr.near @t0, _hstr_17941
+            addr.near @t0, _hstr_19829
             a1 := t0
             invoke ob_cstr
-            .L282:
+            .L336:
             addr_stack @t0, frame.l56
             mem64[stack + frame.e0] = t0
             a0 = mem64[stack + frame.l58]
@@ -18002,11 +19862,11 @@ run_vopr_porygon:
             t0 += 1
             t0:32 := t0:32
             mem64[stack + frame.l58] = t0
-            goto .L280
-            .L281:
+            goto .L334
+            .L335:
             addr_stack @t0, frame.l56
             a0 := t0
-            addr.near @t0, _hstr_17964
+            addr.near @t0, _hstr_19852
             a1 := t0
             invoke ob_cstr
             end
@@ -18018,17 +19878,17 @@ run_vopr_porygon:
             if t0 <u t1 then
             addr_stack @t0, frame.l56
             a0 := t0
-            addr.near @t0, _hstr_17977
+            addr.near @t0, _hstr_19865
             a1 := t0
             invoke ob_cstr
             t0 = 1
             mem64[stack + frame.l59] = t0
             t0 = 0
             mem64[stack + frame.l60] = t0
-            .L283:
+            .L337:
             t0 = mem64[stack + frame.l60]
             if t0 >=u 24 then
-                goto .L284
+                goto .L338
             end
             addr_stack @t0, frame.l21
             t0 = mem64[t0 + 128]
@@ -18068,14 +19928,14 @@ run_vopr_porygon:
             if t0 == 0 then
             t0 = mem64[stack + frame.l59]
             if t0 ~= 0 then
-                goto .L285
+                goto .L339
             end
             addr_stack @t0, frame.l56
             a0 := t0
-            addr.near @t0, _hstr_18009
+            addr.near @t0, _hstr_19897
             a1 := t0
             invoke ob_cstr
-            .L285:
+            .L339:
             addr_stack @t0, frame.l56
             mem64[stack + frame.e0] = t0
             a0 = mem64[stack + frame.l60]
@@ -18091,17 +19951,17 @@ run_vopr_porygon:
             t0 += 1
             t0:32 := t0:32
             mem64[stack + frame.l60] = t0
-            goto .L283
-            .L284:
+            goto .L337
+            .L338:
             addr_stack @t0, frame.l56
             a0 := t0
-            addr.near @t0, _hstr_18032
+            addr.near @t0, _hstr_19920
             a1 := t0
             invoke ob_cstr
             end
             addr_stack @t0, frame.l56
             a0 := t0
-            addr.near @t0, _hstr_18039
+            addr.near @t0, _hstr_19927
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l56
@@ -18112,7 +19972,7 @@ run_vopr_porygon:
             invoke ob_u64
             addr_stack @t0, frame.l56
             a0 := t0
-            addr.near @t0, _hstr_18052
+            addr.near @t0, _hstr_19940
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l56
@@ -18123,7 +19983,7 @@ run_vopr_porygon:
             invoke ob_u64
             addr_stack @t0, frame.l56
             a0 := t0
-            addr.near @t0, _hstr_18065
+            addr.near @t0, _hstr_19953
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l56
@@ -18134,7 +19994,7 @@ run_vopr_porygon:
             invoke ob_u64
             addr_stack @t0, frame.l56
             a0 := t0
-            addr.near @t0, _hstr_18078
+            addr.near @t0, _hstr_19966
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l56
@@ -18145,7 +20005,7 @@ run_vopr_porygon:
             invoke ob_u64
             addr_stack @t0, frame.l56
             a0 := t0
-            addr.near @t0, _hstr_18091
+            addr.near @t0, _hstr_19979
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l56
@@ -18156,7 +20016,7 @@ run_vopr_porygon:
             invoke ob_u64
             addr_stack @t0, frame.l56
             a0 := t0
-            addr.near @t0, _hstr_18104
+            addr.near @t0, _hstr_19992
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l56
@@ -18167,7 +20027,7 @@ run_vopr_porygon:
             invoke ob_u64
             addr_stack @t0, frame.l56
             a0 := t0
-            addr.near @t0, _hstr_18117
+            addr.near @t0, _hstr_20005
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l56
@@ -18178,7 +20038,7 @@ run_vopr_porygon:
             invoke ob_u64
             addr_stack @t0, frame.l56
             a0 := t0
-            addr.near @t0, _hstr_18130
+            addr.near @t0, _hstr_20018
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l56
@@ -18189,7 +20049,7 @@ run_vopr_porygon:
             invoke ob_u64
             addr_stack @t0, frame.l56
             a0 := t0
-            addr.near @t0, _hstr_18143
+            addr.near @t0, _hstr_20031
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l56
@@ -18207,7 +20067,7 @@ run_vopr_porygon:
             if t0 ~= 0 then
             addr_stack @t0, frame.l56
             a0 := t0
-            addr.near @t0, _hstr_18167
+            addr.near @t0, _hstr_20055
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l56
@@ -18218,7 +20078,7 @@ run_vopr_porygon:
             invoke ob_u64
             addr_stack @t0, frame.l56
             a0 := t0
-            addr.near @t0, _hstr_18180
+            addr.near @t0, _hstr_20068
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l56
@@ -18233,7 +20093,7 @@ run_vopr_porygon:
             invoke ob_cstr
             addr_stack @t0, frame.l56
             a0 := t0
-            addr.near @t0, _hstr_18195
+            addr.near @t0, _hstr_20083
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l56
@@ -18248,7 +20108,7 @@ run_vopr_porygon:
             invoke ob_cstr
             addr_stack @t0, frame.l56
             a0 := t0
-            addr.near @t0, _hstr_18210
+            addr.near @t0, _hstr_20098
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l56
@@ -18259,7 +20119,7 @@ run_vopr_porygon:
             invoke ob_u64
             addr_stack @t0, frame.l56
             a0 := t0
-            addr.near @t0, _hstr_18225
+            addr.near @t0, _hstr_20113
             a1 := t0
             invoke ob_cstr
             addr_stack @t0, frame.l56
@@ -18283,17 +20143,17 @@ run_vopr_porygon:
             addr_stack @t0, frame.l21
             t0 = mem64[t0 + 16]
             if t0 >u 0 then
-                goto .L287
+                goto .L341
             end
             t0 = mem64[stack + frame.l55]
             if t0 == 0 then
-                goto .L286
+                goto .L340
             end
-            .L287:
+            .L341:
             t0 = 1
             r0 := t0
             goto .ret
-            .L286:
+            .L340:
             t0 = 0
             r0 := t0
         .ret:
@@ -18304,476 +20164,482 @@ run_vopr_porygon:
 end
 
 region rodata
-_hstr_1200:
+_hstr_1230:
     byte "0123456789abcdef", 0
-_hstr_1238:
-    byte "OK", 0
-_hstr_1244:
-    byte "KERNEL_VIOLATION", 0
-_hstr_1250:
-    byte "SURFACE_SLOT_CORRUPT", 0
-_hstr_1256:
-    byte "ANIM_TRACK_ORPHAN", 0
-_hstr_1262:
-    byte "FOCUS_OR_GRAB_INVALID", 0
 _hstr_1268:
-    byte "ZORDER_DUPLICATE_OR_OOB", 0
+    byte "OK", 0
 _hstr_1274:
-    byte "LOCK_OR_DPMS_ISOLATION_BREACH", 0
+    byte "KERNEL_VIOLATION", 0
 _hstr_1280:
-    byte "WORKSPACE_OR_WORKAREA_OOB", 0
+    byte "SURFACE_SLOT_CORRUPT", 0
 _hstr_1286:
-    byte "PRESENT_INFLIGHT_MISMATCH", 0
+    byte "ANIM_TRACK_ORPHAN", 0
 _hstr_1292:
-    byte "TIMER_ACCOUNTING_MISMATCH", 0
+    byte "FOCUS_OR_GRAB_INVALID", 0
 _hstr_1298:
-    byte "REMOTE_CREDITS_VIOLATION", 0
+    byte "ZORDER_DUPLICATE_OR_OOB", 0
 _hstr_1304:
-    byte "CANARY_PIXEL_MISSING", 0
+    byte "LOCK_OR_DPMS_ISOLATION_BREACH", 0
 _hstr_1310:
-    byte "POST_CLOSE_SLOT_OR_HANDLE_LEAK", 0
+    byte "WORKSPACE_OR_WORKAREA_OOB", 0
 _hstr_1316:
-    byte "ILLEGAL_STATE_TRANSITION", 0
+    byte "PRESENT_INFLIGHT_MISMATCH", 0
 _hstr_1322:
-    byte "BOUNDED_RECOVERY_OOM_STALLED", 0
+    byte "TIMER_ACCOUNTING_MISMATCH", 0
 _hstr_1328:
-    byte "BOUNDED_RECOVERY_MODESET_BRICKED", 0
+    byte "REMOTE_CREDITS_VIOLATION", 0
 _hstr_1334:
-    byte "BOUNDED_RECOVERY_RESTART_LOST", 0
+    byte "CANARY_PIXEL_MISSING", 0
 _hstr_1340:
+    byte "POST_CLOSE_SLOT_OR_HANDLE_LEAK", 0
+_hstr_1346:
+    byte "ILLEGAL_STATE_TRANSITION", 0
+_hstr_1352:
+    byte "BOUNDED_RECOVERY_OOM_STALLED", 0
+_hstr_1358:
+    byte "BOUNDED_RECOVERY_MODESET_BRICKED", 0
+_hstr_1364:
+    byte "BOUNDED_RECOVERY_RESTART_LOST", 0
+_hstr_1370:
     byte "BOUNDED_RECOVERY_STEADY_LEAK_OR_SPIN", 0
-_hstr_1360:
+_hstr_1376:
+    byte "OVERVIEW_BLUR_INVARIANT_BREACH", 0
+_hstr_1397:
     byte "UNKNOWN", 0
-_hstr_1373:
+_hstr_1410:
     byte "NONE", 0
-_hstr_1380:
+_hstr_1417:
     byte "LIVELOCK_ZERO_IDLE_SPIN", 0
-_hstr_1387:
+_hstr_1424:
     byte "SYS_VM_MAP_5ARG_ABI_BUG", 0
-_hstr_1394:
+_hstr_1431:
     byte "SCANOUT_VMO_USE_AFTER_FREE", 0
-_hstr_1401:
+_hstr_1438:
     byte "RO_VMO_CONTENT_CORRUPTED", 0
-_hstr_1408:
+_hstr_1445:
     byte "GUEST_EXITED_UNEXPECTEDLY", 0
-_hstr_1415:
+_hstr_1452:
     byte "UNHANDLED_SYSCALL", 0
-_hstr_1422:
+_hstr_1459:
     byte "DISPLAY_BACKING_DOUBLE_FREE", 0
-_hstr_1432:
+_hstr_1469:
     byte "UNKNOWN", 0
-_hstr_1444:
+_hstr_1481:
     byte "open_win", 0
-_hstr_1450:
+_hstr_1487:
     byte "open_panel", 0
-_hstr_1456:
+_hstr_1493:
     byte "open_popover", 0
-_hstr_1462:
+_hstr_1499:
     byte "commit_win", 0
-_hstr_1468:
+_hstr_1505:
     byte "begin_move", 0
-_hstr_1474:
+_hstr_1511:
     byte "begin_resize", 0
-_hstr_1480:
+_hstr_1517:
     byte "begin_drag", 0
-_hstr_1486:
+_hstr_1523:
     byte "clipboard", 0
-_hstr_1492:
+_hstr_1529:
     byte "min_max_close", 0
-_hstr_1498:
+_hstr_1535:
     byte "hw_ptr", 0
-_hstr_1504:
+_hstr_1541:
     byte "hw_btn", 0
-_hstr_1510:
+_hstr_1547:
     byte "hw_scroll", 0
-_hstr_1516:
+_hstr_1553:
     byte "hw_hotkey", 0
-_hstr_1522:
+_hstr_1559:
     byte "appearance", 0
-_hstr_1528:
+_hstr_1565:
     byte "workspace", 0
-_hstr_1534:
+_hstr_1571:
     byte "lock_unlock", 0
-_hstr_1540:
+_hstr_1577:
     byte "hotplug", 0
-_hstr_1546:
+_hstr_1583:
     byte "remote_op", 0
-_hstr_1552:
+_hstr_1589:
     byte "hostile_msg", 0
-_hstr_1558:
+_hstr_1595:
     byte "peer_drop", 0
-_hstr_1564:
+_hstr_1601:
     byte "idle_jump", 0
-_hstr_1570:
+_hstr_1607:
     byte "reattach_pool", 0
-_hstr_1576:
+_hstr_1613:
     byte "keymap_lock_type", 0
-_hstr_1582:
+_hstr_1619:
     byte "shell_wm_op", 0
-_hstr_1588:
+_hstr_1625:
     byte "data_offer", 0
-_hstr_1594:
+_hstr_1631:
     byte "screenshot_hotkey", 0
-_hstr_1600:
+_hstr_1637:
     byte "targeted_grab_preempt", 0
-_hstr_1606:
+_hstr_1643:
     byte "hotplug_inflight_oom", 0
-_hstr_1612:
+_hstr_1649:
     byte "dpms_idle_cycle", 0
-_hstr_1618:
+_hstr_1655:
     byte "alttab_preempt", 0
-_hstr_1624:
+_hstr_1661:
     byte "screenshot_oom", 0
-_hstr_1657:
+_hstr_1667:
+    byte "overview_workflow", 0
+_hstr_1673:
+    byte "geom_morph_cycle", 0
+_hstr_1708:
     byte "noop", 0
-_hstr_1669:
+_hstr_1720:
     byte "grab_move", 0
-_hstr_1675:
+_hstr_1726:
     byte "grab_resize", 0
-_hstr_1681:
+_hstr_1732:
     byte "grab_drag", 0
-_hstr_1687:
+_hstr_1738:
     byte "overview", 0
-_hstr_1693:
+_hstr_1744:
     byte "alttab", 0
-_hstr_1699:
+_hstr_1750:
     byte "locked", 0
-_hstr_1705:
+_hstr_1756:
     byte "dpms_blanked", 0
-_hstr_1711:
+_hstr_1762:
     byte "closing_ghost", 0
-_hstr_1717:
+_hstr_1768:
     byte "multi_output", 0
-_hstr_1723:
+_hstr_1774:
     byte "snap_preview", 0
-_hstr_1729:
+_hstr_1780:
     byte "resize_pending", 0
-_hstr_1735:
+_hstr_1786:
     byte "has_maximized", 0
-_hstr_1741:
+_hstr_1792:
     byte "capture_active", 0
-_hstr_1747:
+_hstr_1798:
     byte "remote_starved", 0
-_hstr_1753:
+_hstr_1804:
     byte "double_buf_swap", 0
-_hstr_1759:
+_hstr_1810:
     byte "oom_x_hotplug", 0
-_hstr_1765:
+_hstr_1816:
     byte "oom_x_screenshot", 0
-_hstr_1771:
+_hstr_1822:
     byte "eagain_x_remote", 0
-_hstr_1777:
+_hstr_1828:
     byte "peer_drop_x_grab", 0
-_hstr_1783:
+_hstr_1834:
     byte "lock_x_grab", 0
-_hstr_1789:
+_hstr_1840:
     byte "lock_x_overview", 0
-_hstr_1795:
+_hstr_1846:
     byte "lock_x_alttab", 0
-_hstr_1801:
+_hstr_1852:
     byte "hotplug_x_inflight", 0
-_hstr_1807:
+_hstr_1858:
     byte "hotplug_x_remote", 0
-_hstr_1833:
+_hstr_1884:
     byte "unknown", 0
-_hstr_1958:
+_hstr_2009:
     byte "idle->grab_move", 0
-_hstr_1964:
+_hstr_2015:
     byte "idle->grab_resize", 0
-_hstr_1970:
+_hstr_2021:
     byte "idle->grab_drag", 0
-_hstr_1976:
+_hstr_2027:
     byte "grab_move->snap_preview", 0
-_hstr_1982:
+_hstr_2033:
     byte "grab+[LOCK]->locked", 0
-_hstr_1988:
+_hstr_2039:
     byte "grab+[DROP]->clean", 0
-_hstr_1994:
+_hstr_2045:
     byte "overview+[LOCK]->locked", 0
-_hstr_2000:
+_hstr_2051:
     byte "alttab+[LOCK]->locked", 0
-_hstr_2006:
+_hstr_2057:
     byte "locked+[30s]->dpms", 0
-_hstr_2012:
+_hstr_2063:
     byte "dpms+[UNLOCK]->normal", 0
-_hstr_2018:
+_hstr_2069:
     byte "dpms+[KEY]->locked", 0
-_hstr_2024:
+_hstr_2075:
     byte "inflight+[HOTPLUG]->resize_pending", 0
-_hstr_2030:
+_hstr_2081:
     byte "resize_pending+[VBLANK]->resized", 0
-_hstr_2036:
+_hstr_2087:
     byte "hotplug+[OOM]->recovered", 0
-_hstr_2042:
+_hstr_2093:
     byte "screenshot+[OOM]->recovered", 0
-_hstr_2048:
+_hstr_2099:
     byte "idle+[REM_ATTACH]->remote_active", 0
-_hstr_2054:
+_hstr_2105:
     byte "remote+[HOTPLUG]->resynced", 0
-_hstr_2060:
+_hstr_2111:
     byte "remote_starved+[ACK]->flowing", 0
-_hstr_2066:
+_hstr_2117:
     byte "remote+[DROP]->detached", 0
-_hstr_2072:
+_hstr_2123:
     byte "closing_ghost->freed", 0
-_hstr_2078:
+_hstr_2129:
     byte "oom_clear->service_recovered", 0
-_hstr_2084:
+_hstr_2135:
     byte "modeset_fail->existing_presents", 0
-_hstr_2090:
+_hstr_2141:
     byte "service_restart->session_recovered", 0
-_hstr_2096:
+_hstr_2147:
     byte "faults_cease->steady_zero_leak", 0
-_hstr_2122:
+_hstr_2173:
     byte "unknown", 0
-_hstr_13641:
+_hstr_15529:
     byte "pory|", 0
-_hstr_14201:
-    byte "/bugs", 0
-_hstr_14242:
-    byte "/bugs/", 0
-_hstr_14291:
-    byte "/bug.toml", 0
-_hstr_14336:
-    byte "/bug.toml.tmp", 0
-_hstr_14374:
-    byte "signature = ", 34, 0
-_hstr_14386:
-    byte 34, 10, 0
-_hstr_14392:
-    byte "target = ", 34, "vopr-porygon", 34, 10, 0
-_hstr_14398:
-    byte "seed = ", 0
-_hstr_14416:
-    byte "invariant_code = ", 0
-_hstr_14437:
-    byte "invariant = ", 34, 0
-_hstr_14452:
-    byte 34, 10, 0
-_hstr_14458:
-    byte "kernel_viol = ", 34, 0
-_hstr_14473:
-    byte 34, 10, 0
-_hstr_14479:
-    byte "fail_step = ", 0
-_hstr_14500:
-    byte "fail_op = ", 34, 0
-_hstr_14515:
-    byte 34, 10, 0
-_hstr_14521:
-    byte "orig_steps = ", 0
-_hstr_14541:
-    byte "min_steps = ", 0
-_hstr_14561:
-    byte "repro = ", 34, "./build/vopr-porygon --replay-seed ", 0
-_hstr_14578:
-    byte " --canary", 0
-_hstr_14585:
-    byte 34, 10, 0
-_hstr_14591:
-    byte "min_ops = [", 0
-_hstr_14626:
-    byte ", ", 0
-_hstr_14664:
-    byte "]", 10, 0
-_hstr_14804:
-    byte "/coverage_porygon.toml", 0
-_hstr_14833:
-    byte "/coverage_porygon.toml.tmp", 0
-_hstr_14894:
-    byte "target = ", 34, "vopr-porygon", 34, 10, 0
-_hstr_14900:
-    byte "seeds = ", 0
-_hstr_14919:
-    byte "ops = ", 0
-_hstr_14938:
-    byte "elapsed_ms = ", 0
-_hstr_14956:
-    byte "state_samples = ", 0
-_hstr_14975:
-    byte "unique_states = ", 0
-_hstr_14993:
-    byte "combos_hit = ", 0
-_hstr_15011:
-    byte "combos_total = ", 0
-_hstr_15031:
-    byte "combo_mask_hex = ", 34, 0
-_hstr_15044:
-    byte 34, 10, 0
-_hstr_15050:
-    byte "transition_samples = ", 0
-_hstr_15069:
-    byte "unique_transitions_5tuple = ", 0
-_hstr_15087:
-    byte "unique_fault_transitions_5tuple = ", 0
-_hstr_15105:
-    byte "edge_bitmap_bits = ", 0
-_hstr_15123:
-    byte "edge_occupancy_permille = ", 0
-_hstr_15141:
-    byte "critical_transitions_hit = ", 0
-_hstr_15159:
-    byte "critical_transitions_total = ", 0
-_hstr_15179:
-    byte "trans_mask_hex = ", 34, 0
-_hstr_15192:
-    byte 34, 10, 0
-_hstr_15198:
-    byte "failures = ", 0
-_hstr_15217:
-    byte "ttd_ms = ", 0
-_hstr_15236:
-    byte "ttd_seeds = ", 0
-_hstr_15255:
-    byte "ttd_ops = ", 0
-_hstr_15274:
-    byte "missing_combos = [", 0
-_hstr_15306:
-    byte ", ", 0
-_hstr_15341:
-    byte "]", 10, 0
-_hstr_15347:
-    byte "missing_transitions = [", 0
-_hstr_15379:
-    byte ", ", 0
-_hstr_15414:
-    byte "]", 10, 0
-_hstr_15930:
-    byte "build/vopr", 0
-_hstr_15953:
-    byte "--seeds", 0
-_hstr_15976:
-    byte "--steps", 0
-_hstr_16019:
-    byte "--workers", 0
-_hstr_16066:
-    byte "--seed", 0
 _hstr_16089:
-    byte "--replay-seed", 0
-_hstr_16114:
-    byte "--corpus", 0
-_hstr_16134:
-    byte "--canary", 0
-_hstr_16306:
-    byte "[VOPR-PORYGON REPLAY PASS] seed=", 0
-_hstr_16318:
-    byte " steps=", 0
-_hstr_16333:
-    byte " frames=", 0
+    byte "/bugs", 0
+_hstr_16130:
+    byte "/bugs/", 0
+_hstr_16179:
+    byte "/bug.toml", 0
+_hstr_16224:
+    byte "/bug.toml.tmp", 0
+_hstr_16262:
+    byte "signature = ", 34, 0
+_hstr_16274:
+    byte 34, 10, 0
+_hstr_16280:
+    byte "target = ", 34, "vopr-porygon", 34, 10, 0
+_hstr_16286:
+    byte "seed = ", 0
+_hstr_16304:
+    byte "invariant_code = ", 0
+_hstr_16325:
+    byte "invariant = ", 34, 0
+_hstr_16340:
+    byte 34, 10, 0
 _hstr_16346:
-    byte " combos=", 0
+    byte "kernel_viol = ", 34, 0
+_hstr_16361:
+    byte 34, 10, 0
+_hstr_16367:
+    byte "fail_step = ", 0
+_hstr_16388:
+    byte "fail_op = ", 34, 0
+_hstr_16403:
+    byte 34, 10, 0
+_hstr_16409:
+    byte "orig_steps = ", 0
 _hstr_16429:
-    byte "[VOPR-PORYGON REPLAY FAIL] seed=", 0
-_hstr_16441:
-    byte " sig=", 0
-_hstr_16453:
-    byte " inv=", 0
-_hstr_16467:
-    byte " kviol=", 0
-_hstr_16482:
-    byte " step=", 0
-_hstr_16497:
-    byte " op=", 0
-_hstr_16512:
-    byte " detail=0x", 0
-_hstr_16525:
-    byte " aux=0x", 0
-_hstr_16538:
-    byte " minimized=", 0
-_hstr_17559:
-    byte "[VOPR-PORYGON FAIL] ", 0
-_hstr_17567:
-    byte "[VOPR-PORYGON COVERAGE FLOOR FAIL] ", 0
-_hstr_17574:
-    byte "[VOPR-PORYGON PASS] ", 0
-_hstr_17582:
-    byte "seeds=", 0
-_hstr_17595:
-    byte " workers=", 0
-_hstr_17610:
-    byte " ops=", 0
-_hstr_17623:
-    byte " ms=", 0
-_hstr_17635:
-    byte " (", 0
-_hstr_17647:
-    byte " seeds/s, ", 0
-_hstr_17659:
-    byte " ops/s)", 0
-_hstr_17665:
-    byte " virt_s=", 0
-_hstr_17677:
-    byte " failures=", 0
-_hstr_17690:
-    byte " unique=", 0
-_hstr_17709:
-    byte "  state_space: unique_states=", 0
-_hstr_17721:
-    byte " samples=", 0
-_hstr_17734:
-    byte " fault_combos=", 0
-_hstr_17765:
-    byte " ttd=", 0
-_hstr_17778:
-    byte "ms(", 0
-_hstr_17791:
-    byte " ops)", 0
-_hstr_17804:
-    byte "  transitions: unique_5tuples=", 0
-_hstr_17816:
-    byte "/2M (", 0
-_hstr_17840:
-    byte "%)", 0
-_hstr_17846:
-    byte " fault_5tuples=", 0
-_hstr_17858:
-    byte " samples=", 0
-_hstr_17871:
-    byte " critical_edges=", 0
-_hstr_17909:
-    byte "  missing_combos: [", 0
-_hstr_17941:
+    byte "min_steps = ", 0
+_hstr_16449:
+    byte "repro = ", 34, "./build/vopr-porygon --replay-seed ", 0
+_hstr_16466:
+    byte " --canary", 0
+_hstr_16473:
+    byte 34, 10, 0
+_hstr_16479:
+    byte "min_ops = [", 0
+_hstr_16514:
     byte ", ", 0
-_hstr_17964:
+_hstr_16552:
     byte "]", 10, 0
+_hstr_16692:
+    byte "/coverage_porygon.toml", 0
+_hstr_16721:
+    byte "/coverage_porygon.toml.tmp", 0
+_hstr_16782:
+    byte "target = ", 34, "vopr-porygon", 34, 10, 0
+_hstr_16788:
+    byte "seeds = ", 0
+_hstr_16807:
+    byte "ops = ", 0
+_hstr_16826:
+    byte "elapsed_ms = ", 0
+_hstr_16844:
+    byte "state_samples = ", 0
+_hstr_16863:
+    byte "unique_states = ", 0
+_hstr_16881:
+    byte "combos_hit = ", 0
+_hstr_16899:
+    byte "combos_total = ", 0
+_hstr_16919:
+    byte "combo_mask_hex = ", 34, 0
+_hstr_16932:
+    byte 34, 10, 0
+_hstr_16938:
+    byte "transition_samples = ", 0
+_hstr_16957:
+    byte "unique_transitions_5tuple = ", 0
+_hstr_16975:
+    byte "unique_fault_transitions_5tuple = ", 0
+_hstr_16993:
+    byte "edge_bitmap_bits = ", 0
+_hstr_17011:
+    byte "edge_occupancy_permille = ", 0
+_hstr_17029:
+    byte "critical_transitions_hit = ", 0
+_hstr_17047:
+    byte "critical_transitions_total = ", 0
+_hstr_17067:
+    byte "trans_mask_hex = ", 34, 0
+_hstr_17080:
+    byte 34, 10, 0
+_hstr_17086:
+    byte "failures = ", 0
+_hstr_17105:
+    byte "ttd_ms = ", 0
+_hstr_17124:
+    byte "ttd_seeds = ", 0
+_hstr_17143:
+    byte "ttd_ops = ", 0
+_hstr_17162:
+    byte "missing_combos = [", 0
+_hstr_17194:
+    byte ", ", 0
+_hstr_17229:
+    byte "]", 10, 0
+_hstr_17235:
+    byte "missing_transitions = [", 0
+_hstr_17267:
+    byte ", ", 0
+_hstr_17302:
+    byte "]", 10, 0
+_hstr_17818:
+    byte "build/vopr", 0
+_hstr_17841:
+    byte "--seeds", 0
+_hstr_17864:
+    byte "--steps", 0
+_hstr_17907:
+    byte "--workers", 0
+_hstr_17954:
+    byte "--seed", 0
 _hstr_17977:
-    byte "  missing_transitions: [", 0
-_hstr_18009:
-    byte ", ", 0
-_hstr_18032:
-    byte "]", 10, 0
-_hstr_18039:
-    byte "  coverage: frames=", 0
-_hstr_18052:
-    byte " wins=", 0
-_hstr_18065:
-    byte " oom=", 0
-_hstr_18078:
-    byte " eagain=", 0
-_hstr_18091:
-    byte " hostile=", 0
-_hstr_18104:
-    byte " hotplug=", 0
-_hstr_18117:
-    byte " remote=", 0
-_hstr_18130:
-    byte " locks=", 0
-_hstr_18143:
-    byte " drops=", 0
-_hstr_18167:
-    byte "  first_bug: seed=", 0
-_hstr_18180:
+    byte "--replay-seed", 0
+_hstr_18002:
+    byte "--corpus", 0
+_hstr_18022:
+    byte "--canary", 0
+_hstr_18194:
+    byte "[VOPR-PORYGON REPLAY PASS] seed=", 0
+_hstr_18206:
+    byte " steps=", 0
+_hstr_18221:
+    byte " frames=", 0
+_hstr_18234:
+    byte " combos=", 0
+_hstr_18317:
+    byte "[VOPR-PORYGON REPLAY FAIL] seed=", 0
+_hstr_18329:
+    byte " sig=", 0
+_hstr_18341:
     byte " inv=", 0
-_hstr_18195:
+_hstr_18355:
     byte " kviol=", 0
-_hstr_18210:
+_hstr_18370:
     byte " step=", 0
-_hstr_18225:
+_hstr_18385:
+    byte " op=", 0
+_hstr_18400:
+    byte " detail=0x", 0
+_hstr_18413:
+    byte " aux=0x", 0
+_hstr_18426:
+    byte " minimized=", 0
+_hstr_19447:
+    byte "[VOPR-PORYGON FAIL] ", 0
+_hstr_19455:
+    byte "[VOPR-PORYGON COVERAGE FLOOR FAIL] ", 0
+_hstr_19462:
+    byte "[VOPR-PORYGON PASS] ", 0
+_hstr_19470:
+    byte "seeds=", 0
+_hstr_19483:
+    byte " workers=", 0
+_hstr_19498:
+    byte " ops=", 0
+_hstr_19511:
+    byte " ms=", 0
+_hstr_19523:
+    byte " (", 0
+_hstr_19535:
+    byte " seeds/s, ", 0
+_hstr_19547:
+    byte " ops/s)", 0
+_hstr_19553:
+    byte " virt_s=", 0
+_hstr_19565:
+    byte " failures=", 0
+_hstr_19578:
+    byte " unique=", 0
+_hstr_19597:
+    byte "  state_space: unique_states=", 0
+_hstr_19609:
+    byte " samples=", 0
+_hstr_19622:
+    byte " fault_combos=", 0
+_hstr_19653:
+    byte " ttd=", 0
+_hstr_19666:
+    byte "ms(", 0
+_hstr_19679:
+    byte " ops)", 0
+_hstr_19692:
+    byte "  transitions: unique_5tuples=", 0
+_hstr_19704:
+    byte "/2M (", 0
+_hstr_19728:
+    byte "%)", 0
+_hstr_19734:
+    byte " fault_5tuples=", 0
+_hstr_19746:
+    byte " samples=", 0
+_hstr_19759:
+    byte " critical_edges=", 0
+_hstr_19797:
+    byte "  missing_combos: [", 0
+_hstr_19829:
+    byte ", ", 0
+_hstr_19852:
+    byte "]", 10, 0
+_hstr_19865:
+    byte "  missing_transitions: [", 0
+_hstr_19897:
+    byte ", ", 0
+_hstr_19920:
+    byte "]", 10, 0
+_hstr_19927:
+    byte "  coverage: frames=", 0
+_hstr_19940:
+    byte " wins=", 0
+_hstr_19953:
+    byte " oom=", 0
+_hstr_19966:
+    byte " eagain=", 0
+_hstr_19979:
+    byte " hostile=", 0
+_hstr_19992:
+    byte " hotplug=", 0
+_hstr_20005:
+    byte " remote=", 0
+_hstr_20018:
+    byte " locks=", 0
+_hstr_20031:
+    byte " drops=", 0
+_hstr_20055:
+    byte "  first_bug: seed=", 0
+_hstr_20068:
+    byte " inv=", 0
+_hstr_20083:
+    byte " kviol=", 0
+_hstr_20098:
+    byte " step=", 0
+_hstr_20113:
     byte " min_steps=", 0
 end
 // @hydro-provenance v1
-// @hydro-tool ver=0.1.0 commit=dev blake3=093009a670e35a191771dbd6ba48376bcc6e4447fb4bc3d044946c72b5cf6d6b target=portable
-// @hydro-input kind=hydro path=sim_kernel.hydro ver=0.0.0 blake3=944a6574db4eca5a4557bbafc2b8612421c30389db5b91b59bcfb070defa7320
+// @hydro-tool ver=0.1.0 commit=dev blake3=66c622196b8cc3dc857c0ea39968d04c829ebf69233275bc96b9f2d8ae668d8d target=portable
+// @hydro-input kind=hydro path=sim_kernel.hydro ver=0.0.0 blake3=52aa7b52ba96594782513ec738bb14c103b4359fbd7072a6b453855fa1e7ea90
 // @hydro-input kind=asm path=src/l0_abi/dev_types.asm ver=0.0.0 blake3=30fc1662aa176653cebbd372b9f873b645e71b7130a27f885980cbb8ab6aa780
 // @hydro-input kind=asm path=src/l0_abi/errors.asm ver=0.0.0 blake3=21d3a7393114cd5277e6345f47652000f8da3a40b4d983d0bbd74adac2b39eda
 // @hydro-input kind=asm path=src/l0_abi/ipc_types.asm ver=0.0.0 blake3=bbbd468587c463a8aae1ee2508a0615f587e09b0f5f93b085f85bb5617303372
@@ -18791,16 +20657,16 @@ end
 // @hydro-input kind=asm path=std/os/linux_proc.asm ver=1.0.0 blake3=f69f864e2e4c1115ec0cabb51e7c65bdaf67a1c2e1a19a6188dbdb3cf4925e09
 // @hydro-input kind=asm path=std/os/proc.asm ver=1.0.0 blake3=cc9263a6d8b06192113791e3546181dfa4e9a55dfc32ba1bb9b51beeeec6a6cf
 // @hydro-input kind=asm path=std/os/time.asm ver=1.0.0 blake3=5a9e4aec39ae86dde80d6b8ff85b8a8ee358a232e71e7e8573c3e3614a5a0293
-// @hydro-input kind=asm path=user/emerald/porygon/anim.asm ver=0.0.0 blake3=500164425427b968753dd81055e870beb85b3be42d1dbdb1a436478d507b07b4
-// @hydro-input kind=asm path=user/emerald/porygon/state.asm ver=0.0.0 blake3=3a757c8d4e9cbee2209f6c27b5430a6b12326241384ffc259b1cfe6b5e854a17
+// @hydro-input kind=asm path=user/emerald/porygon/anim.asm ver=0.0.0 blake3=774d365b82c1d1a0d8c3ad4aaedd003d1a30be6f1cca977d3a0c73c1d3873850
+// @hydro-input kind=asm path=user/emerald/porygon/state.asm ver=0.0.0 blake3=9e4293c5c95b27c45261c3d02825e13aa8de0999ebb9cdb985102cd2aab8d744
 // @hydro-input kind=asm path=user/lib/emerald/client.asm ver=0.0.0 blake3=a95fc731483ecc5f1a197752d504a92da48927f0b6d8e69f884e5d327802c1f4
 // @hydro-input kind=asm path=user/lib/emerald/protocol.asm ver=0.0.0 blake3=6a7708e7092e270a4f155a083b5eb1add8c96bdba5750015c9450be589620360
 // @hydro-input kind=asm path=user/lib/emerald/runtime.asm ver=0.0.0 blake3=408c5b15a2e80a40fe9036aef2d216a157bd7c7f66bd0a161ac408f96c86977c
-// @hydro-input kind=asm path=user/lib/gfx/color.asm ver=0.0.0 blake3=26a4d5fbe830ea37d8401eec12df8314805453b288f78215228b2621e5cd5f89
+// @hydro-input kind=asm path=user/lib/gfx/color.asm ver=0.0.0 blake3=88e5d5078bf52fed8b46c583985ea821d07b67608d165fe8b3f6a44c9e9bd539
 // @hydro-input kind=asm path=user/lib/gfx/math.asm ver=0.0.0 blake3=06535cec65054152e8645d41987e6302074632b601c580d33adbff3872dd6da3
 // @hydro-input kind=asm path=user/lib/gfx/motion.asm ver=0.0.0 blake3=53509cf421746ace410e17a41fa2b452b9f24dd21963e1bc7a0b4ab565e3d53d
 // @hydro-input kind=asm path=user/lib/system_calls.asm ver=0.0.0 blake3=71433ad1234877fbb1d57126156478db582993aa3eba2b6eb15fbd3977cd7a29
 // @hydro-input kind=asm path=vopr_abi.asm ver=0.0.0 blake3=10abb17bbc9db7c8128127565e257946979bf380374e0377d0fa7cf274602c5e
 // @hydro-input kind=asm path=vopr_hooks.asm ver=0.0.0 blake3=bf363b50740756b0d334b43fd8b824641c47315bee08c8758707e2875929005e
-// @hydro-input kind=hydro path=vopr_porygon.hydro ver=0.0.0 blake3=1d75026f81fe7e20e807afa32143b55dc3ff5193c95f58fb4931ac300492b7a4
+// @hydro-input kind=hydro path=vopr_porygon.hydro ver=0.0.0 blake3=ea7243a50c879f342dd03db1eca9e682343a67458fa2f16517a53765e14bab9d
 // @hydro-provenance-end
