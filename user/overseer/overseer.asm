@@ -7350,6 +7350,10 @@ _start:
                     goto .toml_done
                 end
                 if r0 == toml.TOML_TABLE then
+                    goto .handle_user_table
+                end
+                if r0 == toml.TOML_ARRAY_TABLE then
+                .handle_user_table:
                     addr_stack @t0, frame.ev
                     a0 = mem64[t0 + toml.TomlEvent.key_ptr]
                     a1 = mem64[t0 + toml.TomlEvent.key_len]
@@ -11711,6 +11715,10 @@ _start:
                 end
 
                 if r0 == toml.TOML_TABLE then
+                    goto .handle_boot_table
+                end
+                if r0 == toml.TOML_ARRAY_TABLE then
+                .handle_boot_table:
                     addr_stack @t0, frame.ev
                     a0 = mem64[t0 + toml.TomlEvent.key_ptr]
                     a1 = mem64[t0 + toml.TomlEvent.key_len]

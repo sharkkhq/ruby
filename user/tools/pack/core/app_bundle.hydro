@@ -483,9 +483,74 @@ region text
             local kind: i64 = toml.next(&p, &ev)
             if kind == toml.TOML_EOF then
                 break
-            elseif kind == toml.TOML_TABLE then
+            elseif kind == toml.TOML_TABLE or kind == toml.TOML_ARRAY_TABLE then
                 in_table = true
                 continue
+            elseif kind == toml.TOML_ARRAY_BEGIN then
+                if in_table then
+                    // Skip arrays inside nested [subtable]
+                    local depth: u32 = 1
+                    while depth > 0 do
+                        local ak: i64 = toml.next(&p, &ev)
+                        if ak == toml.TOML_EOF or ak == toml.TOML_ERR then
+                            info.diag_line = ev.line as u32
+                            return grd1.ERR_BAD_MANIFEST
+                        elseif ak == toml.TOML_ARRAY_BEGIN or ak == toml.TOML_INLINE_TABLE_BEGIN then
+                            depth += 1
+                        elseif ak == toml.TOML_ARRAY_END or ak == toml.TOML_INLINE_TABLE_END then
+                            depth -= 1
+                        end
+                    end
+                    continue
+                end
+                local akp: *const u8 = ev.key_ptr as *const u8
+                local akl: u64 = ev.key_len
+                if grd1.bytes_eq(akp, akl, "permissions", 11) then
+                    if (seen_keys & KEY_PERMISSIONS) ~= 0 then
+                        info.diag_line = ev.line as u32
+                        return grd1.ERR_BAD_MANIFEST
+                    end
+                    seen_keys |= KEY_PERMISSIONS
+                    local pmask: u32 = 0
+                    local tok_buf: [32]u8
+                    while true do
+                        local ek: i64 = toml.next(&p, &ev)
+                        if ek == toml.TOML_ARRAY_END then
+                            break
+                        elseif ek ~= toml.TOML_KV_STR then
+                            info.diag_line = ev.line as u32
+                            return grd1.ERR_BAD_PERMISSION
+                        end
+                        local tlen, ok = decode_toml_str(ev.val_ptr as *const u8, ev.val_len, &tok_buf[0], 31)
+                        if not ok then
+                            info.diag_line = ev.line as u32
+                            return grd1.ERR_BAD_PERMISSION
+                        end
+                        local bit: u32 = match_permission(&tok_buf[0], tlen as u64)
+                        if bit == 0 or (pmask & bit) ~= 0 then
+                            info.diag_line = ev.line as u32
+                            return grd1.ERR_BAD_PERMISSION
+                        end
+                        pmask |= bit
+                    end
+                    info.permissions = pmask
+                    continue
+                else
+                    // Skip unknown top-level array cleanly
+                    local depth: u32 = 1
+                    while depth > 0 do
+                        local ak: i64 = toml.next(&p, &ev)
+                        if ak == toml.TOML_EOF or ak == toml.TOML_ERR then
+                            info.diag_line = ev.line as u32
+                            return grd1.ERR_BAD_MANIFEST
+                        elseif ak == toml.TOML_ARRAY_BEGIN or ak == toml.TOML_INLINE_TABLE_BEGIN then
+                            depth += 1
+                        elseif ak == toml.TOML_ARRAY_END or ak == toml.TOML_INLINE_TABLE_END then
+                            depth -= 1
+                        end
+                    end
+                    continue
+                end
             elseif kind == toml.TOML_ERR then
                 if (not in_table) and p.pos < len and src[p.pos] == 91 and is_permissions_array_start(src, len, line_start, p.pos) then
                     if (seen_keys & KEY_PERMISSIONS) ~= 0 then
