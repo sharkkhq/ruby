@@ -43,8 +43,33 @@ DRV_DSP_OP_GET_EDID     = 2
 DRV_DSP_OP_FLIP         = 3
 DRV_DSP_OP_DPMS         = 4
 DRV_DSP_OP_BACKLIGHT    = 5
+DRV_DSP_OP_IMPORT_SURFACE  = 6
+DRV_DSP_OP_RELEASE_SURFACE = 7
+DRV_DSP_OP_SET_CURSOR      = 8
+DRV_DSP_OP_MOVE_CURSOR     = 9
+DRV_DSP_OP_SET_NIGHT_LIGHT = 10
+
+// DrvDspReq.flags bits
+DSP_FLIP_F_SURFACE_ID   = 1 << 0                // FLIP: param is surface_id (syncs DmaBuf before PLANE_SURF!)
+DSP_CUR_F_ENABLE        = 1 << 0                // SET_CURSOR: 1=enable 64x64 ARGB cursor, 0=hide
+DSP_CUR_F_RAW_GGTT      = 1 << 1                // SET_CURSOR: param is raw 4 KiB-aligned GGTT addr
+DSP_NL_F_SCALES_Q8      = 1 << 0                // SET_NIGHT_LIGHT: param=(b_q8<<16)|g_q8 instead of strength 0..100
 
 DSP_MSG_MAX             = 512
+MAX_SURFACES            = 32
+SG_MAX_ENTRIES          = 16384                 // covers up to 64 MiB even at 100% 4 KiB fragmentation
+MAX_IMPORT_BYTES        = 0x10000000            // 256 MiB max imported surface size
+
+struct SurfaceEntry, layout=c
+    vmo_h:       u64                            // +0x00 imported VmObj handle
+    dmabuf_h:    u64                            // +0x08 pinned DmaBuf handle
+    size_bytes:  u64                            // +0x10 page-aligned surface size in bytes
+    surface_id:  u32                            // +0x18 1-based surface ID (0 = free slot)
+    ggtt_addr:   u32                            // +0x1C 4 KiB-aligned GGTT base address
+    num_pages:   u32                            // +0x20 number of 4 KiB pages bound
+    _pad:        u32                            // +0x24
+end
+assert SurfaceEntry.SIZE == 40
 
 struct DrvDspReq, layout=c
     magic:      u32                             // +0x00 DRV_DSP_MAGIC ("DSP1")
@@ -86,13 +111,23 @@ region bss, write, nobits, align=16
     g_reqs:         reserve u64
     g_bar_va:       reserve u64
     g_bar_vmo:      reserve u64
+    g_ggtt_va:      reserve u64
+    g_ggtt_vmo:     reserve u64
+    g_next_surf_id: reserve u64
+    g_cur_vmo:      reserve u64
+    g_cur_dma:      reserve u64
+    g_cur_va:       reserve u64
+    g_cur_ggtt:     reserve u64
     g_ops:          reserve u8[intel.IntelOps.SIZE]
     g_intel:        reserve u8[intel.IntelState.SIZE]
     g_ev:           reserve u8[ipc.PortEvent.SIZE]
     g_req_buf:      reserve u8[DSP_MSG_MAX]
     g_resp_buf:     reserve u8[DSP_MSG_MAX]
+    g_req_h:        reserve u64[4]
     g_ho_msg:       reserve u8[handover.HandoverControlMsg.SIZE]
     g_ho_h:         reserve u64[8]
+    g_surfaces:     reserve u8[SurfaceEntry.SIZE * MAX_SURFACES]
+    g_sg_buf:       reserve u8[devt.DmaSgEntry.SIZE * SG_MAX_ENTRIES]
 end
 
 // ============================================================================
@@ -171,11 +206,43 @@ contract send_handover
     stack_net 0
 end
 
+contract find_surface
+    inputs    abi.arg0
+    outputs   abi.ret0
+    clobbers  abi.volatile_gp, flags
+    stack_max 0
+    stack_net 0
+end
+
+contract op_import_surface
+    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+    outputs   abi.ret0
+    clobbers  abi.volatile_gp, flags
+    stack_max 512
+    stack_net 0
+end
+
+contract op_release_surface
+    inputs    abi.arg0
+    outputs   abi.ret0
+    clobbers  abi.volatile_gp, flags
+    stack_max 384
+    stack_net 0
+end
+
+contract op_set_cursor
+    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+    outputs   abi.ret0
+    clobbers  abi.volatile_gp, flags
+    stack_max 768
+    stack_net 0
+end
+
 contract handle_client
     inputs    none
     outputs   abi.ret0
     clobbers  abi.volatile_gp, flags
-    stack_max 1152
+    stack_max 1280
     stack_net 0
 end
 
@@ -199,7 +266,7 @@ contract _start
     inputs    abi.arg0
     outputs   none
     clobbers  abi.volatile_gp, flags
-    stack_max 1280
+    stack_max 1408
     stack_net 0
 end
 
@@ -437,6 +504,33 @@ region text, exec, align=16
                     mem64[t0] = r0
                 end
 
+                // 4b. Map BAR0 +8 MiB (GGTT PTEs, 8 MiB = 1,048,576 64-bit PTEs covering 4 GiB aperture)
+                // Try WC (flags=1) first, fall back to UC (flags=0); gracefully skip if BAR0 < 16 MiB!
+                addr @t0, g_ggtt_va
+                t0 = mem64[t0]
+                if t0 == 0 then
+                    movi @a0, drv.H_DRV_PCI
+                    a1 = 0                      // BAR0 = GTTMMADR
+                    a2 = 1                      // WC_HINT
+                    movi @a3, intel.GGTT_BAR_OFFSET
+                    movi @a4, intel.GGTT_BAR_BYTES
+                    addr @a5, g_ggtt_vmo
+                    invoke drv.pci_map_bar_range
+                    if r1 ~= err.OK then
+                        movi @a0, drv.H_DRV_PCI
+                        a1 = 0
+                        a2 = 0                  // UC fallback
+                        movi @a3, intel.GGTT_BAR_OFFSET
+                        movi @a4, intel.GGTT_BAR_BYTES
+                        addr @a5, g_ggtt_vmo
+                        invoke drv.pci_map_bar_range
+                    end
+                    if r1 == err.OK then
+                        addr @t0, g_ggtt_va
+                        mem64[t0] = r0
+                    end
+                end
+
                 // 5. Populate IntelOps + IntelState & run zero-modeset GOP pipe + EDID discovery
                 invoke init_ops_table
                 addr @a0, g_intel
@@ -451,6 +545,15 @@ region text, exec, align=16
                 mem16[t0 + intel.IntelState.vendor_id] = ven_s
                 mem16[t0 + intel.IntelState.device_id] = dev_s
                 mem32[t0 + intel.IntelState.gen] = gen_s:32
+
+                // Wire GGTT PTE table into IntelState if mapped
+                addr @t1, g_ggtt_va
+                a0 = mem64[t1]
+                if a0 ~= 0 then
+                    mem64[t0 + intel.IntelState.ggtt_va] = a0
+                    movi @a1, intel.GGTT_PTE_COUNT
+                    mem32[t0 + intel.IntelState.ggtt_pte_count] = a1:32
+                end
 
                 // Probe live GOP pipe & primary plane (non-destructive; never resets PLLs!)
                 addr @a0, g_intel
@@ -562,33 +665,550 @@ region text, exec, align=16
             ret
         end
 
+    // ========================================================================
+    // G2A: Zero-Copy DmaBuf Surface Import / Release & Hardware Cursor Helpers
+    // ========================================================================
+
+    // find_surface(arg0=surface_id) -> ret0=SurfaceEntry* (0 if not found)
+    align 4
+    find_surface:
+        do
+            let sid @ abi.arg0, idx @ abi.arg1, ent @ abi.arg2
+            let r0 @ abi.ret0, t0 @ abi.t0
+
+            if sid == 0 then
+                r0 = 0
+                ret
+            end
+            addr @ent, g_surfaces
+            idx = 0
+            while idx <u MAX_SURFACES do
+                t0:32 = mem32[ent + SurfaceEntry.surface_id]
+                if t0 == sid then
+                    r0 := ent
+                    ret
+                end
+                ent += SurfaceEntry.SIZE
+                idx += 1
+            end
+            r0 = 0
+            ret
+        end
+
+    // op_import_surface(arg0=vmo_h, arg1=size_bytes, arg2=out_id_p, arg3=out_ggtt_p) -> ret0=err
+    // Pins transferred VmObj as DmaBuf, walks DEV_OP_DMABUF_GET_SG, allocates GGTT range above GOP,
+    // binds 64-bit GGTT PTEs, and records (surface_id, dmabuf_h, ggtt_addr, num_pages).
+    // Takes ownership of vmo_h (closes it on error; retains until RELEASE_SURFACE on success).
+    align 4
+    op_import_surface:
+        do
+            let vmo_s @ abi.s0, sz_s @ abi.s1, dma_s @ abi.s2, ggtt_s @ abi.s3, slot_s @ abi.s4
+            let pages_s @ abi.s5
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
+
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, abi.s5, locals(oid_p: u64, ogg_p: u64, err_s: u64), align 16
+                vmo_s := a0
+                sz_s := a1
+                mem64[stack + frame.oid_p] = a2
+                mem64[stack + frame.ogg_p] = a3
+                dma_s = 0
+                ggtt_s = 0
+
+                if vmo_s == 0 then
+                    r0 = err.ERR_INVAL
+                    goto .done
+                end
+                if sz_s == 0 then
+                    t0 = err.ERR_INVAL
+                    mem64[stack + frame.err_s] = t0
+                    goto .unwind
+                end
+
+                // Page-round size_bytes & enforce MAX_IMPORT_BYTES sanity ceiling
+                movi @t0, typ.PAGE_OFFSET_MASK
+                sz_s += t0
+                movi @t0, typ.PAGE_MASK
+                sz_s &= t0
+                if sz_s == 0 then
+                    t0 = err.ERR_RANGE
+                    mem64[stack + frame.err_s] = t0
+                    goto .unwind
+                end
+                movi @t0, MAX_IMPORT_BYTES
+                if sz_s >u t0 then
+                    t0 = err.ERR_RANGE
+                    mem64[stack + frame.err_s] = t0
+                    goto .unwind
+                end
+                pages_s := sz_s
+                pages_s >>= 12
+
+                // Verify GGTT aperture is mapped
+                addr @t0, g_ggtt_va
+                t0 = mem64[t0]
+                if t0 == 0 then
+                    t0 = err.ERR_UNSUPPORTED
+                    mem64[stack + frame.err_s] = t0
+                    goto .unwind
+                end
+
+                // Find free SurfaceEntry slot
+                slot_s = 0
+                addr @t0, g_surfaces
+                a0 = 0
+                while a0 <u MAX_SURFACES do
+                    t1:32 = mem32[t0 + SurfaceEntry.surface_id]
+                    if t1 == 0 then
+                        slot_s := t0
+                        break
+                    end
+                    t0 += SurfaceEntry.SIZE
+                    a0 += 1
+                end
+                if slot_s == 0 then
+                    t0 = err.ERR_OOM
+                    mem64[stack + frame.err_s] = t0
+                    goto .unwind
+                end
+
+                // 1. Pin VmObj via SYS_DMABUF_CREATE(vmo_h, 0, size_bytes, DMA_DIR_TO_DEV, H_DRV_PCI)
+                a0 = sc.SYS_DMABUF_CREATE
+                a1 := vmo_s
+                a2 = 0
+                a3 := sz_s
+                a4 = devt.DMA_DIR_TO_DEV
+                movi @a5, drv.H_DRV_PCI
+                invoke usys.u_syscall5
+                if r1 ~= err.OK then
+                    mem64[stack + frame.err_s] = r1
+                    goto .unwind
+                end
+                dma_s := r0
+
+                // 2. Walk scatter-gather IOVA runs via DEV_OP_DMABUF_GET_SG
+                movi @a0, drv.H_DRV_PCI
+                a1 := dma_s
+                addr @a2, g_sg_buf
+                movi @a3, SG_MAX_ENTRIES
+                invoke drv.dmabuf_get_sg
+                if r1 ~= err.OK then
+                    mem64[stack + frame.err_s] = r1
+                    goto .unwind
+                end
+                if r0 == 0 then
+                    t0 = err.ERR_IO
+                    mem64[stack + frame.err_s] = t0
+                    goto .unwind
+                end
+                mem64[stack + frame.err_s] = r0     // temporarily save sg_count
+
+                // 3. Allocate contiguous GGTT aperture range strictly above UEFI GOP
+                addr @a0, g_intel
+                a1 := pages_s
+                invoke intel.ggtt_alloc
+                if r1 ~= err.OK then
+                    mem64[stack + frame.err_s] = r1
+                    goto .unwind
+                end
+                ggtt_s := r0
+
+                // 4. Write 64-bit GGTT PTEs & flush WC posted writes
+                a3 = mem64[stack + frame.err_s]     // sg_count
+                addr @a0, g_intel
+                a1 := ggtt_s
+                addr @a2, g_sg_buf
+                invoke intel.ggtt_bind_sg
+                if r1 ~= err.OK then
+                    mem64[stack + frame.err_s] = r1
+                    goto .unwind_ggtt
+                end
+
+                // 5. Assign monotonically increasing non-zero 32-bit surface_id
+                addr @t0, g_next_surf_id
+                t1 = mem64[t0]
+                t1 += 1
+                movi @a0, 0xffffffff
+                t1 &= a0
+                if t1 == 0 then
+                    t1 = 1
+                end
+                mem64[t0] = t1
+
+                mem64[slot_s + SurfaceEntry.vmo_h] = vmo_s
+                mem64[slot_s + SurfaceEntry.dmabuf_h] = dma_s
+                mem64[slot_s + SurfaceEntry.size_bytes] = sz_s
+                mem32[slot_s + SurfaceEntry.surface_id] = t1:32
+                mem32[slot_s + SurfaceEntry.ggtt_addr] = ggtt_s:32
+                mem32[slot_s + SurfaceEntry.num_pages] = pages_s:32
+
+                t0 = mem64[stack + frame.oid_p]
+                if t0 ~= 0 then
+                    mem32[t0] = t1:32
+                end
+                t0 = mem64[stack + frame.ogg_p]
+                if t0 ~= 0 then
+                    mem32[t0] = ggtt_s:32
+                end
+                r0 = err.OK
+                goto .done
+
+            .unwind_ggtt:
+                addr @a0, g_intel
+                a1 := ggtt_s
+                a2 := pages_s
+                invoke intel.ggtt_unbind
+            .unwind:
+                if dma_s ~= 0 then
+                    a0 = sc.SYS_HANDLE_CLOSE
+                    a1 := dma_s
+                    a2 = 0
+                    a3 = 0
+                    a4 = 0
+                    a5 = 0
+                    invoke usys.u_syscall5
+                end
+                if vmo_s ~= 0 then
+                    a0 = sc.SYS_HANDLE_CLOSE
+                    a1 := vmo_s
+                    a2 = 0
+                    a3 = 0
+                    a4 = 0
+                    a5 = 0
+                    invoke usys.u_syscall5
+                end
+                r0 = mem64[stack + frame.err_s]
+            .done:
+            end
+            ret
+        end
+
+    // op_release_surface(arg0=surface_id) -> ret0=err
+    // Unbinds GGTT PTEs (zero + readback flush + barrier), frees GGTT range, closes DmaBuf & VmObj.
+    align 4
+    op_release_surface:
+        do
+            let ent_s @ abi.s0, dma_s @ abi.s1, vmo_s @ abi.s2
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let r0 @ abi.ret0
+
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, align 16
+                invoke find_surface
+                if r0 == 0 then
+                    r0 = err.ERR_NOT_FOUND
+                    goto .done
+                end
+                ent_s := r0
+                dma_s = mem64[ent_s + SurfaceEntry.dmabuf_h]
+                vmo_s = mem64[ent_s + SurfaceEntry.vmo_h]
+
+                // 1. Unbind GGTT PTEs (zeros PTEs + readback flush + frees GGTT range)
+                addr @a0, g_intel
+                a1:32 = mem32[ent_s + SurfaceEntry.ggtt_addr]
+                a2:32 = mem32[ent_s + SurfaceEntry.num_pages]
+                invoke intel.ggtt_unbind
+
+                // 2. Close pinned DmaBuf handle and imported VmObj handle
+                if dma_s ~= 0 then
+                    a0 = sc.SYS_HANDLE_CLOSE
+                    a1 := dma_s
+                    a2 = 0
+                    a3 = 0
+                    a4 = 0
+                    a5 = 0
+                    invoke usys.u_syscall5
+                end
+                if vmo_s ~= 0 then
+                    a0 = sc.SYS_HANDLE_CLOSE
+                    a1 := vmo_s
+                    a2 = 0
+                    a3 = 0
+                    a4 = 0
+                    a5 = 0
+                    invoke usys.u_syscall5
+                end
+
+                // 3. Clear surface table slot
+                a0 := ent_s
+                a1 = SurfaceEntry.SIZE
+                invoke mem.zero
+                r0 = err.OK
+            .done:
+            end
+            ret
+        end
+
+    // op_set_cursor(arg0=flags, arg1=param, arg2=opt_vmo_h, arg3=out_ggtt_p) -> ret0=err
+    // Imports/copies 64x64 ARGB8888 cursor backing into a dedicated GGTT-bound DmaBuf (or uses
+    // an imported surface_id / raw GGTT), syncs cache via SYS_DMABUF_SYNC, and programs CUR_CTL + CUR_BASE.
+    align 4
+    op_set_cursor:
+        do
+            let flg_s @ abi.s0, par_s @ abi.s1, vmo_s @ abi.s2, cgg_s @ abi.s3, map_s @ abi.s4
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0
+
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(ogg_p: u64, tmp_iova: u64), align 16
+                flg_s := a0
+                par_s := a1
+                vmo_s := a2
+                mem64[stack + frame.ogg_p] = a3
+                cgg_s = 0
+                map_s = 0
+
+                // Check disable (DSP_CUR_F_ENABLE == 0)
+                t0 := flg_s
+                t0 &= DSP_CUR_F_ENABLE
+                if t0 == 0 then
+                    if vmo_s ~= 0 then
+                        a0 = sc.SYS_HANDLE_CLOSE
+                        a1 := vmo_s
+                        a2 = 0
+                        a3 = 0
+                        a4 = 0
+                        a5 = 0
+                        invoke usys.u_syscall5
+                    end
+                    addr @a0, g_intel
+                    a1 = 0
+                    a2 = 0
+                    invoke intel.intel_set_cursor
+                    t0 = mem64[stack + frame.ogg_p]
+                    if t0 ~= 0 then
+                        a1 = 0
+                        mem32[t0] = a1:32
+                    end
+                    goto .done
+                end
+
+                // Case A: Raw GGTT address mode
+                t0 := flg_s
+                t0 &= DSP_CUR_F_RAW_GGTT
+                if t0 ~= 0 then
+                    if vmo_s ~= 0 then
+                        a0 = sc.SYS_HANDLE_CLOSE
+                        a1 := vmo_s
+                        a2 = 0
+                        a3 = 0
+                        a4 = 0
+                        a5 = 0
+                        invoke usys.u_syscall5
+                    end
+                    cgg_s := par_s
+                    goto .enable_hw
+                end
+
+                // Case B: Transferred VmObj containing 64x64 ARGB8888 (16 KiB) cursor pixels
+                if vmo_s ~= 0 then
+                    // Lazily allocate dedicated 16 KiB GGTT-bound DmaBuf for cursor backing
+                    addr @t0, g_cur_ggtt
+                    cgg_s = mem64[t0]
+                    if cgg_s == 0 then
+                        addr @t0, g_ggtt_va
+                        t0 = mem64[t0]
+                        if t0 == 0 then
+                            r0 = err.ERR_UNSUPPORTED
+                            goto .close_vmo
+                        end
+
+                        movi @a0, drv.H_DRV_PCI
+                        movi @a1, intel.CUR_FB_BYTES
+                        a2 = devt.DMA_DIR_TO_DEV
+                        addr @a3, g_cur_vmo
+                        addr @a4, g_cur_dma
+                        addr_stack @a5, frame.tmp_iova
+                        invoke drv.dmabuf_alloc
+                        if r1 ~= err.OK then
+                            r0 := r1
+                            goto .close_vmo
+                        end
+                        addr @t0, g_cur_va
+                        mem64[t0] = r0
+
+                        movi @a0, drv.H_DRV_PCI
+                        addr @t0, g_cur_dma
+                        a1 = mem64[t0]
+                        addr @a2, g_sg_buf
+                        a3 = 16
+                        invoke drv.dmabuf_get_sg
+                        if r1 ~= err.OK then
+                            r0 := r1
+                            goto .close_vmo
+                        end
+                        mem64[stack + frame.tmp_iova] = r0  // sg_count
+
+                        addr @a0, g_intel
+                        a1 = 4                              // 16 KiB = 4 pages
+                        invoke intel.ggtt_alloc
+                        if r1 ~= err.OK then
+                            r0 := r1
+                            goto .close_vmo
+                        end
+                        cgg_s := r0
+
+                        addr @a0, g_intel
+                        a1 := cgg_s
+                        addr @a2, g_sg_buf
+                        a3 = mem64[stack + frame.tmp_iova]
+                        invoke intel.ggtt_bind_sg
+                        if r1 ~= err.OK then
+                            a0 = r1
+                            mem64[stack + frame.tmp_iova] = a0
+                            addr @a0, g_intel
+                            a1 := cgg_s
+                            a2 = 4
+                            invoke intel.ggtt_unbind
+                            r0 = mem64[stack + frame.tmp_iova]
+                            goto .close_vmo
+                        end
+                        addr @t0, g_cur_ggtt
+                        mem64[t0] = cgg_s
+                    end
+
+                    // Map transferred cursor VmObj RO, copy 16 KiB into g_cur_va, unmap & close
+                    movi @a0, drv.H_DRV_SELF_SPACE
+                    a1 = 0
+                    a2 := vmo_s
+                    a3 = 0
+                    movi @a4, intel.CUR_FB_BYTES
+                    a5 = mm.VM_PROT_READ
+                    invoke usys.u_sys_vm_map
+                    if r1 ~= err.OK then
+                        r0 := r1
+                        goto .close_vmo
+                    end
+                    map_s := r0
+
+                    addr @t0, g_cur_va
+                    a0 = mem64[t0]
+                    a1 := map_s
+                    movi @a2, intel.CUR_FB_BYTES
+                    invoke mem.copy
+
+                    a0 = sc.SYS_VM_UNMAP
+                    movi @a1, drv.H_DRV_SELF_SPACE
+                    a2 := map_s
+                    movi @a3, intel.CUR_FB_BYTES
+                    a4 = 0
+                    a5 = 0
+                    invoke usys.u_syscall5
+
+                    a0 = sc.SYS_HANDLE_CLOSE
+                    a1 := vmo_s
+                    a2 = 0
+                    a3 = 0
+                    a4 = 0
+                    a5 = 0
+                    invoke usys.u_syscall5
+                    vmo_s = 0
+
+                    // Sync cursor backing cachelines to PoC before Display Engine reads them!
+                    addr @t0, g_cur_dma
+                    a0 = mem64[t0]
+                    a1 = 0
+                    movi @a2, intel.CUR_FB_BYTES
+                    a3 = devt.DMA_SYNC_FOR_DEV
+                    invoke drv.dmabuf_sync
+                    goto .enable_hw
+                end
+
+                // Case C: Imported surface_id in param
+                if par_s ~= 0 then
+                    a0 := par_s
+                    invoke find_surface
+                    if r0 == 0 then
+                        r0 = err.ERR_NOT_FOUND
+                        goto .done
+                    end
+                    map_s := r0
+                    cgg_s:32 = mem32[map_s + SurfaceEntry.ggtt_addr]
+                    a0 = mem64[map_s + SurfaceEntry.dmabuf_h]
+                    a1 = 0
+                    a2 = mem64[map_s + SurfaceEntry.size_bytes]
+                    a3 = devt.DMA_SYNC_FOR_DEV
+                    invoke drv.dmabuf_sync
+                    goto .enable_hw
+                end
+
+                // Case D: Re-enable existing dedicated cursor buffer
+                addr @t0, g_cur_ggtt
+                cgg_s = mem64[t0]
+                if cgg_s == 0 then
+                    r0 = err.ERR_INVAL
+                    goto .done
+                end
+                addr @t0, g_cur_dma
+                a0 = mem64[t0]
+                a1 = 0
+                movi @a2, intel.CUR_FB_BYTES
+                a3 = devt.DMA_SYNC_FOR_DEV
+                invoke drv.dmabuf_sync
+
+            .enable_hw:
+                addr @a0, g_intel
+                a1 := cgg_s
+                a2 = 1
+                invoke intel.intel_set_cursor
+                if r0 == err.OK then
+                    t0 = mem64[stack + frame.ogg_p]
+                    if t0 ~= 0 then
+                        mem32[t0] = cgg_s:32
+                    end
+                end
+                goto .done
+
+            .close_vmo:
+                mem64[stack + frame.tmp_iova] = r0
+                if vmo_s ~= 0 then
+                    a0 = sc.SYS_HANDLE_CLOSE
+                    a1 := vmo_s
+                    a2 = 0
+                    a3 = 0
+                    a4 = 0
+                    a5 = 0
+                    invoke usys.u_syscall5
+                end
+                r0 = mem64[stack + frame.tmp_iova]
+            .done:
+            end
+            ret
+        end
+
     // handle_client() -> ret0=1 if message handled, 0 if none pending
-    // Serves DSP1 protocol: INFO (1), GET_EDID (2), FLIP (3).
+    // Serves DSP1 protocol: INFO (1), GET_EDID (2), FLIP (3), DPMS (4), BACKLIGHT (5),
+    // IMPORT_SURFACE (6), RELEASE_SURFACE (7), SET_CURSOR (8), MOVE_CURSOR (9), SET_NIGHT_LIGHT (10).
     align 4
     handle_client:
         do
-            let mlen_s @ abi.s0, op_s @ abi.s1, param_s @ abi.s2, rlen_s @ abi.s3
-            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4
+            let mlen_s @ abi.s0, op_s @ abi.s1, param_s @ abi.s2, rlen_s @ abi.s3, flags_s @ abi.s4
+            let hcnt_s @ abi.s5
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
             let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
 
-            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, align 16
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, abi.s5, locals(out_id: u64, out_ggtt: u64), align 16
+                hcnt_s = 0
                 movi @a0, drv.H_DRV_CLIENT
                 addr @a1, g_req_buf
                 a2 = DSP_MSG_MAX
-                a3 = 0
-                a4 = 0
+                addr @a3, g_req_h
+                a4 = 4
                 invoke drv.chan_recv_msg
                 if r1 ~= err.OK then
                     r0 = 0
                     goto .done
                 end
 
+                hcnt_s := r0
+                hcnt_s >>= 32
+                if hcnt_s >u 4 then
+                    hcnt_s = 4
+                end
                 mlen_s := r0
                 movi @t1, 0xffffffff
                 mlen_s &= t1
                 if mlen_s <u DrvDspReq.SIZE then
                     r0 = 1
-                    goto .done
+                    goto .cleanup_handles
                 end
 
                 addr @t0, g_req_buf
@@ -596,10 +1216,11 @@ region text, exec, align=16
                 movi @a0, DRV_DSP_MAGIC
                 if t1:32 ~= a0:32 then
                     r0 = 1
-                    goto .done
+                    goto .cleanup_handles
                 end
 
                 op_s = mem16[t0 + DrvDspReq.op]
+                flags_s = mem16[t0 + DrvDspReq.flags]
                 param_s = mem64[t0 + DrvDspReq.param]
                 rlen_s = DrvDspResp.SIZE
 
@@ -704,9 +1325,33 @@ region text, exec, align=16
                         mem64[t1] = a0
                     end
                 elseif op_s == DRV_DSP_OP_FLIP then
-                    addr @a0, g_intel
-                    a1 := param_s
-                    invoke intel.flip_surface
+                    t1 := flags_s
+                    t1 &= DSP_FLIP_F_SURFACE_ID
+                    if t1 ~= 0 then
+                        // Flip imported surface_id: sync DmaBuf cachelines FOR_DEV BEFORE writing PLANE_SURF!
+                        a0 := param_s
+                        invoke find_surface
+                        if r0 == 0 then
+                            r0 = err.ERR_NOT_FOUND
+                        else
+                            t0 := r0
+                            mem64[stack + frame.out_id] = t0
+                            a0 = mem64[t0 + SurfaceEntry.dmabuf_h]
+                            a1 = 0
+                            a2 = mem64[t0 + SurfaceEntry.size_bytes]
+                            a3 = devt.DMA_SYNC_FOR_DEV
+                            invoke drv.dmabuf_sync
+
+                            t1 = mem64[stack + frame.out_id]
+                            addr @a0, g_intel
+                            a1:32 = mem32[t1 + SurfaceEntry.ggtt_addr]
+                            invoke intel.flip_surface
+                        end
+                    else
+                        addr @a0, g_intel
+                        a1 := param_s
+                        invoke intel.flip_surface
+                    end
                     addr @t0, g_resp_buf
                     mem32[t0 + DrvDspResp.status] = r0:32
                     if r0 == err.OK then
@@ -756,6 +1401,138 @@ region text, exec, align=16
                         a0 += 1
                         mem64[t1] = a0
                     end
+                elseif op_s == DRV_DSP_OP_IMPORT_SURFACE then
+                    if hcnt_s == 0 then
+                        a0 = err.ERR_INVAL
+                        mem32[t0 + DrvDspResp.status] = a0:32
+                    else
+                        a0 = 0
+                        mem64[stack + frame.out_id] = a0
+                        mem64[stack + frame.out_ggtt] = a0
+                        addr @t1, g_req_h
+                        a0 = mem64[t1 + 0]
+                        a1 = 0
+                        mem64[t1 + 0] = a1          // consume handle[0]
+                        a1 := param_s
+                        addr_stack @a2, frame.out_id
+                        addr_stack @a3, frame.out_ggtt
+                        invoke op_import_surface
+                        addr @t0, g_resp_buf
+                        mem32[t0 + DrvDspResp.status] = r0:32
+                        if r0 == err.OK then
+                            a0 = mem64[stack + frame.out_id]
+                            mem32[t0 + DrvDspResp.param0] = a0:32
+                            a0 = mem64[stack + frame.out_ggtt]
+                            mem32[t0 + DrvDspResp.param1] = a0:32
+                            addr @t1, g_reqs
+                            a0 = mem64[t1]
+                            a0 += 1
+                            mem64[t1] = a0
+                        end
+                    end
+                elseif op_s == DRV_DSP_OP_RELEASE_SURFACE then
+                    a0 := param_s
+                    invoke op_release_surface
+                    addr @t0, g_resp_buf
+                    mem32[t0 + DrvDspResp.status] = r0:32
+                    mem32[t0 + DrvDspResp.param0] = param_s:32
+                    if r0 == err.OK then
+                        addr @t1, g_reqs
+                        a0 = mem64[t1]
+                        a0 += 1
+                        mem64[t1] = a0
+                    end
+                elseif op_s == DRV_DSP_OP_SET_CURSOR then
+                    a0 = 0
+                    mem64[stack + frame.out_ggtt] = a0
+                    a2 = 0
+                    if hcnt_s >=u 1 then
+                        addr @t1, g_req_h
+                        a2 = mem64[t1 + 0]
+                        mem64[t1 + 0] = a0          // consume handle[0]
+                    end
+                    a0 := flags_s
+                    a1 := param_s
+                    addr_stack @a3, frame.out_ggtt
+                    invoke op_set_cursor
+                    addr @t0, g_resp_buf
+                    mem32[t0 + DrvDspResp.status] = r0:32
+                    if r0 == err.OK then
+                        a0 := flags_s
+                        a0 &= DSP_CUR_F_ENABLE
+                        mem32[t0 + DrvDspResp.param0] = a0:32
+                        a0 = mem64[stack + frame.out_ggtt]
+                        mem32[t0 + DrvDspResp.param1] = a0:32
+                        addr @t1, g_reqs
+                        a0 = mem64[t1]
+                        a0 += 1
+                        mem64[t1] = a0
+                    end
+                elseif op_s == DRV_DSP_OP_MOVE_CURSOR then
+                    addr @a0, g_intel
+                    a1 := param_s
+                    movi @t1, 0xffffffff
+                    a1 &= t1
+                    a2 := param_s
+                    a2 >>= 32
+                    a2 &= t1
+                    invoke intel.intel_move_cursor
+                    addr @t0, g_resp_buf
+                    mem32[t0 + DrvDspResp.status] = r0:32
+                    if r0 == err.OK then
+                        addr @t1, g_reqs
+                        a0 = mem64[t1]
+                        a0 += 1
+                        mem64[t1] = a0
+                    end
+                elseif op_s == DRV_DSP_OP_SET_NIGHT_LIGHT then
+                    t1 := flags_s
+                    t1 &= DSP_NL_F_SCALES_Q8
+                    if t1 ~= 0 then
+                        a1 := param_s
+                        a1 &= 0xffff
+                        a2 := param_s
+                        a2 >>= 16
+                        a2 &= 0xffff
+                    else
+                        // Strength 0..100 -> g_scale_q8 = 256 - (s*64)/100, b_scale_q8 = 256 - (s*144)/100
+                        a0 := param_s
+                        if a0 >u 100 then
+                            a0 = 100
+                        end
+                        mem64[stack + frame.out_id] = a0
+                        a0 <<= 6
+                        a1 = 100
+                        invoke intel._udiv64
+                        a1 = intel.NIGHT_LIGHT_SCALE_ONE
+                        a1 -= r0
+                        mem64[stack + frame.out_ggtt] = a1
+
+                        a0 = mem64[stack + frame.out_id]
+                        t0 = 144
+                        a0 *= t0
+                        a1 = 100
+                        invoke intel._udiv64
+                        a2 = intel.NIGHT_LIGHT_SCALE_ONE
+                        a2 -= r0
+                        a1 = mem64[stack + frame.out_ggtt]
+                    end
+                    mem64[stack + frame.out_id] = a1
+                    mem64[stack + frame.out_ggtt] = a2
+                    addr @a0, g_intel
+                    invoke intel.intel_set_night_light
+                    addr @t0, g_resp_buf
+                    mem32[t0 + DrvDspResp.status] = r0:32
+                    if r0 == err.OK then
+                        a0 = mem64[stack + frame.out_id]
+                        mem32[t0 + DrvDspResp.param0] = a0:32
+                        a0 = mem64[stack + frame.out_ggtt]
+                        mem32[t0 + DrvDspResp.param1] = a0:32
+                        addr @t1, g_reqs
+                        a0 = mem64[t1]
+                        a0 += 1
+                        mem64[t1] = a0
+                    end
                 else
                     a0 = err.ERR_UNSUPPORTED
                     mem32[t0 + DrvDspResp.status] = a0:32
@@ -768,6 +1545,31 @@ region text, exec, align=16
                 a4 = 0
                 invoke drv.chan_send_msg
                 r0 = 1
+
+            .cleanup_handles:
+                // Close any unconsumed transferred handles so we never leak handle slots
+                if hcnt_s ~= 0 then
+                    mem64[stack + frame.out_id] = r0
+                    mlen_s = 0
+                    while mlen_s <u hcnt_s do
+                        addr @t0, g_req_h
+                        t1 := mlen_s
+                        t1 <<= 3
+                        a1 = mem64[t0 + t1]
+                        if a1 ~= 0 then
+                            a0 = 0
+                            mem64[t0 + t1] = a0
+                            a0 = sc.SYS_HANDLE_CLOSE
+                            a2 = 0
+                            a3 = 0
+                            a4 = 0
+                            a5 = 0
+                            invoke usys.u_syscall5
+                        end
+                        mlen_s += 1
+                    end
+                    r0 = mem64[stack + frame.out_id]
+                end
             .done:
             end
             ret

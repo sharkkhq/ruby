@@ -21,6 +21,7 @@ else
 end
 
 import "l0/errors.asm" as err
+import "l0/dev_types.asm" as devt
 import "std/abi/pci.asm" as pci
 import "std/mem.asm" as mem
 import "std/display/edid.asm" as edid
@@ -44,68 +45,83 @@ struct SimPipe, layout=c
     plane_surf:       u32                       // +0x14 PLANE_SURF (0x7019C + pipe*0x1000)
     plane_surflive:   u32                       // +0x18 PLANE_SURFLIVE (0x701AC + pipe*0x1000)
     vblank_countdown: u32                       // +0x1C polls remaining until armed flip latches
+    cur_ctl:          u32                       // +0x20 CUR_CTL (0x70080 + pipe*0x1000)
+    cur_base:         u32                       // +0x24 CUR_BASE (0x70084 + pipe*0x1000)
+    cur_pos:          u32                       // +0x28 CUR_POS (0x70088 + pipe*0x1000)
+    cur_wm_0:         u32                       // +0x2C CUR_WM_0 (0x70140 + pipe*0x1000)
+    cur_buf_cfg:      u32                       // +0x30 CUR_BUF_CFG (0x7017C + pipe*0x1000)
+    plane_buf_cfg:    u32                       // +0x34 PLANE_BUF_CFG (0x7027C + pipe*0x1000)
+    _pad_38:          u64                       // +0x38
 end
-assert SimPipe.SIZE == 32
+assert SimPipe.SIZE == 64
+
+SIM_GGTT_PTES = 32768                           // 32K 64-bit PTEs = 256 KiB (covers 128 MiB aperture 0..0x07FFFFFF)
 
 struct SimDisp, layout=c
-    pipes:              u8[SimPipe.SIZE * 3]    // +0x000 Pipes A, B, C (96 bytes)
-    plane_surf_writes:  u32                     // +0x060 total PLANE_SURF writes observed
-    sleep_cnt:          u32                     // +0x064 total sleep callbacks observed
-    sleep_ns_total:     u64                     // +0x068 cumulative synthetic sleep ns
+    pipes:              u8[SimPipe.SIZE * 3]    // +0x000 Pipes A, B, C (192 bytes)
+    plane_surf_writes:  u32                     // +0x0C0 total PLANE_SURF writes observed
+    sleep_cnt:          u32                     // +0x0C4 total sleep callbacks observed
+    sleep_ns_total:     u64                     // +0x0C8 cumulative synthetic sleep ns
 
     // PCH GMBUS I2C Engine State
-    gmbus0:             u32                     // +0x070 active pin pair
-    gmbus1:             u32                     // +0x074 last command
-    gmbus2:             u32                     // +0x078 live status
-    gmbus4:             u32                     // +0x07C IRQ mask
-    gmbus5:             u32                     // +0x080 2-byte index
-    gmbus_conn_pin:     u32                     // +0x084 connected pin pair (0 = none)
-    gmbus_pos:          u32                     // +0x088 current EDID read offset
-    gmbus_rem:          u32                     // +0x08C remaining bytes in current transfer
-    gmbus_stops:        u32                     // +0x090 GMBUS CYCLE_STOP count
-    gmbus_naks:         u32                     // +0x094 GMBUS SATOER NAK count
+    gmbus0:             u32                     // +0x0D0 active pin pair
+    gmbus1:             u32                     // +0x0D4 last command
+    gmbus2:             u32                     // +0x0D8 live status
+    gmbus4:             u32                     // +0x0DC IRQ mask
+    gmbus5:             u32                     // +0x0E0 2-byte index
+    gmbus_conn_pin:     u32                     // +0x0E4 connected pin pair (0 = none)
+    gmbus_pos:          u32                     // +0x0E8 current EDID read offset
+    gmbus_rem:          u32                     // +0x0EC remaining bytes in current transfer
+    gmbus_stops:        u32                     // +0x0F0 GMBUS CYCLE_STOP count
+    gmbus_naks:         u32                     // +0x0F4 GMBUS SATOER NAK count
 
     // DisplayPort AUX Channel State
-    aux_conn_port:      u32                     // +0x098 connected DP port (0..4, 0xFF = none)
-    aux_ctl:            u32                     // +0x09C last DPA_AUX_CH_CTL status for connected port
-    aux_data:           u32[5]                  // +0x0A0 DATA1..DATA5 big-endian dwords
-    aux_i2c_off:        u32                     // +0x0B4 current I2C-over-AUX EDID byte cursor
-    aux_native_defers:  u32                     // +0x0B8 remaining native DEFER injections
-    aux_i2c_defers:     u32                     // +0x0BC remaining I2C DEFER injections
-    aux_i2c_stops:      u32                     // +0x0C0 I2C-over-AUX STOP count
-    aux_xfers:          u32                     // +0x0C4 total DP AUX transactions processed
-    _pad_c8:            u64                     // +0x0C8
+    aux_conn_port:      u32                     // +0x0F8 connected DP port (0..4, 0xFF = none)
+    aux_ctl:            u32                     // +0x0FC last DPA_AUX_CH_CTL status for connected port
+    aux_data:           u32[5]                  // +0x100 DATA1..DATA5 big-endian dwords
+    aux_i2c_off:        u32                     // +0x114 current I2C-over-AUX EDID byte cursor
+    aux_native_defers:  u32                     // +0x118 remaining native DEFER injections
+    aux_i2c_defers:     u32                     // +0x11C remaining I2C DEFER injections
+    aux_i2c_stops:      u32                     // +0x120 I2C-over-AUX STOP count
+    aux_xfers:          u32                     // +0x124 total DP AUX transactions processed
+    barrier_cnt:        u32                     // +0x128 total barrier callbacks observed
+    _pad_12c:           u32                     // +0x12C
 
     // Simulated Panel EDID & DPCD ROMs
-    gmbus_edid:         u8[256]                 // +0x0D0 GMBUS HDMI/DVI EDID ROM
-    aux_edid:           u8[256]                 // +0x1D0 DP AUX EDID ROM
-    dpcd_rom:           u8[16]                  // +0x2D0 DPCD 0x0000..0x000F ROM
+    gmbus_edid:         u8[256]                 // +0x130 GMBUS HDMI/DVI EDID ROM
+    aux_edid:           u8[256]                 // +0x230 DP AUX EDID ROM
+    dpcd_rom:           u8[16]                  // +0x330 DPCD 0x0000..0x000F ROM
 
     // Panel Power Sequencer, PCH Backlight PWM & eDP DPCD 0x700..0x73F State
-    pp_control:         u32                     // +0x2E0 PP_CONTROL (0xC7204)
-    pp_writes:          u32                     // +0x2E4 PP_CONTROL write count
-    blc_ctl1:           u32                     // +0x2E8 BLC_PWM_PCH_CTL1 (0xC8250)
-    blc_ctl2:           u32                     // +0x2EC BLC_PWM_PCH_CTL2 / BLC_PWM_FREQ (0xC8254)
-    blc_duty:           u32                     // +0x2F0 BLC_PWM_DUTY (0xC8258)
-    blc_freq_writes:    u32                     // +0x2F4 0xC8254 write count (must stay 0 on split PWM!)
-    plane_ctl_writes:   u32                     // +0x2F8 PLANE_CTL write count
-    _pad_2fc:           u32                     // +0x2FC
-    dpcd_edp:           u8[64]                  // +0x300 eDP DPCD 0x00700..0x0073F
+    pp_control:         u32                     // +0x340 PP_CONTROL (0xC7204)
+    pp_writes:          u32                     // +0x344 PP_CONTROL write count
+    blc_ctl1:           u32                     // +0x348 BLC_PWM_PCH_CTL1 (0xC8250)
+    blc_ctl2:           u32                     // +0x34C BLC_PWM_PCH_CTL2 / BLC_PWM_FREQ (0xC8254)
+    blc_duty:           u32                     // +0x350 BLC_PWM_DUTY (0xC8258)
+    blc_freq_writes:    u32                     // +0x354 0xC8254 write count (must stay 0 on split PWM!)
+    plane_ctl_writes:   u32                     // +0x358 PLANE_CTL write count
+    _pad_35c:           u32                     // +0x35C
+    dpcd_edp:           u8[64]                  // +0x360 eDP DPCD 0x00700..0x0073F
+
+    // Legacy 8-bit Pipe Gamma LUTs (Pipes A, B, C: 256 dwords each = 3072 bytes)
+    lgc_palette:        u32[768]                // +0x3A0 LGC_PALETTE_A/B/C (0x4A000 + pipe*0x800)
 end
-assert SimDisp.SIZE == 0x340
+assert SimDisp.SIZE == 0xfa0
 
 struct SimArena, layout=c
     ops:                u8[intel.IntelOps.SIZE]     // +0x000
     state:              u8[intel.IntelState.SIZE]   // +0x020
-    sim:                u8[SimDisp.SIZE]            // +0x210
-    edid_buf:           u8[256]                     // +0x550
-    edid_info:          u8[edid.EdidInfo.SIZE]      // +0x650
-    dpcd_buf:           u8[16]                      // +0x6A8
-    fail_buf:           u8[16]                      // +0x6B8
+    sim:                u8[SimDisp.SIZE]            // +0x358
+    edid_buf:           u8[256]
+    edid_info:          u8[edid.EdidInfo.SIZE]
+    dpcd_buf:           u8[16]
+    fail_buf:           u8[16]
+    sg_entries:         u8[devt.DmaSgEntry.SIZE * 8]
+    ggtt_ptes:          u64[SIM_GGTT_PTES]          // 256 KiB simulated GGTT PTE table
 end
 
 BSS_SIZE = SimArena.SIZE
-MSG_PASS_LEN = 147
+MSG_PASS_LEN = 165
 MSG_FAIL_LEN = 36
 
 // ============================================================================
@@ -268,6 +284,30 @@ contract test_safe_zero_modeset_dpms
     stack_net 0
 end
 
+contract test_ggtt_pte_and_allocator
+    inputs    abi.arg0
+    outputs   none
+    clobbers  abi.volatile_gp, flags
+    stack_max 1024
+    stack_net 0
+end
+
+contract test_hw_cursor_plane
+    inputs    abi.arg0
+    outputs   none
+    clobbers  abi.volatile_gp, flags
+    stack_max 1024
+    stack_net 0
+end
+
+contract test_night_light_gamma_lut
+    inputs    abi.arg0
+    outputs   none
+    clobbers  abi.volatile_gp, flags
+    stack_max 1024
+    stack_net 0
+end
+
 contract run_all_tests
     inputs    none
     outputs   abi.ret0
@@ -396,7 +436,7 @@ sim_read32:
             a3 := a2
             a3 <<= 12                           // pipe * 0x1000
             t0 := a2
-            t0 <<= 5                            // pipe * SimPipe.SIZE (32)
+            t0 <<= 6                            // pipe * SimPipe.SIZE (64)
             t0 += sim                           // &sim.pipes[a2]
 
             movi @t1, intel.REG_PIPECONF_BASE
@@ -458,6 +498,48 @@ sim_read32:
                     end
                 end
                 r0:32 = mem32[t0 + SimPipe.plane_surflive]
+                ret
+            end
+
+            movi @t1, intel.REG_CUR_CTL_BASE
+            t1 += a3
+            if off == t1 then
+                r0:32 = mem32[t0 + SimPipe.cur_ctl]
+                ret
+            end
+
+            movi @t1, intel.REG_CUR_BASE_BASE
+            t1 += a3
+            if off == t1 then
+                r0:32 = mem32[t0 + SimPipe.cur_base]
+                ret
+            end
+
+            movi @t1, intel.REG_CUR_POS_BASE
+            t1 += a3
+            if off == t1 then
+                r0:32 = mem32[t0 + SimPipe.cur_pos]
+                ret
+            end
+
+            movi @t1, intel.REG_CUR_WM_0_BASE
+            t1 += a3
+            if off == t1 then
+                r0:32 = mem32[t0 + SimPipe.cur_wm_0]
+                ret
+            end
+
+            movi @t1, intel.REG_CUR_BUF_CFG_BASE
+            t1 += a3
+            if off == t1 then
+                r0:32 = mem32[t0 + SimPipe.cur_buf_cfg]
+                ret
+            end
+
+            movi @t1, intel.REG_PLANE_BUF_CFG_BASE
+            t1 += a3
+            if off == t1 then
+                r0:32 = mem32[t0 + SimPipe.plane_buf_cfg]
                 ret
             end
 
@@ -854,7 +936,7 @@ sim_write32:
             movi @t0, 0xffffffff
             val &= t0
 
-            // ---- 1. Pipe PLANE_CTL & PLANE_SURF writes (Pipes 0, 1, 2) ----
+            // ---- 1. Pipe Primary Plane, Cursor Plane & DDB writes (Pipes 0, 1, 2) ----
             a3 = 0
             while a3 <u 3 do
                 t0 := a3
@@ -863,7 +945,7 @@ sim_write32:
                 t1 += t0
                 if off == t1 then
                     t0 := a3
-                    t0 <<= 5
+                    t0 <<= 6
                     t0 += sim_s
                     mem32[t0 + SimPipe.plane_ctl] = val:32
                     t1:32 = mem32[sim_s + SimDisp.plane_ctl_writes]
@@ -878,7 +960,7 @@ sim_write32:
                 t1 += t0
                 if off == t1 then
                     t0 := a3
-                    t0 <<= 5
+                    t0 <<= 6
                     t0 += sim_s
                     movi @t1, intel.PLANE_SURF_ADDR_MASK
                     val &= t1
@@ -891,6 +973,101 @@ sim_write32:
                     mem32[sim_s + SimDisp.plane_surf_writes] = t1:32
                     goto .done
                 end
+
+                t0 := a3
+                t0 <<= 12
+                movi @t1, intel.REG_CUR_CTL_BASE
+                t1 += t0
+                if off == t1 then
+                    t0 := a3
+                    t0 <<= 6
+                    t0 += sim_s
+                    mem32[t0 + SimPipe.cur_ctl] = val:32
+                    goto .done
+                end
+
+                t0 := a3
+                t0 <<= 12
+                movi @t1, intel.REG_CUR_BASE_BASE
+                t1 += t0
+                if off == t1 then
+                    t0 := a3
+                    t0 <<= 6
+                    t0 += sim_s
+                    mem32[t0 + SimPipe.cur_base] = val:32
+                    goto .done
+                end
+
+                t0 := a3
+                t0 <<= 12
+                movi @t1, intel.REG_CUR_POS_BASE
+                t1 += t0
+                if off == t1 then
+                    t0 := a3
+                    t0 <<= 6
+                    t0 += sim_s
+                    mem32[t0 + SimPipe.cur_pos] = val:32
+                    goto .done
+                end
+
+                t0 := a3
+                t0 <<= 12
+                movi @t1, intel.REG_CUR_WM_0_BASE
+                t1 += t0
+                if off == t1 then
+                    t0 := a3
+                    t0 <<= 6
+                    t0 += sim_s
+                    mem32[t0 + SimPipe.cur_wm_0] = val:32
+                    goto .done
+                end
+
+                t0 := a3
+                t0 <<= 12
+                movi @t1, intel.REG_CUR_BUF_CFG_BASE
+                t1 += t0
+                if off == t1 then
+                    t0 := a3
+                    t0 <<= 6
+                    t0 += sim_s
+                    mem32[t0 + SimPipe.cur_buf_cfg] = val:32
+                    goto .done
+                end
+
+                t0 := a3
+                t0 <<= 12
+                movi @t1, intel.REG_PLANE_BUF_CFG_BASE
+                t1 += t0
+                if off == t1 then
+                    t0 := a3
+                    t0 <<= 6
+                    t0 += sim_s
+                    mem32[t0 + SimPipe.plane_buf_cfg] = val:32
+                    goto .done
+                end
+
+                // Legacy 8-bit Pipe Gamma LUT: LGC_PALETTE = 0x4A000 + pipe*0x800 + idx*4
+                t0 := a3
+                t0 <<= 11
+                movi @t1, intel.REG_LGC_PALETTE_BASE
+                t1 += t0
+                if off >=u t1 then
+                    t0 := off
+                    t0 -= t1
+                    movi @t1, 1024
+                    if t0 <u t1 then
+                        // slot offset = pipe * 1024 + (off - base)
+                        t1 := a3
+                        t1 <<= 10
+                        t1 += t0
+                        movi @t0, SimDisp.lgc_palette
+                        t1 += t0
+                        t1 += sim_s
+                        mem32[t1] = val:32
+                        goto .done
+                    end
+                end
+
                 a3 += 1
             end
 
@@ -1072,6 +1249,10 @@ sim_sleep_ns:
 align 4
 sim_barrier:
     do
+        let sim @ abi.arg0, t0 @ abi.t0
+        t0:32 = mem32[sim + SimDisp.barrier_cnt]
+        t0 += 1
+        mem32[sim + SimDisp.barrier_cnt] = t0:32
         ret
     end
 
@@ -1147,6 +1328,14 @@ sim_init_arena:
             movi @t1, SimArena.state
             t0 += t1
             mem32[t0 + intel.IntelState.gen] = r0:32
+
+            // Bind simulated GGTT PTE table (SIM_GGTT_PTES = 32768 entries = 128 MiB aperture)
+            t1 := arena_s
+            movi @a0, SimArena.ggtt_ptes
+            t1 += a0
+            mem64[t0 + intel.IntelState.ggtt_va] = t1
+            movi @a0, SIM_GGTT_PTES
+            mem32[t0 + intel.IntelState.ggtt_pte_count] = a0:32
         end
         ret
     end
@@ -2479,6 +2668,580 @@ test_safe_zero_modeset_dpms:
     end
 
 // ============================================================================
+// Suite 8: GGTT PTE Encoding (Gen9/Gen11/Gen12/Xe), GOP Protection & Allocator
+// ============================================================================
+
+align 4
+test_ggtt_pte_and_allocator:
+    do
+        let arena_s @ abi.s0, st_s @ abi.s1, sim_s @ abi.s2, sg_s @ abi.s3, gva_s @ abi.s4
+        let addr1_s @ abi.s5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+        let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
+
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, abi.s5, align 16
+            arena_s := a0
+            st_s := arena_s
+            movi @t0, SimArena.state
+            st_s += t0
+            sim_s := arena_s
+            movi @t0, SimArena.sim
+            sim_s += t0
+            sg_s := arena_s
+            movi @t0, SimArena.sg_entries
+            sg_s += t0
+            gva_s := arena_s
+            movi @t0, SimArena.ggtt_ptes
+            gva_s += t0
+
+            // 1. Verify Gen9, Gen11, Gen12 LP, and Xe/MTL+ 64-bit GGTT PTE encoding
+            a0 = intel.INTEL_DISP_GEN9
+            movi @a1, 0x0000000123456789
+            invoke intel.ggtt_encode_pte
+            movi @t0, 0x0000000123456001
+            if r0 ~= t0 then
+                a0 = 800
+                invoke fail_step
+            end
+
+            a0 = intel.INTEL_DISP_GEN11
+            movi @a1, 0x0000000280000000
+            invoke intel.ggtt_encode_pte
+            movi @t0, 0x0000000280000001
+            if r0 ~= t0 then
+                a0 = 801
+                invoke fail_step
+            end
+
+            a0 = intel.INTEL_DISP_GEN12
+            movi @a1, 0x0000000412345000
+            invoke intel.ggtt_encode_pte
+            movi @t0, 0x0000000412345001
+            if r0 ~= t0 then
+                a0 = 802
+                invoke fail_step
+            end
+
+            a0 = intel.INTEL_DISP_XE
+            movi @a1, 0x0000000412345fff
+            invoke intel.ggtt_encode_pte
+            movi @t0, 0x0020000412345001        // Xe PAT_INDEX=2 (bit 53) | VALID (bit 0)
+            if r0 ~= t0 then
+                a0 = 803
+                invoke fail_step
+            end
+
+            // 2. Verify GGTT_ALLOC_BASE above low GOP stolen aperture (Gen12 Alder Lake)
+            a0 := arena_s
+            movi @a1, 0x46a6
+            invoke sim_init_arena
+
+            movi @t0, intel.PIPECONF_ENABLE | intel.PIPECONF_STATE
+            mem32[sim_s + SimPipe.pipeconf] = t0:32
+            movi @t0, ((1920 - 1) << 16) | (1080 - 1)
+            mem32[sim_s + SimPipe.pipesrc] = t0:32
+            movi @t0, intel.PLANE_CTL_ENABLE | (4 << 24)
+            mem32[sim_s + SimPipe.plane_ctl] = t0:32
+            t0 = 120                            // 7680 B/line * 1080 = ~8 MiB
+            mem32[sim_s + SimPipe.plane_stride] = t0:32
+            movi @t0, 0x00400000
+            mem32[sim_s + SimPipe.plane_surf] = t0:32
+            mem32[sim_s + SimPipe.plane_surflive] = t0:32
+
+            a0 := st_s
+            invoke intel.discover_gop_pipe
+            if r0 ~= err.OK then
+                a0 = 804
+                invoke fail_step
+            end
+            t0:32 = mem32[st_s + intel.IntelState.gop_surf_addr]
+            movi @t1, 0x00400000
+            if t0 ~= t1 then
+                a0 = 805
+                invoke fail_step
+            end
+            t0:32 = mem32[st_s + intel.IntelState.ggtt_alloc_base]
+            movi @t1, 0x04000000                // floor 64 MiB
+            if t0 ~= t1 then
+                a0 = 806
+                invoke fail_step
+            end
+
+            // 3. Verify GGTT_ALLOC_BASE above HIGH GOP framebuffer (Xe Meteor Lake, 4K @ 0x05000000)
+            a0 := arena_s
+            movi @a1, 0x7d55
+            invoke sim_init_arena
+
+            movi @t0, intel.PIPECONF_ENABLE | intel.PIPECONF_STATE
+            mem32[sim_s + SimPipe.pipeconf] = t0:32
+            movi @t0, ((3840 - 1) << 16) | (2160 - 1)
+            mem32[sim_s + SimPipe.pipesrc] = t0:32
+            movi @t0, intel.PLANE_CTL_ENABLE | (4 << 24)
+            mem32[sim_s + SimPipe.plane_ctl] = t0:32
+            t0 = 240                            // 15360 B/line * 2160 = 33,177,600 (0x01FA4000)
+            mem32[sim_s + SimPipe.plane_stride] = t0:32
+            movi @t0, 0x05000000
+            mem32[sim_s + SimPipe.plane_surf] = t0:32
+            mem32[sim_s + SimPipe.plane_surflive] = t0:32
+
+            a0 := st_s
+            invoke intel.discover_gop_pipe
+            if r0 ~= err.OK then
+                a0 = 807
+                invoke fail_step
+            end
+            // align_up(0x05000000 + 0x01FA4000, 0x00100000) == 0x07000000 (strictly above GOP!)
+            t0:32 = mem32[st_s + intel.IntelState.ggtt_alloc_base]
+            movi @t1, 0x07000000
+            if t0 ~= t1 then
+                a0 = 808
+                invoke fail_step
+            end
+
+            // 4. Allocate 6 pages + bind 3-entry SG list (2 + 1 + 3 pages) on Xe
+            a0 := st_s
+            a1 = 6
+            invoke intel.ggtt_alloc
+            if r1 ~= err.OK then
+                a0 = 809
+                invoke fail_step
+            end
+            addr1_s := r0
+            movi @t1, 0x07000000
+            if addr1_s ~= t1 then
+                a0 = 810
+                invoke fail_step
+            end
+
+            // Populate DmaSgEntry[3]: {0x1_0000_0000, 8192}, {0x2_0000_4000, 4096}, {0x3_0001_0000, 12288}
+            movi @t0, 0x0000000100000000
+            mem64[sg_s + 0] = t0
+            movi @t0, 8192
+            mem64[sg_s + 8] = t0
+            movi @t0, 0x0000000200004000
+            mem64[sg_s + 16] = t0
+            movi @t0, 4096
+            mem64[sg_s + 24] = t0
+            movi @t0, 0x0000000300010000
+            mem64[sg_s + 32] = t0
+            movi @t0, 12288
+            mem64[sg_s + 40] = t0
+
+            a0 := st_s
+            a1 := addr1_s
+            a2 := sg_s
+            a3 = 3
+            invoke intel.ggtt_bind_sg
+            if r1 ~= err.OK then
+                a0 = 811
+                invoke fail_step
+            end
+            if r0 ~= 6 then
+                a0 = 812
+                invoke fail_step
+            end
+
+            // Verify exact Xe PTEs at pte_idx = 0x07000000 >> 12 = 0x7000 (byte offset 0x38000)
+            t0 := addr1_s
+            t0 >>= 12
+            t0 <<= 3
+            t0 += gva_s
+
+            a0 = mem64[t0 + 0]
+            movi @t1, 0x0020000100000001
+            if a0 ~= t1 then
+                a0 = 813
+                invoke fail_step
+            end
+            a0 = mem64[t0 + 8]
+            movi @t1, 0x0020000100001001
+            if a0 ~= t1 then
+                a0 = 814
+                invoke fail_step
+            end
+            a0 = mem64[t0 + 16]
+            movi @t1, 0x0020000200004001
+            if a0 ~= t1 then
+                a0 = 815
+                invoke fail_step
+            end
+            a0 = mem64[t0 + 40]                 // 6th page: 0x3_0001_2000
+            movi @t1, 0x0020000300012001
+            if a0 ~= t1 then
+                a0 = 816
+                invoke fail_step
+            end
+
+            // 5. Second allocation (4 pages) MUST be placed after addr1 + 6*4096 (non-overlapping)
+            a0 := st_s
+            a1 = 4
+            invoke intel.ggtt_alloc
+            if r1 ~= err.OK then
+                a0 = 817
+                invoke fail_step
+            end
+            movi @t1, 0x07006000
+            if r0 ~= t1 then
+                a0 = 818
+                invoke fail_step
+            end
+
+            // 6. Unbind addr1 (6 pages): verify all PTEs zeroed, barrier called, and slot freed for reuse!
+            a0 := st_s
+            a1 := addr1_s
+            a2 = 6
+            invoke intel.ggtt_unbind
+            if r0 ~= err.OK then
+                a0 = 819
+                invoke fail_step
+            end
+
+            t0 := addr1_s
+            t0 >>= 12
+            t0 <<= 3
+            t0 += gva_s
+            a0 = mem64[t0 + 0]
+            if a0 ~= 0 then
+                a0 = 820
+                invoke fail_step
+            end
+            a0 = mem64[t0 + 40]
+            if a0 ~= 0 then
+                a0 = 821
+                invoke fail_step
+            end
+            t0:32 = mem32[sim_s + SimDisp.barrier_cnt]
+            if t0 <u 2 then
+                a0 = 822
+                invoke fail_step
+            end
+
+            // Re-allocating 6 pages MUST cleanly reuse freed addr1 (0x07000000)!
+            a0 := st_s
+            a1 = 6
+            invoke intel.ggtt_alloc
+            if r1 ~= err.OK then
+                a0 = 823
+                invoke fail_step
+            end
+            if r0 ~= addr1_s then
+                a0 = 824
+                invoke fail_step
+            end
+        end
+        ret
+    end
+
+// ============================================================================
+// Suite 9: Hardware Cursor Plane (CUR_BUF_CFG DDB Carve, CUR_CTL, CUR_POS)
+// ============================================================================
+
+align 4
+test_hw_cursor_plane:
+    do
+        let arena_s @ abi.s0, st_s @ abi.s1, sim_s @ abi.s2
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2
+        let r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
+
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, align 16
+            arena_s := a0
+            st_s := arena_s
+            movi @t0, SimArena.state
+            st_s += t0
+            sim_s := arena_s
+            movi @t0, SimArena.sim
+            sim_s += t0
+
+            // Initialize Gen12 Alder Lake on Pipe A with UEFI GOP leaving CUR_BUF_CFG == 0
+            // and PLANE_BUF_CFG == [0..511] (512 DDB blocks)
+            a0 := arena_s
+            movi @a1, 0x46a6
+            invoke sim_init_arena
+
+            movi @t0, intel.PIPECONF_ENABLE | intel.PIPECONF_STATE
+            mem32[sim_s + SimPipe.pipeconf] = t0:32
+            movi @t0, ((1920 - 1) << 16) | (1080 - 1)
+            mem32[sim_s + SimPipe.pipesrc] = t0:32
+            movi @t0, intel.PLANE_CTL_ENABLE | (4 << 24)
+            mem32[sim_s + SimPipe.plane_ctl] = t0:32
+            t0 = 120
+            mem32[sim_s + SimPipe.plane_stride] = t0:32
+            movi @t0, 0x00800000
+            mem32[sim_s + SimPipe.plane_surf] = t0:32
+            mem32[sim_s + SimPipe.plane_surflive] = t0:32
+            movi @t0, (511 << 16) | 0           // PLANE_BUF_CFG = 512 blocks [0..511]
+            mem32[sim_s + SimPipe.plane_buf_cfg] = t0:32
+            t0 = 0                              // CUR_BUF_CFG = 0 (UEFI GOP default!)
+            mem32[sim_s + SimPipe.cur_buf_cfg] = t0:32
+
+            a0 := st_s
+            invoke intel.discover_gop_pipe
+            if r0 ~= err.OK then
+                a0 = 900
+                invoke fail_step
+            end
+
+            // 1. Enable 64x64 ARGB8888 cursor @ GGTT 0x04000000 -> MUST carve 32 DDB blocks [480..511]!
+            a0 := st_s
+            movi @a1, 0x04000000
+            a2 = 1
+            invoke intel.intel_set_cursor
+            if r0 ~= err.OK then
+                a0 = 901
+                invoke fail_step
+            end
+
+            t0:32 = mem32[sim_s + SimPipe.plane_buf_cfg]
+            movi @t1, (479 << 16) | 0           // Primary plane safely shrunk to [0..479]
+            if t0 ~= t1 then
+                a0 = 902
+                invoke fail_step
+            end
+            t0:32 = mem32[sim_s + SimPipe.cur_buf_cfg]
+            movi @t1, (511 << 16) | 480         // Cursor DDB carved to [480..511] (32 blocks)
+            if t0 ~= t1 then
+                a0 = 903
+                invoke fail_step
+            end
+            t0:32 = mem32[sim_s + SimPipe.cur_wm_0]
+            movi @t1, intel.CUR_WM_0_SAFE
+            if t0 ~= t1 then
+                a0 = 904
+                invoke fail_step
+            end
+            t0:32 = mem32[sim_s + SimPipe.cur_ctl]
+            if t0 ~= intel.CUR_MODE_64X64_ARGB then
+                a0 = 905
+                invoke fail_step
+            end
+            t0:32 = mem32[sim_s + SimPipe.cur_base]
+            movi @t1, 0x04000000
+            if t0 ~= t1 then
+                a0 = 906
+                invoke fail_step
+            end
+
+            // 2. CUR_POS positive coordinates (320, 240)
+            a0 := st_s
+            a1 = 320
+            a2 = 240
+            invoke intel.intel_move_cursor
+            if r0 ~= err.OK then
+                a0 = 907
+                invoke fail_step
+            end
+            t0:32 = mem32[sim_s + SimPipe.cur_pos]
+            movi @t1, (240 << 16) | 320
+            if t0 ~= t1 then
+                a0 = 908
+                invoke fail_step
+            end
+
+            // 3. CUR_POS negative off-screen left/top hotspot (-12, -5) -> sign bits 15 & 31 set!
+            a0 := st_s
+            movi @a1, 0xfffffff4                // -12 as i32
+            movi @a2, 0xfffffffb                // -5 as i32
+            invoke intel.intel_move_cursor
+            if r0 ~= err.OK then
+                a0 = 909
+                invoke fail_step
+            end
+            t0:32 = mem32[sim_s + SimPipe.cur_pos]
+            movi @t1, intel.CUR_POS_SIGN_Y | (5 << 16) | intel.CUR_POS_SIGN_X | 12
+            if t0 ~= t1 then
+                a0 = 910
+                invoke fail_step
+            end
+
+            // 4. CUR_POS mixed (-1, 100) and (50, -63)
+            a0 := st_s
+            movi @a1, 0xffffffff                // -1
+            a2 = 100
+            invoke intel.intel_move_cursor
+            t0:32 = mem32[sim_s + SimPipe.cur_pos]
+            movi @t1, (100 << 16) | intel.CUR_POS_SIGN_X | 1
+            if t0 ~= t1 then
+                a0 = 911
+                invoke fail_step
+            end
+
+            a0 := st_s
+            a1 = 50
+            movi @a2, 0xffffffc1                // -63
+            invoke intel.intel_move_cursor
+            t0:32 = mem32[sim_s + SimPipe.cur_pos]
+            movi @t1, intel.CUR_POS_SIGN_Y | (63 << 16) | 50
+            if t0 ~= t1 then
+                a0 = 912
+                invoke fail_step
+            end
+
+            // 5. Disable cursor -> CUR_CTL == 0, CUR_BASE == 0
+            a0 := st_s
+            a1 = 0
+            a2 = 0
+            invoke intel.intel_set_cursor
+            if r0 ~= err.OK then
+                a0 = 913
+                invoke fail_step
+            end
+            t0:32 = mem32[sim_s + SimPipe.cur_ctl]
+            if t0 ~= 0 then
+                a0 = 914
+                invoke fail_step
+            end
+            t0:32 = mem32[sim_s + SimPipe.cur_base]
+            if t0 ~= 0 then
+                a0 = 915
+                invoke fail_step
+            end
+
+            // 6. Safety Guard: PLANE_BUF_CFG too small (64 blocks < 96) with CUR_BUF_CFG == 0
+            //    MUST refuse with ERR_OOM rather than shrinking PLANE_BUF_CFG below scanout lines!
+            t0 = 0
+            mem32[sim_s + SimPipe.cur_buf_cfg] = t0:32
+            movi @t0, (63 << 16) | 0            // 64 blocks only
+            mem32[sim_s + SimPipe.plane_buf_cfg] = t0:32
+
+            a0 := st_s
+            movi @a1, 0x04000000
+            a2 = 1
+            invoke intel.intel_set_cursor
+            t0 = err.ERR_OOM
+            if r0 ~= t0 then
+                a0 = 916
+                invoke fail_step
+            end
+            t0:32 = mem32[sim_s + SimPipe.plane_buf_cfg]
+            movi @t1, (63 << 16) | 0            // untouched!
+            if t0 ~= t1 then
+                a0 = 917
+                invoke fail_step
+            end
+            t0:32 = mem32[sim_s + SimPipe.cur_ctl]
+            if t0 ~= 0 then
+                a0 = 918
+                invoke fail_step
+            end
+        end
+        ret
+    end
+
+// ============================================================================
+// Suite 10: Display Pipe Legacy Gamma LUT / Night Light (LGC_PALETTE_A/B/C)
+// ============================================================================
+
+align 4
+test_night_light_gamma_lut:
+    do
+        let arena_s @ abi.s0, st_s @ abi.s1, sim_s @ abi.s2, lut_s @ abi.s3, i_s @ abi.s4
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2
+        let r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
+
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, align 16
+            arena_s := a0
+            st_s := arena_s
+            movi @t0, SimArena.state
+            st_s += t0
+            sim_s := arena_s
+            movi @t0, SimArena.sim
+            sim_s += t0
+
+            // Initialize Gen12 on Pipe B (1) -> LGC_PALETTE_B = 0x4A800
+            a0 := arena_s
+            movi @a1, 0x46a6
+            invoke sim_init_arena
+
+            t1 := sim_s
+            t1 += SimPipe.SIZE                  // Pipe B
+            movi @t0, intel.PIPECONF_ENABLE | intel.PIPECONF_STATE
+            mem32[t1 + SimPipe.pipeconf] = t0:32
+            movi @t0, ((1920 - 1) << 16) | (1080 - 1)
+            mem32[t1 + SimPipe.pipesrc] = t0:32
+            movi @t0, intel.PLANE_CTL_ENABLE | (4 << 24)
+            mem32[t1 + SimPipe.plane_ctl] = t0:32
+            t0 = 120
+            mem32[t1 + SimPipe.plane_stride] = t0:32
+            movi @t0, 0x01000000
+            mem32[t1 + SimPipe.plane_surf] = t0:32
+            mem32[t1 + SimPipe.plane_surflive] = t0:32
+
+            a0 := st_s
+            invoke intel.discover_gop_pipe
+            if r0 ~= err.OK then
+                a0 = 950
+                invoke fail_step
+            end
+
+            // Pipe B LUT pointer in SimDisp: sim_s + SimDisp.lgc_palette + 1 * 1024
+            lut_s := sim_s
+            movi @t0, SimDisp.lgc_palette + 1024
+            lut_s += t0
+
+            // 1. Identity Night Light (strength = 0% -> g_scale_q8=256, b_scale_q8=256)
+            a0 := st_s
+            a1 = 256
+            a2 = 256
+            invoke intel.intel_set_night_light
+            if r0 ~= err.OK then
+                a0 = 951
+                invoke fail_step
+            end
+
+            // Verify all 256 entries == (i << 16) | (i << 8) | i
+            i_s = 0
+            while i_s <u 256 do
+                t0 := i_s
+                t0 <<= 16
+                t1 := i_s
+                t1 <<= 8
+                t0 |= t1
+                t0 |= i_s
+                t1 := i_s
+                t1 <<= 2
+                a0:32 = mem32[lut_s + t1]
+                if a0 ~= t0 then
+                    a0 = 952
+                    invoke fail_step
+                end
+                i_s += 1
+            end
+
+            // 2. Warm Night Light (strength = 100% -> g_scale_q8=192 (75%), b_scale_q8=112 (~44%))
+            a0 := st_s
+            a1 = 192
+            a2 = 112
+            invoke intel.intel_set_night_light
+            if r0 ~= err.OK then
+                a0 = 953
+                invoke fail_step
+            end
+
+            // Entry 0: 0x000000
+            a0:32 = mem32[lut_s + 0]
+            if a0 ~= 0 then
+                a0 = 954
+                invoke fail_step
+            end
+            // Entry 128: r=128 (0x80), g=(128*192)>>8=96 (0x60), b=(128*112)>>8=56 (0x38) -> 0x00806038
+            a0:32 = mem32[lut_s + 128 * 4]
+            movi @t1, 0x00806038
+            if a0 ~= t1 then
+                a0 = 955
+                invoke fail_step
+            end
+            // Entry 255: r=255 (0xFF), g=(255*192)>>8=191 (0xBF), b=(255*112)>>8=111 (0x6F) -> 0x00FFBF6F
+            a0:32 = mem32[lut_s + 255 * 4]
+            movi @t1, 0x00ffbf6f
+            if a0 ~= t1 then
+                a0 = 956
+                invoke fail_step
+            end
+        end
+        ret
+    end
+
+// ============================================================================
 // Top-Level Test Runner
 // ============================================================================
 
@@ -2513,6 +3276,15 @@ run_all_tests:
 
             a0 := arena_s
             invoke test_safe_zero_modeset_dpms
+
+            a0 := arena_s
+            invoke test_ggtt_pte_and_allocator
+
+            a0 := arena_s
+            invoke test_hw_cursor_plane
+
+            a0 := arena_s
+            invoke test_night_light_gamma_lut
 
             a0 = 1
             addr @a1, msg_pass
@@ -2612,7 +3384,7 @@ name_dpaux:
     byte "RUBY-DPAUX", 0
 
 msg_pass:
-    byte "[DISP_INTEL HOST TEST] ALL 8 SUITES PASSED (PCI_ID, GOP/Flip, GMBUS, DP AUX/DPCD, Gen9 Packed PWM, TGL/BXT Split PWM, eDP AUX 8/16b BE, Safe DPMS)\n"
+    byte "[DISP_INTEL HOST TEST] ALL 11 SUITES PASSED (PCI_ID, GOP/Flip, GMBUS, DP AUX/DPCD, Gen9 PWM, Split PWM, eDP AUX, Safe DPMS, GGTT/SG, HW Cursor/DDB, Night Light LUT)\n"
 msg_pass_end:
 assert (msg_pass_end - msg_pass) == MSG_PASS_LEN
 

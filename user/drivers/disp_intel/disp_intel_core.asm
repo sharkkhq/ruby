@@ -12,6 +12,7 @@
 module_version 1, 0, 0
 
 import "l0/errors.asm" as err
+import "l0/dev_types.asm" as devt
 import "std/abi/pci.asm" as pci
 import "std/mem.asm" as mem
 import "std/display/edid.asm" as edid
@@ -127,6 +128,41 @@ BL_KIND_PCH_PWM_SPLIT_32    = 3                 // BXT/GLK + Gen11/Gen12/Xe spli
 
 BACKLIGHT_QUERY         = 0xffffffff            // Query current 0..100 brightness without modifying HW
 
+// GGTT (Global Graphics Translation Table) BAR0 +8 MiB Window & PTE Bitfields
+GGTT_BAR_OFFSET         = 0x00800000            // GTTMMADR + 8 MiB
+GGTT_BAR_BYTES          = 0x00800000            // 8 MiB = 1,048,576 64-bit PTEs (4 GiB aperture)
+GGTT_PTE_COUNT          = 0x00100000            // 1,048,576 entries
+GGTT_ALLOC_MIN          = 0x04000000            // 64 MiB floor above UEFI GOP low stolen region
+GGTT_ALIGN_GOP          = 0x00100000            // 1 MiB alignment above UEFI GOP scanout FB
+GGTT_MAX_SLOTS          = 36                    // 32 imported surfaces + cursor + headroom
+GGTT_PTE_VALID          = 0x0000000000000001    // bit 0: Present/Valid
+GGTT_PTE_ADDR_MASK      = 0x0000fffffffff000    // bits 47:12: 4 KiB-aligned IOVA/PA
+GGTT_PTE_XE_PAT_UC      = 0x0020000000000000    // Xe/MTL+ PAT_INDEX=2 (UC display scanout, bit 53)
+
+// Hardware Cursor Plane Registers (Pipes A=0, B=1, C=2; stride 0x1000)
+REG_CUR_CTL_BASE        = 0x70080               // Cursor Control
+REG_CUR_BASE_BASE       = 0x70084               // Cursor GGTT Surface Base (4 KiB aligned; arms latch)
+REG_CUR_POS_BASE        = 0x70088               // Cursor Position (sign_y<<31 | abs_y<<16 | sign_x<<15 | abs_x)
+REG_CUR_WM_0_BASE       = 0x70140               // Cursor Watermark Level 0
+REG_CUR_BUF_CFG_BASE    = 0x7017c               // Cursor DDB Buffer Allocation ((end<<16) | start)
+REG_PLANE_BUF_CFG_BASE  = 0x7027c               // Primary Plane 1 DDB Buffer Allocation ((end<<16) | start)
+
+CUR_MODE_DISABLE        = 0x00                  // Cursor disabled
+CUR_MODE_64X64_ARGB     = 0x27                  // 64x64 32bpp ARGB8888 (MCURSOR_MODE_64_ARGB_AX)
+CUR_DDB_BLOCKS          = 32                    // Safe 32-block DDB slice for 64x64 cursor
+MIN_PLANE_DDB_BLOCKS    = 64                    // Never shrink PLANE_BUF_CFG below 64 blocks!
+CUR_WM_0_SAFE           = 0x80004008            // Enable(31) | Lines=1(14) | Blocks=8
+CUR_POS_SIGN_Y          = 0x80000000            // bit 31: Y negative
+CUR_POS_SIGN_X          = 0x00008000            // bit 15: X negative
+CUR_POS_COORD_MASK      = 0x1fff                // 13-bit magnitude (0..8191)
+CUR_FB_BYTES            = 16384                 // 64 * 64 * 4 = 16 KiB (4 pages)
+
+// Display Pipe Legacy 8-bit Gamma LUT (Night Light — 0% CPU in display hardware!)
+REG_LGC_PALETTE_BASE    = 0x4a000               // Pipe A=0x4A000, B=0x4A800, C=0x4B000
+LGC_PALETTE_PIPE_STRIDE = 0x800                 // 2 KiB per pipe
+LGC_PALETTE_ENTRIES     = 256                   // 256 RGB dwords: (r<<16) | (g<<8) | b
+NIGHT_LIGHT_SCALE_ONE   = 256                   // Q8 fixed-point 1.0 (exact identity)
+
 // Bounded Polling & Retry Limits (0% busy-spin; tickless sleep between polls)
 FLIP_MAX_POLLS          = 64
 FLIP_POLL_NS            = 1000000               // 1 ms
@@ -148,6 +184,12 @@ struct IntelOps, layout=c
     barrier:    u64                             // +0x18 (io_ctx)
 end
 assert IntelOps.SIZE == 32
+
+struct GgttSlot, layout=c
+    addr:       u32                             // +0x00 4 KiB-aligned GGTT start address (0 = free)
+    pages:      u32                             // +0x04 number of 4 KiB pages allocated
+end
+assert GgttSlot.SIZE == 8
 
 struct IntelState, layout=c
     ops:             u64                        // +0x00 const IntelOps*
@@ -186,11 +228,23 @@ struct IntelState, layout=c
     dpms_blanked:    u32                        // +0x1E4 1 if DPMS OFF (plane blanked), 0 if ON
     dpms_saved_pp:   u32                        // +0x1E8 saved PP_CONTROL before DPMS OFF
     dpms_saved_ctl:  u32                        // +0x1EC saved PLANE_CTL before DPMS OFF
+    ggtt_va:         u64                        // +0x1F0 mapped GGTT PTE table VA (0 if unavailable)
+    ggtt_pte_count:  u32                        // +0x1F8 number of 64-bit PTEs mapped (up to 1,048,576)
+    gop_surf_addr:   u32                        // +0x1FC original UEFI GOP scanout GGTT addr (crash recovery)
+    ggtt_alloc_base: u32                        // +0x200 first allocatable GGTT addr (strictly above GOP!)
+    cur_ddb_cfg:     u32                        // +0x204 active CUR_BUF_CFG value
+    cur_ggtt_addr:   u32                        // +0x208 active cursor GGTT surface addr
+    cur_enabled:     u32                        // +0x20C 1 if hardware cursor plane enabled
+    nl_g_scale_q8:   u32                        // +0x210 Night Light green scale (0..256; 256=identity)
+    nl_b_scale_q8:   u32                        // +0x214 Night Light blue scale (0..256; 256=identity)
+    ggtt_slots:      u8[GgttSlot.SIZE * GGTT_MAX_SLOTS] // +0x218 active GGTT aperture allocations
 end
 assert IntelState.edid_info == 0x70
 assert IntelState.edid_raw == 0xc8
 assert IntelState.bl_kind == 0x1c8
-assert IntelState.SIZE == 496
+assert IntelState.ggtt_va == 0x1f0
+assert IntelState.ggtt_slots == 0x218
+assert IntelState.SIZE == 824
 
 // ============================================================================
 // Typed Callback Contracts & Public Engine Contracts
@@ -421,6 +475,78 @@ contract intel_set_dpms
     outputs   abi.ret0
     clobbers  abi.volatile_gp, flags
     stack_max 960
+    stack_net 0
+end
+
+contract ggtt_encode_pte
+    inputs    abi.arg0, abi.arg1
+    outputs   abi.ret0
+    clobbers  abi.volatile_gp, flags
+    stack_max 0
+    stack_net 0
+end
+
+contract ggtt_alloc
+    inputs    abi.arg0, abi.arg1
+    outputs   abi.ret0, abi.ret1
+    clobbers  abi.volatile_gp, flags
+    stack_max 192
+    stack_net 0
+end
+
+contract ggtt_free
+    inputs    abi.arg0, abi.arg1
+    outputs   abi.ret0
+    clobbers  abi.volatile_gp, flags
+    stack_max 64
+    stack_net 0
+end
+
+contract ggtt_bind_sg
+    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+    outputs   abi.ret0, abi.ret1
+    clobbers  abi.volatile_gp, flags
+    stack_max 256
+    stack_net 0
+end
+
+contract ggtt_unbind
+    inputs    abi.arg0, abi.arg1, abi.arg2
+    outputs   abi.ret0
+    clobbers  abi.volatile_gp, flags
+    stack_max 256
+    stack_net 0
+end
+
+contract intel_cursor_ensure_ddb
+    inputs    abi.arg0
+    outputs   abi.ret0
+    clobbers  abi.volatile_gp, flags
+    stack_max 384
+    stack_net 0
+end
+
+contract intel_set_cursor
+    inputs    abi.arg0, abi.arg1, abi.arg2
+    outputs   abi.ret0
+    clobbers  abi.volatile_gp, flags
+    stack_max 512
+    stack_net 0
+end
+
+contract intel_move_cursor
+    inputs    abi.arg0, abi.arg1, abi.arg2
+    outputs   abi.ret0
+    clobbers  abi.volatile_gp, flags
+    stack_max 256
+    stack_net 0
+end
+
+contract intel_set_night_light
+    inputs    abi.arg0, abi.arg1, abi.arg2
+    outputs   abi.ret0
+    clobbers  abi.volatile_gp, flags
+    stack_max 320
     stack_net 0
 end
 
@@ -757,6 +883,31 @@ region text, align=16
                         r0 &= t0
                     end
                     mem32[st_s + IntelState.surf_addr] = r0:32
+                    mem32[st_s + IntelState.gop_surf_addr] = r0:32
+
+                    // Compute GGTT_ALLOC_BASE = max(0x04000000, align_up(gop_surf_addr + gop_fb_bytes, 0x00100000))
+                    // Never overwrite UEFI GOP's active scanout PTEs so crash recovery can always restore gop_surf_addr!
+                    t0:32 = mem32[st_s + IntelState.stride_bytes]
+                    if t0 == 0 then
+                        t0 := w_s
+                        t0 <<= 2
+                    end
+                    t0 *= h_s                           // gop_fb_bytes (64-bit, overflow-safe)
+                    t0 += r0                            // gop_surf_addr + gop_fb_bytes
+                    movi @t1, GGTT_ALIGN_GOP - 1
+                    t0 += t1
+                    movi @t1, 0xfffffffffff00000        // align_up to 1 MiB
+                    t0 &= t1
+                    movi @t1, GGTT_ALLOC_MIN
+                    if t0 <u t1 then
+                        t0 := t1
+                    end
+                    // Cap to 32-bit aperture guard (if GOP end wrapped >= 4 GiB, fall back to 0xF0000000)
+                    movi @t1, 0xf0000000
+                    if t0 >u t1 then
+                        t0 := t1
+                    end
+                    mem32[st_s + IntelState.ggtt_alloc_base] = t0:32
 
                     // Read initial PIPE_FRMCOUNT_G4X (0x70040 + pipe * 0x1000)
                     a0 := st_s
@@ -2546,6 +2697,819 @@ region text, align=16
                     end
                     r0 = err.OK
                 end
+            .done:
+            end
+            ret
+        end
+
+    // ---- 13. GGTT PTE Encoding, Aperture Allocator & SG Binding ----
+
+    // ggtt_encode_pte(arg0=intel_gen, arg1=iova) -> ret0=pte64
+    // Encodes 64-bit GGTT PTE for Gen9-Gen12 LP (VALID) and Xe/MTL+ (PAT_INDEX=2 UC | VALID).
+    align 4
+    ggtt_encode_pte:
+        do
+            let gen @ abi.arg0, iova @ abi.arg1, r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
+            t1 := gen
+            movi @t0, GGTT_PTE_ADDR_MASK
+            r0 := iova
+            r0 &= t0
+            r0 |= GGTT_PTE_VALID
+            if t1 == INTEL_DISP_XE then
+                movi @t0, GGTT_PTE_XE_PAT_UC
+                r0 |= t0
+            end
+            ret
+        end
+
+    // ggtt_alloc(arg0=state*, arg1=num_pages) -> (ret0=ggtt_addr, ret1=err)
+    // Allocates a contiguous 4 KiB-page range strictly above UEFI GOP's active scanout aperture.
+    align 4
+    ggtt_alloc:
+        do
+            let st_s @ abi.s0, pages_s @ abi.s1, cand_s @ abi.s2, size_s @ abi.s3, free_s @ abi.s4
+            let pass_s @ abi.s5
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
+
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, abi.s5, align 16
+                st_s := a0
+                pages_s := a1
+                if st_s == 0 then
+                    r0 = 0
+                    r1 = err.ERR_INVAL
+                    goto .done
+                end
+                if pages_s == 0 then
+                    r0 = 0
+                    r1 = err.ERR_INVAL
+                    goto .done
+                end
+                movi @t0, GGTT_PTE_COUNT
+                if pages_s >u t0 then
+                    r0 = 0
+                    r1 = err.ERR_RANGE
+                    goto .done
+                end
+
+                // Find first free GgttSlot
+                movi @free_s, GGTT_MAX_SLOTS
+                a2 = 0
+                while a2 <u GGTT_MAX_SLOTS do
+                    t0 := a2
+                    t0 <<= 3
+                    movi @t1, IntelState.ggtt_slots
+                    t0 += t1
+                    t0 += st_s
+                    t1:32 = mem32[t0 + GgttSlot.pages]
+                    if t1 == 0 then
+                        free_s := a2
+                        break
+                    end
+                    a2 += 1
+                end
+                if free_s >=u GGTT_MAX_SLOTS then
+                    r0 = 0
+                    r1 = err.ERR_OOM
+                    goto .done
+                end
+
+                // Start strictly above UEFI GOP's active scanout framebuffer
+                cand_s:32 = mem32[st_s + IntelState.ggtt_alloc_base]
+                if cand_s == 0 then
+                    movi @cand_s, GGTT_ALLOC_MIN
+                end
+                size_s := pages_s
+                size_s <<= 12
+
+                // First-fit non-overlapping range search (bounded by GGTT_MAX_SLOTS bumps)
+                pass_s = 0
+                while pass_s <=u GGTT_MAX_SLOTS do
+                    a3 = 0                      // bumped flag
+                    a2 = 0
+                    while a2 <u GGTT_MAX_SLOTS do
+                        t0 := a2
+                        t0 <<= 3
+                        movi @t1, IntelState.ggtt_slots
+                        t0 += t1
+                        t0 += st_s
+                        t1:32 = mem32[t0 + GgttSlot.pages]
+                        if t1 ~= 0 then
+                            a0:32 = mem32[t0 + GgttSlot.addr]   // s_start
+                            t1 <<= 12
+                            t1 += a0                            // s_end
+                            a1 := cand_s
+                            a1 += size_s                        // c_end
+                            if cand_s <u t1 then
+                                if a1 >u a0 then
+                                    cand_s := t1
+                                    a3 = 1
+                                    break
+                                end
+                            end
+                        end
+                        a2 += 1
+                    end
+                    if a3 == 0 then
+                        break
+                    end
+                    pass_s += 1
+                end
+
+                // Bounds check against mapped GGTT PTE count & 32-bit aperture ceiling (4 GiB)
+                t0:32 = mem32[st_s + IntelState.ggtt_pte_count]
+                if t0 == 0 then
+                    movi @t0, GGTT_PTE_COUNT
+                end
+                t0 <<= 12
+                movi @t1, 0x100000000
+                if t0 >u t1 then
+                    t0 := t1
+                end
+                a1 := cand_s
+                a1 += size_s
+                if a1 <u cand_s then
+                    r0 = 0
+                    r1 = err.ERR_OOM
+                    goto .done
+                end
+                if a1 >u t0 then
+                    r0 = 0
+                    r1 = err.ERR_OOM
+                    goto .done
+                end
+
+                // Record allocation in free_s
+                t0 := free_s
+                t0 <<= 3
+                movi @t1, IntelState.ggtt_slots
+                t0 += t1
+                t0 += st_s
+                mem32[t0 + GgttSlot.addr] = cand_s:32
+                mem32[t0 + GgttSlot.pages] = pages_s:32
+
+                r0 := cand_s
+                r1 = err.OK
+            .done:
+            end
+            ret
+        end
+
+    // ggtt_free(arg0=state*, arg1=ggtt_addr) -> ret0=err
+    align 4
+    ggtt_free:
+        do
+            let st @ abi.arg0, addr_v @ abi.arg1, i @ abi.arg2
+            let r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
+
+            if st == 0 then
+                r0 = err.ERR_INVAL
+                ret
+            end
+            if addr_v == 0 then
+                r0 = err.ERR_INVAL
+                ret
+            end
+
+            i = 0
+            while i <u GGTT_MAX_SLOTS do
+                t0 := i
+                t0 <<= 3
+                movi @t1, IntelState.ggtt_slots
+                t0 += t1
+                t0 += st
+                t1:32 = mem32[t0 + GgttSlot.pages]
+                if t1 ~= 0 then
+                    t1:32 = mem32[t0 + GgttSlot.addr]
+                    if t1 == addr_v then
+                        t1 = 0
+                        mem32[t0 + GgttSlot.addr] = t1:32
+                        mem32[t0 + GgttSlot.pages] = t1:32
+                        r0 = err.OK
+                        ret
+                    end
+                end
+                i += 1
+            end
+            r0 = err.ERR_NOT_FOUND
+            ret
+        end
+
+    // ggtt_bind_sg(arg0=state*, arg1=ggtt_addr, arg2=sg_entries*, arg3=sg_count) -> (ret0=pages_bound, ret1=err)
+    // Walks DmaSgEntry[] from DEV_OP_DMABUF_GET_SG, writes 64-bit GGTT PTEs, and flushes WC posted writes.
+    align 4
+    ggtt_bind_sg:
+        do
+            let st_s @ abi.s0, gva_s @ abi.s1, pte_i @ abi.s2, sg_p @ abi.s3, sg_n @ abi.s4
+            let bound_s @ abi.s5
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
+
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, abi.s5, locals(lim: u64, gen_v: u64, cur_iova: u64, cur_rem: u64), align 16
+                st_s := a0
+                sg_p := a2
+                sg_n := a3
+                bound_s = 0
+
+                if st_s == 0 then
+                    r0 = 0
+                    r1 = err.ERR_INVAL
+                    goto .done
+                end
+                if sg_p == 0 then
+                    r0 = 0
+                    r1 = err.ERR_INVAL
+                    goto .done
+                end
+                if sg_n == 0 then
+                    r0 = 0
+                    r1 = err.ERR_INVAL
+                    goto .done
+                end
+                gva_s = mem64[st_s + IntelState.ggtt_va]
+                if gva_s == 0 then
+                    r0 = 0
+                    r1 = err.ERR_UNSUPPORTED
+                    goto .done
+                end
+                t0 := a1
+                t0 &= 0xfff
+                if t0 ~= 0 then
+                    r0 = 0
+                    r1 = err.ERR_INVAL
+                    goto .done
+                end
+
+                pte_i := a1
+                pte_i >>= 12
+                t0:32 = mem32[st_s + IntelState.ggtt_pte_count]
+                mem64[stack + frame.lim] = t0
+                t0:32 = mem32[st_s + IntelState.gen]
+                mem64[stack + frame.gen_v] = t0
+
+                while sg_n ~= 0 do
+                    t0 = mem64[sg_p + devt.DmaSgEntry.iova]
+                    t1 = mem64[sg_p + devt.DmaSgEntry.len]
+                    mem64[stack + frame.cur_iova] = t0
+                    mem64[stack + frame.cur_rem] = t1
+
+                    while t1 ~= 0 do
+                        t0 = mem64[stack + frame.lim]
+                        if pte_i >=u t0 then
+                            r0 := bound_s
+                            r1 = err.ERR_RANGE
+                            goto .done
+                        end
+
+                        a0 = mem64[stack + frame.gen_v]
+                        a1 = mem64[stack + frame.cur_iova]
+                        invoke ggtt_encode_pte
+
+                        t0 := pte_i
+                        t0 <<= 3
+                        mem64[gva_s + t0] = r0
+
+                        pte_i += 1
+                        bound_s += 1
+
+                        t0 = mem64[stack + frame.cur_iova]
+                        movi @t1, 4096
+                        t0 += t1
+                        mem64[stack + frame.cur_iova] = t0
+
+                        t1 = mem64[stack + frame.cur_rem]
+                        movi @t0, 4096
+                        if t1 <=u t0 then
+                            t1 = 0
+                        else
+                            t1 -= t0
+                        end
+                        mem64[stack + frame.cur_rem] = t1
+                    end
+
+                    sg_p += devt.DmaSgEntry.SIZE
+                    sg_n -= 1
+                end
+
+                // Flush posted WC writes: read back last written PTE + memory barrier
+                if bound_s ~= 0 then
+                    t0 := pte_i
+                    t0 -= 1
+                    t0 <<= 3
+                    t1 = mem64[gva_s + t0]
+                    a0 := st_s
+                    invoke _op_barrier
+                end
+
+                r0 := bound_s
+                r1 = err.OK
+            .done:
+            end
+            ret
+        end
+
+    // ggtt_unbind(arg0=state*, arg1=ggtt_addr, arg2=num_pages) -> ret0=err
+    // Unbinds GGTT PTEs (writes 0 + readback flush of last PTE + barrier) and frees GGTT range.
+    align 4
+    ggtt_unbind:
+        do
+            let st_s @ abi.s0, gva_s @ abi.s1, pte_i @ abi.s2, cnt_s @ abi.s3, gaddr_s @ abi.s4
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2
+            let r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
+
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, align 16
+                st_s := a0
+                gaddr_s := a1
+                cnt_s := a2
+
+                if st_s == 0 then
+                    r0 = err.ERR_INVAL
+                    goto .done
+                end
+                if cnt_s == 0 then
+                    r0 = err.ERR_INVAL
+                    goto .done
+                end
+                gva_s = mem64[st_s + IntelState.ggtt_va]
+                if gva_s == 0 then
+                    r0 = err.ERR_UNSUPPORTED
+                    goto .done
+                end
+                t0 := gaddr_s
+                t0 &= 0xfff
+                if t0 ~= 0 then
+                    r0 = err.ERR_INVAL
+                    goto .done
+                end
+
+                pte_i := gaddr_s
+                pte_i >>= 12
+                t0 := pte_i
+                t0 += cnt_s
+                if t0 <u pte_i then
+                    r0 = err.ERR_RANGE
+                    goto .done
+                end
+                t1:32 = mem32[st_s + IntelState.ggtt_pte_count]
+                if t0 >u t1 then
+                    r0 = err.ERR_RANGE
+                    goto .done
+                end
+
+                // Clear all num_pages PTEs to 0
+                t1 = 0
+                while cnt_s ~= 0 do
+                    t0 := pte_i
+                    t0 <<= 3
+                    mem64[gva_s + t0] = t1
+                    pte_i += 1
+                    cnt_s -= 1
+                end
+
+                // Flush posted WC writes by reading back last PTE + barrier!
+                t0 := pte_i
+                t0 -= 1
+                t0 <<= 3
+                t1 = mem64[gva_s + t0]
+                a0 := st_s
+                invoke _op_barrier
+
+                // Free GGTT range from aperture allocator
+                a0 := st_s
+                a1 := gaddr_s
+                invoke ggtt_free
+
+                r0 = err.OK
+            .done:
+            end
+            ret
+        end
+
+    // ---- 14. Hardware Cursor Plane (CUR_BUF_CFG DDB + CUR_CTL / CUR_BASE / CUR_POS) ----
+
+    // intel_cursor_ensure_ddb(arg0=state*) -> ret0=err
+    // UEFI GOP leaves CUR_BUF_CFG == 0. Safely carves a 32-block DDB slice from the top of the
+    // pipe's DDB without ever shrinking PLANE_BUF_CFG below MIN_PLANE_DDB_BLOCKS (64 blocks).
+    align 4
+    intel_cursor_ensure_ddb:
+        do
+            let st_s @ abi.s0, poff_s @ abi.s1, pstart_s @ abi.s2, pend_s @ abi.s3, cddb_s @ abi.s4
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2
+            let r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
+
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, align 16
+                st_s := a0
+                if st_s == 0 then
+                    r0 = err.ERR_INVAL
+                    goto .done
+                end
+                t0:32 = mem32[st_s + IntelState.pipe_active]
+                if t0 == 0 then
+                    r0 = err.ERR_INVAL
+                    goto .done
+                end
+                poff_s:32 = mem32[st_s + IntelState.active_pipe]
+                if poff_s >=u PIPE_COUNT then
+                    r0 = err.ERR_INVAL
+                    goto .done
+                end
+                poff_s <<= 12
+
+                // Check existing CUR_BUF_CFG (0x7017C + pipe*0x1000)
+                a0 := st_s
+                movi @a1, REG_CUR_BUF_CFG_BASE
+                a1 += poff_s
+                invoke _op_rd32
+
+                movi @t0, 0xffffffff
+                if r0:32 ~= t0:32 then
+                    if r0:32 ~= 0 then
+                        mem32[st_s + IntelState.cur_ddb_cfg] = r0:32
+                        r0 = err.OK
+                        goto .done
+                    end
+                end
+
+                // CUR_BUF_CFG == 0: inspect Primary Plane 1 DDB (PLANE_BUF_CFG = 0x7027C + pipe*0x1000)
+                a0 := st_s
+                movi @a1, REG_PLANE_BUF_CFG_BASE
+                a1 += poff_s
+                invoke _op_rd32
+
+                movi @t0, 0xffffffff
+                if r0:32 == 0 then
+                    // Unprogrammed DDB (e.g. simulator default): assign safe top slice [480..511] (32 blocks)
+                    movi @cddb_s, (511 << 16) | 480
+                    a0 := st_s
+                    movi @a1, REG_CUR_BUF_CFG_BASE
+                    a1 += poff_s
+                    a2 := cddb_s
+                    invoke _op_wr32
+
+                    a0 := st_s
+                    movi @a1, REG_CUR_WM_0_BASE
+                    a1 += poff_s
+                    movi @a2, CUR_WM_0_SAFE
+                    invoke _op_wr32
+
+                    mem32[st_s + IntelState.cur_ddb_cfg] = cddb_s:32
+                    r0 = err.OK
+                    goto .done
+                elseif r0:32 == t0:32 then
+                    r0 = err.ERR_IO
+                    goto .done
+                end
+
+                // Extract Primary Plane DDB [p_start..p_end] (inclusive)
+                pstart_s := r0
+                pstart_s &= 0xfff
+                pend_s := r0
+                pend_s >>= 16
+                pend_s &= 0xfff
+                if pend_s <u pstart_s then
+                    r0 = err.ERR_OOM
+                    goto .done
+                end
+
+                // Guard: NEVER shrink PLANE_BUF_CFG below MIN_PLANE_DDB_BLOCKS (64) active scanout blocks!
+                t0 := pend_s
+                t0 -= pstart_s
+                t0 += 1                         // p_size
+                if t0 <u (MIN_PLANE_DDB_BLOCKS + CUR_DDB_BLOCKS) then
+                    r0 = err.ERR_OOM
+                    goto .done
+                end
+
+                // Carve 32 blocks from the top of Primary Plane 1 DDB:
+                //   cur_start = pend_s - 31, cur_end = pend_s
+                //   new_p_end = cur_start - 1
+                t0 := pend_s
+                t0 -= (CUR_DDB_BLOCKS - 1)      // cur_start
+                cddb_s := pend_s
+                cddb_s <<= 16
+                cddb_s |= t0                    // (cur_end << 16) | cur_start
+
+                t1 := t0
+                t1 -= 1                         // new_p_end
+                t1 <<= 16
+                t1 |= pstart_s                  // (new_p_end << 16) | p_start
+
+                // 1. Shrink PLANE_BUF_CFG first so slices never overlap
+                a0 := st_s
+                movi @a1, REG_PLANE_BUF_CFG_BASE
+                a1 += poff_s
+                a2 := t1
+                invoke _op_wr32
+
+                // 2. Program CUR_BUF_CFG + CUR_WM_0
+                a0 := st_s
+                movi @a1, REG_CUR_BUF_CFG_BASE
+                a1 += poff_s
+                a2 := cddb_s
+                invoke _op_wr32
+
+                a0 := st_s
+                movi @a1, REG_CUR_WM_0_BASE
+                a1 += poff_s
+                movi @a2, CUR_WM_0_SAFE
+                invoke _op_wr32
+
+                // 3. Arm primary plane latch via PLANE_SURF so DDB split takes effect atomically
+                a0 := st_s
+                invoke _op_barrier
+
+                a0 := st_s
+                movi @a1, REG_PLANE_SURF_BASE
+                a1 += poff_s
+                a2:32 = mem32[st_s + IntelState.surf_addr]
+                invoke _op_wr32
+
+                mem32[st_s + IntelState.cur_ddb_cfg] = cddb_s:32
+                r0 = err.OK
+            .done:
+            end
+            ret
+        end
+
+    // intel_set_cursor(arg0=state*, arg1=ggtt_addr, arg2=enable) -> ret0=err
+    // Enables 64x64 ARGB8888 hardware cursor (ensuring CUR_BUF_CFG DDB first) or disables it.
+    align 4
+    intel_set_cursor:
+        do
+            let st_s @ abi.s0, gaddr_s @ abi.s1, en_s @ abi.s2, poff_s @ abi.s3
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2
+            let r0 @ abi.ret0, t0 @ abi.t0
+
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, align 16
+                st_s := a0
+                gaddr_s := a1
+                en_s := a2
+
+                if st_s == 0 then
+                    r0 = err.ERR_INVAL
+                    goto .done
+                end
+                t0:32 = mem32[st_s + IntelState.pipe_active]
+                if t0 == 0 then
+                    r0 = err.ERR_INVAL
+                    goto .done
+                end
+                poff_s:32 = mem32[st_s + IntelState.active_pipe]
+                if poff_s >=u PIPE_COUNT then
+                    r0 = err.ERR_INVAL
+                    goto .done
+                end
+                poff_s <<= 12
+
+                if en_s == 0 then
+                    a0 := st_s
+                    movi @a1, REG_CUR_CTL_BASE
+                    a1 += poff_s
+                    a2 = CUR_MODE_DISABLE
+                    invoke _op_wr32
+
+                    a0 := st_s
+                    movi @a1, REG_CUR_BASE_BASE
+                    a1 += poff_s
+                    a2 = 0
+                    invoke _op_wr32
+
+                    a0 := st_s
+                    invoke _op_barrier
+
+                    t0 = 0
+                    mem32[st_s + IntelState.cur_enabled] = t0:32
+                    mem32[st_s + IntelState.cur_ggtt_addr] = t0:32
+                    r0 = err.OK
+                    goto .done
+                end
+
+                // Validate 32-bit 4 KiB-aligned GGTT address
+                t0 := gaddr_s
+                t0 >>= 32
+                if t0 ~= 0 then
+                    r0 = err.ERR_RANGE
+                    goto .done
+                end
+                movi @t0, PLANE_SURF_ADDR_MASK
+                gaddr_s &= t0
+
+                // CRITICAL: Ensure CUR_BUF_CFG DDB allocation before enabling CUR_CTL!
+                a0 := st_s
+                invoke intel_cursor_ensure_ddb
+                if r0 ~= err.OK then
+                    goto .done
+                end
+
+                // Program CUR_CTL (64x64 ARGB8888) and arm latch with CUR_BASE
+                a0 := st_s
+                movi @a1, REG_CUR_CTL_BASE
+                a1 += poff_s
+                a2 = CUR_MODE_64X64_ARGB
+                invoke _op_wr32
+
+                a0 := st_s
+                invoke _op_barrier
+
+                a0 := st_s
+                movi @a1, REG_CUR_BASE_BASE
+                a1 += poff_s
+                a2 := gaddr_s
+                invoke _op_wr32
+
+                mem32[st_s + IntelState.cur_ggtt_addr] = gaddr_s:32
+                t0 = 1
+                mem32[st_s + IntelState.cur_enabled] = t0:32
+                r0 = err.OK
+            .done:
+            end
+            ret
+        end
+
+    // intel_move_cursor(arg0=state*, arg1=x_i32, arg2=y_i32) -> ret0=err
+    // Encodes CUR_POS = (sign_y<<31 | abs_y<<16 | sign_x<<15 | abs_x) — 1 MMIO write, 0% CPU!
+    align 4
+    intel_move_cursor:
+        do
+            let st_s @ abi.s0, poff_s @ abi.s1, pos_s @ abi.s2
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2
+            let r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
+
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, align 16
+                st_s := a0
+                if st_s == 0 then
+                    r0 = err.ERR_INVAL
+                    goto .done
+                end
+                t0:32 = mem32[st_s + IntelState.pipe_active]
+                if t0 == 0 then
+                    r0 = err.ERR_INVAL
+                    goto .done
+                end
+                poff_s:32 = mem32[st_s + IntelState.active_pipe]
+                if poff_s >=u PIPE_COUNT then
+                    r0 = err.ERR_INVAL
+                    goto .done
+                end
+                poff_s <<= 12
+
+                // Encode signed 32-bit X -> (sign_x << 15) | clamp(|x|, 0x1FFF)
+                pos_s = 0
+                movi @t0, 0x80000000
+                t1 := a1
+                t1 &= t0
+                if t1 ~= 0 then
+                    t1 = 0
+                    t1 -= a1
+                    movi @t0, 0xffffffff
+                    t1 &= t0
+                    movi @t0, CUR_POS_COORD_MASK
+                    if t1 >u t0 then
+                        t1 := t0
+                    end
+                    movi @t0, CUR_POS_SIGN_X
+                    pos_s |= t0
+                    pos_s |= t1
+                else
+                    t1 := a1
+                    movi @t0, 0xffffffff
+                    t1 &= t0
+                    movi @t0, CUR_POS_COORD_MASK
+                    if t1 >u t0 then
+                        t1 := t0
+                    end
+                    pos_s |= t1
+                end
+
+                // Encode signed 32-bit Y -> (sign_y << 31) | (clamp(|y|, 0x1FFF) << 16)
+                movi @t0, 0x80000000
+                t1 := a2
+                t1 &= t0
+                if t1 ~= 0 then
+                    t1 = 0
+                    t1 -= a2
+                    movi @t0, 0xffffffff
+                    t1 &= t0
+                    movi @t0, CUR_POS_COORD_MASK
+                    if t1 >u t0 then
+                        t1 := t0
+                    end
+                    t1 <<= 16
+                    movi @t0, CUR_POS_SIGN_Y
+                    pos_s |= t0
+                    pos_s |= t1
+                else
+                    t1 := a2
+                    movi @t0, 0xffffffff
+                    t1 &= t0
+                    movi @t0, CUR_POS_COORD_MASK
+                    if t1 >u t0 then
+                        t1 := t0
+                    end
+                    t1 <<= 16
+                    pos_s |= t1
+                end
+
+                // Single MMIO write to CUR_POS (0x70088 + pipe*0x1000)
+                a0 := st_s
+                movi @a1, REG_CUR_POS_BASE
+                a1 += poff_s
+                a2 := pos_s
+                invoke _op_wr32
+
+                r0 = err.OK
+            .done:
+            end
+            ret
+        end
+
+    // ---- 15. Display Pipe Gamma LUT / Night Light (0% CPU in Display Hardware!) ----
+
+    // intel_set_night_light(arg0=state*, arg1=g_scale_q8, arg2=b_scale_q8) -> ret0=err
+    // Programs legacy 256-entry 8-bit pipe gamma LUT (LGC_PALETTE = 0x4A000 + pipe*0x800).
+    // g_scale_q8 / b_scale_q8 are Q8 fixed-point in [0..256] (256 = 1.0 identity).
+    align 4
+    intel_set_night_light:
+        do
+            let st_s @ abi.s0, gs_s @ abi.s1, bs_s @ abi.s2, reg_s @ abi.s3, idx_s @ abi.s4
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2
+            let r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
+
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, align 16
+                st_s := a0
+                gs_s := a1
+                bs_s := a2
+
+                if st_s == 0 then
+                    r0 = err.ERR_INVAL
+                    goto .done
+                end
+                t0:32 = mem32[st_s + IntelState.pipe_active]
+                if t0 == 0 then
+                    r0 = err.ERR_INVAL
+                    goto .done
+                end
+                t0:32 = mem32[st_s + IntelState.active_pipe]
+                if t0 >=u PIPE_COUNT then
+                    r0 = err.ERR_INVAL
+                    goto .done
+                end
+
+                // Clamp scales to [0..256]
+                movi @t1, NIGHT_LIGHT_SCALE_ONE
+                if gs_s >u t1 then
+                    gs_s := t1
+                end
+                if bs_s >u t1 then
+                    bs_s := t1
+                end
+
+                // Base LUT register: REG_LGC_PALETTE_BASE + active_pipe * 0x800
+                t0 <<= 11
+                movi @reg_s, REG_LGC_PALETTE_BASE
+                reg_s += t0
+
+                idx_s = 0
+                while idx_s <u LGC_PALETTE_ENTRIES do
+                    // r = idx_s (100%)
+                    a2 := idx_s
+                    a2 <<= 16
+
+                    // g = clamp((idx_s * gs_s) >> 8, 0, 255)
+                    t0 := idx_s
+                    t0 *= gs_s
+                    t0 >>= 8
+                    if t0 >u 255 then
+                        t0 = 255
+                    end
+                    t0 <<= 8
+                    a2 |= t0
+
+                    // b = clamp((idx_s * bs_s) >> 8, 0, 255)
+                    t0 := idx_s
+                    t0 *= bs_s
+                    t0 >>= 8
+                    if t0 >u 255 then
+                        t0 = 255
+                    end
+                    a2 |= t0
+
+                    a0 := st_s
+                    a1 := idx_s
+                    a1 <<= 2
+                    a1 += reg_s
+                    invoke _op_wr32
+
+                    idx_s += 1
+                end
+
+                mem32[st_s + IntelState.nl_g_scale_q8] = gs_s:32
+                mem32[st_s + IntelState.nl_b_scale_q8] = bs_s:32
+
+                a0 := st_s
+                invoke _op_barrier
+
+                r0 = err.OK
             .done:
             end
             ret
