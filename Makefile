@@ -347,6 +347,9 @@ user/lib/milotic/milotic.asm: user/lib/milotic/milotic.hydro user/lib/milotic/ty
 user/lib/milotic/kahlua/bridge.asm: user/lib/milotic/kahlua/bridge.hydro $(wildcard user/lib/milotic/*.hydro) $(KAHLUA_SENTINEL)
 	$(HYDRO) compile -t portable -I . -I user/kahlua -I $(SAPPHIRE_ROOT) $< -o $@
 
+user/lib/milotic/kahlua/c_kahlua_api.asm: user/lib/milotic/kahlua/c_kahlua_api.hydro user/lib/milotic/kahlua/bridge.hydro user/lib/milotic/c_api.hydro $(wildcard user/lib/milotic/*.hydro) $(KAHLUA_SENTINEL)
+	$(HYDRO) compile -t portable -I . -I user/kahlua -I $(SAPPHIRE_ROOT) $< -o $@
+
 user/milotic/runner_core.asm: user/milotic/runner_core.hydro $(wildcard user/lib/milotic/*.hydro) user/lib/milotic/kahlua/bridge.hydro user/lib/emerald/protocol.asm user/lib/grd1.asm
 	$(HYDRO) compile -t portable -I . -I user/kahlua -I $(SAPPHIRE_ROOT) $< -o $@
 
@@ -1452,11 +1455,11 @@ test-phase1: $(GLYF_TOOL) $(VEX_TOOL) $(PACK_TOOL) test-gfx test-glyf test-gimg 
 	./$(GLYF_TOOL) verify assets/emerald/fonts/fonts.glyf
 	./$(VEX_TOOL) verify assets/emerald/icons/core_icons.vpk assets/emerald/icons/icons.vpk
 
-test-milotic: $(wildcard user/lib/milotic/*.asm) | $(BUILD_DIR)
+test-milotic: $(wildcard user/lib/milotic/*.asm) user/lib/milotic/kahlua/bridge.asm user/lib/milotic/kahlua/c_kahlua_api.asm | $(BUILD_DIR)
 	$(KYOGRE) build --target sysv_x64 -I . -o $(BUILD_DIR)/milotic_host_test user/tests/milotic_host_test.asm
 	@chmod +x $(BUILD_DIR)/milotic_host_test
 	./$(BUILD_DIR)/milotic_host_test
-	$(MAKE) -C user/lib/milotic BUILD_DIR=$(abspath $(BUILD_DIR))/milotic-c lib-all test
+	$(MAKE) -C user/lib/milotic BUILD_DIR=$(abspath $(BUILD_DIR))/milotic-c lib-all test kahlua-all test-kahlua
 
 test-signer: $(HELLO_X64) $(SIGNER_X64) $(SIGNER_ARM64) | $(BUILD_DIR)
 	$(KYOGRE) check --emit exe --no-simd --contracts --target sysv_x64,aapcs64 -I . user/signer/signer.asm
