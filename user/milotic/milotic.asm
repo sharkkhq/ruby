@@ -582,7 +582,7 @@ end
 
 region rodata, alloc, align=16
     sys_css_start:
-        incbin "assets/emerald/styles/system.css"
+        incbin "user/lib/milotic/styles/system.css"
     sys_css_end:
 
     sdk_lua_start:

@@ -7066,7 +7066,7 @@ s_fatal_assets_end:
 
 s_font_path:    byte "assets/emerald/fonts/fonts.glyf", 0
 s_icons_path:   byte "assets/emerald/icons/core_icons.vpk", 0
-s_syscss_path:  byte "assets/emerald/styles/system.css", 0
+s_syscss_path:  byte "user/lib/milotic/styles/system.css", 0
 s_ppm_light:    byte "/tmp/opencode/milotic_light.ppm", 0
 s_ppm_dark:     byte "/tmp/opencode/milotic_dark.ppm", 0
 
