@@ -9872,9 +9872,6 @@ end
     emit toml.text
     emit grd1.text
     emit storage.text
-    emit deflate.text
-    emit codec.text
-    emit png.text
     emit qoi.text
     emit blit.text
     emit math.text
@@ -9898,4 +9895,8 @@ end
     emit mbridge.text
     emit rcore.text
     emit klua.text
+    // Keep std/compress & std/gfx (which use addr.near -> AArch64 +/-1 MiB adr) adjacent to SEG_RO!
+    emit deflate.text
+    emit codec.text
+    emit png.text
 end

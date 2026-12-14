@@ -431,6 +431,25 @@ def run_virtio_gpu_suite(arch: str, save_dir: str | None) -> None:
                 raise RuntimeError(f"Wingull should be transparent over wallpaper when unmaximized, got {bar_px}")
             print(f"  [PASS 1/8] Booted Emerald desktop (wp={wp_px} bar={bar_px} term_colors={term_colors} dock_colors={dock_colors})")
 
+            # 1b. Native exe multi-window Preferences in Terminal.app via Ctrl+, (MSG_CREATE_WINDOW)
+            pos = len(out)
+            qmp.send_keys(["ctrl", "comma"], hold_ms=35)
+            ok, out = read_since(fd, pos, "[porygon] opened Terminal Preferences", out, timeout=8.0)
+            if not ok:
+                raise RuntimeError(f"Terminal.app Ctrl+, did not open multi-window Terminal Preferences\n--- serial tail ---\n{out[pos:]}")
+            time.sleep(0.35)
+            ppm_tp = os.path.join(td, "01b_terminal_prefs.ppm")
+            qmp.screendump(ppm_tp)
+            if save_dir:
+                save_ppm_as_png(ppm_tp, os.path.join(save_dir, "01b_terminal_prefs.png"))
+            pos = len(out)
+            qmp.send_keys(["esc"], hold_ms=30)
+            ok, out = read_since(fd, pos, "[porygon] closed Terminal Preferences", out, timeout=5.0)
+            if not ok:
+                raise RuntimeError(f"Terminal Preferences did not close cleanly on Esc\n--- serial tail ---\n{out[pos:]}")
+            time.sleep(0.20)
+            print("  [PASS 1b]  Terminal.app native MSG_CREATE_WINDOW Preferences opened & closed cleanly")
+
             # Pelipper dock icon centers at 1024x768 (1.0x):
             # 5 pinned icons + sep + multitasking = width 374, x0 = (1024-374)//2 = 325, y_center ~ 727
             # Slot 0: Terminal (363), 1: Files (421), 2: Settings (479), 3: Code (537), 4: Showcase (595), Multitasking (~662)
@@ -560,7 +579,24 @@ def run_virtio_gpu_suite(arch: str, save_dir: str | None) -> None:
             qmp.screendump(ppm_code)
             if save_dir:
                 save_ppm_as_png(ppm_code, os.path.join(save_dir, "04_code.png"))
-            print("  [PASS 4/8] Launched Files.app & Code.app from GFS /Applications/*.app/")
+            # 4b. Native exe multi-window Preferences in Code.app via Ctrl+, (MSG_CREATE_WINDOW)
+            pos = len(out)
+            qmp.send_keys(["ctrl", "comma"], hold_ms=35)
+            ok, out = read_since(fd, pos, "[porygon] opened Code Preferences", out, timeout=8.0)
+            if not ok:
+                raise RuntimeError(f"Code.app Ctrl+, did not open multi-window Code Preferences\n--- serial tail ---\n{out[pos:]}")
+            time.sleep(0.35)
+            ppm_cp = os.path.join(td, "04b_code_prefs.ppm")
+            qmp.screendump(ppm_cp)
+            if save_dir:
+                save_ppm_as_png(ppm_cp, os.path.join(save_dir, "04b_code_prefs.png"))
+            pos = len(out)
+            qmp.send_keys(["esc"], hold_ms=30)
+            ok, out = read_since(fd, pos, "[porygon] closed Code Preferences", out, timeout=5.0)
+            if not ok:
+                raise RuntimeError(f"Code Preferences did not close cleanly on Esc\n--- serial tail ---\n{out[pos:]}")
+            time.sleep(0.20)
+            print("  [PASS 4/8] Launched Files.app & Code.app + verified native Code Preferences multi-window")
 
             # 5. Open Wingull Quick Settings -> toggle Dark Style + Purple Accent
             pos = len(out)
