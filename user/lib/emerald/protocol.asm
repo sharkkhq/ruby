@@ -72,13 +72,28 @@ STATE_RESIZING         = 0x0020
 STATE_OVERVIEW         = 0x0040
 
 // ---- ConfigureEvent Flags (ConfigureEvent.flags) ----
-CFG_FLAG_REDUCE_MOTION    = 1
-CFG_FLAG_TEXT_SCALE_SHIFT = 1                   // bits 1..2: 0=Default(100%), 1=Large(115%), 2=Larger(130%)
-CFG_FLAG_TEXT_SCALE_MASK  = 6
+CFG_FLAG_REDUCE_MOTION        = 1
+CFG_FLAG_TEXT_SCALE_SHIFT     = 1               // bits 1..2: 0=Default(100%), 1=Large(115%), 2=Larger(130%)
+CFG_FLAG_TEXT_SCALE_MASK      = 6
+CFG_FLAG_WINCTRL_RIGHT        = 0x08            // bit 3: 0=Left, 1=Right
+CFG_FLAG_WINCTRL_ORDER_SHIFT  = 4               // bits 4..6: WINCTRL_ORDER_* (0..5)
+CFG_FLAG_WINCTRL_ORDER_MASK   = 0x70
 
 // ---- PrefsRequest Header Flags (SHELL_SET_PREFS header.flags) ----
-PREF_FLAG_DIM_WALLPAPER   = 1                   // bit 0: 0=off, 1=dim wallpaper in Dark style
-PREF_FLAG_DIM_VALID       = 2                   // bit 1: 1=apply dim_wallpaper, 0=unchanged (legacy/VOPR safe)
+PREF_FLAG_DIM_WALLPAPER       = 1               // bit 0: 0=off, 1=dim wallpaper in Dark style
+PREF_FLAG_DIM_VALID           = 2               // bit 1: 1=apply dim_wallpaper, 0=unchanged (legacy/VOPR safe)
+PREF_FLAG_WINCTRL_VALID       = 0x0004          // bit 2: 1=apply window control side & order, 0=unchanged
+PREF_FLAG_WINCTRL_RIGHT       = 0x0008          // bit 3: 0=Left, 1=Right
+PREF_FLAG_WINCTRL_ORDER_SHIFT = 4               // bits 4..6: WINCTRL_ORDER_* (0..5)
+PREF_FLAG_WINCTRL_ORDER_MASK  = 0x0070
+
+// ---- Window Control Button Orders (0..5) ----
+WINCTRL_ORDER_CMM             = 0               // close,minimize,maximize (macOS Left default)
+WINCTRL_ORDER_MMC             = 1               // minimize,maximize,close (Right classic)
+WINCTRL_ORDER_CXM             = 2               // close,maximize,minimize
+WINCTRL_ORDER_XMC             = 3               // maximize,minimize,close
+WINCTRL_ORDER_MCM             = 4               // minimize,close,maximize
+WINCTRL_ORDER_XCM             = 5               // maximize,close,minimize
 
 // ---- Wallpaper Fit Modes (SHELL_SET_WALLPAPER header.flags bits 0..1) ----
 WP_FIT_ZOOM               = 0
