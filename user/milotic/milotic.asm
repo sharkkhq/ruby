@@ -45,6 +45,7 @@ import "user/vex/vector.asm" as vec
 import "user/lib/gfx/jpeg.asm" as jpeg
 import "user/lib/emerald/protocol.asm" as proto
 import "user/lib/emerald/client.asm" as window
+import "user/lib/emerald/menu.asm" as gmenu
 import "user/lib/emerald/runtime.asm" as rt
 import "user/lib/milotic/types.asm" as mtypes
 import "user/lib/milotic/uiml.asm" as muiml
@@ -61,7 +62,6 @@ import "user/milotic/runner_core.asm" as rcore
 export _start
 
 // Single-Port event correlation keys
-KEY_WINDOW       = 1
 KEY_TOAST_TIMER  = 2
 KEY_SETTINGS     = 3
 KEY_APP_TIMER    = 4
@@ -72,6 +72,12 @@ KEY_DATA_TO_0    = 12
 KEY_DATA_TO_1    = 13
 KEY_NET_HTTP     = 60
 KEY_WORKER       = 70
+KEY_WINDOW_BASE  = 0x1000       // KEY_WINDOW_BASE + slot_idx for every OS window in this process!
+
+WIN_INIT_CAP     = 8            // Initial WinSlot table capacity (doubles dynamically via VmObj!)
+GMENU_SEC_CAP    = 32
+GMENU_ITEM_CAP   = 256
+GMENU_STR_CAP    = 16384
 
 ANIM_FRAME_NS           = 16000000
 KAHLUA_OUT_CAP          = 2048
@@ -174,8 +180,37 @@ struct RuntimeState, layout=c
     _pad_media:          u32            // +0x32C
     media_host_slots:    u8[MAX_MEDIA_SLOTS * MediaHostSlot.SIZE]
     media_paint_slots:   u8[MAX_MEDIA_SLOTS * mtypes.MediaSlot.SIZE]
+    // Multi-window process state (growable WinSlot VMO; active window runs in static BSS runner/pool)
+    cur_win_ch:          u64            // active window's Porygon ChannelEnd handle
+    cur_win_slot:        u32            // active WinSlot index
+    cur_win_id:          u32            // active monotonic win_id (>= 1)
+    next_win_id:         u32            // monotonic win_id counter (starts at 1)
+    open_win_count:      u32            // count of live open windows in this process
+    quit_requested:      u32            // 1 when app:quit() / Global Menu Quit closes all windows
+    win_table_cap:       u32            // current WinSlot capacity (starts 8, doubles on demand)
+    win_table_vmo:       u64            // growable RW VmObj storing WinSlot[win_table_cap]
+    win_table_va:        u64            // mapped VA of win_table_vmo
+    win_table_bytes:     u64            // page-aligned mapped bytes of win_table_vmo
+    font_cache_vmo:      u64            // process-wide shared FontService glyph cache VmObj (survives closing Window 0!)
+    font_cache_va:       u64            // mapped VA of font_cache_vmo
 end
-assert RuntimeState.SIZE == 0x870
+
+struct WinSlot, layout=c
+    in_use:              u32
+    win_id:              u32
+    pending_close:       u32
+    surface_id:          u32
+    channel_h:           u64
+    config_serial:       u32
+    media_next_evict:    u32
+    toast_timer_id:      u64
+    arena_vmo_h:         u64
+    arena_va:            u64
+    pool:                rt.SurfacePool
+    media_host_slots:    u8[MAX_MEDIA_SLOTS * MediaHostSlot.SIZE]
+    media_paint_slots:   u8[MAX_MEDIA_SLOTS * mtypes.MediaSlot.SIZE]
+    runner:              rcore.RunnerState
+end
 
 struct WorkerJobSlot, layout=c
     state:      u32                     // +0x00  0=free, 1=queued/running, 2=done (atomic acquire/release)
@@ -225,6 +260,94 @@ contract load_bundle_dir
     outputs   abi.ret0
     clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
     stack_max 7680
+    stack_net 0
+end
+
+contract win_slot_ptr
+    inputs    abi.arg0
+    outputs   abi.ret0
+    clobbers  abi.arg0, abi.ret0, abi.t0, abi.t1, flags
+    stack_max 0
+    stack_net 0
+end
+
+contract win_ensure_cap
+    inputs    abi.arg0
+    outputs   abi.ret0
+    clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
+    stack_max 256
+    stack_net 0
+end
+
+contract win_save_current
+    inputs    none
+    outputs   none
+    clobbers  abi.volatile_gp, flags
+    stack_max 128
+    stack_net 0
+end
+
+contract win_load_slot
+    inputs    abi.arg0
+    outputs   none
+    clobbers  abi.volatile_gp, flags
+    stack_max 128
+    stack_net 0
+end
+
+contract win_switch_slot
+    inputs    abi.arg0
+    outputs   abi.ret0
+    clobbers  abi.volatile_gp, flags
+    stack_max 192
+    stack_net 0
+end
+
+contract win_find_slot_by_id
+    inputs    abi.arg0
+    outputs   abi.ret0
+    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.ret0, abi.t0, abi.t1, flags
+    stack_max 64
+    stack_net 0
+end
+
+contract win_open_new
+    inputs    abi.arg0
+    outputs   abi.ret0
+    clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
+    stack_max 1536
+    stack_net 0
+end
+
+contract reap_closed_windows
+    inputs    none
+    outputs   none
+    clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
+    stack_max 2048
+    stack_net 0
+end
+
+contract flush_all_windows
+    inputs    none
+    outputs   none
+    clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
+    stack_max 5120
+    stack_net 0
+end
+
+contract tick_all_window_anims
+    inputs    abi.arg0
+    outputs   none
+    clobbers  abi.volatile_gp, flags
+    stack_max 512
+    stack_net 0
+end
+
+contract notify_if_apps_mutated
+    inputs    abi.arg0, abi.arg1
+    outputs   none
+    clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
+    stack_max 256
     stack_net 0
 end
 
@@ -807,6 +930,19 @@ region rodata, alloc, align=16
     str_app_toml:             byte "app.toml"
     str_icon_vex:             byte "icon.vex"
     str_volumes:              byte "Volumes"
+    str_win_open:             byte "__win_open"
+    str_win_select:           byte "__win_select"
+    str_win_close:            byte "__win_close"
+    str_win_state:            byte "__win_state"
+    str_win_list:             byte "__win_list"
+    str_win_active:           byte "__win_active"
+    str_app_quit:             byte "__app_quit"
+    str_app_info:             byte "__app_info"
+    str_win_set_menu:         byte "__win_set_menu"
+    str_edit_action:          byte "__edit_action"
+    str_win_bundle_view:      byte "__win_bundle_view"
+    str_init_default_menu:    byte "if __sdk_init_default_menu then __sdk_init_default_menu() end"
+    str_init_default_menu_end:
 
     align 8
     emit deflate.rodata
@@ -852,6 +988,14 @@ region bss, write, nobits, align=16
     telem_sys_buf:  reserve u8[devt.SysTelemetry.SIZE]
     telem_cpu_buf:  reserve u8[TELEM_CPUS_CAP * devt.CpuTelemetry.SIZE]
     telem_proc_buf: reserve u8[devt.TELEM_MAX_PROCS * devt.ProcTelemetry.SIZE]
+    // Multi-window & Global Menu ("GMNU" v1) scratch
+    win_open_spec:  reserve u8[rcore.WinOpenSpec.SIZE]
+    win_ids_tmp:    reserve u32[128]
+    gmenu_builder:  reserve u8[gmenu.MenuBuilder.SIZE]
+    gmenu_sec_buf:  reserve u8[GMENU_SEC_CAP * proto.GlobalMenuSection.SIZE]
+    gmenu_item_buf: reserve u8[GMENU_ITEM_CAP * proto.GlobalMenuItem.SIZE]
+    gmenu_str_buf:  reserve u8[GMENU_STR_CAP]
+    gmenu_out_buf:  reserve u8[proto.GLOBAL_MENU_MAX_BYTES]
 end
 
 // ============================================================================
@@ -859,6 +1003,801 @@ end
 // ============================================================================
 
 region text, exec, align=16
+
+    // ========================================================================
+    // Multi-Window Process Runtime (Dynamic Growable WinSlot Table + Context Switch)
+    // ========================================================================
+
+    // win_slot_ptr(slot_idx) -> *WinSlot (0 if out of range or table not allocated)
+    align 4
+    win_slot_ptr:
+        do
+            let a0 @ abi.arg0, r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
+            addr @t0, rstate
+            t1:32 = mem32[t0 + RuntimeState.win_table_cap]
+            if a0 >=u t1 then
+                r0 = 0
+                ret
+            end
+            r0 = mem64[t0 + RuntimeState.win_table_va]
+            if r0 == 0 then
+                ret
+            end
+            movi @t1, WinSlot.SIZE
+            t0 := a0
+            t0 *= t1
+            r0 += t0
+            ret
+        end
+
+    // win_ensure_cap(min_cap) -> 1 ok, 0 OOM (grows WinSlot VmObj by doubling on demand; zero artificial cap!)
+    align 4
+    win_ensure_cap:
+        do
+            let want @ abi.s0, new_cap @ abi.s1, new_bytes @ abi.s2, new_vmo @ abi.s3, new_va @ abi.s4
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
+            addr @t0, rstate
+            t1:32 = mem32[t0 + RuntimeState.win_table_cap]
+            if a0 <=u t1 then
+                r0 = 1
+                ret
+            end
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, align 16
+                want := a0
+                new_cap := t1
+                if new_cap == 0 then
+                    new_cap = WIN_INIT_CAP
+                end
+                while new_cap <u want do
+                    new_cap <<= 1
+                end
+                movi @t0, WinSlot.SIZE
+                new_bytes := new_cap
+                new_bytes *= t0
+                new_bytes += 4095
+                new_bytes &= ~4095
+
+                a0 := new_bytes
+                invoke rt.alloc_rw_vmo
+                if r0 == 0 then
+                    r0 = 0
+                    goto .wec_done
+                end
+                new_va := r0
+                new_vmo := r1
+
+                // Copy existing WinSlots & free old table VmObj
+                addr @t0, rstate
+                a1 = mem64[t0 + RuntimeState.win_table_va]
+                a2:32 = mem32[t0 + RuntimeState.win_table_cap]
+                if a1 ~= 0 then
+                    if a2 >u 0 then
+                        movi @t1, WinSlot.SIZE
+                        a2 *= t1
+                        a0 := new_va
+                        invoke mem.copy
+                    end
+                    addr @t0, rstate
+                    a0 = mem64[t0 + RuntimeState.win_table_vmo]
+                    a1 = mem64[t0 + RuntimeState.win_table_va]
+                    a2 = mem64[t0 + RuntimeState.win_table_bytes]
+                    invoke rt.free_vmo
+                end
+
+                addr @t0, rstate
+                mem64[t0 + RuntimeState.win_table_vmo] = new_vmo
+                mem64[t0 + RuntimeState.win_table_va] = new_va
+                mem64[t0 + RuntimeState.win_table_bytes] = new_bytes
+                mem32[t0 + RuntimeState.win_table_cap] = new_cap:32
+                r0 = 1
+            .wec_done:
+            end
+            ret
+        end
+
+    // win_save_current() — snapshots active BSS (rstate.pool, runner, media_slots, etc.) into WinSlot[cur_win_slot]
+    align 4
+    win_save_current:
+        do
+            let slotp @ abi.s0
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
+            frame save abi.lr, abi.s0, align 16
+                addr @t0, rstate
+                a0:32 = mem32[t0 + RuntimeState.cur_win_slot]
+                invoke win_slot_ptr
+                if r0 == 0 then
+                    goto .wsc_done
+                end
+                slotp := r0
+                addr @t0, rstate
+                t1 = mem64[t0 + RuntimeState.cur_win_ch]
+                mem64[slotp + WinSlot.channel_h] = t1
+                t1:32 = mem32[t0 + RuntimeState.config_serial]
+                mem32[slotp + WinSlot.config_serial] = t1:32
+                t1:32 = mem32[t0 + RuntimeState.media_next_evict]
+                mem32[slotp + WinSlot.media_next_evict] = t1:32
+                t1 = mem64[t0 + RuntimeState.toast_timer_id]
+                mem64[slotp + WinSlot.toast_timer_id] = t1
+                t1 = mem64[t0 + RuntimeState.arena_vmo_h]
+                mem64[slotp + WinSlot.arena_vmo_h] = t1
+                t1 = mem64[t0 + RuntimeState.arena_va]
+                mem64[slotp + WinSlot.arena_va] = t1
+
+                a0 := slotp
+                a0 += WinSlot.pool
+                addr @a1, rstate
+                a1 += RuntimeState.pool
+                movi @a2, rt.SurfacePool.SIZE
+                invoke mem.copy
+
+                a0 := slotp
+                a0 += WinSlot.media_host_slots
+                addr @a1, rstate
+                a1 += RuntimeState.media_host_slots
+                movi @a2, MAX_MEDIA_SLOTS * MediaHostSlot.SIZE
+                invoke mem.copy
+
+                a0 := slotp
+                a0 += WinSlot.media_paint_slots
+                addr @a1, rstate
+                a1 += RuntimeState.media_paint_slots
+                movi @a2, MAX_MEDIA_SLOTS * mtypes.MediaSlot.SIZE
+                invoke mem.copy
+
+                a0 := slotp
+                a0 += WinSlot.runner
+                addr @a1, runner
+                movi @a2, rcore.RunnerState.SIZE
+                invoke mem.copy
+            .wsc_done:
+            end
+            ret
+        end
+
+    // win_load_slot(slot_idx) — restores WinSlot[slot_idx] into active BSS runner/pool
+    align 4
+    win_load_slot:
+        do
+            let sidx @ abi.s0, slotp @ abi.s1
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
+            frame save abi.lr, abi.s0, abi.s1, align 16
+                sidx := a0
+                invoke win_slot_ptr
+                if r0 == 0 then
+                    goto .wls_done
+                end
+                slotp := r0
+                addr @t0, rstate
+                mem32[t0 + RuntimeState.cur_win_slot] = sidx:32
+                t1:32 = mem32[slotp + WinSlot.win_id]
+                mem32[t0 + RuntimeState.cur_win_id] = t1:32
+                t1 = mem64[slotp + WinSlot.channel_h]
+                mem64[t0 + RuntimeState.cur_win_ch] = t1
+                t1:32 = mem32[slotp + WinSlot.config_serial]
+                mem32[t0 + RuntimeState.config_serial] = t1:32
+                t1:32 = mem32[slotp + WinSlot.media_next_evict]
+                mem32[t0 + RuntimeState.media_next_evict] = t1:32
+                t1 = mem64[slotp + WinSlot.toast_timer_id]
+                mem64[t0 + RuntimeState.toast_timer_id] = t1
+                t1 = mem64[slotp + WinSlot.arena_vmo_h]
+                mem64[t0 + RuntimeState.arena_vmo_h] = t1
+                t1 = mem64[slotp + WinSlot.arena_va]
+                mem64[t0 + RuntimeState.arena_va] = t1
+
+                addr @a0, rstate
+                a0 += RuntimeState.pool
+                a1 := slotp
+                a1 += WinSlot.pool
+                movi @a2, rt.SurfacePool.SIZE
+                invoke mem.copy
+
+                addr @a0, rstate
+                a0 += RuntimeState.media_host_slots
+                a1 := slotp
+                a1 += WinSlot.media_host_slots
+                movi @a2, MAX_MEDIA_SLOTS * MediaHostSlot.SIZE
+                invoke mem.copy
+
+                addr @a0, rstate
+                a0 += RuntimeState.media_paint_slots
+                a1 := slotp
+                a1 += WinSlot.media_paint_slots
+                movi @a2, MAX_MEDIA_SLOTS * mtypes.MediaSlot.SIZE
+                invoke mem.copy
+
+                addr @a0, runner
+                a1 := slotp
+                a1 += WinSlot.runner
+                movi @a2, rcore.RunnerState.SIZE
+                invoke mem.copy
+            .wls_done:
+            end
+            ret
+        end
+
+    // win_switch_slot(target_slot) -> ret0 = previous slot index (O(1) no-op if already active!)
+    align 4
+    win_switch_slot:
+        do
+            let target @ abi.s0, prev @ abi.s1
+            let a0 @ abi.arg0, r0 @ abi.ret0, t0 @ abi.t0
+            addr @t0, rstate
+            r0:32 = mem32[t0 + RuntimeState.cur_win_slot]
+            if r0:32 == a0:32 then
+                ret
+            end
+            frame save abi.lr, abi.s0, abi.s1, align 16
+                target := a0
+                prev := r0
+                invoke win_save_current
+                a0 := target
+                invoke win_load_slot
+                r0 := prev
+            end
+            ret
+        end
+
+    // win_find_slot_by_id(win_id) -> ret0 = slot_idx (>= 0) or -1
+    align 4
+    win_find_slot_by_id:
+        do
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
+            if a0 == 0 then
+                movi @r0, -1
+                ret
+            end
+            addr @t0, rstate
+            a1:32 = mem32[t0 + RuntimeState.win_table_cap]
+            a2 = mem64[t0 + RuntimeState.win_table_va]
+            if a2 == 0 then
+                movi @r0, -1
+                ret
+            end
+            t0 = 0
+            while t0 <u a1 do
+                t1:32 = mem32[a2 + WinSlot.in_use]
+                if t1:32 ~= 0 then
+                    t1:32 = mem32[a2 + WinSlot.pending_close]
+                    if t1:32 == 0 then
+                        t1:32 = mem32[a2 + WinSlot.win_id]
+                        if t1:32 == a0:32 then
+                            r0 := t0
+                            ret
+                        end
+                    end
+                end
+                movi @t1, WinSlot.SIZE
+                a2 += t1
+                t0 += 1
+            end
+            movi @r0, -1
+            ret
+        end
+
+    // win_open_new(spec_ptr) -> ret0 = new win_id (0 on fail)
+    // Creates a brand-new OS window in this same process via MSG_CREATE_WINDOW with full Milotic capability!
+    align 4
+    win_open_new:
+        do
+            let specp @ abi.s0, prev_slot @ abi.s1, new_slot @ abi.s2, new_ch @ abi.s3, new_wid @ abi.s4, parent_sid @ abi.s5
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
+
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, abi.s5, locals(arena_h: u64, arena_v: u64, base_theme: u32, base_accent: u32, base_scale: u32, base_rm: u32, base_ts: u32), align 16
+                specp := a0
+                new_ch = 0
+                new_wid = 0
+                parent_sid = 0
+                t0 = 0
+                mem64[stack + frame.arena_h] = t0
+                mem64[stack + frame.arena_v] = t0
+
+                // Snapshot current active window & capture its appearance defaults
+                invoke win_save_current
+                addr @t0, rstate
+                prev_slot:32 = mem32[t0 + RuntimeState.cur_win_slot]
+                addr @t0, runner
+                t1:32 = mem32[t0 + rcore.RunnerState.theme]
+                addr_stack @a0, frame.base_theme
+                mem32[a0] = t1:32
+                t1:32 = mem32[t0 + rcore.RunnerState.accent]
+                addr_stack @a0, frame.base_accent
+                mem32[a0] = t1:32
+                t1:32 = mem32[t0 + rcore.RunnerState.scale_q16]
+                addr_stack @a0, frame.base_scale
+                mem32[a0] = t1:32
+                t1:32 = mem32[t0 + rcore.RunnerState.live_reduce_motion]
+                addr_stack @a0, frame.base_rm
+                mem32[a0] = t1:32
+                t1:32 = mem32[t0 + rcore.RunnerState.live_text_scale]
+                addr_stack @a0, frame.base_ts
+                mem32[a0] = t1:32
+
+                // Resolve optional parent_win_id -> parent Porygon surface_id (for ROLE_DIALOG)
+                a0:32 = mem32[specp + rcore.WinOpenSpec.parent_win_id]
+                if a0:32 ~= 0 then
+                    invoke win_find_slot_by_id
+                    if r0 >=s 0 then
+                        a0 := r0
+                        invoke win_slot_ptr
+                        if r0 ~= 0 then
+                            parent_sid:32 = mem32[r0 + WinSlot.surface_id]
+                        end
+                    end
+                end
+
+                // Find free WinSlot (growing WinSlot table dynamically if full!)
+                addr @t0, rstate
+                a1:32 = mem32[t0 + RuntimeState.win_table_cap]
+                new_slot = 0
+                while new_slot <u a1 do
+                    a0 := new_slot
+                    invoke win_slot_ptr
+                    t1:32 = mem32[r0 + WinSlot.in_use]
+                    if t1:32 == 0 then
+                        break
+                    end
+                    new_slot += 1
+                end
+                if new_slot >=u a1 then
+                    a0 := a1
+                    a0 += 1
+                    invoke win_ensure_cap
+                    if r0 == 0 then
+                        goto .won_fail
+                    end
+                end
+
+                // Create new Porygon window ChannelEnd via MSG_CREATE_WINDOW on current live channel
+                addr @t0, rstate
+                a0 = mem64[t0 + RuntimeState.cur_win_ch]
+                invoke window.create_window
+                if r1 ~= err.OK then
+                    goto .won_fail
+                end
+                if r0 == 0 then
+                    goto .won_fail
+                end
+                new_ch := r0
+
+                // Bind new window ChannelEnd onto process master Port at KEY_WINDOW_BASE + new_slot
+                a0 = sc.SYS_PORT_BIND
+                addr @t0, rstate
+                a1 = mem64[t0 + RuntimeState.port_h]
+                a2 := new_ch
+                a3 = ipc.SIG_READABLE | ipc.SIG_PEER_CLOSED
+                a4 := new_slot
+                movi @t0, KEY_WINDOW_BASE
+                    a4 += t0
+                a5 = 0
+                invoke usys.u_syscall5
+                if r1 ~= err.OK then
+                    goto .won_fail
+                end
+
+                // Allocate fresh 2.50 MiB demand-paged Milotic arena VmObj for this window
+                movi @a0, rcore.ARENA_TOTAL_BYTES
+                invoke rt.alloc_rw_vmo
+                if r0 == 0 then
+                    goto .won_fail
+                end
+                mem64[stack + frame.arena_v] = r0
+                mem64[stack + frame.arena_h] = r1
+
+                // Initialize new window inside active BSS (prev_slot already safely saved!)
+                addr @t0, rstate
+                mem32[t0 + RuntimeState.cur_win_slot] = new_slot:32
+                a0:32 = mem32[t0 + RuntimeState.next_win_id]
+                new_wid := a0
+                a0 += 1
+                mem32[t0 + RuntimeState.next_win_id] = a0:32
+                mem32[t0 + RuntimeState.cur_win_id] = new_wid:32
+                mem64[t0 + RuntimeState.cur_win_ch] = new_ch
+                t1 = 0
+                mem32[t0 + RuntimeState.config_serial] = t1:32
+                mem64[t0 + RuntimeState.toast_timer_id] = t1
+                mem32[t0 + RuntimeState.media_next_evict] = t1:32
+                a0 = mem64[stack + frame.arena_h]
+                mem64[t0 + RuntimeState.arena_vmo_h] = a0
+                a0 = mem64[stack + frame.arena_v]
+                mem64[t0 + RuntimeState.arena_va] = a0
+
+                addr @a0, rstate
+                a0 += RuntimeState.pool
+                movi @a1, rt.SurfacePool.SIZE
+                invoke mem.zero
+                addr @a0, rstate
+                a0 += RuntimeState.media_host_slots
+                movi @a1, MAX_MEDIA_SLOTS * MediaHostSlot.SIZE
+                invoke mem.zero
+                addr @a0, rstate
+                a0 += RuntimeState.media_paint_slots
+                movi @a1, MAX_MEDIA_SLOTS * mtypes.MediaSlot.SIZE
+                invoke mem.zero
+
+                addr @a0, runner
+                a1 = mem64[stack + frame.arena_v]
+                movi @a2, typ.SYSPAGE_VA
+                addr @t0, rstate
+                a3:32 = mem32[t0 + RuntimeState.extra_kind]
+                invoke rcore.init
+
+                // Inherit current desktop appearance/scale/prefs
+                addr @t0, runner
+                addr_stack @a0, frame.base_theme
+                a0:32 = mem32[a0]
+                mem32[t0 + rcore.RunnerState.theme] = a0:32
+                addr_stack @a0, frame.base_accent
+                a0:32 = mem32[a0]
+                mem32[t0 + rcore.RunnerState.accent] = a0:32
+                addr_stack @a0, frame.base_scale
+                a0:32 = mem32[a0]
+                mem32[t0 + rcore.RunnerState.scale_q16] = a0:32
+                addr_stack @a0, frame.base_rm
+                a0:32 = mem32[a0]
+                mem32[t0 + rcore.RunnerState.live_reduce_motion] = a0:32
+                addr_stack @a0, frame.base_ts
+                a0:32 = mem32[a0]
+                mem32[t0 + rcore.RunnerState.live_text_scale] = a0:32
+
+                // Load UIML + system.css + bundle style.css + optional extra CSS
+                addr @a0, runner
+                addr @a1, bfiles
+                a2 = mem64[specp + rcore.WinOpenSpec.uiml_ptr]
+                a3 = mem64[specp + rcore.WinOpenSpec.uiml_len]
+                addr @a4, sys_css_start
+                addr @a5, sys_css_end
+                a5 -= a4
+                invoke rcore.load_document_custom
+                if r0 ~= mtypes.OK then
+                    goto .won_fail_restore
+                end
+
+                a1 = mem64[specp + rcore.WinOpenSpec.css_ptr]
+                a2 = mem64[specp + rcore.WinOpenSpec.css_len]
+                if a1 ~= 0 then
+                    if a2 ~= 0 then
+                        addr @a0, runner
+                        invoke rcore.append_extra_css
+                    end
+                end
+
+                // Build OpenRequest + apply spec overrides + send MSG_OPEN
+                addr @a0, runner
+                addr @a1, bfiles
+                addr @a2, open_req
+                invoke rcore.build_open_request
+
+                a0 := specp
+                a1 := parent_sid
+                addr @a2, open_req
+                invoke rcore.apply_win_open_spec
+
+                a0 := new_ch
+                addr @a1, open_req
+                invoke window.open
+
+                // Commit WinSlot[new_slot] metadata & save it, then restore prev_slot
+                a0 := new_slot
+                invoke win_slot_ptr
+                t1 = 1
+                mem32[r0 + WinSlot.in_use] = t1:32
+                mem32[r0 + WinSlot.win_id] = new_wid:32
+                t1 = 0
+                mem32[r0 + WinSlot.pending_close] = t1:32
+                mem32[r0 + WinSlot.surface_id] = t1:32
+                invoke win_save_current
+
+                addr @t0, rstate
+                t1:32 = mem32[t0 + RuntimeState.open_win_count]
+                t1 += 1
+                mem32[t0 + RuntimeState.open_win_count] = t1:32
+
+                a0 := prev_slot
+                invoke win_load_slot
+                r0 := new_wid
+                goto .won_done
+
+            .won_fail_restore:
+                a0 := prev_slot
+                invoke win_load_slot
+            .won_fail:
+                a0 = mem64[stack + frame.arena_h]
+                if a0 ~= 0 then
+                    a1 = mem64[stack + frame.arena_v]
+                    movi @a2, rcore.ARENA_TOTAL_BYTES
+                    invoke rt.free_vmo
+                end
+                if new_ch ~= 0 then
+                    a0 = sc.SYS_PORT_BIND
+                    addr @t0, rstate
+                    a1 = mem64[t0 + RuntimeState.port_h]
+                    a2 := new_ch
+                    a3 = 0
+                    a4 := new_slot
+                    movi @t0, KEY_WINDOW_BASE
+                    a4 += t0
+                    a5 = ipc.PORT_BIND_UNBIND
+                    invoke usys.u_syscall5
+                    a0 = sc.SYS_HANDLE_CLOSE
+                    a1 := new_ch
+                    a2 = 0
+                    a3 = 0
+                    a4 = 0
+                    a5 = 0
+                    invoke usys.u_syscall5
+                end
+                r0 = 0
+            .won_done:
+            end
+            ret
+        end
+
+    // reap_closed_windows() — deferred UAF-safe teardown of closed WinSlots (runs outside Lua callbacks!)
+    align 4
+    reap_closed_windows:
+        do
+            let s @ abi.s0, cap @ abi.s1, slotp @ abi.s2, closed_wid @ abi.s3, quit_all @ abi.s4
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
+
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, align 16
+                invoke win_save_current
+                addr @t0, rstate
+                cap:32 = mem32[t0 + RuntimeState.win_table_cap]
+                quit_all:32 = mem32[t0 + RuntimeState.quit_requested]
+
+                s = 0
+                while s <u cap do
+                    a0 := s
+                    invoke win_slot_ptr
+                    slotp := r0
+                    if slotp ~= 0 then
+                        t0:32 = mem32[slotp + WinSlot.in_use]
+                        if t0:32 ~= 0 then
+                            t0:32 = mem32[slotp + WinSlot.pending_close]
+                            t1:32 = mem32[slotp + WinSlot.runner + rcore.RunnerState.should_exit]
+                            t0 |= t1
+                            t0 |= quit_all
+                            if t0:32 ~= 0 then
+                                closed_wid:32 = mem32[slotp + WinSlot.win_id]
+                                a0 := s
+                                invoke win_load_slot
+
+                                // Free media slots, send MSG_CLOSE, unbind & close channel, free SurfacePool & arena
+                                invoke free_all_media_slots
+                                addr @t0, rstate
+                                a0 = mem64[t0 + RuntimeState.cur_win_ch]
+                                if a0 ~= 0 then
+                                    invoke window.close
+                                    a0 = sc.SYS_PORT_BIND
+                                    addr @t0, rstate
+                                    a1 = mem64[t0 + RuntimeState.port_h]
+                                    a2 = mem64[t0 + RuntimeState.cur_win_ch]
+                                    a3 = 0
+                                    a4 := s
+                                    movi @t0, KEY_WINDOW_BASE
+                    a4 += t0
+                                    a5 = ipc.PORT_BIND_UNBIND
+                                    invoke usys.u_syscall5
+                                    a0 = sc.SYS_HANDLE_CLOSE
+                                    addr @t0, rstate
+                                    a1 = mem64[t0 + RuntimeState.cur_win_ch]
+                                    a2 = 0
+                                    a3 = 0
+                                    a4 = 0
+                                    a5 = 0
+                                    invoke usys.u_syscall5
+                                end
+
+                                addr @t0, rstate
+                                a0 = mem64[t0 + RuntimeState.pool + rt.SurfacePool.vmo_h]
+                                a1 = mem64[t0 + RuntimeState.pool + rt.SurfacePool.vmo_va]
+                                a2 = mem64[t0 + RuntimeState.pool + rt.SurfacePool.vmo_bytes]
+                                invoke rt.free_vmo
+                                addr @a0, rstate
+                                invoke rt.retire_old_pool
+
+                                addr @t0, rstate
+                                a0 = mem64[t0 + RuntimeState.arena_vmo_h]
+                                a1 = mem64[t0 + RuntimeState.arena_va]
+                                movi @a2, rcore.ARENA_TOTAL_BYTES
+                                invoke rt.free_vmo
+
+                                // Zero WinSlot[s] metadata & decrement open_win_count
+                                a0 := s
+                                invoke win_slot_ptr
+                                slotp := r0
+                                t1 = 0
+                                mem32[slotp + WinSlot.in_use] = t1:32
+                                mem32[slotp + WinSlot.pending_close] = t1:32
+                                mem32[slotp + WinSlot.win_id] = t1:32
+                                mem32[slotp + WinSlot.surface_id] = t1:32
+                                mem64[slotp + WinSlot.channel_h] = t1
+                                mem64[slotp + WinSlot.arena_vmo_h] = t1
+                                mem64[slotp + WinSlot.arena_va] = t1
+
+                                addr @t0, rstate
+                                t1:32 = mem32[t0 + RuntimeState.open_win_count]
+                                if t1:32 >u 0 then
+                                    t1 -= 1
+                                    mem32[t0 + RuntimeState.open_win_count] = t1:32
+                                end
+
+                                // Switch active slot to any remaining live window before invoking on_win_closed!
+                                if t1:32 >u 0 then
+                                    if quit_all:32 == 0 then
+                                        a1 = 0
+                                        while a1 <u cap do
+                                            a0 := a1
+                                            invoke win_slot_ptr
+                                            t0:32 = mem32[r0 + WinSlot.in_use]
+                                            if t0:32 ~= 0 then
+                                                t0:32 = mem32[r0 + WinSlot.pending_close]
+                                                if t0:32 == 0 then
+                                                    a0 := a1
+                                                    invoke win_load_slot
+                                                    break
+                                                end
+                                            end
+                                            a1 += 1
+                                        end
+                                        a0 := closed_wid
+                                        addr @a1, cb_buf
+                                        movi @a2, CALLBACK_BUF_CAP
+                                        invoke rcore.format_win_close_callback
+                                        if r0 ~= 0 then
+                                            a1 := r0
+                                            addr @a0, cb_buf
+                                            movi @a2, rcore.KAHLUA_CALLBACK_FUEL
+                                            invoke eval_kahlua_checked
+                                        end
+                                        invoke win_save_current
+                                        // Re-read cap in case on_win_closed opened a window
+                                        addr @t0, rstate
+                                        cap:32 = mem32[t0 + RuntimeState.win_table_cap]
+                                    end
+                                end
+                            end
+                        end
+                    end
+                    s += 1
+                end
+
+                // Ensure cur_win_slot points to a live open slot if any window remains
+                addr @t0, rstate
+                t1:32 = mem32[t0 + RuntimeState.open_win_count]
+                if t1:32 >u 0 then
+                    a0:32 = mem32[t0 + RuntimeState.cur_win_slot]
+                    invoke win_slot_ptr
+                    t1 = 0
+                    if r0 ~= 0 then
+                        t1:32 = mem32[r0 + WinSlot.in_use]
+                    end
+                    if t1:32 == 0 then
+                        s = 0
+                        while s <u cap do
+                            a0 := s
+                            invoke win_slot_ptr
+                            if r0 ~= 0 then
+                                t1:32 = mem32[r0 + WinSlot.in_use]
+                                if t1:32 ~= 0 then
+                                    a0 := s
+                                    invoke win_load_slot
+                                    break
+                                end
+                            end
+                            s += 1
+                        end
+                    end
+                end
+            end
+            ret
+        end
+
+    // flush_all_windows() — flushes pending paints & cursor shapes across every open OS window
+    align 4
+    flush_all_windows:
+        do
+            let s @ abi.s0, cap @ abi.s1, orig @ abi.s2
+            let a0 @ abi.arg0, r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, align 16
+                addr @t0, rstate
+                orig:32 = mem32[t0 + RuntimeState.cur_win_slot]
+                cap:32 = mem32[t0 + RuntimeState.win_table_cap]
+                s = 0
+                while s <u cap do
+                    a0 := s
+                    invoke win_slot_ptr
+                    if r0 ~= 0 then
+                        t0:32 = mem32[r0 + WinSlot.in_use]
+                        if t0:32 ~= 0 then
+                            t0:32 = mem32[r0 + WinSlot.pending_close]
+                            if t0:32 == 0 then
+                                a0 := s
+                                invoke win_switch_slot
+                                addr @t0, runner
+                                t1:32 = mem32[t0 + rcore.RunnerState.should_exit]
+                                if t1:32 == 0 then
+                                    invoke sync_cursor_if_changed
+                                    invoke flush_ui_updates
+                                end
+                            end
+                        end
+                    end
+                    s += 1
+                end
+                a0 := orig
+                invoke win_slot_ptr
+                if r0 ~= 0 then
+                    t0:32 = mem32[r0 + WinSlot.in_use]
+                    if t0:32 ~= 0 then
+                        a0 := orig
+                        invoke win_switch_slot
+                    end
+                end
+            end
+            ret
+        end
+
+    // tick_all_window_anims(now_ns) — ticks animations across every open OS window
+    align 4
+    tick_all_window_anims:
+        do
+            let now_ns @ abi.s0, s @ abi.s1, cap @ abi.s2
+            let a0 @ abi.arg0, a1 @ abi.arg1, r0 @ abi.ret0, t0 @ abi.t0
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, align 16
+                now_ns := a0
+                invoke win_save_current
+                addr @t0, rstate
+                cap:32 = mem32[t0 + RuntimeState.win_table_cap]
+                s = 0
+                while s <u cap do
+                    a0 := s
+                    invoke win_slot_ptr
+                    if r0 ~= 0 then
+                        t0:32 = mem32[r0 + WinSlot.in_use]
+                        if t0:32 ~= 0 then
+                            t0:32 = mem32[r0 + WinSlot.pending_close]
+                            if t0:32 == 0 then
+                                a0 := r0
+                                a0 += WinSlot.runner
+                                a1 := now_ns
+                                invoke rcore.tick_animations
+                            end
+                        end
+                    end
+                    s += 1
+                end
+                addr @t0, rstate
+                a0:32 = mem32[t0 + RuntimeState.cur_win_slot]
+                invoke win_load_slot
+            end
+            ret
+        end
+
+    // notify_if_apps_mutated(path_ptr, path_len) — pushes instant SHELL_REFRESH_CATALOG on /Applications mutations
+    align 4
+    notify_if_apps_mutated:
+        do
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+            let r0 @ abi.ret0, t0 @ abi.t0
+            frame save abi.lr, align 16
+                invoke rcore.path_touches_applications
+                if r0 ~= 0 then
+                    addr @t0, rstate
+                    a0 = mem64[t0 + RuntimeState.settings_h]
+                    if a0 ~= 0 then
+                        a1 = proto.SHELL_REFRESH_CATALOG
+                        a2 = 0
+                        a3 = 1
+                        invoke window.send_header
+                    end
+                end
+            end
+            ret
+        end
 
     // load_bundle_file_ro(bundle_ch, name_ptr, name_len, out_ptr, out_len) -> ret0 = 1 ok, 0 fail
     // Opens a regular file inside a Storage Protocol v1 `.app/` directory bundle,
@@ -2679,7 +3618,8 @@ region text, exec, align=16
                 rx_h = mem64[t0 + 8]
 
                 // 3. Send MSG_DATA_REQUEST moving tx_end (attenuated to RIGHT_WRITE | RIGHT_TRANSFER)
-                movi @a0, proto.HANDLE_WINDOW
+                addr @a0, rstate
+                        a0 = mem64[a0 + RuntimeState.cur_win_ch]
                 a1 := oid
                 a2 := mp
                 a3:32 := ml:32
@@ -3826,7 +4766,8 @@ region text, exec, align=16
             addr @t0, runner
             a2 = mem8[t0 + rcore.RunnerState.tree + mtypes.Tree.active_cursor]
             addr @a0, rstate
-            movi @a1, proto.HANDLE_WINDOW
+            addr @a1, rstate
+                    a1 = mem64[a1 + RuntimeState.cur_win_ch]
             tail_invoke rt.sync_cursor
         end
 
@@ -3844,7 +4785,8 @@ region text, exec, align=16
                 if t1:32 ~= 0 then
                     t1 = 0
                     mem32[t0 + rcore.RunnerState.clip_copy_pending] = t1:32
-                    movi @a0, proto.HANDLE_WINDOW
+                    addr @a0, rstate
+                        a0 = mem64[a0 + RuntimeState.cur_win_ch]
                     addr @a1, runner
                     a2:32 = mem32[a1 + rcore.RunnerState.clip_out_len]
                     movi @t1, rcore.RunnerState.clip_out_buf
@@ -3858,7 +4800,8 @@ region text, exec, align=16
                 if t1:32 ~= 0 then
                     t1 = 0
                     mem32[t0 + rcore.RunnerState.clip_get_pending] = t1:32
-                    movi @a0, proto.HANDLE_WINDOW
+                    addr @a0, rstate
+                        a0 = mem64[a0 + RuntimeState.cur_win_ch]
                     invoke window.clipboard_get
                 end
 
@@ -3870,7 +4813,8 @@ region text, exec, align=16
                     mem32[t0 + rcore.RunnerState.win_resize_pending] = t1:32
                     a1:32 = mem32[t0 + rcore.RunnerState.win_resize_w]
                     a2:32 = mem32[t0 + rcore.RunnerState.win_resize_h]
-                    movi @a0, proto.HANDLE_WINDOW
+                    addr @a0, rstate
+                        a0 = mem64[a0 + RuntimeState.cur_win_ch]
                     invoke window.set_size
                 end
 
@@ -4320,7 +5264,15 @@ region text, exec, align=16
                     a1 := r0
                     addr @a0, dir_path_buf
                     invoke os_fs_mkdir
-                    a2 := r0
+                    p1_l := r0
+                    if p1_l ~= 0 then
+                        addr @a0, dir_path_buf
+                        invoke str.len
+                        a1 := r0
+                        addr @a0, dir_path_buf
+                        invoke notify_if_apps_mutated
+                    end
+                    a2 := p1_l
                     a0 := vmp
                     a1 := nargs
                     invoke rcore.push_bool_result
@@ -4333,10 +5285,17 @@ region text, exec, align=16
                     addr @a3, dir_path_buf
                     movi @a4, 1023
                     invoke rcore.extract_str_arg
-                    a1 := r0
+                    p1_l := r0
+                    a1 := p1_l
                     addr @a0, dir_path_buf
                     invoke os_fs_delete
-                    a2 := r0
+                    p2_l := r0
+                    if p2_l ~= 0 then
+                        addr @a0, dir_path_buf
+                        a1 := p1_l
+                        invoke notify_if_apps_mutated
+                    end
+                    a2 := p2_l
                     a0 := vmp
                     a1 := nargs
                     invoke rcore.push_bool_result
@@ -4362,7 +5321,16 @@ region text, exec, align=16
                     addr @a2, dir_path_buf2
                     a3 := p2_l
                     invoke os_fs_rename
-                    a2 := r0
+                    nret := r0
+                    if nret ~= 0 then
+                        addr @a0, dir_path_buf
+                        a1 := p1_l
+                        invoke notify_if_apps_mutated
+                        addr @a0, dir_path_buf2
+                        a1 := p2_l
+                        invoke notify_if_apps_mutated
+                    end
+                    a2 := nret
                     a0 := vmp
                     a1 := nargs
                     invoke rcore.push_bool_result
@@ -4388,7 +5356,13 @@ region text, exec, align=16
                     addr @a2, dir_path_buf2
                     a3 := p2_l
                     invoke os_fs_copy
-                    a2 := r0
+                    nret := r0
+                    if nret ~= 0 then
+                        addr @a0, dir_path_buf2
+                        a1 := p2_l
+                        invoke notify_if_apps_mutated
+                    end
+                    a2 := nret
                     a0 := vmp
                     a1 := nargs
                     invoke rcore.push_bool_result
@@ -4681,7 +5655,13 @@ region text, exec, align=16
                     addr @a0, dir_path_buf
                     a1 := p1_l
                     invoke os_fs_write
-                    a2 := r0
+                    p2_l := r0
+                    if p2_l ~= 0 then
+                        addr @a0, dir_path_buf
+                        a1 := p1_l
+                        invoke notify_if_apps_mutated
+                    end
+                    a2 := p2_l
                     a0 := vmp
                     a1 := nargs
                     invoke rcore.push_bool_result
@@ -4709,7 +5689,8 @@ region text, exec, align=16
                     invoke rcore.build_data_offer_request
                     p1_l = 0
                     if r0 ~= 0 then
-                        movi @a0, proto.HANDLE_WINDOW
+                        addr @a0, rstate
+                        a0 = mem64[a0 + RuntimeState.cur_win_ch]
                         addr_stack @a1, frame.offer_req
                         invoke window.send_data_offer
                         if r0 == err.OK then
@@ -4743,7 +5724,8 @@ region text, exec, align=16
                             a1:32 = mem32[t0 + rcore.RunnerState.press_serial]
                             addr @a0, runner
                             invoke rcore.cancel_tree_pressed
-                            movi @a0, proto.HANDLE_WINDOW
+                            addr @a0, rstate
+                        a0 = mem64[a0 + RuntimeState.cur_win_ch]
                             addr @t0, runner
                             a1:32 = mem32[t0 + rcore.RunnerState.press_serial]
                             a2:32 := p1_l:32
@@ -4956,6 +5938,274 @@ region text, exec, align=16
                     a0 := vmp
                     a1 := nargs
                     invoke rcore.push_bool_result
+                    nret := r0
+
+                elseif nid:32 == rcore.NAT_WIN_OPEN then
+                    a0 := vmp
+                    a1 := nargs
+                    addr @a2, win_open_spec
+                    invoke rcore.extract_win_open_spec
+                    if r0 ~= 0 then
+                        addr @a0, win_open_spec
+                        invoke win_open_new
+                        if r0 ~= 0 then
+                            a2 := r0
+                            a0 := vmp
+                            a1 := nargs
+                            invoke rcore.push_int_ret
+                            nret := r0
+                        else
+                            a0 := vmp
+                            a1 := nargs
+                            invoke rcore.push_nil_ret
+                            nret := r0
+                        end
+                    else
+                        a0 := vmp
+                        a1 := nargs
+                        invoke rcore.push_nil_ret
+                        nret := r0
+                    end
+
+                elseif nid:32 == rcore.NAT_WIN_SELECT then
+                    a0 := vmp
+                    a1 := nargs
+                    a2 = 0
+                    a3 = 0
+                    invoke rcore.extract_int_arg
+                    a0 := r0
+                    invoke win_find_slot_by_id
+                    if r0 >=s 0 then
+                        addr @t0, rstate
+                        p1_l:32 = mem32[t0 + RuntimeState.cur_win_id]
+                        a0 := r0
+                        invoke win_switch_slot
+                        a0 := vmp
+                        a1 := nargs
+                        a2 := p1_l
+                        invoke rcore.push_int_ret
+                        nret := r0
+                    else
+                        a0 := vmp
+                        a1 := nargs
+                        invoke rcore.push_nil_ret
+                        nret := r0
+                    end
+
+                elseif nid:32 == rcore.NAT_WIN_CLOSE then
+                    a0 := vmp
+                    a1 := nargs
+                    a2 = 0
+                    a3 = 0
+                    invoke rcore.extract_int_arg
+                    if r0 == 0 then
+                        addr @t0, rstate
+                        r0:32 = mem32[t0 + RuntimeState.cur_win_id]
+                    end
+                    a0 := r0
+                    invoke win_find_slot_by_id
+                    p1_l = 0
+                    if r0 >=s 0 then
+                        p2_l := r0
+                        a0 := p2_l
+                        invoke win_slot_ptr
+                        if r0 ~= 0 then
+                            t1 = 1
+                            mem32[r0 + WinSlot.pending_close] = t1:32
+                            addr @t0, rstate
+                            t0:32 = mem32[t0 + RuntimeState.cur_win_slot]
+                            if t0:32 == p2_l:32 then
+                                addr @t0, runner
+                                mem32[t0 + rcore.RunnerState.should_exit] = t1:32
+                            end
+                            p1_l = 1
+                        end
+                    end
+                    a0 := vmp
+                    a1 := nargs
+                    a2 := p1_l
+                    invoke rcore.push_bool_ret
+                    nret := r0
+
+                elseif nid:32 == rcore.NAT_WIN_STATE then
+                    a0 := vmp
+                    a1 := nargs
+                    a2 = 0
+                    a3 = 0
+                    invoke rcore.extract_int_arg
+                    p1_l := r0
+                    a0 := vmp
+                    a1 := nargs
+                    a2 = 1
+                    a3 = 0
+                    invoke rcore.extract_int_arg
+                    p2_l := r0
+                    if p1_l == 0 then
+                        addr @t0, rstate
+                        p1_l:32 = mem32[t0 + RuntimeState.cur_win_id]
+                    end
+                    a0 := p1_l
+                    invoke win_find_slot_by_id
+                    a2 = 0
+                    if r0 >=s 0 then
+                        a0 := r0
+                        invoke win_slot_ptr
+                        if r0 ~= 0 then
+                            a0 = mem64[r0 + WinSlot.channel_h]
+                            if a0 ~= 0 then
+                                a1 := p2_l
+                                invoke window.request_state
+                                a2 = 1
+                            end
+                        end
+                    end
+                    a0 := vmp
+                    a1 := nargs
+                    invoke rcore.push_bool_ret
+                    nret := r0
+
+                elseif nid:32 == rcore.NAT_WIN_LIST then
+                    addr @t0, rstate
+                    p1_l:32 = mem32[t0 + RuntimeState.win_table_cap]
+                    p2_l = 0
+                    a3 = 0
+                    while a3 <u p1_l do
+                        if p2_l >=u 128 then
+                            break
+                        end
+                        a0 := a3
+                        invoke win_slot_ptr
+                        if r0 ~= 0 then
+                            t0:32 = mem32[r0 + WinSlot.in_use]
+                            if t0:32 ~= 0 then
+                                t0:32 = mem32[r0 + WinSlot.pending_close]
+                                if t0:32 == 0 then
+                                    t1:32 = mem32[r0 + WinSlot.win_id]
+                                    addr @t0, win_ids_tmp
+                                    mem32[t0 + p2_l * 4] = t1:32
+                                    p2_l += 1
+                                end
+                            end
+                        end
+                        a3 += 1
+                    end
+                    a0 := vmp
+                    a1 := nargs
+                    addr @a2, win_ids_tmp
+                    a3 := p2_l
+                    invoke rcore.push_win_list_table
+                    nret := r0
+
+                elseif nid:32 == rcore.NAT_WIN_ACTIVE then
+                    addr @t0, rstate
+                    a2:32 = mem32[t0 + RuntimeState.cur_win_id]
+                    a0 := vmp
+                    a1 := nargs
+                    invoke rcore.push_int_ret
+                    nret := r0
+
+                elseif nid:32 == rcore.NAT_APP_QUIT then
+                    addr @t0, rstate
+                    t1 = 1
+                    mem32[t0 + RuntimeState.quit_requested] = t1:32
+                    addr @t0, runner
+                    mem32[t0 + rcore.RunnerState.should_exit] = t1:32
+                    a0 := vmp
+                    a1 := nargs
+                    invoke rcore.push_nil_ret
+                    nret := r0
+
+                elseif nid:32 == rcore.NAT_APP_INFO then
+                    a0 := vmp
+                    a1 := nargs
+                    addr @a2, bfiles
+                    invoke rcore.build_app_info_table
+                    nret := r0
+
+                elseif nid:32 == rcore.NAT_WIN_SET_MENU then
+                    // Initialize MenuBuilder pointers over scratch BSS
+                    addr @t0, gmenu_builder
+                    addr @t1, gmenu_sec_buf
+                    mem64[t0 + gmenu.MenuBuilder.sections_ptr] = t1
+                    t1 = GMENU_SEC_CAP
+                    mem32[t0 + gmenu.MenuBuilder.sections_cap] = t1:32
+                    addr @t1, gmenu_item_buf
+                    mem64[t0 + gmenu.MenuBuilder.items_ptr] = t1
+                    t1 = GMENU_ITEM_CAP
+                    mem32[t0 + gmenu.MenuBuilder.items_cap] = t1:32
+                    addr @t1, gmenu_str_buf
+                    mem64[t0 + gmenu.MenuBuilder.strings_ptr] = t1
+                    movi @t1, GMENU_STR_CAP
+                    mem32[t0 + gmenu.MenuBuilder.strings_cap] = t1:32
+
+                    a0 := vmp
+                    a1 := nargs
+                    addr @a2, gmenu_builder
+                    addr @a3, gmenu_out_buf
+                    movi @a4, proto.GLOBAL_MENU_MAX_BYTES
+                    invoke rcore.build_gmnu_from_lua
+                    p1_l := r0
+
+                    // Target optional arg1 win_id (or current active window if omitted/0)
+                    a0 := vmp
+                    a1 := nargs
+                    a2 = 1
+                    a3 = 0
+                    invoke rcore.extract_int_arg
+                    if r0 ~= 0 then
+                        a0 := r0
+                        invoke win_find_slot_by_id
+                        if r0 >=s 0 then
+                            a0 := r0
+                            invoke win_slot_ptr
+                            a0 = mem64[r0 + WinSlot.channel_h]
+                        else
+                            a0 = 0
+                        end
+                    else
+                        addr @t0, rstate
+                        a0 = mem64[t0 + RuntimeState.cur_win_ch]
+                    end
+                    a2 = 0
+                    if a0 ~= 0 then
+                        addr @a1, gmenu_out_buf
+                        a2 := p1_l
+                        invoke window.set_menu
+                        if r0 == err.OK then
+                            a2 = 1
+                        else
+                            a2 = 0
+                        end
+                    end
+                    a0 := vmp
+                    a1 := nargs
+                    invoke rcore.push_bool_ret
+                    nret := r0
+
+                elseif nid:32 == rcore.NAT_EDIT_ACTION then
+                    a0 := vmp
+                    a1 := nargs
+                    a2 = 0
+                    invoke rcore.extract_str_span
+                    a2 := r1
+                    a1 := r0
+                    addr @a0, runner
+                    invoke rcore.handle_edit_action
+                    p1_l := r0
+                    invoke flush_pending_ipc
+                    a0 := vmp
+                    a1 := nargs
+                    a2 := p1_l
+                    invoke rcore.push_bool_ret
+                    nret := r0
+
+                elseif nid:32 == rcore.NAT_WIN_BUNDLE_VIEW then
+                    addr @t0, bfiles
+                    a2 = mem64[t0 + rcore.BundleFiles.view_ptr]
+                    a3 = mem64[t0 + rcore.BundleFiles.view_len]
+                    a0 := vmp
+                    a1 := nargs
+                    invoke rcore.push_str_ret
                     nret := r0
 
                 else
@@ -5392,6 +6642,72 @@ region text, exec, align=16
                 addr @a1, str_ui_worker_submit
                 a2 = 16
                 a3 = rcore.NAT_UI_WORKER_SUBMIT
+                invoke kvm.kahlua_vm_register_native
+
+                addr @a0, kahlua_vm
+                addr @a1, str_win_open
+                a2 = 10
+                a3 = rcore.NAT_WIN_OPEN
+                invoke kvm.kahlua_vm_register_native
+
+                addr @a0, kahlua_vm
+                addr @a1, str_win_select
+                a2 = 12
+                a3 = rcore.NAT_WIN_SELECT
+                invoke kvm.kahlua_vm_register_native
+
+                addr @a0, kahlua_vm
+                addr @a1, str_win_close
+                a2 = 11
+                a3 = rcore.NAT_WIN_CLOSE
+                invoke kvm.kahlua_vm_register_native
+
+                addr @a0, kahlua_vm
+                addr @a1, str_win_state
+                a2 = 11
+                a3 = rcore.NAT_WIN_STATE
+                invoke kvm.kahlua_vm_register_native
+
+                addr @a0, kahlua_vm
+                addr @a1, str_win_list
+                a2 = 10
+                a3 = rcore.NAT_WIN_LIST
+                invoke kvm.kahlua_vm_register_native
+
+                addr @a0, kahlua_vm
+                addr @a1, str_win_active
+                a2 = 12
+                a3 = rcore.NAT_WIN_ACTIVE
+                invoke kvm.kahlua_vm_register_native
+
+                addr @a0, kahlua_vm
+                addr @a1, str_app_quit
+                a2 = 10
+                a3 = rcore.NAT_APP_QUIT
+                invoke kvm.kahlua_vm_register_native
+
+                addr @a0, kahlua_vm
+                addr @a1, str_app_info
+                a2 = 10
+                a3 = rcore.NAT_APP_INFO
+                invoke kvm.kahlua_vm_register_native
+
+                addr @a0, kahlua_vm
+                addr @a1, str_win_set_menu
+                a2 = 14
+                a3 = rcore.NAT_WIN_SET_MENU
+                invoke kvm.kahlua_vm_register_native
+
+                addr @a0, kahlua_vm
+                addr @a1, str_edit_action
+                a2 = 13
+                a3 = rcore.NAT_EDIT_ACTION
+                invoke kvm.kahlua_vm_register_native
+
+                addr @a0, kahlua_vm
+                addr @a1, str_win_bundle_view
+                a2 = 17
+                a3 = rcore.NAT_WIN_BUNDLE_VIEW
                 invoke kvm.kahlua_vm_register_native
 
                 addr @a0, kahlua_vm
@@ -6559,16 +7875,48 @@ end
                 ret
             end
 
-            frame save abi.lr, abi.s0, abi.s1, align 16
+            frame save abi.lr, abi.s0, abi.s1, locals(w_i: u64, w_cap: u64), align 16
                 invoke usys.u_clock_monotonic
                 now_ns := r0
+
+                // Compute minimum non-zero animation delay across ALL open windows (0 = 0% idle CPU!)
+                invoke win_save_current
+                delay_ns = 0
+                addr @t0, rstate
+                a0:32 = mem32[t0 + RuntimeState.win_table_cap]
+                mem64[stack + frame.w_cap] = a0
+                a0 = 0
+                mem64[stack + frame.w_i] = a0
+                a1 = mem64[stack + frame.w_cap]
+                while a0 <u a1 do
+                    invoke win_slot_ptr
+                    if r0 ~= 0 then
+                        t0:32 = mem32[r0 + WinSlot.in_use]
+                        if t0:32 ~= 0 then
+                            t0:32 = mem32[r0 + WinSlot.pending_close]
+                            if t0:32 == 0 then
+                                a0 := r0
+                                a0 += WinSlot.runner
+                                mem64[a0 + rcore.RunnerState.tree + mtypes.Tree.clock_ns] = now_ns
+                                a1 := now_ns
+                                invoke rcore.next_anim_delay_ns
+                                if r0 ~= 0 then
+                                    if delay_ns == 0 then
+                                        delay_ns := r0
+                                    elseif r0 <u delay_ns then
+                                        delay_ns := r0
+                                    end
+                                end
+                            end
+                        end
+                    end
+                    a0 = mem64[stack + frame.w_i]
+                    a0 += 1
+                    mem64[stack + frame.w_i] = a0
+                    a1 = mem64[stack + frame.w_cap]
+                end
                 addr @t0, runner
                 mem64[t0 + rcore.RunnerState.tree + mtypes.Tree.clock_ns] = now_ns
-
-                addr @a0, runner
-                a1 := now_ns
-                invoke rcore.next_anim_delay_ns
-                delay_ns := r0
 
                 addr @t0, rstate
                 t1:32 = mem32[t0 + RuntimeState.anim_timer_armed]
@@ -6684,7 +8032,8 @@ end
                     if r0 ~= 0 then
                         a2 := r1
                         a1 := r0
-                        movi @a0, proto.HANDLE_WINDOW
+                        addr @a0, rstate
+                        a0 = mem64[a0 + RuntimeState.cur_win_ch]
                         invoke window.set_title
                     end
                 end
@@ -6914,7 +8263,8 @@ end
                 if out_n ~= 0 then
                     addr @a0, rstate
                     a3:32 = mem32[a0 + RuntimeState.config_serial]
-                    movi @a1, proto.HANDLE_WINDOW
+                    addr @a1, rstate
+                    a1 = mem64[a1 + RuntimeState.cur_win_ch]
                     a2:32 := slot_i:32
                     addr_stack @a4, frame.dmgs
                     a5:32 := out_n:32
@@ -6952,7 +8302,8 @@ end
                 // Present full surface (damage_count = 0)
                 addr @a0, rstate
                 a3:32 = mem32[a0 + RuntimeState.config_serial]
-                movi @a1, proto.HANDLE_WINDOW
+                addr @a1, rstate
+                    a1 = mem64[a1 + RuntimeState.cur_win_ch]
                 a2:32 := slot_i:32
                 a4 = 0
                 a5 = 0
@@ -7003,13 +8354,23 @@ end
                     addr @t0, rstate
                     t1:32 = mem32[bufp + proto.Header.serial]
                     mem32[t0 + RuntimeState.config_serial] = t1:32
+                    // Record Porygon surface_id for this window slot (used by ROLE_DIALOG parent_id!)
+                    a0:32 = mem32[t0 + RuntimeState.cur_win_slot]
+                    invoke win_slot_ptr
+                    if r0 ~= 0 then
+                        t1:32 = mem32[bufp + proto.Header.aux]
+                        mem32[r0 + WinSlot.surface_id] = t1:32
+                    end
+                    t1:32 = mem32[bufp + proto.Header.serial]
 
-                    movi @a0, proto.HANDLE_WINDOW
+                    addr @a0, rstate
+                        a0 = mem64[a0 + RuntimeState.cur_win_ch]
                     a1 := t1
                     invoke window.ack_configure
 
                     addr @a0, rstate
-                    movi @a1, proto.HANDLE_WINDOW
+                    addr @a1, rstate
+                    a1 = mem64[a1 + RuntimeState.cur_win_ch]
                     a2:32 = mem32[bufp + proto.ConfigureEvent.native_width]
                     a3:32 = mem32[bufp + proto.ConfigureEvent.native_height]
                     a4 = 64
@@ -7158,19 +8519,22 @@ end
                         if r0 == mtypes.EVENT_BEGIN_MOVE then
                             addr @a0, runner
                             invoke rcore.on_pointer_up_clear
-                            movi @a0, proto.HANDLE_WINDOW
+                            addr @a0, rstate
+                        a0 = mem64[a0 + RuntimeState.cur_win_ch]
                             a1:32 = mem32[bufp + proto.PointerEvent.press_serial]
                             invoke window.begin_move
                         elseif r0 == mtypes.EVENT_BEGIN_RESIZE then
                             addr @a0, runner
                             invoke rcore.on_pointer_up_clear
-                            movi @a0, proto.HANDLE_WINDOW
+                            addr @a0, rstate
+                        a0 = mem64[a0 + RuntimeState.cur_win_ch]
                             a1:32 = mem32[bufp + proto.PointerEvent.press_serial]
                             addr @t0, runner
                             a2:32 = mem32[t0 + rcore.RunnerState.tree + mtypes.Tree.last_event + mtypes.UiEvent.aux]
                             invoke window.begin_resize
                         elseif r0 == mtypes.EVENT_TOGGLE_MAXIMIZE then
-                            movi @a0, proto.HANDLE_WINDOW
+                            addr @a0, rstate
+                        a0 = mem64[a0 + RuntimeState.cur_win_ch]
                             a1 = proto.REQUEST_TOGGLE_MAX
                             invoke window.request_state
                         elseif r0 ~= mtypes.EVENT_NONE then
@@ -7192,17 +8556,17 @@ end
                         a4 = 0
                         invoke milotic.on_pointer_button_at
                         if r0 == mtypes.EVENT_CLOSE_REQUESTED then
-                            movi @a0, proto.HANDLE_WINDOW
-                            invoke window.close
                             addr @t0, runner
                             t1 = 1
                             mem32[t0 + rcore.RunnerState.should_exit] = t1:32
                         elseif r0 == mtypes.EVENT_TOGGLE_MAXIMIZE then
-                            movi @a0, proto.HANDLE_WINDOW
+                            addr @a0, rstate
+                        a0 = mem64[a0 + RuntimeState.cur_win_ch]
                             a1 = proto.REQUEST_TOGGLE_MAX
                             invoke window.request_state
                         elseif r0 == mtypes.EVENT_MINIMIZE_REQ then
-                            movi @a0, proto.HANDLE_WINDOW
+                            addr @a0, rstate
+                        a0 = mem64[a0 + RuntimeState.cur_win_ch]
                             a1 = proto.REQUEST_MINIMIZE
                             invoke window.request_state
                         elseif r0 == mtypes.EVENT_CLIPBOARD_COPY then
@@ -7211,7 +8575,8 @@ end
                             t1:32 = mem32[t0 + rcore.RunnerState.tree + mtypes.Tree.clip_span + mtypes.Span.off]
                             a1 += t1
                             a2:32 = mem32[t0 + rcore.RunnerState.tree + mtypes.Tree.clip_span + mtypes.Span.len]
-                            movi @a0, proto.HANDLE_WINDOW
+                            addr @a0, rstate
+                        a0 = mem64[a0 + RuntimeState.cur_win_ch]
                             invoke window.clipboard_set
                             addr @t0, runner
                             t1:32 = mem32[t0 + rcore.RunnerState.tree + mtypes.Tree.last_event + mtypes.UiEvent.aux]
@@ -7219,7 +8584,8 @@ end
                                 invoke dispatch_kahlua_callback
                             end
                         elseif r0 == mtypes.EVENT_CLIPBOARD_PASTE then
-                            movi @a0, proto.HANDLE_WINDOW
+                            addr @a0, rstate
+                        a0 = mem64[a0 + RuntimeState.cur_win_ch]
                             invoke window.clipboard_get
                         elseif r0 == mtypes.EVENT_CHOOSER_NAV then
                             invoke reload_chooser_dir
@@ -7255,7 +8621,8 @@ end
                         t1:32 = mem32[t0 + rcore.RunnerState.tree + mtypes.Tree.clip_span + mtypes.Span.off]
                         a1 += t1
                         a2:32 = mem32[t0 + rcore.RunnerState.tree + mtypes.Tree.clip_span + mtypes.Span.len]
-                        movi @a0, proto.HANDLE_WINDOW
+                        addr @a0, rstate
+                        a0 = mem64[a0 + RuntimeState.cur_win_ch]
                         invoke window.clipboard_set
                         addr @t0, runner
                         t1:32 = mem32[t0 + rcore.RunnerState.tree + mtypes.Tree.last_event + mtypes.UiEvent.aux]
@@ -7263,26 +8630,66 @@ end
                             invoke dispatch_kahlua_callback
                         end
                     elseif r0 == mtypes.EVENT_CLIPBOARD_PASTE then
-                        movi @a0, proto.HANDLE_WINDOW
+                        addr @a0, rstate
+                        a0 = mem64[a0 + RuntimeState.cur_win_ch]
                         invoke window.clipboard_get
                     elseif r0 == mtypes.EVENT_CLOSE_REQUESTED then
-                        movi @a0, proto.HANDLE_WINDOW
-                        invoke window.close
                         addr @t0, runner
                         t1 = 1
                         mem32[t0 + rcore.RunnerState.should_exit] = t1:32
                     elseif r0 == mtypes.EVENT_TOGGLE_MAXIMIZE then
-                        movi @a0, proto.HANDLE_WINDOW
+                        addr @a0, rstate
+                        a0 = mem64[a0 + RuntimeState.cur_win_ch]
                         a1 = proto.REQUEST_TOGGLE_MAX
                         invoke window.request_state
                     elseif r0 == mtypes.EVENT_MINIMIZE_REQ then
-                        movi @a0, proto.HANDLE_WINDOW
+                        addr @a0, rstate
+                        a0 = mem64[a0 + RuntimeState.cur_win_ch]
                         a1 = proto.REQUEST_MINIMIZE
                         invoke window.request_state
                     elseif r0 == mtypes.EVENT_CHOOSER_NAV then
                         invoke reload_chooser_dir
                     elseif r0 ~= mtypes.EVENT_NONE then
                         invoke dispatch_kahlua_callback
+                    else
+                        // Standard macOS Global Menu keyboard shortcuts (respects per-app visible/enabled!)
+                        a1:32 = mem32[bufp + proto.KeyEvent.hid_code]
+                        a2:32 = mem32[bufp + proto.KeyEvent.modifiers]
+                        a3 = 0
+                        if a2:32 == 2 then                  // MOD_CTRL only
+                            if a1:32 == 0x14 then           // Ctrl+Q -> Quit
+                                a3 = proto.MENU_ACT_QUIT
+                            elseif a1:32 == 0x36 then       // Ctrl+, -> Preferences
+                                a3 = proto.MENU_ACT_PREFERENCES
+                            elseif a1:32 == 0x1A then       // Ctrl+W -> Close Window
+                                a3 = proto.MENU_ACT_CLOSE_WINDOW
+                            elseif a1:32 == 0x11 then       // Ctrl+N -> New Window
+                                a3 = proto.MENU_ACT_NEW_WINDOW
+                            elseif a1:32 == 0x10 then       // Ctrl+M -> Minimize
+                                a3 = proto.MENU_ACT_MINIMIZE
+                            end
+                        elseif a2:32 == 0 then
+                            if a1:32 == 0x3A then           // F1 -> Help
+                                a3 = proto.MENU_ACT_HELP
+                            end
+                        end
+                        if a3 ~= 0 then
+                            addr @t0, rstate
+                            t1 = mem64[t0 + RuntimeState.kheap_va]
+                            if t1 ~= 0 then
+                                a0:32 = mem32[t0 + RuntimeState.cur_win_id]
+                                a1 := a3
+                                addr @a2, cb_buf
+                                movi @a3, CALLBACK_BUF_CAP
+                                invoke rcore.format_menu_action_callback
+                                if r0 ~= 0 then
+                                    a1 := r0
+                                    addr @a0, cb_buf
+                                    movi @a2, rcore.KAHLUA_CALLBACK_FUEL
+                                    invoke eval_kahlua_checked
+                                end
+                            end
+                        end
                     end
 
                 elseif kind == proto.EVENT_CLIPBOARD_DATA then
@@ -7332,8 +8739,8 @@ end
                             a2 := r1
                             a1 := r0
                             addr @a0, font_svc
-                            addr @t1, runner
-                            a3 = mem64[t1 + rcore.RunnerState.font_cache_ptr]
+                            addr @t1, rstate
+                            a3 = mem64[t1 + RuntimeState.font_cache_va]
                             movi @a4, rcore.FONT_CACHE_CAP
                             invoke font.init
                             if r0 == font.OK then
@@ -7471,9 +8878,24 @@ end
                         end
                     end
 
+                elseif kind == proto.EVENT_MENU_ACTION then
+                    addr @t0, rstate
+                    t1 = mem64[t0 + RuntimeState.kheap_va]
+                    if t1 ~= 0 then
+                        a0:32 = mem32[t0 + RuntimeState.cur_win_id]
+                        a1:32 = mem32[bufp + proto.Header.serial]
+                        addr @a2, cb_buf
+                        movi @a3, CALLBACK_BUF_CAP
+                        invoke rcore.format_menu_action_callback
+                        if r0 ~= 0 then
+                            a1 := r0
+                            addr @a0, cb_buf
+                            movi @a2, rcore.KAHLUA_CALLBACK_FUEL
+                            invoke eval_kahlua_checked
+                        end
+                    end
+
                 elseif kind == proto.EVENT_CLOSE_REQUESTED then
-                    movi @a0, proto.HANDLE_WINDOW
-                    invoke window.close
                     addr @t0, runner
                     t1 = 1
                     mem32[t0 + rcore.RunnerState.should_exit] = t1:32
@@ -7701,7 +9123,16 @@ end
             addr @t0, runner
             mem32[t0 + rcore.RunnerState.launch_arg_len] = r0:32
 
-            // 4. Map Slot 4 (HANDLE_FONTS: fonts.glyf) and initialize FontService
+            // 4. Allocate process-wide FontService glyph cache (survives closing Window 0!) & map Slot 4 fonts.glyf
+            movi @a0, rcore.FONT_CACHE_CAP
+            invoke rt.alloc_rw_vmo
+            if r0 == 0 then
+                goto .exit_fail
+            end
+            addr @t0, rstate
+            mem64[t0 + RuntimeState.font_cache_va] = r0
+            mem64[t0 + RuntimeState.font_cache_vmo] = r1
+
             movi @a0, proto.HANDLE_FONTS
             movi @a1, rt.MAGIC_GLYF
             a2 = 32
@@ -7714,8 +9145,8 @@ end
                 a2 := r1
                 a1 := r0
                 addr @a0, font_svc
-                addr @t1, runner
-                a3 = mem64[t1 + rcore.RunnerState.font_cache_ptr]
+                addr @t1, rstate
+                a3 = mem64[t1 + RuntimeState.font_cache_va]
                 movi @a4, rcore.FONT_CACHE_CAP
                 invoke font.init_trusted
                 if r0 == 0 then
@@ -7812,11 +9243,10 @@ end
 
             invoke register_kahlua_bindings
 
-            // 8b. Create single Port (cap 32) BEFORE evaluating sdk.lua / main.lua so top-level
-            //     workers:run(...) / async bindings can bind onto rstate.port_h immediately!
+            // 8b. Create single Port (cap 64 for multi-window binds!) BEFORE evaluating sdk.lua / main.lua
             a0 = sc.SYS_PORT_CREATE
             movi @a1, proto.HANDLE_SELF_JOB
-            a2 = 32
+            a2 = 64
             a3 = 0
             a4 = 0
             a5 = 0
@@ -7826,6 +9256,33 @@ end
             end
             addr @t0, rstate
             mem64[t0 + RuntimeState.port_h] = r0
+
+            // 8c. Initialize growable multi-window table with Primary Window Slot 0 (win_id = 1, HANDLE_WINDOW)
+            a0 = WIN_INIT_CAP
+            invoke win_ensure_cap
+            if r0 == 0 then
+                goto .exit_fail
+            end
+            addr @t0, rstate
+            movi @t1, proto.HANDLE_WINDOW
+            mem64[t0 + RuntimeState.cur_win_ch] = t1
+            t1 = 0
+            mem32[t0 + RuntimeState.cur_win_slot] = t1:32
+            mem32[t0 + RuntimeState.quit_requested] = t1:32
+            t1 = 1
+            mem32[t0 + RuntimeState.cur_win_id] = t1:32
+            mem32[t0 + RuntimeState.open_win_count] = t1:32
+            t1 = 2
+            mem32[t0 + RuntimeState.next_win_id] = t1:32
+            a0 = 0
+            invoke win_slot_ptr
+            t1 = 1
+            mem32[r0 + WinSlot.in_use] = t1:32
+            mem32[r0 + WinSlot.win_id] = t1:32
+            t1 = 0
+            mem32[r0 + WinSlot.pending_close] = t1:32
+            mem32[r0 + WinSlot.surface_id] = t1:32
+            invoke win_save_current
 
             // 9a. Evaluate embedded RO portable Milotic UI SDK prelude (sdk_ui.lua),
             //     then Ruby/Emerald OS extensions (sdk.lua)
@@ -7855,13 +9312,13 @@ end
                 end
             end
 
-            // 10. Bind Slot 3 (HANDLE_WINDOW) onto rstate.port_h
+            // 10. Bind Primary Window Slot 0 (HANDLE_WINDOW) onto rstate.port_h at KEY_WINDOW_BASE + 0
             addr @t0, rstate
             a1 = mem64[t0 + RuntimeState.port_h]
             a0 = sc.SYS_PORT_BIND
             movi @a2, proto.HANDLE_WINDOW
             a3 = ipc.SIG_READABLE | ipc.SIG_PEER_CLOSED
-            a4 = KEY_WINDOW
+            movi @a4, KEY_WINDOW_BASE
             a5 = 0
             invoke usys.u_syscall5
 
@@ -7891,23 +9348,38 @@ end
                 invoke usys.u_syscall5
             end
 
-            // 11. Build OpenRequest from <window> + app.toml and open CSD window
+            // 11. Build OpenRequest from <window> + app.toml and open Primary CSD window (Slot 0)
+            a0 = 0
+            invoke win_switch_slot
             addr @a0, runner
             addr @a1, bfiles
             addr @a2, open_req
             invoke rcore.build_open_request
 
-            movi @a0, proto.HANDLE_WINDOW
+            addr @a0, rstate
+            a0 = mem64[a0 + RuntimeState.cur_win_ch]
             addr @a1, open_req
             invoke window.open
+
+            // Publish sensible default macOS Global Menu if main.lua did not already call app:menu(...)
+            addr @a0, str_init_default_menu
+            addr @a1, str_init_default_menu_end
+            a1 -= a0
+            movi @a2, rcore.KAHLUA_CALLBACK_FUEL
+            invoke eval_kahlua_checked
 
             // Arm optional app interval timer if main.lua requested ui_set_interval during init
             invoke arm_app_timer_if_needed
 
-            // 12. Single-Port Event Loop (0% Idle CPU)
+            // 12. Multi-Window Single-Port Event Loop (0% Idle CPU)
         .wait_loop:
-            addr @t0, runner
-            t1:32 = mem32[t0 + rcore.RunnerState.should_exit]
+            invoke reap_closed_windows
+            addr @t0, rstate
+            t1:32 = mem32[t0 + RuntimeState.open_win_count]
+            if t1:32 == 0 then
+                goto .exit_ok
+            end
+            t1:32 = mem32[t0 + RuntimeState.quit_requested]
             if t1:32 ~= 0 then
                 goto .exit_ok
             end
@@ -7947,34 +9419,59 @@ end
                     ev_closed = 1
                 end
 
-                if key == KEY_WINDOW then
-                .drain_win:
-                    movi @a0, proto.HANDLE_WINDOW
-                    addr @a1, ev_rx_buf
-                    movi @a2, ipc.CHAN_MAX_MSG_BYTES
-                    addr @a3, rx_handle
-                    invoke window.receive_event
-                    t0 = err.ERR_AGAIN
-                    if r1 == t0 then
-                        goto .win_drained
-                    end
-                    if r1 ~= err.OK then
-                        goto .exit_ok
-                    end
-                    a1 := r0
-                    addr @a0, ev_rx_buf
-                    addr @t0, rx_handle
-                    a2 = mem64[t0]
-                    invoke handle_porygon_event
-                    addr @t0, runner
-                    t1:32 = mem32[t0 + rcore.RunnerState.should_exit]
-                    if t1:32 ~= 0 then
-                        goto .exit_ok
-                    end
-                    goto .drain_win
-                .win_drained:
-                    if ev_closed ~= 0 then
-                        goto .exit_ok
+                movi @t0, KEY_WINDOW_BASE
+                if key >=u t0 then
+                    a0 := key
+                    a0 -= t0
+                    invoke win_slot_ptr
+                    if r0 ~= 0 then
+                        t1:32 = mem32[r0 + WinSlot.in_use]
+                        if t1:32 ~= 0 then
+                            t1:32 = mem32[r0 + WinSlot.pending_close]
+                            if t1:32 == 0 then
+                                movi @t0, KEY_WINDOW_BASE
+                                a0 := key
+                                a0 -= t0
+                                invoke win_switch_slot
+                            .drain_win:
+                                addr @a0, rstate
+                                a0 = mem64[a0 + RuntimeState.cur_win_ch]
+                                if a0 == 0 then
+                                    goto .win_drained
+                                end
+                                addr @a1, ev_rx_buf
+                                movi @a2, ipc.CHAN_MAX_MSG_BYTES
+                                addr @a3, rx_handle
+                                invoke window.receive_event
+                                t0 = err.ERR_AGAIN
+                                if r1 == t0 then
+                                    goto .win_drained
+                                end
+                                if r1 ~= err.OK then
+                                    addr @t0, runner
+                                    t1 = 1
+                                    mem32[t0 + rcore.RunnerState.should_exit] = t1:32
+                                    goto .win_drained
+                                end
+                                a1 := r0
+                                addr @a0, ev_rx_buf
+                                addr @t0, rx_handle
+                                a2 = mem64[t0]
+                                invoke handle_porygon_event
+                                addr @t0, runner
+                                t1:32 = mem32[t0 + rcore.RunnerState.should_exit]
+                                if t1:32 ~= 0 then
+                                    goto .win_drained
+                                end
+                                goto .drain_win
+                            .win_drained:
+                                if ev_closed ~= 0 then
+                                    addr @t0, runner
+                                    t1 = 1
+                                    mem32[t0 + rcore.RunnerState.should_exit] = t1:32
+                                end
+                            end
+                        end
                     end
                 elseif key == KEY_TOAST_TIMER then
                     a0 = mem64[ev_ptr + ipc.PortEvent.req_id]
@@ -8003,9 +9500,8 @@ end
                             mem32[t0 + RuntimeState.anim_timer_is_long] = t1:32
                             mem64[t0 + RuntimeState.anim_timer_deadline] = t1
                             invoke usys.u_clock_monotonic
-                            a1 := r0
-                            addr @a0, runner
-                            invoke rcore.tick_animations
+                            a0 := r0
+                            invoke tick_all_window_anims
                         end
                     end
                 elseif key == KEY_APP_TIMER then
@@ -8098,32 +9594,40 @@ end
                 end
                 i += 1
             end
-            addr @t0, runner
-            t1:32 = mem32[t0 + rcore.RunnerState.should_exit]
+            invoke reap_closed_windows
+            addr @t0, rstate
+            t1:32 = mem32[t0 + RuntimeState.open_win_count]
             if t1:32 == 0 then
-                invoke sync_cursor_if_changed
-                invoke flush_ui_updates
+                goto .exit_ok
             end
+            t1:32 = mem32[t0 + RuntimeState.quit_requested]
+            if t1:32 ~= 0 then
+                goto .exit_ok
+            end
+            invoke flush_all_windows
             goto .wait_loop
 
         .exit_ok:
             // Cleanly stop any lazy-initialized background workers before releasing VMOs
             invoke worker_shutdown_if_init
 
-            // Cleanly close window & release backing VMOs
-            movi @a0, proto.HANDLE_WINDOW
-            invoke window.close
+            // Cleanly close ALL remaining open windows & release per-window backing/arena/media VMOs
+            addr @t0, rstate
+            t1 = 1
+            mem32[t0 + RuntimeState.quit_requested] = t1:32
+            invoke reap_closed_windows
 
             addr @t0, rstate
-            a0 = mem64[t0 + RuntimeState.pool + rt.SurfacePool.vmo_h]
-            a1 = mem64[t0 + RuntimeState.pool + rt.SurfacePool.vmo_va]
-            a2 = mem64[t0 + RuntimeState.pool + rt.SurfacePool.vmo_bytes]
+            a0 = mem64[t0 + RuntimeState.win_table_vmo]
+            a1 = mem64[t0 + RuntimeState.win_table_va]
+            a2 = mem64[t0 + RuntimeState.win_table_bytes]
             invoke rt.free_vmo
 
-            addr @a0, rstate
-            invoke rt.retire_old_pool
-
-            invoke free_all_media_slots
+            addr @t0, rstate
+            a0 = mem64[t0 + RuntimeState.font_cache_vmo]
+            a1 = mem64[t0 + RuntimeState.font_cache_va]
+            movi @a2, rcore.FONT_CACHE_CAP
+            invoke rt.free_vmo
 
             addr @t0, rstate
             a0 = mem64[t0 + RuntimeState.custom_font_vmo]
@@ -8180,6 +9684,7 @@ end
     emit vec.text
     emit jpeg.text
     emit window.text
+    emit gmenu.text
     emit rt.text
     emit mtypes.text
     emit muiml.text

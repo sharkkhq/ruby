@@ -797,3 +797,687 @@ workers = {
         return _workers_all(a1, a2, a3)
     end,
 }
+
+-- ============================================================================
+-- Multi-Window Process API (`app:new_window`, `w:get`, `app:windows`, `app:quit`)
+-- ============================================================================
+
+local _win_handles = {}
+local _win_close_cbs = {}
+
+local function _with_win(win_id, fn, a1, a2, a3, a4)
+    local prev = __win_select(win_id)
+    if not prev then return nil end
+    local r = fn(a1, a2, a3, a4)
+    __win_select(prev)
+    return r
+end
+
+local function _ww_text(self, s) _with_win(self.win_id, ui_set_text, self.id, s); return self end
+local function _ww_value(self, v) _with_win(self.win_id, ui_set_value, self.id, v); return self end
+local function _ww_checked(self, b) _with_win(self.win_id, ui_set_checked, self.id, b); return self end
+local function _ww_disabled(self, b) _with_win(self.win_id, ui_set_disabled, self.id, b); return self end
+local function _ww_icon(self, n) _with_win(self.win_id, ui_set_icon, self.id, n); return self end
+local function _ww_tooltip(self, s, o) _with_win(self.win_id, ui_set_tooltip, self.id, s, o); return self end
+local function _ww_add_class(self, c) _with_win(self.win_id, ui_add_class, self.id, c); return self end
+local function _ww_remove_class(self, c) _with_win(self.win_id, ui_remove_class, self.id, c); return self end
+local function _ww_set_class(self, c, b) _with_win(self.win_id, ui_set_class, self.id, c, b); return self end
+local function _ww_clear(self) _with_win(self.win_id, ui_clear, self.id); return self end
+local function _ww_add(self, spec) return _with_win(self.win_id, ui_add, self.id, spec) end
+local function _ww_focus(self) _with_win(self.win_id, ui_focus, self.id); return self end
+local function _ww_scroll_to(self, y, x) _with_win(self.win_id, ui_scroll_to, self.id, y, x); return self end
+local function _ww_graph(self, spec) _with_win(self.win_id, ui_set_graph, self.id, spec); return self end
+local function _ww_load(self, path)
+    if ui_load_media then return _with_win(self.win_id, ui_load_media, self.id, path) end
+    return false
+end
+local function _ww_active(self, id) _with_win(self.win_id, ui_set_active, self.id, id); return self end
+
+local function _win_get(self, id)
+    local p = self._widgets[id]
+    if p then return p end
+    p = {
+        win_id = self.win_id,
+        id = id,
+        text = _ww_text,
+        value = _ww_value,
+        checked = _ww_checked,
+        disabled = _ww_disabled,
+        icon = _ww_icon,
+        tooltip = _ww_tooltip,
+        add_class = _ww_add_class,
+        remove_class = _ww_remove_class,
+        set_class = _ww_set_class,
+        clear = _ww_clear,
+        add = _ww_add,
+        focus = _ww_focus,
+        scroll_to = _ww_scroll_to,
+        graph = _ww_graph,
+        load = _ww_load,
+        active = _ww_active,
+    }
+    self._widgets[id] = p
+    return p
+end
+
+local function _win_set_title(self, title)
+    _with_win(self.win_id, ui_set_text, self._root_id or "window", title)
+    return self
+end
+local function _win_set_size(self, w_pt, h_pt)
+    _with_win(self.win_id, ui_set_window_size, w_pt, h_pt)
+    return self
+end
+local function _win_minimize(self) __win_state(self.win_id, 1); return self end
+local function _win_maximize(self) __win_state(self.win_id, 2); return self end
+local function _win_restore(self) __win_state(self.win_id, 3); return self end
+local function _win_toggle_max(self) __win_state(self.win_id, 4); return self end
+local function _win_close(self) return __win_close(self.win_id) end
+local function _win_is_open(self)
+    local ids = __win_list()
+    if type(ids) ~= "table" then return false end
+    for i = 1, #ids do
+        if ids[i] == self.win_id then return true end
+    end
+    return false
+end
+local function _win_dialog(self, spec) return _with_win(self.win_id, ui_show_dialog, spec) end
+local function _win_menu(self, a1, a2, a3, a4) return _with_win(self.win_id, ui_show_menu, a1, a2, a3, a4) end
+local function _win_popover(self, id, opts)
+    if id == nil then return _with_win(self.win_id, ui_hide_popover) end
+    return _with_win(self.win_id, ui_show_popover, id, opts)
+end
+local function _win_toast(self, msg, opts)
+    if type(opts) == "number" then opts = { duration_ms = opts } end
+    return _with_win(self.win_id, ui_show_toast, msg, opts)
+end
+local function _win_set_menu(self, raw_menus)
+    return __win_set_menu(raw_menus, self.win_id)
+end
+
+local function _wrap_win(win_id)
+    if not win_id or win_id == 0 then return nil end
+    local h = _win_handles[win_id]
+    if h then return h end
+    h = {
+        win_id = win_id,
+        id = win_id,
+        _widgets = {},
+        get = _win_get,
+        set_title = _win_set_title,
+        set_size = _win_set_size,
+        minimize = _win_minimize,
+        maximize = _win_maximize,
+        restore = _win_restore,
+        toggle_maximize = _win_toggle_max,
+        close = _win_close,
+        is_open = _win_is_open,
+        dialog = _win_dialog,
+        menu = _win_menu,
+        popover = _win_popover,
+        toast = _win_toast,
+        set_menu = _win_set_menu,
+    }
+    _win_handles[win_id] = h
+    return h
+end
+
+function __sdk_on_win_closed(win_id)
+    local cb = _win_close_cbs[win_id]
+    _win_close_cbs[win_id] = nil
+    _win_handles[win_id] = nil
+    if _gmenu_prefs_win == win_id then _gmenu_prefs_win = nil end
+    if _gmenu_help_win == win_id then _gmenu_help_win = nil end
+    if type(cb) == "function" then
+        cb(win_id)
+    elseif type(cb) == "string" and _G[cb] then
+        _G[cb](win_id)
+    end
+end
+
+app.new_window = function(self, opts)
+    local spec = {}
+    if type(opts) == "string" then
+        spec.uiml = opts
+    elseif type(opts) == "table" then
+        spec.uiml = opts.uiml
+        spec.css = opts.css
+        spec.title = opts.title
+        spec.width = opts.width
+        spec.height = opts.height
+        spec.min_width = opts.min_width
+        spec.min_height = opts.min_height
+        spec.resizable = opts.resizable
+        spec.role = opts.role
+        if type(opts.parent) == "table" then
+            spec.parent = opts.parent.win_id
+        elseif type(opts.parent) == "number" then
+            spec.parent = opts.parent
+        end
+    end
+    if not spec.uiml or spec.uiml == "" then
+        spec.uiml = __win_bundle_view()
+    end
+    if not spec.uiml or spec.uiml == "" then
+        return nil
+    end
+    local wid = __win_open(spec)
+    if not wid then return nil end
+    if type(opts) == "table" and opts.on_close then
+        _win_close_cbs[wid] = opts.on_close
+    end
+    return _wrap_win(wid)
+end
+
+app.windows = function(self)
+    local ids = __win_list()
+    local out = {}
+    if type(ids) == "table" then
+        for i = 1, #ids do
+            out[#out + 1] = _wrap_win(ids[i])
+        end
+    end
+    return out
+end
+
+app.active_window = function(self)
+    return _wrap_win(__win_active())
+end
+
+app.window = function(self, win_id)
+    return _wrap_win(win_id)
+end
+
+app.quit = function(self)
+    return __app_quit()
+end
+
+-- ============================================================================
+-- macOS-Style Global Menu Bar API (`app:menu`, `app:menu_set`) & Standard Features
+-- ============================================================================
+
+local _gmenu_configured = false
+local _gmenu_spec = nil
+local _gmenu_sections = nil
+local _gmenu_by_key = {}
+local _gmenu_by_id = {}
+local _gmenu_sec_by_id = {}
+local _gmenu_next_custom_id = 1000
+_gmenu_prefs_win = nil
+_gmenu_help_win = nil
+local _gmenu_prefs_items = {}
+
+local function _xml_esc(s)
+    if type(s) ~= "string" then return "" end
+    local out = {}
+    for i = 1, #s do
+        local c = string.sub(s, i, i)
+        if c == "&" then out[#out + 1] = "&amp;"
+        elseif c == "<" then out[#out + 1] = "&lt;"
+        elseif c == ">" then out[#out + 1] = "&gt;"
+        elseif c == '"' then out[#out + 1] = "&quot;"
+        elseif c == "'" then out[#out + 1] = "&#39;"
+        else out[#out + 1] = c end
+    end
+    return table.concat(out)
+end
+
+function __sdk_prefs_toggle(checked, node_id)
+    local it = _gmenu_prefs_items[node_id]
+    if not it then return end
+    it.value = checked
+    if type(it.on_change) == "function" then it.on_change(checked, it.key) end
+    if _gmenu_spec and type(_gmenu_spec.preferences) == "table" and type(_gmenu_spec.preferences.on_change) == "function" then
+        _gmenu_spec.preferences.on_change(it.key, checked)
+    end
+end
+
+function __sdk_prefs_change(val, node_id)
+    local it = _gmenu_prefs_items[node_id]
+    if not it then return end
+    it.value = val
+    if type(it.on_change) == "function" then it.on_change(val, it.key) end
+    if _gmenu_spec and type(_gmenu_spec.preferences) == "table" and type(_gmenu_spec.preferences.on_change) == "function" then
+        _gmenu_spec.preferences.on_change(it.key, val)
+    end
+end
+
+function __sdk_prefs_input(text, node_id)
+    local it = _gmenu_prefs_items[node_id]
+    if not it then return end
+    it.value = text
+    if type(it.on_change) == "function" then it.on_change(text, it.key) end
+    if _gmenu_spec and type(_gmenu_spec.preferences) == "table" and type(_gmenu_spec.preferences.on_change) == "function" then
+        _gmenu_spec.preferences.on_change(it.key, text)
+    end
+end
+
+local function _open_builtin_about()
+    local info = __app_info() or {}
+    local aname = (info.name and info.name ~= "") and info.name or "Application"
+    local sum = (info.summary and info.summary ~= "") and info.summary or "Emerald Desktop Application"
+    local aid = (info.identifier and info.identifier ~= "") and info.identifier or "ruby.app"
+    local custom = _gmenu_spec and _gmenu_spec.about
+    if type(custom) == "function" then
+        custom()
+        return
+    end
+    local title = (type(custom) == "table" and custom.title) or ("About " .. aname)
+    local body = (type(custom) == "table" and custom.body) or (sum .. "\n\nIdentifier: " .. aid)
+    ui_show_dialog({
+        title = title,
+        body = body,
+        confirm_label = "OK",
+        cancel_label = "",
+    })
+end
+
+local function _open_builtin_preferences()
+    local p = _gmenu_spec and _gmenu_spec.preferences
+    if not p then return end
+    if type(p) == "function" then
+        p()
+        return
+    end
+    if type(p) ~= "table" then return end
+    if _gmenu_prefs_win then
+        local existing = _wrap_win(_gmenu_prefs_win)
+        if existing and existing:is_open() then
+            existing:restore()
+            return existing
+        end
+        _gmenu_prefs_win = nil
+    end
+    local info = __app_info() or {}
+    local aname = (info.name and info.name ~= "") and info.name or "Application"
+    local ptitle = p.title or (aname .. " Preferences")
+    local pw = p.width or 460
+    local ph = p.height or 340
+    local uiml = p.uiml
+    if not uiml then
+        _gmenu_prefs_items = {}
+        local parts = {}
+        parts[#parts + 1] = '<window id="prefs_win" title="' .. _xml_esc(ptitle) .. '" width="' .. tostring(pw) .. '" height="' .. tostring(ph) .. '" min-width="340" min-height="220">'
+        parts[#parts + 1] = '<header-bar title="' .. _xml_esc(ptitle) .. '" />'
+        parts[#parts + 1] = '<scroll-view class="prefs-scroll"><box class="col prefs-body">'
+        local items = p.items or {}
+        for i = 1, #items do
+            local it = items[i]
+            local nid = "pref_item_" .. tostring(i)
+            _gmenu_prefs_items[nid] = it
+            local lbl = _xml_esc(it.label or it.key or ("Option " .. tostring(i)))
+            local desc = it.description and _xml_esc(it.description) or nil
+            parts[#parts + 1] = '<box class="row prefs-row"><box class="col prefs-meta"><label class="prefs-lbl">' .. lbl .. '</label>'
+            if desc then
+                parts[#parts + 1] = '<label class="dim-label prefs-desc">' .. desc .. '</label>'
+            end
+            parts[#parts + 1] = '</box>'
+            if it.type == "slider" then
+                local mn = tostring(it.min or 0)
+                local mx = tostring(it.max or 100)
+                local vl = tostring(it.value or it.min or 0)
+                parts[#parts + 1] = '<slider id="' .. nid .. '" min="' .. mn .. '" max="' .. mx .. '" value="' .. vl .. '" on-change="__sdk_prefs_change" />'
+            elseif it.type == "text" then
+                local vl = _xml_esc(tostring(it.value or ""))
+                parts[#parts + 1] = '<text-field id="' .. nid .. '" text="' .. vl .. '" on-input="__sdk_prefs_input" />'
+            else
+                local chk = it.value and ' checked="true"' or ''
+                parts[#parts + 1] = '<switch id="' .. nid .. '"' .. chk .. ' on-toggle="__sdk_prefs_toggle" />'
+            end
+            parts[#parts + 1] = '</box>'
+        end
+        parts[#parts + 1] = '</box></scroll-view><overlay /></window>'
+        uiml = table.concat(parts)
+    end
+    local extra_css = (p.css or "") .. "\n.prefs-scroll { flex-grow: 1; } .prefs-body { padding: 16pt; gap: 12pt; } .prefs-row { align-items: center; justify-content: space-between; gap: 12pt; padding: 8pt 10pt; border-radius: 8pt; background-color: @surface_bg; } .prefs-meta { flex-grow: 1; gap: 2pt; } .prefs-lbl { font-weight: 600; font-size: 13pt; } .prefs-desc { font-size: 11pt; }\n"
+    local w = app:new_window({
+        title = ptitle,
+        uiml = uiml,
+        css = extra_css,
+        width = pw,
+        height = ph,
+        min_width = 340,
+        min_height = 220,
+    })
+    if w then
+        _gmenu_prefs_win = w.win_id
+        if type(p.on_open) == "function" then p.on_open(w) end
+    end
+    return w
+end
+
+local function _open_builtin_help()
+    local h = _gmenu_spec and _gmenu_spec.help
+    if type(h) == "function" then
+        h()
+        return
+    end
+    if _gmenu_help_win then
+        local existing = _wrap_win(_gmenu_help_win)
+        if existing and existing:is_open() then
+            existing:restore()
+            return existing
+        end
+        _gmenu_help_win = nil
+    end
+    local info = __app_info() or {}
+    local aname = (info.name and info.name ~= "") and info.name or "Application"
+    local sum = (info.summary and info.summary ~= "") and info.summary or "Emerald Desktop Application"
+    local htitle = (type(h) == "table" and h.title) or (aname .. " Help")
+    local parts = {}
+    parts[#parts + 1] = '<window id="help_win" title="' .. _xml_esc(htitle) .. '" width="480" height="380" min-width="340" min-height="240">'
+    parts[#parts + 1] = '<header-bar title="' .. _xml_esc(htitle) .. '" />'
+    parts[#parts + 1] = '<scroll-view class="help-scroll"><box class="col help-body">'
+    parts[#parts + 1] = '<label class="help-h1">' .. _xml_esc(aname) .. '</label>'
+    parts[#parts + 1] = '<label class="dim-label help-p">' .. _xml_esc(sum) .. '</label>'
+    if type(h) == "table" and type(h.sections) == "table" then
+        for i = 1, #h.sections do
+            local sec = h.sections[i]
+            if sec.heading then
+                parts[#parts + 1] = '<label class="help-h2">' .. _xml_esc(sec.heading) .. '</label>'
+            end
+            if sec.body then
+                parts[#parts + 1] = '<label class="help-p">' .. _xml_esc(sec.body) .. '</label>'
+            end
+        end
+    end
+    -- Auto-document active keyboard shortcuts from the app's live Global Menu!
+    if _gmenu_sections then
+        parts[#parts + 1] = '<label class="help-h2">Keyboard Shortcuts</label>'
+        for si = 1, #_gmenu_sections do
+            local s = _gmenu_sections[si]
+            if s.visible ~= false and s.items then
+                for ii = 1, #s.items do
+                    local it = s.items[ii]
+                    if it.visible ~= false and not it.separator and it.shortcut and it.shortcut ~= "" then
+                        parts[#parts + 1] = '<box class="row help-sc-row"><label class="help-sc-lbl">' .. _xml_esc(it.label) .. '</label><label class="dim-label help-sc-key">' .. _xml_esc(it.shortcut) .. '</label></box>'
+                    end
+                end
+            end
+        end
+    end
+    parts[#parts + 1] = '</box></scroll-view><overlay /></window>'
+    local help_css = ".help-scroll { flex-grow: 1; } .help-body { padding: 18pt; gap: 8pt; } .help-h1 { font-size: 18pt; font-weight: 700; } .help-h2 { font-size: 13pt; font-weight: 600; margin-top: 8pt; } .help-p { font-size: 12pt; } .help-sc-row { justify-content: space-between; padding: 4pt 8pt; border-radius: 6pt; background-color: @surface_bg; } .help-sc-lbl { font-size: 12pt; } .help-sc-key { font-size: 11pt; font-family: monospace; }\n"
+    local w = app:new_window({
+        title = htitle,
+        uiml = table.concat(parts),
+        css = help_css,
+        width = 480,
+        height = 380,
+        min_width = 340,
+        min_height = 240,
+    })
+    if w then _gmenu_help_win = w.win_id end
+    return w
+end
+
+local function _apply_std_override(item, ov)
+    if ov == nil then return end
+    if ov == false then
+        item.visible = false
+        item.enabled = false
+    elseif ov == true then
+        item.visible = true
+        item.enabled = true
+    elseif type(ov) == "function" then
+        item.visible = true
+        item.enabled = true
+        item.on_action = ov
+    elseif type(ov) == "table" then
+        if ov.visible ~= nil then item.visible = ov.visible else item.visible = true end
+        if ov.enabled ~= nil then item.enabled = ov.enabled else item.enabled = true end
+        if ov.checked ~= nil then item.checked = ov.checked end
+        if ov.destructive ~= nil then item.destructive = ov.destructive end
+        if ov.label ~= nil then item.label = ov.label end
+        if ov.shortcut ~= nil then item.shortcut = ov.shortcut end
+        if ov.on_action ~= nil then item.on_action = ov.on_action end
+    end
+end
+
+local function _publish_gmenu()
+    if not _gmenu_sections then return false end
+    -- Filter out leading/trailing/duplicate separators cleanly before wire serialization
+    local out = {}
+    for si = 1, #_gmenu_sections do
+        local s = _gmenu_sections[si]
+        if s.visible ~= false then
+            local clean_items = {}
+            local last_sep = true
+            for ii = 1, #s.items do
+                local it = s.items[ii]
+                if it.visible ~= false then
+                    if it.separator then
+                        if not last_sep then
+                            clean_items[#clean_items + 1] = { separator = true }
+                            last_sep = true
+                        end
+                    else
+                        clean_items[#clean_items + 1] = it
+                        last_sep = false
+                    end
+                end
+            end
+            if #clean_items > 0 and clean_items[#clean_items].separator then
+                clean_items[#clean_items] = nil
+            end
+            if #clean_items > 0 then
+                out[#out + 1] = {
+                    title = s.title,
+                    app_title = s.app_title,
+                    items = clean_items,
+                }
+            end
+        end
+    end
+    return __win_set_menu(out)
+end
+
+local function _build_and_publish_menu(spec)
+    _gmenu_configured = true
+    _gmenu_spec = spec or {}
+    _gmenu_by_key = {}
+    _gmenu_by_id = {}
+    _gmenu_sec_by_id = {}
+    _gmenu_next_custom_id = 1000
+
+    local info = __app_info() or {}
+    local aname = (_gmenu_spec.app_name and _gmenu_spec.app_name ~= "") and _gmenu_spec.app_name or ((info.name and info.name ~= "") and info.name or "Application")
+    local std = (type(_gmenu_spec.standard) == "table") and _gmenu_spec.standard or {}
+
+    local function reg(key, def)
+        _gmenu_by_key[key] = def
+        if def.id then _gmenu_by_id[def.id] = def end
+        return def
+    end
+
+    local function mk_sec(id, title, app_title, items)
+        local sec = { id = id, title = title, app_title = app_title, visible = true, items = items }
+        local sov = std[id]
+        if sov == false then sec.visible = false
+        elseif type(sov) == "table" and sov.visible == false then sec.visible = false end
+        _gmenu_sec_by_id[id] = sec
+        return sec
+    end
+
+    -- 1. Primary App Menu (<AppName>, bold)
+    local has_prefs = (_gmenu_spec.preferences ~= nil)
+    local it_about = reg("app.about", { id = 1, label = "About " .. aname, visible = true, enabled = true, on_action = _open_builtin_about })
+    local it_prefs = reg("app.preferences", { id = 2, label = "Preferences...", shortcut = "Ctrl+,", visible = has_prefs, enabled = has_prefs, on_action = _open_builtin_preferences })
+    local it_hide  = reg("app.hide", { id = 3, label = "Minimize " .. aname, shortcut = "Ctrl+H", visible = true, enabled = true, on_action = function(w) if w then w:minimize() end end })
+    local it_quit  = reg("app.quit", { id = 4, label = "Quit " .. aname, shortcut = "Ctrl+Q", visible = true, enabled = true, destructive = true, on_action = function() app:quit() end })
+    _apply_std_override(it_about, std.about or (type(std.app) == "table" and std.app.about))
+    _apply_std_override(it_prefs, std.preferences or (type(std.app) == "table" and std.app.preferences))
+    _apply_std_override(it_hide,  std.hide or (type(std.app) == "table" and std.app.hide))
+    _apply_std_override(it_quit,  std.quit or (type(std.app) == "table" and std.app.quit))
+    local sec_app = mk_sec("app", aname, true, { it_about, it_prefs, { separator = true }, it_hide, { separator = true }, it_quit })
+
+    -- 2. File Menu
+    local it_newwin = reg("file.new_window", { id = 10, label = "New Window", shortcut = "Ctrl+N", visible = true, enabled = true, on_action = function() app:new_window({}) end })
+    local it_newtab = reg("file.new_tab",    { id = 11, label = "New Tab", shortcut = "Ctrl+T", visible = false, enabled = false })
+    local it_open   = reg("file.open",       { id = 12, label = "Open...", shortcut = "Ctrl+O", visible = false, enabled = false })
+    local it_save   = reg("file.save",       { id = 13, label = "Save", shortcut = "Ctrl+S", visible = false, enabled = false })
+    local it_saveas = reg("file.save_as",    { id = 14, label = "Save As...", shortcut = "Ctrl+Shift+S", visible = false, enabled = false })
+    local it_closew = reg("file.close_window", { id = 15, label = "Close Window", shortcut = "Ctrl+W", visible = true, enabled = true, on_action = function(w) if w then w:close() else ui_close() end end })
+    local fstd = (type(std.file) == "table") and std.file or {}
+    _apply_std_override(it_newwin, std.new_window ~= nil and std.new_window or fstd.new_window)
+    _apply_std_override(it_newtab, std.new_tab ~= nil and std.new_tab or fstd.new_tab)
+    _apply_std_override(it_open,   std.open ~= nil and std.open or fstd.open)
+    _apply_std_override(it_save,   std.save ~= nil and std.save or fstd.save)
+    _apply_std_override(it_saveas, std.save_as ~= nil and std.save_as or fstd.save_as)
+    _apply_std_override(it_closew, std.close_window ~= nil and std.close_window or fstd.close_window)
+    local sec_file = mk_sec("file", "File", false, { it_newwin, it_newtab, it_open, { separator = true }, it_save, it_saveas, { separator = true }, it_closew })
+
+    -- 3. Edit Menu
+    local it_undo   = reg("edit.undo",       { id = 20, label = "Undo", shortcut = "Ctrl+Z", visible = false, enabled = false })
+    local it_redo   = reg("edit.redo",       { id = 21, label = "Redo", shortcut = "Ctrl+Shift+Z", visible = false, enabled = false })
+    local it_cut    = reg("edit.cut",        { id = 22, label = "Cut", shortcut = "Ctrl+X", visible = true, enabled = true, on_action = function() __edit_action("cut") end })
+    local it_copy   = reg("edit.copy",       { id = 23, label = "Copy", shortcut = "Ctrl+C", visible = true, enabled = true, on_action = function() __edit_action("copy") end })
+    local it_paste  = reg("edit.paste",      { id = 24, label = "Paste", shortcut = "Ctrl+V", visible = true, enabled = true, on_action = function() __edit_action("paste") end })
+    local it_selall = reg("edit.select_all", { id = 25, label = "Select All", shortcut = "Ctrl+A", visible = true, enabled = true, on_action = function() __edit_action("select_all") end })
+    local it_find   = reg("edit.find",       { id = 26, label = "Find...", shortcut = "Ctrl+F", visible = false, enabled = false })
+    local estd = (type(std.edit) == "table") and std.edit or {}
+    _apply_std_override(it_undo,   std.undo ~= nil and std.undo or estd.undo)
+    _apply_std_override(it_redo,   std.redo ~= nil and std.redo or estd.redo)
+    _apply_std_override(it_cut,    std.cut ~= nil and std.cut or estd.cut)
+    _apply_std_override(it_copy,   std.copy ~= nil and std.copy or estd.copy)
+    _apply_std_override(it_paste,  std.paste ~= nil and std.paste or estd.paste)
+    _apply_std_override(it_selall, std.select_all ~= nil and std.select_all or estd.select_all)
+    _apply_std_override(it_find,   std.find ~= nil and std.find or estd.find)
+    local sec_edit = mk_sec("edit", "Edit", false, { it_undo, it_redo, { separator = true }, it_cut, it_copy, it_paste, it_selall, { separator = true }, it_find })
+
+    -- 4. View Menu
+    local it_zin     = reg("view.zoom_in",    { id = 30, label = "Zoom In", shortcut = "Ctrl++", visible = false, enabled = false })
+    local it_zout    = reg("view.zoom_out",   { id = 31, label = "Zoom Out", shortcut = "Ctrl+-", visible = false, enabled = false })
+    local it_zrst    = reg("view.zoom_reset", { id = 32, label = "Actual Size", shortcut = "Ctrl+0", visible = false, enabled = false })
+    local it_sidebar = reg("view.sidebar",    { id = 33, label = "Toggle Sidebar", shortcut = "Ctrl+B", visible = false, enabled = false })
+    local it_full    = reg("view.fullscreen", { id = 34, label = "Toggle Maximize", shortcut = "F11", visible = true, enabled = true, on_action = function(w) if w then w:toggle_maximize() end end })
+    local it_refresh = reg("view.refresh",    { id = 35, label = "Refresh", shortcut = "Ctrl+R", visible = false, enabled = false })
+    local vstd = (type(std.view) == "table") and std.view or {}
+    _apply_std_override(it_zin,     vstd.zoom_in)
+    _apply_std_override(it_zout,    vstd.zoom_out)
+    _apply_std_override(it_zrst,    vstd.zoom_reset)
+    _apply_std_override(it_sidebar, vstd.sidebar)
+    _apply_std_override(it_full,    vstd.fullscreen)
+    _apply_std_override(it_refresh, vstd.refresh)
+    local sec_view = mk_sec("view", "View", false, { it_zin, it_zout, it_zrst, { separator = true }, it_sidebar, it_refresh, { separator = true }, it_full })
+
+    -- 5. Window Menu
+    local it_wmin  = reg("window.minimize", { id = 40, label = "Minimize", shortcut = "Ctrl+M", visible = true, enabled = true, on_action = function(w) if w then w:minimize() end end })
+    local it_wzoom = reg("window.zoom",     { id = 41, label = "Maximize / Restore", visible = true, enabled = true, on_action = function(w) if w then w:toggle_maximize() end end })
+    local it_wcls  = reg("window.close",    { id = 42, label = "Close Window", shortcut = "Ctrl+W", visible = true, enabled = true, on_action = function(w) if w then w:close() else ui_close() end end })
+    local wstd = (type(std.window) == "table") and std.window or {}
+    _apply_std_override(it_wmin,  wstd.minimize)
+    _apply_std_override(it_wzoom, wstd.zoom)
+    _apply_std_override(it_wcls,  wstd.close)
+    local sec_win = mk_sec("window", "Window", false, { it_wmin, it_wzoom, { separator = true }, it_wcls })
+
+    -- 6. Help Menu
+    local it_help = reg("help.open", { id = 50, label = aname .. " Help", shortcut = "F1", visible = true, enabled = true, on_action = _open_builtin_help })
+    local hstd = (type(std.help) == "table") and std.help or {}
+    _apply_std_override(it_help, std.help_open or hstd.open)
+    local sec_help = mk_sec("help", "Help", false, { it_help })
+
+    local sections = { sec_app, sec_file, sec_edit, sec_view }
+
+    -- Insert any per-app custom menus cleanly before Window & Help (macOS convention!)
+    if type(_gmenu_spec.menus) == "table" then
+        for ci = 1, #_gmenu_spec.menus do
+            local cm = _gmenu_spec.menus[ci]
+            if type(cm) == "table" and cm.title then
+                local citems = {}
+                local sid = cm.id or ("custom_" .. tostring(ci))
+                if type(cm.items) == "table" then
+                    for ii = 1, #cm.items do
+                        local raw = cm.items[ii]
+                        if raw.separator then
+                            citems[#citems + 1] = { separator = true }
+                        elseif raw.label then
+                            local aid = raw.action_id
+                            if not aid then
+                                aid = _gmenu_next_custom_id
+                                _gmenu_next_custom_id = _gmenu_next_custom_id + 1
+                            end
+                            local key = sid .. "." .. tostring(raw.id or ii)
+                            local item = reg(key, {
+                                id = aid,
+                                label = raw.label,
+                                shortcut = raw.shortcut,
+                                visible = (raw.visible ~= false),
+                                enabled = (raw.enabled ~= false),
+                                checked = (raw.checked == true),
+                                destructive = (raw.destructive == true),
+                                on_action = raw.on_action,
+                            })
+                            citems[#citems + 1] = item
+                        end
+                    end
+                end
+                local csec = { id = sid, title = cm.title, app_title = false, visible = (cm.visible ~= false), items = citems }
+                _gmenu_sec_by_id[sid] = csec
+                sections[#sections + 1] = csec
+            end
+        end
+    end
+
+    sections[#sections + 1] = sec_win
+    sections[#sections + 1] = sec_help
+    _gmenu_sections = sections
+    return _publish_gmenu()
+end
+
+app.menu = function(self, spec)
+    return _build_and_publish_menu(spec)
+end
+
+app.menu_set = function(self, key, opts)
+    if not _gmenu_sections then
+        _build_and_publish_menu({})
+    end
+    local sec = _gmenu_sec_by_id[key]
+    if sec then
+        if type(opts) == "boolean" then
+            sec.visible = opts
+        elseif type(opts) == "table" then
+            if opts.visible ~= nil then sec.visible = opts.visible end
+            if opts.title ~= nil then sec.title = opts.title end
+        end
+        return _publish_gmenu()
+    end
+    local it = _gmenu_by_key[key]
+    if not it then return false end
+    if type(opts) == "boolean" then
+        it.enabled = opts
+    elseif type(opts) == "table" then
+        if opts.visible ~= nil then it.visible = opts.visible end
+        if opts.enabled ~= nil then it.enabled = opts.enabled end
+        if opts.checked ~= nil then it.checked = opts.checked end
+        if opts.destructive ~= nil then it.destructive = opts.destructive end
+        if opts.label ~= nil then it.label = opts.label end
+        if opts.shortcut ~= nil then it.shortcut = opts.shortcut end
+        if opts.on_action ~= nil then it.on_action = opts.on_action end
+    end
+    return _publish_gmenu()
+end
+
+app.open_preferences = function(self) return _open_builtin_preferences() end
+app.open_help = function(self) return _open_builtin_help() end
+app.open_about = function(self) return _open_builtin_about() end
+
+function __sdk_init_default_menu()
+    if not _gmenu_configured then
+        _build_and_publish_menu({})
+    end
+end
+
+function __sdk_on_menu_action(win_id, action_id)
+    local it = _gmenu_by_id[action_id]
+    if not it or it.visible == false or it.enabled == false then
+        return
+    end
+    local w = _wrap_win(win_id)
+    if type(it.on_action) == "function" then
+        it.on_action(w, action_id)
+    elseif type(it.on_action) == "string" and _G[it.on_action] then
+        _G[it.on_action](w, action_id)
+    end
+end

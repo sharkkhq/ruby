@@ -46,9 +46,7 @@ contract validate
     stack_net 0
 end
 
-// hydro: function builder_init(b: *mut MenuBuilder, sec_ptr: *mut u8, sec_cap: u32, it_ptr: *mut u8, it_cap: u32, str_ptr: *mut u8, str_cap: u32)
-// Note: 7 args -> pass via small InitDesc or 2 calls to keep <= 6 register args on sysv_x64 & aapcs64!
-// hydro: function builder_reset(b: *mut MenuBuilder)
+// hydro: function builder_reset(b: *MenuBuilder)
 contract builder_reset
     inputs    abi.arg0
     outputs   none
@@ -57,7 +55,7 @@ contract builder_reset
     stack_net 0
 end
 
-// hydro: function builder_begin_menu(b: *mut MenuBuilder, title_ptr: *const u8, title_len: u32, flags: u32): u32
+// hydro: function builder_begin_menu(b: *MenuBuilder, title_ptr: *const u8, title_len: u32, flags: u32): u32
 contract builder_begin_menu
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
     outputs   abi.ret0
@@ -66,7 +64,7 @@ contract builder_begin_menu
     stack_net 0
 end
 
-// hydro: function builder_add_item(b: *mut MenuBuilder, action_id: u32, label_ptr: *const u8, label_len: u32, shortcut_ptr: *const u8, shortcut_len_and_flags: u64): u32
+// hydro: function builder_add_item(b: *MenuBuilder, action_id: u32, label_ptr: *const u8, label_len: u32, shortcut_ptr: *const u8, shortcut_len_and_flags: u64): u32
 // shortcut_len_and_flags: low 32 bits = shortcut_len (0..65535), high 32 bits = MENU_ITEM_* flags
 contract builder_add_item
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5
@@ -76,7 +74,7 @@ contract builder_add_item
     stack_net 0
 end
 
-// hydro: function builder_add_separator(b: *mut MenuBuilder): u32
+// hydro: function builder_add_separator(b: *MenuBuilder): u32
 contract builder_add_separator
     inputs    abi.arg0
     outputs   abi.ret0
@@ -85,7 +83,7 @@ contract builder_add_separator
     stack_net 0
 end
 
-// hydro: function builder_finish(b: *const MenuBuilder, out_ptr: *mut u8, out_cap: u32): u32
+// hydro: function builder_finish(b: *const MenuBuilder, out_ptr: *u8, out_cap: u32): u32
 contract builder_finish
     inputs    abi.arg0, abi.arg1, abi.arg2
     outputs   abi.ret0

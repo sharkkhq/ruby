@@ -25,6 +25,7 @@ import "user/lib/gfx/font.asm" as font
 import "user/lib/gfx/jpeg.asm" as jpeg
 import "user/lib/grd1.asm" as grd1
 import "user/lib/emerald/protocol.asm" as proto
+import "user/lib/emerald/menu.asm" as gmenu
 import "user/lib/milotic/types.hydro" as mtypes
 import "user/lib/milotic/milotic.hydro" as milotic
 import "user/lib/milotic/kahlua/bridge.hydro" as mbridge
@@ -50,8 +51,8 @@ export const EXTRA_NONE: u32           = 0
 export const EXTRA_SETTINGS: u32       = 1               // ChannelEnd (system_settings)
 export const EXTRA_STORAGE: u32        = 2               // ChannelEnd (storage.exe Storage Protocol v1)
 
-export const ARENA_TOTAL_BYTES: u64    = 2621440         // 2.50 MiB Milotic arenas
-export const KAHLUA_HEAP_BYTES: u64    = 1048576         // 1 MiB isolated Kahlua heap
+export const ARENA_TOTAL_BYTES: u64    = 2621440         // 2.50 MiB Milotic arenas (demand-paged per window)
+export const KAHLUA_HEAP_BYTES: u64    = 2097152         // 2 MiB isolated Kahlua heap (multi-window headroom)
 export const KAHLUA_INIT_FUEL: u64     = 2000000
 export const KAHLUA_CALLBACK_FUEL: u64 = 500000
 
@@ -138,6 +139,17 @@ export const NAT_UI_WORKER_CORES: u32      = 164
 export const NAT_UI_WORKER_SUBMIT: u32     = 165
 export const NAT_UI_SET_MEDIA_FIT: u32     = 166
 export const NAT_UI_SET_PREVIEW: u32       = 167
+export const NAT_WIN_OPEN: u32             = 168
+export const NAT_WIN_SELECT: u32           = 169
+export const NAT_WIN_CLOSE: u32            = 170
+export const NAT_WIN_STATE: u32            = 171
+export const NAT_WIN_LIST: u32             = 172
+export const NAT_WIN_ACTIVE: u32           = 173
+export const NAT_APP_QUIT: u32             = 174
+export const NAT_APP_INFO: u32             = 175
+export const NAT_WIN_SET_MENU: u32         = 176
+export const NAT_EDIT_ACTION: u32          = 177
+export const NAT_WIN_BUNDLE_VIEW: u32      = 178
 
 // Kahlua value layout mirrors (verified against user/kahlua/kahlua/kahlua_core.hydro)
 const KVAL_NIL: u32   = 0
@@ -194,10 +206,30 @@ export struct BundleFiles
     script_len: u64
     icon_ptr:   u64
     icon_len:   u64
-    app_id_len: u32
-    name_len:   u32
-    app_id:     [48]u8
-    app_name:   [48]u8
+    app_id_len:   u32
+    name_len:     u32
+    summary_len:  u32
+    category_len: u32
+    app_id:       [48]u8
+    app_name:     [48]u8
+    summary:      [128]u8
+    category:     [32]u8
+end
+
+export struct WinOpenSpec
+    uiml_ptr:      u64
+    uiml_len:      u64
+    css_ptr:       u64
+    css_len:       u64
+    width:         u32
+    height:        u32
+    min_width:     u32
+    min_height:    u32
+    resizable:     u32      // 0 = false, 1 = true, 2 = inherit from UIML
+    role:          u32      // proto.ROLE_WINDOW or proto.ROLE_DIALOG
+    parent_win_id: u32
+    title_len:     u32
+    title:         [48]u8
 end
 
 export struct BundleManifestNames
@@ -517,6 +549,8 @@ region text
     export function parse_bundle_manifest(toml_ptr: *const u8, toml_len: u64, out_files: *BundleFiles, out_names: *BundleManifestNames)
         out_files.app_id_len = 0
         out_files.name_len = 0
+        out_files.summary_len = 0
+        out_files.category_len = 0
 
         // Default member names (overridable by app.toml keys)
         copy_bytes(&out_names.view[0], "view.uiml", 9)
@@ -565,6 +599,16 @@ region text
                     if c > 47 then c = 47 end
                     copy_bytes(&out_files.app_name[0], vp, c)
                     out_files.name_len = c as u32
+                elseif mtypes.bytes_equal(kp, kl, "summary", 7) then
+                    local c: u64 = vl
+                    if c > 127 then c = 127 end
+                    copy_bytes(&out_files.summary[0], vp, c)
+                    out_files.summary_len = c as u32
+                elseif mtypes.bytes_equal(kp, kl, "category", 8) then
+                    local c: u64 = vl
+                    if c > 31 then c = 31 end
+                    copy_bytes(&out_files.category[0], vp, c)
+                    out_files.category_len = c as u32
                 elseif mtypes.bytes_equal(kp, kl, "view", 4) and vl > 0 and vl < 32 then
                     copy_bytes(&out_names.view[0], vp, vl)
                     out_names.view_len = vl as u32
@@ -3569,6 +3613,398 @@ region text
         end
         kcore.kval_set_nil(arg_slot(vm, nargs, 1) as *u8)
         return 2
+    end
+
+    // ========================================================================
+    // Multi-Window & Global Menu ("GMNU" v1) Host Helpers
+    // ========================================================================
+
+    export function load_document_custom(runner: *RunnerState, files: *const BundleFiles, uiml_ptr: *const u8, uiml_len: u64, sys_css_ptr: *const u8, sys_css_len: u64): u32
+        local rc: u32 = milotic.load_uiml(&runner.tree, uiml_ptr, uiml_len, &runner.diag)
+        if rc ~= mtypes.OK then
+            return rc
+        end
+        rc = milotic.load_css(&runner.sheet, sys_css_ptr, sys_css_len, &runner.diag)
+        if rc ~= mtypes.OK then
+            return rc
+        end
+        if (files as u64) ~= 0 and files.style_ptr ~= 0 and files.style_len > 0 then
+            rc = milotic.append_css(&runner.sheet, files.style_ptr as *const u8, files.style_len, &runner.diag)
+            if rc ~= mtypes.OK then
+                return rc
+            end
+        end
+        milotic.append_css(&runner.sheet, ".hidden { display: none; }\n", 27, &runner.diag)
+        if (files as u64) ~= 0 then
+            runner.icon_vex_ptr = files.icon_ptr
+            runner.icon_vex_len = files.icon_len
+        end
+        local ov_id: i32 = find_first_overlay(&runner.tree)
+        if ov_id >= 0 then
+            local tbox: i32 = milotic.add_node(&runner.tree, ov_id, mtypes.Tag.Box)
+            if tbox >= 0 then
+                milotic.add_class(&runner.tree, tbox, "toast", 5)
+                milotic.add_class(&runner.tree, tbox, "hidden", 6)
+                local tlbl: i32 = milotic.add_node(&runner.tree, tbox, mtypes.Tag.Label)
+                if tlbl >= 0 then
+                    milotic.set_text(&runner.tree, tlbl, " ", 1)
+                    runner.toast_box_id = tbox
+                    runner.toast_label_id = tlbl
+                    runner.tree.toast_node_id = tbox
+                end
+            end
+        end
+        sync_to_bridge(runner)
+        runner.need_resolve = 1
+        runner.need_layout = 1
+        runner.need_paint = 1
+        return mtypes.OK
+    end
+
+    export function append_extra_css(runner: *RunnerState, css_ptr: *const u8, css_len: u64): u32
+        if (css_ptr as u64) == 0 or css_len == 0 then
+            return mtypes.OK
+        end
+        local rc: u32 = milotic.append_css(&runner.sheet, css_ptr, css_len, &runner.diag)
+        milotic.append_css(&runner.sheet, ".hidden { display: none; }\n", 27, &runner.diag)
+        runner.need_resolve = 1
+        runner.need_layout = 1
+        runner.need_paint = 1
+        return rc
+    end
+
+    export function extract_win_open_spec(vm_ptr: *u8, nargs: u32, out_spec: *WinOpenSpec): u32
+        local raw: *u8 = out_spec as *u8
+        for i in 0 ..< sizeof(WinOpenSpec) do raw[i] = 0 end
+        out_spec.resizable = 2
+        out_spec.role = proto.ROLE_WINDOW as u32
+        if nargs < 1 then return 0 end
+        local vm: *VmView = vm_ptr as *VmView
+        local a0: *KValView = arg_slot(vm, nargs, 0)
+        if a0.tag == KVAL_STR then
+            local sp, sl = extract_str(a0)
+            out_spec.uiml_ptr = sp as u64
+            out_spec.uiml_len = sl
+            if nargs >= 2 then
+                local sp2, sl2 = extract_str(arg_slot(vm, nargs, 1))
+                out_spec.css_ptr = sp2 as u64
+                out_spec.css_len = sl2
+            end
+            return 1
+        end
+        if a0.tag ~= KVAL_TABLE or a0.data == 0 then
+            return 0
+        end
+        local tbl: *u8 = a0.data as *u8
+        local fv: KValView
+        table_get_field(vm_ptr, tbl, "uiml", 4, &fv)
+        if fv.tag == KVAL_STR then
+            local sp, sl = extract_str(&fv)
+            out_spec.uiml_ptr = sp as u64
+            out_spec.uiml_len = sl
+        end
+        table_get_field(vm_ptr, tbl, "css", 3, &fv)
+        if fv.tag == KVAL_STR then
+            local sp, sl = extract_str(&fv)
+            out_spec.css_ptr = sp as u64
+            out_spec.css_len = sl
+        end
+        table_get_field(vm_ptr, tbl, "title", 5, &fv)
+        if fv.tag == KVAL_STR then
+            local sp, sl = extract_str(&fv)
+            if (sp as u64) ~= 0 and sl > 0 then
+                local c: u64 = sl
+                if c > 47 then c = 47 end
+                copy_bytes(&out_spec.title[0], sp, c)
+                out_spec.title_len = c as u32
+            end
+        end
+        table_get_field(vm_ptr, tbl, "width", 5, &fv)
+        local wv, wok = extract_int(&fv)
+        if wok and wv >= 64 and wv <= 7680 then out_spec.width = wv as u32 end
+        table_get_field(vm_ptr, tbl, "height", 6, &fv)
+        local hv, hok = extract_int(&fv)
+        if hok and hv >= 48 and hv <= 4320 then out_spec.height = hv as u32 end
+        table_get_field(vm_ptr, tbl, "min_width", 9, &fv)
+        local mwv, mwok = extract_int(&fv)
+        if mwok and mwv >= 64 then out_spec.min_width = mwv as u32 end
+        table_get_field(vm_ptr, tbl, "min_height", 10, &fv)
+        local mhv, mhok = extract_int(&fv)
+        if mhok and mhv >= 48 then out_spec.min_height = mhv as u32 end
+        table_get_field(vm_ptr, tbl, "resizable", 9, &fv)
+        if fv.tag == KVAL_BOOL then
+            if fv.aux ~= 0 then out_spec.resizable = 1 else out_spec.resizable = 0 end
+        end
+        table_get_field(vm_ptr, tbl, "role", 4, &fv)
+        if fv.tag == KVAL_STR then
+            local sp, sl = extract_str(&fv)
+            if (sp as u64) ~= 0 and mtypes.bytes_equal(sp, sl, "dialog", 6) then
+                out_spec.role = proto.ROLE_DIALOG as u32
+            end
+        end
+        table_get_field(vm_ptr, tbl, "parent", 6, &fv)
+        local pv, pok = extract_int(&fv)
+        if pok and pv > 0 then out_spec.parent_win_id = pv as u32 end
+        if out_spec.uiml_ptr == 0 or out_spec.uiml_len == 0 then
+            return 0
+        end
+        return 1
+    end
+
+    export function apply_win_open_spec(spec: *const WinOpenSpec, parent_surface_id: u32, out_req: *proto.OpenRequest)
+        if spec.role == (proto.ROLE_DIALOG as u32) then
+            out_req.role = proto.ROLE_DIALOG as u32
+            out_req.parent_id = parent_surface_id
+        end
+        if spec.width > 0 then out_req.width = spec.width end
+        if spec.height > 0 then out_req.height = spec.height end
+        if spec.min_width > 0 then out_req.min_width = spec.min_width end
+        if spec.min_height > 0 then out_req.min_height = spec.min_height end
+        if spec.resizable == 0 then
+            out_req.surface_flags &= (~((proto.FLAG_RESIZABLE | proto.FLAG_MAXIMIZABLE) as u32))
+        elseif spec.resizable == 1 then
+            out_req.surface_flags |= ((proto.FLAG_RESIZABLE | proto.FLAG_MAXIMIZABLE) as u32)
+        end
+        if spec.title_len > 0 then
+            local c: u64 = spec.title_len as u64
+            if c > 47 then c = 47 end
+            copy_bytes(&out_req.title[0], &spec.title[0], c)
+            out_req.title[c] = 0
+            out_req.title_len = c as u32
+        end
+    end
+
+    export function build_app_info_table(vm_ptr: *u8, nargs: u32, files: *const BundleFiles): i64
+        local vm: *VmView = vm_ptr as *VmView
+        local tbl: *u8 = kcore.ktable_new(vm_ptr, 0, 8)
+        if (tbl as u64) == 0 then
+            kcore.kval_set_nil(arg_slot(vm, nargs, 0) as *u8)
+            return 1
+        end
+        kcore.gc_push_root(vm_ptr, tbl)
+        set_table_str_field(vm_ptr, tbl, "name", 4, &files.app_name[0], files.name_len as u64)
+        set_table_str_field(vm_ptr, tbl, "identifier", 10, &files.app_id[0], files.app_id_len as u64)
+        set_table_str_field(vm_ptr, tbl, "summary", 7, &files.summary[0], files.summary_len as u64)
+        set_table_str_field(vm_ptr, tbl, "category", 8, &files.category[0], files.category_len as u64)
+        kcore.kval_set_table(arg_slot(vm, nargs, 0) as *u8, tbl)
+        kcore.gc_pop_roots(vm_ptr, 1)
+        return 1
+    end
+
+    export function push_int_ret(vm_ptr: *u8, nargs: u32, val: i64): i64
+        local vm: *VmView = vm_ptr as *VmView
+        kcore.kval_set_int(arg_slot(vm, nargs, 0) as *u8, val)
+        return 1
+    end
+
+    export function push_bool_ret(vm_ptr: *u8, nargs: u32, val: u32): i64
+        local vm: *VmView = vm_ptr as *VmView
+        kcore.kval_set_bool(arg_slot(vm, nargs, 0) as *u8, val)
+        return 1
+    end
+
+    export function push_nil_ret(vm_ptr: *u8, nargs: u32): i64
+        local vm: *VmView = vm_ptr as *VmView
+        kcore.kval_set_nil(arg_slot(vm, nargs, 0) as *u8)
+        return 1
+    end
+
+    export function push_str_ret(vm_ptr: *u8, nargs: u32, ptr: *const u8, len: u64): i64
+        local vm: *VmView = vm_ptr as *VmView
+        if (ptr as u64) == 0 or len == 0 then
+            kcore.kval_set_nil(arg_slot(vm, nargs, 0) as *u8)
+            return 1
+        end
+        local s: *u8 = kcore.kstr_new(vm_ptr, ptr, len)
+        if (s as u64) == 0 then
+            kcore.kval_set_nil(arg_slot(vm, nargs, 0) as *u8)
+            return 1
+        end
+        kcore.kval_set_str(arg_slot(vm, nargs, 0) as *u8, s)
+        return 1
+    end
+
+    export function push_win_list_table(vm_ptr: *u8, nargs: u32, ids_ptr: *const u32, count: u32): i64
+        local vm: *VmView = vm_ptr as *VmView
+        local tbl: *u8 = kcore.ktable_new(vm_ptr, count, 0)
+        if (tbl as u64) == 0 then
+            kcore.kval_set_nil(arg_slot(vm, nargs, 0) as *u8)
+            return 1
+        end
+        kcore.gc_push_root(vm_ptr, tbl)
+        local iv: KValView
+        for i in 0 ..< count do
+            kcore.kval_set_int(&iv as *u8, ids_ptr[i] as i64)
+            kcore.ktable_set_int(vm_ptr, tbl, (i + 1) as i64, &iv as *u8)
+        end
+        kcore.kval_set_table(arg_slot(vm, nargs, 0) as *u8, tbl)
+        kcore.gc_pop_roots(vm_ptr, 1)
+        return 1
+    end
+
+    // Serializes Lua global menu table (arg0) into canonical "GMNU" v1 in out_buf (up to out_cap).
+    // Scratch buffers are passed from milotic.asm BSS so there is zero stack bloat & zero heap alloc!
+    export function build_gmnu_from_lua(vm_ptr: *u8, nargs: u32, b: *gmenu.MenuBuilder, out_buf: *u8, out_cap: u32): u32
+        if nargs < 1 then return 0 end
+        local vm: *VmView = vm_ptr as *VmView
+        local a0: *KValView = arg_slot(vm, nargs, 0)
+        if a0.tag ~= KVAL_TABLE or a0.data == 0 then
+            return 0
+        end
+        gmenu.builder_reset(b)
+        local root_tbl: *u8 = a0.data as *u8
+        local mcnt: i64 = kcore.ktable_len(root_tbl)
+        if mcnt <= 0 then return 0 end
+
+        local sv: KValView
+        local fv: KValView
+        local iv: KValView
+        local mi: i64 = 1
+        while mi <= mcnt do
+            kcore.ktable_get_int(root_tbl, mi, &sv as *u8)
+            if sv.tag == KVAL_TABLE and sv.data ~= 0 then
+                local mtbl: *u8 = sv.data as *u8
+                // Check visible ~= false
+                local sec_vis: bool = true
+                table_get_field(vm_ptr, mtbl, "visible", 7, &fv)
+                if fv.tag == KVAL_BOOL and fv.aux == 0 then sec_vis = false end
+
+                if sec_vis then
+                    table_get_field(vm_ptr, mtbl, "title", 5, &fv)
+                    local tp, tl = extract_str(&fv)
+                    if (tp as u64) ~= 0 and tl > 0 then
+                        local sfl: u32 = 0
+                        table_get_field(vm_ptr, mtbl, "app_title", 9, &fv)
+                        if fv.tag == KVAL_BOOL and fv.aux ~= 0 then
+                            sfl = proto.MENU_SEC_APP_TITLE as u32
+                        end
+                        if gmenu.builder_begin_menu(b, tp, tl as u32, sfl) ~= 0 then
+                            table_get_field(vm_ptr, mtbl, "items", 5, &fv)
+                            if fv.tag == KVAL_TABLE and fv.data ~= 0 then
+                                local itbl: *u8 = fv.data as *u8
+                                local icnt: i64 = kcore.ktable_len(itbl)
+                                local ii: i64 = 1
+                                while ii <= icnt do
+                                    kcore.ktable_get_int(itbl, ii, &iv as *u8)
+                                    if iv.tag == KVAL_TABLE and iv.data ~= 0 then
+                                        local row: *u8 = iv.data as *u8
+                                        local row_vis: bool = true
+                                        table_get_field(vm_ptr, row, "visible", 7, &fv)
+                                        if fv.tag == KVAL_BOOL and fv.aux == 0 then row_vis = false end
+                                        if row_vis then
+                                            table_get_field(vm_ptr, row, "separator", 9, &fv)
+                                            if fv.tag == KVAL_BOOL and fv.aux ~= 0 then
+                                                gmenu.builder_add_separator(b)
+                                            else
+                                                table_get_field(vm_ptr, row, "id", 2, &fv)
+                                                local aid, aok = extract_int(&fv)
+                                                table_get_field(vm_ptr, row, "label", 5, &fv)
+                                                local lp, ll = extract_str(&fv)
+                                                if aok and aid > 0 and (lp as u64) ~= 0 and ll > 0 then
+                                                    table_get_field(vm_ptr, row, "shortcut", 8, &fv)
+                                                    local scp, scl = extract_str(&fv)
+                                                    if (scp as u64) == 0 then scl = 0 end
+                                                    local ifl: u32 = proto.MENU_ITEM_ENABLED as u32
+                                                    table_get_field(vm_ptr, row, "enabled", 7, &fv)
+                                                    if fv.tag == KVAL_BOOL and fv.aux == 0 then
+                                                        ifl = 0
+                                                    end
+                                                    table_get_field(vm_ptr, row, "checked", 7, &fv)
+                                                    if fv.tag == KVAL_BOOL and fv.aux ~= 0 then
+                                                        ifl |= (proto.MENU_ITEM_CHECKED as u32)
+                                                    end
+                                                    table_get_field(vm_ptr, row, "destructive", 11, &fv)
+                                                    if fv.tag == KVAL_BOOL and fv.aux ~= 0 then
+                                                        ifl |= (proto.MENU_ITEM_DESTRUCTIVE as u32)
+                                                    end
+                                                    local packed: u64 = ((ifl as u64) << 32) | ((scl & 0xFFFF) as u64)
+                                                    gmenu.builder_add_item(b, aid as u32, lp, ll as u32, scp, packed)
+                                                end
+                                            end
+                                        end
+                                    end
+                                    ii += 1
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+            mi += 1
+        end
+        return gmenu.builder_finish(b, out_buf, out_cap)
+    end
+
+    // Built-in standard Edit menu routing on active focused <text-field>/<search-field>
+    export function handle_edit_action(runner: *RunnerState, verb_ptr: *const u8, verb_len: u64): u32
+        if (verb_ptr as u64) == 0 or verb_len == 0 then return 0 end
+        local f_id: i32 = runner.tree.focused_id
+        if f_id < 0 then return 0 end
+        local n: *const mtypes.Node = mtypes.node_const(&runner.tree, f_id)
+        if n.tag ~= mtypes.Tag.TextField and n.tag ~= mtypes.Tag.SearchField then
+            return 0
+        end
+        // Delegate straight to Milotic's built-in Ctrl+X/C/V/A key handler so selection & clipboard stay unified!
+        local hid: u32 = 0
+        if mtypes.bytes_equal(verb_ptr, verb_len, "cut", 3) then hid = 0x1B          // HID 'X'
+        elseif mtypes.bytes_equal(verb_ptr, verb_len, "copy", 4) then hid = 0x06     // HID 'C'
+        elseif mtypes.bytes_equal(verb_ptr, verb_len, "paste", 5) then hid = 0x19    // HID 'V'
+        elseif mtypes.bytes_equal(verb_ptr, verb_len, "select_all", 10) then hid = 0x04 // HID 'A'
+        else return 0 end
+        local ev_kind: u32 = milotic.on_key(&runner.tree, hid, 0, 2, 1)        // MOD_CTRL = 2, KEY_DOWN = 1
+        if ev_kind == mtypes.EVENT_CLIPBOARD_COPY then
+            local src: *const u8 = mtypes.span_ptr(&runner.tree, &n.text)
+            local slen: u64 = n.text.len as u64
+            if slen > 1024 then slen = 1024 end
+            if slen > 0 then
+                copy_bytes(&runner.clip_out_buf[0], src, slen)
+                runner.clip_out_len = slen as u32
+                runner.clip_copy_pending = 1
+            end
+        elseif ev_kind == mtypes.EVENT_CLIPBOARD_PASTE then
+            runner.clip_get_pending = 1
+        end
+        runner.need_resolve = 1
+        runner.need_layout = 1
+        runner.need_paint = 1
+        return 1
+    end
+
+    export function format_menu_action_callback(win_id: u32, action_id: u32, out_buf: *u8, out_cap: u64): u64
+        local pos: u64 = 0
+        pos = buf_append(out_buf, pos, out_cap, "if __sdk_on_menu_action then __sdk_on_menu_action(", 50)
+        pos = buf_append_i64(out_buf, pos, out_cap, win_id as i64)
+        pos = buf_append(out_buf, pos, out_cap, ",", 1)
+        pos = buf_append_i64(out_buf, pos, out_cap, action_id as i64)
+        pos = buf_append(out_buf, pos, out_cap, ") end", 5)
+        return pos
+    end
+
+    export function format_win_close_callback(win_id: u32, out_buf: *u8, out_cap: u64): u64
+        local pos: u64 = 0
+        pos = buf_append(out_buf, pos, out_cap, "if __sdk_on_win_closed then __sdk_on_win_closed(", 48)
+        pos = buf_append_i64(out_buf, pos, out_cap, win_id as i64)
+        pos = buf_append(out_buf, pos, out_cap, ") end", 5)
+        return pos
+    end
+
+    export function path_touches_applications(path_ptr: *const u8, path_len: u64): u32
+        if (path_ptr as u64) == 0 or path_len == 0 then return 0 end
+        local s: u64 = 0
+        while s < path_len and path_ptr[s] == 47 do s += 1 end
+        local rem: u64 = path_len - s
+        if rem < 12 then return 0 end
+        // Case-insensitive prefix match for "Applications"
+        local want: *const u8 = "applications"
+        for i in 0 ..< 12 do
+            local c: u8 = path_ptr[s + i]
+            if c >= 65 and c <= 90 then c = c + 32 end
+            if c ~= want[i] then return 0 end
+        end
+        if rem == 12 or path_ptr[s + 12] == 47 then
+            return 1
+        end
+        return 0
     end
 
 end
