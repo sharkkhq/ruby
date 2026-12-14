@@ -305,6 +305,9 @@ export struct RunnerState
     live_natural_scroll:  u32
     live_reduce_motion:   u32
     live_dim_wallpaper:   u32
+    live_win_ctrl_side:   u8
+    live_win_ctrl_order:  u8
+    _pad_winctrl:         u16
     has_live_prefs:       u32
     has_configured:       u32
     last_cb_theme:        u32
@@ -679,6 +682,9 @@ region text
         runner.live_natural_scroll = 1
         runner.live_reduce_motion = 0
         runner.live_dim_wallpaper = 0
+        runner.live_win_ctrl_side = 0
+        runner.live_win_ctrl_order = 0
+        runner._pad_winctrl = 0
         runner.has_live_prefs = 0
         runner.has_configured = 0
         runner.last_cb_theme = color.THEME_LIGHT as u32
@@ -785,6 +791,7 @@ region text
         end
 
         milotic.init_tree(&runner.tree, nodes_ptr, NODE_CAP, strings_ptr, STR_CAP)
+        milotic.set_window_controls(&runner.tree, 0, 0, 1)
         milotic.set_tree_graphs(&runner.tree, graphs_ptr, mtypes.MAX_GRAPHS)
         milotic.set_tree_previews(&runner.tree, previews_ptr, mtypes.MAX_PREVIEWS)
         milotic.init_stylesheet(&runner.sheet, rules_ptr, RULE_CAP, decls_ptr, DECL_CAP)
@@ -942,6 +949,20 @@ region text
         milotic.set_text_scale(&runner.tree, ts)
         local ts_changed: bool = (prev_ts ~= ts)
 
+        local wc_side: u8 = 0
+        if (ev.flags & (proto.CFG_FLAG_WINCTRL_RIGHT as u32)) ~= 0 then
+            wc_side = 1
+        end
+        local wc_order_u32: u32 = (ev.flags & (proto.CFG_FLAG_WINCTRL_ORDER_MASK as u32)) >> (proto.CFG_FLAG_WINCTRL_ORDER_SHIFT as u32)
+        if wc_order_u32 > 5 then wc_order_u32 = 0 end
+        local wc_order: u8 = wc_order_u32 as u8
+        local wc_changed: bool = (wc_side ~= runner.live_win_ctrl_side or wc_order ~= runner.live_win_ctrl_order)
+        if wc_changed then
+            runner.live_win_ctrl_side = wc_side
+            runner.live_win_ctrl_order = wc_order
+            milotic.set_window_controls(&runner.tree, wc_side, wc_order, 1)
+        end
+
         if ev.width > 0 and ev.height > 0 then
             runner.log_w = ev.width as i32
             runner.log_h = ev.height as i32
@@ -1005,9 +1026,9 @@ region text
             runner.need_resolve = 1
         end
         sync_to_bridge(runner)
-        if geom_changed then
+        if geom_changed or wc_changed then
             runner.need_layout = 1
-            if runner.bridge.toast_visible ~= 0 and runner.bridge.toast_custom_place ~= 0 then
+            if geom_changed and runner.bridge.toast_visible ~= 0 and runner.bridge.toast_custom_place ~= 0 then
                 solve_toast_rect(runner, fonts, &runner.bridge.toast_box_pt)
             end
         end
@@ -1134,6 +1155,23 @@ region text
             if runner.live_dim_wallpaper ~= dw then
                 runner.live_dim_wallpaper = dw
                 changed = 1
+            end
+        end
+        if (req.header.flags & (proto.PREF_FLAG_WINCTRL_VALID as u16)) ~= 0 then
+            local side: u8 = 0
+            if (req.header.flags & (proto.PREF_FLAG_WINCTRL_RIGHT as u16)) ~= 0 then
+                side = 1
+            end
+            local order_u16: u16 = (req.header.flags & (proto.PREF_FLAG_WINCTRL_ORDER_MASK as u16)) >> (proto.PREF_FLAG_WINCTRL_ORDER_SHIFT as u16)
+            if order_u16 > 5 then order_u16 = 0 end
+            local order: u8 = order_u16 as u8
+            if runner.live_win_ctrl_side ~= side or runner.live_win_ctrl_order ~= order then
+                runner.live_win_ctrl_side = side
+                runner.live_win_ctrl_order = order
+                runner.need_layout = 1
+                runner.need_paint = 1
+                changed = 1
+                milotic.set_window_controls(&runner.tree, side, order, 1)
             end
         end
         runner.has_live_prefs = 1
@@ -1560,6 +1598,26 @@ region text
         end
     end
 
+    function extract_win_ctrl_side(v: *const KValView): (u8, bool)
+        if v.tag == KVAL_STR then
+            local sp, sl = extract_str(v)
+            if (sp as u64) ~= 0 then
+                if mtypes.bytes_equal(sp, sl, "right", 5) then
+                    return 1, true
+                elseif mtypes.bytes_equal(sp, sl, "left", 4) then
+                    return 0, true
+                end
+            end
+            return 0, false
+        end
+        local iv, ok = extract_int(v)
+        if ok then
+            if iv ~= 0 then return 1, true end
+            return 0, true
+        end
+        return 0, false
+    end
+
     function handle_set_preview(runner: *RunnerState, vm_ptr: *u8, nargs: u32): i64
         local vm: *VmView = vm_ptr as *VmView
         if nargs < 2 then
@@ -1579,6 +1637,10 @@ region text
         local pv: *mtypes.PreviewSpec = milotic.preview_acquire(&runner.tree, nid)
         if (pv as u64) == 0 then
             return push_bool_result(vm_ptr, nargs, 0)
+        end
+        if was_new then
+            pv.win_btn_side = runner.live_win_ctrl_side
+            pv.win_btn_order = runner.live_win_ctrl_order
         end
 
         local fv: KValView
@@ -1733,6 +1795,14 @@ region text
         read_flag_field(vm_ptr, tbl, "animate", 7, &pv.animate)
         read_flag_field(vm_ptr, tbl, "show_bezel", 10, &pv.show_bezel)
 
+        // win_btn_side: "left"(0) | "right"(1) | 0..1
+        table_get_field(vm_ptr, tbl, "win_btn_side", 12, &fv)
+        local wbs, wbs_ok = extract_win_ctrl_side(&fv)
+        if wbs_ok then pv.win_btn_side = wbs end
+
+        // win_btn_order: 0..5 (WINCTRL_ORDER_*)
+        read_u8_clamped_field(vm_ptr, tbl, "win_btn_order", 13, 5, &pv.win_btn_order)
+
         if was_new then
             pv.cur_scale_pct_q8 = pv.display_scale_pct << 8
             pv.night_cur_q8 = (pv.night_light_level as u16) << 8
@@ -1831,6 +1901,8 @@ region text
             set_table_bool_field(vm_ptr, tbl, "natural_scroll", 14, runner.live_natural_scroll)
             set_table_bool_field(vm_ptr, tbl, "reduce_motion", 13, runner.live_reduce_motion)
             set_table_bool_field(vm_ptr, tbl, "dim_wallpaper", 13, runner.live_dim_wallpaper)
+            set_table_int_field(vm_ptr, tbl, "win_ctrl_side", 13, runner.live_win_ctrl_side as i64)
+            set_table_int_field(vm_ptr, tbl, "win_ctrl_order", 14, runner.live_win_ctrl_order as i64)
             set_table_int_field(vm_ptr, tbl, "night_light", 11, runner.live_night_light as i64)
             set_table_int_field(vm_ptr, tbl, "hot_corners", 11, runner.live_hot_corners as i64)
             set_table_int_field(vm_ptr, tbl, "dock_intellihide", 16, runner.live_dock_intellihide as i64)
@@ -1960,10 +2032,38 @@ region text
                     table_get_field(vm_ptr, ptbl, "dim_wallpaper", 13, &fv)
                     local dw: u32 = extract_pref_u32(&fv)
                     if dw ~= 0xFFFFFFFF then
-                        runner.prefs_flags = proto.PREF_FLAG_DIM_VALID as u32
+                        runner.prefs_flags |= (proto.PREF_FLAG_DIM_VALID as u32)
                         if dw ~= 0 then
                             runner.prefs_flags |= (proto.PREF_FLAG_DIM_WALLPAPER as u32)
                         end
+                    end
+                    local wc_side: u8 = runner.live_win_ctrl_side
+                    local wc_order: u8 = runner.live_win_ctrl_order
+                    local wc_valid: u32 = 0
+                    table_get_field(vm_ptr, ptbl, "win_ctrl_side", 13, &fv)
+                    local side_v, side_ok = extract_win_ctrl_side(&fv)
+                    if side_ok then
+                        wc_side = side_v
+                        wc_valid = 1
+                    end
+                    table_get_field(vm_ptr, ptbl, "win_ctrl_order", 14, &fv)
+                    local ord_iv, ord_ok = extract_int(&fv)
+                    if ord_ok then
+                        if ord_iv >= 0 and ord_iv <= 5 then
+                            wc_order = ord_iv as u8
+                        else
+                            wc_order = 0
+                        end
+                        wc_valid = 1
+                    end
+                    if wc_valid ~= 0 then
+                        if wc_side ~= 0 then wc_side = 1 end
+                        if wc_order > 5 then wc_order = 0 end
+                        runner.prefs_flags |= (proto.PREF_FLAG_WINCTRL_VALID as u32)
+                        if wc_side ~= 0 then
+                            runner.prefs_flags |= (proto.PREF_FLAG_WINCTRL_RIGHT as u32)
+                        end
+                        runner.prefs_flags |= (((wc_order as u32) & 7) << (proto.PREF_FLAG_WINCTRL_ORDER_SHIFT as u32))
                     end
                 end
             else
