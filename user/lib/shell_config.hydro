@@ -304,7 +304,7 @@ region text
 
     export function format_toml(cfg: *const PromptConfig, dst: *u8, cap: u32): u32
         local p: u32 = 0
-        p = append_bytes(dst, p, cap, "# Ruby Global Shell & Prompt Configuration\n[prompt]\npreset = \"", 63)
+        p = append_bytes(dst, p, cap, "# Ruby Global Shell & Prompt Configuration\n[prompt]\npreset = \"", 62)
         if cfg.preset == PRESET_ROBBYRUSSELL then p = append_bytes(dst, p, cap, "robbyrussell", 12)
         elseif cfg.preset == PRESET_MINIMAL then p = append_bytes(dst, p, cap, "minimal", 7)
         elseif cfg.preset == PRESET_CLASSIC then p = append_bytes(dst, p, cap, "classic", 7)

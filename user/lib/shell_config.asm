@@ -1782,7 +1782,7 @@ format_toml:
             a2 := r_s2
             addr.near @t0, _hstr_1749
             a3 := t0
-            a4 = 63
+            a4 = 62
             invoke append_bytes
             t0 := r0
             r_s0 := t0
@@ -2433,6 +2433,6 @@ _hstr_2231:
 end
 // @hydro-provenance v1
 // @hydro-tool ver=0.1.0 commit=dev blake3=de9c7a00c164272bf6e890ae33bf83770af83aa94817edc046037836710fb67e target=portable
-// @hydro-input kind=hydro path=shell_config.hydro ver=0.0.0 blake3=4f02196c85473d909ac23dd50caec796d85c727e667e7a6e32a5e58876516cb3
+// @hydro-input kind=hydro path=shell_config.hydro ver=0.0.0 blake3=02620cf0ddb6009793d253d9545e30a470d5eb083beb808bf7cab801a6ab9e33
 // @hydro-input kind=asm path=std/toml.asm ver=1.0.0 blake3=e828e2f8c281b49a724d2142835014482a887075c562d20a4d7d0acf2a8f3af7
 // @hydro-provenance-end
