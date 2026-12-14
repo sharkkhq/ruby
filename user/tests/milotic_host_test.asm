@@ -460,11 +460,14 @@ test_css_suite:
     mov ecx, color.ACCENT_BLUE
     call milotic.resolve
 
-    // Check root window bg == #F2F3F5 (Light)
+    // Check root window vertical gradient == #F7F8FA -> #EFF1F5 (Light)
     xor edi, edi
     call node_ptr_by_id
+    mov ecx, dword [rax + mtypes.Node.style + mtypes.ComputedStyle.bg_color1]
     mov eax, dword [rax + mtypes.Node.style + mtypes.ComputedStyle.bg_color0]
-    cmp eax, 0xFFF2F3F5
+    cmp eax, 0xFFF7F8FA
+    jne .t2a_fail
+    cmp ecx, 0xFFEFF1F5
     jne .t2a_fail
 
     // Check child combinator `box > label.accent-chip` matched & resolved @accent-500 (Blue = 0xFF3689E6)
@@ -492,10 +495,12 @@ test_css_suite:
     mov ecx, ebx
     call milotic.resolve
 
-    // Root bg must be #333333 in Dark mode
+    // Root bg vertical gradient must be #363636 -> #2E2E2E in Dark mode
     xor edi, edi
     call node_ptr_by_id
-    cmp dword [rax + mtypes.Node.style + mtypes.ComputedStyle.bg_color0], 0xFF333333
+    cmp dword [rax + mtypes.Node.style + mtypes.ComputedStyle.bg_color0], 0xFF363636
+    jne .t2a_fail
+    cmp dword [rax + mtypes.Node.style + mtypes.ComputedStyle.bg_color1], 0xFF2E2E2E
     jne .t2a_fail
 
     // accent_chip bg must equal color.accent_shade(ebx, SHADE_500)

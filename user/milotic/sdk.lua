@@ -934,6 +934,29 @@ function __sdk_on_win_closed(win_id)
     elseif type(cb) == "string" and _G[cb] then
         _G[cb](win_id)
     end
+    -- Close auxiliary Preferences/Help windows if no user document windows remain
+    -- (e.g., when main window 1 closes) so auxiliary windows never strand a process.
+    if _gmenu_prefs_win ~= nil or _gmenu_help_win ~= nil then
+        local ids = __win_list()
+        if type(ids) == "table" and #ids > 0 then
+            local has_user_win = false
+            for i = 1, #ids do
+                local id = ids[i]
+                if id ~= win_id and id ~= _gmenu_prefs_win and id ~= _gmenu_help_win then
+                    has_user_win = true
+                    break
+                end
+            end
+            if not has_user_win then
+                local pw = _gmenu_prefs_win
+                local hw = _gmenu_help_win
+                _gmenu_prefs_win = nil
+                _gmenu_help_win = nil
+                if pw then __win_close(pw) end
+                if hw then __win_close(hw) end
+            end
+        end
+    end
 end
 
 app.new_window = function(self, opts)
@@ -1017,7 +1040,7 @@ local function _xml_esc(s)
         elseif c == "<" then out[#out + 1] = "&lt;"
         elseif c == ">" then out[#out + 1] = "&gt;"
         elseif c == '"' then out[#out + 1] = "&quot;"
-        elseif c == "'" then out[#out + 1] = "&#39;"
+        elseif c == "'" then out[#out + 1] = "&apos;"
         else out[#out + 1] = c end
     end
     return table.concat(out)
@@ -1050,6 +1073,18 @@ function __sdk_prefs_input(text, node_id)
     if type(it.on_change) == "function" then it.on_change(text, it.key) end
     if _gmenu_spec and type(_gmenu_spec.preferences) == "table" and type(_gmenu_spec.preferences.on_change) == "function" then
         _gmenu_spec.preferences.on_change(it.key, text)
+    end
+end
+
+function __sdk_prefs_choice(idx, node_id)
+    local it = _gmenu_prefs_items[node_id]
+    if not it then return end
+    local opts = type(it.options) == "table" and it.options or {}
+    local opt_label = opts[idx + 1]
+    it.value = idx
+    if type(it.on_change) == "function" then it.on_change(idx, opt_label, it.key) end
+    if _gmenu_spec and type(_gmenu_spec.preferences) == "table" and type(_gmenu_spec.preferences.on_change) == "function" then
+        _gmenu_spec.preferences.on_change(it.key, idx, opt_label)
     end
 end
 
@@ -1099,38 +1134,66 @@ local function _open_builtin_preferences()
         _gmenu_prefs_items = {}
         local parts = {}
         parts[#parts + 1] = '<window id="prefs_win" title="' .. _xml_esc(ptitle) .. '" width="' .. tostring(pw) .. '" height="' .. tostring(ph) .. '" min-width="340" min-height="220">'
-        parts[#parts + 1] = '<header-bar title="' .. _xml_esc(ptitle) .. '" />'
+        parts[#parts + 1] = '<header-bar />'
         parts[#parts + 1] = '<overlay><scroll-view class="prefs-scroll"><box class="col prefs-body">'
         local items = p.items or {}
         for i = 1, #items do
             local it = items[i]
-            local nid = "pref_item_" .. tostring(i)
-            _gmenu_prefs_items[nid] = it
-            local lbl = _xml_esc(it.label or it.key or ("Option " .. tostring(i)))
-            local desc = it.description and _xml_esc(it.description) or nil
-            parts[#parts + 1] = '<box class="row prefs-row"><box class="col prefs-meta"><label class="prefs-lbl">' .. lbl .. '</label>'
-            if desc then
-                parts[#parts + 1] = '<label class="dim-label prefs-desc">' .. desc .. '</label>'
-            end
-            parts[#parts + 1] = '</box>'
-            if it.type == "slider" then
-                local mn = tostring(it.min or 0)
-                local mx = tostring(it.max or 100)
-                local vl = tostring(it.value or it.min or 0)
-                parts[#parts + 1] = '<slider id="' .. nid .. '" class="prefs-slider" min="' .. mn .. '" max="' .. mx .. '" value="' .. vl .. '" on-change="__sdk_prefs_change" />'
-            elseif it.type == "text" then
-                local vl = _xml_esc(tostring(it.value or ""))
-                parts[#parts + 1] = '<text-field id="' .. nid .. '" text="' .. vl .. '" on-input="__sdk_prefs_input" />'
+            if it.type == "section" or (type(it.section) == "string" and it.section ~= "" and it.key == nil and it.type == nil) then
+                local heading = _xml_esc(it.label or it.section or "")
+                parts[#parts + 1] = '<label class="dim-label prefs-section">' .. heading .. '</label>'
             else
-                local chk = it.value and ' checked="true"' or ''
-                parts[#parts + 1] = '<switch id="' .. nid .. '"' .. chk .. ' on-toggle="__sdk_prefs_toggle" />'
+                if type(it.section) == "string" and it.section ~= "" then
+                    parts[#parts + 1] = '<label class="dim-label prefs-section">' .. _xml_esc(it.section) .. '</label>'
+                end
+                local nid = "pref_item_" .. tostring(i)
+                _gmenu_prefs_items[nid] = it
+                local lbl = _xml_esc(it.label or it.key or ("Option " .. tostring(i)))
+                local desc = it.description and _xml_esc(it.description) or nil
+                parts[#parts + 1] = '<box class="row prefs-row"><box class="col prefs-meta"><label class="prefs-lbl">' .. lbl .. '</label>'
+                if desc then
+                    parts[#parts + 1] = '<label class="dim-label prefs-desc">' .. desc .. '</label>'
+                end
+                parts[#parts + 1] = '</box>'
+                if it.type == "slider" then
+                    local mn = tostring(it.min or 0)
+                    local mx = tostring(it.max or 100)
+                    local vl = tostring(it.value or it.min or 0)
+                    parts[#parts + 1] = '<slider id="' .. nid .. '" class="prefs-slider" min="' .. mn .. '" max="' .. mx .. '" value="' .. vl .. '" on-change="__sdk_prefs_change" />'
+                elseif it.type == "text" then
+                    local vl = _xml_esc(tostring(it.value or ""))
+                    parts[#parts + 1] = '<text-field id="' .. nid .. '" value="' .. vl .. '" on-input="__sdk_prefs_input" />'
+                elseif it.type == "choice" then
+                    local opts = type(it.options) == "table" and it.options or {}
+                    local sel = 0
+                    if type(it.value) == "number" then
+                        sel = math.floor(it.value)
+                        if sel < 0 then sel = 0 end
+                        if #opts > 0 and sel >= #opts then sel = #opts - 1 end
+                    elseif type(it.value) == "string" then
+                        for oi = 1, #opts do
+                            if opts[oi] == it.value then
+                                sel = oi - 1
+                                break
+                            end
+                        end
+                    end
+                    local esc_opts = {}
+                    for oi = 1, #opts do
+                        esc_opts[oi] = _xml_esc(tostring(opts[oi]))
+                    end
+                    parts[#parts + 1] = '<mode-buttons id="' .. nid .. '" items="' .. table.concat(esc_opts, "|") .. '" selected="' .. tostring(sel) .. '" on-change="__sdk_prefs_choice" />'
+                else
+                    local chk = it.value and ' checked="true"' or ''
+                    parts[#parts + 1] = '<switch id="' .. nid .. '"' .. chk .. ' on-toggle="__sdk_prefs_toggle" />'
+                end
+                parts[#parts + 1] = '</box>'
             end
-            parts[#parts + 1] = '</box>'
         end
         parts[#parts + 1] = '</box></scroll-view></overlay></window>'
         uiml = table.concat(parts)
     end
-    local extra_css = (p.css or "") .. "\n.prefs-scroll { grow: 1; } .prefs-body { padding: 16pt; gap: 10pt; } .prefs-row { align: center; justify: between; gap: 12pt; padding: 10pt 12pt; border: 1pt @border-subtle; border-radius: 8pt; background: @view-bg; } .prefs-meta { grow: 1; gap: 2pt; } .prefs-lbl { font-weight: bold; font-size: 13pt; } .prefs-desc { font-size: 11pt; text-overflow: wrap; } .prefs-slider { width: 120pt; }\n"
+    local extra_css = (p.css or "") .. "\n.prefs-scroll { grow: 1; } .prefs-body { padding: 16pt; gap: 10pt; } .prefs-section { font-size: 11pt; font-weight: bold; margin: 6pt 0pt 0pt 2pt; } .prefs-row { align: center; justify: between; gap: 12pt; padding: 10pt 12pt; border: 1pt @border-subtle; border-radius: 8pt; background: @view-bg; } .prefs-meta { grow: 1; gap: 2pt; } .prefs-lbl { font-weight: bold; font-size: 13pt; } .prefs-desc { font-size: 11pt; text-overflow: wrap; } .prefs-slider { width: 120pt; }\n"
     local w = app:new_window({
         title = ptitle,
         uiml = uiml,
@@ -1167,7 +1230,7 @@ local function _open_builtin_help()
     local htitle = (type(h) == "table" and h.title) or (aname .. " Help")
     local parts = {}
     parts[#parts + 1] = '<window id="help_win" title="' .. _xml_esc(htitle) .. '" width="480" height="380" min-width="340" min-height="240">'
-    parts[#parts + 1] = '<header-bar title="' .. _xml_esc(htitle) .. '" />'
+    parts[#parts + 1] = '<header-bar />'
     parts[#parts + 1] = '<overlay><scroll-view class="help-scroll"><box class="col help-body">'
     parts[#parts + 1] = '<label class="help-h1">' .. _xml_esc(aname) .. '</label>'
     parts[#parts + 1] = '<label class="dim-label help-p">' .. _xml_esc(sum) .. '</label>'
@@ -1300,11 +1363,14 @@ local function _build_and_publish_menu(spec)
         return sec
     end
 
+    local is_resizable = (_gmenu_spec.resizable ~= false)
+    local is_multi_win = (_gmenu_spec.single_window ~= true)
+
     -- 1. Primary App Menu (<AppName>, bold)
     local has_prefs = (_gmenu_spec.preferences ~= nil)
     local it_about = reg("app.about", { id = 1, label = "About " .. aname, visible = true, enabled = true, on_action = _open_builtin_about })
     local it_prefs = reg("app.preferences", { id = 2, label = "Preferences...", shortcut = "Ctrl+,", visible = has_prefs, enabled = has_prefs, on_action = _open_builtin_preferences })
-    local it_hide  = reg("app.hide", { id = 3, label = "Minimize " .. aname, shortcut = "Ctrl+H", visible = true, enabled = true, on_action = function(w) if w then w:minimize() end end })
+    local it_hide  = reg("app.hide", { id = 3, label = "Minimize " .. aname, shortcut = "Ctrl+H", visible = false, enabled = false, on_action = function(w) if w then w:minimize() end end })
     local it_quit  = reg("app.quit", { id = 4, label = "Quit " .. aname, shortcut = "Ctrl+Q", visible = true, enabled = true, destructive = true, on_action = function() app:quit() end })
     local astd = (type(std.app) == "table") and std.app or {}
     _apply_std_override(it_about, std.about ~= nil and std.about or astd.about)
@@ -1314,7 +1380,7 @@ local function _build_and_publish_menu(spec)
     local sec_app = mk_sec("app", aname, true, { it_about, it_prefs, { separator = true }, it_hide, { separator = true }, it_quit })
 
     -- 2. File Menu
-    local it_newwin = reg("file.new_window", { id = 10, label = "New Window", shortcut = "Ctrl+N", visible = true, enabled = true, on_action = function() app:new_window({}) end })
+    local it_newwin = reg("file.new_window", { id = 10, label = "New Window", shortcut = "Ctrl+N", visible = is_multi_win, enabled = is_multi_win, on_action = function() app:new_window({}) end })
     local it_newtab = reg("file.new_tab",    { id = 11, label = "New Tab", shortcut = "Ctrl+T", visible = false, enabled = false })
     local it_open   = reg("file.open",       { id = 12, label = "Open...", shortcut = "Ctrl+O", visible = false, enabled = false })
     local it_save   = reg("file.save",       { id = 13, label = "Save", shortcut = "Ctrl+S", visible = false, enabled = false })
@@ -1352,20 +1418,21 @@ local function _build_and_publish_menu(spec)
     local it_zout    = reg("view.zoom_out",   { id = 31, label = "Zoom Out", shortcut = "Ctrl+-", visible = false, enabled = false })
     local it_zrst    = reg("view.zoom_reset", { id = 32, label = "Actual Size", shortcut = "Ctrl+0", visible = false, enabled = false })
     local it_sidebar = reg("view.sidebar",    { id = 33, label = "Toggle Sidebar", shortcut = "Ctrl+B", visible = false, enabled = false })
-    local it_full    = reg("view.fullscreen", { id = 34, label = "Toggle Maximize", shortcut = "F11", visible = true, enabled = true, on_action = function(w) if w then w:toggle_maximize() end end })
+    local it_full    = reg("view.fullscreen", { id = 34, label = "Toggle Maximize", shortcut = "F11", visible = is_resizable, enabled = is_resizable, on_action = function(w) if w then w:toggle_maximize() end end })
+    _gmenu_by_key["view.maximize"] = it_full
     local it_refresh = reg("view.refresh",    { id = 35, label = "Refresh", shortcut = "Ctrl+R", visible = false, enabled = false })
     local vstd = (type(std.view) == "table") and std.view or {}
     _apply_std_override(it_zin,     vstd.zoom_in)
     _apply_std_override(it_zout,    vstd.zoom_out)
     _apply_std_override(it_zrst,    vstd.zoom_reset)
     _apply_std_override(it_sidebar, vstd.sidebar)
-    _apply_std_override(it_full,    vstd.fullscreen)
+    _apply_std_override(it_full,    vstd.fullscreen ~= nil and vstd.fullscreen or vstd.maximize)
     _apply_std_override(it_refresh, vstd.refresh)
     local sec_view = mk_sec("view", "View", false, { it_zin, it_zout, it_zrst, { separator = true }, it_sidebar, it_refresh, { separator = true }, it_full })
 
     -- 5. Window Menu
     local it_wmin  = reg("window.minimize", { id = 40, label = "Minimize", shortcut = "Ctrl+M", visible = true, enabled = true, on_action = function(w) if w then w:minimize() end end })
-    local it_wzoom = reg("window.zoom",     { id = 41, label = "Maximize / Restore", visible = true, enabled = true, on_action = function(w) if w then w:toggle_maximize() end end })
+    local it_wzoom = reg("window.zoom",     { id = 41, label = "Maximize / Restore", visible = is_resizable, enabled = is_resizable, on_action = function(w) if w then w:toggle_maximize() end end })
     local it_wcls  = reg("window.close",    { id = 42, label = "Close Window", shortcut = "Ctrl+W", visible = true, enabled = true, on_action = function(w) if w then w:close() else ui_close() end end })
     local wstd = (type(std.window) == "table") and std.window or {}
     _apply_std_override(it_wmin,  wstd.minimize)
@@ -1464,6 +1531,148 @@ end
 app.open_preferences = function(self) return _open_builtin_preferences() end
 app.open_help = function(self) return _open_builtin_help() end
 app.open_about = function(self) return _open_builtin_about() end
+
+-- Lightweight flat TOML Preferences persistence helpers (`key = value`)
+local function _toml_escape(s)
+    local out = {}
+    for i = 1, #s do
+        local c = string.sub(s, i, i)
+        if c == "\\" then out[#out + 1] = "\\\\"
+        elseif c == '"' then out[#out + 1] = '\\"'
+        elseif c == "\n" then out[#out + 1] = "\\n"
+        elseif c == "\r" then out[#out + 1] = "\\r"
+        elseif c == "\t" then out[#out + 1] = "\\t"
+        else out[#out + 1] = c end
+    end
+    return table.concat(out)
+end
+
+local function _toml_parse_quoted(s)
+    local out = {}
+    local i = 2
+    local len = #s
+    while i <= len do
+        local c = string.sub(s, i, i)
+        if c == '"' then
+            return table.concat(out)
+        elseif c == "\\" and i < len then
+            i = i + 1
+            local e = string.sub(s, i, i)
+            if e == "n" then out[#out + 1] = "\n"
+            elseif e == "r" then out[#out + 1] = "\r"
+            elseif e == "t" then out[#out + 1] = "\t"
+            elseif e == '"' then out[#out + 1] = '"'
+            elseif e == "\\" then out[#out + 1] = "\\"
+            else out[#out + 1] = e end
+        else
+            out[#out + 1] = c
+        end
+        i = i + 1
+    end
+    return table.concat(out)
+end
+
+app.prefs_load = function(self, path)
+    if type(path) ~= "string" or path == "" then return {} end
+    local reader = ui_fs_read or fs_read
+    if type(reader) ~= "function" then return {} end
+    local ok, raw = pcall(reader, path)
+    if not ok or type(raw) ~= "string" or raw == "" then return {} end
+    local out = {}
+    local pos = 1
+    local len = #raw
+    while pos <= len do
+        local nl = string.find(raw, "\n", pos, true)
+        local line
+        if nl then
+            line = string.sub(raw, pos, nl - 1)
+            pos = nl + 1
+        else
+            line = string.sub(raw, pos, len)
+            pos = len + 1
+        end
+        line = _trim_ws(line)
+        if line ~= "" then
+            local first = string.sub(line, 1, 1)
+            if first ~= "#" and first ~= "[" then
+                local eq = string.find(line, "=", 1, true)
+                if eq then
+                    local k = _trim_ws(string.sub(line, 1, eq - 1))
+                    local v = _trim_ws(string.sub(line, eq + 1))
+                    if k ~= "" and v ~= "" then
+                        local vfirst = string.sub(v, 1, 1)
+                        if vfirst == '"' then
+                            out[k] = _toml_parse_quoted(v)
+                        elseif vfirst == "'" then
+                            local close = string.find(v, "'", 2, true)
+                            out[k] = close and string.sub(v, 2, close - 1) or string.sub(v, 2)
+                        else
+                            local hash = string.find(v, "#", 1, true)
+                            if hash then v = _trim_ws(string.sub(v, 1, hash - 1)) end
+                            if v == "true" then
+                                out[k] = true
+                            elseif v == "false" then
+                                out[k] = false
+                            else
+                                local num = tonumber(v)
+                                if num ~= nil then
+                                    out[k] = num
+                                else
+                                    out[k] = v
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return out
+end
+
+app.prefs_save = function(self, path, tbl)
+    if type(path) ~= "string" or path == "" or type(tbl) ~= "table" then return false end
+    local writer = ui_fs_write or fs_write
+    if type(writer) ~= "function" then return false end
+    local mkdir = ui_fs_mkdir or fs_mkdir
+    if type(mkdir) == "function" then
+        local last_slash = nil
+        local idx = 1
+        while true do
+            local s = string.find(path, "/", idx, true)
+            if not s then break end
+            last_slash = s
+            idx = s + 1
+        end
+        if last_slash and last_slash > 1 then
+            pcall(mkdir, string.sub(path, 1, last_slash - 1))
+        end
+    end
+    local keys = {}
+    for k, v in pairs(tbl) do
+        local tv = type(v)
+        if type(k) == "string" and k ~= "" and (tv == "boolean" or tv == "number" or tv == "string") then
+            keys[#keys + 1] = k
+        end
+    end
+    table.sort(keys)
+    local lines = {}
+    for i = 1, #keys do
+        local k = keys[i]
+        local v = tbl[k]
+        local tv = type(v)
+        if tv == "boolean" then
+            lines[#lines + 1] = k .. " = " .. (v and "true" or "false")
+        elseif tv == "number" then
+            lines[#lines + 1] = k .. " = " .. tostring(v)
+        elseif tv == "string" then
+            lines[#lines + 1] = k .. ' = "' .. _toml_escape(v) .. '"'
+        end
+    end
+    local content = (#lines > 0) and (table.concat(lines, "\n") .. "\n") or ""
+    local ok, res = pcall(writer, path, content)
+    return ok and (res == true or res == 1)
+end
 
 function __sdk_init_default_menu()
     if not _gmenu_configured then
