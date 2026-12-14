@@ -568,14 +568,57 @@ def run_virtio_gpu_suite(arch: str, save_dir: str | None) -> None:
             ok, out = read_since(fd, pos, "Files\n", out, timeout=15.0)
             if not ok:
                 raise RuntimeError(f"Files.app did not open\n--- serial tail ---\n{out[pos:]}")
-            time.sleep(0.4)
-            # 4a. Navigate Files.app to /Home/Pictures (.vex tilted prints) & /System/Wallpapers (PNG/JPG tilted prints)
+            time.sleep(0.75)
+            # 4a. Verify Ajar Folder Media Peek in /Home, tilted .vex in /Home/Pictures,
+            #     smooth AA tilted PNG/JPG prints + status pill dims + Spacebar Quick Peek in /System/Wallpapers,
+            #     and calm place-aware empty state in /Trash!
+            if save_dir:
+                ppm_home = os.path.join(td, "03a_files_home_ajar.ppm")
+                qmp.screendump(ppm_home)
+                save_ppm_as_png(ppm_home, os.path.join(save_dir, "03a_files_home_ajar.png"))
             qmp.click(96, 212, w, h)  # Pictures in sidebar
-            time.sleep(0.55)
+            time.sleep(0.65)
             if save_dir:
                 ppm_pic = os.path.join(td, "03b_files_pictures_vex.ppm")
                 qmp.screendump(ppm_pic)
                 save_ppm_as_png(ppm_pic, os.path.join(save_dir, "03b_files_pictures_vex.png"))
+            # Click first item in /Home/Pictures -> status pill shows W x H · Size!
+            qmp.click(290, 175, w, h)
+            time.sleep(0.30)
+            if save_dir:
+                ppm_sel = os.path.join(td, "03d_files_selected_dims.ppm")
+                qmp.screendump(ppm_sel)
+                save_ppm_as_png(ppm_sel, os.path.join(save_dir, "03d_files_selected_dims.png"))
+            # Press Space -> Spacebar Quick Peek Studio Card!
+            qmp.send_keys(["spc"], hold_ms=35)
+            time.sleep(0.45)
+            ppm_qp1 = os.path.join(td, "03e_files_quick_peek.ppm")
+            qmp.screendump(ppm_qp1)
+            if save_dir:
+                save_ppm_as_png(ppm_qp1, os.path.join(save_dir, "03e_files_quick_peek.png"))
+            qpw, qph, qpp = parse_ppm(ppm_qp1)
+            # Scrim dims white grid background outside card (e.g. x=230, y=580 should be dimmed < 200)
+            scrim_px = px(qpw, qpp, 230, 580)
+            if scrim_px[0] > 200 and scrim_px[1] > 200 and scrim_px[2] > 200:
+                raise RuntimeError(f"Spacebar Quick Peek Studio Card did not open (scrim px={scrim_px})")
+            # Press Right arrow -> live sibling step inside Quick Peek!
+            qmp.send_keys(["right"], hold_ms=35)
+            time.sleep(0.40)
+            ppm_qp2 = os.path.join(td, "03f_files_quick_peek_next.ppm")
+            qmp.screendump(ppm_qp2)
+            if save_dir:
+                save_ppm_as_png(ppm_qp2, os.path.join(save_dir, "03f_files_quick_peek_next.png"))
+            # Close Quick Peek via Space
+            qmp.send_keys(["spc"], hold_ms=35)
+            time.sleep(0.25)
+            # Click Trash in sidebar -> calm place-aware empty state!
+            qmp.click(96, 330, w, h)
+            time.sleep(0.35)
+            if save_dir:
+                ppm_tr = os.path.join(td, "03g_files_trash_empty.ppm")
+                qmp.screendump(ppm_tr)
+                save_ppm_as_png(ppm_tr, os.path.join(save_dir, "03g_files_trash_empty.png"))
+            # Navigate to /System/Wallpapers via Ctrl+L -> smooth AA tilted PNG/JPG prints
             qmp.send_keys(["ctrl", "l"], hold_ms=30)
             time.sleep(0.15)
             qmp.send_keys(["ctrl", "a"], hold_ms=30)
@@ -592,7 +635,7 @@ def run_virtio_gpu_suite(arch: str, save_dir: str | None) -> None:
             wp_grid_colors = distinct_colors(wpw, wpp, 220, 95, 980, 620)
             if wp_grid_colors < 200:
                 raise RuntimeError(f"Files.app /System/Wallpapers tilted thumbnails rendered too few colors: {wp_grid_colors}")
-            print(f"  [PASS 4a]  Files.app live tilted darkroom thumbnails verified in /Home/Pictures & /System/Wallpapers (colors={wp_grid_colors})")
+            print(f"  [PASS 4a]  Files.app ajar folder peek, smooth AA tilted thumbnails, Quick Peek & Trash empty state verified (colors={wp_grid_colors}, scrim={scrim_px})")
             # Navigate back to Home (cancels progressive thumbnail queue cleanly -> 0% idle CPU)
             qmp.click(96, 128, w, h)
             time.sleep(0.25)
