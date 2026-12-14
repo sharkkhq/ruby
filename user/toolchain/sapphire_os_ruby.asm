@@ -269,6 +269,14 @@ struct State
 	intern_tbl:      u64
 	lex_scratch:     u64
 	lex_scratch_cap: u64
+	lex_scratch1:    u64
+	lex_scratch1_cap: u64
+	lex_scratch2:    u64
+	lex_scratch2_cap: u64
+	lex_scratch3:    u64
+	lex_scratch3_cap: u64
+	do_scratch:      u64
+	do_scratch_cap:  u64
 	embed_src:       u64
 	incbins:         u64
 	incbin_len:      u64
@@ -281,8 +289,12 @@ struct State
 	lib_slots:       u64
 	lib_slot_len:    u64
 	lib_slot_cap:    u64
+	export_cap:      u64
+	contract_cap:    u64
+	reg_cap:         u64
 end
-assert State.SIZE == 1240
+assert State.SIZE == 1328
+assert State.lex_scratch3_cap + 8 == State.lex_scratch + 64
 
 // AliasClobRec (48 bytes): cross-target `let` alias clobber record from ext.asm
 ALC_FILE  = 0
@@ -433,10 +445,18 @@ ST_AL_CLOB_LEN     = State.al_clob_len
 ST_SLAB_HEAD       = State.slab_head
 ST_OUT_MMAP        = State.out_mmap
 ST_CWD_CACHE       = State.cwd_cache
-ST_INTERN_TBL      = State.intern_tbl
-ST_LEX_SCRATCH     = State.lex_scratch
-ST_LEX_SCRATCH_CAP = State.lex_scratch_cap
-ST_EMBED_SRC       = State.embed_src
+ST_INTERN_TBL       = State.intern_tbl
+ST_LEX_SCRATCH      = State.lex_scratch
+ST_LEX_SCRATCH_CAP  = State.lex_scratch_cap
+ST_LEX_SCRATCH1     = State.lex_scratch1
+ST_LEX_SCRATCH1_CAP = State.lex_scratch1_cap
+ST_LEX_SCRATCH2     = State.lex_scratch2
+ST_LEX_SCRATCH2_CAP = State.lex_scratch2_cap
+ST_LEX_SCRATCH3     = State.lex_scratch3
+ST_LEX_SCRATCH3_CAP = State.lex_scratch3_cap
+ST_DO_SCRATCH       = State.do_scratch
+ST_DO_SCRATCH_CAP   = State.do_scratch_cap
+ST_EMBED_SRC        = State.embed_src
 ST_INCBINS         = State.incbins
 ST_INCBIN_LEN      = State.incbin_len
 ST_INCBIN_CAP      = State.incbin_cap
@@ -448,6 +468,9 @@ ST_LIB_IMP_CAP     = State.lib_imp_cap
 ST_LIB_SLOTS       = State.lib_slots
 ST_LIB_SLOT_LEN    = State.lib_slot_len
 ST_LIB_SLOT_CAP    = State.lib_slot_cap
+ST_EXPORT_CAP      = State.export_cap
+ST_CONTRACT_CAP    = State.contract_cap
+ST_REG_CAP         = State.reg_cap
 ST_SIZE            = State.SIZE
 
 // MatchArmMeta (64 bytes, recorded during --advise for direct-match-dispatch)
@@ -552,8 +575,9 @@ struct RegRec
 	param_len:   u64
 	marms:       u64
 	marm_len:    u64
+	reloc_cap:   u64
 end
-assert RegRec.SIZE == 224
+assert RegRec.SIZE == 232
 
 RG_MOD       = RegRec.mod_idx
 RG_NAME      = RegRec.name
@@ -583,6 +607,7 @@ RG_PARAMS    = RegRec.params
 RG_PARAM_LEN = RegRec.param_len
 RG_MARMS     = RegRec.marms
 RG_MARM_LEN  = RegRec.marm_len
+RG_RELOC_CAP = RegRec.reloc_cap
 RG_SIZE      = RegRec.SIZE
 
 struct RegionParam
