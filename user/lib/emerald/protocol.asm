@@ -151,6 +151,8 @@ MSG_CLIPBOARD_GET      = 14                     // Header (focused surface ONLY 
 MSG_SET_SIZE           = 15                     // Header (aux = (w_pt << 16) | h_pt; ROLE_WINDOW programmatic resize)
 MSG_DATA_OFFER         = 16                     // DataOfferRequest (aux = OFFER_CLIPBOARD | OFFER_DRAG)
 MSG_DATA_REQUEST       = 17                     // DataRequest + moved attenuated tx_end OBJ_CHANNEL_END
+MSG_CREATE_WINDOW      = 18                     // Header + 1 moved OBJ_CHANNEL_END (same-process multi-window)
+MSG_SET_MENU           = 19                     // Header (aux = gmnu_bytes) + inline GMNU (<= 3840 B) OR 1 moved RO VmObj (0 clears)
 
 // ---- Dynamic VEX Cursor Kinds (MSG_SET_CURSOR header.aux) ----
 CURSOR_DEFAULT         = 0
@@ -191,6 +193,7 @@ EVENT_CLIPBOARD_DATA   = 109                    // Header + UTF-8 clipboard byte
 EVENT_FONT_CHANGED     = 110                    // Porygon -> Client: Header + duplicated RO GLYF VmObj handle
 EVENT_DATA_OFFER       = 111                    // Porygon -> Target: DataOfferEvent (aux = OFFER_CLIPBOARD | OFFER_DRAG)
 EVENT_DATA_SEND        = 112                    // Porygon -> Source: DataSendEvent + moved attenuated tx_end OBJ_CHANNEL_END
+EVENT_MENU_ACTION      = 113                    // Porygon -> Client: Header (serial = action_id, aux = flags)
 
 // ---- Direct Peer-to-Peer Data Payload (tx_end -> rx_end; Porygon NOT involved) ----
 MSG_DATA_PAYLOAD       = 120                    // DataPayloadHeader + inline bytes (<= 4072 B) OR 1 moved RO handle
@@ -229,6 +232,10 @@ SHELL_SCREENSHOT_CLIP  = 230                    // Emerald -> Porygon: Header (a
 SHELL_AUDIO_SET        = 231                    // Wingull/Settings -> Emerald: Header (aux = (mute << 8) | vol_pct; vol_pct 0..100, mute 0|1)
 SHELL_AUDIO_STATE      = 232                    // Emerald -> Wingull/Settings: Header (aux = (present << 16) | (mute << 8) | vol_pct)
 SHELL_SET_REMOTE       = 233                    // Emerald -> Porygon: Header (aux = REMOTE_CAP_*) + 1 moved ChannelEnd (or 0 handles to revoke)
+SHELL_ACTIVE_MENU      = 234                    // Porygon -> Emerald -> Wingull: ActiveMenuHeader + inline GMNU (<= 3840 B) OR 1 moved RO VmObj
+SHELL_MENU_ACTION      = 235                    // Wingull -> Emerald -> Porygon: Header (serial = action_id, aux = target_surface_id)
+SHELL_REFRESH_CATALOG  = 236                    // Wingull/Pelipper/App -> Emerald: Header (aux: 0=change-check, 1=force rescan)
+SHELL_SET_DOCK_PINS    = 237                    // Emerald <-> Pelipper: DockPinsHeader + NUL-separated bundle paths (inline <= 3840 B or RO VmObj)
 
 // ---- Remote Desktop & Control Protocol (HANDLE_REMOTE, Wave 3 M3.2) ----
 REMOTE_CAP_VIEW        = 1
@@ -508,9 +515,11 @@ struct FontRequest, layout=c
 end
 assert FontRequest.SIZE == 152
 
+CATALOG_FLAG_PINNED    = 0x0001                 // AppCatalogEntry.flags: pinned on Pelipper dock
+
 struct AppCatalogHeader, layout=c
-    header:            Header                   // +0x00 (16 B)
-    entry_count:       u32                      // +0x10 number of AppCatalogEntry records following (0..24)
+    header:            Header                   // +0x00 (16 B; aux = total_bytes in RO VmObj if handle attached, else 0 for inline)
+    entry_count:       u32                      // +0x10 number of AppCatalogEntry records (uncapped when RO VmObj attached)
     _pad:              u32                      // +0x14 0
 end
 assert AppCatalogHeader.SIZE == 24
@@ -524,8 +533,11 @@ struct AppCatalogEntry, layout=c
     category:          u8[24]                   // +0x28 e.g. "Development"
     path:              u8[48]                   // +0x40 e.g. "Applications/Showcase.app"
     icon:              u8[40]                   // +0x70 e.g. "applications-development"
+    app_id_len:        u16                      // +0x98 0..43
+    flags:             u16                      // +0x9A CATALOG_FLAG_*
+    app_id:            u8[44]                   // +0x9C e.g. "ruby.showcase"
 end
-assert AppCatalogEntry.SIZE == 152
+assert AppCatalogEntry.SIZE == 200
 
 struct DisplayInfoMsg, layout=c
     header:            Header                   // +0x00 (16 B)
@@ -733,3 +745,106 @@ struct RemoteConfigVmo, layout=c
     paired_keys:       u8[128]                  // +0x40 4 x 32-byte Ed25519 client public keys
 end
 assert RemoteConfigVmo.SIZE == 192
+
+// ---- Global Menu Bar Wire Format ("GMNU" v1) & Standard Action IDs ----
+GLOBAL_MENU_MAGIC          = 0x554E4D47         // "GMNU" LE
+GLOBAL_MENU_VERSION        = 1
+GLOBAL_MENU_MAX_BYTES      = 32768              // 32 KiB security bound (>1000 items per surface)
+GLOBAL_MENU_INLINE_MAX     = 3840               // Inline threshold inside 4 KiB channel message
+
+// GlobalMenuSection.flags
+MENU_SEC_APP_TITLE         = 0x0001             // Bold primary app menu (first menu in Wingull bar)
+
+// GlobalMenuItem.flags
+MENU_ITEM_ENABLED          = 0x0001
+MENU_ITEM_CHECKED          = 0x0002
+MENU_ITEM_SEPARATOR        = 0x0004
+MENU_ITEM_DESTRUCTIVE      = 0x0008
+
+// Standard Global Menu Action IDs (1..999 reserved; >= 1000 custom app actions)
+MENU_ACT_ABOUT             = 1
+MENU_ACT_PREFERENCES       = 2
+MENU_ACT_HIDE              = 3
+MENU_ACT_QUIT              = 4
+
+MENU_ACT_NEW_WINDOW        = 10
+MENU_ACT_NEW_TAB           = 11
+MENU_ACT_OPEN              = 12
+MENU_ACT_SAVE              = 13
+MENU_ACT_SAVE_AS           = 14
+MENU_ACT_CLOSE_WINDOW      = 15
+
+MENU_ACT_UNDO              = 20
+MENU_ACT_REDO              = 21
+MENU_ACT_CUT               = 22
+MENU_ACT_COPY              = 23
+MENU_ACT_PASTE             = 24
+MENU_ACT_SELECT_ALL        = 25
+MENU_ACT_FIND              = 26
+
+MENU_ACT_ZOOM_IN           = 30
+MENU_ACT_ZOOM_OUT          = 31
+MENU_ACT_ZOOM_RESET        = 32
+MENU_ACT_TOGGLE_SIDEBAR    = 33
+MENU_ACT_FULLSCREEN        = 34
+MENU_ACT_REFRESH           = 35
+
+MENU_ACT_MINIMIZE          = 40
+MENU_ACT_ZOOM_WINDOW       = 41
+MENU_ACT_NEXT_WINDOW       = 42
+
+MENU_ACT_HELP              = 50
+MENU_ACT_SHORTCUTS         = 51
+
+MENU_ACT_CUSTOM_BASE       = 1000
+
+struct GlobalMenuHeader, layout=c
+    magic:             u32                      // +0x00 GLOBAL_MENU_MAGIC ("GMNU")
+    version:           u16                      // +0x04 GLOBAL_MENU_VERSION (1)
+    flags:             u16                      // +0x06 reserved (0)
+    total_bytes:       u32                      // +0x08 exact serialized byte length
+    menu_count:        u16                      // +0x0C number of GlobalMenuSection entries
+    item_count:        u16                      // +0x0E total GlobalMenuItem entries
+    sections_off:      u32                      // +0x10 byte offset to GlobalMenuSection[menu_count]
+    items_off:         u32                      // +0x14 byte offset to GlobalMenuItem[item_count]
+    strings_off:       u32                      // +0x18 byte offset to UTF-8 string pool
+    strings_bytes:     u32                      // +0x1C byte length of string pool
+end
+assert GlobalMenuHeader.SIZE == 32
+
+struct GlobalMenuSection, layout=c
+    title_off:         u32                      // +0x00 byte offset in string pool
+    title_len:         u16                      // +0x04 UTF-8 byte length
+    flags:             u16                      // +0x06 MENU_SEC_*
+    first_item:        u16                      // +0x08 first index in GlobalMenuItem[]
+    item_count:        u16                      // +0x0A number of items in this section
+end
+assert GlobalMenuSection.SIZE == 12
+
+struct GlobalMenuItem, layout=c
+    action_id:         u32                      // +0x00 MENU_ACT_* (non-zero unless MENU_ITEM_SEPARATOR)
+    label_off:         u32                      // +0x04 byte offset in string pool
+    shortcut_off:      u32                      // +0x08 byte offset in string pool
+    label_len:         u16                      // +0x0C UTF-8 byte length
+    shortcut_len:      u16                      // +0x0E UTF-8 byte length (0 = none)
+    flags:             u32                      // +0x10 MENU_ITEM_*
+end
+assert GlobalMenuItem.SIZE == 20
+
+struct ActiveMenuHeader, layout=c
+    header:            Header                   // +0x00 (16 B; kind=SHELL_ACTIVE_MENU, serial=menu_gen, aux=gmnu_bytes)
+    target_surface_id: u32                      // +0x10 active app surface_id (0 if desktop/no active app)
+    app_name_len:      u16                      // +0x14 0..47
+    app_id_len:        u16                      // +0x16 0..47
+    app_name:          u8[48]                   // +0x18 non-truncated display name / title fallback
+    app_id:            u8[48]                   // +0x48 app_id of active window
+end
+assert ActiveMenuHeader.SIZE == 120
+
+struct DockPinsHeader, layout=c
+    header:            Header                   // +0x00 (16 B; kind=SHELL_SET_DOCK_PINS, aux=payload_bytes)
+    pin_count:         u32                      // +0x10 number of NUL-terminated paths following (or in RO VmObj)
+    flags:             u32                      // +0x14 bit0 = DOCK_PINS_FLAG_PERSIST (user-initiated change)
+end
+assert DockPinsHeader.SIZE == 24
+DOCK_PINS_FLAG_PERSIST = 0x0001

@@ -12,6 +12,7 @@
 //   window.send_data_payload_handle.
 
 import "l0/types.asm" as typ
+import "l0/mm_types.asm" as mm
 import "l0/sys_types.asm" as st
 import "l0/ipc_types.asm" as ipc
 import "l0/syscalls.asm" as sc
@@ -257,6 +258,24 @@ contract send_data_payload_handle
     outputs   abi.ret0
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, abi.syscall_clobbers, flags
     stack_max 256
+    stack_net 0
+end
+
+// create_window(parent_channel) -> (ret0 = new_app_channel, ret1 = err_code)
+contract create_window
+    inputs    abi.arg0
+    outputs   abi.ret0, abi.ret1
+    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, abi.syscall_clobbers, flags
+    stack_max 256
+    stack_net 0
+end
+
+// hydro: function set_menu(channel: u64, gmnu_ptr: *const u8, gmnu_len: u32): i64
+contract set_menu
+    inputs    abi.arg0, abi.arg1, abi.arg2
+    outputs   abi.ret0
+    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, abi.syscall_clobbers, flags
+    stack_max 4096
     stack_net 0
 end
 
@@ -1265,6 +1284,290 @@ region text, align=16
                 a5 = 0
                 invoke usys.u_syscall5
                 r0 := r1
+            end
+            ret
+        end
+
+    // create_window(parent_channel) -> (ret0 = new_app_channel, ret1 = err_code)
+    // Allocates a fresh ChannelEnd pair and registers the peer end with Porygon via MSG_CREATE_WINDOW.
+    // The new channel inherits the caller's client_group_id and has full window capability.
+    align 4
+    create_window:
+        do
+            let parent_ch @ abi.s0, pory_end @ abi.s1, app_end @ abi.s2
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
+            if a0 == 0 then
+                r0 = 0
+                r1 = err.ERR_INVAL
+                ret
+            end
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, locals(ends: u64[2], hdr: u8[proto.Header.SIZE], desc: u8[ipc.ChanMsgDesc.SIZE], grant: u8[st.HandleGrant.SIZE]), align 16
+                parent_ch := a0
+                pory_end = 0
+                app_end = 0
+
+                a0 = sc.SYS_CHAN_CREATE
+                movi @a1, proto.HANDLE_SELF_JOB
+                a2 = 32
+                a3 = 0
+                addr_stack @a4, frame.ends
+                a5 = 0
+                invoke usys.u_syscall5
+                if r1 ~= err.OK then
+                    r0 = 0
+                    goto .cw_done
+                end
+
+                addr_stack @t0, frame.ends
+                pory_end = mem64[t0 + 0]
+                app_end = mem64[t0 + 8]
+
+                addr_stack @t0, frame.hdr
+                t1 = proto.MSG_CREATE_WINDOW
+                mem16[t0 + proto.Header.kind] = t1
+                t1 = 0
+                mem16[t0 + proto.Header.flags] = t1
+                t1 = proto.Header.SIZE
+                mem32[t0 + proto.Header.size] = t1:32
+                t1 = 0
+                mem32[t0 + proto.Header.serial] = t1:32
+                mem32[t0 + proto.Header.aux] = t1:32
+
+                addr_stack @a0, frame.grant
+                mem64[a0 + st.HandleGrant.src_handle] = pory_end
+                t1 = 0
+                mem32[a0 + st.HandleGrant.dst_slot] = t1:32
+                movi @t1, typ.RIGHT_READ | typ.RIGHT_WRITE | typ.RIGHT_WAIT | typ.RIGHT_INSPECT | typ.RIGHT_TRANSFER
+                mem32[a0 + st.HandleGrant.rights_mask] = t1:32
+                t1 = st.GRANT_MOVE
+                mem32[a0 + st.HandleGrant.flags] = t1:32
+                t1 = 0
+                mem32[a0 + st.HandleGrant.pad] = t1:32
+
+                addr_stack @a1, frame.desc
+                mem64[a1 + ipc.ChanMsgDesc.bytes_ptr] = t0
+                t1 = proto.Header.SIZE
+                mem32[a1 + ipc.ChanMsgDesc.bytes_len] = t1:32
+                mem64[a1 + ipc.ChanMsgDesc.handles_ptr] = a0
+                t1 = 1
+                mem32[a1 + ipc.ChanMsgDesc.handles_len] = t1:32
+                t1 = 0
+                mem32[a1 + ipc.ChanMsgDesc.flags] = t1:32
+                mem32[a1 + ipc.ChanMsgDesc.pad] = t1:32
+
+                a0 = sc.SYS_CHAN_SEND
+                a1 := parent_ch
+                addr_stack @a2, frame.desc
+                a3 = 0
+                a4 = 0
+                a5 = 0
+                invoke usys.u_syscall5
+                if r1 ~= err.OK then
+                    t0 := r1
+                    // Clean up both ends on failure (pory_end was not moved on error)
+                    a0 = sc.SYS_HANDLE_CLOSE
+                    a1 := pory_end
+                    a2 = 0
+                    a3 = 0
+                    a4 = 0
+                    a5 = 0
+                    invoke usys.u_syscall5
+                    a0 = sc.SYS_HANDLE_CLOSE
+                    a1 := app_end
+                    a2 = 0
+                    a3 = 0
+                    a4 = 0
+                    a5 = 0
+                    invoke usys.u_syscall5
+                    r0 = 0
+                    r1 := t0
+                    goto .cw_done
+                end
+
+                r0 := app_end
+                r1 = err.OK
+            .cw_done:
+            end
+            ret
+        end
+
+    // set_menu(channel, gmnu_ptr, gmnu_len) -> err
+    // Publishes a "GMNU" v1 global menu (inline when <= GLOBAL_MENU_INLINE_MAX, else moved RO VmObj).
+    // Passing gmnu_len == 0 clears the surface's custom menu.
+    align 4
+    set_menu:
+        do
+            let chan_h @ abi.s0, gptr @ abi.s1, glen @ abi.s2, vh @ abi.s3, va @ abi.s4, alen @ abi.s5
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
+            if a0 == 0 then
+                r0 = err.ERR_INVAL
+                ret
+            end
+            if a2 == 0 then
+                a1 = proto.MSG_SET_MENU
+                a2 = 0
+                a3 = 0
+                tail_invoke send_header
+            end
+            if a1 == 0 then
+                a1 = proto.MSG_SET_MENU
+                a2 = 0
+                a3 = 0
+                tail_invoke send_header
+            end
+            movi @t0, proto.GLOBAL_MENU_MAX_BYTES
+            if a2 >u t0 then
+                r0 = err.ERR_INVAL
+                ret
+            end
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, abi.s5, locals(buf: u8[proto.Header.SIZE + proto.GLOBAL_MENU_INLINE_MAX], desc: u8[ipc.ChanMsgDesc.SIZE], grant: u8[st.HandleGrant.SIZE]), align 16
+                chan_h := a0
+                gptr := a1
+                glen := a2
+                vh = 0
+                va = 0
+
+                // Fast path: inline inside channel message (0 VmObj allocations, 0 TLB shootdowns!)
+                movi @t0, proto.GLOBAL_MENU_INLINE_MAX
+                if glen <=u t0 then
+                    addr_stack @t0, frame.buf
+                    t1 = proto.MSG_SET_MENU
+                    mem16[t0 + proto.Header.kind] = t1
+                    t1 = 0
+                    mem16[t0 + proto.Header.flags] = t1
+                    t1 := glen
+                    t1 += proto.Header.SIZE
+                    mem32[t0 + proto.Header.size] = t1:32
+                    a0 = 0
+                    mem32[t0 + proto.Header.serial] = a0:32
+                    mem32[t0 + proto.Header.aux] = glen:32
+                    a0 := t0
+                    a0 += proto.Header.SIZE
+                    a1 = 0
+                    while a1 <u glen do
+                        a2 = mem8[gptr + a1]
+                        mem8[a0 + a1] = a2
+                        a1 += 1
+                    end
+                    a0 := chan_h
+                    a1 := t0
+                    a2 := t1
+                    a3 = 0
+                    invoke send_raw
+                    goto .sm_done
+                end
+
+                // Large menu (> 3840 B, up to 32 KiB): allocate & move RO VmObj
+                alen := glen
+                alen += 4095
+                alen &= ~4095
+
+                a0 = sc.SYS_VMOBJ_CREATE
+                movi @a1, proto.HANDLE_SELF_JOB
+                a2 := alen
+                a3 = 0
+                a4 = 0
+                a5 = 0
+                invoke usys.u_syscall5
+                if r1 ~= err.OK then
+                    r0 := r1
+                    goto .sm_done
+                end
+                vh := r0
+
+                movi @a0, proto.HANDLE_SELF_SPACE
+                a1 = 0
+                a2 := vh
+                a3 = 0
+                a4 := alen
+                a5 = mm.VM_PROT_READ | mm.VM_PROT_WRITE
+                invoke usys.u_sys_vm_map
+                if r1 ~= err.OK then
+                    t0 := r1
+                    a0 = sc.SYS_HANDLE_CLOSE
+                    a1 := vh
+                    a2 = 0
+                    a3 = 0
+                    a4 = 0
+                    a5 = 0
+                    invoke usys.u_syscall5
+                    r0 := t0
+                    goto .sm_done
+                end
+                va := r0
+
+                a1 = 0
+                while a1 <u glen do
+                    a2 = mem8[gptr + a1]
+                    mem8[va + a1] = a2
+                    a1 += 1
+                end
+
+                a0 = sc.SYS_VM_UNMAP
+                movi @a1, proto.HANDLE_SELF_SPACE
+                a2 := va
+                a3 := alen
+                a4 = 0
+                a5 = 0
+                invoke usys.u_syscall5
+
+                // Send Header + GRANT_MOVE attenuated RO VmObj
+                addr_stack @t0, frame.buf
+                t1 = proto.MSG_SET_MENU
+                mem16[t0 + proto.Header.kind] = t1
+                t1 = 0
+                mem16[t0 + proto.Header.flags] = t1
+                t1 = proto.Header.SIZE
+                mem32[t0 + proto.Header.size] = t1:32
+                t1 = 0
+                mem32[t0 + proto.Header.serial] = t1:32
+                mem32[t0 + proto.Header.aux] = glen:32
+
+                addr_stack @a0, frame.grant
+                mem64[a0 + st.HandleGrant.src_handle] = vh
+                t1 = 0
+                mem32[a0 + st.HandleGrant.dst_slot] = t1:32
+                movi @t1, typ.RIGHT_READ | typ.RIGHT_MAP | typ.RIGHT_INSPECT
+                mem32[a0 + st.HandleGrant.rights_mask] = t1:32
+                t1 = st.GRANT_MOVE
+                mem32[a0 + st.HandleGrant.flags] = t1:32
+                t1 = 0
+                mem32[a0 + st.HandleGrant.pad] = t1:32
+
+                addr_stack @a1, frame.desc
+                mem64[a1 + ipc.ChanMsgDesc.bytes_ptr] = t0
+                t1 = proto.Header.SIZE
+                mem32[a1 + ipc.ChanMsgDesc.bytes_len] = t1:32
+                mem64[a1 + ipc.ChanMsgDesc.handles_ptr] = a0
+                t1 = 1
+                mem32[a1 + ipc.ChanMsgDesc.handles_len] = t1:32
+                t1 = 0
+                mem32[a1 + ipc.ChanMsgDesc.flags] = t1:32
+                mem32[a1 + ipc.ChanMsgDesc.pad] = t1:32
+
+                a0 = sc.SYS_CHAN_SEND
+                a1 := chan_h
+                addr_stack @a2, frame.desc
+                a3 = 0
+                a4 = 0
+                a5 = 0
+                invoke usys.u_syscall5
+                if r1 ~= err.OK then
+                    t0 := r1
+                    a0 = sc.SYS_HANDLE_CLOSE
+                    a1 := vh
+                    a2 = 0
+                    a3 = 0
+                    a4 = 0
+                    a5 = 0
+                    invoke usys.u_syscall5
+                    r0 := t0
+                    goto .sm_done
+                end
+                r0 = err.OK
+            .sm_done:
             end
             ret
         end
