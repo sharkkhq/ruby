@@ -50,19 +50,19 @@ export const EXTRA_NONE: u32           = 0
 export const EXTRA_SETTINGS: u32       = 1               // ChannelEnd (system_settings)
 export const EXTRA_STORAGE: u32        = 2               // ChannelEnd (storage.exe Storage Protocol v1)
 
-export const ARENA_TOTAL_BYTES: u64    = 1572864         // 1.50 MiB Milotic arenas
+export const ARENA_TOTAL_BYTES: u64    = 2621440         // 2.50 MiB Milotic arenas
 export const KAHLUA_HEAP_BYTES: u64    = 1048576         // 1 MiB isolated Kahlua heap
 export const KAHLUA_INIT_FUEL: u64     = 2000000
 export const KAHLUA_CALLBACK_FUEL: u64 = 500000
 
-export const NODE_CAP: u32             = 1024
+export const NODE_CAP: u32             = 2048
 export const STR_CAP: u32              = 65536
-export const RULE_CAP: u32             = 640
-export const DECL_CAP: u32             = 2048
+export const RULE_CAP: u32             = 1024
+export const DECL_CAP: u32             = 3072
 export const TRACK_CAP: u32            = 256
 export const FONT_CACHE_CAP: u64       = 262144          // 256 KiB (>= MIN_CACHE_BYTES = 192,512 B)
-export const MEDIA_PIXELS_CAP: u64     = 12582912        // 12 MiB (up to 1920x1600 / 2560x1200 ARGB8888; auto-scaled JPEG for 4K/5K)
-export const MEDIA_SCRATCH_CAP: u64    = 16777216        // 16 MiB transient PNG/progressive-JPEG decode scratch
+export const MEDIA_PIXELS_CAP: u64     = 25165824        // 24 MiB (up to 2880x1620 ARGB8888; auto-scaled JPEG for 4K/5K)
+export const MEDIA_SCRATCH_CAP: u64    = 25165824        // 24 MiB transient PNG/progressive-JPEG decode scratch
 export const MEDIA_VEX_MAX: u64        = 65536           // 64 KiB max VEX media source
 export const MEDIA_VEX_SCRATCH_CAP: u64 = 8388608        // 8 MiB max transient large-VEX render scratch
 
@@ -136,6 +136,7 @@ export const NAT_UI_GET_KEYMAP: u32        = 162
 export const NAT_UI_IS_POPOVER_OPEN: u32   = 163
 export const NAT_UI_WORKER_CORES: u32      = 164
 export const NAT_UI_WORKER_SUBMIT: u32     = 165
+export const NAT_UI_SET_MEDIA_FIT: u32     = 166
 
 // Kahlua value layout mirrors (verified against user/kahlua/kahlua/kahlua_core.hydro)
 const KVAL_NIL: u32   = 0
@@ -282,6 +283,7 @@ export struct RunnerState
     prefs_text_scale:     u32
     prefs_natural_scroll: u32
     prefs_reduce_motion:  u32
+    prefs_flags:          u32
     keymap_pending:       u32
     keymap_req_id:        u32
     live_keymap_id:       u32
@@ -301,6 +303,7 @@ export struct RunnerState
     live_text_scale:      u32
     live_natural_scroll:  u32
     live_reduce_motion:   u32
+    live_dim_wallpaper:   u32
     has_live_prefs:       u32
     has_configured:       u32
     last_cb_theme:        u32
@@ -374,6 +377,36 @@ export struct StorageListItem
     _pad0:                u32
 end
 const assert(sizeof(StorageListItem) == 40)
+
+export struct MediaLoadArgs
+    node_id:  i32
+    max_w:    u32
+    max_h:    u32
+    fit_mode: u32
+    path_len: u64
+end
+const assert(sizeof(MediaLoadArgs) == 24)
+
+export struct DownsamplePlan
+    needed:      u32
+    dst_w:       u32
+    dst_h:       u32
+    src_x:       u32
+    src_y:       u32
+    src_w:       u32
+    src_h:       u32
+    _pad0:       u32
+    thumb_bytes: u64
+end
+const assert(sizeof(DownsamplePlan) == 40)
+
+export struct WallpaperTargetInfo
+    kind:     u32
+    aux:      u32
+    flags:    u32
+    spec_len: u32
+end
+const assert(sizeof(WallpaperTargetInfo) == 16)
 
 region text
 
@@ -624,6 +657,7 @@ region text
         runner.prefs_text_scale = 0xFFFFFFFF
         runner.prefs_natural_scroll = 0xFFFFFFFF
         runner.prefs_reduce_motion = 0xFFFFFFFF
+        runner.prefs_flags = 0
         runner.keymap_pending = 0
         runner.keymap_req_id = 0
         runner.live_keymap_id = 0
@@ -643,6 +677,7 @@ region text
         runner.live_text_scale = 0
         runner.live_natural_scroll = 1
         runner.live_reduce_motion = 0
+        runner.live_dim_wallpaper = 0
         runner.has_live_prefs = 0
         runner.has_configured = 0
         runner.last_cb_theme = color.THEME_LIGHT as u32
@@ -1085,6 +1120,16 @@ region text
         if req.reduce_motion ~= 0xFFFFFFFF then
             apply_pref_bool(req.reduce_motion, &runner.live_reduce_motion, &changed)
             milotic.set_reduce_motion(&runner.tree, runner.live_reduce_motion)
+        end
+        if (req.header.flags & (proto.PREF_FLAG_DIM_VALID as u16)) ~= 0 then
+            local dw: u32 = 0
+            if (req.header.flags & (proto.PREF_FLAG_DIM_WALLPAPER as u16)) ~= 0 then
+                dw = 1
+            end
+            if runner.live_dim_wallpaper ~= dw then
+                runner.live_dim_wallpaper = dw
+                changed = 1
+            end
         end
         runner.has_live_prefs = 1
         return changed
@@ -1553,6 +1598,7 @@ region text
             set_table_int_field(vm_ptr, tbl, "scale_pct", 9, scale_pct)
             set_table_bool_field(vm_ptr, tbl, "natural_scroll", 14, runner.live_natural_scroll)
             set_table_bool_field(vm_ptr, tbl, "reduce_motion", 13, runner.live_reduce_motion)
+            set_table_bool_field(vm_ptr, tbl, "dim_wallpaper", 13, runner.live_dim_wallpaper)
             set_table_int_field(vm_ptr, tbl, "night_light", 11, runner.live_night_light as i64)
             set_table_int_field(vm_ptr, tbl, "hot_corners", 11, runner.live_hot_corners as i64)
             set_table_int_field(vm_ptr, tbl, "dock_intellihide", 16, runner.live_dock_intellihide as i64)
@@ -1650,16 +1696,65 @@ region text
             runner.prefs_text_scale = 0xFFFFFFFF
             runner.prefs_natural_scroll = 0xFFFFFFFF
             runner.prefs_reduce_motion = 0xFFFFFFFF
-            if nargs >= 1 then runner.prefs_night_light = extract_pref_u32(arg_slot(vm, nargs, 0)) end
-            if nargs >= 2 then runner.prefs_hot_corners = extract_pref_u32(arg_slot(vm, nargs, 1)) end
-            if nargs >= 3 then runner.prefs_dock_intellihide = extract_pref_u32(arg_slot(vm, nargs, 2)) end
-            if nargs >= 4 then runner.prefs_onboarding_done = extract_pref_u32(arg_slot(vm, nargs, 3)) end
-            if nargs >= 5 then runner.prefs_clock_24h = extract_pref_u32(arg_slot(vm, nargs, 4)) end
-            if nargs >= 6 then runner.prefs_dnd = extract_pref_u32(arg_slot(vm, nargs, 5)) end
-            if nargs >= 7 then runner.prefs_dock_icon_size = extract_pref_u32(arg_slot(vm, nargs, 6)) end
-            if nargs >= 8 then runner.prefs_text_scale = extract_pref_u32(arg_slot(vm, nargs, 7)) end
-            if nargs >= 9 then runner.prefs_natural_scroll = extract_pref_u32(arg_slot(vm, nargs, 8)) end
-            if nargs >= 10 then runner.prefs_reduce_motion = extract_pref_u32(arg_slot(vm, nargs, 9)) end
+            runner.prefs_flags = 0
+            if nargs >= 1 and arg_slot(vm, nargs, 0).tag == KVAL_TABLE then
+                local ptbl: *u8 = arg_slot(vm, nargs, 0).data as *u8
+                if (ptbl as u64) ~= 0 then
+                    local fv: KValView
+                    table_get_field(vm_ptr, ptbl, "night_light", 11, &fv)
+                    runner.prefs_night_light = extract_pref_u32(&fv)
+                    table_get_field(vm_ptr, ptbl, "hot_corners", 11, &fv)
+                    runner.prefs_hot_corners = extract_pref_u32(&fv)
+                    table_get_field(vm_ptr, ptbl, "dock_intellihide", 16, &fv)
+                    runner.prefs_dock_intellihide = extract_pref_u32(&fv)
+                    table_get_field(vm_ptr, ptbl, "onboarding_done", 15, &fv)
+                    runner.prefs_onboarding_done = extract_pref_u32(&fv)
+                    table_get_field(vm_ptr, ptbl, "clock_24h", 9, &fv)
+                    runner.prefs_clock_24h = extract_pref_u32(&fv)
+                    table_get_field(vm_ptr, ptbl, "dnd_enabled", 11, &fv)
+                    runner.prefs_dnd = extract_pref_u32(&fv)
+                    if runner.prefs_dnd == 0xFFFFFFFF then
+                        table_get_field(vm_ptr, ptbl, "dnd", 3, &fv)
+                        runner.prefs_dnd = extract_pref_u32(&fv)
+                    end
+                    table_get_field(vm_ptr, ptbl, "dock_icon_size", 14, &fv)
+                    runner.prefs_dock_icon_size = extract_pref_u32(&fv)
+                    table_get_field(vm_ptr, ptbl, "text_scale", 10, &fv)
+                    runner.prefs_text_scale = extract_pref_u32(&fv)
+                    table_get_field(vm_ptr, ptbl, "natural_scroll", 14, &fv)
+                    runner.prefs_natural_scroll = extract_pref_u32(&fv)
+                    table_get_field(vm_ptr, ptbl, "reduce_motion", 13, &fv)
+                    runner.prefs_reduce_motion = extract_pref_u32(&fv)
+                    table_get_field(vm_ptr, ptbl, "dim_wallpaper", 13, &fv)
+                    local dw: u32 = extract_pref_u32(&fv)
+                    if dw ~= 0xFFFFFFFF then
+                        runner.prefs_flags = proto.PREF_FLAG_DIM_VALID as u32
+                        if dw ~= 0 then
+                            runner.prefs_flags |= (proto.PREF_FLAG_DIM_WALLPAPER as u32)
+                        end
+                    end
+                end
+            else
+                if nargs >= 1 then runner.prefs_night_light = extract_pref_u32(arg_slot(vm, nargs, 0)) end
+                if nargs >= 2 then runner.prefs_hot_corners = extract_pref_u32(arg_slot(vm, nargs, 1)) end
+                if nargs >= 3 then runner.prefs_dock_intellihide = extract_pref_u32(arg_slot(vm, nargs, 2)) end
+                if nargs >= 4 then runner.prefs_onboarding_done = extract_pref_u32(arg_slot(vm, nargs, 3)) end
+                if nargs >= 5 then runner.prefs_clock_24h = extract_pref_u32(arg_slot(vm, nargs, 4)) end
+                if nargs >= 6 then runner.prefs_dnd = extract_pref_u32(arg_slot(vm, nargs, 5)) end
+                if nargs >= 7 then runner.prefs_dock_icon_size = extract_pref_u32(arg_slot(vm, nargs, 6)) end
+                if nargs >= 8 then runner.prefs_text_scale = extract_pref_u32(arg_slot(vm, nargs, 7)) end
+                if nargs >= 9 then runner.prefs_natural_scroll = extract_pref_u32(arg_slot(vm, nargs, 8)) end
+                if nargs >= 10 then runner.prefs_reduce_motion = extract_pref_u32(arg_slot(vm, nargs, 9)) end
+                if nargs >= 11 then
+                    local dw: u32 = extract_pref_u32(arg_slot(vm, nargs, 10))
+                    if dw ~= 0xFFFFFFFF then
+                        runner.prefs_flags = proto.PREF_FLAG_DIM_VALID as u32
+                        if dw ~= 0 then
+                            runner.prefs_flags |= (proto.PREF_FLAG_DIM_WALLPAPER as u32)
+                        end
+                    end
+                end
+            end
             runner.prefs_pending = 1
             return 0
 
@@ -1987,23 +2082,207 @@ region text
         return 64, 64
     end
 
-    // Extract (node_id, path_len) for ui_load_media(id, gfs_path)
-    export function extract_media_args(runner: *const RunnerState, vm_ptr: *u8, nargs: u32, path_buf: *u8, path_cap: u64): (i32, u64)
+    function parse_media_fit_val(v: *const KValView): u32
+        if v.tag == KVAL_STR then
+            local sp, sl = extract_str(v)
+            if (sp as u64) ~= 0 then
+                if mtypes.bytes_equal(sp, sl, "cover", 5) or mtypes.bytes_equal(sp, sl, "zoom", 4) then
+                    return mtypes.MEDIA_FIT_COVER as u32
+                elseif mtypes.bytes_equal(sp, sl, "centered", 8) then
+                    return mtypes.MEDIA_FIT_CENTERED as u32
+                end
+            end
+            return mtypes.MEDIA_FIT_CONTAIN as u32
+        elseif v.tag == KVAL_INT then
+            local iv: i64 = v.data as i64
+            if iv == 1 then return mtypes.MEDIA_FIT_COVER as u32 end
+            if iv == 2 then return mtypes.MEDIA_FIT_CENTERED as u32 end
+        elseif v.tag == KVAL_FLOAT then
+            local iv: i64 = krt.rt_f64_to_i64(v.data)
+            if iv == 1 then return mtypes.MEDIA_FIT_COVER as u32 end
+            if iv == 2 then return mtypes.MEDIA_FIT_CENTERED as u32 end
+        end
+        return mtypes.MEDIA_FIT_CONTAIN as u32
+    end
+
+    function extract_opt_dim(v: *const KValView): u32
+        local iv: i64 = 0
+        if v.tag == KVAL_INT then
+            iv = v.data as i64
+        elseif v.tag == KVAL_FLOAT then
+            iv = krt.rt_f64_to_i64(v.data)
+        else
+            return 0
+        end
+        if iv <= 0 then return 0 end
+        if iv > 4096 then iv = 4096 end
+        return iv as u32
+    end
+
+    // Extract (node_id, path_len, max_w, max_h, fit_mode) for ui_load_media(id, path [, max_w, max_h, fit])
+    export function extract_media_load_args(runner: *const RunnerState, vm_ptr: *u8, nargs: u32, path_buf: *u8, path_cap: u64, out_args: *MediaLoadArgs): u32
+        out_args.node_id = -1
+        out_args.max_w = 0
+        out_args.max_h = 0
+        out_args.fit_mode = mtypes.MEDIA_FIT_CONTAIN as u32
+        out_args.path_len = 0
         if nargs < 2 then
-            return -1, 0
+            return 0
         end
         local vm: *VmView = vm_ptr as *VmView
         local nid: i32 = resolve_node_arg(&runner.tree, arg_slot(vm, nargs, 0))
         if nid < 0 then
-            return -1, 0
+            return 0
         end
-        local plen: u64 = extract_str_arg(vm_ptr, nargs, 1, path_buf, path_cap)
-        return nid, plen
+        out_args.node_id = nid
+        out_args.path_len = extract_str_arg(vm_ptr, nargs, 1, path_buf, path_cap)
+        if nargs >= 3 then
+            out_args.max_w = extract_opt_dim(arg_slot(vm, nargs, 2))
+        end
+        if nargs >= 4 then
+            out_args.max_h = extract_opt_dim(arg_slot(vm, nargs, 3))
+        end
+        if nargs >= 5 then
+            out_args.fit_mode = parse_media_fit_val(arg_slot(vm, nargs, 4))
+        end
+        return 1
+    end
+
+    // Extract (node_id, fit_mode) for ui_set_media_fit(id, fit)
+    export function extract_media_fit_args(runner: *const RunnerState, vm_ptr: *u8, nargs: u32): (i32, u32)
+        if nargs < 2 then
+            return -1, mtypes.MEDIA_FIT_CONTAIN as u32
+        end
+        local vm: *VmView = vm_ptr as *VmView
+        local nid: i32 = resolve_node_arg(&runner.tree, arg_slot(vm, nargs, 0))
+        if nid < 0 then
+            return -1, mtypes.MEDIA_FIT_CONTAIN as u32
+        end
+        return nid, parse_media_fit_val(arg_slot(vm, nargs, 1))
+    end
+
+    // Extract optional fit_mode for ui_set_wallpaper(target [, fit_mode])
+    export function extract_wallpaper_fit_arg(vm_ptr: *u8, nargs: u32, arg_idx: u32): u32
+        if arg_idx >= nargs then
+            return proto.WP_FIT_ZOOM as u32
+        end
+        local vm: *VmView = vm_ptr as *VmView
+        local v: *const KValView = arg_slot(vm, nargs, arg_idx)
+        if v.tag == KVAL_STR then
+            local sp, sl = extract_str(v)
+            if (sp as u64) ~= 0 then
+                if mtypes.bytes_equal(sp, sl, "centered", 8) then
+                    return proto.WP_FIT_CENTERED as u32
+                elseif mtypes.bytes_equal(sp, sl, "spanned", 7) then
+                    return proto.WP_FIT_SPANNED as u32
+                end
+            end
+            return proto.WP_FIT_ZOOM as u32
+        elseif v.tag == KVAL_INT then
+            local iv: i64 = v.data as i64
+            if iv == 1 then return proto.WP_FIT_CENTERED as u32 end
+            if iv == 2 then return proto.WP_FIT_SPANNED as u32 end
+        elseif v.tag == KVAL_FLOAT then
+            local iv: i64 = krt.rt_f64_to_i64(v.data)
+            if iv == 1 then return proto.WP_FIT_CENTERED as u32 end
+            if iv == 2 then return proto.WP_FIT_SPANNED as u32 end
+        end
+        return proto.WP_FIT_ZOOM as u32
+    end
+
+    function parse_hex_nibble(c: u8): i32
+        if c >= '0' and c <= '9' then return (c - '0') as i32 end
+        if c >= 'a' and c <= 'f' then return ((c - 'a') + 10) as i32 end
+        if c >= 'A' and c <= 'F' then return ((c - 'A') + 10) as i32 end
+        return -1
+    end
+
+    // Classify ui_set_wallpaper target into builtin/solid/fit (kind=1, 0 handles) or GFS file (kind=2, 1 RO VMO handle)
+    export function classify_wallpaper_target(target_ptr: *const u8, target_len: u64, fit_mode: u32, out_info: *WallpaperTargetInfo)
+        out_info.kind = 0
+        out_info.aux = 0
+        out_info.flags = 0
+        out_info.spec_len = 0
+        if (target_ptr as u64) == 0 or target_len == 0 then
+            return
+        end
+        local fit: u32 = fit_mode & 3
+        if fit > 2 then fit = 0 end
+        local slen: u64 = target_len
+        if slen > 128 then slen = 128 end
+
+        if mtypes.bytes_equal(target_ptr, target_len, "default:auto", 12) then
+            out_info.kind = 1
+            out_info.aux = proto.WP_AUX_AUTO as u32
+            out_info.flags = fit
+            out_info.spec_len = slen as u32
+            return
+        elseif mtypes.bytes_equal(target_ptr, target_len, "default:day", 11) then
+            out_info.kind = 1
+            out_info.aux = proto.WP_AUX_DAY as u32
+            out_info.flags = fit
+            out_info.spec_len = slen as u32
+            return
+        elseif mtypes.bytes_equal(target_ptr, target_len, "default:night", 13) then
+            out_info.kind = 1
+            out_info.aux = proto.WP_AUX_NIGHT as u32
+            out_info.flags = fit
+            out_info.spec_len = slen as u32
+            return
+        elseif mtypes.bytes_equal(target_ptr, target_len, "default:solid", 13) then
+            out_info.kind = 1
+            out_info.aux = proto.WP_AUX_SOLID_ACCENT as u32
+            out_info.flags = fit
+            out_info.spec_len = slen as u32
+            return
+        elseif mtypes.bytes_equal(target_ptr, target_len, "fit:zoom", 8) then
+            out_info.kind = 1
+            out_info.aux = proto.WP_AUX_FIT_ONLY as u32
+            out_info.flags = proto.WP_FIT_ZOOM as u32
+            out_info.spec_len = 0
+            return
+        elseif mtypes.bytes_equal(target_ptr, target_len, "fit:centered", 12) then
+            out_info.kind = 1
+            out_info.aux = proto.WP_AUX_FIT_ONLY as u32
+            out_info.flags = proto.WP_FIT_CENTERED as u32
+            out_info.spec_len = 0
+            return
+        elseif mtypes.bytes_equal(target_ptr, target_len, "fit:spanned", 11) then
+            out_info.kind = 1
+            out_info.aux = proto.WP_AUX_FIT_ONLY as u32
+            out_info.flags = proto.WP_FIT_SPANNED as u32
+            out_info.spec_len = 0
+            return
+        elseif target_len == 13 and mtypes.bytes_equal(target_ptr, 7, "solid:#", 7) then
+            local rgb: u32 = 0
+            local valid: bool = true
+            for i in 0 ..< (6 as u64) do
+                local nib: i32 = parse_hex_nibble(target_ptr[(7 as u64) + i])
+                if nib < 0 then
+                    valid = false
+                    break
+                end
+                rgb = (rgb << 4) | (nib as u32)
+            end
+            if valid then
+                out_info.kind = 1
+                out_info.aux = (proto.WP_AUX_SOLID_RGB_MASK as u32) | rgb
+                out_info.flags = fit
+                out_info.spec_len = 13
+                return
+            end
+        end
+
+        out_info.kind = 2
+        out_info.aux = 0
+        out_info.flags = fit
+        out_info.spec_len = slen as u32
     end
 
     // Probe encoded media header to size exact 4 KiB-aligned pixel buffer & transient decode scratch.
+    // Optional target hints (max_w, max_h): for JPEGs, chooses 1/4 or 1/2 IDCT scale_shift when >= target.
     // Returns 1 if format/header is valid and within caps, 0 otherwise.
-    export function probe_media_alloc(src_ptr: *const u8, src_len: u64, out_pixels_bytes: *u64, out_scratch_bytes: *u64): u32
+    export function probe_media_alloc(src_ptr: *const u8, src_len: u64, max_w: u32, max_h: u32, out_pixels_bytes: *u64, out_scratch_bytes: *u64): u32
         if (out_pixels_bytes as u64) == 0 or (out_scratch_bytes as u64) == 0 then
             return 0
         end
@@ -2021,6 +2300,7 @@ region text
             local w: u32 = read_u32_be(src_ptr, 16)
             local h: u32 = read_u32_be(src_ptr, 20)
             local bit_depth: u8 = src_ptr[24]
+            local color_type: u8 = src_ptr[25]
             if w == 0 or h == 0 or w > 4096 or h > 4096 then
                 return 0
             end
@@ -2028,9 +2308,18 @@ region text
             if pix > MEDIA_PIXELS_CAP then
                 return 0
             end
-            local bpp: u64 = 4
+            local channels: u64 = 4
+            match color_type
+            when 0 then channels = 1
+            when 2 then channels = 3
+            when 3 then channels = 1
+            when 4 then channels = 2
+            when 6 then channels = 4
+            else channels = 4
+            end
+            local bpp: u64 = channels
             if bit_depth == 16 then
-                bpp = 8
+                bpp = channels * 2
             end
             local scr: u64 = 75776 + ((h as u64) * (1 + ((w as u64) * bpp))) + ((h as u64) * 8) + src_len
             if scr > MEDIA_SCRATCH_CAP then
@@ -2041,13 +2330,21 @@ region text
             return 1
         end
 
-        // 2. JPEG: SOI (0xFF 0xD8 0xFF) with exact s in 0..=2 auto-scale matching jpeg.decode_rgba8
+        // 2. JPEG: SOI (0xFF 0xD8 0xFF) with optional (max_w, max_h) 1/4 or 1/2 IDCT scale_shift hint
         if src_len >= 16 and src_ptr[0] == 0xFF and src_ptr[1] == 0xD8 and src_ptr[2] == 0xFF then
             local jinfo: jpeg.JpegInfo
             if jpeg.probe(src_ptr, src_len, &jinfo) == 0 then
                 return 0
             end
-            for s in 0 ..< (3 as u32) do
+            local min_shift: u32 = 0
+            if max_w > 0 and max_h > 0 then
+                if (jinfo.width >> 2) >= max_w and (jinfo.height >> 2) >= max_h then
+                    min_shift = 2
+                elseif (jinfo.width >> 1) >= max_w and (jinfo.height >> 1) >= max_h then
+                    min_shift = 1
+                end
+            end
+            for s in min_shift ..< (3 as u32) do
                 local round_add: u32 = ((1 as u32) << s) - 1
                 local ow: u32 = (jinfo.width + round_add) >> s
                 local oh: u32 = (jinfo.height + round_add) >> s
@@ -2113,31 +2410,136 @@ region text
         return 0
     end
 
-    // Returns transient RW scratch size (4 KiB aligned, <= 8 MiB) needed when rendering a large VEX media node
-    // that exceeds the base arena's vec_scratch_len, or 0 when base arena scratch suffices.
-    export function media_vex_scratch_needed(runner: *const RunnerState): u64
-        if runner.media_kind ~= mtypes.MEDIA_KIND_VEX or runner.media_node_id < 0 then
+    // Compute decode-time downsampling geometry for RGBA media slots when max_w/max_h hints are supplied
+    export function compute_downsample_plan(dec_w: u32, dec_h: u32, max_w: u32, max_h: u32, fit_mode: u32, out_plan: *DownsamplePlan)
+        out_plan.needed = 0
+        out_plan.dst_w = dec_w
+        out_plan.dst_h = dec_h
+        out_plan.src_x = 0
+        out_plan.src_y = 0
+        out_plan.src_w = dec_w
+        out_plan.src_h = dec_h
+        out_plan._pad0 = 0
+        out_plan.thumb_bytes = 0
+
+        if dec_w == 0 or dec_h == 0 or max_w == 0 or max_h == 0 then
+            return
+        end
+        if dec_w <= max_w and dec_h <= max_h then
+            return
+        end
+
+        local dw: u32 = dec_w
+        local dh: u32 = dec_h
+        local sx: u32 = 0
+        local sy: u32 = 0
+        local sw: u32 = dec_w
+        local sh: u32 = dec_h
+
+        if fit_mode == (mtypes.MEDIA_FIT_COVER as u32) then
+            if dw > max_w then dw = max_w end
+            if dh > max_h then dh = max_h end
+            if dw < 1 then dw = 1 end
+            if dh < 1 then dh = 1 end
+            if (dec_w as i64) * (dh as i64) > (dec_h as i64) * (dw as i64) then
+                sh = dec_h
+                local cw: i64 = math.divide_signed_64((dec_h as i64) * (dw as i64), dh as i64)
+                if cw < 1 then cw = 1 end
+                if cw > (dec_w as i64) then cw = dec_w as i64 end
+                sw = cw as u32
+                sx = (dec_w - sw) >> 1
+                sy = 0
+            else
+                sw = dec_w
+                local ch: i64 = math.divide_signed_64((dec_w as i64) * (dh as i64), dw as i64)
+                if ch < 1 then ch = 1 end
+                if ch > (dec_h as i64) then ch = dec_h as i64 end
+                sh = ch as u32
+                sx = 0
+                sy = (dec_h - sh) >> 1
+            end
+        else
+            if (dec_w as i64) * (max_h as i64) > (dec_h as i64) * (max_w as i64) then
+                dw = max_w
+                local nh: i64 = math.divide_signed_64((dec_h as i64) * (max_w as i64), dec_w as i64)
+                if nh < 1 then nh = 1 end
+                if nh > (max_h as i64) then nh = max_h as i64 end
+                dh = nh as u32
+            else
+                dh = max_h
+                local nw: i64 = math.divide_signed_64((dec_w as i64) * (max_h as i64), dec_h as i64)
+                if nw < 1 then nw = 1 end
+                if nw > (max_w as i64) then nw = max_w as i64 end
+                dw = nw as u32
+            end
+        end
+
+        out_plan.needed = 1
+        out_plan.dst_w = dw
+        out_plan.dst_h = dh
+        out_plan.src_x = sx
+        out_plan.src_y = sy
+        out_plan.src_w = sw
+        out_plan.src_h = sh
+        out_plan.thumb_bytes = align_4k((dw as u64) * (dh as u64) * 4)
+    end
+
+    // Bilinearly downsample decoded premultiplied ARGB8888 pixels into a freshly zeroed thumbnail VMO
+    export function downsample_rgba_pixels(src_va: *const u8, src_stride_px: u32, dst_va: *u8, plan: *const DownsamplePlan)
+        if (src_va as u64) == 0 or (dst_va as u64) == 0 or plan.dst_w == 0 or plan.dst_h == 0 then
+            return
+        end
+        local bsurf: blit.BlitSurface
+        blit.surface_init(&bsurf, dst_va as *u32, plan.dst_w, plan.dst_h, plan.dst_w)
+        local src_off: u64 = (((plan.src_y as u64) * (src_stride_px as u64)) + (plan.src_x as u64)) * 4
+        local bspec: surf.RetinaBlitSpec = {
+            src_pixels = (src_va as u64) + src_off,
+            src_width = plan.src_w,
+            src_height = plan.src_h,
+            src_stride_px = src_stride_px,
+            dst_x = 0,
+            dst_y = 0,
+            dst_width = plan.dst_w as i32,
+            dst_height = plan.dst_h as i32,
+            corner_radius = 0,
+            flags = (surf.BLIT_FLAG_PREMUL as u32) | (surf.BLIT_FLAG_BILINEAR as u32),
+            _pad = 0,
+        }
+        surf.blit_retina(&bsurf, &bspec)
+    end
+
+    // Returns transient RW scratch size (4 KiB aligned, <= 8 MiB) needed when rendering large VEX media slots
+    // that exceed the base arena's vec_scratch_len, or 0 when base arena scratch suffices.
+    export function media_vex_scratch_needed(runner: *const RunnerState, slots: *const mtypes.MediaSlot, slot_count: u32): u64
+        if (slots as u64) == 0 or slot_count == 0 then
             return 0
         end
-        if (runner.media_node_id as u32) >= runner.tree.node_count then
+        local max_need: u64 = 0
+        for i in 0 ..< (slot_count as u64) do
+            local sl: *const mtypes.MediaSlot = &slots[i]
+            if sl.kind == mtypes.MEDIA_SLOT_VEX and (sl.data as u64) ~= 0 and sl.node_id >= 0 then
+                if (sl.node_id as u32) < runner.tree.node_count then
+                    local node: *const mtypes.Node = mtypes.node_const(&runner.tree, sl.node_id)
+                    local w: i32 = node.box_px.w
+                    local h: i32 = node.box_px.h
+                    if w > 0 and h > 0 then
+                        if w > 4096 then w = 4096 end
+                        if h > 4096 then h = 4096 end
+                        local need: u64 = align_4k(262144 + ((w as u64) * (h as u64) * 9))
+                        if need > MEDIA_VEX_SCRATCH_CAP then
+                            need = MEDIA_VEX_SCRATCH_CAP
+                        end
+                        if need > max_need then
+                            max_need = need
+                        end
+                    end
+                end
+            end
+        end
+        if max_need <= runner.vec_scratch_len then
             return 0
         end
-        local node: *const mtypes.Node = mtypes.node_const(&runner.tree, runner.media_node_id)
-        local w: i32 = node.box_px.w
-        local h: i32 = node.box_px.h
-        if w <= 0 or h <= 0 then
-            return 0
-        end
-        if w > 4096 then w = 4096 end
-        if h > 4096 then h = 4096 end
-        local need: u64 = align_4k(262144 + ((w as u64) * (h as u64) * 9))
-        if need > MEDIA_VEX_SCRATCH_CAP then
-            need = MEDIA_VEX_SCRATCH_CAP
-        end
-        if need <= runner.vec_scratch_len then
-            return 0
-        end
-        return need
+        return max_need
     end
 
     // Decode raw GFS file bytes (.png, .jpg, .qoi, .vex, or .app GRD1 bundle) into caller-owned pixel & transient scratch buffers

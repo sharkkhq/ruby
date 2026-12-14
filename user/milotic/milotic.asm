@@ -116,11 +116,27 @@ struct OpenReader, layout=c
 end
 assert OpenReader.SIZE == 40
 
+MAX_MEDIA_SLOTS = 24
+
+struct MediaHostSlot, layout=c
+    vmo_h:               u64            // +0x00 RW VmObj handle (0 = slot free)
+    va:                  u64            // +0x08 mapped VA
+    bytes:               u64            // +0x10 exact page-aligned mapped byte length
+end
+assert MediaHostSlot.SIZE == 24
+
+struct DecodedMediaTmp, layout=c
+    pix_h:               u64            // +0x00 decoded pixel/vex VmObj handle
+    pix_va:              u64            // +0x08 mapped VA
+    pix_bytes:           u64            // +0x10 exact page-aligned byte length
+end
+assert DecodedMediaTmp.SIZE == 24
+
 struct RuntimeState, layout=c
     pool:                rt.SurfacePool // +0x00  (376 B: backing VmObj, old pool, native_w/h, cursor, frame pacing, prev_dirty_rects, pending_serial)
     port_h:              u64            // +0x68
     toast_timer_id:      u64            // +0x70
-    arena_vmo_h:         u64            // +0x78  1.50 MiB Milotic arenas VmObj
+    arena_vmo_h:         u64            // +0x78  2.50 MiB Milotic arenas VmObj
     arena_va:            u64            // +0x80
     kheap_vmo_h:         u64            // +0x88  1 MiB isolated Kahlua heap VmObj
     kheap_va:            u64            // +0x90
@@ -135,29 +151,30 @@ struct RuntimeState, layout=c
     fs_port_h:           u64            // +0xD0  optional Port slot passed to storage.*
     settings_h:          u64            // +0xD8  optional system_settings ChannelEnd (Slot 7)
     storage_h:           u64            // +0xE0  optional Storage Protocol v1 ChannelEnd (Slot 8)
-    media_vmo_h:         u64            // +0xE8  on-demand header-sized decoded media RW VmObj
-    media_va:            u64            // +0xF0  mapped VA of media_vmo_h
-    media_bytes:         u64            // +0xF8  exact mapped byte length of media_vmo_h
-    extra_kind:          u32            // +0x100
-    _pad0:               u32            // +0x104
-    custom_font_vmo:     u64            // +0x108 active hot-swapped GLYF RO VmObj handle
-    custom_font_va:      u64            // +0x110 mapped RO VA of custom_font_vmo
-    custom_font_mlen:    u64            // +0x118 mapped byte length of custom_font_vmo
-    app_timer_id:        u64            // +0x120 active periodic app timer id (0 = unarmed)
-    has_telemetry:       u32            // +0x128 1 if Slot 9 read-only OBJ_DEVICE telemetry handle is present
-    anim_timer_armed:    u32            // +0x12C 1 if one-shot KEY_ANIM_TIMER is armed (0 = 0% idle CPU)
-    anim_timer_id:       u64            // +0x130 active KEY_ANIM_TIMER timer id (0 = unarmed)
-    anim_timer_is_long:  u32            // +0x138 1 if armed delay > ANIM_FRAME_NS (e.g. tooltip hover wait)
-    _pad1:               u32            // +0x13C
-    anim_timer_deadline: u64            // +0x140 monotonic deadline of active KEY_ANIM_TIMER
-    pending_send_tx:     u64            // +0x250 active tx_end handle during __sdk_fulfill_offer
+    extra_kind:          u32            // +0xE8
+    _pad0:               u32            // +0xEC
+    custom_font_vmo:     u64            // +0xF0  active hot-swapped GLYF RO VmObj handle
+    custom_font_va:      u64            // +0xF8  mapped RO VA of custom_font_vmo
+    custom_font_mlen:    u64            // +0x100 mapped byte length of custom_font_vmo
+    app_timer_id:        u64            // +0x108 active periodic app timer id (0 = unarmed)
+    has_telemetry:       u32            // +0x110 1 if Slot 9 read-only OBJ_DEVICE telemetry handle is present
+    anim_timer_armed:    u32            // +0x114 1 if one-shot KEY_ANIM_TIMER is armed (0 = 0% idle CPU)
+    anim_timer_id:       u64            // +0x118 active KEY_ANIM_TIMER timer id (0 = unarmed)
+    anim_timer_is_long:  u32            // +0x120 1 if armed delay > ANIM_FRAME_NS (e.g. tooltip hover wait)
+    _pad1:               u32            // +0x124
+    anim_timer_deadline: u64            // +0x128 monotonic deadline of active KEY_ANIM_TIMER
+    pending_send_tx:     u64            // +0x238 active tx_end handle during __sdk_fulfill_offer
     xfers:               u8[MAX_INFLIGHT_TRANSFERS * InflightTransfer.SIZE]
     readers:             u8[MAX_READERS * OpenReader.SIZE]
-    has_network:         u32            // +0x328 1 if Slot 12 HANDLE_NETWORK ChannelEnd is present
-    _pad2:               u32            // +0x32C
-    volumes_h:           u64            // +0x330 optional /Volumes OSP v1 ChannelEnd (Slot 11)
+    has_network:         u32            // +0x310 1 if Slot 12 HANDLE_NETWORK ChannelEnd is present
+    _pad2:               u32            // +0x314
+    volumes_h:           u64            // +0x318 optional /Volumes OSP v1 ChannelEnd (Slot 11)
+    media_next_evict:    u32            // +0x328 round-robin eviction cursor (0..MAX_MEDIA_SLOTS-1)
+    _pad_media:          u32            // +0x32C
+    media_host_slots:    u8[MAX_MEDIA_SLOTS * MediaHostSlot.SIZE]
+    media_paint_slots:   u8[MAX_MEDIA_SLOTS * mtypes.MediaSlot.SIZE]
 end
-assert RuntimeState.SIZE == 0x340
+assert RuntimeState.SIZE == 0x870
 
 struct WorkerJobSlot, layout=c
     state:      u32                     // +0x00  0=free, 1=queued/running, 2=done (atomic acquire/release)
@@ -290,19 +307,75 @@ contract os_fs_stat
     stack_net 0
 end
 
-contract os_decode_media_from_mem
-    inputs    abi.arg0, abi.arg1, abi.arg2
+contract free_media_slot
+    inputs    abi.arg0
+    outputs   none
+    clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
+    stack_max 512
+    stack_net 0
+end
+
+contract free_all_media_slots
+    inputs    none
+    outputs   none
+    clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
+    stack_max 768
+    stack_net 0
+end
+
+contract scrub_dead_media_slots
+    inputs    none
+    outputs   none
+    clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
+    stack_max 768
+    stack_net 0
+end
+
+contract find_media_slot_for_node
+    inputs    abi.arg0
+    outputs   abi.ret0
+    clobbers  abi.volatile_gp, flags
+    stack_max 64
+    stack_net 0
+end
+
+contract alloc_media_slot_for_node
+    inputs    abi.arg0
+    outputs   abi.ret0
+    clobbers  abi.volatile_gp, flags
+    stack_max 64
+    stack_net 0
+end
+
+contract evict_one_media_slot
+    inputs    none
     outputs   abi.ret0
     clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
-    stack_max 2048
+    stack_max 768
+    stack_net 0
+end
+
+contract os_decode_media_raw
+    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5
+    outputs   abi.ret0
+    clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
+    stack_max 2560
+    stack_net 0
+end
+
+contract os_commit_media_slot
+    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
+    outputs   abi.ret0
+    clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
+    stack_max 3072
     stack_net 0
 end
 
 contract os_load_media
-    inputs    abi.arg0, abi.arg1, abi.arg2
+    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5
     outputs   abi.ret0
     clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
-    stack_max 7680
+    stack_max 8192
     stack_net 0
 end
 
@@ -442,10 +515,10 @@ contract worker_shutdown_if_init
 end
 
 contract os_set_wallpaper
-    inputs    abi.arg0, abi.arg1
+    inputs    abi.arg0, abi.arg1, abi.arg2
     outputs   abi.ret0
     clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
-    stack_max 7168
+    stack_max 7680
     stack_net 0
 end
 
@@ -629,6 +702,7 @@ region rodata, alloc, align=16
     str_ui_focus:             byte "ui_focus"
     str_ui_scroll_to:         byte "ui_scroll_to"
     str_ui_load_media:        byte "ui_load_media"
+    str_ui_set_media_fit:     byte "ui_set_media_fit"
     str_ui_text_insert:       byte "ui_text_insert"
     str_ui_text_wrap:         byte "ui_text_wrap"
     str_ui_text_backspace:    byte "ui_text_backspace"
@@ -728,9 +802,6 @@ region rodata, alloc, align=16
     str_http_cb:              byte "_sdk_on_http_raw(_http_m,_http_h,_http_b);_http_m=nil;_http_h=nil;_http_b=nil"
     str_http_cb_end:
     str_sdk_xfer_data:        byte "__sdk_xfer_data"
-    str_wp_day:               byte "default:day"
-    str_wp_night:             byte "default:night"
-    str_wp_solid:             byte "default:solid"
     str_app_toml:             byte "app.toml"
     str_icon_vex:             byte "icon.vex"
     str_volumes:              byte "Volumes"
@@ -1810,19 +1881,284 @@ region text, exec, align=16
             ret
         end
 
-    // os_decode_media_from_mem(node_id: i32, src_ptr, src_len) -> ret0 = 1 ok, 0 fail
-    // Shared transactional header-sized pixel + transient scratch VMO decode path for os_load_media & os_reader_load_media.
+    // ---- Multi-Slot Downsampled Media Table (MAX_MEDIA_SLOTS = 24) ----
+
+    // free_media_slot(idx: u64) — unmaps & closes slot VMO, zeroes host & paint slot, sets node_id = -1
     align 4
-    os_decode_media_from_mem:
+    free_media_slot:
         do
-            let nid @ abi.s0, src_p @ abi.s1, src_l @ abi.s2, ok @ abi.s3
-            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2
+            let t0 @ abi.t0, t1 @ abi.t1
+            if a0 >=u MAX_MEDIA_SLOTS then
+                ret
+            end
+            frame save abi.lr, align 16
+                // Compute host slot pointer & paint slot pointer
+                t0 := a0
+                t1 = MediaHostSlot.SIZE
+                t0 *= t1
+                addr @t1, rstate
+                t1 += RuntimeState.media_host_slots
+                t1 += t0
+                a2 := t1
+
+                // Zero paint slot & set node_id = -1
+                t0 := a0
+                t0 <<= 5                        // MediaSlot.SIZE == 32
+                addr @t1, rstate
+                t1 += RuntimeState.media_paint_slots
+                t1 += t0
+                a0 = 0
+                mem64[t1 + 0] = a0
+                mem64[t1 + 8] = a0
+                mem64[t1 + 16] = a0
+                mem64[t1 + 24] = a0
+                a0 = -1
+                mem32[t1 + mtypes.MediaSlot.node_id] = a0:32
+
+                // Snapshot & zero host slot, then free VMO if active
+                a0 = mem64[a2 + MediaHostSlot.vmo_h]
+                a1 = mem64[a2 + MediaHostSlot.va]
+                t0 = mem64[a2 + MediaHostSlot.bytes]
+                t1 = 0
+                mem64[a2 + MediaHostSlot.vmo_h] = t1
+                mem64[a2 + MediaHostSlot.va] = t1
+                mem64[a2 + MediaHostSlot.bytes] = t1
+                if a0 ~= 0 then
+                    a2 := t0
+                    invoke rt.free_vmo
+                end
+            end
+            ret
+        end
+
+    // free_all_media_slots() — releases all 24 media slots cleanly on exit teardown
+    align 4
+    free_all_media_slots:
+        do
+            let i @ abi.s0, a0 @ abi.arg0
+            frame save abi.lr, abi.s0, align 16
+                i = 0
+                while i <u MAX_MEDIA_SLOTS do
+                    a0 := i
+                    invoke free_media_slot
+                    i += 1
+                end
+            end
+            ret
+        end
+
+    // scrub_dead_media_slots() — frees any active slot whose node_id is out of range or no longer Tag.Vector
+    align 4
+    scrub_dead_media_slots:
+        do
+            let i @ abi.s0, a0 @ abi.arg0, t0 @ abi.t0, t1 @ abi.t1
+            frame save abi.lr, abi.s0, align 16
+                i = 0
+                while i <u MAX_MEDIA_SLOTS do
+                    t0 := i
+                    t1 = MediaHostSlot.SIZE
+                    t0 *= t1
+                    addr @t1, rstate
+                    t1 += RuntimeState.media_host_slots
+                    t1 += t0
+                    t0 = mem64[t1 + MediaHostSlot.vmo_h]
+                    if t0 ~= 0 then
+                        t0 := i
+                        t0 <<= 5
+                        addr @t1, rstate
+                        t1 += RuntimeState.media_paint_slots
+                        t1 += t0
+                        a0 = smem32[t1 + mtypes.MediaSlot.node_id]
+                        if a0 <s 0 then
+                            a0 := i
+                            invoke free_media_slot
+                        else
+                            addr @t0, runner
+                            t1:32 = mem32[t0 + rcore.RunnerState.tree + mtypes.Tree.node_count]
+                            if a0 >=u t1 then
+                                a0 := i
+                                invoke free_media_slot
+                            else
+                                t1 = mem64[t0 + rcore.RunnerState.tree + mtypes.Tree.nodes]
+                                if t1 == 0 then
+                                    a0 := i
+                                    invoke free_media_slot
+                                else
+                                    movi @t0, mtypes.Node.SIZE
+                                    a0 *= t0
+                                    t1 += a0
+                                    t0 = mem8[t1 + mtypes.Node.tag]
+                                    if t0 ~= mtypes.Tag__Vector then
+                                        a0 := i
+                                        invoke free_media_slot
+                                    end
+                                end
+                            end
+                        end
+                    end
+                    i += 1
+                end
+            end
+            ret
+        end
+
+    // find_media_slot_for_node(node_id: i32) -> ret0 = slot index 0..23 or -1
+    align 4
+    find_media_slot_for_node:
+        do
+            let a0 @ abi.arg0, r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1, a1 @ abi.arg1, a2 @ abi.arg2
+            if a0 <s 0 then
+                r0 = -1
+                ret
+            end
+            a1 = 0
+            while a1 <u MAX_MEDIA_SLOTS do
+                t0 := a1
+                t1 = MediaHostSlot.SIZE
+                t0 *= t1
+                addr @t1, rstate
+                t1 += RuntimeState.media_host_slots
+                t1 += t0
+                t0 = mem64[t1 + MediaHostSlot.vmo_h]
+                if t0 ~= 0 then
+                    t0 := a1
+                    t0 <<= 5
+                    addr @t1, rstate
+                    t1 += RuntimeState.media_paint_slots
+                    t1 += t0
+                    a2 = smem32[t1 + mtypes.MediaSlot.node_id]
+                    if a2 == a0 then
+                        r0 := a1
+                        ret
+                    end
+                end
+                a1 += 1
+            end
+            r0 = -1
+            ret
+        end
+
+    // alloc_media_slot_for_node(node_id: i32) -> ret0 = slot index 0..23 (in-place, first free, or round-robin evict)
+    align 4
+    alloc_media_slot_for_node:
+        do
+            let a0 @ abi.arg0, r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1, a1 @ abi.arg1, a2 @ abi.arg2
+            // 1. Existing slot for node_id?
+            a1 = 0
+            while a1 <u MAX_MEDIA_SLOTS do
+                t0 := a1
+                t1 = MediaHostSlot.SIZE
+                t0 *= t1
+                addr @t1, rstate
+                t1 += RuntimeState.media_host_slots
+                t1 += t0
+                t0 = mem64[t1 + MediaHostSlot.vmo_h]
+                if t0 ~= 0 then
+                    t0 := a1
+                    t0 <<= 5
+                    addr @t1, rstate
+                    t1 += RuntimeState.media_paint_slots
+                    t1 += t0
+                    a2 = smem32[t1 + mtypes.MediaSlot.node_id]
+                    if a2 == a0 then
+                        r0 := a1
+                        ret
+                    end
+                end
+                a1 += 1
+            end
+            // 2. First free slot?
+            a1 = 0
+            while a1 <u MAX_MEDIA_SLOTS do
+                t0 := a1
+                t1 = MediaHostSlot.SIZE
+                t0 *= t1
+                addr @t1, rstate
+                t1 += RuntimeState.media_host_slots
+                t1 += t0
+                t0 = mem64[t1 + MediaHostSlot.vmo_h]
+                if t0 == 0 then
+                    r0 := a1
+                    ret
+                end
+                a1 += 1
+            end
+            // 3. Evict oldest round-robin slot
+            addr @t0, rstate
+            r0:32 = mem32[t0 + RuntimeState.media_next_evict]
+            if r0 >=u MAX_MEDIA_SLOTS then
+                r0 = 0
+            end
+            t1 := r0
+            t1 += 1
+            if t1 >=u MAX_MEDIA_SLOTS then
+                t1 = 0
+            end
+            mem32[t0 + RuntimeState.media_next_evict] = t1:32
+            ret
+        end
+
+    // evict_one_media_slot() -> ret0 = 1 if an active slot was evicted, 0 if all slots empty
+    align 4
+    evict_one_media_slot:
+        do
+            let cnt @ abi.s0, idx @ abi.s1, a0 @ abi.arg0, r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
+            frame save abi.lr, abi.s0, abi.s1, align 16
+                addr @t0, rstate
+                idx:32 = mem32[t0 + RuntimeState.media_next_evict]
+                if idx >=u MAX_MEDIA_SLOTS then
+                    idx = 0
+                end
+                cnt = 0
+                while cnt <u MAX_MEDIA_SLOTS do
+                    t0 := idx
+                    t1 = MediaHostSlot.SIZE
+                    t0 *= t1
+                    addr @t1, rstate
+                    t1 += RuntimeState.media_host_slots
+                    t1 += t0
+                    t0 = mem64[t1 + MediaHostSlot.vmo_h]
+                    if t0 ~= 0 then
+                        a0 := idx
+                        invoke free_media_slot
+                        idx += 1
+                        if idx >=u MAX_MEDIA_SLOTS then
+                            idx = 0
+                        end
+                        addr @t0, rstate
+                        mem32[t0 + RuntimeState.media_next_evict] = idx:32
+                        r0 = 1
+                        goto .done
+                    end
+                    idx += 1
+                    if idx >=u MAX_MEDIA_SLOTS then
+                        idx = 0
+                    end
+                    cnt += 1
+                end
+                r0 = 0
+            .done:
+            end
+            ret
+        end
+
+    // os_decode_media_raw(node_id=arg0, src_ptr=arg1, src_len=arg2, max_w=arg3, max_h=arg4, out_tmp=arg5) -> ret0 = 1 ok, 0 fail
+    // Probes header-sized pixel + transient scratch VMOs, decodes media, and IMMEDIATELY frees scratch VMO before returning.
+    align 4
+    os_decode_media_raw:
+        do
+            let nid @ abi.s0, src_p @ abi.s1, src_l @ abi.s2, out_p @ abi.s3, ok @ abi.s4
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
             let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
 
-            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(pix_bytes: u64, scr_bytes: u64, new_pix_h: u64, new_pix_va: u64, scr_h: u64, scr_va: u64, mspec: u8[rcore.MediaDecodeSpec.SIZE]), align 16
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(max_w: u32, max_h: u32, pix_bytes: u64, scr_bytes: u64, new_pix_h: u64, new_pix_va: u64, scr_h: u64, scr_va: u64, mspec: u8[rcore.MediaDecodeSpec.SIZE]), align 16
                 nid := a0
                 src_p := a1
                 src_l := a2
+                mem32[stack + frame.max_w] = a3:32
+                mem32[stack + frame.max_h] = a4:32
+                out_p := a5
                 ok = 0
                 t0 = 0
                 mem64[stack + frame.pix_bytes] = t0
@@ -1831,6 +2167,12 @@ region text, exec, align=16
                 mem64[stack + frame.new_pix_va] = t0
                 mem64[stack + frame.scr_h] = t0
                 mem64[stack + frame.scr_va] = t0
+
+                if out_p ~= 0 then
+                    mem64[out_p + DecodedMediaTmp.pix_h] = t0
+                    mem64[out_p + DecodedMediaTmp.pix_va] = t0
+                    mem64[out_p + DecodedMediaTmp.pix_bytes] = t0
+                end
 
                 if nid <s 0 then
                     goto .done
@@ -1841,54 +2183,32 @@ region text, exec, align=16
                 if src_l == 0 then
                     goto .done
                 end
+                if out_p == 0 then
+                    goto .done
+                end
 
-                // 1. Probe exact header-sized pixel VMO & transient scratch VMO requirements
+                // 1. Probe exact header-sized pixel VMO & transient scratch VMO requirements (with JPEG max_w/max_h hints)
                 a0 := src_p
                 a1 := src_l
-                addr_stack @a2, frame.pix_bytes
-                addr_stack @a3, frame.scr_bytes
+                a2:32 = mem32[stack + frame.max_w]
+                a3:32 = mem32[stack + frame.max_h]
+                addr_stack @a4, frame.pix_bytes
+                addr_stack @a5, frame.scr_bytes
                 invoke rcore.probe_media_alloc
                 if r0 == 0 then
                     goto .cleanup
                 end
 
-                // 2. Transactional pixel VMO allocation (with tight Job-quota evict-old-and-retry fallback)
+                // 2. Transactional pixel VMO allocation (with Job-quota evict-and-retry fallback)
+            .alloc_pix:
                 a0 = mem64[stack + frame.pix_bytes]
                 invoke rt.alloc_rw_vmo
                 if r0 == 0 then
-                    addr @t0, rstate
-                    t1 = mem64[t0 + RuntimeState.media_vmo_h]
-                    if t1 == 0 then
-                        goto .cleanup
+                    invoke evict_one_media_slot
+                    if r0 ~= 0 then
+                        goto .alloc_pix
                     end
-                    addr @a1, runner
-                    a2 = mtypes.MEDIA_KIND_NONE
-                    mem32[a1 + rcore.RunnerState.media_kind] = a2:32
-                    a2 = -1
-                    mem32[a1 + rcore.RunnerState.media_node_id] = a2:32
-                    a2 = 0
-                    mem32[a1 + rcore.RunnerState.media_w] = a2:32
-                    mem32[a1 + rcore.RunnerState.media_h] = a2:32
-                    mem64[a1 + rcore.RunnerState.media_ptr] = a2
-                    mem64[a1 + rcore.RunnerState.media_len] = a2
-                    a2 = 1
-                    mem32[a1 + rcore.RunnerState.tree + mtypes.Tree.dirty_full] = a2:32
-                    mem32[a1 + rcore.RunnerState.need_paint] = a2:32
-
-                    a0 := t1
-                    a1 = mem64[t0 + RuntimeState.media_va]
-                    a2 = mem64[t0 + RuntimeState.media_bytes]
-                    t1 = 0
-                    mem64[t0 + RuntimeState.media_vmo_h] = t1
-                    mem64[t0 + RuntimeState.media_va] = t1
-                    mem64[t0 + RuntimeState.media_bytes] = t1
-                    invoke rt.free_vmo
-
-                    a0 = mem64[stack + frame.pix_bytes]
-                    invoke rt.alloc_rw_vmo
-                    if r0 == 0 then
-                        goto .cleanup
-                    end
+                    goto .cleanup
                 end
                 mem64[stack + frame.new_pix_va] = r0
                 mem64[stack + frame.new_pix_h] = r1
@@ -1896,41 +2216,15 @@ region text, exec, align=16
                 // 3. Optional transient decode scratch VMO (always freed immediately after decode!)
                 a0 = mem64[stack + frame.scr_bytes]
                 if a0 ~= 0 then
+                .alloc_scr:
+                    a0 = mem64[stack + frame.scr_bytes]
                     invoke rt.alloc_rw_vmo
                     if r0 == 0 then
-                        addr @t0, rstate
-                        t1 = mem64[t0 + RuntimeState.media_vmo_h]
-                        if t1 == 0 then
-                            goto .cleanup
+                        invoke evict_one_media_slot
+                        if r0 ~= 0 then
+                            goto .alloc_scr
                         end
-                        addr @a1, runner
-                        a2 = mtypes.MEDIA_KIND_NONE
-                        mem32[a1 + rcore.RunnerState.media_kind] = a2:32
-                        a2 = -1
-                        mem32[a1 + rcore.RunnerState.media_node_id] = a2:32
-                        a2 = 0
-                        mem32[a1 + rcore.RunnerState.media_w] = a2:32
-                        mem32[a1 + rcore.RunnerState.media_h] = a2:32
-                        mem64[a1 + rcore.RunnerState.media_ptr] = a2
-                        mem64[a1 + rcore.RunnerState.media_len] = a2
-                        a2 = 1
-                        mem32[a1 + rcore.RunnerState.tree + mtypes.Tree.dirty_full] = a2:32
-                        mem32[a1 + rcore.RunnerState.need_paint] = a2:32
-
-                        a0 := t1
-                        a1 = mem64[t0 + RuntimeState.media_va]
-                        a2 = mem64[t0 + RuntimeState.media_bytes]
-                        t1 = 0
-                        mem64[t0 + RuntimeState.media_vmo_h] = t1
-                        mem64[t0 + RuntimeState.media_va] = t1
-                        mem64[t0 + RuntimeState.media_bytes] = t1
-                        invoke rt.free_vmo
-
-                        a0 = mem64[stack + frame.scr_bytes]
-                        invoke rt.alloc_rw_vmo
-                        if r0 == 0 then
-                            goto .cleanup
-                        end
+                        goto .cleanup
                     end
                     mem64[stack + frame.scr_va] = r0
                     mem64[stack + frame.scr_h] = r1
@@ -1956,23 +2250,16 @@ region text, exec, align=16
                 invoke rcore.decode_loaded_media
                 ok := r0
 
-                // 5. Commit new pixel VMO on success
+                // 5. Hand off decoded pixel VMO on success (scratch VMO is ALWAYS freed in .cleanup!)
                 if ok ~= 0 then
-                    addr @t0, rstate
-                    a0 = mem64[t0 + RuntimeState.media_vmo_h]
-                    a1 = mem64[t0 + RuntimeState.media_va]
-                    a2 = mem64[t0 + RuntimeState.media_bytes]
-                    t1 = mem64[stack + frame.new_pix_h]
-                    mem64[t0 + RuntimeState.media_vmo_h] = t1
-                    t1 = mem64[stack + frame.new_pix_va]
-                    mem64[t0 + RuntimeState.media_va] = t1
-                    t1 = mem64[stack + frame.pix_bytes]
-                    mem64[t0 + RuntimeState.media_bytes] = t1
-                    t1 = 0
-                    mem64[stack + frame.new_pix_h] = t1
-                    if a0 ~= 0 then
-                        invoke rt.free_vmo
-                    end
+                    t0 = mem64[stack + frame.new_pix_h]
+                    mem64[out_p + DecodedMediaTmp.pix_h] = t0
+                    t0 = mem64[stack + frame.new_pix_va]
+                    mem64[out_p + DecodedMediaTmp.pix_va] = t0
+                    t0 = mem64[stack + frame.pix_bytes]
+                    mem64[out_p + DecodedMediaTmp.pix_bytes] = t0
+                    t0 = 0
+                    mem64[stack + frame.new_pix_h] = t0
                 end
 
             .cleanup:
@@ -1994,10 +2281,163 @@ region text, exec, align=16
             ret
         end
 
-    // os_load_media(node_id: i32, path_ptr, path_len) -> ret0 = 1 ok, 0 fail
-    // Reads a .png, .qoi, .jpg, .vex, .app (GRD1), or .app/ directory bundle's icon.vex via Storage Protocol v1,
-    // probes exact header-sized pixel + transient scratch VMO requirements, and transactionally decodes.
-    // Passing path_len == 0 clears active media and frees rstate.media_* immediately.
+    // os_commit_media_slot(nid=arg0, tmp_ptr=arg1, max_w=arg2, max_h=arg3, fit_mode=arg4) -> ret0 = 1 ok, 0 fail
+    // Called AFTER source RO file VMO and scratch VMO are already unmapped & closed!
+    // Performs optional decode-time bilinear downsampling into a tiny thumbnail VMO, immediately frees full-res VMO,
+    // and commits the slot into rstate.media_host_slots / rstate.media_paint_slots while preserving orig_w/orig_h in runner.media_*.
+    align 4
+    os_commit_media_slot:
+        do
+            let nid @ abi.s0, tmp_p @ abi.s1, fit_m @ abi.s2, slot_w @ abi.s3, slot_h @ abi.s4, ok @ abi.s5
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
+
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, abi.s5, locals(max_w: u32, max_h: u32, thumb_h: u64, thumb_va: u64, plan: u8[rcore.DownsamplePlan.SIZE]), align 16
+                nid := a0
+                tmp_p := a1
+                mem32[stack + frame.max_w] = a2:32
+                mem32[stack + frame.max_h] = a3:32
+                fit_m:32 := a4:32
+                ok = 0
+                t0 = 0
+                mem64[stack + frame.thumb_h] = t0
+                mem64[stack + frame.thumb_va] = t0
+
+                addr @t0, runner
+                slot_w:32 = mem32[t0 + rcore.RunnerState.media_w]
+                slot_h:32 = mem32[t0 + rcore.RunnerState.media_h]
+                t1:32 = mem32[t0 + rcore.RunnerState.media_kind]
+
+                if t1:32 == mtypes.MEDIA_KIND_PNG then
+                    a0:32 := slot_w:32
+                    a1:32 := slot_h:32
+                    a2:32 = mem32[stack + frame.max_w]
+                    a3:32 = mem32[stack + frame.max_h]
+                    a4:32 := fit_m:32
+                    addr_stack @a5, frame.plan
+                    invoke rcore.compute_downsample_plan
+
+                    addr_stack @t0, frame.plan
+                    t1:32 = mem32[t0 + rcore.DownsamplePlan.needed]
+                    if t1:32 ~= 0 then
+                    .alloc_thumb:
+                        addr_stack @t0, frame.plan
+                        a0 = mem64[t0 + rcore.DownsamplePlan.thumb_bytes]
+                        invoke rt.alloc_rw_vmo
+                        if r0 == 0 then
+                            invoke evict_one_media_slot
+                            if r0 ~= 0 then
+                                goto .alloc_thumb
+                            end
+                            goto .fail_free_tmp
+                        end
+                        mem64[stack + frame.thumb_va] = r0
+                        mem64[stack + frame.thumb_h] = r1
+
+                        a0 = mem64[tmp_p + DecodedMediaTmp.pix_va]
+                        a1:32 := slot_w:32
+                        a2 = mem64[stack + frame.thumb_va]
+                        addr_stack @a3, frame.plan
+                        invoke rcore.downsample_rgba_pixels
+
+                        // Immediately unmap & close full-res decoded VMO!
+                        a0 = mem64[tmp_p + DecodedMediaTmp.pix_h]
+                        a1 = mem64[tmp_p + DecodedMediaTmp.pix_va]
+                        a2 = mem64[tmp_p + DecodedMediaTmp.pix_bytes]
+                        invoke rt.free_vmo
+
+                        // Swap tmp to tiny thumbnail VMO and update slot dimensions
+                        t0 = mem64[stack + frame.thumb_h]
+                        mem64[tmp_p + DecodedMediaTmp.pix_h] = t0
+                        t0 = mem64[stack + frame.thumb_va]
+                        mem64[tmp_p + DecodedMediaTmp.pix_va] = t0
+                        addr_stack @t0, frame.plan
+                        t1 = mem64[t0 + rcore.DownsamplePlan.thumb_bytes]
+                        mem64[tmp_p + DecodedMediaTmp.pix_bytes] = t1
+                        slot_w:32 = mem32[t0 + rcore.DownsamplePlan.dst_w]
+                        slot_h:32 = mem32[t0 + rcore.DownsamplePlan.dst_h]
+                    end
+                end
+
+                // Allocate or replace slot for nid
+                a0 := nid
+                invoke alloc_media_slot_for_node
+                mem64[stack + frame.thumb_h] = r0       // reuse thumb_h as slot_idx
+
+                a0 := r0
+                invoke free_media_slot
+
+                // Populate host slot
+                t0 = mem64[stack + frame.thumb_h]
+                t1 = MediaHostSlot.SIZE
+                t0 *= t1
+                addr @t1, rstate
+                t1 += RuntimeState.media_host_slots
+                t1 += t0
+                a0 = mem64[tmp_p + DecodedMediaTmp.pix_h]
+                mem64[t1 + MediaHostSlot.vmo_h] = a0
+                a0 = mem64[tmp_p + DecodedMediaTmp.pix_va]
+                mem64[t1 + MediaHostSlot.va] = a0
+                a0 = mem64[tmp_p + DecodedMediaTmp.pix_bytes]
+                mem64[t1 + MediaHostSlot.bytes] = a0
+
+                // Populate paint slot (mtypes.MediaSlot, 32 B)
+                t0 = mem64[stack + frame.thumb_h]
+                t0 <<= 5
+                addr @t1, rstate
+                t1 += RuntimeState.media_paint_slots
+                t1 += t0
+                mem32[t1 + mtypes.MediaSlot.node_id] = nid:32
+                addr @a0, runner
+                a1:32 = mem32[a0 + rcore.RunnerState.media_kind]
+                if a1:32 == mtypes.MEDIA_KIND_PNG then
+                    a2 = mtypes.MEDIA_SLOT_RGBA
+                    mem8[t1 + mtypes.MediaSlot.kind] = a2
+                    a2 := slot_w
+                    a2 *= slot_h
+                    a2 <<= 2
+                    mem64[t1 + mtypes.MediaSlot.len] = a2
+                else
+                    a2 = mtypes.MEDIA_SLOT_VEX
+                    mem8[t1 + mtypes.MediaSlot.kind] = a2
+                    a2 = mem64[a0 + rcore.RunnerState.media_len]
+                    mem64[t1 + mtypes.MediaSlot.len] = a2
+                end
+                mem8[t1 + mtypes.MediaSlot.fit_mode] = fit_m
+                a2 = 0
+                mem16[t1 + mtypes.MediaSlot._pad] = a2
+                mem32[t1 + mtypes.MediaSlot.w] = slot_w:32
+                mem32[t1 + mtypes.MediaSlot.h] = slot_h:32
+                a2 = mem64[tmp_p + DecodedMediaTmp.pix_va]
+                mem64[t1 + mtypes.MediaSlot.data] = a2
+
+                // Clear tmp ownership and mark repaint
+                a2 = 0
+                mem64[tmp_p + DecodedMediaTmp.pix_h] = a2
+                addr @t0, runner
+                t1 = 1
+                mem32[t0 + rcore.RunnerState.tree + mtypes.Tree.dirty_full] = t1:32
+                mem32[t0 + rcore.RunnerState.need_paint] = t1:32
+                ok = 1
+                goto .done
+
+            .fail_free_tmp:
+                a0 = mem64[tmp_p + DecodedMediaTmp.pix_h]
+                if a0 ~= 0 then
+                    a1 = mem64[tmp_p + DecodedMediaTmp.pix_va]
+                    a2 = mem64[tmp_p + DecodedMediaTmp.pix_bytes]
+                    t0 = 0
+                    mem64[tmp_p + DecodedMediaTmp.pix_h] = t0
+                    invoke rt.free_vmo
+                end
+            .done:
+                r0 := ok
+            end
+            ret
+        end
+
+    // os_load_media(node_id=arg0, path_ptr=arg1, path_len=arg2, max_w=arg3, max_h=arg4, fit_mode=arg5) -> ret0 = 1 ok, 0 fail
+    // Passing path_len == 0 frees ONLY node_id's media slot and triggers a repaint.
     align 4
     os_load_media:
         do
@@ -2005,10 +2445,13 @@ region text, exec, align=16
             let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
             let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
 
-            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(chan_h: u64, vmo_h: u64, map_va: u64, map_len: u64, info: u8[sproto.ObjectInfo.SIZE]), align 16
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(max_w: u32, max_h: u32, fit_mode: u32, _pad_m: u32, chan_h: u64, vmo_h: u64, map_va: u64, map_len: u64, tmp: u8[DecodedMediaTmp.SIZE], info: u8[sproto.ObjectInfo.SIZE]), align 16
                 nid := a0
                 p_ptr := a1
                 p_len := a2
+                mem32[stack + frame.max_w] = a3:32
+                mem32[stack + frame.max_h] = a4:32
+                mem32[stack + frame.fit_mode] = a5:32
                 fsize = 0
                 ok = 0
                 t0 = 0
@@ -2020,33 +2463,24 @@ region text, exec, align=16
                     goto .done
                 end
 
-                // path_len == 0: clear active media and release media VMO immediately
+                // path_len == 0: free ONLY node_id's slot and repaint
                 if p_len == 0 then
+                    a0 := nid
+                    invoke find_media_slot_for_node
+                    if r0 >=s 0 then
+                        a0 := r0
+                        invoke free_media_slot
+                    end
                     addr @t0, runner
                     t1 = mtypes.MEDIA_KIND_NONE
                     mem32[t0 + rcore.RunnerState.media_kind] = t1:32
-                    t1 = -1
-                    mem32[t0 + rcore.RunnerState.media_node_id] = t1:32
                     t1 = 0
                     mem32[t0 + rcore.RunnerState.media_w] = t1:32
                     mem32[t0 + rcore.RunnerState.media_h] = t1:32
-                    mem64[t0 + rcore.RunnerState.media_ptr] = t1
                     mem64[t0 + rcore.RunnerState.media_len] = t1
                     t1 = 1
                     mem32[t0 + rcore.RunnerState.tree + mtypes.Tree.dirty_full] = t1:32
                     mem32[t0 + rcore.RunnerState.need_paint] = t1:32
-
-                    addr @t0, rstate
-                    a0 = mem64[t0 + RuntimeState.media_vmo_h]
-                    a1 = mem64[t0 + RuntimeState.media_va]
-                    a2 = mem64[t0 + RuntimeState.media_bytes]
-                    if a0 ~= 0 then
-                        t1 = 0
-                        mem64[t0 + RuntimeState.media_vmo_h] = t1
-                        mem64[t0 + RuntimeState.media_va] = t1
-                        mem64[t0 + RuntimeState.media_bytes] = t1
-                        invoke rt.free_vmo
-                    end
                     ok = 1
                     goto .done
                 end
@@ -2081,7 +2515,6 @@ region text, exec, align=16
                 addr_stack @t0, frame.info
                 t1 = mem16[t0 + sproto.ObjectInfo.kind]
                 if t1 == sproto.OBJECT_KIND_DIRECTORY then
-                    // Directory bundle (e.g. /Applications/Calculator.app) -> open child "icon.vex"
                     a2 = mem64[t0 + sproto.ObjectInfo.object_id]
                     addr @t1, rstate
                     a0 = mem64[stack + frame.chan_h]
@@ -2135,19 +2568,39 @@ region text, exec, align=16
                 end
                 mem64[stack + frame.map_va] = r0
 
-                // 3. Shared transactional header-sized pixel + transient scratch VMO decode
+                // 3. Decode media into full-res pixel VMO (scratch VMO is freed inside os_decode_media_raw!)
                 a1 := r0
                 a0 := nid
                 a2 := fsize
-                invoke os_decode_media_from_mem
+                a3:32 = mem32[stack + frame.max_w]
+                a4:32 = mem32[stack + frame.max_h]
+                addr_stack @a5, frame.tmp
+                invoke os_decode_media_raw
                 ok := r0
 
             .cleanup:
-                // Unmap & close source file RO VMO
+                // 4. Unmap & close source file RO VMO BEFORE downsampling & thumbnail VMO allocation!
                 a0 = mem64[stack + frame.vmo_h]
-                a1 = mem64[stack + frame.map_va]
-                a2 = mem64[stack + frame.map_len]
-                invoke rt.free_vmo
+                if a0 ~= 0 then
+                    a1 = mem64[stack + frame.map_va]
+                    a2 = mem64[stack + frame.map_len]
+                    t0 = 0
+                    mem64[stack + frame.vmo_h] = t0
+                    mem64[stack + frame.map_va] = t0
+                    mem64[stack + frame.map_len] = t0
+                    invoke rt.free_vmo
+                end
+
+                // 5. Commit slot (with optional decode-time bilinear downsampling & immediate full-res VMO release!)
+                if ok ~= 0 then
+                    a0 := nid
+                    addr_stack @a1, frame.tmp
+                    a2:32 = mem32[stack + frame.max_w]
+                    a3:32 = mem32[stack + frame.max_h]
+                    a4:32 = mem32[stack + frame.fit_mode]
+                    invoke os_commit_media_slot
+                    ok := r0
+                end
             .done:
                 r0 := ok
             end
@@ -2569,7 +3022,7 @@ region text, exec, align=16
             let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
             let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
 
-            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, abi.s5, locals(tmp_len: u64), align 16
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, abi.s5, locals(tmp_len: u64, dtmp: u8[DecodedMediaTmp.SIZE]), align 16
                 nid := a1
                 ok = 0
                 tmp_h = 0
@@ -2611,8 +3064,19 @@ region text, exec, align=16
                     end
                     a0 := nid
                     a2 := fsize
-                    invoke os_decode_media_from_mem
-                    ok := r0
+                    a3 = 0
+                    a4 = 0
+                    addr_stack @a5, frame.dtmp
+                    invoke os_decode_media_raw
+                    if r0 ~= 0 then
+                        a0 := nid
+                        addr_stack @a1, frame.dtmp
+                        a2 = 0
+                        a3 = 0
+                        a4 = mtypes.MEDIA_FIT_CONTAIN
+                        invoke os_commit_media_slot
+                        ok := r0
+                    end
                 elseif t0:32 == READER_KIND_FILE then
                     t0 := fsize
                     t0 += 4095
@@ -2640,7 +3104,10 @@ region text, exec, align=16
                             a2 := r1
                             a0 := nid
                             a1 := tmp_va
-                            invoke os_decode_media_from_mem
+                            a3 = 0
+                            a4 = 0
+                            addr_stack @a5, frame.dtmp
+                            invoke os_decode_media_raw
                             ok := r0
                         end
                     end
@@ -2649,6 +3116,16 @@ region text, exec, align=16
                     a1 := tmp_va
                     a2 = mem64[stack + frame.tmp_len]
                     invoke rt.free_vmo
+
+                    if ok ~= 0 then
+                        a0 := nid
+                        addr_stack @a1, frame.dtmp
+                        a2 = 0
+                        a3 = 0
+                        a4 = mtypes.MEDIA_FIT_CONTAIN
+                        invoke os_commit_media_slot
+                        ok := r0
+                    end
                 end
             .done:
                 r0 := ok
@@ -3062,18 +3539,19 @@ region text, exec, align=16
             ret
         end
 
-    // os_set_wallpaper(path_ptr, path_len) -> ret0 = 1 ok, 0 fail
-    // Requires granted system_settings channel (rstate.settings_h). Supports "default:day",
-    // "default:night", "default:solid", or any storage image path (transferred as RO VmObj with RIGHT_TRANSFER).
+    // os_set_wallpaper(path_ptr=arg0, path_len=arg1, fit_mode=arg2) -> ret0 = 1 ok, 0 fail
+    // Supports builtin selectors ("default:auto"/"day"/"night"/"solid"), fit-only ("fit:zoom"/"centered"/"spanned"),
+    // solid hex ("solid:#RRGGBB"), and GFS image/VEX paths (fsize >= 8, moved as RO VMO) with trailing spec bytes (<= 128 B).
     align 4
     os_set_wallpaper:
         do
-            let p_ptr @ abi.s0, p_len @ abi.s1, fsize @ abi.s2, ok @ abi.s3
+            let p_ptr @ abi.s0, p_len @ abi.s1, fsize @ abi.s2, ok @ abi.s3, orig_p @ abi.s4
             let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
             let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
 
-            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(chan_h: u64, vmo_h: u64, info: u8[sproto.ObjectInfo.SIZE], hdr: u8[proto.Header.SIZE], desc: u8[ipc.ChanMsgDesc.SIZE], grant: u8[st.HandleGrant.SIZE]), align 16
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(chan_h: u64, vmo_h: u64, info: u8[sproto.ObjectInfo.SIZE], winfo: u8[rcore.WallpaperTargetInfo.SIZE], msg_buf: u8[proto.Header.SIZE + 128], desc: u8[ipc.ChanMsgDesc.SIZE], grant: u8[st.HandleGrant.SIZE]), align 16
                 p_ptr := a0
+                orig_p := a0
                 p_len := a1
                 fsize = 0
                 ok = 0
@@ -3089,62 +3567,70 @@ region text, exec, align=16
                     goto .done
                 end
 
-                // Check built-in selectors: "default:day" (0), "default:night" (1), "default:solid" (2)
+                // Classify target string via runner_core
                 a0 := p_ptr
                 a1 := p_len
-                addr @a2, str_wp_day
-                a3 = 11
-                invoke str.span_eq
-                if r0 ~= 0 then
-                    addr @t0, rstate
-                    a0 = mem64[t0 + RuntimeState.settings_h]
+                // a2 already holds fit_mode
+                addr_stack @a3, frame.winfo
+                invoke rcore.classify_wallpaper_target
+
+                addr_stack @t0, frame.winfo
+                t1:32 = mem32[t0 + rcore.WallpaperTargetInfo.kind]
+                if t1:32 == 0 then
+                    goto .done
+                end
+
+                // Copy trailing spec bytes (0..128) into msg_buf[16 .. 16 + spec_len)
+                a2:32 = mem32[t0 + rcore.WallpaperTargetInfo.spec_len]
+                if a2:32 ~= 0 then
+                    addr_stack @a0, frame.msg_buf
+                    a0 += proto.Header.SIZE
+                    a1 := orig_p
+                    invoke mem.copy
+                end
+
+                addr_stack @t0, frame.winfo
+                t1:32 = mem32[t0 + rcore.WallpaperTargetInfo.kind]
+                if t1:32 == 1 then
+                    // Built-in / solid:#RRGGBB / fit:* (0 handles)
+                    addr_stack @a0, frame.msg_buf
                     a1 = proto.SHELL_SET_WALLPAPER
+                    mem16[a0 + proto.Header.kind] = a1
+                    a1:32 = mem32[t0 + rcore.WallpaperTargetInfo.flags]
+                    a1 &= 3
+                    mem16[a0 + proto.Header.flags] = a1
+                    a1:32 = mem32[t0 + rcore.WallpaperTargetInfo.spec_len]
+                    a1 += proto.Header.SIZE
+                    mem32[a0 + proto.Header.size] = a1:32
                     a2 = 0
+                    mem32[a0 + proto.Header.serial] = a2:32
+                    a2:32 = mem32[t0 + rcore.WallpaperTargetInfo.aux]
+                    mem32[a0 + proto.Header.aux] = a2:32
+
+                    addr_stack @t1, frame.desc
+                    mem64[t1 + ipc.ChanMsgDesc.bytes_ptr] = a0
+                    mem32[t1 + ipc.ChanMsgDesc.bytes_len] = a1:32
+                    a2 = 0
+                    mem64[t1 + ipc.ChanMsgDesc.handles_ptr] = a2
+                    mem32[t1 + ipc.ChanMsgDesc.handles_len] = a2:32
+                    mem32[t1 + ipc.ChanMsgDesc.flags] = a2:32
+                    mem32[t1 + ipc.ChanMsgDesc.pad] = a2:32
+
+                    a0 = sc.SYS_CHAN_SEND
+                    addr @t0, rstate
+                    a1 = mem64[t0 + RuntimeState.settings_h]
+                    addr_stack @a2, frame.desc
                     a3 = 0
-                    invoke window.send_header
-                    if r0 == err.OK then
+                    a4 = 0
+                    a5 = 0
+                    invoke usys.u_syscall5
+                    if r1 == err.OK then
                         ok = 1
                     end
                     goto .done
                 end
 
-                a0 := p_ptr
-                a1 := p_len
-                addr @a2, str_wp_night
-                a3 = 13
-                invoke str.span_eq
-                if r0 ~= 0 then
-                    addr @t0, rstate
-                    a0 = mem64[t0 + RuntimeState.settings_h]
-                    a1 = proto.SHELL_SET_WALLPAPER
-                    a2 = 0
-                    a3 = 1
-                    invoke window.send_header
-                    if r0 == err.OK then
-                        ok = 1
-                    end
-                    goto .done
-                end
-
-                a0 := p_ptr
-                a1 := p_len
-                addr @a2, str_wp_solid
-                a3 = 13
-                invoke str.span_eq
-                if r0 ~= 0 then
-                    addr @t0, rstate
-                    a0 = mem64[t0 + RuntimeState.settings_h]
-                    a1 = proto.SHELL_SET_WALLPAPER
-                    a2 = 0
-                    a3 = 2
-                    invoke window.send_header
-                    if r0 == err.OK then
-                        ok = 1
-                    end
-                    goto .done
-                end
-
-                // Custom image path: resolve target channel (storage_h or volumes_h)
+                // Custom GFS file path: resolve target channel (storage_h or volumes_h)
                 a0 := p_ptr
                 a1 := p_len
                 addr_stack @a2, frame.chan_h
@@ -3177,7 +3663,7 @@ region text, exec, align=16
                     goto .done
                 end
                 fsize = mem64[t0 + sproto.ObjectInfo.size_bytes]
-                if fsize <u 33 then
+                if fsize <u 8 then
                     goto .done
                 end
 
@@ -3193,14 +3679,17 @@ region text, exec, align=16
                     goto .cleanup
                 end
 
-                // 3. Build SHELL_SET_WALLPAPER header + GRANT_MOVE descriptor (preserving RIGHT_TRANSFER for Emerald -> Porygon hop)
-                addr_stack @t0, frame.hdr
+                // 3. Build SHELL_SET_WALLPAPER header + trailing path + GRANT_MOVE descriptor
+                addr_stack @t0, frame.msg_buf
+                addr_stack @t1, frame.winfo
                 a0 = proto.SHELL_SET_WALLPAPER
                 mem16[t0 + proto.Header.kind] = a0
-                a0 = 0
+                a0:32 = mem32[t1 + rcore.WallpaperTargetInfo.flags]
+                a0 &= 3
                 mem16[t0 + proto.Header.flags] = a0
-                a0 = proto.Header.SIZE
-                mem32[t0 + proto.Header.size] = a0:32
+                a1:32 = mem32[t1 + rcore.WallpaperTargetInfo.spec_len]
+                a1 += proto.Header.SIZE
+                mem32[t0 + proto.Header.size] = a1:32
                 a0 = 0
                 mem32[t0 + proto.Header.serial] = a0:32
                 mem32[t0 + proto.Header.aux] = fsize:32
@@ -3219,7 +3708,6 @@ region text, exec, align=16
 
                 addr_stack @t1, frame.desc
                 mem64[t1 + ipc.ChanMsgDesc.bytes_ptr] = t0
-                a1 = proto.Header.SIZE
                 mem32[t1 + ipc.ChanMsgDesc.bytes_len] = a1:32
                 mem64[t1 + ipc.ChanMsgDesc.handles_ptr] = a0
                 a1 = 1
@@ -3521,6 +4009,8 @@ region text, exec, align=16
                     mem32[t0 + proto.PrefsRequest.natural_scroll] = t1:32
                     t1:32 = mem32[a0 + rcore.RunnerState.prefs_reduce_motion]
                     mem32[t0 + proto.PrefsRequest.reduce_motion] = t1:32
+                    t1:32 = mem32[a0 + rcore.RunnerState.prefs_flags]
+                    mem16[t0 + proto.Header.flags] = t1
 
                     addr @t0, rstate
                     a0 = mem64[t0 + RuntimeState.settings_h]
@@ -3784,7 +4274,7 @@ region text, exec, align=16
             let vmp @ abi.s0, nid @ abi.s1, nargs @ abi.s2, nret @ abi.s3, p1_l @ abi.s4, p2_l @ abi.s5
             let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
             let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
-            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, abi.s5, locals(vol_sum: u8[rcore.StorageVolumeSummary.SIZE], vol_info: u8[sproto.VolumeInfo.SIZE], root_info: u8[sproto.ObjectInfo.SIZE], offer_req: u8[proto.DataOfferRequest.SIZE]), align 16
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, abi.s5, locals(vol_sum: u8[rcore.StorageVolumeSummary.SIZE], vol_info: u8[sproto.VolumeInfo.SIZE], root_info: u8[sproto.ObjectInfo.SIZE], offer_req: u8[proto.DataOfferRequest.SIZE], mload: u8[rcore.MediaLoadArgs.SIZE]), align 16
                 vmp := a0
                 nid:32 := a1:32
                 nargs:32 := a2:32
@@ -3970,18 +4460,54 @@ region text, exec, align=16
                     a2 := nargs
                     addr @a3, dir_path_buf
                     movi @a4, 1023
-                    invoke rcore.extract_media_args
-                    p1_l := r0
-                    p2_l := r1
-                    a0 := p1_l
-                    addr @a1, dir_path_buf
-                    a2 := p2_l
-                    invoke os_load_media
-                    a3 := r0
+                    addr_stack @a5, frame.mload
+                    invoke rcore.extract_media_load_args
+                    if r0 ~= 0 then
+                        addr_stack @t0, frame.mload
+                        a0 = smem32[t0 + rcore.MediaLoadArgs.node_id]
+                        addr @a1, dir_path_buf
+                        a2 = mem64[t0 + rcore.MediaLoadArgs.path_len]
+                        a3:32 = mem32[t0 + rcore.MediaLoadArgs.max_w]
+                        a4:32 = mem32[t0 + rcore.MediaLoadArgs.max_h]
+                        a5:32 = mem32[t0 + rcore.MediaLoadArgs.fit_mode]
+                        invoke os_load_media
+                        a3 := r0
+                    else
+                        a3 = 0
+                    end
                     addr @a0, runner
                     a1 := vmp
                     a2 := nargs
                     invoke rcore.push_media_result
+                    nret := r0
+
+                elseif nid:32 == rcore.NAT_UI_SET_MEDIA_FIT then
+                    addr @a0, runner
+                    a1 := vmp
+                    a2 := nargs
+                    invoke rcore.extract_media_fit_args
+                    p1_l := r0
+                    p2_l := r1
+                    a0 := p1_l
+                    invoke find_media_slot_for_node
+                    if r0 >=s 0 then
+                        t0 := r0
+                        t0 <<= 5
+                        addr @t1, rstate
+                        t1 += RuntimeState.media_paint_slots
+                        t1 += t0
+                        mem8[t1 + mtypes.MediaSlot.fit_mode] = p2_l
+                        addr @t0, runner
+                        t1 = 1
+                        mem32[t0 + rcore.RunnerState.tree + mtypes.Tree.dirty_full] = t1:32
+                        mem32[t0 + rcore.RunnerState.need_paint] = t1:32
+                        a2 = 1
+                    else
+                        a2 = 0
+                    end
+                    a0 := vmp
+                    a1 := nargs
+                    invoke rcore.push_bool_result
                     nret := r0
 
                 elseif nid:32 == rcore.NAT_UI_SET_WALLPAPER then
@@ -3992,8 +4518,14 @@ region text, exec, align=16
                     movi @a4, 1023
                     invoke rcore.extract_str_arg
                     p1_l := r0
+                    a0 := vmp
+                    a1 := nargs
+                    a2 = 1
+                    invoke rcore.extract_wallpaper_fit_arg
+                    p2_l := r0
                     addr @a0, dir_path_buf
                     a1 := p1_l
+                    a2 := p2_l
                     invoke os_set_wallpaper
                     a2 := r0
                     a0 := vmp
@@ -4428,6 +4960,9 @@ region text, exec, align=16
                     a3 := nargs
                     invoke rcore.handle_native
                     nret := r0
+                    if nid:32 == rcore.NAT_UI_CLEAR then
+                        invoke scrub_dead_media_slots
+                    end
                     invoke flush_pending_ipc
                 end
 
@@ -4648,6 +5183,12 @@ region text, exec, align=16
                 addr @a1, str_ui_load_media
                 a2 = 13
                 a3 = rcore.NAT_UI_LOAD_MEDIA
+                invoke kvm.kahlua_vm_register_native
+
+                addr @a0, kahlua_vm
+                addr @a1, str_ui_set_media_fit
+                a2 = 16
+                a3 = rcore.NAT_UI_SET_MEDIA_FIT
                 invoke kvm.kahlua_vm_register_native
 
                 addr @a0, kahlua_vm
@@ -6206,18 +6747,21 @@ end
                 mem64[a0 + mtypes.PaintContext.vector_src] = t1
                 t1 = mem64[t0 + rcore.RunnerState.icon_vex_len]
                 mem64[a0 + mtypes.PaintContext.vector_len] = t1
-                t1 = mem64[t0 + rcore.RunnerState.media_ptr]
+                t1 = 0
                 mem64[a0 + mtypes.PaintContext.media_data] = t1
-                t1 = mem64[t0 + rcore.RunnerState.media_len]
                 mem64[a0 + mtypes.PaintContext.media_len] = t1
-                t1:32 = mem32[t0 + rcore.RunnerState.media_kind]
                 mem32[a0 + mtypes.PaintContext.media_kind] = t1:32
-                t1:32 = mem32[t0 + rcore.RunnerState.media_w]
                 mem32[a0 + mtypes.PaintContext.media_w] = t1:32
-                t1:32 = mem32[t0 + rcore.RunnerState.media_h]
                 mem32[a0 + mtypes.PaintContext.media_h] = t1:32
-                t1:32 = mem32[t0 + rcore.RunnerState.media_node_id]
+                t1 = -1
                 mem32[a0 + mtypes.PaintContext.media_node] = t1:32
+                addr @t1, rstate
+                t1 += RuntimeState.media_paint_slots
+                mem64[a0 + mtypes.PaintContext.media_slots] = t1
+                t1 = MAX_MEDIA_SLOTS
+                mem32[a0 + mtypes.PaintContext.media_slot_count] = t1:32
+                t1 = 0
+                mem32[a0 + mtypes.PaintContext._pad_ms] = t1:32
 
                 addr @t0, rstate
                 nw:32 = mem32[t0 + RuntimeState.pool + rt.SurfacePool.native_w]
@@ -6239,6 +6783,9 @@ end
 
                 // On-demand transient RW scratch for large VEX media nodes (> base arena vec_scratch_len)
                 addr @a0, runner
+                addr @a1, rstate
+                a1 += RuntimeState.media_paint_slots
+                a2 = MAX_MEDIA_SLOTS
                 invoke rcore.media_vex_scratch_needed
                 if r0 ~= 0 then
                     mem64[stack + frame.vex_tmp_len] = r0
@@ -7565,11 +8112,7 @@ end
             addr @a0, rstate
             invoke rt.retire_old_pool
 
-            addr @t0, rstate
-            a0 = mem64[t0 + RuntimeState.media_vmo_h]
-            a1 = mem64[t0 + RuntimeState.media_va]
-            a2 = mem64[t0 + RuntimeState.media_bytes]
-            invoke rt.free_vmo
+            invoke free_all_media_slots
 
             addr @t0, rstate
             a0 = mem64[t0 + RuntimeState.custom_font_vmo]
