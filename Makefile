@@ -90,6 +90,8 @@ CLOCK_X64        := $(BUILD_DIR)/x64/clock.exe
 CLOCK_ARM64      := $(BUILD_DIR)/arm64/clock.exe
 LUA_X64          := $(BUILD_DIR)/x64/lua.exe
 LUA_ARM64        := $(BUILD_DIR)/arm64/lua.exe
+JS_X64           := $(BUILD_DIR)/x64/js.exe
+JS_ARM64         := $(BUILD_DIR)/arm64/js.exe
 HELLO_X64        := $(BUILD_DIR)/x64/hello.exe
 HELLO_ARM64      := $(BUILD_DIR)/arm64/hello.exe
 INFO_X64         := $(BUILD_DIR)/x64/info.exe
@@ -210,8 +212,9 @@ AAVMF_VARS       ?= $(_AAVMF_VARS_DEFAULT)
 export SAPPHIRE KYOGRE HYDRO HOST_ABI OVMF_CODE OVMF_VARS AAVMF_CODE AAVMF_VARS QEMU_X64 QEMU_ARM64
 
 KAHLUA_SENTINEL  := user/kahlua/kahlua/lib.asm
+ESPRESSO_SENTINEL := user/espresso/espresso/lib.asm
 
-.PHONY: all doctor check-toolchain update-status kernel direct uefi pxe-stage test-pxe user initrd check lint wx run run-gui fonts icons test-gfx test-gpu-compositor test-font test-glyf test-gimg test-pack test-gcheck test-signer test-drivers test-baremetal-drivers test-igb test-r8169 test-xhci-usb test-disp-intel test-audio test-fat32 test-volumes test-fullstack-driver-swap test-iommu test-live-update test-vex test-phase1 test-milotic test-porygon test-emerald test-console test-kahlua test-ai test-network test-http test-live-llm test-gfs test-gfs-unit test-gfs-exec test-remote-unit test-remote test-remote-diff test-emerald-fuzz test-vopr-fast vopr-burn test-vopr-swarm vopr-burn-all test-tls test-panes test-reclaim test-hw-stress test-sec test-update-kernel test-k3 test-k4-baremetal test-m0 test-m0-neg test-m1 test-m2 test-m3 test-m4 test-m5 test-m6 test-m7 clean
+.PHONY: all doctor check-toolchain update-status kernel direct uefi pxe-stage test-pxe user initrd check lint wx run run-gui fonts icons test-gfx test-gpu-compositor test-font test-glyf test-gimg test-pack test-gcheck test-signer test-drivers test-baremetal-drivers test-igb test-r8169 test-xhci-usb test-disp-intel test-audio test-fat32 test-volumes test-fullstack-driver-swap test-iommu test-live-update test-vex test-phase1 test-milotic test-porygon test-emerald test-console test-kahlua test-espresso test-ai test-network test-http test-live-llm test-gfs test-gfs-unit test-gfs-exec test-remote-unit test-remote test-remote-diff test-emerald-fuzz test-vopr-fast vopr-burn test-vopr-swarm vopr-burn-all test-tls test-panes test-reclaim test-hw-stress test-sec test-update-kernel test-k3 test-k4-baremetal test-m0 test-m0-neg test-m1 test-m2 test-m3 test-m4 test-m5 test-m6 test-m7 clean
 
 all: kernel direct uefi initrd $(HELLO_X64) $(HELLO_ARM64) $(INFO_X64) $(INFO_ARM64)
 
@@ -220,6 +223,10 @@ doctor:
 
 $(KAHLUA_SENTINEL):
 	@echo "[BUILD FAIL] missing git submodule user/kahlua — run: git submodule update --init" >&2
+	@exit 1
+
+$(ESPRESSO_SENTINEL):
+	@echo "[BUILD FAIL] missing git submodule user/espresso — run: git submodule update --init" >&2
 	@exit 1
 
 $(BUILD_DIR):
@@ -490,6 +497,14 @@ $(LUA_X64): user/apps/lua.asm $(KAHLUA_SENTINEL) $(wildcard user/kahlua/kahlua/*
 
 $(LUA_ARM64): user/apps/lua.asm $(KAHLUA_SENTINEL) $(wildcard user/kahlua/kahlua/*.asm) $(wildcard user/lib/*.asm) $(wildcard src/l0_abi/*.asm) | $(BUILD_DIR)
 	$(BUILD_USER_ARM64)
+
+$(JS_X64): user/apps/js.asm $(ESPRESSO_SENTINEL) $(wildcard user/espresso/espresso/*.asm) $(wildcard user/lib/*.asm) $(wildcard src/l0_abi/*.asm) $(GCHECK_TOOL) | $(BUILD_DIR)
+	$(BUILD_USER_X64)
+	./$(GCHECK_TOOL) exe --arch x86_64 --kind user $@
+
+$(JS_ARM64): user/apps/js.asm $(ESPRESSO_SENTINEL) $(wildcard user/espresso/espresso/*.asm) $(wildcard user/lib/*.asm) $(wildcard src/l0_abi/*.asm) $(GCHECK_TOOL) | $(BUILD_DIR)
+	$(BUILD_USER_ARM64)
+	./$(GCHECK_TOOL) exe --arch aarch64 --kind user $@
 
 user/tools/gcheck/core/check_bins.asm: user/tools/gcheck/core/check_bins.hydro exe/abi/exe.asm
 	$(HYDRO) compile -t portable -I . -I $(SAPPHIRE_ROOT) $< -o $@
@@ -842,13 +857,13 @@ $(CODE_APP_ARM64): user/apps/code/app.toml user/apps/code/icon.vex $(wildcard us
 
 initrd: $(INITRD_X64) $(INITRD_ARM64)
 
-$(INITRD_X64): $(OVERSEER_X64) $(M4CHK_X64) $(NETWORK_X64) $(HTTP_X64) $(REMOTE_X64) $(STORAGE_X64) $(VOLUMES_X64) $(SHELL_X64) $(AGENT_X64) $(CLOCK_X64) $(LUA_X64) $(EMERALD_X64) $(PORYGON_X64) $(WINGULL_X64) $(PELIPPER_X64) $(MILOTIC_X64) $(TERMINAL_X64) $(DRV_IGB_X64) $(DRV_R8169_X64) $(AUDIO_X64) $(EMERALD_GRD) $(ROOTS_RPKI) $(TERMINAL_APP_X64) $(CODE_APP_X64) $(FILES_APP) $(SETTINGS_APP) $(SHOWCASE_APP) $(CALCULATOR_APP) $(MONITOR_APP) $(VIEWER_APP) user/boot.toml user/startup.lua $(PACK_TOOL) $(GCHECK_TOOL)
-	./$(GCHECK_TOOL) exe --arch x86_64 --kind user $(OVERSEER_X64) $(M4CHK_X64) $(NETWORK_X64) $(HTTP_X64) $(REMOTE_X64) $(STORAGE_X64) $(VOLUMES_X64) $(SHELL_X64) $(AGENT_X64) $(CLOCK_X64) $(LUA_X64) $(EMERALD_X64) $(PORYGON_X64) $(WINGULL_X64) $(PELIPPER_X64) $(MILOTIC_X64) $(TERMINAL_X64) $(DRV_IGB_X64) $(DRV_R8169_X64) $(AUDIO_X64)
-	./$(PACK_TOOL) initrd -o $@ overseer.exe=$(OVERSEER_X64) m4_check.exe=$(M4CHK_X64) network.exe=$(NETWORK_X64) http.exe=$(HTTP_X64) remote.exe=$(REMOTE_X64) storage.exe=$(STORAGE_X64) volumes.exe=$(VOLUMES_X64) shell.exe=$(SHELL_X64) agent.exe=$(AGENT_X64) clock.exe=$(CLOCK_X64) lua.exe=$(LUA_X64) emerald.exe=$(EMERALD_X64) porygon.exe=$(PORYGON_X64) wingull.exe=$(WINGULL_X64) pelipper.exe=$(PELIPPER_X64) milotic.exe=$(MILOTIC_X64) terminal.exe=$(TERMINAL_X64) igb.exe=$(DRV_IGB_X64) r8169.exe=$(DRV_R8169_X64) audio.exe=$(AUDIO_X64) emerald.grd=$(EMERALD_GRD) roots.rpki=$(ROOTS_RPKI) Terminal.app=$(TERMINAL_APP_X64) Code.app=$(CODE_APP_X64) Files.app=$(FILES_APP) Settings.app=$(SETTINGS_APP) Showcase.app=$(SHOWCASE_APP) Calculator.app=$(CALCULATOR_APP) Monitor.app=$(MONITOR_APP) ImageViewer.app=$(VIEWER_APP) boot.toml=user/boot.toml startup.lua=user/startup.lua
+$(INITRD_X64): $(OVERSEER_X64) $(M4CHK_X64) $(NETWORK_X64) $(HTTP_X64) $(REMOTE_X64) $(STORAGE_X64) $(VOLUMES_X64) $(SHELL_X64) $(AGENT_X64) $(CLOCK_X64) $(LUA_X64) $(JS_X64) $(EMERALD_X64) $(PORYGON_X64) $(WINGULL_X64) $(PELIPPER_X64) $(MILOTIC_X64) $(TERMINAL_X64) $(DRV_IGB_X64) $(DRV_R8169_X64) $(AUDIO_X64) $(EMERALD_GRD) $(ROOTS_RPKI) $(TERMINAL_APP_X64) $(CODE_APP_X64) $(FILES_APP) $(SETTINGS_APP) $(SHOWCASE_APP) $(CALCULATOR_APP) $(MONITOR_APP) $(VIEWER_APP) user/boot.toml user/startup.lua $(PACK_TOOL) $(GCHECK_TOOL)
+	./$(GCHECK_TOOL) exe --arch x86_64 --kind user $(OVERSEER_X64) $(M4CHK_X64) $(NETWORK_X64) $(HTTP_X64) $(REMOTE_X64) $(STORAGE_X64) $(VOLUMES_X64) $(SHELL_X64) $(AGENT_X64) $(CLOCK_X64) $(LUA_X64) $(JS_X64) $(EMERALD_X64) $(PORYGON_X64) $(WINGULL_X64) $(PELIPPER_X64) $(MILOTIC_X64) $(TERMINAL_X64) $(DRV_IGB_X64) $(DRV_R8169_X64) $(AUDIO_X64)
+	./$(PACK_TOOL) initrd -o $@ overseer.exe=$(OVERSEER_X64) m4_check.exe=$(M4CHK_X64) network.exe=$(NETWORK_X64) http.exe=$(HTTP_X64) remote.exe=$(REMOTE_X64) storage.exe=$(STORAGE_X64) volumes.exe=$(VOLUMES_X64) shell.exe=$(SHELL_X64) agent.exe=$(AGENT_X64) clock.exe=$(CLOCK_X64) lua.exe=$(LUA_X64) js.exe=$(JS_X64) emerald.exe=$(EMERALD_X64) porygon.exe=$(PORYGON_X64) wingull.exe=$(WINGULL_X64) pelipper.exe=$(PELIPPER_X64) milotic.exe=$(MILOTIC_X64) terminal.exe=$(TERMINAL_X64) igb.exe=$(DRV_IGB_X64) r8169.exe=$(DRV_R8169_X64) audio.exe=$(AUDIO_X64) emerald.grd=$(EMERALD_GRD) roots.rpki=$(ROOTS_RPKI) Terminal.app=$(TERMINAL_APP_X64) Code.app=$(CODE_APP_X64) Files.app=$(FILES_APP) Settings.app=$(SETTINGS_APP) Showcase.app=$(SHOWCASE_APP) Calculator.app=$(CALCULATOR_APP) Monitor.app=$(MONITOR_APP) ImageViewer.app=$(VIEWER_APP) boot.toml=user/boot.toml startup.lua=user/startup.lua
 
-$(INITRD_ARM64): $(OVERSEER_ARM64) $(M4CHK_ARM64) $(NETWORK_ARM64) $(HTTP_ARM64) $(REMOTE_ARM64) $(STORAGE_ARM64) $(VOLUMES_ARM64) $(SHELL_ARM64) $(AGENT_ARM64) $(CLOCK_ARM64) $(LUA_ARM64) $(EMERALD_ARM64) $(PORYGON_ARM64) $(WINGULL_ARM64) $(PELIPPER_ARM64) $(MILOTIC_ARM64) $(TERMINAL_ARM64) $(DRV_IGB_ARM64) $(DRV_R8169_ARM64) $(AUDIO_ARM64) $(EMERALD_GRD) $(ROOTS_RPKI) $(TERMINAL_APP_ARM64) $(CODE_APP_ARM64) $(FILES_APP) $(SETTINGS_APP) $(SHOWCASE_APP) $(CALCULATOR_APP) $(MONITOR_APP) $(VIEWER_APP) user/boot.toml user/startup.lua $(PACK_TOOL) $(GCHECK_TOOL)
-	./$(GCHECK_TOOL) exe --arch aarch64 --kind user $(OVERSEER_ARM64) $(M4CHK_ARM64) $(NETWORK_ARM64) $(HTTP_ARM64) $(REMOTE_ARM64) $(STORAGE_ARM64) $(VOLUMES_ARM64) $(SHELL_ARM64) $(AGENT_ARM64) $(CLOCK_ARM64) $(LUA_ARM64) $(EMERALD_ARM64) $(PORYGON_ARM64) $(WINGULL_ARM64) $(PELIPPER_ARM64) $(MILOTIC_ARM64) $(TERMINAL_ARM64) $(DRV_IGB_ARM64) $(DRV_R8169_ARM64) $(AUDIO_ARM64)
-	./$(PACK_TOOL) initrd -o $@ overseer.exe=$(OVERSEER_ARM64) m4_check.exe=$(M4CHK_ARM64) network.exe=$(NETWORK_ARM64) http.exe=$(HTTP_ARM64) remote.exe=$(REMOTE_ARM64) storage.exe=$(STORAGE_ARM64) volumes.exe=$(VOLUMES_ARM64) shell.exe=$(SHELL_ARM64) agent.exe=$(AGENT_ARM64) clock.exe=$(CLOCK_ARM64) lua.exe=$(LUA_ARM64) emerald.exe=$(EMERALD_ARM64) porygon.exe=$(PORYGON_ARM64) wingull.exe=$(WINGULL_ARM64) pelipper.exe=$(PELIPPER_ARM64) milotic.exe=$(MILOTIC_ARM64) terminal.exe=$(TERMINAL_ARM64) igb.exe=$(DRV_IGB_ARM64) r8169.exe=$(DRV_R8169_ARM64) audio.exe=$(AUDIO_ARM64) emerald.grd=$(EMERALD_GRD) roots.rpki=$(ROOTS_RPKI) Terminal.app=$(TERMINAL_APP_ARM64) Code.app=$(CODE_APP_ARM64) Files.app=$(FILES_APP) Settings.app=$(SETTINGS_APP) Showcase.app=$(SHOWCASE_APP) Calculator.app=$(CALCULATOR_APP) Monitor.app=$(MONITOR_APP) ImageViewer.app=$(VIEWER_APP) boot.toml=user/boot.toml startup.lua=user/startup.lua
+$(INITRD_ARM64): $(OVERSEER_ARM64) $(M4CHK_ARM64) $(NETWORK_ARM64) $(HTTP_ARM64) $(REMOTE_ARM64) $(STORAGE_ARM64) $(VOLUMES_ARM64) $(SHELL_ARM64) $(AGENT_ARM64) $(CLOCK_ARM64) $(LUA_ARM64) $(JS_ARM64) $(EMERALD_ARM64) $(PORYGON_ARM64) $(WINGULL_ARM64) $(PELIPPER_ARM64) $(MILOTIC_ARM64) $(TERMINAL_ARM64) $(DRV_IGB_ARM64) $(DRV_R8169_ARM64) $(AUDIO_ARM64) $(EMERALD_GRD) $(ROOTS_RPKI) $(TERMINAL_APP_ARM64) $(CODE_APP_ARM64) $(FILES_APP) $(SETTINGS_APP) $(SHOWCASE_APP) $(CALCULATOR_APP) $(MONITOR_APP) $(VIEWER_APP) user/boot.toml user/startup.lua $(PACK_TOOL) $(GCHECK_TOOL)
+	./$(GCHECK_TOOL) exe --arch aarch64 --kind user $(OVERSEER_ARM64) $(M4CHK_ARM64) $(NETWORK_ARM64) $(HTTP_ARM64) $(REMOTE_ARM64) $(STORAGE_ARM64) $(VOLUMES_ARM64) $(SHELL_ARM64) $(AGENT_ARM64) $(CLOCK_ARM64) $(LUA_ARM64) $(JS_ARM64) $(EMERALD_ARM64) $(PORYGON_ARM64) $(WINGULL_ARM64) $(PELIPPER_ARM64) $(MILOTIC_ARM64) $(TERMINAL_ARM64) $(DRV_IGB_ARM64) $(DRV_R8169_ARM64) $(AUDIO_ARM64)
+	./$(PACK_TOOL) initrd -o $@ overseer.exe=$(OVERSEER_ARM64) m4_check.exe=$(M4CHK_ARM64) network.exe=$(NETWORK_ARM64) http.exe=$(HTTP_ARM64) remote.exe=$(REMOTE_ARM64) storage.exe=$(STORAGE_ARM64) volumes.exe=$(VOLUMES_ARM64) shell.exe=$(SHELL_ARM64) agent.exe=$(AGENT_ARM64) clock.exe=$(CLOCK_ARM64) lua.exe=$(LUA_ARM64) js.exe=$(JS_ARM64) emerald.exe=$(EMERALD_ARM64) porygon.exe=$(PORYGON_ARM64) wingull.exe=$(WINGULL_ARM64) pelipper.exe=$(PELIPPER_ARM64) milotic.exe=$(MILOTIC_ARM64) terminal.exe=$(TERMINAL_ARM64) igb.exe=$(DRV_IGB_ARM64) r8169.exe=$(DRV_R8169_ARM64) audio.exe=$(AUDIO_ARM64) emerald.grd=$(EMERALD_GRD) roots.rpki=$(ROOTS_RPKI) Terminal.app=$(TERMINAL_APP_ARM64) Code.app=$(CODE_APP_ARM64) Files.app=$(FILES_APP) Settings.app=$(SETTINGS_APP) Showcase.app=$(SHOWCASE_APP) Calculator.app=$(CALCULATOR_APP) Monitor.app=$(MONITOR_APP) ImageViewer.app=$(VIEWER_APP) boot.toml=user/boot.toml startup.lua=user/startup.lua
 
 # ---- Static Gates (G0 contracts + --no-simd + [pin-clobber], G3 EXE1 W^X, G5 DAG/LOC/Stdlib) ----
 check-toolchain:
@@ -1153,6 +1168,9 @@ test-kahlua: check direct initrd
 	$(call BUILD_HOST_TEST,$(BUILD_DIR)/kahlua_host_test,user/kahlua/tests/host_test.asm)
 	./$(BUILD_DIR)/kahlua_host_test
 	$(PYTHON) tools/ci/test_kahlua_e2e.py
+
+test-espresso: check direct initrd
+	$(PYTHON) tools/ci/test_espresso_e2e.py --arch both
 
 test-ai: check direct initrd
 	$(KYOGRE) build --target sysv_x64 --emit obj -o $(BUILD_DIR)/agent_host_test.o user/agent/host_test.asm
@@ -1597,7 +1615,7 @@ define MKGFS_DISK_RECIPE
 			System/Wallpapers/default_light.png=assets/emerald/wallpapers/default_light.png \
 			System/Wallpapers/default_dark.png=assets/emerald/wallpapers/default_dark.png \
 			$(LOCAL_WP_SEEDS) \
-		--seed-ro System/Commands/hello.exe=$(1) System/Commands/info.exe=$(2) System/Commands/lua.exe=$(3) \
+		--seed-ro System/Commands/hello.exe=$(1) System/Commands/info.exe=$(2) System/Commands/lua.exe=$(3) System/Commands/js.exe=$(25) \
 			System/Commands/glyf.exe=$(6) System/Commands/gimg.exe=$(7) System/Commands/vex.exe=$(8) System/Commands/pack.exe=$(9) System/Commands/gfs.exe=$(10) System/Commands/update.exe=$(14) \
 			System/Drivers/virtio-rng.exe=$(15) System/Drivers/virtio-blk.exe=$(16) System/Drivers/virtio-net.exe=$(17) \
 			System/Drivers/nvme.exe=$(18) System/Drivers/e1000e.exe=$(19) System/Drivers/xhci.exe=$(20) \
@@ -1619,11 +1637,11 @@ define MKGFS_DISK_RECIPE
 			Applications/ImageViewer.app=user/apps/viewer
 endef
 
-$(DISK_IMG_X64): $(GFS_TOOL) user/startup.lua user/gfs/shim/examples/fat32.shim/shim.toml assets/emerald/fonts/fonts.glyf assets/emerald/wallpapers/default_light.png assets/emerald/wallpapers/default_dark.png user/apps/onboarding/icon.vex user/apps/calculator/icon.vex $(LOCAL_WALLPAPERS) $(HELLO_X64) $(INFO_X64) $(LUA_X64) $(GLYF_X64) $(GIMG_X64) $(VEX_X64) $(PACK_X64) $(GFS_X64) $(UPDATE_X64) $(SAPPHIRE_X64) $(HYDRO_X64) $(SIGNER_X64) $(DRV_RNG_X64) $(DRV_BLK_X64) $(DRV_NET_X64) $(DRV_NVME_X64) $(DRV_E1000E_X64) $(DRV_IGB_X64) $(DRV_R8169_X64) $(DRV_XHCI_X64) $(DRV_DISP_INTEL_X64) $(FAT32_SHIM_X64) $(SHOWCASE_APP) $(SETTINGS_APP) $(FILES_APP) $(TERMINAL_APP_X64) $(CODE_APP_X64) $(ONBOARDING_APP) $(CALCULATOR_APP) $(MONITOR_APP) $(VIEWER_APP) | $(BUILD_DIR)
-	$(call MKGFS_DISK_RECIPE,$(HELLO_X64),$(INFO_X64),$(LUA_X64),$(BUILD_DIR)/stage/x64/Terminal.app,$(BUILD_DIR)/stage/x64/Code.app,$(GLYF_X64),$(GIMG_X64),$(VEX_X64),$(PACK_X64),$(GFS_X64),$(SAPPHIRE_X64),$(HYDRO_X64),$(SIGNER_X64),$(UPDATE_X64),$(DRV_RNG_X64),$(DRV_BLK_X64),$(DRV_NET_X64),$(DRV_NVME_X64),$(DRV_E1000E_X64),$(DRV_XHCI_X64),$(DRV_IGB_X64),$(DRV_R8169_X64),$(DRV_DISP_INTEL_X64),$(FAT32_SHIM_X64))
+$(DISK_IMG_X64): $(GFS_TOOL) user/startup.lua user/gfs/shim/examples/fat32.shim/shim.toml assets/emerald/fonts/fonts.glyf assets/emerald/wallpapers/default_light.png assets/emerald/wallpapers/default_dark.png user/apps/onboarding/icon.vex user/apps/calculator/icon.vex $(LOCAL_WALLPAPERS) $(HELLO_X64) $(INFO_X64) $(LUA_X64) $(JS_X64) $(GLYF_X64) $(GIMG_X64) $(VEX_X64) $(PACK_X64) $(GFS_X64) $(UPDATE_X64) $(SAPPHIRE_X64) $(HYDRO_X64) $(SIGNER_X64) $(DRV_RNG_X64) $(DRV_BLK_X64) $(DRV_NET_X64) $(DRV_NVME_X64) $(DRV_E1000E_X64) $(DRV_IGB_X64) $(DRV_R8169_X64) $(DRV_XHCI_X64) $(DRV_DISP_INTEL_X64) $(FAT32_SHIM_X64) $(SHOWCASE_APP) $(SETTINGS_APP) $(FILES_APP) $(TERMINAL_APP_X64) $(CODE_APP_X64) $(ONBOARDING_APP) $(CALCULATOR_APP) $(MONITOR_APP) $(VIEWER_APP) | $(BUILD_DIR)
+	$(call MKGFS_DISK_RECIPE,$(HELLO_X64),$(INFO_X64),$(LUA_X64),$(BUILD_DIR)/stage/x64/Terminal.app,$(BUILD_DIR)/stage/x64/Code.app,$(GLYF_X64),$(GIMG_X64),$(VEX_X64),$(PACK_X64),$(GFS_X64),$(SAPPHIRE_X64),$(HYDRO_X64),$(SIGNER_X64),$(UPDATE_X64),$(DRV_RNG_X64),$(DRV_BLK_X64),$(DRV_NET_X64),$(DRV_NVME_X64),$(DRV_E1000E_X64),$(DRV_XHCI_X64),$(DRV_IGB_X64),$(DRV_R8169_X64),$(DRV_DISP_INTEL_X64),$(FAT32_SHIM_X64),$(JS_X64))
 
-$(DISK_IMG_ARM64): $(GFS_TOOL) user/startup.lua user/gfs/shim/examples/fat32.shim/shim.toml assets/emerald/fonts/fonts.glyf assets/emerald/wallpapers/default_light.png assets/emerald/wallpapers/default_dark.png user/apps/onboarding/icon.vex user/apps/calculator/icon.vex $(LOCAL_WALLPAPERS) $(HELLO_ARM64) $(INFO_ARM64) $(LUA_ARM64) $(GLYF_ARM64) $(GIMG_ARM64) $(VEX_ARM64) $(PACK_ARM64) $(GFS_ARM64) $(UPDATE_ARM64) $(SAPPHIRE_ARM64) $(HYDRO_ARM64) $(SIGNER_ARM64) $(DRV_RNG_ARM64) $(DRV_BLK_ARM64) $(DRV_NET_ARM64) $(DRV_NVME_ARM64) $(DRV_E1000E_ARM64) $(DRV_IGB_ARM64) $(DRV_R8169_ARM64) $(DRV_XHCI_ARM64) $(DRV_DISP_INTEL_ARM64) $(FAT32_SHIM_ARM64) $(SHOWCASE_APP) $(SETTINGS_APP) $(FILES_APP) $(TERMINAL_APP_ARM64) $(CODE_APP_ARM64) $(ONBOARDING_APP) $(CALCULATOR_APP) $(MONITOR_APP) $(VIEWER_APP) | $(BUILD_DIR)
-	$(call MKGFS_DISK_RECIPE,$(HELLO_ARM64),$(INFO_ARM64),$(LUA_ARM64),$(BUILD_DIR)/stage/arm64/Terminal.app,$(BUILD_DIR)/stage/arm64/Code.app,$(GLYF_ARM64),$(GIMG_ARM64),$(VEX_ARM64),$(PACK_ARM64),$(GFS_ARM64),$(SAPPHIRE_ARM64),$(HYDRO_ARM64),$(SIGNER_ARM64),$(UPDATE_ARM64),$(DRV_RNG_ARM64),$(DRV_BLK_ARM64),$(DRV_NET_ARM64),$(DRV_NVME_ARM64),$(DRV_E1000E_ARM64),$(DRV_XHCI_ARM64),$(DRV_IGB_ARM64),$(DRV_R8169_ARM64),$(DRV_DISP_INTEL_ARM64),$(FAT32_SHIM_ARM64))
+$(DISK_IMG_ARM64): $(GFS_TOOL) user/startup.lua user/gfs/shim/examples/fat32.shim/shim.toml assets/emerald/fonts/fonts.glyf assets/emerald/wallpapers/default_light.png assets/emerald/wallpapers/default_dark.png user/apps/onboarding/icon.vex user/apps/calculator/icon.vex $(LOCAL_WALLPAPERS) $(HELLO_ARM64) $(INFO_ARM64) $(LUA_ARM64) $(JS_ARM64) $(GLYF_ARM64) $(GIMG_ARM64) $(VEX_ARM64) $(PACK_ARM64) $(GFS_ARM64) $(UPDATE_ARM64) $(SAPPHIRE_ARM64) $(HYDRO_ARM64) $(SIGNER_ARM64) $(DRV_RNG_ARM64) $(DRV_BLK_ARM64) $(DRV_NET_ARM64) $(DRV_NVME_ARM64) $(DRV_E1000E_ARM64) $(DRV_IGB_ARM64) $(DRV_R8169_ARM64) $(DRV_XHCI_ARM64) $(DRV_DISP_INTEL_ARM64) $(FAT32_SHIM_ARM64) $(SHOWCASE_APP) $(SETTINGS_APP) $(FILES_APP) $(TERMINAL_APP_ARM64) $(CODE_APP_ARM64) $(ONBOARDING_APP) $(CALCULATOR_APP) $(MONITOR_APP) $(VIEWER_APP) | $(BUILD_DIR)
+	$(call MKGFS_DISK_RECIPE,$(HELLO_ARM64),$(INFO_ARM64),$(LUA_ARM64),$(BUILD_DIR)/stage/arm64/Terminal.app,$(BUILD_DIR)/stage/arm64/Code.app,$(GLYF_ARM64),$(GIMG_ARM64),$(VEX_ARM64),$(PACK_ARM64),$(GFS_ARM64),$(SAPPHIRE_ARM64),$(HYDRO_ARM64),$(SIGNER_ARM64),$(UPDATE_ARM64),$(DRV_RNG_ARM64),$(DRV_BLK_ARM64),$(DRV_NET_ARM64),$(DRV_NVME_ARM64),$(DRV_E1000E_ARM64),$(DRV_XHCI_ARM64),$(DRV_IGB_ARM64),$(DRV_R8169_ARM64),$(DRV_DISP_INTEL_ARM64),$(FAT32_SHIM_ARM64),$(JS_ARM64))
 
 ARCH  ?= auto
 ACCEL ?= auto

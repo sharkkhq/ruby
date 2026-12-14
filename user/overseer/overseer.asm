@@ -167,6 +167,7 @@ str_verb_askrng: byte "random", 0
 str_verb_spawn_pfx: byte "start ", 0
 str_verb_spawn_clock: byte "start clock", 0
 str_verb_spawn_kahlua: byte "start lua", 0
+str_verb_spawn_js:    byte "start js", 0
 str_verb_spawn_bin: byte "start /System/Commands/", 0
 str_verb_spawn_upd: byte "start /System/Commands/update.exe", 0
 str_verb_spawn_shell: byte "spawn_shell", 0
@@ -205,6 +206,7 @@ str_volumes_gex: byte "volumes.exe", 0
 str_init_lua:   byte "startup.lua", 0
 str_clock_gex:  byte "clock.exe", 0
 str_kahlua_gex: byte "lua.exe", 0
+str_js_gex:     byte "js.exe", 0
 str_ray_gex:    byte "emerald.exe", 0
 str_shell_gex:  byte "shell.exe", 0
 msg_k_agent:    byte "[overseer] AI helper ready (no file or screen access)\n", 0
@@ -415,6 +417,7 @@ region bss, write, nobits, align=16
     k_storage_img_h: reserve u64
     k_clock_img_h:   reserve u64
     k_kahlua_img_h:  reserve u64
+    k_js_img_h:      reserve u64
     k_net_dev_h:     reserve u64
     k_netd_job_h:    reserve u64
     k_netd_proc_h:   reserve u64
@@ -7089,6 +7092,15 @@ _start:
                         t1 = mem64[t0]
                         mem64[stack + frame.img_h] = t1
                     else
+                        addr @a0, k_msg_buf
+                        a1 := mlen
+                        addr @a2, str_verb_spawn_js
+                        invoke overseer_streq
+                        if r0 ~= 0 then
+                            addr @t0, k_js_img_h
+                            t1 = mem64[t0]
+                            mem64[stack + frame.img_h] = t1
+                        else
                         // Explicit disk-backed EXE1 path: "start /System/Commands/<name>.exe" (28..240 bytes)
                         if mlen >=u 28 then
                             if mlen <=u 240 then
@@ -7170,6 +7182,7 @@ _start:
                                     end
                                 end
                             end
+                        end
                         end
                     end
                 end
@@ -14040,6 +14053,8 @@ _start:
                 mem64[t0] = t1
                 addr @t0, k_kahlua_img_h
                 mem64[t0] = t1
+                addr @t0, k_js_img_h
+                mem64[t0] = t1
                 addr @t0, k_net_dev_h
                 mem64[t0] = t1
                 addr @t0, k_netd_job_h
@@ -14225,6 +14240,11 @@ _start:
                 addr @a0, str_kahlua_gex
                 invoke overseer_load_initrd_gex
                 addr @t0, k_kahlua_img_h
+                mem64[t0] = r0
+
+                addr @a0, str_js_gex
+                invoke overseer_load_initrd_gex
+                addr @t0, k_js_img_h
                 mem64[t0] = r0
 
                 addr @a0, str_ray_gex
