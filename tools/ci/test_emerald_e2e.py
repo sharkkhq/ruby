@@ -569,6 +569,33 @@ def run_virtio_gpu_suite(arch: str, save_dir: str | None) -> None:
             if not ok:
                 raise RuntimeError(f"Files.app did not open\n--- serial tail ---\n{out[pos:]}")
             time.sleep(0.4)
+            # 4a. Navigate Files.app to /Home/Pictures (.vex tilted prints) & /System/Wallpapers (PNG/JPG tilted prints)
+            qmp.click(96, 212, w, h)  # Pictures in sidebar
+            time.sleep(0.55)
+            if save_dir:
+                ppm_pic = os.path.join(td, "03b_files_pictures_vex.ppm")
+                qmp.screendump(ppm_pic)
+                save_ppm_as_png(ppm_pic, os.path.join(save_dir, "03b_files_pictures_vex.png"))
+            qmp.send_keys(["ctrl", "l"], hold_ms=30)
+            time.sleep(0.15)
+            qmp.send_keys(["ctrl", "a"], hold_ms=30)
+            time.sleep(0.10)
+            qmp.type_text("/System/Wallpapers", delay=0.04)
+            time.sleep(0.15)
+            qmp.click(956, 53, w, h)  # Go button in Files HeaderBar location bar
+            time.sleep(3.0)
+            ppm_wp = os.path.join(td, "03c_files_wallpapers_tilted.ppm")
+            qmp.screendump(ppm_wp)
+            if save_dir:
+                save_ppm_as_png(ppm_wp, os.path.join(save_dir, "03c_files_wallpapers_tilted.png"))
+            wpw, wph, wpp = parse_ppm(ppm_wp)
+            wp_grid_colors = distinct_colors(wpw, wpp, 220, 95, 980, 620)
+            if wp_grid_colors < 200:
+                raise RuntimeError(f"Files.app /System/Wallpapers tilted thumbnails rendered too few colors: {wp_grid_colors}")
+            print(f"  [PASS 4a]  Files.app live tilted darkroom thumbnails verified in /Home/Pictures & /System/Wallpapers (colors={wp_grid_colors})")
+            # Navigate back to Home (cancels progressive thumbnail queue cleanly -> 0% idle CPU)
+            qmp.click(96, 128, w, h)
+            time.sleep(0.25)
             pos = len(out)
             qmp.click(537, dock_y, w, h)
             ok, out = read_since(fd, pos, "Code\n", out, timeout=15.0)

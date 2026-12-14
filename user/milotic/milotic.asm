@@ -128,7 +128,7 @@ struct OpenReader, layout=c
 end
 assert OpenReader.SIZE == 40
 
-MAX_MEDIA_SLOTS = 24
+MAX_MEDIA_SLOTS = 32
 
 struct MediaHostSlot, layout=c
     vmo_h:               u64            // +0x00 RW VmObj handle (0 = slot free)
@@ -561,18 +561,18 @@ contract os_decode_media_raw
 end
 
 contract os_commit_media_slot
-    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
-    outputs   abi.ret0
-    clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
-    stack_max 3072
-    stack_net 0
-end
-
-contract os_load_media
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5
     outputs   abi.ret0
     clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
     stack_max 8192
+    stack_net 0
+end
+
+contract os_load_media
+    inputs    abi.arg0, abi.arg1
+    outputs   abi.ret0
+    clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
+    stack_max 10240
     stack_net 0
 end
 
@@ -612,7 +612,7 @@ contract os_reader_load_media
     inputs    abi.arg0, abi.arg1
     outputs   abi.ret0
     clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
-    stack_max 9216
+    stack_max 10240
     stack_net 0
 end
 
@@ -900,6 +900,7 @@ region rodata, alloc, align=16
     str_ui_scroll_to:         byte "ui_scroll_to"
     str_ui_load_media:        byte "ui_load_media"
     str_ui_set_media_fit:     byte "ui_set_media_fit"
+    str_ui_set_media_tilt:    byte "ui_set_media_tilt"
     str_ui_text_insert:       byte "ui_text_insert"
     str_ui_text_wrap:         byte "ui_text_wrap"
     str_ui_text_backspace:    byte "ui_text_backspace"
@@ -3772,7 +3773,7 @@ region text, exec, align=16
             ret
         end
 
-    // ---- Multi-Slot Downsampled Media Table (MAX_MEDIA_SLOTS = 24) ----
+    // ---- Multi-Slot Downsampled Media Table (MAX_MEDIA_SLOTS = 32) ----
 
     // free_media_slot(idx: u64) — unmaps & closes slot VMO, zeroes host & paint slot, sets node_id = -1
     align 4
@@ -3896,7 +3897,7 @@ region text, exec, align=16
             ret
         end
 
-    // find_media_slot_for_node(node_id: i32) -> ret0 = slot index 0..23 or -1
+    // find_media_slot_for_node(node_id: i32) -> ret0 = slot index 0..31 or -1
     align 4
     find_media_slot_for_node:
         do
@@ -4174,10 +4175,10 @@ region text, exec, align=16
             ret
         end
 
-    // os_commit_media_slot(nid=arg0, tmp_ptr=arg1, max_w=arg2, max_h=arg3, fit_mode=arg4) -> ret0 = 1 ok, 0 fail
+    // os_commit_media_slot(nid=arg0, tmp_ptr=arg1, max_w=arg2, max_h=arg3, fit_mode=arg4, tilt_deg10=arg5) -> ret0 = 1 ok, 0 fail
     // Called AFTER source RO file VMO and scratch VMO are already unmapped & closed!
-    // Performs optional decode-time bilinear downsampling into a tiny thumbnail VMO, immediately frees full-res VMO,
-    // and commits the slot into rstate.media_host_slots / rstate.media_paint_slots while preserving orig_w/orig_h in runner.media_*.
+    // Performs optional decode-time bilinear downsampling (PNG/JPEG/QOI) or load-time VEX thumbnail rasterization into a tiny VMO,
+    // immediately frees full-res / raw VMO, and commits the slot into rstate.media_host_slots / rstate.media_paint_slots while preserving orig_w/orig_h in runner.media_*.
     align 4
     os_commit_media_slot:
         do
@@ -4185,16 +4186,20 @@ region text, exec, align=16
             let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
             let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
 
-            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, abi.s5, locals(max_w: u32, max_h: u32, thumb_h: u64, thumb_va: u64, plan: u8[rcore.DownsamplePlan.SIZE]), align 16
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, abi.s5, locals(max_w: u32, max_h: u32, tilt_deg10: i32, slot_kind: u32, thumb_h: u64, thumb_va: u64, thumb_bytes: u64, vscr_h: u64, vscr_va: u64, tw: u32, th: u32, plan: u8[rcore.DownsamplePlan.SIZE], bsurf: u8[blit.BlitSurface.SIZE], vspec: u8[vec.RenderSpec.SIZE]), align 16
                 nid := a0
                 tmp_p := a1
                 mem32[stack + frame.max_w] = a2:32
                 mem32[stack + frame.max_h] = a3:32
                 fit_m:32 := a4:32
+                mem32[stack + frame.tilt_deg10] = a5:32
                 ok = 0
                 t0 = 0
                 mem64[stack + frame.thumb_h] = t0
                 mem64[stack + frame.thumb_va] = t0
+                mem64[stack + frame.thumb_bytes] = t0
+                mem64[stack + frame.vscr_h] = t0
+                mem64[stack + frame.vscr_va] = t0
 
                 addr @t0, runner
                 slot_w:32 = mem32[t0 + rcore.RunnerState.media_w]
@@ -4202,6 +4207,8 @@ region text, exec, align=16
                 t1:32 = mem32[t0 + rcore.RunnerState.media_kind]
 
                 if t1:32 == mtypes.MEDIA_KIND_PNG then
+                    t0 = mtypes.MEDIA_SLOT_RGBA
+                    mem32[stack + frame.slot_kind] = t0:32
                     a0:32 := slot_w:32
                     a1:32 := slot_h:32
                     a2:32 = mem32[stack + frame.max_w]
@@ -4250,6 +4257,153 @@ region text, exec, align=16
                         slot_w:32 = mem32[t0 + rcore.DownsamplePlan.dst_w]
                         slot_h:32 = mem32[t0 + rcore.DownsamplePlan.dst_h]
                     end
+                else
+                    t0 = mtypes.MEDIA_SLOT_VEX
+                    mem32[stack + frame.slot_kind] = t0:32
+                    // Load-time .vex thumbnail rasterization when bounded (max_w > 0 and max_h > 0)
+                    a0:32 = mem32[stack + frame.max_w]
+                    a1:32 = mem32[stack + frame.max_h]
+                    if a0:32 >u 0 then
+                        if a1:32 >u 0 then
+                            // Clamp target thumbnail size to [16, 256]
+                            if a0:32 <u 16 then
+                                a0 = 16
+                            end
+                            if a0:32 >u 256 then
+                                a0 = 256
+                            end
+                            if a1:32 <u 16 then
+                                a1 = 16
+                            end
+                            if a1:32 >u 256 then
+                                a1 = 256
+                            end
+                            mem32[stack + frame.tw] = a0:32
+                            mem32[stack + frame.th] = a1:32
+
+                            t0 := a0
+                            t0 *= a1
+                            t0 <<= 2
+                            t0 += 4095
+                            movi @t1, typ.PAGE_MASK
+                            t0 &= t1
+                            mem64[stack + frame.thumb_bytes] = t0
+
+                        .alloc_vex_thumb:
+                            a0 = mem64[stack + frame.thumb_bytes]
+                            invoke rt.alloc_rw_vmo
+                            if r0 == 0 then
+                                invoke evict_one_media_slot
+                                if r0 ~= 0 then
+                                    goto .alloc_vex_thumb
+                                end
+                                goto .vex_fallback
+                            end
+                            mem64[stack + frame.thumb_va] = r0
+                            mem64[stack + frame.thumb_h] = r1
+
+                        .alloc_vex_scr:
+                            movi @a0, 524288
+                            invoke rt.alloc_rw_vmo
+                            if r0 == 0 then
+                                invoke evict_one_media_slot
+                                if r0 ~= 0 then
+                                    goto .alloc_vex_scr
+                                end
+                                goto .vex_fallback
+                            end
+                            mem64[stack + frame.vscr_va] = r0
+                            mem64[stack + frame.vscr_h] = r1
+
+                            // Initialize BlitSurface pointing at zero-initialized thumbnail pixel VMO
+                            addr_stack @a0, frame.bsurf
+                            a1 = mem64[stack + frame.thumb_va]
+                            a2:32 = mem32[stack + frame.tw]
+                            a3:32 = mem32[stack + frame.th]
+                            a4:32 := a2:32
+                            invoke blit.surface_init
+
+                            // Populate vec.RenderSpec (tint_argb = 0, flags = 0, aspect-preserving fit in tw x th)
+                            addr_stack @a1, frame.vspec
+                            t0 = mem64[tmp_p + DecodedMediaTmp.pix_va]
+                            mem64[a1 + vec.RenderSpec.src_ptr] = t0
+                            addr @t0, runner
+                            t0 = mem64[t0 + rcore.RunnerState.media_len]
+                            mem64[a1 + vec.RenderSpec.src_len] = t0
+                            t0 = mem64[stack + frame.vscr_va]
+                            mem64[a1 + vec.RenderSpec.scratch_ptr] = t0
+                            movi @t0, 524288
+                            mem64[a1 + vec.RenderSpec.scratch_len] = t0
+                            t0 = 0
+                            mem32[a1 + vec.RenderSpec.dst_x] = t0:32
+                            mem32[a1 + vec.RenderSpec.dst_y] = t0:32
+                            t0:32 = mem32[stack + frame.tw]
+                            mem32[a1 + vec.RenderSpec.dst_width] = t0:32
+                            t0:32 = mem32[stack + frame.th]
+                            mem32[a1 + vec.RenderSpec.dst_height] = t0:32
+                            t0 = 0
+                            mem32[a1 + vec.RenderSpec.tint_argb] = t0:32
+                            mem32[a1 + vec.RenderSpec.flags] = t0:32
+                            mem64[a1 + vec.RenderSpec.out_diag] = t0
+
+                            addr_stack @a0, frame.bsurf
+                            invoke vec.render
+                            ok := r0
+
+                            // Always unmap + close transient VEX scratch VMO immediately
+                            a0 = mem64[stack + frame.vscr_h]
+                            a1 = mem64[stack + frame.vscr_va]
+                            movi @a2, 524288
+                            t0 = 0
+                            mem64[stack + frame.vscr_h] = t0
+                            mem64[stack + frame.vscr_va] = t0
+                            invoke rt.free_vmo
+
+                            if ok == 0 then
+                                // Success: free raw .vex source VMO and promote thumbnail VMO to MEDIA_SLOT_RGBA
+                                a0 = mem64[tmp_p + DecodedMediaTmp.pix_h]
+                                a1 = mem64[tmp_p + DecodedMediaTmp.pix_va]
+                                a2 = mem64[tmp_p + DecodedMediaTmp.pix_bytes]
+                                invoke rt.free_vmo
+
+                                t0 = mem64[stack + frame.thumb_h]
+                                mem64[tmp_p + DecodedMediaTmp.pix_h] = t0
+                                t0 = mem64[stack + frame.thumb_va]
+                                mem64[tmp_p + DecodedMediaTmp.pix_va] = t0
+                                t0 = mem64[stack + frame.thumb_bytes]
+                                mem64[tmp_p + DecodedMediaTmp.pix_bytes] = t0
+                                t0 = 0
+                                mem64[stack + frame.thumb_h] = t0
+                                mem64[stack + frame.thumb_va] = t0
+                                slot_w:32 = mem32[stack + frame.tw]
+                                slot_h:32 = mem32[stack + frame.th]
+                                t0 = mtypes.MEDIA_SLOT_RGBA
+                                mem32[stack + frame.slot_kind] = t0:32
+                                goto .vex_raster_done
+                            end
+                            ok = 0
+
+                        .vex_fallback:
+                            // Cleanly release any partially-allocated transient VMOs and keep raw MEDIA_SLOT_VEX
+                            a0 = mem64[stack + frame.vscr_h]
+                            if a0 ~= 0 then
+                                a1 = mem64[stack + frame.vscr_va]
+                                movi @a2, 524288
+                                t0 = 0
+                                mem64[stack + frame.vscr_h] = t0
+                                invoke rt.free_vmo
+                            end
+                            a0 = mem64[stack + frame.thumb_h]
+                            if a0 ~= 0 then
+                                a1 = mem64[stack + frame.thumb_va]
+                                a2 = mem64[stack + frame.thumb_bytes]
+                                t0 = 0
+                                mem64[stack + frame.thumb_h] = t0
+                                invoke rt.free_vmo
+                            end
+                        .vex_raster_done:
+                        end
+                    end
                 end
 
                 // Allocate or replace slot for nid
@@ -4281,9 +4435,8 @@ region text, exec, align=16
                 t1 += RuntimeState.media_paint_slots
                 t1 += t0
                 mem32[t1 + mtypes.MediaSlot.node_id] = nid:32
-                addr @a0, runner
-                a1:32 = mem32[a0 + rcore.RunnerState.media_kind]
-                if a1:32 == mtypes.MEDIA_KIND_PNG then
+                a1:32 = mem32[stack + frame.slot_kind]
+                if a1:32 == mtypes.MEDIA_SLOT_RGBA then
                     a2 = mtypes.MEDIA_SLOT_RGBA
                     mem8[t1 + mtypes.MediaSlot.kind] = a2
                     a2 := slot_w
@@ -4293,12 +4446,13 @@ region text, exec, align=16
                 else
                     a2 = mtypes.MEDIA_SLOT_VEX
                     mem8[t1 + mtypes.MediaSlot.kind] = a2
+                    addr @a0, runner
                     a2 = mem64[a0 + rcore.RunnerState.media_len]
                     mem64[t1 + mtypes.MediaSlot.len] = a2
                 end
                 mem8[t1 + mtypes.MediaSlot.fit_mode] = fit_m
-                a2 = 0
-                mem16[t1 + mtypes.MediaSlot._pad] = a2
+                a2:32 = mem32[stack + frame.tilt_deg10]
+                mem16[t1 + mtypes.MediaSlot.tilt_deg10] = a2
                 mem32[t1 + mtypes.MediaSlot.w] = slot_w:32
                 mem32[t1 + mtypes.MediaSlot.h] = slot_h:32
                 a2 = mem64[tmp_p + DecodedMediaTmp.pix_va]
@@ -4329,7 +4483,7 @@ region text, exec, align=16
             ret
         end
 
-    // os_load_media(node_id=arg0, path_ptr=arg1, path_len=arg2, max_w=arg3, max_h=arg4, fit_mode=arg5) -> ret0 = 1 ok, 0 fail
+    // os_load_media(path_ptr=arg0, mload_ptr=arg1) -> ret0 = 1 ok, 0 fail
     // Passing path_len == 0 frees ONLY node_id's media slot and triggers a repaint.
     align 4
     os_load_media:
@@ -4338,13 +4492,18 @@ region text, exec, align=16
             let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
             let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
 
-            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(max_w: u32, max_h: u32, fit_mode: u32, _pad_m: u32, chan_h: u64, vmo_h: u64, map_va: u64, map_len: u64, tmp: u8[DecodedMediaTmp.SIZE], info: u8[sproto.ObjectInfo.SIZE]), align 16
-                nid := a0
-                p_ptr := a1
-                p_len := a2
-                mem32[stack + frame.max_w] = a3:32
-                mem32[stack + frame.max_h] = a4:32
-                mem32[stack + frame.fit_mode] = a5:32
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(max_w: u32, max_h: u32, fit_mode: u32, tilt_deg10: i32, chan_h: u64, vmo_h: u64, map_va: u64, map_len: u64, tmp: u8[DecodedMediaTmp.SIZE], info: u8[sproto.ObjectInfo.SIZE]), align 16
+                p_ptr := a0
+                nid = smem32[a1 + rcore.MediaLoadArgs.node_id]
+                p_len = mem64[a1 + rcore.MediaLoadArgs.path_len]
+                t0:32 = mem32[a1 + rcore.MediaLoadArgs.max_w]
+                mem32[stack + frame.max_w] = t0:32
+                t0:32 = mem32[a1 + rcore.MediaLoadArgs.max_h]
+                mem32[stack + frame.max_h] = t0:32
+                t0:32 = mem32[a1 + rcore.MediaLoadArgs.fit_mode]
+                mem32[stack + frame.fit_mode] = t0:32
+                t0:32 = mem32[a1 + rcore.MediaLoadArgs.tilt_deg10]
+                mem32[stack + frame.tilt_deg10] = t0:32
                 fsize = 0
                 ok = 0
                 t0 = 0
@@ -4484,13 +4643,14 @@ region text, exec, align=16
                     invoke rt.free_vmo
                 end
 
-                // 5. Commit slot (with optional decode-time bilinear downsampling & immediate full-res VMO release!)
+                // 5. Commit slot (with optional decode-time bilinear downsampling / VEX rasterization & immediate full-res VMO release!)
                 if ok ~= 0 then
                     a0 := nid
                     addr_stack @a1, frame.tmp
                     a2:32 = mem32[stack + frame.max_w]
                     a3:32 = mem32[stack + frame.max_h]
                     a4:32 = mem32[stack + frame.fit_mode]
+                    a5:32 = mem32[stack + frame.tilt_deg10]
                     invoke os_commit_media_slot
                     ok := r0
                 end
@@ -4968,6 +5128,7 @@ region text, exec, align=16
                         a2 = 0
                         a3 = 0
                         a4 = mtypes.MEDIA_FIT_CONTAIN
+                        a5 = 0
                         invoke os_commit_media_slot
                         ok := r0
                     end
@@ -5017,6 +5178,7 @@ region text, exec, align=16
                         a2 = 0
                         a3 = 0
                         a4 = mtypes.MEDIA_FIT_CONTAIN
+                        a5 = 0
                         invoke os_commit_media_slot
                         ok := r0
                     end
@@ -6172,7 +6334,7 @@ region text, exec, align=16
             let vmp @ abi.s0, nid @ abi.s1, nargs @ abi.s2, nret @ abi.s3, p1_l @ abi.s4, p2_l @ abi.s5
             let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
             let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
-            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, abi.s5, locals(vol_sum: u8[rcore.StorageVolumeSummary.SIZE], vol_info: u8[sproto.VolumeInfo.SIZE], root_info: u8[sproto.ObjectInfo.SIZE], offer_req: u8[proto.DataOfferRequest.SIZE], mload: u8[rcore.MediaLoadArgs.SIZE]), align 16
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, abi.s5, locals(vol_sum: u8[rcore.StorageVolumeSummary.SIZE], vol_info: u8[sproto.VolumeInfo.SIZE], root_info: u8[sproto.ObjectInfo.SIZE], offer_req: u8[proto.DataOfferRequest.SIZE], mload: u8[rcore.MediaLoadArgs.SIZE], tilt_nid: i32, tilt_val: i32), align 16
                 vmp := a0
                 nid:32 := a1:32
                 nargs:32 := a2:32
@@ -6406,13 +6568,8 @@ region text, exec, align=16
                     addr_stack @a5, frame.mload
                     invoke rcore.extract_media_load_args
                     if r0 ~= 0 then
-                        addr_stack @t0, frame.mload
-                        a0 = smem32[t0 + rcore.MediaLoadArgs.node_id]
-                        addr @a1, dir_path_buf
-                        a2 = mem64[t0 + rcore.MediaLoadArgs.path_len]
-                        a3:32 = mem32[t0 + rcore.MediaLoadArgs.max_w]
-                        a4:32 = mem32[t0 + rcore.MediaLoadArgs.max_h]
-                        a5:32 = mem32[t0 + rcore.MediaLoadArgs.fit_mode]
+                        addr @a0, dir_path_buf
+                        addr_stack @a1, frame.mload
                         invoke os_load_media
                         a3 := r0
                     else
@@ -6445,6 +6602,40 @@ region text, exec, align=16
                         mem32[t0 + rcore.RunnerState.tree + mtypes.Tree.dirty_full] = t1:32
                         mem32[t0 + rcore.RunnerState.need_paint] = t1:32
                         a2 = 1
+                    else
+                        a2 = 0
+                    end
+                    a0 := vmp
+                    a1 := nargs
+                    invoke rcore.push_bool_result
+                    nret := r0
+
+                elseif nid:32 == rcore.NAT_UI_SET_MEDIA_TILT then
+                    addr @a0, runner
+                    a1 := vmp
+                    a2 := nargs
+                    addr_stack @a3, frame.tilt_nid
+                    addr_stack @a4, frame.tilt_val
+                    invoke rcore.extract_media_tilt_args
+                    if r0 ~= 0 then
+                        a0 = smem32[stack + frame.tilt_nid]
+                        invoke find_media_slot_for_node
+                        if r0 >=s 0 then
+                            t0 := r0
+                            t0 <<= 5
+                            addr @t1, rstate
+                            t1 += RuntimeState.media_paint_slots
+                            t1 += t0
+                            a0:32 = mem32[stack + frame.tilt_val]
+                            mem16[t1 + mtypes.MediaSlot.tilt_deg10] = a0
+                            addr @t0, runner
+                            t1 = 1
+                            mem32[t0 + rcore.RunnerState.tree + mtypes.Tree.dirty_full] = t1:32
+                            mem32[t0 + rcore.RunnerState.need_paint] = t1:32
+                            a2 = 1
+                        else
+                            a2 = 0
+                        end
                     else
                         a2 = 0
                     end
@@ -7414,6 +7605,12 @@ region text, exec, align=16
                 addr @a1, str_ui_set_media_fit
                 a2 = 16
                 a3 = rcore.NAT_UI_SET_MEDIA_FIT
+                invoke kvm.kahlua_vm_register_native
+
+                addr @a0, kahlua_vm
+                addr @a1, str_ui_set_media_tilt
+                a2 = 17
+                a3 = rcore.NAT_UI_SET_MEDIA_TILT
                 invoke kvm.kahlua_vm_register_native
 
                 addr @a0, kahlua_vm
