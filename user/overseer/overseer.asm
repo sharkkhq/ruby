@@ -6749,6 +6749,36 @@ _start:
                 mem32[t0 + st.HandleGrant.pad] = t1:32
 
                 a2 = 3
+                addr @a0, k_agent_sh
+                a1 = mem64[a0]
+                if a1 ~= 0 then
+                    t0 += st.HandleGrant.SIZE
+                    mem64[t0 + st.HandleGrant.src_handle] = a1
+                    t1 = 5
+                    mem32[t0 + st.HandleGrant.dst_slot] = t1:32
+                    movi @t1, typ.RIGHT_READ | typ.RIGHT_WRITE | typ.RIGHT_WAIT | typ.RIGHT_INSPECT
+                    mem32[t0 + st.HandleGrant.rights_mask] = t1:32
+                    t1 = 0
+                    mem32[t0 + st.HandleGrant.flags] = t1:32
+                    mem32[t0 + st.HandleGrant.pad] = t1:32
+                    a2 += 1
+                end
+
+                addr @a0, k_net_s_cli
+                a1 = mem64[a0]
+                if a1 ~= 0 then
+                    t0 += st.HandleGrant.SIZE
+                    mem64[t0 + st.HandleGrant.src_handle] = a1
+                    t1 = 6
+                    mem32[t0 + st.HandleGrant.dst_slot] = t1:32
+                    movi @t1, typ.RIGHT_READ | typ.RIGHT_WRITE | typ.RIGHT_WAIT | typ.RIGHT_INSPECT
+                    mem32[t0 + st.HandleGrant.rights_mask] = t1:32
+                    t1 = 0
+                    mem32[t0 + st.HandleGrant.flags] = t1:32
+                    mem32[t0 + st.HandleGrant.pad] = t1:32
+                    a2 += 1
+                end
+
                 a1 = mem64[stack + frame.gfs_h]
                 if a1 ~= 0 then
                     t0 += st.HandleGrant.SIZE
@@ -15383,6 +15413,28 @@ _start:
                     invoke btui.update_progress
                     movi @a0, H_CONSOLE
                     invoke btui.finish
+                end
+
+                // Desktop session active: Terminal.app spawns isolated shells on demand via "spawn_shell" on k_ray_ctl_h.
+                // Skip spawning an unused orphan boot shell.exe and go straight to supervising the desktop!
+                addr @t0, k_ray_proc_h
+                t1 = mem64[t0]
+                if t1 ~= 0 then
+                    addr @a0, k_ray_sh_con
+                    invoke overseer_close_h
+                    addr @a0, k_shell_gfs_cli
+                    invoke overseer_close_h
+                    addr @t0, k_ray_ctl_h
+                    a2 = mem64[t0]
+                    if a2 ~= 0 then
+                        a0 = sc.SYS_PORT_BIND
+                        a1 := pt_h
+                        a3 = ipc.SIG_READABLE
+                        a4 = 3
+                        a5 = 0
+                        invoke usys.u_syscall5
+                    end
+                    goto .sup_loop
                 end
 
                 // 1. Bounded child Job for shell.exe (48 MiB memory quota for 4 panes + Kahlua VM!)
