@@ -1,0 +1,2361 @@
+// user/lib/emerald/file_picker.hydro — Shared Freestanding Dual-Arch Emerald File Picker
+// Reusable across ALL native & Milotic apps (Open File, Open Folder, Save As).
+// Zero persistent BSS bloat, zero heap allocations; caller supplies transient PickerEntry buffer.
+
+import "std/gfx/blit.asm" as blit
+import "user/lib/gfx/math.asm" as math
+import "user/lib/gfx/color.asm" as color
+import "user/lib/gfx/surface.asm" as surf
+import "user/lib/gfx/font.asm" as font
+import "user/emerald/common/panel_ui.hydro" as ui
+import "user/lib/emerald/protocol.asm" as proto
+import "src/l0_abi/dev_types.asm" as devt
+import "user/lib/storage.asm" as storage
+import "user/gfs/protocol/storage_protocol.asm" as sproto
+
+// ============================================================================
+// Public Constants & Geometry
+// ============================================================================
+
+export const PICKER_MAX_ENTRIES: u32 = 512
+export const PICKER_WIN_W_PT: i32    = 680
+export const PICKER_WIN_H_PT: i32    = 480
+export const PICKER_MIN_W_PT: i32    = 560
+export const PICKER_MIN_H_PT: i32    = 380
+
+export const PICK_OPEN_FILE: u32     = 0
+export const PICK_OPEN_FOLDER: u32   = 1
+export const PICK_SAVE_FILE: u32     = 2
+
+export const PICK_ACT_NONE: u32         = 0
+export const PICK_ACT_CONFIRM: u32      = 1
+export const PICK_ACT_CANCEL: u32       = 2
+export const PICK_ACT_RELOAD_DIR: u32   = 3
+export const PICK_ACT_CREATE_DIR: u32   = 4
+export const PICK_ACT_BEGIN_MOVE: u32   = 5
+export const PICK_ACT_BEGIN_RESIZE: u32 = 6
+export const PICK_ACT_MINIMIZE: u32     = 7
+export const PICK_ACT_TOGGLE_MAX: u32   = 8
+
+export const PICKER_FLAG_DIR: u32    = 1
+export const PICKER_FLAG_HIDDEN: u32 = 2
+export const PICKER_FLAG_RO: u32     = 4
+
+export const FOCUS_LIST: u8     = 0
+export const FOCUS_SEARCH: u8   = 1
+export const FOCUS_FILENAME: u8 = 2
+export const FOCUS_NEWDIR: u8   = 3
+
+const HEADER_H_PT: i32       = 44
+const SIDEBAR_W_PT: i32      = 164
+const COL_HDR_H_PT: i32      = 24
+const ROW_H_PT: i32          = 30
+const FOOTER_H_OPEN_PT: i32  = 52
+const FOOTER_H_SAVE_PT: i32  = 60
+const RESIZE_BORDER_PT: i32  = 6
+const RESIZE_CORNER_PT: i32  = 16
+const SEARCH_W_PT: i32       = 152
+const HIST_CAP: u32          = 8
+const PLACE_COUNT: u32       = 8
+const MAX_CRUMBS: u32        = 8
+const DOUBLE_CLICK_NS: u64   = 450000000
+
+// Interactive Hit Zones
+const ZONE_NONE: i32         = 0
+const ZONE_CLOSE: i32        = 1
+const ZONE_MINIMIZE: i32     = 2
+const ZONE_MAXIMIZE: i32     = 3
+const ZONE_BACK: i32         = 4
+const ZONE_FORWARD: i32      = 5
+const ZONE_UP: i32           = 6
+const ZONE_NEWDIR: i32       = 7
+const ZONE_SEARCH: i32       = 8
+const ZONE_SORT_NAME: i32    = 9
+const ZONE_CANCEL: i32       = 10
+const ZONE_PRIMARY: i32      = 11
+const ZONE_FILENAME: i32     = 12
+const ZONE_NEWDIR_ROW: i32   = 13
+const ZONE_HEADER_DRAG: i32  = 14
+const ZONE_PLACE_BASE: i32   = 100   // 100..107
+const ZONE_CRUMB_BASE: i32   = 200   // 200..207
+const ZONE_ROW_BASE: i32     = 1000  // 1000 + vis_row
+
+// Traffic light control IDs
+const CTRL_CLOSE: u8    = 1
+const CTRL_MINIMIZE: u8 = 2
+const CTRL_MAXIMIZE: u8 = 3
+
+// USB HID Key Usage Codes
+const HID_KEY_F: u32     = 0x09
+const HID_KEY_H: u32     = 0x0B
+const HID_KEY_N: u32     = 0x11
+const HID_ENTER: u32     = 0x28
+const HID_ESC: u32       = 0x29
+const HID_BACKSPACE: u32 = 0x2A
+const HID_TAB: u32       = 0x2B
+const HID_HOME: u32      = 0x4A
+const HID_PAGE_UP: u32   = 0x4B
+const HID_END: u32       = 0x4D
+const HID_PAGE_DOWN: u32 = 0x4E
+const HID_RIGHT: u32     = 0x4F
+const HID_LEFT: u32      = 0x50
+const HID_DOWN: u32      = 0x51
+const HID_UP: u32        = 0x52
+const HID_KP_ENTER: u32  = 0x58
+
+// ============================================================================
+// Public Data Structures (layout=c)
+// ============================================================================
+
+export struct PickerEntry
+    object_id:  u64
+    size_bytes: u64
+    is_dir:     u8
+    is_hidden:  u8
+    is_ro:      u8
+    name_len:   u8
+    _pad:       u32
+    name:       [72]u8
+end
+
+export struct FilePickerSpec
+    mode:             u32
+    show_hidden:      u32
+    has_custom_pal:   u32
+    theme:            u32
+    accent:           u32
+    _pad0:            u32
+    entries_ptr:      *PickerEntry
+    entries_cap:      u32
+    start_dir_len:    u32
+    start_dir_ptr:    *const u8
+    default_name_ptr: *const u8
+    default_name_len: u32
+    title_len:        u32
+    title_ptr:        *const u8
+    custom_pal:       ui.ThemeSurfacePalette
+end
+
+export struct PickerOutcome
+    action: u32
+    aux:    u32
+    dirty:  u32
+    cursor: u32
+end
+
+export struct FilePickerState
+    mode:           u32
+    show_hidden:    u32
+    log_w:          i32
+    log_h:          i32
+    native_w:       i32
+    native_h:       i32
+    scale_q16:      u32
+    theme:          u32
+    accent:         u32
+    focused:        u32
+    maximized:      u32
+    dirty:          u32
+    desired_cursor: u32
+    has_custom_pal: u32
+    pal:            ui.ThemeSurfacePalette
+    entries:        *PickerEntry
+    entries_cap:    u32
+    entry_count:    u32
+    filtered_count: u32
+    sort_desc:      u8
+    win_ctrl_side:  u8
+    win_ctrl_order: u8
+    place_mask:     u8
+    selected_vis:   i32
+    hover_vis:      i32
+    scroll_row:     i32
+    hover_zone:     i32
+    press_zone:     i32
+    last_click_row: i32
+    last_click_ns:  u64
+    focus_field:    u8
+    overwrite_match: u8
+    dir_conflict:   u8
+    newdir_active:  u8
+    hist_len:       u8
+    hist_idx:       u8
+    chrome_hover:   u8
+    _pad_flags:     u8
+    cwd_len:        u32
+    filter_len:     u32
+    filename_len:   u32
+    newdir_len:     u32
+    error_len:      u32
+    result_len:     u32
+    title_len:      u32
+    _pad_len:       u32
+    cwd:            [256]u8
+    hist_lens:      [8]u16
+    hist_paths:     [2048]u8
+    filter_buf:     [64]u8
+    filename_buf:   [128]u8
+    newdir_buf:     [72]u8
+    error_buf:      [96]u8
+    result_path:    [384]u8
+    title_buf:      [48]u8
+    filtered_idx:   [512]u16
+end
+
+struct HeaderLayout
+    cluster_x:  i32
+    cluster_hx: i32
+    dot_x:      [3]i32
+    dot_hit_x:  [3]i32
+    slot_ctrl:  [3]u8
+    _pad0:      u8
+    back_x:     i32
+    fwd_x:      i32
+    up_x:       i32
+    crumb_x:    i32
+    crumb_r:    i32
+    newdir_x:   i32
+    search_x:   i32
+end
+
+struct CrumbSpan
+    seg_start:  u16
+    seg_len:    u16
+    prefix_end: u16
+    x_pt:       i16
+    w_pt:       i16
+    _pad:       u16
+end
+
+struct CrumbList
+    count: u32
+    items: [8]CrumbSpan
+end
+
+region text
+
+    // ========================================================================
+    // Internal Palette, Path & Geometry Helpers
+    // ========================================================================
+
+    function footer_h_pt(fp: *const FilePickerState): i32
+        if fp.mode == PICK_SAVE_FILE then
+            return FOOTER_H_SAVE_PT
+        end
+        return FOOTER_H_OPEN_PT
+    end
+
+    function refresh_default_palette(fp: *FilePickerState)
+        if fp.has_custom_pal ~= 0 then return end
+        if fp.theme == (color.THEME_DARK as u32) then
+            ui.derive_theme_palette(0xFF26272B, 0xFFF2F3F5, fp.accent, &fp.pal)
+        else
+            ui.derive_theme_palette(0xFFF6F7F9, 0xFF1E2025, fp.accent, &fp.pal)
+        end
+    end
+
+    function clear_outcome(out: *PickerOutcome, fp: *const FilePickerState)
+        if (out as u64) == 0 then return end
+        out.action = PICK_ACT_NONE
+        out.aux = 0
+        out.dirty = fp.dirty
+        out.cursor = fp.desired_cursor
+    end
+
+    function normalize_path(dst: *u8, cap: u32, src: *const u8, len: u32): u32
+        if cap < 2 then return 0 end
+        if (src as u64) == 0 or len == 0 then
+            dst[0] = 47 // '/'
+            dst[1] = 0
+            return 1
+        end
+        local p: u32 = 0
+        dst[p] = 47
+        p += 1
+        local i: u32 = 0
+        while i < len and p + 1 < cap do
+            local c: u8 = src[i]
+            if c == 47 then
+                if p > 1 and dst[p - 1] ~= 47 then
+                    dst[p] = 47
+                    p += 1
+                end
+            else
+                dst[p] = c
+                p += 1
+            end
+            i += 1
+        end
+        while p > 1 and dst[p - 1] == 47 do
+            p -= 1
+        end
+        dst[p] = 0
+        return p
+    end
+
+    function join_path(dst: *u8, cap: u32, dir: *const u8, dlen: u32, leaf: *const u8, llen: u32): u32
+        if cap < 2 then return 0 end
+        local p: u32 = normalize_path(dst, cap, dir, dlen)
+        if llen == 0 or (leaf as u64) == 0 then
+            return p
+        end
+        if p > 1 and p + 1 < cap then
+            dst[p] = 47
+            p += 1
+        end
+        local i: u32 = 0
+        while i < llen and p + 1 < cap do
+            dst[p] = leaf[i]
+            p += 1
+            i += 1
+        end
+        dst[p] = 0
+        return p
+    end
+
+    function cwd_leaf_span(fp: *const FilePickerState, out_start: *u32): u32
+        if fp.cwd_len <= 1 then
+            out_start[0] = 0
+            return 1
+        end
+        local i: u32 = fp.cwd_len
+        while i > 0 do
+            i -= 1
+            if fp.cwd[i] == 47 then
+                out_start[0] = i + 1
+                return fp.cwd_len - (i + 1)
+            end
+        end
+        out_start[0] = 0
+        return fp.cwd_len
+    end
+
+    function hist_store(fp: *FilePickerState, slot: u32, ptr: *const u8, len: u32)
+        if slot >= HIST_CAP then return end
+        local n: u32 = len
+        if n > 255 then n = 255 end
+        local base: u32 = slot * 256
+        for i in 0 ..< n do
+            fp.hist_paths[base + i] = ptr[i]
+        end
+        fp.hist_paths[base + n] = 0
+        fp.hist_lens[slot] = n as u16
+    end
+
+    function hist_load_cwd(fp: *FilePickerState, slot: u32)
+        if slot >= HIST_CAP then return end
+        local n: u32 = fp.hist_lens[slot] as u32
+        if n > 255 then n = 255 end
+        local base: u32 = slot * 256
+        for i in 0 ..< n do
+            fp.cwd[i] = fp.hist_paths[base + i]
+        end
+        fp.cwd[n] = 0
+        fp.cwd_len = n
+    end
+
+    function navigate_to_path(fp: *FilePickerState, ptr: *const u8, len: u32, out: *PickerOutcome): bool
+        local tmp: [256]u8
+        local nlen: u32 = normalize_path(&tmp[0], 256, ptr, len)
+        if ui.streq(&tmp[0], nlen, &fp.cwd[0], fp.cwd_len) then
+            return false
+        end
+        local next_idx: u32 = (fp.hist_idx as u32) + 1
+        if next_idx >= HIST_CAP then
+            // Shift history down by 1
+            for s in 1 ..< HIST_CAP do
+                local dst_b: u32 = (s - 1) * 256
+                local src_b: u32 = s * 256
+                local sl: u32 = fp.hist_lens[s] as u32
+                for k in 0 ..< sl do
+                    fp.hist_paths[dst_b + k] = fp.hist_paths[src_b + k]
+                end
+                fp.hist_paths[dst_b + sl] = 0
+                fp.hist_lens[s - 1] = sl as u16
+            end
+            next_idx = HIST_CAP - 1
+        end
+        hist_store(fp, next_idx, &tmp[0], nlen)
+        fp.hist_idx = next_idx as u8
+        fp.hist_len = (next_idx + 1) as u8
+        for i in 0 ..< nlen do
+            fp.cwd[i] = tmp[i]
+        end
+        fp.cwd[nlen] = 0
+        fp.cwd_len = nlen
+        fp.filter_len = 0
+        fp.filter_buf[0] = 0
+        fp.selected_vis = -1
+        fp.hover_vis = -1
+        fp.scroll_row = 0
+        fp.newdir_active = 0
+        fp.error_len = 0
+        fp.dirty = 1
+        if (out as u64) ~= 0 then
+            out.action = PICK_ACT_RELOAD_DIR
+            out.dirty = 1
+        end
+        return true
+    end
+
+    function navigate_back(fp: *FilePickerState, out: *PickerOutcome): bool
+        if fp.hist_idx == 0 then return false end
+        fp.hist_idx -= 1
+        hist_load_cwd(fp, fp.hist_idx as u32)
+        fp.filter_len = 0
+        fp.filter_buf[0] = 0
+        fp.selected_vis = -1
+        fp.scroll_row = 0
+        fp.newdir_active = 0
+        fp.error_len = 0
+        fp.dirty = 1
+        if (out as u64) ~= 0 then
+            out.action = PICK_ACT_RELOAD_DIR
+            out.dirty = 1
+        end
+        return true
+    end
+
+    function navigate_forward(fp: *FilePickerState, out: *PickerOutcome): bool
+        if (fp.hist_idx + 1) >= fp.hist_len then return false end
+        fp.hist_idx += 1
+        hist_load_cwd(fp, fp.hist_idx as u32)
+        fp.filter_len = 0
+        fp.filter_buf[0] = 0
+        fp.selected_vis = -1
+        fp.scroll_row = 0
+        fp.newdir_active = 0
+        fp.error_len = 0
+        fp.dirty = 1
+        if (out as u64) ~= 0 then
+            out.action = PICK_ACT_RELOAD_DIR
+            out.dirty = 1
+        end
+        return true
+    end
+
+    function navigate_up(fp: *FilePickerState, out: *PickerOutcome): bool
+        if fp.cwd_len <= 1 then return false end
+        local i: u32 = fp.cwd_len
+        while i > 0 do
+            i -= 1
+            if fp.cwd[i] == 47 then
+                if i == 0 then
+                    return navigate_to_path(fp, "/", 1, out)
+                end
+                return navigate_to_path(fp, &fp.cwd[0], i, out)
+            end
+        end
+        return navigate_to_path(fp, "/", 1, out)
+    end
+
+    function place_path_ptr(idx: u32, out_len: *u32): *const u8
+        if idx == 0 then out_len[0] = 5; return "/Home" end
+        if idx == 1 then out_len[0] = 15; return "/Home/Documents" end
+        if idx == 2 then out_len[0] = 15; return "/Home/Downloads" end
+        if idx == 3 then out_len[0] = 14; return "/Home/Pictures" end
+        if idx == 4 then out_len[0] = 14; return "/Home/Projects" end
+        if idx == 5 then out_len[0] = 13; return "/Applications" end
+        if idx == 6 then out_len[0] = 9; return "/Settings" end
+        out_len[0] = 8
+        return "/Volumes"
+    end
+
+    function place_label_ptr(idx: u32, out_len: *u32): *const u8
+        if idx == 0 then out_len[0] = 4; return "Home" end
+        if idx == 1 then out_len[0] = 9; return "Documents" end
+        if idx == 2 then out_len[0] = 9; return "Downloads" end
+        if idx == 3 then out_len[0] = 8; return "Pictures" end
+        if idx == 4 then out_len[0] = 8; return "Projects" end
+        if idx == 5 then out_len[0] = 12; return "Applications" end
+        if idx == 6 then out_len[0] = 8; return "Settings" end
+        out_len[0] = 7
+        return "Volumes"
+    end
+
+    function place_icon_ptr(idx: u32, out_len: *u32): *const u8
+        if idx == 0 then out_len[0] = 18; return "user-home-symbolic" end
+        if idx == 1 then out_len[0] = 25; return "folder-documents-symbolic" end
+        if idx == 2 then out_len[0] = 24; return "folder-download-symbolic" end
+        if idx == 3 then out_len[0] = 24; return "folder-pictures-symbolic" end
+        if idx == 4 then out_len[0] = 15; return "folder-symbolic" end
+        if idx == 5 then out_len[0] = 27; return "applications-other-symbolic" end
+        if idx == 6 then out_len[0] = 27; return "preferences-system-symbolic" end
+        out_len[0] = 23
+        return "drive-harddisk-symbolic"
+    end
+
+    // ========================================================================
+    // Natural Case-Insensitive Dirs-First Sorting & Filtering
+    // ========================================================================
+
+    function is_digit(c: u8): bool
+        return c >= 48 and c <= 57
+    end
+
+    function cmp_natural_ci(a: *const u8, alen: u32, b: *const u8, blen: u32): i32
+        local ia: u32 = 0
+        local ib: u32 = 0
+        while ia < alen and ib < blen do
+            local ca: u8 = a[ia]
+            local cb: u8 = b[ib]
+            if is_digit(ca) and is_digit(cb) then
+                local za: u32 = ia
+                while za < alen and a[za] == 48 do za += 1 end
+                local zb: u32 = ib
+                while zb < blen and b[zb] == 48 do zb += 1 end
+                local ea: u32 = za
+                while ea < alen and is_digit(a[ea]) do ea += 1 end
+                local eb: u32 = zb
+                while eb < blen and is_digit(b[eb]) do eb += 1 end
+                local la: u32 = ea - za
+                local lb: u32 = eb - zb
+                if la ~= lb then
+                    if la < lb then return -1 end
+                    return 1
+                end
+                for k in 0 ..< la do
+                    local da: u8 = a[za + k]
+                    local db: u8 = b[zb + k]
+                    if da ~= db then
+                        if da < db then return -1 end
+                        return 1
+                    end
+                end
+                ia = ea
+                ib = eb
+            else
+                local la: u8 = ui.to_lower(ca)
+                local lb: u8 = ui.to_lower(cb)
+                if la ~= lb then
+                    if la < lb then return -1 end
+                    return 1
+                end
+                ia += 1
+                ib += 1
+            end
+        end
+        if alen < blen then return -1 end
+        if alen > blen then return 1 end
+        return 0
+    end
+
+    function entry_before(a: *const PickerEntry, b: *const PickerEntry, sort_desc: u8): bool
+        if a.is_dir ~= b.is_dir then
+            return a.is_dir ~= 0
+        end
+        local c: i32 = cmp_natural_ci(&a.name[0], a.name_len as u32, &b.name[0], b.name_len as u32)
+        if sort_desc == 0 then
+            return c < 0
+        end
+        return c > 0
+    end
+
+    function copy_entry(dst: *PickerEntry, src: *const PickerEntry)
+        dst.object_id = src.object_id
+        dst.size_bytes = src.size_bytes
+        dst.is_dir = src.is_dir
+        dst.is_hidden = src.is_hidden
+        dst.is_ro = src.is_ro
+        dst.name_len = src.name_len
+        dst._pad = src._pad
+        local n: u32 = src.name_len as u32
+        if n > 71 then n = 71 end
+        for i in 0 ..< n do
+            dst.name[i] = src.name[i]
+        end
+        dst.name[n] = 0
+    end
+
+    function sort_entries(fp: *FilePickerState)
+        if (fp.entries as u64) == 0 or fp.entry_count < 2 then return end
+        local n: u32 = fp.entry_count
+        local i: u32 = 1
+        while i < n do
+            local key: PickerEntry
+            copy_entry(&key, &fp.entries[i])
+            local j: u32 = i
+            while j > 0 do
+                if entry_before(&key, &fp.entries[j - 1], fp.sort_desc) then
+                    copy_entry(&fp.entries[j], &fp.entries[j - 1])
+                    j -= 1
+                else
+                    break
+                end
+            end
+            if j ~= i then
+                copy_entry(&fp.entries[j], &key)
+            end
+            i += 1
+        end
+    end
+
+    function update_save_conflict(fp: *FilePickerState)
+        fp.overwrite_match = 0
+        fp.dir_conflict = 0
+        if fp.mode ~= PICK_SAVE_FILE or fp.filename_len == 0 or (fp.entries as u64) == 0 then
+            return
+        end
+        for i in 0 ..< fp.entry_count do
+            local e: *const PickerEntry = &fp.entries[i]
+            if ui.streq_ci(&e.name[0], e.name_len as u32, &fp.filename_buf[0], fp.filename_len) then
+                if e.is_dir ~= 0 then
+                    fp.dir_conflict = 1
+                else
+                    fp.overwrite_match = 1
+                end
+                return
+            end
+        end
+    end
+
+    function rebuild_filtered(fp: *FilePickerState)
+        local out_n: u32 = 0
+        if (fp.entries as u64) ~= 0 then
+            for i in 0 ..< fp.entry_count do
+                if out_n >= PICKER_MAX_ENTRIES then break end
+                local e: *const PickerEntry = &fp.entries[i]
+                local keep: bool = true
+                if fp.show_hidden == 0 and e.is_hidden ~= 0 then
+                    keep = false
+                end
+                if keep and fp.filter_len > 0 then
+                    if not ui.contains_ci(&e.name[0], e.name_len as u32, &fp.filter_buf[0], fp.filter_len) then
+                        keep = false
+                    end
+                end
+                if keep then
+                    fp.filtered_idx[out_n] = i as u16
+                    out_n += 1
+                end
+            end
+        end
+        fp.filtered_count = out_n
+        if fp.selected_vis >= (out_n as i32) then
+            fp.selected_vis = -1
+        end
+        if fp.mode == PICK_OPEN_FOLDER and fp.selected_vis >= 0 then
+            local ei: u32 = fp.filtered_idx[fp.selected_vis] as u32
+            if fp.entries[ei].is_dir == 0 then
+                fp.selected_vis = -1
+            end
+        end
+        clamp_scroll(fp)
+    end
+
+    function list_vis_rows(fp: *const FilePickerState): i32
+        local fh: i32 = footer_h_pt(fp)
+        local list_h: i32 = fp.log_h - HEADER_H_PT - COL_HDR_H_PT - fh
+        if fp.newdir_active ~= 0 then
+            list_h -= ROW_H_PT
+        end
+        if list_h < ROW_H_PT then return 1 end
+        return math.divide_signed_32(list_h, ROW_H_PT)
+    end
+
+    function clamp_scroll(fp: *FilePickerState)
+        local vr: i32 = list_vis_rows(fp)
+        local max_s: i32 = (fp.filtered_count as i32) - vr
+        if max_s < 0 then max_s = 0 end
+        if fp.scroll_row < 0 then fp.scroll_row = 0 end
+        if fp.scroll_row > max_s then fp.scroll_row = max_s end
+    end
+
+    function ensure_selected_visible(fp: *FilePickerState)
+        if fp.selected_vis < 0 then return end
+        local vr: i32 = list_vis_rows(fp)
+        if fp.selected_vis < fp.scroll_row then
+            fp.scroll_row = fp.selected_vis
+        elseif fp.selected_vis >= fp.scroll_row + vr then
+            fp.scroll_row = (fp.selected_vis - vr) + 1
+        end
+        clamp_scroll(fp)
+    end
+
+    // ========================================================================
+    // Header Layout, Breadcrumbs & 16pt L-Shaped Corner Resize Detection
+    // ========================================================================
+
+    function detect_resize_edge(fp: *const FilePickerState, lx: i32, ly: i32): u32
+        if fp.maximized ~= 0 then return 0 end
+        local w: i32 = fp.log_w
+        local h: i32 = fp.log_h
+        if lx < 0 or ly < 0 or lx >= w or ly >= h then return 0 end
+        local corner_pt: i32 = RESIZE_CORNER_PT
+        local max_cx: i32 = w >> 2
+        local max_cy: i32 = h >> 2
+        if corner_pt > max_cx then corner_pt = max_cx end
+        if corner_pt > max_cy then corner_pt = max_cy end
+
+        local edges: u32 = 0
+        if lx < RESIZE_BORDER_PT then
+            edges |= proto.EDGE_LEFT as u32
+        elseif lx >= w - RESIZE_BORDER_PT then
+            edges |= proto.EDGE_RIGHT as u32
+        end
+        if ly < RESIZE_BORDER_PT then
+            edges |= proto.EDGE_TOP as u32
+        elseif ly >= h - RESIZE_BORDER_PT then
+            edges |= proto.EDGE_BOTTOM as u32
+        end
+        if (edges & ((proto.EDGE_LEFT as u32) | (proto.EDGE_RIGHT as u32))) ~= 0 then
+            if ly < corner_pt then
+                edges |= proto.EDGE_TOP as u32
+            elseif ly >= h - corner_pt then
+                edges |= proto.EDGE_BOTTOM as u32
+            end
+        end
+        if (edges & ((proto.EDGE_TOP as u32) | (proto.EDGE_BOTTOM as u32))) ~= 0 then
+            if lx < corner_pt then
+                edges |= proto.EDGE_LEFT as u32
+            elseif lx >= w - corner_pt then
+                edges |= proto.EDGE_RIGHT as u32
+            end
+        end
+        return edges
+    end
+
+    function cursor_for_edges(edges: u32): u32
+        local l: bool = (edges & (proto.EDGE_LEFT as u32)) ~= 0
+        local r: bool = (edges & (proto.EDGE_RIGHT as u32)) ~= 0
+        local t: bool = (edges & (proto.EDGE_TOP as u32)) ~= 0
+        local b: bool = (edges & (proto.EDGE_BOTTOM as u32)) ~= 0
+        if (t and l) or (b and r) then return proto.CURSOR_NWSE_RESIZE as u32 end
+        if (t and r) or (b and l) then return proto.CURSOR_NESW_RESIZE as u32 end
+        if l or r then return proto.CURSOR_EW_RESIZE as u32 end
+        if t or b then return proto.CURSOR_NS_RESIZE as u32 end
+        return proto.CURSOR_DEFAULT as u32
+    end
+
+    function compute_header_layout(fp: *const FilePickerState, out: *HeaderLayout)
+        if fp.win_ctrl_side == 0 then
+            out.cluster_x = 12
+            out.back_x = 76
+            out.fwd_x = 106
+            out.up_x = 136
+            out.search_x = fp.log_w - 12 - SEARCH_W_PT
+            out.newdir_x = out.search_x - 34
+        else
+            out.back_x = 10
+            out.fwd_x = 40
+            out.up_x = 70
+            out.cluster_x = fp.log_w - 64
+            out.search_x = out.cluster_x - 12 - SEARCH_W_PT
+            out.newdir_x = out.search_x - 34
+        end
+        out.cluster_hx = out.cluster_x - 3
+        for i in 0 ..< 3 do
+            out.dot_x[i] = out.cluster_x + ((i as i32) * 20)
+            out.dot_hit_x[i] = out.dot_x[i] - 3
+        end
+        out.crumb_x = out.up_x + 36
+        out.crumb_r = out.newdir_x - 8
+
+        local ord: u8 = fp.win_ctrl_order
+        if ord == (proto.WINCTRL_ORDER_MMC as u8) then
+            out.slot_ctrl[0] = CTRL_MINIMIZE; out.slot_ctrl[1] = CTRL_MAXIMIZE; out.slot_ctrl[2] = CTRL_CLOSE
+        elseif ord == (proto.WINCTRL_ORDER_CXM as u8) then
+            out.slot_ctrl[0] = CTRL_CLOSE; out.slot_ctrl[1] = CTRL_MAXIMIZE; out.slot_ctrl[2] = CTRL_MINIMIZE
+        elseif ord == (proto.WINCTRL_ORDER_XMC as u8) then
+            out.slot_ctrl[0] = CTRL_MAXIMIZE; out.slot_ctrl[1] = CTRL_MINIMIZE; out.slot_ctrl[2] = CTRL_CLOSE
+        elseif ord == (proto.WINCTRL_ORDER_MCM as u8) then
+            out.slot_ctrl[0] = CTRL_MINIMIZE; out.slot_ctrl[1] = CTRL_CLOSE; out.slot_ctrl[2] = CTRL_MAXIMIZE
+        elseif ord == (proto.WINCTRL_ORDER_XCM as u8) then
+            out.slot_ctrl[0] = CTRL_MAXIMIZE; out.slot_ctrl[1] = CTRL_CLOSE; out.slot_ctrl[2] = CTRL_MINIMIZE
+        else
+            out.slot_ctrl[0] = CTRL_CLOSE; out.slot_ctrl[1] = CTRL_MINIMIZE; out.slot_ctrl[2] = CTRL_MAXIMIZE
+        end
+    end
+
+    function compute_crumbs(fp: *const FilePickerState, hl: *const HeaderLayout, out: *CrumbList)
+        out.count = 0
+        local raw_cnt: u32 = 0
+        local tmp: [8]CrumbSpan
+
+        // Root "/"
+        tmp[0].seg_start = 0
+        tmp[0].seg_len = 1
+        tmp[0].prefix_end = 1
+        tmp[0].w_pt = 22
+        raw_cnt = 1
+
+        local i: u32 = 1
+        while i < fp.cwd_len and raw_cnt < MAX_CRUMBS do
+            while i < fp.cwd_len and fp.cwd[i] == 47 do i += 1 end
+            if i >= fp.cwd_len then break end
+            local start: u32 = i
+            while i < fp.cwd_len and fp.cwd[i] ~= 47 do i += 1 end
+            local slen: u32 = i - start
+            local w_est: i32 = ((slen as i32) * 7) + 16
+            if w_est < 28 then w_est = 28 end
+            if w_est > 110 then w_est = 110 end
+            tmp[raw_cnt].seg_start = start as u16
+            tmp[raw_cnt].seg_len = slen as u16
+            tmp[raw_cnt].prefix_end = i as u16
+            tmp[raw_cnt].w_pt = w_est as i16
+            raw_cnt += 1
+        end
+
+        local avail: i32 = hl.crumb_r - hl.crumb_x
+        if avail < 24 then return end
+
+        // Pick trailing suffix of crumbs that fits inside avail
+        local first: u32 = raw_cnt - 1
+        local used: i32 = tmp[first].w_pt as i32
+        while first > 0 do
+            local prev_w: i32 = (tmp[first - 1].w_pt as i32) + 12
+            if used + prev_w > avail then break end
+            used += prev_w
+            first -= 1
+        end
+
+        local cx: i32 = hl.crumb_x
+        local oi: u32 = 0
+        for k in first ..< raw_cnt do
+            local cw: i32 = tmp[k].w_pt as i32
+            if cx + cw > hl.crumb_r then
+                cw = hl.crumb_r - cx
+                if cw < 16 then break end
+            end
+            out.items[oi].seg_start = tmp[k].seg_start
+            out.items[oi].seg_len = tmp[k].seg_len
+            out.items[oi].prefix_end = tmp[k].prefix_end
+            out.items[oi].x_pt = cx as i16
+            out.items[oi].w_pt = cw as i16
+            cx += cw + 12
+            oi += 1
+        end
+        out.count = oi
+    end
+
+    function primary_btn_width_pt(fp: *const FilePickerState): i32
+        if fp.mode == PICK_OPEN_FOLDER then
+            local name_len: u32 = 0
+            if fp.selected_vis >= 0 and (fp.selected_vis as u32) < fp.filtered_count then
+                local ei: u32 = fp.filtered_idx[fp.selected_vis] as u32
+                name_len = fp.entries[ei].name_len as u32
+            else
+                local st: u32 = 0
+                name_len = cwd_leaf_span(fp, &st)
+            end
+            if name_len > 18 then name_len = 18 end
+            local w: i32 = 76 + ((name_len as i32) * 7)
+            if w < 104 then w = 104 end
+            if w > 210 then w = 210 end
+            return w
+        end
+        return 88
+    end
+
+    function hit_test_zone(fp: *const FilePickerState, lx: i32, ly: i32): i32
+        local hl: HeaderLayout
+        compute_header_layout(fp, &hl)
+
+        if ly >= 0 and ly < HEADER_H_PT then
+            // Traffic lights
+            if ly >= 12 and ly < 32 then
+                for s in 0 ..< 3 do
+                    if lx >= hl.dot_hit_x[s] and lx < hl.dot_hit_x[s] + 18 then
+                        local cid: u8 = hl.slot_ctrl[s]
+                        if cid == CTRL_CLOSE then return ZONE_CLOSE end
+                        if cid == CTRL_MINIMIZE then return ZONE_MINIMIZE end
+                        return ZONE_MAXIMIZE
+                    end
+                end
+            end
+            // Nav buttons & right controls (y = 8..36)
+            if ly >= 8 and ly < 36 then
+                if lx >= hl.back_x and lx < hl.back_x + 28 then return ZONE_BACK end
+                if lx >= hl.fwd_x and lx < hl.fwd_x + 28 then return ZONE_FORWARD end
+                if lx >= hl.up_x and lx < hl.up_x + 28 then return ZONE_UP end
+                if lx >= hl.newdir_x and lx < hl.newdir_x + 28 then return ZONE_NEWDIR end
+                if lx >= hl.search_x and lx < hl.search_x + SEARCH_W_PT then return ZONE_SEARCH end
+                local cl: CrumbList
+                compute_crumbs(fp, &hl, &cl)
+                for c in 0 ..< cl.count do
+                    local cx: i32 = cl.items[c].x_pt as i32
+                    local cw: i32 = cl.items[c].w_pt as i32
+                    if lx >= cx and lx < cx + cw then
+                        return ZONE_CRUMB_BASE + (c as i32)
+                    end
+                end
+            end
+            return ZONE_HEADER_DRAG
+        end
+
+        local fh: i32 = footer_h_pt(fp)
+        local body_bot: i32 = fp.log_h - fh
+
+        // Footer bar
+        if ly >= body_bot and ly < fp.log_h then
+            local pw: i32 = primary_btn_width_pt(fp)
+            local px: i32 = fp.log_w - 14 - pw
+            local cx: i32 = px - 8 - 80
+            local by: i32 = body_bot + ((fh - 30) >> 1)
+            if ly >= by and ly < by + 30 then
+                if lx >= px and lx < px + pw then return ZONE_PRIMARY end
+                if lx >= cx and lx < cx + 80 then return ZONE_CANCEL end
+                if fp.mode == PICK_SAVE_FILE then
+                    local inp_x: i32 = 76
+                    local inp_r: i32 = cx - 12
+                    if lx >= inp_x and lx < inp_r then return ZONE_FILENAME end
+                end
+            end
+            return ZONE_NONE
+        end
+
+        // Places Sidebar
+        if lx >= 0 and lx < SIDEBAR_W_PT then
+            local y: i32 = HEADER_H_PT + 10
+            // FAVORITES header (20pt)
+            y += 20
+            for p in 0 ..< 5 do
+                if (fp.place_mask & ((1 << p) as u8)) ~= 0 then
+                    if ly >= y and ly < y + 28 then
+                        return ZONE_PLACE_BASE + (p as i32)
+                    end
+                    y += 30
+                end
+            end
+            y += 10
+            // SYSTEM header (20pt)
+            y += 20
+            for p in 5 ..< PLACE_COUNT do
+                if (fp.place_mask & ((1 << p) as u8)) ~= 0 then
+                    if ly >= y and ly < y + 28 then
+                        return ZONE_PLACE_BASE + (p as i32)
+                    end
+                    y += 30
+                end
+            end
+            return ZONE_NONE
+        end
+
+        // Column header
+        if ly >= HEADER_H_PT and ly < HEADER_H_PT + COL_HDR_H_PT then
+            if lx >= SIDEBAR_W_PT and lx < fp.log_w - 84 then
+                return ZONE_SORT_NAME
+            end
+            return ZONE_NONE
+        end
+
+        // File list rows
+        local row_y0: i32 = HEADER_H_PT + COL_HDR_H_PT
+        if fp.newdir_active ~= 0 then
+            if ly >= row_y0 and ly < row_y0 + ROW_H_PT then
+                return ZONE_NEWDIR_ROW
+            end
+            row_y0 += ROW_H_PT
+        end
+        if ly >= row_y0 and ly < body_bot then
+            local rel: i32 = math.divide_signed_32(ly - row_y0, ROW_H_PT)
+            local vis: i32 = fp.scroll_row + rel
+            if vis >= 0 and (vis as u32) < fp.filtered_count then
+                return ZONE_ROW_BASE + vis
+            end
+        end
+        return ZONE_NONE
+    end
+
+    function confirm_current(fp: *FilePickerState, out: *PickerOutcome)
+        if fp.mode == PICK_OPEN_FILE then
+            if fp.selected_vis < 0 or (fp.selected_vis as u32) >= fp.filtered_count then
+                return
+            end
+            local ei: u32 = fp.filtered_idx[fp.selected_vis] as u32
+            local e: *const PickerEntry = &fp.entries[ei]
+            if e.is_dir ~= 0 then
+                local next_p: [384]u8
+                local nlen: u32 = join_path(&next_p[0], 384, &fp.cwd[0], fp.cwd_len, &e.name[0], e.name_len as u32)
+                navigate_to_path(fp, &next_p[0], nlen, out)
+                return
+            end
+            fp.result_len = join_path(&fp.result_path[0], 384, &fp.cwd[0], fp.cwd_len, &e.name[0], e.name_len as u32)
+            out.action = PICK_ACT_CONFIRM
+            fp.dirty = 1
+            out.dirty = 1
+            return
+        end
+
+        if fp.mode == PICK_OPEN_FOLDER then
+            if fp.selected_vis >= 0 and (fp.selected_vis as u32) < fp.filtered_count then
+                local ei: u32 = fp.filtered_idx[fp.selected_vis] as u32
+                local e: *const PickerEntry = &fp.entries[ei]
+                if e.is_dir ~= 0 then
+                    fp.result_len = join_path(&fp.result_path[0], 384, &fp.cwd[0], fp.cwd_len, &e.name[0], e.name_len as u32)
+                    out.action = PICK_ACT_CONFIRM
+                    fp.dirty = 1
+                    out.dirty = 1
+                    return
+                end
+            end
+            fp.result_len = normalize_path(&fp.result_path[0], 384, &fp.cwd[0], fp.cwd_len)
+            out.action = PICK_ACT_CONFIRM
+            fp.dirty = 1
+            out.dirty = 1
+            return
+        end
+
+        // PICK_SAVE_FILE
+        if fp.filename_len == 0 or fp.dir_conflict ~= 0 then
+            return
+        end
+        fp.result_len = join_path(&fp.result_path[0], 384, &fp.cwd[0], fp.cwd_len, &fp.filename_buf[0], fp.filename_len)
+        out.action = PICK_ACT_CONFIRM
+        fp.dirty = 1
+        out.dirty = 1
+    end
+
+    function start_inline_newdir(fp: *FilePickerState)
+        fp.newdir_active = 1
+        fp.newdir_len = ui.copy_bytes(&fp.newdir_buf[0], 72, "Untitled Folder", 15)
+        fp.focus_field = FOCUS_NEWDIR
+        fp.error_len = 0
+        fp.dirty = 1
+    end
+
+    // ========================================================================
+    // Public Exported FFI API (All <= 5 Params!)
+    // ========================================================================
+
+    export function picker_init(fp: *FilePickerState, spec: *const FilePickerSpec)
+        if (fp as u64) == 0 or (spec as u64) == 0 then return end
+        fp.mode = spec.mode
+        fp.show_hidden = spec.show_hidden
+        fp.log_w = PICKER_WIN_W_PT
+        fp.log_h = PICKER_WIN_H_PT
+        fp.native_w = PICKER_WIN_W_PT
+        fp.native_h = PICKER_WIN_H_PT
+        fp.scale_q16 = 65536
+        fp.theme = spec.theme
+        fp.accent = spec.accent
+        fp.focused = 1
+        fp.maximized = 0
+        fp.dirty = 1
+        fp.desired_cursor = proto.CURSOR_DEFAULT as u32
+        fp.has_custom_pal = spec.has_custom_pal
+        if spec.has_custom_pal ~= 0 then
+            fp.pal = spec.custom_pal
+        else
+            refresh_default_palette(fp)
+        end
+
+        fp.entries = spec.entries_ptr
+        local cap: u32 = spec.entries_cap
+        if cap > PICKER_MAX_ENTRIES then cap = PICKER_MAX_ENTRIES end
+        fp.entries_cap = cap
+        fp.entry_count = 0
+        fp.filtered_count = 0
+        fp.sort_desc = 0
+        fp.win_ctrl_side = 0
+        fp.win_ctrl_order = 0
+        fp.place_mask = 0xFF
+        fp.selected_vis = -1
+        fp.hover_vis = -1
+        fp.scroll_row = 0
+        fp.hover_zone = ZONE_NONE
+        fp.press_zone = ZONE_NONE
+        fp.last_click_row = -1
+        fp.last_click_ns = 0
+        fp.overwrite_match = 0
+        fp.dir_conflict = 0
+        fp.newdir_active = 0
+        fp.chrome_hover = 0
+        fp.filter_len = 0
+        fp.filter_buf[0] = 0
+        fp.newdir_len = 0
+        fp.newdir_buf[0] = 0
+        fp.error_len = 0
+        fp.error_buf[0] = 0
+        fp.result_len = 0
+        fp.result_path[0] = 0
+
+        if (spec.start_dir_ptr as u64) ~= 0 and spec.start_dir_len > 0 then
+            fp.cwd_len = normalize_path(&fp.cwd[0], 256, spec.start_dir_ptr, spec.start_dir_len)
+        else
+            fp.cwd_len = normalize_path(&fp.cwd[0], 256, "/Home", 5)
+        end
+        hist_store(fp, 0, &fp.cwd[0], fp.cwd_len)
+        fp.hist_idx = 0
+        fp.hist_len = 1
+
+        if (spec.default_name_ptr as u64) ~= 0 and spec.default_name_len > 0 then
+            fp.filename_len = ui.copy_bytes(&fp.filename_buf[0], 128, spec.default_name_ptr, spec.default_name_len)
+        else
+            fp.filename_len = 0
+            fp.filename_buf[0] = 0
+        end
+
+        if (spec.title_ptr as u64) ~= 0 and spec.title_len > 0 then
+            fp.title_len = ui.copy_bytes(&fp.title_buf[0], 48, spec.title_ptr, spec.title_len)
+        elseif fp.mode == PICK_OPEN_FOLDER then
+            fp.title_len = ui.copy_bytes(&fp.title_buf[0], 48, "Open Folder", 11)
+        elseif fp.mode == PICK_SAVE_FILE then
+            fp.title_len = ui.copy_bytes(&fp.title_buf[0], 48, "Save As", 7)
+        else
+            fp.title_len = ui.copy_bytes(&fp.title_buf[0], 48, "Open File", 9)
+        end
+
+        if fp.mode == PICK_SAVE_FILE then
+            fp.focus_field = FOCUS_FILENAME
+        else
+            fp.focus_field = FOCUS_LIST
+        end
+    end
+
+    export function picker_set_palette(fp: *FilePickerState, pal: *const ui.ThemeSurfacePalette)
+        if (fp as u64) == 0 or (pal as u64) == 0 then return end
+        fp.has_custom_pal = 1
+        fp.pal = pal[0]
+        fp.dirty = 1
+    end
+
+    export function picker_configure(fp: *FilePickerState, ev: *const proto.ConfigureEvent)
+        if (fp as u64) == 0 or (ev as u64) == 0 then return end
+        if ev.width > 0 then fp.log_w = ev.width as i32 end
+        if ev.height > 0 then fp.log_h = ev.height as i32 end
+        if ev.native_width > 0 then fp.native_w = ev.native_width as i32 end
+        if ev.native_height > 0 then fp.native_h = ev.native_height as i32 end
+        if ev.scale_q16 > 0 then fp.scale_q16 = ev.scale_q16 end
+        fp.theme = ev.theme
+        fp.accent = ev.accent
+        fp.focused = 0
+        if (ev.states & (proto.STATE_FOCUSED as u32)) ~= 0 then fp.focused = 1 end
+        fp.maximized = 0
+        if (ev.states & (proto.STATE_MAXIMIZED as u32)) ~= 0 then fp.maximized = 1 end
+
+        local wc_side: u8 = 0
+        if (ev.flags & (proto.CFG_FLAG_WINCTRL_RIGHT as u32)) ~= 0 then wc_side = 1 end
+        local wc_ord: u8 = ((ev.flags & (proto.CFG_FLAG_WINCTRL_ORDER_MASK as u32)) >> (proto.CFG_FLAG_WINCTRL_ORDER_SHIFT as u32)) as u8
+        fp.win_ctrl_side = wc_side
+        fp.win_ctrl_order = wc_ord
+
+        refresh_default_palette(fp)
+        clamp_scroll(fp)
+        fp.dirty = 1
+    end
+
+    export function picker_set_focus(fp: *FilePickerState, focused: u32)
+        if (fp as u64) == 0 then return end
+        local nf: u32 = 0
+        if focused ~= 0 then nf = 1 end
+        if fp.focused ~= nf then
+            fp.focused = nf
+            fp.dirty = 1
+        end
+    end
+
+    export function picker_clear_entries(fp: *FilePickerState)
+        if (fp as u64) == 0 then return end
+        fp.entry_count = 0
+        fp.filtered_count = 0
+        fp.selected_vis = -1
+        fp.hover_vis = -1
+        fp.scroll_row = 0
+        fp.overwrite_match = 0
+        fp.dir_conflict = 0
+        fp.dirty = 1
+    end
+
+    export function picker_add_entry(fp: *FilePickerState, name_ptr: *const u8, name_len: u32, size_bytes: u64, flags_u32: u32)
+        if (fp as u64) == 0 or (fp.entries as u64) == 0 or (name_ptr as u64) == 0 or name_len == 0 then return end
+        if fp.entry_count >= fp.entries_cap or fp.entry_count >= PICKER_MAX_ENTRIES then return end
+        local idx: u32 = fp.entry_count
+        local e: *PickerEntry = &fp.entries[idx]
+        e.object_id = 0
+        e.size_bytes = size_bytes
+        e.is_dir = 0
+        if (flags_u32 & PICKER_FLAG_DIR) ~= 0 then e.is_dir = 1 end
+        e.is_hidden = 0
+        if (flags_u32 & PICKER_FLAG_HIDDEN) ~= 0 or name_ptr[0] == 46 then e.is_hidden = 1 end
+        e.is_ro = 0
+        if (flags_u32 & PICKER_FLAG_RO) ~= 0 then e.is_ro = 1 end
+        local n: u32 = ui.copy_bytes(&e.name[0], 72, name_ptr, name_len)
+        e.name_len = n as u8
+        e._pad = 0
+        fp.entry_count = idx + 1
+    end
+
+    export function picker_finish_entries(fp: *FilePickerState)
+        if (fp as u64) == 0 then return end
+        sort_entries(fp)
+        rebuild_filtered(fp)
+        update_save_conflict(fp)
+        fp.dirty = 1
+    end
+
+    export function picker_set_error(fp: *FilePickerState, msg_ptr: *const u8, msg_len: u32)
+        if (fp as u64) == 0 then return end
+        if (msg_ptr as u64) == 0 or msg_len == 0 then
+            fp.error_len = 0
+            fp.error_buf[0] = 0
+        else
+            fp.error_len = ui.copy_bytes(&fp.error_buf[0], 96, msg_ptr, msg_len)
+        end
+        fp.dirty = 1
+    end
+
+    export function picker_get_cwd(fp: *const FilePickerState, out_len: *u32): *const u8
+        if (fp as u64) == 0 then
+            if (out_len as u64) ~= 0 then out_len[0] = 0 end
+            return 0 as *const u8
+        end
+        if (out_len as u64) ~= 0 then out_len[0] = fp.cwd_len end
+        return &fp.cwd[0]
+    end
+
+    export function picker_get_result(fp: *const FilePickerState, out_len: *u32): *const u8
+        if (fp as u64) == 0 then
+            if (out_len as u64) ~= 0 then out_len[0] = 0 end
+            return 0 as *const u8
+        end
+        if (out_len as u64) ~= 0 then out_len[0] = fp.result_len end
+        return &fp.result_path[0]
+    end
+
+    export function picker_get_newdir_name(fp: *const FilePickerState, out_len: *u32): *const u8
+        if (fp as u64) == 0 then
+            if (out_len as u64) ~= 0 then out_len[0] = 0 end
+            return 0 as *const u8
+        end
+        if (out_len as u64) ~= 0 then out_len[0] = fp.newdir_len end
+        return &fp.newdir_buf[0]
+    end
+
+    // ========================================================================
+    // Pointer & Keyboard Input
+    // ========================================================================
+
+    export function picker_on_pointer(fp: *FilePickerState, ev: *const proto.PointerEvent, now_ns: u64, out: *PickerOutcome)
+        if (fp as u64) == 0 or (ev as u64) == 0 or (out as u64) == 0 then return end
+        clear_outcome(out, fp)
+
+        local lx: i32 = ev.x_q8 >> 8
+        local ly: i32 = ev.y_q8 >> 8
+        local kind: u32 = ev.kind
+
+        if kind == (proto.POINTER_LEAVE as u32) or kind == (proto.POINTER_CANCEL as u32) then
+            if fp.hover_zone ~= ZONE_NONE or fp.hover_vis ~= -1 or fp.chrome_hover ~= 0 then
+                fp.hover_zone = ZONE_NONE
+                fp.hover_vis = -1
+                fp.chrome_hover = 0
+                fp.dirty = 1
+            end
+            fp.press_zone = ZONE_NONE
+            fp.desired_cursor = proto.CURSOR_DEFAULT as u32
+            out.dirty = fp.dirty
+            out.cursor = fp.desired_cursor
+            return
+        end
+
+        if kind == (proto.POINTER_SCROLL as u32) then
+            local delta: i32 = ev.scroll_y
+            if delta ~= 0 then
+                local old_s: i32 = fp.scroll_row
+                fp.scroll_row = old_s - delta
+                clamp_scroll(fp)
+                if fp.scroll_row ~= old_s then
+                    fp.dirty = 1
+                    out.dirty = 1
+                end
+            end
+            return
+        end
+
+        local edges: u32 = detect_resize_edge(fp, lx, ly)
+        local hl: HeaderLayout
+        compute_header_layout(fp, &hl)
+        local in_cluster: u8 = 0
+        if edges == 0 and ly >= 12 and ly < 32 and lx >= hl.cluster_hx and lx < hl.cluster_hx + 58 then
+            in_cluster = 1
+        end
+        if in_cluster ~= fp.chrome_hover then
+            fp.chrome_hover = in_cluster
+            fp.dirty = 1
+        end
+
+        local zone: i32 = ZONE_NONE
+        if edges == 0 then
+            zone = hit_test_zone(fp, lx, ly)
+        end
+
+        if kind == (proto.POINTER_ENTER as u32) or kind == (proto.POINTER_MOVE as u32) then
+            if edges ~= 0 then
+                fp.desired_cursor = cursor_for_edges(edges)
+            elseif zone == ZONE_SEARCH or zone == ZONE_FILENAME or zone == ZONE_NEWDIR_ROW then
+                fp.desired_cursor = proto.CURSOR_TEXT as u32
+            elseif zone ~= ZONE_NONE and zone ~= ZONE_HEADER_DRAG then
+                fp.desired_cursor = proto.CURSOR_POINTER as u32
+            else
+                fp.desired_cursor = proto.CURSOR_DEFAULT as u32
+            end
+            local new_hv: i32 = -1
+            if zone >= ZONE_ROW_BASE then
+                new_hv = zone - ZONE_ROW_BASE
+            end
+            if zone ~= fp.hover_zone or new_hv ~= fp.hover_vis then
+                fp.hover_zone = zone
+                fp.hover_vis = new_hv
+                fp.dirty = 1
+            end
+            out.dirty = fp.dirty
+            out.cursor = fp.desired_cursor
+            return
+        end
+
+        if kind == (proto.POINTER_DOWN as u32) then
+            if ev.button ~= 1 then return end
+            if edges ~= 0 then
+                out.action = PICK_ACT_BEGIN_RESIZE
+                out.aux = edges
+                out.cursor = cursor_for_edges(edges)
+                return
+            end
+            if zone == ZONE_HEADER_DRAG then
+                out.action = PICK_ACT_BEGIN_MOVE
+                out.aux = ev.press_serial
+                return
+            end
+            fp.press_zone = zone
+            fp.dirty = 1
+            out.dirty = 1
+            return
+        end
+
+        if kind == (proto.POINTER_UP as u32) then
+            if ev.button ~= 1 then return end
+            local pz: i32 = fp.press_zone
+            fp.press_zone = ZONE_NONE
+            fp.dirty = 1
+
+            if pz == ZONE_NONE then
+                // Clicked whitespace in file list -> deselect!
+                local fh: i32 = footer_h_pt(fp)
+                if lx >= SIDEBAR_W_PT and ly >= HEADER_H_PT + COL_HDR_H_PT and ly < fp.log_h - fh then
+                    if fp.selected_vis ~= -1 then
+                        fp.selected_vis = -1
+                        fp.dirty = 1
+                    end
+                    fp.focus_field = FOCUS_LIST
+                end
+                out.dirty = fp.dirty
+                return
+            end
+
+            if pz ~= zone then
+                out.dirty = fp.dirty
+                return
+            end
+
+            if zone == ZONE_CLOSE or zone == ZONE_CANCEL then
+                out.action = PICK_ACT_CANCEL
+            elseif zone == ZONE_MINIMIZE then
+                out.action = PICK_ACT_MINIMIZE
+            elseif zone == ZONE_MAXIMIZE then
+                out.action = PICK_ACT_TOGGLE_MAX
+            elseif zone == ZONE_BACK then
+                navigate_back(fp, out)
+            elseif zone == ZONE_FORWARD then
+                navigate_forward(fp, out)
+            elseif zone == ZONE_UP then
+                navigate_up(fp, out)
+            elseif zone == ZONE_NEWDIR then
+                if fp.newdir_active ~= 0 then
+                    fp.newdir_active = 0
+                    fp.focus_field = FOCUS_LIST
+                else
+                    start_inline_newdir(fp)
+                end
+            elseif zone == ZONE_SEARCH then
+                fp.focus_field = FOCUS_SEARCH
+            elseif zone == ZONE_FILENAME then
+                fp.focus_field = FOCUS_FILENAME
+            elseif zone == ZONE_NEWDIR_ROW then
+                fp.focus_field = FOCUS_NEWDIR
+            elseif zone == ZONE_SORT_NAME then
+                fp.sort_desc = fp.sort_desc ^ 1
+                sort_entries(fp)
+                rebuild_filtered(fp)
+            elseif zone == ZONE_PRIMARY then
+                confirm_current(fp, out)
+            elseif zone >= ZONE_PLACE_BASE and zone < ZONE_PLACE_BASE + (PLACE_COUNT as i32) then
+                local pidx: u32 = (zone - ZONE_PLACE_BASE) as u32
+                local plen: u32 = 0
+                local pptr: *const u8 = place_path_ptr(pidx, &plen)
+                navigate_to_path(fp, pptr, plen, out)
+            elseif zone >= ZONE_CRUMB_BASE and zone < ZONE_CRUMB_BASE + (MAX_CRUMBS as i32) then
+                local cidx: u32 = (zone - ZONE_CRUMB_BASE) as u32
+                local cl: CrumbList
+                compute_crumbs(fp, &hl, &cl)
+                if cidx < cl.count then
+                    local pend: u32 = cl.items[cidx].prefix_end as u32
+                    navigate_to_path(fp, &fp.cwd[0], pend, out)
+                end
+            elseif zone >= ZONE_ROW_BASE then
+                local vis: i32 = zone - ZONE_ROW_BASE
+                if vis >= 0 and (vis as u32) < fp.filtered_count then
+                    local ei: u32 = fp.filtered_idx[vis] as u32
+                    local e: *const PickerEntry = &fp.entries[ei]
+                    // In PICK_OPEN_FOLDER mode, files are non-selectable!
+                    if fp.mode == PICK_OPEN_FOLDER and e.is_dir == 0 then
+                        out.dirty = fp.dirty
+                        return
+                    end
+                    local is_dbl: bool = false
+                    if vis == fp.last_click_row and now_ns >= fp.last_click_ns and (now_ns - fp.last_click_ns) <= DOUBLE_CLICK_NS then
+                        is_dbl = true
+                    end
+                    fp.selected_vis = vis
+                    fp.focus_field = FOCUS_LIST
+                    fp.last_click_row = vis
+                    fp.last_click_ns = now_ns
+
+                    if fp.mode == PICK_SAVE_FILE and e.is_dir == 0 then
+                        fp.filename_len = ui.copy_bytes(&fp.filename_buf[0], 128, &e.name[0], e.name_len as u32)
+                        update_save_conflict(fp)
+                    end
+
+                    if is_dbl then
+                        fp.last_click_row = -1
+                        if e.is_dir ~= 0 then
+                            local next_p: [384]u8
+                            local nlen: u32 = join_path(&next_p[0], 384, &fp.cwd[0], fp.cwd_len, &e.name[0], e.name_len as u32)
+                            navigate_to_path(fp, &next_p[0], nlen, out)
+                        else
+                            confirm_current(fp, out)
+                        end
+                    end
+                end
+            end
+            out.dirty = fp.dirty
+            out.cursor = fp.desired_cursor
+        end
+    end
+
+    function move_list_selection(fp: *FilePickerState, dir: i32)
+        if fp.filtered_count == 0 then return end
+        local n: i32 = fp.filtered_count as i32
+        local cur: i32 = fp.selected_vis
+        if cur < 0 then
+            if dir > 0 then cur = -1 else cur = n end
+        end
+        local cand: i32 = cur + dir
+        while cand >= 0 and cand < n do
+            local ei: u32 = fp.filtered_idx[cand] as u32
+            if fp.mode ~= PICK_OPEN_FOLDER or fp.entries[ei].is_dir ~= 0 then
+                fp.selected_vis = cand
+                if fp.mode == PICK_SAVE_FILE and fp.entries[ei].is_dir == 0 then
+                    fp.filename_len = ui.copy_bytes(&fp.filename_buf[0], 128, &fp.entries[ei].name[0], fp.entries[ei].name_len as u32)
+                    update_save_conflict(fp)
+                end
+                ensure_selected_visible(fp)
+                fp.dirty = 1
+                return
+            end
+            cand += dir
+        end
+    end
+
+    export function picker_on_key(fp: *FilePickerState, ev: *const proto.KeyEvent, out: *PickerOutcome)
+        if (fp as u64) == 0 or (ev as u64) == 0 or (out as u64) == 0 then return end
+        clear_outcome(out, fp)
+        if ev.key_flags == 0 then return end
+
+        local hid: u32 = ev.hid_code
+        local mods: u32 = ev.modifiers
+        local has_ctrl: bool = (mods & (devt.MOD_CTRL as u32)) ~= 0
+        local has_shift: bool = (mods & (devt.MOD_SHIFT as u32)) ~= 0
+        local has_alt: bool = (mods & (devt.MOD_ALT as u32)) ~= 0
+
+        if has_ctrl then
+            if hid == HID_KEY_F then
+                fp.focus_field = FOCUS_SEARCH
+                fp.dirty = 1
+                out.dirty = 1
+                return
+            elseif hid == HID_KEY_N and has_shift then
+                start_inline_newdir(fp)
+                out.dirty = 1
+                return
+            elseif hid == HID_KEY_H then
+                if fp.show_hidden ~= 0 then fp.show_hidden = 0 else fp.show_hidden = 1 end
+                rebuild_filtered(fp)
+                fp.dirty = 1
+                out.dirty = 1
+                return
+            end
+        end
+
+        if has_alt then
+            if hid == HID_LEFT then
+                navigate_back(fp, out)
+                return
+            elseif hid == HID_RIGHT then
+                navigate_forward(fp, out)
+                return
+            elseif hid == HID_UP then
+                navigate_up(fp, out)
+                return
+            end
+        end
+
+        if hid == HID_ESC then
+            if fp.newdir_active ~= 0 then
+                fp.newdir_active = 0
+                fp.focus_field = FOCUS_LIST
+                fp.dirty = 1
+                out.dirty = 1
+                return
+            end
+            if fp.focus_field == FOCUS_SEARCH and fp.filter_len > 0 then
+                fp.filter_len = 0
+                fp.filter_buf[0] = 0
+                rebuild_filtered(fp)
+                fp.focus_field = FOCUS_LIST
+                fp.dirty = 1
+                out.dirty = 1
+                return
+            end
+            out.action = PICK_ACT_CANCEL
+            return
+        end
+
+        if hid == HID_ENTER or hid == HID_KP_ENTER then
+            if fp.focus_field == FOCUS_NEWDIR and fp.newdir_active ~= 0 then
+                if fp.newdir_len > 0 then
+                    out.action = PICK_ACT_CREATE_DIR
+                    fp.dirty = 1
+                    out.dirty = 1
+                end
+                return
+            end
+            confirm_current(fp, out)
+            return
+        end
+
+        // Inline New Folder input
+        if fp.focus_field == FOCUS_NEWDIR and fp.newdir_active ~= 0 then
+            if hid == HID_BACKSPACE then
+                if fp.newdir_len > 0 then
+                    fp.newdir_len -= 1
+                    fp.newdir_buf[fp.newdir_len] = 0
+                    fp.dirty = 1
+                end
+            elseif ev.utf32 >= 32 and ev.utf32 < 127 and ev.utf32 ~= 47 then
+                if fp.newdir_len < 71 then
+                    fp.newdir_buf[fp.newdir_len] = ev.utf32 as u8
+                    fp.newdir_len += 1
+                    fp.newdir_buf[fp.newdir_len] = 0
+                    fp.dirty = 1
+                end
+            end
+            out.dirty = fp.dirty
+            return
+        end
+
+        // Search filter input
+        if fp.focus_field == FOCUS_SEARCH then
+            if hid == HID_DOWN then
+                fp.focus_field = FOCUS_LIST
+                move_list_selection(fp, 1)
+                out.dirty = fp.dirty
+                return
+            elseif hid == HID_BACKSPACE then
+                if fp.filter_len > 0 then
+                    fp.filter_len -= 1
+                    fp.filter_buf[fp.filter_len] = 0
+                    rebuild_filtered(fp)
+                    fp.dirty = 1
+                end
+            elseif ev.utf32 >= 32 and ev.utf32 < 127 then
+                if fp.filter_len < 63 then
+                    fp.filter_buf[fp.filter_len] = ev.utf32 as u8
+                    fp.filter_len += 1
+                    fp.filter_buf[fp.filter_len] = 0
+                    rebuild_filtered(fp)
+                    fp.dirty = 1
+                end
+            end
+            out.dirty = fp.dirty
+            return
+        end
+
+        // Save As filename input
+        if fp.focus_field == FOCUS_FILENAME and fp.mode == PICK_SAVE_FILE then
+            if hid == HID_UP then
+                fp.focus_field = FOCUS_LIST
+                move_list_selection(fp, -1)
+                out.dirty = fp.dirty
+                return
+            elseif hid == HID_BACKSPACE then
+                if fp.filename_len > 0 then
+                    fp.filename_len -= 1
+                    fp.filename_buf[fp.filename_len] = 0
+                    update_save_conflict(fp)
+                    fp.dirty = 1
+                end
+            elseif ev.utf32 >= 32 and ev.utf32 < 127 and ev.utf32 ~= 47 then
+                if fp.filename_len < 127 then
+                    fp.filename_buf[fp.filename_len] = ev.utf32 as u8
+                    fp.filename_len += 1
+                    fp.filename_buf[fp.filename_len] = 0
+                    update_save_conflict(fp)
+                    fp.dirty = 1
+                end
+            end
+            out.dirty = fp.dirty
+            return
+        end
+
+        // List focus navigation
+        if hid == HID_DOWN then
+            move_list_selection(fp, 1)
+        elseif hid == HID_UP then
+            move_list_selection(fp, -1)
+        elseif hid == HID_BACKSPACE then
+            navigate_up(fp, out)
+        elseif hid == HID_TAB and fp.mode == PICK_SAVE_FILE then
+            fp.focus_field = FOCUS_FILENAME
+            fp.dirty = 1
+        end
+        out.dirty = fp.dirty
+    end
+
+    // ========================================================================
+    // Rendering Helpers (Pantheon / macOS Polish, Retina Q16.16)
+    // ========================================================================
+
+    function format_size(dst: *u8, cap: u32, bytes: u64, is_dir: u8): u32
+        if is_dir ~= 0 then
+            // Em-dash "—" (E2 80 94)
+            if cap >= 4 then
+                dst[0] = 0xE2; dst[1] = 0x80; dst[2] = 0x94; dst[3] = 0
+                return 3
+            end
+            return 0
+        end
+        local p: u32 = 0
+        if bytes < 1024 then
+            p = ui.append_u32(dst, 0, cap, bytes as u32)
+            if p + 2 < cap then dst[p] = 32; dst[p + 1] = 66; p += 2 end
+            dst[p] = 0
+            return p
+        elseif bytes < 1048576 then
+            local whole: u32 = (bytes >> 10) as u32
+            local frac: u32 = (((bytes & 1023) * 10) >> 10) as u32
+            p = ui.append_u32(dst, 0, cap, whole)
+            if p + 6 < cap then
+                dst[p] = 46; dst[p + 1] = (48 + frac) as u8
+                dst[p + 2] = 32; dst[p + 3] = 75; dst[p + 4] = 105; dst[p + 5] = 66
+                p += 6
+            end
+            dst[p] = 0
+            return p
+        else
+            local whole: u32 = (bytes >> 20) as u32
+            local frac: u32 = ((((bytes >> 10) & 1023) * 10) >> 10) as u32
+            p = ui.append_u32(dst, 0, cap, whole)
+            if p + 6 < cap then
+                dst[p] = 46; dst[p + 1] = (48 + frac) as u8
+                dst[p + 2] = 32; dst[p + 3] = 77; dst[p + 4] = 105; dst[p + 5] = 66
+                p += 6
+            end
+            dst[p] = 0
+            return p
+        end
+    end
+
+    function ends_with_ci(name: *const u8, nlen: u32, ext: *const u8, elen: u32): bool
+        if nlen < elen then return false end
+        local off: u32 = nlen - elen
+        for i in 0 ..< elen do
+            if ui.to_lower(name[off + i]) ~= ui.to_lower(ext[i]) then
+                return false
+            end
+        end
+        return true
+    end
+
+    function pick_entry_icon(e: *const PickerEntry, out_len: *u32): *const u8
+        if e.is_dir ~= 0 then
+            out_len[0] = 15
+            return "folder-symbolic"
+        end
+        local np: *const u8 = &e.name[0]
+        local nl: u32 = e.name_len as u32
+        if ends_with_ci(np, nl, ".png", 4) or ends_with_ci(np, nl, ".jpg", 4) or ends_with_ci(np, nl, ".bmp", 4) or ends_with_ci(np, nl, ".vex", 4) then
+            out_len[0] = 24
+            return "image-x-generic-symbolic"
+        end
+        if ends_with_ci(np, nl, ".app", 4) or ends_with_ci(np, nl, ".vpk", 4) or ends_with_ci(np, nl, ".grd", 4) then
+            out_len[0] = 26
+            return "package-x-generic-symbolic"
+        end
+        out_len[0] = 23
+        return "text-x-generic-symbolic"
+    end
+
+    function paint_traffic_lights(fp: *const FilePickerState, s: *blit.BlitSurface, hl: *const HeaderLayout)
+        local sc: u32 = fp.scale_q16
+        local hh: i32 = ui.scale_px(HEADER_H_PT, sc)
+        local dot_sz: i32 = ui.scale_px_min1(12, sc)
+        local dot_y: i32 = (hh - dot_sz) >> 1
+        local dot_rad: i32 = dot_sz >> 1
+        local dark: bool = fp.pal.is_light == 0
+        local show_color: bool = (fp.focused ~= 0 or fp.chrome_hover ~= 0)
+        local show_glyphs: bool = (fp.chrome_hover ~= 0)
+
+        for slot in 0 ..< 3 do
+            local cid: u8 = hl.slot_ctrl[slot]
+            local dot_x: i32 = ui.scale_px(hl.dot_x[slot], sc)
+            local z_id: i32 = ZONE_MAXIMIZE
+            if cid == CTRL_CLOSE then z_id = ZONE_CLOSE
+            elseif cid == CTRL_MINIMIZE then z_id = ZONE_MINIMIZE end
+            local is_pressed: bool = (fp.press_zone == z_id and fp.hover_zone == z_id)
+
+            local fill: u32 = 0xFFD4D4D6
+            local rim: u32 = 0xFFBEBFC2
+            if not show_color then
+                if dark then fill = 0xFF484A50; rim = 0xFF383A40 end
+            elseif cid == CTRL_CLOSE then
+                if is_pressed then fill = 0xFFBF4741; rim = 0xFF9E3631
+                else fill = 0xFFFF5F57; if dark then rim = 0xFFD1433C else rim = 0xFFE0443E end end
+            elseif cid == CTRL_MINIMIZE then
+                if is_pressed then fill = 0xFFBF8D22; rim = 0xFF9E7219
+                else fill = 0xFFFEBC2E; if dark then rim = 0xFFC9901E else rim = 0xFFDEA123 end end
+            else
+                if is_pressed then fill = 0xFF1E9630; rim = 0xFF157A23
+                else fill = 0xFF28C840; if dark then rim = 0xFF189A26 else rim = 0xFF1AAB29 end end
+            end
+
+            local dbox: surf.RoundedBoxSpec = {
+                x = dot_x, y = dot_y, width = dot_sz, height = dot_sz,
+                radius_px = dot_rad, fill_top = fill, fill_bottom = fill,
+                border_color = rim, highlight_color = 0, ..0
+            }
+            surf.draw_bordered_box(s, &dbox)
+
+            if show_glyphs then
+                local gkind: u32 = surf.TRAFFIC_GLYPH_MAXIMIZE as u32
+                local gcol: u32 = 0xDA004D0D
+                if cid == CTRL_CLOSE then
+                    gkind = surf.TRAFFIC_GLYPH_CLOSE as u32; gcol = 0xDA4D0000
+                elseif cid == CTRL_MINIMIZE then
+                    gkind = surf.TRAFFIC_GLYPH_MINIMIZE as u32; gcol = 0xDA5C3D00
+                elseif fp.maximized ~= 0 then
+                    gkind = surf.TRAFFIC_GLYPH_RESTORE as u32
+                end
+                surf.draw_traffic_light_glyph(s, dot_x, dot_y, dot_sz, gkind, gcol)
+            end
+        end
+    end
+
+    function btn_state_for_zone(fp: *const FilePickerState, z: i32): u32
+        if fp.press_zone == z and fp.hover_zone == z then return 2 end
+        if fp.hover_zone == z then return 1 end
+        return 0
+    end
+
+    function paint_header(fp: *const FilePickerState, env: *const ui.RenderEnv, hl: *const HeaderLayout)
+        local s: *blit.BlitSurface = env.surface
+        local sc: u32 = fp.scale_q16
+        local dark: bool = fp.pal.is_light == 0
+        local hh: i32 = ui.scale_px(HEADER_H_PT, sc)
+        local nw: i32 = fp.native_w
+        local b1: i32 = ui.scale_px_min1(1, sc)
+        local rad5: i32 = ui.scale_px_min1(5, sc)
+
+        local hr: ui.Rect = { x = 0, y = 0, w = nw, h = hh }
+        ui.draw_grad_rect(s, &hr, fp.pal.card_bg_top, fp.pal.win_bg_top)
+        blit.fill_rect(s, 0, hh - b1, nw, b1, fp.pal.divider)
+
+        paint_traffic_lights(fp, s, hl)
+
+        local by: i32 = ui.scale_px(8, sc)
+        local bsz: i32 = ui.scale_px_min1(28, sc)
+        local isz: i32 = ui.scale_px_min1(14, sc)
+        local ioff: i32 = (bsz - isz) >> 1
+
+        // Nav buttons: Back, Forward, Up
+        local can_back: bool = fp.hist_idx > 0
+        local can_fwd: bool = (fp.hist_idx + 1) < fp.hist_len
+        local can_up: bool = fp.cwd_len > 1
+
+        local r_back: ui.Rect = { x = ui.scale_px(hl.back_x, sc), y = by, w = bsz, h = bsz }
+        ui.draw_button_pill_ex(s, &r_back, rad5, dark, btn_state_for_zone(fp, ZONE_BACK), sc)
+        local ib: ui.Rect = { x = r_back.x + ioff, y = by + ioff, w = isz, h = isz }
+        local fg_b: u32 = fp.pal.fg_primary
+        if not can_back then fg_b = fp.pal.fg_dim end
+        if (env.icons_pack as u64) ~= 0 then
+            ui.draw_icon(env, &ib, "go-previous-symbolic", 20, fg_b)
+        else
+            local ts: ui.TextStyle = { face = font.FACE_SANS_SEMIBOLD as u32, size_pt = 12, scale_q16 = sc, fg = fg_b, flags = ui.TEXT_CENTER }
+            ui.draw_text(env, &r_back, &ts, "<", 1)
+        end
+
+        local r_fwd: ui.Rect = { x = ui.scale_px(hl.fwd_x, sc), y = by, w = bsz, h = bsz }
+        ui.draw_button_pill_ex(s, &r_fwd, rad5, dark, btn_state_for_zone(fp, ZONE_FORWARD), sc)
+        ib.x = r_fwd.x + ioff
+        local fg_f: u32 = fp.pal.fg_primary
+        if not can_fwd then fg_f = fp.pal.fg_dim end
+        if (env.icons_pack as u64) ~= 0 then
+            ui.draw_icon(env, &ib, "go-next-symbolic", 16, fg_f)
+        else
+            local ts: ui.TextStyle = { face = font.FACE_SANS_SEMIBOLD as u32, size_pt = 12, scale_q16 = sc, fg = fg_f, flags = ui.TEXT_CENTER }
+            ui.draw_text(env, &r_fwd, &ts, ">", 1)
+        end
+
+        local r_up: ui.Rect = { x = ui.scale_px(hl.up_x, sc), y = by, w = bsz, h = bsz }
+        ui.draw_button_pill_ex(s, &r_up, rad5, dark, btn_state_for_zone(fp, ZONE_UP), sc)
+        ib.x = r_up.x + ioff
+        local fg_u: u32 = fp.pal.fg_primary
+        if not can_up then fg_u = fp.pal.fg_dim end
+        if (env.icons_pack as u64) ~= 0 then
+            ui.draw_icon(env, &ib, "go-up-symbolic", 14, fg_u)
+        else
+            local ts: ui.TextStyle = { face = font.FACE_SANS_SEMIBOLD as u32, size_pt = 12, scale_q16 = sc, fg = fg_u, flags = ui.TEXT_CENTER }
+            ui.draw_text(env, &r_up, &ts, "^", 1)
+        end
+
+        // Interactive Breadcrumb Pill Bar
+        local cl: CrumbList
+        compute_crumbs(fp, hl, &cl)
+        local ts_crumb: ui.TextStyle = { face = font.FACE_SANS_MEDIUM as u32, size_pt = 12, scale_q16 = sc, fg = fp.pal.fg_secondary, flags = ui.TEXT_CENTER }
+        local ts_sep: ui.TextStyle = { face = font.FACE_SANS_REGULAR as u32, size_pt = 11, scale_q16 = sc, fg = fp.pal.fg_dim, flags = ui.TEXT_CENTER }
+        for c in 0 ..< cl.count do
+            local cx: i32 = ui.scale_px(cl.items[c].x_pt as i32, sc)
+            local cw: i32 = ui.scale_px_min1(cl.items[c].w_pt as i32, sc)
+            local cr: ui.Rect = { x = cx, y = by, w = cw, h = bsz }
+            local cz: i32 = ZONE_CRUMB_BASE + (c as i32)
+            local is_last: bool = (c + 1) == cl.count
+            if fp.hover_zone == cz or is_last then
+                local bg_c: u32 = fp.pal.hover_bg
+                if is_last then bg_c = fp.pal.seg_bg end
+                ui.fill_box(s, &cr, rad5, bg_c)
+            end
+            if is_last then
+                ts_crumb.face = font.FACE_SANS_SEMIBOLD as u32
+                ts_crumb.fg = fp.pal.fg_primary
+            else
+                ts_crumb.face = font.FACE_SANS_MEDIUM as u32
+                ts_crumb.fg = fp.pal.fg_secondary
+            end
+            local s_off: u32 = cl.items[c].seg_start as u32
+            local s_len: u64 = cl.items[c].seg_len as u64
+            ui.draw_text(env, &cr, &ts_crumb, &fp.cwd[s_off], s_len)
+            if not is_last then
+                local sr: ui.Rect = { x = cx + cw, y = by, w = ui.scale_px_min1(12, sc), h = bsz }
+                ui.draw_text(env, &sr, &ts_sep, "/", 1)
+            end
+        end
+
+        // New Folder button [+]
+        local r_nd: ui.Rect = { x = ui.scale_px(hl.newdir_x, sc), y = by, w = bsz, h = bsz }
+        local nd_st: u32 = btn_state_for_zone(fp, ZONE_NEWDIR)
+        if fp.newdir_active ~= 0 then nd_st = 2 end
+        ui.draw_button_pill_ex(s, &r_nd, rad5, dark, nd_st, sc)
+        ib.x = r_nd.x + ioff
+        if (env.icons_pack as u64) ~= 0 then
+            ui.draw_icon(env, &ib, "folder-new-symbolic", 19, fp.pal.fg_primary)
+        else
+            local ts: ui.TextStyle = { face = font.FACE_SANS_SEMIBOLD as u32, size_pt = 13, scale_q16 = sc, fg = fp.pal.fg_primary, flags = ui.TEXT_CENTER }
+            ui.draw_text(env, &r_nd, &ts, "+", 1)
+        end
+
+        // Search input box
+        local r_srch: ui.Rect = { x = ui.scale_px(hl.search_x, sc), y = by, w = ui.scale_px_min1(SEARCH_W_PT, sc), h = bsz }
+        local srch_border: u32 = fp.pal.entry_border
+        if fp.focus_field == FOCUS_SEARCH then srch_border = fp.pal.accent end
+        local rstyle: ui.RecessedStyle = { radius_px = rad5, scale_q16 = sc, fill = fp.pal.entry_bg, border = srch_border, inset = 0x18000000 }
+        ui.draw_recessed_box(s, &r_srch, &rstyle)
+        local pad_l: i32 = ui.scale_px(8, sc)
+        local tr_s: ui.Rect = { x = r_srch.x + pad_l, y = r_srch.y, w = r_srch.w - (pad_l * 2), h = r_srch.h }
+        local ts_in: ui.TextStyle = { face = font.FACE_SANS_REGULAR as u32, size_pt = 12, scale_q16 = sc, fg = fp.pal.fg_primary, flags = 0 }
+        if fp.filter_len > 0 then
+            ui.draw_text(env, &tr_s, &ts_in, &fp.filter_buf[0], fp.filter_len as u64)
+        else
+            ts_in.fg = fp.pal.fg_dim
+            ui.draw_text(env, &tr_s, &ts_in, "Search folder...", 16)
+        end
+    end
+
+    function paint_sidebar(fp: *const FilePickerState, env: *const ui.RenderEnv)
+        local s: *blit.BlitSurface = env.surface
+        local sc: u32 = fp.scale_q16
+        local hh: i32 = ui.scale_px(HEADER_H_PT, sc)
+        local sw: i32 = ui.scale_px(SIDEBAR_W_PT, sc)
+        local fh: i32 = ui.scale_px(footer_h_pt(fp), sc)
+        local bh: i32 = fp.native_h - hh - fh
+        local b1: i32 = ui.scale_px_min1(1, sc)
+        local rad6: i32 = ui.scale_px_min1(6, sc)
+
+        blit.fill_rect(s, 0, hh, sw, bh, fp.pal.side_bg)
+        blit.fill_rect(s, sw - b1, hh, b1, bh, fp.pal.side_sep)
+
+        local y_pt: i32 = HEADER_H_PT + 10
+        local ts_hdr: ui.TextStyle = { face = font.FACE_SANS_BOLD as u32, size_pt = 10, scale_q16 = sc, fg = fp.pal.fg_dim, flags = 0 }
+        local r_hdr: ui.Rect = { x = ui.scale_px(14, sc), y = ui.scale_px(y_pt, sc), w = sw - ui.scale_px(24, sc), h = ui.scale_px(18, sc) }
+        ui.draw_text(env, &r_hdr, &ts_hdr, "FAVORITES", 9)
+        y_pt += 20
+
+        local isz: i32 = ui.scale_px_min1(15, sc)
+        local ts_item: ui.TextStyle = { face = font.FACE_SANS_MEDIUM as u32, size_pt = 12, scale_q16 = sc, fg = fp.pal.fg_primary, flags = 0 }
+
+        for grp in 0 ..< 2 do
+            local p_start: u32 = 0
+            local p_end: u32 = 5
+            if grp == 1 then
+                y_pt += 10
+                r_hdr.y = ui.scale_px(y_pt, sc)
+                ui.draw_text(env, &r_hdr, &ts_hdr, "SYSTEM", 6)
+                y_pt += 20
+                p_start = 5
+                p_end = PLACE_COUNT
+            end
+            for p in p_start ..< p_end do
+                if (fp.place_mask & ((1 << p) as u8)) ~= 0 then
+                    local plen: u32 = 0
+                    local pptr: *const u8 = place_path_ptr(p, &plen)
+                    local exact: bool = ui.streq(&fp.cwd[0], fp.cwd_len, pptr, plen)
+                    local ancestor: bool = false
+                    if (not exact) and fp.cwd_len > plen and fp.cwd[plen] == 47 then
+                        ancestor = ui.streq(&fp.cwd[0], plen, pptr, plen)
+                    end
+                    local pr: ui.Rect = {
+                        x = ui.scale_px(8, sc),
+                        y = ui.scale_px(y_pt, sc),
+                        w = sw - ui.scale_px(17, sc),
+                        h = ui.scale_px_min1(28, sc)
+                    }
+                    local pz: i32 = ZONE_PLACE_BASE + (p as i32)
+                    local fg_c: u32 = fp.pal.fg_primary
+                    local ic_c: u32 = fp.pal.fg_secondary
+                    if exact then
+                        ui.fill_box(s, &pr, rad6, fp.pal.accent)
+                        fg_c = fp.pal.accent_ink
+                        ic_c = fp.pal.accent_ink
+                    elseif ancestor then
+                        ui.fill_box(s, &pr, rad6, fp.pal.accent_soft)
+                        fg_c = fp.pal.accent_text
+                        ic_c = fp.pal.accent_text
+                    elseif fp.hover_zone == pz then
+                        ui.fill_box(s, &pr, rad6, fp.pal.hover_bg)
+                    end
+
+                    local ilen: u32 = 0
+                    local iptr: *const u8 = place_icon_ptr(p, &ilen)
+                    local ir: ui.Rect = {
+                        x = pr.x + ui.scale_px(8, sc),
+                        y = pr.y + ((pr.h - isz) >> 1),
+                        w = isz,
+                        h = isz
+                    }
+                    if (env.icons_pack as u64) ~= 0 then
+                        ui.draw_icon(env, &ir, iptr, ilen as u64, ic_c)
+                    end
+                    local llen: u32 = 0
+                    local lptr: *const u8 = place_label_ptr(p, &llen)
+                    local tr: ui.Rect = {
+                        x = ir.x + isz + ui.scale_px(8, sc),
+                        y = pr.y,
+                        w = (pr.x + pr.w) - (ir.x + isz + ui.scale_px(14, sc)),
+                        h = pr.h
+                    }
+                    ts_item.fg = fg_c
+                    ui.draw_text(env, &tr, &ts_item, lptr, llen as u64)
+                    y_pt += 30
+                end
+            end
+        end
+    end
+
+    function paint_list(fp: *const FilePickerState, env: *const ui.RenderEnv)
+        local s: *blit.BlitSurface = env.surface
+        local sc: u32 = fp.scale_q16
+        local sx: i32 = ui.scale_px(SIDEBAR_W_PT, sc)
+        local lw: i32 = fp.native_w - sx
+        local hy: i32 = ui.scale_px(HEADER_H_PT, sc)
+        local ch: i32 = ui.scale_px(COL_HDR_H_PT, sc)
+        local fh: i32 = ui.scale_px(footer_h_pt(fp), sc)
+        local body_bot: i32 = fp.native_h - fh
+        local b1: i32 = ui.scale_px_min1(1, sc)
+        local rad5: i32 = ui.scale_px_min1(5, sc)
+
+        // Sticky column header
+        blit.fill_rect(s, sx, hy, lw, ch, fp.pal.win_bg_top)
+        blit.fill_rect(s, sx, hy + ch - b1, lw, b1, fp.pal.divider)
+        local ts_col: ui.TextStyle = { face = font.FACE_SANS_SEMIBOLD as u32, size_pt = 11, scale_q16 = sc, fg = fp.pal.fg_secondary, flags = 0 }
+        local rn: ui.Rect = { x = sx + ui.scale_px(14, sc), y = hy, w = lw - ui.scale_px(100, sc), h = ch }
+        if fp.sort_desc == 0 then
+            ui.draw_text(env, &rn, &ts_col, "Name v", 6)
+        else
+            ui.draw_text(env, &rn, &ts_col, "Name ^", 6)
+        end
+        local rs: ui.Rect = { x = fp.native_w - ui.scale_px(82, sc), y = hy, w = ui.scale_px(68, sc), h = ch }
+        ui.draw_text(env, &rs, &ts_col, "Size", 4)
+
+        local ry: i32 = hy + ch
+        local row_h: i32 = ui.scale_px_min1(ROW_H_PT, sc)
+        local isz: i32 = ui.scale_px_min1(16, sc)
+
+        // Inline New Folder row
+        if fp.newdir_active ~= 0 then
+            local ndr: ui.Rect = { x = sx + ui.scale_px(8, sc), y = ry + ui.scale_px(2, sc), w = lw - ui.scale_px(16, sc), h = row_h - ui.scale_px(4, sc) }
+            local rstyle: ui.RecessedStyle = { radius_px = rad5, scale_q16 = sc, fill = fp.pal.entry_bg, border = fp.pal.accent, inset = 0x18000000 }
+            ui.draw_recessed_box(s, &ndr, &rstyle)
+            local ir: ui.Rect = { x = ndr.x + ui.scale_px(8, sc), y = ndr.y + ((ndr.h - isz) >> 1), w = isz, h = isz }
+            if (env.icons_pack as u64) ~= 0 then
+                ui.draw_icon(env, &ir, "folder-new-symbolic", 19, fp.pal.accent)
+            end
+            local tr: ui.Rect = { x = ir.x + isz + ui.scale_px(8, sc), y = ndr.y, w = ndr.w - isz - ui.scale_px(24, sc), h = ndr.h }
+            local ts_nd: ui.TextStyle = { face = font.FACE_SANS_MEDIUM as u32, size_pt = 12, scale_q16 = sc, fg = fp.pal.fg_primary, flags = 0 }
+            ui.draw_text(env, &tr, &ts_nd, &fp.newdir_buf[0], fp.newdir_len as u64)
+            ry += row_h
+        end
+
+        // Empty folder state
+        if fp.filtered_count == 0 and fp.newdir_active == 0 then
+            local er: ui.Rect = { x = sx, y = ry + ui.scale_px(32, sc), w = lw, h = ui.scale_px(28, sc) }
+            local ts_e: ui.TextStyle = { face = font.FACE_SANS_REGULAR as u32, size_pt = 13, scale_q16 = sc, fg = fp.pal.fg_dim, flags = ui.TEXT_CENTER }
+            if fp.error_len > 0 then
+                ui.draw_text(env, &er, &ts_e, &fp.error_buf[0], fp.error_len as u64)
+            elseif fp.filter_len > 0 then
+                ui.draw_text(env, &er, &ts_e, "No matching items", 17)
+            else
+                ui.draw_text(env, &er, &ts_e, "This folder is empty", 20)
+            end
+            return
+        end
+
+        local vis_rows: i32 = list_vis_rows(fp)
+        local sb_pad: i32 = ui.scale_px(12, sc)
+        local ts_row: ui.TextStyle = { face = font.FACE_SANS_REGULAR as u32, size_pt = 12, scale_q16 = sc, fg = fp.pal.fg_primary, flags = 0 }
+        local ts_sz: ui.TextStyle = { face = font.FACE_SANS_REGULAR as u32, size_pt = 11, scale_q16 = sc, fg = fp.pal.fg_secondary, flags = 0 }
+
+        for k in 0 ..< vis_rows do
+            local vis: i32 = fp.scroll_row + k
+            if vis < 0 or (vis as u32) >= fp.filtered_count then break end
+            local y0: i32 = ry + (k * row_h)
+            if y0 + row_h > body_bot then break end
+
+            local ei: u32 = fp.filtered_idx[vis] as u32
+            local e: *const PickerEntry = &fp.entries[ei]
+            local is_sel: bool = (vis == fp.selected_vis)
+            local is_hov: bool = (vis == fp.hover_vis)
+            local dimmed: bool = (fp.mode == PICK_OPEN_FOLDER and e.is_dir == 0)
+
+            local rr: ui.Rect = { x = sx + ui.scale_px(6, sc), y = y0 + ui.scale_px(1, sc), w = lw - sb_pad - ui.scale_px(6, sc), h = row_h - ui.scale_px(2, sc) }
+            if is_sel and (not dimmed) then
+                ui.fill_box(s, &rr, rad5, fp.pal.accent)
+            elseif is_hov and (not dimmed) then
+                ui.fill_box(s, &rr, rad5, fp.pal.hover_bg)
+            end
+
+            local fg_c: u32 = fp.pal.fg_primary
+            local sz_c: u32 = fp.pal.fg_secondary
+            local ic_c: u32 = fp.pal.fg_secondary
+            if e.is_dir ~= 0 then ic_c = fp.pal.accent end
+            if is_sel and (not dimmed) then
+                fg_c = fp.pal.accent_ink
+                sz_c = fp.pal.accent_ink
+                ic_c = fp.pal.accent_ink
+            elseif dimmed then
+                // 45% opacity (115 / 255) for non-selectable files in PICK_OPEN_FOLDER mode!
+                fg_c = ui.scale_alpha_color(fg_c, 115)
+                sz_c = ui.scale_alpha_color(sz_c, 115)
+                ic_c = ui.scale_alpha_color(ic_c, 115)
+            end
+
+            local ilen: u32 = 0
+            local iptr: *const u8 = pick_entry_icon(e, &ilen)
+            local ir: ui.Rect = { x = rr.x + ui.scale_px(8, sc), y = rr.y + ((rr.h - isz) >> 1), w = isz, h = isz }
+            if (env.icons_pack as u64) ~= 0 then
+                ui.draw_icon(env, &ir, iptr, ilen as u64, ic_c)
+            end
+
+            local sz_w: i32 = ui.scale_px(72, sc)
+            local nr: ui.Rect = { x = ir.x + isz + ui.scale_px(8, sc), y = rr.y, w = rr.w - isz - sz_w - ui.scale_px(24, sc), h = rr.h }
+            ts_row.fg = fg_c
+            if e.is_dir ~= 0 then ts_row.face = font.FACE_SANS_MEDIUM as u32 else ts_row.face = font.FACE_SANS_REGULAR as u32 end
+            ui.draw_text(env, &nr, &ts_row, &e.name[0], e.name_len as u64)
+
+            local sz_buf: [24]u8
+            local sz_len: u32 = format_size(&sz_buf[0], 24, e.size_bytes, e.is_dir)
+            local sr: ui.Rect = { x = (rr.x + rr.w) - sz_w - ui.scale_px(6, sc), y = rr.y, w = sz_w, h = rr.h }
+            ts_sz.fg = sz_c
+            ui.draw_text(env, &sr, &ts_sz, &sz_buf[0], sz_len as u64)
+        end
+
+        // Scrollbar thumb when overflow
+        if (fp.filtered_count as i32) > vis_rows and vis_rows > 0 then
+            local track_h: i32 = body_bot - ry - ui.scale_px(8, sc)
+            if track_h > 16 then
+                local thumb_h: i32 = math.divide_signed_32(track_h * vis_rows, fp.filtered_count as i32)
+                if thumb_h < ui.scale_px_min1(24, sc) then thumb_h = ui.scale_px_min1(24, sc) end
+                local max_s: i32 = (fp.filtered_count as i32) - vis_rows
+                local thumb_y: i32 = ry + ui.scale_px(4, sc)
+                if max_s > 0 then
+                    thumb_y += math.divide_signed_32((track_h - thumb_h) * fp.scroll_row, max_s)
+                end
+                local tbr: ui.Rect = { x = fp.native_w - ui.scale_px(7, sc), y = thumb_y, w = ui.scale_px_min1(4, sc), h = thumb_h }
+                ui.fill_box(s, &tbr, ui.scale_px_min1(2, sc), ui.scale_alpha_color(fp.pal.fg_dim, 160))
+            end
+        end
+    end
+
+    function paint_footer(fp: *const FilePickerState, env: *const ui.RenderEnv)
+        local s: *blit.BlitSurface = env.surface
+        local sc: u32 = fp.scale_q16
+        local dark: bool = fp.pal.is_light == 0
+        local fh_pt: i32 = footer_h_pt(fp)
+        local fh: i32 = ui.scale_px(fh_pt, sc)
+        local fy: i32 = fp.native_h - fh
+        local b1: i32 = ui.scale_px_min1(1, sc)
+        local rad6: i32 = ui.scale_px_min1(6, sc)
+
+        local fr: ui.Rect = { x = 0, y = fy, w = fp.native_w, h = fh }
+        ui.draw_grad_rect(s, &fr, fp.pal.card_bg_top, fp.pal.win_bg_bot)
+        blit.fill_rect(s, 0, fy, fp.native_w, b1, fp.pal.divider)
+
+        local pw_pt: i32 = primary_btn_width_pt(fp)
+        local px_pt: i32 = fp.log_w - 14 - pw_pt
+        local cx_pt: i32 = px_pt - 8 - 80
+        local by: i32 = fy + ((fh - ui.scale_px_min1(30, sc)) >> 1)
+        local bh: i32 = ui.scale_px_min1(30, sc)
+
+        // Cancel button
+        local r_can: ui.Rect = { x = ui.scale_px(cx_pt, sc), y = by, w = ui.scale_px_min1(80, sc), h = bh }
+        ui.draw_button_pill_ex(s, &r_can, rad6, dark, btn_state_for_zone(fp, ZONE_CANCEL), sc)
+        local ts_btn: ui.TextStyle = { face = font.FACE_SANS_MEDIUM as u32, size_pt = 12, scale_q16 = sc, fg = fp.pal.fg_primary, flags = ui.TEXT_CENTER }
+        ui.draw_text(env, &r_can, &ts_btn, "Cancel", 6)
+
+        // Primary button
+        local r_pri: ui.Rect = { x = ui.scale_px(px_pt, sc), y = by, w = ui.scale_px_min1(pw_pt, sc), h = bh }
+        local pri_top: u32 = fp.pal.accent
+        local pri_bot: u32 = fp.pal.accent_bot
+        local pri_fg: u32 = fp.pal.accent_ink
+        if fp.mode == PICK_SAVE_FILE and fp.overwrite_match ~= 0 then
+            pri_top = 0xFFD97706
+            pri_bot = 0xFFB45309
+            pri_fg = 0xFFFFFFFF
+        end
+        local cstyle: ui.CardStyle = { radius_px = rad6, fill_top = pri_top, fill_bottom = pri_bot, border = pri_bot, highlight = 0x24FFFFFF }
+        ui.draw_card_grad(s, &r_pri, &cstyle)
+
+        local ts_pri: ui.TextStyle = { face = font.FACE_SANS_SEMIBOLD as u32, size_pt = 12, scale_q16 = sc, fg = pri_fg, flags = ui.TEXT_CENTER }
+        if fp.mode == PICK_OPEN_FILE then
+            ui.draw_text(env, &r_pri, &ts_pri, "Open", 4)
+        elseif fp.mode == PICK_SAVE_FILE then
+            if fp.overwrite_match ~= 0 then
+                ui.draw_text(env, &r_pri, &ts_pri, "Replace", 7)
+            else
+                ui.draw_text(env, &r_pri, &ts_pri, "Save", 4)
+            end
+        else
+            // Dynamic: Select "<target>"
+            local lbl: [48]u8
+            local lp: u32 = ui.copy_bytes(&lbl[0], 48, "Select \"", 8)
+            local t_ptr: *const u8 = &fp.cwd[0]
+            local t_len: u32 = 1
+            if fp.selected_vis >= 0 and (fp.selected_vis as u32) < fp.filtered_count then
+                local ei: u32 = fp.filtered_idx[fp.selected_vis] as u32
+                t_ptr = &fp.entries[ei].name[0]
+                t_len = fp.entries[ei].name_len as u32
+            else
+                local st: u32 = 0
+                t_len = cwd_leaf_span(fp, &st)
+                t_ptr = &fp.cwd[st]
+            end
+            if t_len > 18 then t_len = 18 end
+            for k in 0 ..< t_len do
+                if lp + 2 < 48 then lbl[lp] = t_ptr[k]; lp += 1 end
+            end
+            if lp + 1 < 48 then lbl[lp] = 34; lp += 1 end
+            lbl[lp] = 0
+            ui.draw_text(env, &r_pri, &ts_pri, &lbl[0], lp as u64)
+        end
+
+        // Left footer content
+        if fp.mode == PICK_SAVE_FILE then
+            local ts_lbl: ui.TextStyle = { face = font.FACE_SANS_MEDIUM as u32, size_pt = 12, scale_q16 = sc, fg = fp.pal.fg_secondary, flags = 0 }
+            local rl: ui.Rect = { x = ui.scale_px(14, sc), y = by, w = ui.scale_px(60, sc), h = bh }
+            ui.draw_text(env, &rl, &ts_lbl, "Save As:", 8)
+
+            local inp_w: i32 = ui.scale_px(cx_pt - 88, sc)
+            if inp_w > 24 then
+                local ri: ui.Rect = { x = ui.scale_px(76, sc), y = by, w = inp_w, h = bh }
+                local ibord: u32 = fp.pal.entry_border
+                if fp.focus_field == FOCUS_FILENAME then ibord = fp.pal.accent end
+                if fp.overwrite_match ~= 0 then ibord = 0xFFD97706 end
+                if fp.dir_conflict ~= 0 then ibord = 0xFFDC2626 end
+                local rstyle: ui.RecessedStyle = { radius_px = rad6, scale_q16 = sc, fill = fp.pal.entry_bg, border = ibord, inset = 0x18000000 }
+                ui.draw_recessed_box(s, &ri, &rstyle)
+                local pad: i32 = ui.scale_px(8, sc)
+                local rt: ui.Rect = { x = ri.x + pad, y = ri.y, w = ri.w - (pad * 2), h = ri.h }
+                local ts_fn: ui.TextStyle = { face = font.FACE_SANS_REGULAR as u32, size_pt = 12, scale_q16 = sc, fg = fp.pal.fg_primary, flags = 0 }
+                if fp.filename_len > 0 then
+                    ui.draw_text(env, &rt, &ts_fn, &fp.filename_buf[0], fp.filename_len as u64)
+                else
+                    ts_fn.fg = fp.pal.fg_dim
+                    ui.draw_text(env, &rt, &ts_fn, "filename.txt", 12)
+                end
+
+                // Amber overwrite badge or red folder-conflict badge
+                if fp.overwrite_match ~= 0 or fp.dir_conflict ~= 0 then
+                    local br: ui.Rect = { x = ri.x, y = fy + ui.scale_px(2, sc), w = ri.w, h = ui.scale_px(14, sc) }
+                    local ts_w: ui.TextStyle = { face = font.FACE_SANS_SEMIBOLD as u32, size_pt = 10, scale_q16 = sc, fg = 0xFFD97706, flags = 0 }
+                    if fp.dir_conflict ~= 0 then
+                        ts_w.fg = 0xFFDC2626
+                        ui.draw_text(env, &br, &ts_w, "Name matches an existing folder", 31)
+                    else
+                        ui.draw_text(env, &br, &ts_w, "Replaces existing file", 22)
+                    end
+                end
+            end
+        else
+            local info_w: i32 = ui.scale_px(cx_pt - 24, sc)
+            if info_w > 24 then
+                local ri: ui.Rect = { x = ui.scale_px(14, sc), y = by, w = info_w, h = bh }
+                local ts_inf: ui.TextStyle = { face = font.FACE_SANS_REGULAR as u32, size_pt = 11, scale_q16 = sc, fg = fp.pal.fg_secondary, flags = 0 }
+                if fp.error_len > 0 then
+                    ts_inf.fg = 0xFFDC2626
+                    ui.draw_text(env, &ri, &ts_inf, &fp.error_buf[0], fp.error_len as u64)
+                elseif fp.selected_vis >= 0 and (fp.selected_vis as u32) < fp.filtered_count then
+                    local ei: u32 = fp.filtered_idx[fp.selected_vis] as u32
+                    ui.draw_text(env, &ri, &ts_inf, &fp.entries[ei].name[0], fp.entries[ei].name_len as u64)
+                else
+                    ui.draw_text(env, &ri, &ts_inf, &fp.cwd[0], fp.cwd_len as u64)
+                end
+            end
+        end
+    end
+
+    export function picker_render(fp: *FilePickerState, env: *const ui.RenderEnv)
+        if (fp as u64) == 0 or (env as u64) == 0 or (env.surface as u64) == 0 then return end
+        local s: *blit.BlitSurface = env.surface
+        local full: ui.Rect = { x = 0, y = 0, w = fp.native_w, h = fp.native_h }
+        ui.draw_grad_rect(s, &full, fp.pal.win_bg_top, fp.pal.win_bg_bot)
+
+        local hl: HeaderLayout
+        compute_header_layout(fp, &hl)
+        paint_header(fp, env, &hl)
+        paint_sidebar(fp, env)
+        paint_list(fp, env)
+        paint_footer(fp, env)
+
+        // Crisp 1px outer frame border
+        local b1: i32 = ui.scale_px_min1(1, fp.scale_q16)
+        blit.fill_rect(s, 0, 0, fp.native_w, b1, fp.pal.card_border)
+        blit.fill_rect(s, 0, fp.native_h - b1, fp.native_w, b1, fp.pal.card_border)
+        blit.fill_rect(s, 0, 0, b1, fp.native_h, fp.pal.card_border)
+        blit.fill_rect(s, fp.native_w - b1, 0, b1, fp.native_h, fp.pal.card_border)
+
+        fp.dirty = 0
+    end
+
+    // ========================================================================
+    // Storage Protocol v1 Integration Helpers
+    // ========================================================================
+
+    export function picker_probe_places(fp: *FilePickerState, storage_ch: u64, port_slot: *u64)
+        if (fp as u64) == 0 or storage_ch == 0 then return end
+        local mask: u8 = 0
+        local info: sproto.ObjectInfo
+        for p in 0 ..< PLACE_COUNT do
+            local plen: u32 = 0
+            local pptr: *const u8 = place_path_ptr(p, &plen)
+            local rc: i32 = storage.open_path(storage_ch, port_slot, 0, pptr, plen as u64, (&info) as *u8)
+            if rc == 0 and info.kind == (sproto.OBJECT_KIND_DIRECTORY as u16) then
+                mask = mask | ((1 << p) as u8)
+            end
+        end
+        fp.place_mask = mask
+        fp.dirty = 1
+    end
+
+    export function picker_load_storage_dir(fp: *FilePickerState, storage_ch: u64, port_slot: *u64, tmp_buf: *u8, tmp_cap: u32): i32
+        if (fp as u64) == 0 or storage_ch == 0 or (tmp_buf as u64) == 0 or tmp_cap < 64 then
+            return -22
+        end
+        picker_clear_entries(fp)
+        local dir_info: sproto.ObjectInfo
+        local rc: i32 = storage.open_path(storage_ch, port_slot, 0, &fp.cwd[0], fp.cwd_len as u64, (&dir_info) as *u8)
+        if rc ~= 0 then
+            picker_set_error(fp, "Could not open folder", 21)
+            return rc
+        end
+        if dir_info.kind ~= (sproto.OBJECT_KIND_DIRECTORY as u16) then
+            picker_set_error(fp, "Not a folder", 12)
+            return -20
+        end
+
+        local cursor: sproto.DirectoryCursor = { primary = 0, secondary = 0 }
+        local cap64: u64 = tmp_cap as u64
+        if cap64 > 3824 then cap64 = 3824 end
+
+        while fp.entry_count < fp.entries_cap and fp.entry_count < PICKER_MAX_ENTRIES do
+            local page_len, lrc = storage.list_directory(storage_ch, port_slot, dir_info.object_id, (&cursor) as *u8, tmp_buf, cap64)
+            if lrc ~= 0 or page_len == 0 then break end
+
+            local off: u64 = 0
+            while off + 32 <= page_len do
+                local de: *const sproto.DirectoryListEntry = (&tmp_buf[off]) as *const sproto.DirectoryListEntry
+                local nlen: u32 = de.inline_name_bytes
+                local rec_sz: u64 = (((nlen as u64) + 7) & 0xFFFFFFFFFFFFFFF8) + 32
+                if off + rec_sz > page_len then break end
+
+                if nlen > 0 and fp.entry_count < fp.entries_cap and fp.entry_count < PICKER_MAX_ENTRIES then
+                    local name_p: *const u8 = &tmp_buf[off + 32]
+                    local flags: u32 = 0
+                    local sz: u64 = 0
+                    if de.kind == (sproto.OBJECT_KIND_DIRECTORY as u16) then
+                        flags |= PICKER_FLAG_DIR
+                    else
+                        local finfo: sproto.ObjectInfo
+                        if storage.get_object_info(storage_ch, port_slot, de.object_id, (&finfo) as *u8) == 0 then
+                            sz = finfo.size_bytes
+                            if (finfo.flags & (sproto.OBJECT_INFO_FLAG_HIDDEN as u16)) ~= 0 then
+                                flags |= PICKER_FLAG_HIDDEN
+                            end
+                            if (finfo.flags & (sproto.OBJECT_INFO_FLAG_READ_ONLY as u16)) ~= 0 then
+                                flags |= PICKER_FLAG_RO
+                            end
+                        end
+                    end
+                    local before: u32 = fp.entry_count
+                    picker_add_entry(fp, name_p, nlen, sz, flags)
+                    if fp.entry_count > before then
+                        fp.entries[before].object_id = de.object_id
+                    end
+                end
+                off += rec_sz
+            end
+        end
+
+        picker_finish_entries(fp)
+        return 0
+    end
+
+    export function picker_create_storage_dir(fp: *FilePickerState, storage_ch: u64, port_slot: *u64): i32
+        if (fp as u64) == 0 or storage_ch == 0 or fp.newdir_len == 0 then
+            return -22
+        end
+        local dir_info: sproto.ObjectInfo
+        local rc: i32 = storage.open_path(storage_ch, port_slot, 0, &fp.cwd[0], fp.cwd_len as u64, (&dir_info) as *u8)
+        if rc ~= 0 then
+            picker_set_error(fp, "Could not open parent folder", 28)
+            return rc
+        end
+        local new_id, crc = storage.create_object(storage_ch, port_slot, dir_info.object_id, sproto.OBJECT_KIND_DIRECTORY as u64, &fp.newdir_buf[0], fp.newdir_len as u64)
+        if crc ~= 0 then
+            picker_set_error(fp, "Could not create folder", 23)
+            return crc
+        end
+        fp.newdir_active = 0
+        fp.focus_field = FOCUS_LIST
+        fp.error_len = 0
+        fp.dirty = 1
+        return 0
+    end
+
+end
