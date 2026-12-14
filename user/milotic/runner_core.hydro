@@ -37,6 +37,12 @@ import "user/kahlua/kahlua/kahlua_core.asm" as kcore
 export const HANDLE_EXTRA: u64         = (1 << 16) | 7   // Optional Slot 7 capability (system_settings ChannelEnd)
 export const HANDLE_STORAGE: u64       = (1 << 16) | 8   // Optional Slot 8 capability (Storage Protocol v1 ChannelEnd)
 export const HANDLE_TELEMETRY: u64     = (1 << 16) | 9   // Optional Slot 9 capability (read-only DEV_KIND_TELEMETRY OBJ_DEVICE)
+// Compile-time parity proofs: Milotic OS-agnostic EDGE_* constants match Emerald wire protocol
+const assert(mtypes.EDGE_TOP == (proto.EDGE_TOP as u32))
+const assert(mtypes.EDGE_BOTTOM == (proto.EDGE_BOTTOM as u32))
+const assert(mtypes.EDGE_LEFT == (proto.EDGE_LEFT as u32))
+const assert(mtypes.EDGE_RIGHT == (proto.EDGE_RIGHT as u32))
+
 export const HANDLE_VOLUMES: u64       = (1 << 16) | 11  // Optional Slot 11 capability (/Volumes OSP v1 ChannelEnd)
 export const HANDLE_NETWORK: u64       = (1 << 16) | 12  // Optional Slot 12 capability (attenuated http.exe ChannelEnd)
 export const EXTRA_NONE: u32           = 0

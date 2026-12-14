@@ -412,16 +412,13 @@ validate_identifier:
         frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(e0: u64), align 16
             r_s2 := a0
             r_s3 := a1
-            t0 := r_s2
-            if t0 == 0 then
+            if r_s2 == 0 then
                 goto .L5
             end
-            t0 := r_s3
-            if t0 <u 2 then
+            if r_s3 <u 2 then
                 goto .L5
             end
-            t0 := r_s3
-            if t0 <=u 63 then
+            if r_s3 <=u 63 then
                 goto .L4
             end
             .L5:
@@ -440,12 +437,9 @@ validate_identifier:
             r0 := t0
             goto .ret
             .L6:
-            t0 = 1
-            r_s1 := t0
+            r_s1 = 1
             .L7:
-            t0 := r_s1
-            t1 := r_s3
-            if t0 >=u t1 then
+            if r_s1 >=u r_s3 then
                 goto .L8
             end
             t0 := r_s2
@@ -467,25 +461,20 @@ validate_identifier:
             if t0 ~= 0 then
                 goto .L9
             end
-            t0 := r_s0
-            if t0 == 95 then
+            if r_s0 == 95 then
                 goto .L9
             end
-            t0 := r_s0
-            if t0 == 46 then
+            if r_s0 == 46 then
                 goto .L9
             end
-            t0 := r_s0
-            if t0 == 45 then
+            if r_s0 == 45 then
                 goto .L9
             end
             t0 = 0
             r0 := t0
             goto .ret
             .L9:
-            t0 := r_s1
-            t0 += 1
-            r_s1 := t0
+            r_s1 += 1
             goto .L7
             .L8:
             t0 = 1
@@ -505,12 +494,10 @@ is_non_blank:
         frame save abi.s0, abi.s1, abi.s2, abi.s3, locals(e0: u64), align 16
             r_s2 := a0
             r_s3 := a1
-            t0 := r_s2
-            if t0 == 0 then
+            if r_s2 == 0 then
                 goto .L11
             end
-            t0 := r_s3
-            if t0 ~= 0 then
+            if r_s3 ~= 0 then
                 goto .L10
             end
             .L11:
@@ -518,12 +505,9 @@ is_non_blank:
             r0 := t0
             goto .ret
             .L10:
-            t0 = 0
-            r_s1 := t0
+            r_s1 = 0
             .L12:
-            t0 := r_s1
-            t1 := r_s3
-            if t0 >=u t1 then
+            if r_s1 >=u r_s3 then
                 goto .L13
             end
             t0 := r_s2
@@ -533,29 +517,23 @@ is_non_blank:
             t0 += t1
             t0 = mem8[t0]
             r_s0 := t0
-            t0 := r_s0
-            if t0 == 32 then
+            if r_s0 == 32 then
                 goto .L14
             end
-            t0 := r_s0
-            if t0 == 9 then
+            if r_s0 == 9 then
                 goto .L14
             end
-            t0 := r_s0
-            if t0 == 10 then
+            if r_s0 == 10 then
                 goto .L14
             end
-            t0 := r_s0
-            if t0 == 13 then
+            if r_s0 == 13 then
                 goto .L14
             end
             t0 = 1
             r0 := t0
             goto .ret
             .L14:
-            t0 := r_s1
-            t0 += 1
-            r_s1 := t0
+            r_s1 += 1
             goto .L12
             .L13:
             t0 = 0
@@ -576,17 +554,13 @@ is_safe_template_text:
             r_s3 := a0
             r_s2 := a1
             r_s4 := a2
-            t0 := r_s3
-            if t0 == 0 then
+            if r_s3 == 0 then
                 goto .L16
             end
-            t0 := r_s2
-            if t0 == 0 then
+            if r_s2 == 0 then
                 goto .L16
             end
-            t0 := r_s2
-            t1 := r_s4
-            if t0 <=u t1 then
+            if r_s2 <=u r_s4 then
                 goto .L15
             end
             .L16:
@@ -605,12 +579,9 @@ is_safe_template_text:
             r0 := t0
             goto .ret
             .L17:
-            t0 = 0
-            r_s1 := t0
+            r_s1 = 0
             .L18:
-            t0 := r_s1
-            t1 := r_s2
-            if t0 >=u t1 then
+            if r_s1 >=u r_s2 then
                 goto .L19
             end
             t0 := r_s3
@@ -620,12 +591,10 @@ is_safe_template_text:
             t0 += t1
             t0 = mem8[t0]
             r_s0 := t0
-            t0 := r_s0
-            if t0 <u 32 then
+            if r_s0 <u 32 then
                 goto .L21
             end
-            t0 := r_s0
-            if t0 <u 127 then
+            if r_s0 <u 127 then
                 goto .L20
             end
             .L21:
@@ -633,24 +602,19 @@ is_safe_template_text:
             r0 := t0
             goto .ret
             .L20:
-            t0 := r_s0
-            if t0 == 34 then
+            if r_s0 == 34 then
                 goto .L23
             end
-            t0 := r_s0
-            if t0 == 92 then
+            if r_s0 == 92 then
                 goto .L23
             end
-            t0 := r_s0
-            if t0 == 60 then
+            if r_s0 == 60 then
                 goto .L23
             end
-            t0 := r_s0
-            if t0 == 62 then
+            if r_s0 == 62 then
                 goto .L23
             end
-            t0 := r_s0
-            if t0 ~= 38 then
+            if r_s0 ~= 38 then
                 goto .L22
             end
             .L23:
@@ -658,9 +622,7 @@ is_safe_template_text:
             r0 := t0
             goto .ret
             .L22:
-            t0 := r_s1
-            t0 += 1
-            r_s1 := t0
+            r_s1 += 1
             goto .L18
             .L19:
             t0 = 1
@@ -682,12 +644,9 @@ find_member:
             r_s3 := a1
             r_s4 := a2
             mem64[stack + frame.l3] = a3
-            t0 = 0
-            r_s0 := t0
+            r_s0 = 0
             .L24:
-            t0 := r_s0
-            t1 := r_s3
-            if t0 >=u t1 then
+            if r_s0 >=u r_s3 then
                 goto .L25
             end
             t0 := r_s2
@@ -712,10 +671,8 @@ find_member:
             r0 := t0
             goto .ret
             end
-            t0 := r_s0
-            t0 += 1
-            t0:32 := t0:32
-            r_s0 := t0
+            r_s0 += 1
+            r_s0:32 := r_s0:32
             goto .L24
             .L25:
             t0 = 1
@@ -739,13 +696,10 @@ copy_field_str:
             r_s2 := a1
             r_s3 := a2
             r_s0 := a3
-            t0 := r_s2
-            if t0 == 0 then
+            if r_s2 == 0 then
                 goto .L27
             end
-            t0 := r_s0
-            t1 := r_s2
-            if t0 <u t1 then
+            if r_s0 <u r_s2 then
                 goto .L26
             end
             .L27:
@@ -792,8 +746,7 @@ decode_toml_str:
             r_s2 := a1
             r_s0 := a2
             r_s3 := a3
-            t0 := r_s3
-            if t0 == 0 then
+            if r_s3 == 0 then
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -801,8 +754,7 @@ decode_toml_str:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
-            t0 := r_s2
-            if t0 == 0 then
+            if r_s2 == 0 then
             t0 = 0
             mem8[r_s0] = t0
             t0 = 0
@@ -961,12 +913,9 @@ skip_comment_to_eol:
             r_s2 := a0
             r_s3 := a1
             r_s4 := a2
-            t0 := r_s4
-            r_s0 := t0
+            r_s0 := r_s4
             .L29:
-            t0 := r_s0
-            t1 := r_s3
-            if t0 >=u t1 then
+            if r_s0 >=u r_s3 then
                 goto .L30
             end
             t0 := r_s2
@@ -976,11 +925,8 @@ skip_comment_to_eol:
             t0 += t1
             t0 = mem8[t0]
             r_s1 := t0
-            t0 := r_s0
-            t0 += 1
-            r_s0 := t0
-            t0 := r_s1
-            if t0 == 10 then
+            r_s0 += 1
+            if r_s1 == 10 then
             goto .L30
             end
             goto .L29
@@ -1004,12 +950,9 @@ is_permissions_array_start:
             r_s2 := a1
             r_s3 := a2
             r_s4 := a3
-            t0 := r_s3
-            r_s0 := t0
+            r_s0 := r_s3
             .L31:
-            t0 := r_s0
-            t1 := r_s2
-            if t0 >=u t1 then
+            if r_s0 >=u r_s2 then
                 goto .L32
             end
             t0 := r_s1
@@ -1031,15 +974,12 @@ is_permissions_array_start:
                 goto .L32
             end
             .L33:
-            t0 := r_s0
-            t0 += 1
-            r_s0 := t0
+            r_s0 += 1
             goto .L31
             .L32:
             t0 := r_s0
             t0 += 11
-            t1 := r_s2
-            if t0 >u t1 then
+            if t0 >u r_s2 then
             t0 = 0
             r0 := t0
             goto .ret
@@ -1063,13 +1003,9 @@ is_permissions_array_start:
             r0 := t0
             goto .ret
             .L34:
-            t0 := r_s0
-            t0 += 11
-            r_s0 := t0
+            r_s0 += 11
             .L35:
-            t0 := r_s0
-            t1 := r_s2
-            if t0 >=u t1 then
+            if r_s0 >=u r_s2 then
                 goto .L36
             end
             t0 := r_s1
@@ -1091,14 +1027,10 @@ is_permissions_array_start:
                 goto .L36
             end
             .L37:
-            t0 := r_s0
-            t0 += 1
-            r_s0 := t0
+            r_s0 += 1
             goto .L35
             .L36:
-            t0 := r_s0
-            t1 := r_s2
-            if t0 >=u t1 then
+            if r_s0 >=u r_s2 then
                 goto .L39
             end
             t0 := r_s1
@@ -1115,13 +1047,9 @@ is_permissions_array_start:
             r0 := t0
             goto .ret
             .L38:
-            t0 := r_s0
-            t0 += 1
-            r_s0 := t0
+            r_s0 += 1
             .L40:
-            t0 := r_s0
-            t1 := r_s2
-            if t0 >=u t1 then
+            if r_s0 >=u r_s2 then
                 goto .L41
             end
             t0 := r_s1
@@ -1143,9 +1071,7 @@ is_permissions_array_start:
                 goto .L41
             end
             .L42:
-            t0 := r_s0
-            t0 += 1
-            r_s0 := t0
+            r_s0 += 1
             goto .L40
             .L41:
             t0 := r_s0
@@ -1210,9 +1136,7 @@ parse_permissions_array:
             t0 = mem64[stack + frame.l0]
             t0 = mem64[t0 + 24]
             r_s1 := t0
-            t0 := r_s0
-            t1 := r_s3
-            if t0 >=u t1 then
+            if r_s0 >=u r_s3 then
                 goto .L46
             end
             t0 := r_s2
@@ -1229,9 +1153,7 @@ parse_permissions_array:
             r0 := t0
             goto .ret
             .L45:
-            t0 := r_s0
-            t0 += 1
-            r_s0 := t0
+            r_s0 += 1
             t0 = 0
             mem64[stack + frame.l6] = t0
             t0 = 1
@@ -1239,15 +1161,11 @@ parse_permissions_array:
             t0 = 0
             mem64[stack + frame.l8] = t0
             .L47:
-            t0 := r_s0
-            t1 := r_s3
-            if t0 >=u t1 then
+            if r_s0 >=u r_s3 then
                 goto .L48
             end
             .L49:
-            t0 := r_s0
-            t1 := r_s3
-            if t0 >=u t1 then
+            if r_s0 >=u r_s3 then
                 goto .L50
             end
             t0 := r_s2
@@ -1266,26 +1184,19 @@ parse_permissions_array:
                 goto .L51
             end
             .L52:
-            t0 := r_s0
-            t0 += 1
-            r_s0 := t0
+            r_s0 += 1
             goto .L53
             .L51:
             t0 = mem64[stack + frame.l10]
             if t0 == 10 then
-            t0 := r_s0
-            t0 += 1
-            r_s0 := t0
-            t0 := r_s1
-            t0 += 1
-            r_s1 := t0
+            r_s0 += 1
+            r_s1 += 1
             else
             t0 = mem64[stack + frame.l10]
             if t0 == 13 then
             t0 := r_s0
             t0 += 1
-            t1 := r_s3
-            if t0 >=u t1 then
+            if t0 >=u r_s3 then
                 goto .L54
             end
             t0 := r_s2
@@ -1298,12 +1209,8 @@ parse_permissions_array:
             if t0 ~= 10 then
                 goto .L54
             end
-            t0 := r_s0
-            t0 += 2
-            r_s0 := t0
-            t0 := r_s1
-            t0 += 1
-            r_s1 := t0
+            r_s0 += 2
+            r_s1 += 1
             goto .L55
             .L54:
             t0 = mem64[stack + frame.l0]
@@ -1326,9 +1233,7 @@ parse_permissions_array:
             t0 = mem64[stack + frame.l10]
             if t0 == 35 then
             .L56:
-            t0 := r_s0
-            t1 := r_s3
-            if t0 >=u t1 then
+            if r_s0 >=u r_s3 then
                 goto .L57
             end
             t0 := r_s2
@@ -1338,14 +1243,9 @@ parse_permissions_array:
             t0 += t1
             t0 = mem8[t0]
             r_s4 := t0
-            t0 := r_s0
-            t0 += 1
-            r_s0 := t0
-            t0 := r_s4
-            if t0 == 10 then
-            t0 := r_s1
-            t0 += 1
-            r_s1 := t0
+            r_s0 += 1
+            if r_s4 == 10 then
+            r_s1 += 1
             goto .L57
             end
             goto .L56
@@ -1358,9 +1258,7 @@ parse_permissions_array:
             .L53:
             goto .L49
             .L50:
-            t0 := r_s0
-            t1 := r_s3
-            if t0 >=u t1 then
+            if r_s0 >=u r_s3 then
             goto .L48
             end
             t0 := r_s2
@@ -1372,9 +1270,7 @@ parse_permissions_array:
             mem64[stack + frame.l12] = t0
             t0 = mem64[stack + frame.l12]
             if t0 == 93 then
-            t0 := r_s0
-            t0 += 1
-            r_s0 := t0
+            r_s0 += 1
             t0 = 1
             mem64[stack + frame.l8] = t0
             goto .L48
@@ -1385,9 +1281,7 @@ parse_permissions_array:
             end
             t0 = mem64[stack + frame.l12]
             if t0 == 44 then
-            t0 := r_s0
-            t0 += 1
-            r_s0 := t0
+            r_s0 += 1
             t0 = 1
             mem64[stack + frame.l7] = t0
             goto .L47
@@ -1434,17 +1328,13 @@ parse_permissions_array:
             .L59:
             t0 = mem64[stack + frame.l12]
             mem64[stack + frame.l13] = t0
-            t0 := r_s0
-            t0 += 1
-            r_s0 := t0
+            r_s0 += 1
             t0 := r_s0
             mem64[stack + frame.l14] = t0
             t0 = 0
             mem64[stack + frame.l15] = t0
             .L60:
-            t0 := r_s0
-            t1 := r_s3
-            if t0 >=u t1 then
+            if r_s0 >=u r_s3 then
                 goto .L61
             end
             t0 := r_s2
@@ -1481,16 +1371,12 @@ parse_permissions_array:
             if t0 ~= 92 then
                 goto .L65
             end
-            t0 := r_s0
-            t0 += 2
-            r_s0 := t0
+            r_s0 += 2
             goto .L60
             .L65:
             .L64:
             end
-            t0 := r_s0
-            t0 += 1
-            r_s0 := t0
+            r_s0 += 1
             goto .L60
             .L61:
             t0 = mem64[stack + frame.l15]
@@ -1517,9 +1403,7 @@ parse_permissions_array:
             t1 = mem64[stack + frame.l14]
             t0 -= t1
             mem64[stack + frame.l17] = t0
-            t0 := r_s0
-            t0 += 1
-            r_s0 := t0
+            r_s0 += 1
             t0 = 0
             mem64[stack + frame.l18] = t0
             t0 = mem64[stack + frame.l13]
@@ -1677,9 +1561,7 @@ parse_permissions_array:
             goto .ret
             .L68:
             .L69:
-            t0 := r_s0
-            t1 := r_s3
-            if t0 >=u t1 then
+            if r_s0 >=u r_s3 then
                 goto .L70
             end
             t0 := r_s2
@@ -1701,14 +1583,10 @@ parse_permissions_array:
                 goto .L70
             end
             .L71:
-            t0 := r_s0
-            t0 += 1
-            r_s0 := t0
+            r_s0 += 1
             goto .L69
             .L70:
-            t0 := r_s0
-            t1 := r_s3
-            if t0 <u t1 then
+            if r_s0 <u r_s3 then
             t0 := r_s2
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -1719,9 +1597,7 @@ parse_permissions_array:
             t0 = mem64[stack + frame.l22]
             if t0 == 35 then
             .L72:
-            t0 := r_s0
-            t1 := r_s3
-            if t0 >=u t1 then
+            if r_s0 >=u r_s3 then
                 goto .L73
             end
             t0 := r_s2
@@ -1731,14 +1607,10 @@ parse_permissions_array:
             t0 += t1
             t0 = mem8[t0]
             mem64[stack + frame.l23] = t0
-            t0 := r_s0
-            t0 += 1
-            r_s0 := t0
+            r_s0 += 1
             t0 = mem64[stack + frame.l23]
             if t0 == 10 then
-            t0 := r_s1
-            t0 += 1
-            r_s1 := t0
+            r_s1 += 1
             goto .L73
             end
             goto .L72
@@ -1746,19 +1618,14 @@ parse_permissions_array:
             else
             t0 = mem64[stack + frame.l22]
             if t0 == 10 then
-            t0 := r_s0
-            t0 += 1
-            r_s0 := t0
-            t0 := r_s1
-            t0 += 1
-            r_s1 := t0
+            r_s0 += 1
+            r_s1 += 1
             else
             t0 = mem64[stack + frame.l22]
             if t0 == 13 then
             t0 := r_s0
             t0 += 1
-            t1 := r_s3
-            if t0 >=u t1 then
+            if t0 >=u r_s3 then
                 goto .L74
             end
             t0 := r_s2
@@ -1771,12 +1638,8 @@ parse_permissions_array:
             if t0 ~= 10 then
                 goto .L74
             end
-            t0 := r_s0
-            t0 += 2
-            r_s0 := t0
-            t0 := r_s1
-            t0 += 1
-            r_s1 := t0
+            r_s0 += 2
+            r_s1 += 1
             goto .L75
             .L74:
             t0 = mem64[stack + frame.l0]
@@ -1873,8 +1736,7 @@ parse_and_validate_manifest:
             t0 = mem64[stack + frame.l1]
             a2 := t0
             invoke toml.init
-            t0 = 0
-            r_s1 := t0
+            r_s1 = 0
             t0 = 0
             mem64[stack + frame.l6] = t0
             .L77:
@@ -1886,9 +1748,8 @@ parse_and_validate_manifest:
             t0 = mem64[t0 + 16]
             r_s4 := t0
             .L79:
-            t0 := r_s4
-            t1 = mem64[stack + frame.l1]
-            if t0 >=u t1 then
+            t0 = mem64[stack + frame.l1]
+            if r_s4 >=u t0 then
                 goto .L80
             end
             t0 = mem64[stack + frame.l0]
@@ -1915,9 +1776,7 @@ parse_and_validate_manifest:
                 goto .L81
             end
             .L82:
-            t0 := r_s4
-            t0 += 1
-            r_s4 := t0
+            r_s4 += 1
             goto .L83
             .L81:
             t0 = mem64[stack + frame.l9]
@@ -1979,13 +1838,11 @@ parse_and_validate_manifest:
             invoke toml.next
             t0 := r0
             r_s2 := t0
-            t0 := r_s2
-            if t0 == 0 then
+            if r_s2 == 0 then
                 goto .L90
             end
-            t0 := r_s2
-            movi @t1, 18446744073709551615
-            if t0 ~= t1 then
+            movi @t0, 18446744073709551615
+            if r_s2 ~= t0 then
                 goto .L89
             end
             .L90:
@@ -1998,12 +1855,10 @@ parse_and_validate_manifest:
             goto .ret
             goto .L91
             .L89:
-            t0 := r_s2
-            if t0 == 6 then
+            if r_s2 == 6 then
                 goto .L93
             end
-            t0 := r_s2
-            if t0 ~= 8 then
+            if r_s2 ~= 8 then
                 goto .L92
             end
             .L93:
@@ -2013,12 +1868,10 @@ parse_and_validate_manifest:
             mem64[stack + frame.l12] = t0
             goto .L94
             .L92:
-            t0 := r_s2
-            if t0 == 7 then
+            if r_s2 == 7 then
                 goto .L96
             end
-            t0 := r_s2
-            if t0 ~= 9 then
+            if r_s2 ~= 9 then
                 goto .L95
             end
             .L96:
@@ -2059,10 +1912,8 @@ parse_and_validate_manifest:
             r0 := t0
             goto .ret
             end
-            t0 := r_s1
-            t1 = 16
-            t0 |= t1
-            r_s1 := t0
+            t0 = 16
+            r_s1 |= t0
             t0 = 0
             mem64[stack + frame.l16] = t0
             .L97:
@@ -2174,13 +2025,11 @@ parse_and_validate_manifest:
             invoke toml.next
             t0 := r0
             r_s3 := t0
-            t0 := r_s3
-            if t0 == 0 then
+            if r_s3 == 0 then
                 goto .L105
             end
-            t0 := r_s3
-            movi @t1, 18446744073709551615
-            if t0 ~= t1 then
+            movi @t0, 18446744073709551615
+            if r_s3 ~= t0 then
                 goto .L104
             end
             .L105:
@@ -2193,12 +2042,10 @@ parse_and_validate_manifest:
             goto .ret
             goto .L106
             .L104:
-            t0 := r_s3
-            if t0 == 6 then
+            if r_s3 == 6 then
                 goto .L108
             end
-            t0 := r_s3
-            if t0 ~= 8 then
+            if r_s3 ~= 8 then
                 goto .L107
             end
             .L108:
@@ -2208,12 +2055,10 @@ parse_and_validate_manifest:
             mem64[stack + frame.l22] = t0
             goto .L109
             .L107:
-            t0 := r_s3
-            if t0 == 7 then
+            if r_s3 == 7 then
                 goto .L111
             end
-            t0 := r_s3
-            if t0 ~= 9 then
+            if r_s3 ~= 9 then
                 goto .L110
             end
             .L111:
@@ -2275,10 +2120,8 @@ parse_and_validate_manifest:
             r0 := t0
             goto .ret
             end
-            t0 := r_s1
-            t1 = 16
-            t0 |= t1
-            r_s1 := t0
+            t0 = 16
+            r_s1 |= t0
             t0 = 0
             mem64[stack + frame.l24] = t0
             addr_stack @t0, frame.l3
@@ -2366,10 +2209,8 @@ parse_and_validate_manifest:
             r0 := t0
             goto .ret
             .L113:
-            t0 := r_s1
-            t1 = 1
-            t0 |= t1
-            r_s1 := t0
+            t0 = 1
+            r_s1 |= t0
             addr_stack @t0, frame.l4
             t0 = mem64[t0 + 32]
             a0 := t0
@@ -2444,10 +2285,8 @@ parse_and_validate_manifest:
             r0 := t0
             goto .ret
             .L117:
-            t0 := r_s1
-            t1 = 2
-            t0 |= t1
-            r_s1 := t0
+            t0 = 2
+            r_s1 |= t0
             addr_stack @t0, frame.l4
             t0 = mem64[t0 + 32]
             a0 := t0
@@ -2522,10 +2361,8 @@ parse_and_validate_manifest:
             r0 := t0
             goto .ret
             .L121:
-            t0 := r_s1
-            t1 = 4
-            t0 |= t1
-            r_s1 := t0
+            t0 = 4
+            r_s1 |= t0
             addr_stack @t0, frame.l4
             t0 = mem64[t0 + 32]
             a0 := t0
@@ -2625,10 +2462,8 @@ parse_and_validate_manifest:
             r0 := t0
             goto .ret
             .L124:
-            t0 := r_s1
-            t1 = 8
-            t0 |= t1
-            r_s1 := t0
+            t0 = 8
+            r_s1 |= t0
             addr_stack @t0, frame.l4
             t0 = mem64[t0 + 32]
             a0 := t0
@@ -2703,10 +2538,8 @@ parse_and_validate_manifest:
             r0 := t0
             goto .ret
             .L128:
-            t0 := r_s1
-            t1 = 32
-            t0 |= t1
-            r_s1 := t0
+            t0 = 32
+            r_s1 |= t0
             addr_stack @t0, frame.l4
             t0 = mem64[t0 + 32]
             a0 := t0
@@ -2766,10 +2599,8 @@ parse_and_validate_manifest:
             r0 := t0
             goto .ret
             .L131:
-            t0 := r_s1
-            t1 = 64
-            t0 |= t1
-            r_s1 := t0
+            t0 = 64
+            r_s1 |= t0
             addr_stack @t0, frame.l4
             t0 = mem64[t0 + 32]
             a0 := t0
@@ -2829,10 +2660,8 @@ parse_and_validate_manifest:
             r0 := t0
             goto .ret
             .L134:
-            t0 := r_s1
-            t1 = 128
-            t0 |= t1
-            r_s1 := t0
+            t0 = 128
+            r_s1 |= t0
             addr_stack @t0, frame.l4
             t0 = mem64[t0 + 32]
             a0 := t0
@@ -2907,10 +2736,8 @@ parse_and_validate_manifest:
             r0 := t0
             goto .ret
             .L138:
-            t0 := r_s1
-            t1 = 256
-            t0 |= t1
-            r_s1 := t0
+            t0 = 256
+            r_s1 |= t0
             addr_stack @t0, frame.l4
             t0 = mem64[t0 + 32]
             a0 := t0
@@ -2985,10 +2812,8 @@ parse_and_validate_manifest:
             r0 := t0
             goto .ret
             .L142:
-            t0 := r_s1
-            t1 = 512
-            t0 |= t1
-            r_s1 := t0
+            t0 = 512
+            r_s1 |= t0
             addr_stack @t0, frame.l4
             t0 = mem64[t0 + 32]
             a0 := t0
@@ -3171,10 +2996,8 @@ validate_uiml_with_scratch:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             t0 -= t1
-            t1 := r_s1
-            t0 += t1
-            t1 := r_s4
-            t0 += t1
+            t0 += r_s1
+            t0 += r_s4
             t1 = mem64[stack + frame.l8]
             t0 += t1
             mem64[stack + frame.l9] = t0
@@ -3188,14 +3011,11 @@ validate_uiml_with_scratch:
             t0 := r_s0
             mem64[stack + frame.l10] = t0
             t0 := r_s0
-            t1 := r_s1
-            t0 += t1
+            t0 += r_s1
             mem64[stack + frame.l11] = t0
             t0 := r_s0
-            t1 := r_s1
-            t0 += t1
-            t1 := r_s4
-            t0 += t1
+            t0 += r_s1
+            t0 += r_s4
             mem64[stack + frame.l12] = t0
             a0 = mem64[stack + frame.l10]
             a1 = mem64[stack + frame.l11]
@@ -3313,10 +3133,8 @@ validate_css_with_scratch:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             t0 -= t1
-            t1 := r_s1
-            t0 += t1
-            t1 := r_s2
-            t0 += t1
+            t0 += r_s1
+            t0 += r_s2
             t1 = mem64[stack + frame.l8]
             t0 += t1
             t1 = mem64[stack + frame.l9]
@@ -3332,20 +3150,15 @@ validate_css_with_scratch:
             t0 := r_s0
             r_s3 := t0
             t0 := r_s0
-            t1 := r_s1
-            t0 += t1
+            t0 += r_s1
             mem64[stack + frame.l12] = t0
             t0 := r_s0
-            t1 := r_s1
-            t0 += t1
-            t1 := r_s2
-            t0 += t1
+            t0 += r_s1
+            t0 += r_s2
             mem64[stack + frame.l13] = t0
             t0 := r_s0
-            t1 := r_s1
-            t0 += t1
-            t1 := r_s2
-            t0 += t1
+            t0 += r_s1
+            t0 += r_s2
             t1 = mem64[stack + frame.l8]
             t0 += t1
             mem64[stack + frame.l14] = t0
@@ -3439,8 +3252,7 @@ validate_app_members:
             if t0 == 0 then
                 goto .L147
             end
-            t0 := r_s3
-            if t0 ~= 0 then
+            if r_s3 ~= 0 then
                 goto .L146
             end
             .L147:
@@ -3460,12 +3272,10 @@ validate_app_members:
             t0 = mem64[stack + frame.l1]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            t0 = 0
-            r_s4 := t0
+            r_s4 = 0
             .L148:
-            t0 := r_s4
-            t1 = mem64[stack + frame.l1]
-            if t0 >=u t1 then
+            t0 = mem64[stack + frame.l1]
+            if r_s4 >=u t0 then
                 goto .L149
             end
             t0 := r_s3
@@ -3501,12 +3311,9 @@ validate_app_members:
             r0 := t0
             goto .ret
             .L150:
-            t0 = 0
-            r_s0 := t0
+            r_s0 = 0
             .L151:
-            t0 := r_s0
-            t1 := r_s4
-            if t0 >=u t1 then
+            if r_s0 >=u r_s4 then
                 goto .L152
             end
             t0 := r_s3
@@ -3532,16 +3339,12 @@ validate_app_members:
             r0 := t0
             goto .ret
             end
-            t0 := r_s0
-            t0 += 1
-            t0:32 := t0:32
-            r_s0 := t0
+            r_s0 += 1
+            r_s0:32 := r_s0:32
             goto .L151
             .L152:
-            t0 := r_s4
-            t0 += 1
-            t0:32 := t0:32
-            r_s4 := t0
+            r_s4 += 1
+            r_s4:32 := r_s4:32
             goto .L148
             .L149:
             a0 := r_s3
@@ -3991,26 +3794,20 @@ verify_app_archive:
             r_s0 := a2
             r_s1 := a3
             r_s2 := a4
-            t0 := r_s0
-            if t0 ~= 0 then
+            if r_s0 ~= 0 then
             t0 := r_s0
             a0 := t0
             t0 = 480
             a1 := t0
             invoke grd1.zero_bytes
             end
-            t0 := r_s1
-            if t0 == 0 then
+            if r_s1 == 0 then
                 goto .L160
             end
-            t0 := r_s2
-            mem64[stack + frame.e0] = t0
             t0 = 16384
             movi @t1, 786432
             t0 += t1
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            if t0 >=u t1 then
+            if r_s2 >=u t0 then
                 goto .L159
             end
             .L160:
@@ -4031,8 +3828,7 @@ verify_app_archive:
             invoke grd1.extract_member_slices
             t0 := r0
             r_s4 := t0
-            t0 := r_s4
-            if t0 ~= 0 then
+            if r_s4 ~= 0 then
             t0 := r_s4
             r0 := t0
             goto .ret
@@ -4182,8 +3978,7 @@ pack_app_bundle:
             end
             t0 = mem64[stack + frame.l3]
             r_s1 := t0
-            t0 = 0
-            r_s3 := t0
+            r_s3 = 0
             a0 = mem64[stack + frame.l1]
             a1 = mem64[stack + frame.l2]
             addr.near @t0, _hstr_4193
@@ -4209,10 +4004,8 @@ pack_app_bundle:
             t0 += t1
             a1 := t0
             invoke copy_member
-            t0 := r_s3
-            t0 += 1
-            t0:32 := t0:32
-            r_s3 := t0
+            r_s3 += 1
+            r_s3:32 := r_s3:32
             a0 = mem64[stack + frame.l1]
             a1 = mem64[stack + frame.l2]
             t0 = mem64[stack + frame.l6]
@@ -4248,19 +4041,15 @@ pack_app_bundle:
             t0 += t1
             a1 := t0
             invoke copy_member
-            t0 := r_s3
-            t0 += 1
-            t0:32 := t0:32
-            r_s3 := t0
+            r_s3 += 1
+            r_s3:32 := r_s3:32
             end
             t0 := r_s3
             mem64[stack + frame.l12] = t0
-            t0 = 0
-            r_s4 := t0
+            r_s4 = 0
             .L163:
-            t0 := r_s4
-            t1 = mem64[stack + frame.l2]
-            if t0 >=u t1 then
+            t0 = mem64[stack + frame.l2]
+            if r_s4 >=u t0 then
                 goto .L164
             end
             t0 := r_s4
@@ -4292,15 +4081,11 @@ pack_app_bundle:
             t0 += t1
             a1 := t0
             invoke copy_member
-            t0 := r_s3
-            t0 += 1
-            t0:32 := t0:32
-            r_s3 := t0
+            r_s3 += 1
+            r_s3:32 := r_s3:32
             .L165:
-            t0 := r_s4
-            t0 += 1
-            t0:32 := t0:32
-            r_s4 := t0
+            r_s4 += 1
+            r_s4:32 := r_s4:32
             goto .L163
             .L164:
             t0 = mem64[stack + frame.l12]
@@ -4309,8 +4094,7 @@ pack_app_bundle:
             mem64[stack + frame.l14] = t0
             .L166:
             t0 = mem64[stack + frame.l14]
-            t1 := r_s3
-            if t0 >=u t1 then
+            if t0 >=u r_s3 then
                 goto .L167
             end
             addr_stack @t0, frame.l15
@@ -4324,12 +4108,10 @@ pack_app_bundle:
             t0 += t1
             a1 := t0
             invoke copy_member
-            t0 = mem64[stack + frame.l14]
-            r_s0 := t0
+            r_s0 = mem64[stack + frame.l14]
             .L168:
-            t0 := r_s0
-            t1 = mem64[stack + frame.l12]
-            if t0 <=u t1 then
+            t0 = mem64[stack + frame.l12]
+            if r_s0 <=u t0 then
                 goto .L169
             end
             t0 := r_s1
@@ -4376,10 +4158,8 @@ pack_app_bundle:
             t0 += t1
             a1 := t0
             invoke copy_member
-            t0 := r_s0
-            t0 -= 1
-            t0:32 := t0:32
-            r_s0 := t0
+            r_s0 -= 1
+            r_s0:32 := r_s0:32
             goto .L168
             .L169:
             t0 := r_s1
@@ -4460,8 +4240,7 @@ pack_app_from_grd1:
             r_s1 := a0
             r_s4 := a1
             r_s0 := a2
-            t0 := r_s0
-            if t0 == 0 then
+            if r_s0 == 0 then
             t0 = 1
             r0 := t0
             goto .ret
@@ -4476,8 +4255,7 @@ pack_app_from_grd1:
             a1 := t0
             invoke grd1.zero_bytes
             end
-            t0 := r_s1
-            if t0 == 0 then
+            if r_s1 == 0 then
             t0 = 1
             r0 := t0
             goto .ret
@@ -4516,8 +4294,7 @@ pack_app_from_grd1:
             invoke grd1.extract_member_slices
             t0 := r0
             r_s3 := t0
-            t0 := r_s3
-            if t0 ~= 0 then
+            if r_s3 ~= 0 then
             t0 := r_s3
             r0 := t0
             goto .ret
@@ -4611,19 +4388,12 @@ append_slice:
             r_s1 := a4
             t0 = mem64[r_s3]
             r_s0 := t0
-            t0 := r_s0
-            t1 := r_s2
-            if t0 >u t1 then
+            if r_s0 >u r_s2 then
                 goto .L173
             end
-            t0 := r_s1
-            mem64[stack + frame.e0] = t0
             t0 := r_s2
-            t1 := r_s0
-            t0 -= t1
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            if t0 <=u t1 then
+            t0 -= r_s0
+            if r_s1 <=u t0 then
                 goto .L172
             end
             .L173:
@@ -4641,8 +4411,7 @@ append_slice:
             a2 := r_s1
             invoke grd1.copy_bytes
             t0 := r_s0
-            t1 := r_s1
-            t0 += t1
+            t0 += r_s1
             mem64[r_s3] = t0
             t0 = 1
             r0 := t0
@@ -4663,8 +4432,7 @@ append_cstr:
             r_s3 := a1
             r_s4 := a2
             r_s1 := a3
-            t0 = 0
-            r_s0 := t0
+            r_s0 = 0
             .L174:
             t0 := r_s1
             mem64[stack + frame.e0] = t0
@@ -4675,9 +4443,7 @@ append_cstr:
             if t0 == 0 then
                 goto .L175
             end
-            t0 := r_s0
-            t0 += 1
-            r_s0 := t0
+            r_s0 += 1
             goto .L174
             .L175:
             a0 := r_s2
@@ -4700,8 +4466,7 @@ scaffold_kahlua_app:
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
         frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l3: u64, l4: u64, l5: u64, l6: u64, l7: u64, l8: u64, l11: u64, l12: u64, l13: u64, l14: u64, l15: u64, l16: u64, l17: u64, l18: u64, l19: u64, l20: u64, l21: u64, l22: u8[160], l23: u8[64], l24: u64, e0: u64, e1: u64), align 16
             r_s2 := a0
-            t0 := r_s2
-            if t0 == 0 then
+            if r_s2 == 0 then
             t0 = 1
             r0 := t0
             goto .ret
@@ -4808,10 +4573,8 @@ scaffold_kahlua_app:
             r0 := t0
             goto .ret
             .L181:
-            t0 = mem64[stack + frame.l7]
-            r_s0 := t0
-            t0 = 16384
-            r_s1 := t0
+            r_s0 = mem64[stack + frame.l7]
+            r_s1 = 16384
             t0 = 0
             mem64[stack + frame.l11] = t0
             t0 = mem64[stack + frame.l11]
@@ -5980,14 +5743,14 @@ _hstr_5583:
     byte "main.lua", 0
 end
 // @hydro-provenance v1
-// @hydro-tool ver=0.1.0 commit=dev blake3=0735c7305d71237e915381a8bf866fd445c048dd08b3984fb51b229e4ce5c574 target=portable
+// @hydro-tool ver=0.1.0 commit=dev blake3=2408fc264375f14a14dc97cbd199b9d1d86bdc5074705392c85c367a14d78a05 target=portable
 // @hydro-input kind=hydro path=app_bundle.hydro ver=0.0.0 blake3=c4abde0384bfa3abc6468012293ee5204a3cd14ac068f1b984d822145f76aff4
 // @hydro-input kind=asm path=exe/abi/exe.asm ver=1.0.0 blake3=759d3f1af429c6b435c66d38c5c1611ecb67a7094b28982e1479dbef4aab54c2
 // @hydro-input kind=asm path=exe/exe.asm ver=1.0.0 blake3=cb11fdb9928d88dbb33e5445188711320af925c01ba3443caa2f61423600308d
 // @hydro-input kind=asm path=gex_bridge.asm ver=0.0.0 blake3=d7c49993f4ed3fde1b4ed75bb65c41bf798bccb157d6cea016061718a6951003
 // @hydro-input kind=hydro path=grd1.hydro ver=0.0.0 blake3=1005f02a2adbeb8d3e11be22e27c7ed4f82cf7bd2dba824ee0b56af49c78fb1b
 // @hydro-input kind=asm path=std/compress/deflate.asm ver=1.0.0 blake3=16c935687b53547d24bfe4bc9b273b8ec3a05d8821a9e9f5df9da35b25ba85af
-// @hydro-input kind=asm path=std/crypto/blake3.asm ver=1.0.0 blake3=4c50107bc5c798cbc3870fcfcb5ebbb8feddebdc13f3fb98f0cbbff499a1bc3d
+// @hydro-input kind=asm path=std/crypto/blake3.asm ver=1.0.0 blake3=2754ee386c81f40456c72aa3aa016f14e74f662803c29ea4f205c6366d6c0f4e
 // @hydro-input kind=asm path=std/crypto/ed25519.asm ver=1.0.0 blake3=993903b99aaa0d33af9d63510168df7c4626de2f8fe932dae03732f24e2d78a7
 // @hydro-input kind=asm path=std/crypto/fe25519.asm ver=1.0.0 blake3=f1f871f5c4a609040f98739b8d64c108a8e97da0af570a47dfa4e63c12985234
 // @hydro-input kind=asm path=std/crypto/sha512.asm ver=1.0.0 blake3=33b63b9b3ebfe908770c960fcf360e8303c03393f88f867da009a5b2b8ba6363
@@ -5996,13 +5759,13 @@ end
 // @hydro-input kind=asm path=std/gfx/png.asm ver=1.0.0 blake3=7c2cace90717e871aad783673b60a63000ce7302427e246c302f980be409a4bc
 // @hydro-input kind=asm path=std/hash/crc32c.asm ver=1.0.0 blake3=bfc8a3740f7f317def37ab7d8f4777a8d148d827b01d76897543fe509ce4342e
 // @hydro-input kind=asm path=std/toml.asm ver=1.0.0 blake3=e828e2f8c281b49a724d2142835014482a887075c562d20a4d7d0acf2a8f3af7
-// @hydro-input kind=asm path=user/lib/gfx/blur_shadow.asm ver=0.0.0 blake3=cc35d8a3f8e0805502d90331711b6a7cb11f706be433e2497fc2ab6267fed913
-// @hydro-input kind=asm path=user/lib/gfx/color.asm ver=0.0.0 blake3=26a4d5fbe830ea37d8401eec12df8314805453b288f78215228b2621e5cd5f89
-// @hydro-input kind=asm path=user/lib/gfx/font.asm ver=0.0.0 blake3=dbed224eb08c4b67fa1dcfc8d32246c155bea86b0f447fba1a4599b74291192c
+// @hydro-input kind=asm path=user/lib/gfx/blur_shadow.asm ver=0.0.0 blake3=2eb9bb42c428fee5727a0d53a4617cf72f134d6226c847fdc27272ac9fb88d21
+// @hydro-input kind=asm path=user/lib/gfx/color.asm ver=0.0.0 blake3=88e5d5078bf52fed8b46c583985ea821d07b67608d165fe8b3f6a44c9e9bd539
+// @hydro-input kind=asm path=user/lib/gfx/font.asm ver=0.0.0 blake3=34faa10490a8e286482044c35e29e247234a54261602f4d6b5c58bd9727f6200
 // @hydro-input kind=asm path=user/lib/gfx/math.asm ver=0.0.0 blake3=06535cec65054152e8645d41987e6302074632b601c580d33adbff3872dd6da3
 // @hydro-input kind=asm path=user/lib/gfx/motion.asm ver=0.0.0 blake3=53509cf421746ace410e17a41fa2b452b9f24dd21963e1bc7a0b4ab565e3d53d
 // @hydro-input kind=hydro path=user/lib/milotic/css.hydro ver=0.0.0 blake3=5f33fe8c6201f822352b337cb27b590d3d4b3814e7b5ce76c00b33267c14c2bb
-// @hydro-input kind=hydro path=user/lib/milotic/types.hydro ver=0.0.0 blake3=74eb4e51bbce2701c057db2e1c841ef6b5203a080cbed9e03a81d09acbeb1e2a
+// @hydro-input kind=hydro path=user/lib/milotic/types.hydro ver=0.0.0 blake3=dcffc9d9d270b663ff38285669c3a0c0aa6c15482b65cf4e1fb098140ae46042
 // @hydro-input kind=hydro path=user/lib/milotic/uiml.hydro ver=0.0.0 blake3=43d156a783b2db5296af65a0efe4eb408766bd582c618ae0ea696df0d54db264
 // @hydro-input kind=asm path=user/vex/vector.asm ver=0.0.0 blake3=6bc4714d9961e08b85fc8934ec81744999faac86757fb0e5f4c78c02babdf5ec
 // @hydro-input kind=asm path=user/vex/vector_parse.asm ver=0.0.0 blake3=0801a12dbd2c6f6303135ad32cb560522d961b9d7b748829bdf5d58fc70da3d3

@@ -2277,13 +2277,27 @@ test_plan08_overlays_and_direct_suite:
     cmp dword [rax + mtypes.Node.value + mtypes.Span.len], 5
     jne .fail
 
-    // 8.6: Resize corner cursor reporting (2,2) -> CURSOR_RESIZE_NW
+    // 8.6: Resize corner cursor reporting & inner-border resize when HostPolicy.resize_border_pt > 0
+    // (Default resize_border_pt == 0 keeps Porygon's 8pt outer halo untouched; setting 6 enables inner-border resize)
+    mov byte [rip + ui_tree + mtypes.Tree.host + mtypes.HostPolicy.resize_border_pt], 6
     lea rdi, [rip + ui_tree]
     mov esi, 2
     mov edx, 2
     call milotic.on_pointer_move
     cmp byte [rip + ui_tree + mtypes.Tree.active_cursor], mtypes.CURSOR_RESIZE_NW
     jne .fail
+    // Clicking (2,2) with inner-border resize enabled emits EVENT_BEGIN_RESIZE with EDGE_TOP|EDGE_LEFT
+    lea rdi, [rip + ui_tree]
+    mov esi, 2
+    mov edx, 2
+    mov ecx, mtypes.BTN_PRIMARY
+    mov r8d, 1
+    call milotic.on_pointer_button
+    cmp eax, mtypes.EVENT_BEGIN_RESIZE
+    jne .fail
+    cmp dword [rip + ui_tree + mtypes.Tree.last_event + mtypes.UiEvent.aux], mtypes.EDGE_TOP | mtypes.EDGE_LEFT
+    jne .fail
+    mov byte [rip + ui_tree + mtypes.Tree.host + mtypes.HostPolicy.resize_border_pt], 0
 
     lea rdi, [rip + t_p8_overlays]
     mov rsi, t_p8_overlays_end - t_p8_overlays
@@ -6681,6 +6695,247 @@ test_mem_m3_suite:
     ret
 
 // ============================================================================
+// Suite 17: OS-Agnostic HostPolicy (Chrome Layouts, Super Primary, No-Drag,
+//           Windows Path Sep, 2D Scroll, Unified clock_ns, Corner Mask & Fallbacks)
+// ============================================================================
+
+test_host_policy_suite:
+    push rbx
+    push r12
+    push r13
+    push r14
+    push r15
+    sub rsp, 128
+
+    // Load system.css + minimal window with HeaderBar + SearchField + ScrollView
+    call reset_sheet_arena
+    lea rdi, [rip + s_syscss_path]
+    lea rsi, [rip + css_file_buf]
+    mov edx, CSS_BUF_CAP
+    call harness.read_entire_file
+    test rax, rax
+    jle .fail
+    mov r12, rax
+    lea rdi, [rip + ui_sheet]
+    lea rsi, [rip + css_file_buf]
+    mov rdx, r12
+    lea rcx, [rip + diag_buf]
+    call milotic.load_css
+    test eax, eax
+    jnz .fail
+
+    call reset_tree_arena
+    lea rdi, [rip + ui_tree]
+    lea rsi, [rip + uiml_host_pol]
+    mov rdx, uiml_host_pol_end - uiml_host_pol
+    lea rcx, [rip + diag_buf]
+    call milotic.load_uiml
+    test eax, eax
+    jnz .fail
+
+    lea rdi, [rip + ui_tree]
+    lea rsi, [rip + ui_sheet]
+    mov edx, color.THEME_LIGHT
+    mov ecx, color.ACCENT_BLUE
+    call milotic.resolve
+    lea rdi, [rip + ui_tree]
+    mov esi, 640
+    mov edx, 400
+    mov ecx, math.SCALE_ONE
+    lea r8, [rip + font_svc]
+    call milotic.layout
+
+    // 17.1: CHROME_LAYOUT_PANTHEON (default): close on left (<100), max on right (>500)
+    mov dword [rip + diag_buf + mtypes.Diagnostic.error_code], 171
+    cmp dword [rip + ui_tree + mtypes.Tree.close_rect_pt + mtypes.Rect.w], 0
+    jle .fail
+    cmp dword [rip + ui_tree + mtypes.Tree.close_rect_pt + mtypes.Rect.x], 100
+    jge .fail
+    cmp dword [rip + ui_tree + mtypes.Tree.max_rect_pt + mtypes.Rect.x], 500
+    jle .fail
+
+    // 17.2: CHROME_LAYOUT_END (Windows/GNOME): both Close & Max on right (>500), Close rightmost
+    mov dword [rip + diag_buf + mtypes.Diagnostic.error_code], 172
+    mov qword [rsp], 0
+    mov byte [rsp + mtypes.HostPolicy.chrome_layout], mtypes.CHROME_LAYOUT_END
+    lea rdi, [rip + ui_tree]
+    mov rsi, rsp
+    call milotic.set_host_policy
+    lea rdi, [rip + ui_tree]
+    mov esi, 640
+    mov edx, 400
+    mov ecx, math.SCALE_ONE
+    lea r8, [rip + font_svc]
+    call milotic.layout
+    mov eax, dword [rip + ui_tree + mtypes.Tree.close_rect_pt + mtypes.Rect.x]
+    mov ecx, dword [rip + ui_tree + mtypes.Tree.max_rect_pt + mtypes.Rect.x]
+    cmp eax, 500
+    jle .fail
+    cmp ecx, 500
+    jle .fail
+    cmp eax, ecx
+    jle .fail
+
+    // 17.3: CHROME_LAYOUT_START (macOS CSD): both Close & Max on left (<100), Close leftmost
+    mov dword [rip + diag_buf + mtypes.Diagnostic.error_code], 173
+    mov qword [rsp], 0
+    mov byte [rsp + mtypes.HostPolicy.chrome_layout], mtypes.CHROME_LAYOUT_START
+    lea rdi, [rip + ui_tree]
+    mov rsi, rsp
+    call milotic.set_host_policy
+    lea rdi, [rip + ui_tree]
+    mov esi, 640
+    mov edx, 400
+    mov ecx, math.SCALE_ONE
+    lea r8, [rip + font_svc]
+    call milotic.layout
+    mov eax, dword [rip + ui_tree + mtypes.Tree.close_rect_pt + mtypes.Rect.x]
+    mov ecx, dword [rip + ui_tree + mtypes.Tree.max_rect_pt + mtypes.Rect.x]
+    cmp eax, 100
+    jge .fail
+    cmp ecx, 100
+    jge .fail
+    cmp eax, ecx
+    jge .fail
+
+    // 17.4: CHROME_LAYOUT_NONE + HOST_NO_HEADER_DRAG: zero CSD buttons & no EVENT_BEGIN_MOVE
+    mov dword [rip + diag_buf + mtypes.Diagnostic.error_code], 174
+    mov qword [rsp], 0
+    mov byte [rsp + mtypes.HostPolicy.flags], mtypes.HOST_NO_HEADER_DRAG | mtypes.HOST_SUPER_PRIMARY
+    mov byte [rsp + mtypes.HostPolicy.chrome_layout], mtypes.CHROME_LAYOUT_NONE
+    mov byte [rsp + mtypes.HostPolicy.window_radius_pt], 10
+    mov byte [rsp + mtypes.HostPolicy.path_sep], 92   // '\\'
+    lea rdi, [rip + ui_tree]
+    mov rsi, rsp
+    call milotic.set_host_policy
+    lea rdi, [rip + ui_tree]
+    mov esi, 640
+    mov edx, 400
+    mov ecx, math.SCALE_ONE
+    lea r8, [rip + font_svc]
+    call milotic.layout
+    cmp dword [rip + ui_tree + mtypes.Tree.close_rect_pt + mtypes.Rect.w], 0
+    jne .fail
+    cmp dword [rip + ui_tree + mtypes.Tree.max_rect_pt + mtypes.Rect.w], 0
+    jne .fail
+    // Click HeaderBar background (320, 20) -> EVENT_NONE (suppressed by HOST_NO_HEADER_DRAG)
+    lea rdi, [rip + ui_tree]
+    mov esi, 320
+    mov edx, 20
+    mov ecx, mtypes.BTN_PRIMARY
+    mov r8d, 1
+    call milotic.on_pointer_button
+    cmp eax, mtypes.EVENT_NONE
+    jne .fail
+
+    // 17.5: HOST_SUPER_PRIMARY: Super+C copies text & right-click menu shortcut is "Cmd+X"
+    mov dword [rip + diag_buf + mtypes.Diagnostic.error_code], 175
+    lea rdi, [rip + ui_tree]
+    lea rsi, [rip + id_hp_search]
+    mov edx, 9
+    call milotic.find_by_id
+    test eax, eax
+    js .fail
+    mov r13d, eax
+    lea rdi, [rip + ui_tree]
+    mov esi, r13d
+    call milotic.set_focus
+    lea rdi, [rip + ui_tree]
+    mov esi, r13d
+    lea rdx, [rip + s_hp_hello]
+    mov ecx, 5
+    call mtypes.set_text_value
+    lea rdi, [rip + ui_tree]
+    mov esi, mtypes.HID_C
+    xor edx, edx
+    mov ecx, mtypes.MOD_SUPER
+    mov r8d, 1
+    call milotic.on_key
+    cmp eax, mtypes.EVENT_CLIPBOARD_COPY
+    jne .fail
+    cmp dword [rip + ui_tree + mtypes.Tree.clip_span + mtypes.Span.len], 5
+    jne .fail
+
+    // 17.6: Windows path_sep ('\\') in FileChooser: C:\Users\demo -> nav_up -> C:\Users
+    mov dword [rip + diag_buf + mtypes.Diagnostic.error_code], 176
+    lea rdi, [rsp + 16]
+    mov qword [rdi], 0
+    mov qword [rdi + 8], 0
+    mov qword [rdi + 16], 0
+    mov qword [rdi + 24], 0
+    mov qword [rdi + 32], 0
+    mov qword [rdi + 40], 0
+    mov qword [rdi + 48], 0
+    mov qword [rdi + 56], 0
+    lea rax, [rip + s_hp_win_dir]
+    mov qword [rdi + mtypes.FileChooserSpec.dir_ptr], rax
+    mov qword [rdi + mtypes.FileChooserSpec.dir_len], 13
+    lea rdi, [rip + ui_tree]
+    lea rsi, [rsp + 16]
+    call mtypes.file_chooser_open
+    cmp word [rip + ui_tree + mtypes.Tree.chooser + mtypes.OverlayFileChooser.dir_len], 13
+    jne .fail
+    cmp byte [rip + ui_tree + mtypes.Tree.chooser + mtypes.OverlayFileChooser.dir_path + 0], 'C'
+    jne .fail
+    cmp byte [rip + ui_tree + mtypes.Tree.chooser + mtypes.OverlayFileChooser.dir_path + 2], 92
+    jne .fail
+    lea rdi, [rip + ui_tree]
+    call mtypes.file_chooser_dismiss_immediate
+
+    // 17.7: Procedural MIT icon fallback (icons_pack = 0) + window_radius_pt = 10 corner mask
+    mov dword [rip + diag_buf + mtypes.Diagnostic.error_code], 177
+    lea rdi, [rip + fb_surf]
+    lea rsi, [rip + fb_pixels]
+    mov edx, 640
+    mov ecx, 400
+    mov r8d, 640
+    call blit.surface_init
+    lea rdi, [rip + paint_ctx]
+    lea rax, [rip + fb_surf]
+    mov qword [rdi + mtypes.PaintContext.surface], rax
+    lea rax, [rip + font_svc]
+    mov qword [rdi + mtypes.PaintContext.fonts], rax
+    mov qword [rdi + mtypes.PaintContext.icons_pack], 0
+    mov qword [rdi + mtypes.PaintContext.icons_len], 0
+    mov qword [rdi + mtypes.PaintContext.scratch], 0
+    mov qword [rdi + mtypes.PaintContext.scratch_len], 0
+    mov qword [rdi + mtypes.PaintContext.vector_src], 0
+    mov qword [rdi + mtypes.PaintContext.vector_len], 0
+    mov qword [rdi + mtypes.PaintContext.media_data], 0
+    mov qword [rdi + mtypes.PaintContext.media_len], 0
+    mov dword [rdi + mtypes.PaintContext.media_kind], 0
+    mov dword [rdi + mtypes.PaintContext.media_w], 0
+    mov dword [rdi + mtypes.PaintContext.media_h], 0
+    mov dword [rdi + mtypes.PaintContext.media_node], -1
+    lea rdi, [rip + ui_tree]
+    lea rsi, [rip + paint_ctx]
+    call milotic.paint
+    // Corner pixel (0, 0) must be masked to 0x00000000; center pixel (320, 200) must be opaque
+    cmp dword [rip + fb_pixels], 0
+    jne .fail
+    mov eax, dword [rip + fb_pixels + (200 * 640 + 320) * 4]
+    shr eax, 24
+    cmp eax, 0xFF
+    jne .fail
+
+    lea rdi, [rip + t_hp_suite]
+    mov rsi, t_hp_suite_end - t_hp_suite
+    call record_pass
+    jmp .done
+.fail:
+    lea rdi, [rip + t_hp_suite]
+    mov rsi, t_hp_suite_end - t_hp_suite
+    call record_fail
+.done:
+    add rsp, 128
+    pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop rbx
+    ret
+
+// ============================================================================
 // Entry Point
 // ============================================================================
 
@@ -6719,6 +6974,7 @@ _start:
     call test_motion_suite
     call test_m6a_suite
     call test_mem_m3_suite
+    call test_host_policy_suite
 
     // Summary line
     lea rdi, [rip + s_sum_pre]
@@ -7446,6 +7702,20 @@ uiml_m3:
     byte "  <text-field id=\"m3-entry\"/>", 10
     byte "</window>", 10
 uiml_m3_end:
+
+t_hp_suite:      byte "17. OS-Agnostic HostPolicy (Chrome Layouts, Super Primary, No-Drag, Win Paths, Corner Mask & Fallbacks)"
+t_hp_suite_end:
+id_hp_search:    byte "hp-search"
+s_hp_hello:      byte "Hello"
+s_hp_win_dir:    byte "C:\\Users\\demo"
+uiml_host_pol:
+    byte "<window title=\"Portable\" width=\"640\" height=\"400\" resizable=\"true\">", 10
+    byte "  <header-bar id=\"hp-hb\"/>", 10
+    byte "  <box class=\"content-area\">", 10
+    byte "    <search-field id=\"hp-search\" placeholder=\"Search...\"/>", 10
+    byte "  </box>", 10
+    byte "</window>", 10
+uiml_host_pol_end:
 
 align 4096
 text_end:
