@@ -199,7 +199,8 @@ EVENT_MENU_ACTION      = 113                    // Porygon -> Client: Header (se
 MSG_DATA_PAYLOAD       = 120                    // DataPayloadHeader + inline bytes (<= 4072 B) OR 1 moved RO handle
 
 // ---- Privileged Shell-Control Messages (Emerald / Wingull / Pelipper / Klink ONLY) ----
-SHELL_ADD_CLIENT       = 201                    // Emerald -> Porygon: Header + ChannelEnd handle (aux = flags)
+SHELL_ADD_CLIENT       = 201                    // Emerald -> Porygon: Header + ChannelEnd handle (aux = SHELL_CLIENT_FLAG_*)
+SHELL_CLIENT_FLAG_PANEL = 1                     // aux bit 0: trusted compositor panel (may open ROLE_PANEL + FLAG_KEY_GRAB)
 SHELL_WINDOW_LIST      = 202                    // Porygon -> Shell: WindowListHeader + WindowSummary[N]
 SHELL_ACTIVATE_WINDOW  = 203                    // Shell -> Porygon: Header (aux = surface_id)
 SHELL_MINIMIZE_WINDOW  = 204                    // Shell -> Porygon: Header (aux = surface_id)

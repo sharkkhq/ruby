@@ -343,6 +343,22 @@ contract tick_all_window_anims
     stack_net 0
 end
 
+contract dispatch_toast_timer
+    inputs    abi.arg0
+    outputs   none
+    clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
+    stack_max 512
+    stack_net 0
+end
+
+contract dispatch_app_timer
+    inputs    abi.arg0
+    outputs   none
+    clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
+    stack_max 2048
+    stack_net 0
+end
+
 contract notify_if_apps_mutated
     inputs    abi.arg0, abi.arg1
     outputs   none
@@ -1591,6 +1607,20 @@ region text, exec, align=16
                                     invoke usys.u_syscall5
                                 end
 
+                                // Cancel any armed per-window toast timer before releasing slot resources
+                                addr @t0, rstate
+                                a2 = mem64[t0 + RuntimeState.toast_timer_id]
+                                if a2 ~= 0 then
+                                    t1 = 0
+                                    mem64[t0 + RuntimeState.toast_timer_id] = t1
+                                    a1 = mem64[t0 + RuntimeState.port_h]
+                                    a0 = sc.SYS_PORT_CANCEL
+                                    a3 = 0
+                                    a4 = 0
+                                    a5 = 0
+                                    invoke usys.u_syscall5
+                                end
+
                                 addr @t0, rstate
                                 a0 = mem64[t0 + RuntimeState.pool + rt.SurfacePool.vmo_h]
                                 a1 = mem64[t0 + RuntimeState.pool + rt.SurfacePool.vmo_va]
@@ -1625,9 +1655,12 @@ region text, exec, align=16
                                     mem32[t0 + RuntimeState.open_win_count] = t1:32
                                 end
 
-                                // Switch active slot to any remaining live window before invoking on_win_closed!
+                                // Switch active slot to any remaining LIVE window before invoking on_win_closed!
+                                // Guard against UAF when multiple windows close in the same tick:
+                                // only invoke callback + win_save_current if a live non-exiting slot was loaded.
                                 if t1:32 >u 0 then
                                     if quit_all:32 == 0 then
+                                        a2 = 0                  // found_live = 0
                                         a1 = 0
                                         while a1 <u cap do
                                             a0 := a1
@@ -1636,27 +1669,34 @@ region text, exec, align=16
                                             if t0:32 ~= 0 then
                                                 t0:32 = mem32[r0 + WinSlot.pending_close]
                                                 if t0:32 == 0 then
-                                                    a0 := a1
-                                                    invoke win_load_slot
-                                                    break
+                                                    movi @t1, WinSlot.runner + rcore.RunnerState.should_exit
+                                                    t0:32 = mem32[r0 + t1]
+                                                    if t0:32 == 0 then
+                                                        a0 := a1
+                                                        invoke win_load_slot
+                                                        a2 = 1
+                                                        break
+                                                    end
                                                 end
                                             end
                                             a1 += 1
                                         end
-                                        a0 := closed_wid
-                                        addr @a1, cb_buf
-                                        movi @a2, CALLBACK_BUF_CAP
-                                        invoke rcore.format_win_close_callback
-                                        if r0 ~= 0 then
-                                            a1 := r0
-                                            addr @a0, cb_buf
-                                            movi @a2, rcore.KAHLUA_CALLBACK_FUEL
-                                            invoke eval_kahlua_checked
+                                        if a2 ~= 0 then
+                                            a0 := closed_wid
+                                            addr @a1, cb_buf
+                                            movi @a2, CALLBACK_BUF_CAP
+                                            invoke rcore.format_win_close_callback
+                                            if r0 ~= 0 then
+                                                a1 := r0
+                                                addr @a0, cb_buf
+                                                movi @a2, rcore.KAHLUA_CALLBACK_FUEL
+                                                invoke eval_kahlua_checked
+                                            end
+                                            invoke win_save_current
+                                            // Re-read cap in case on_win_closed opened a window
+                                            addr @t0, rstate
+                                            cap:32 = mem32[t0 + RuntimeState.win_table_cap]
                                         end
-                                        invoke win_save_current
-                                        // Re-read cap in case on_win_closed opened a window
-                                        addr @t0, rstate
-                                        cap:32 = mem32[t0 + RuntimeState.win_table_cap]
                                     end
                                 end
                             end
@@ -1773,6 +1813,159 @@ region text, exec, align=16
                 addr @t0, rstate
                 a0:32 = mem32[t0 + RuntimeState.cur_win_slot]
                 invoke win_load_slot
+            end
+            ret
+        end
+
+    // dispatch_toast_timer(req_id) — finds the window owning req_id (even if inactive!) & dismisses its toast
+    align 4
+    dispatch_toast_timer:
+        do
+            let req_id @ abi.s0, prev_s @ abi.s1, s @ abi.s2, cap @ abi.s3
+            let a0 @ abi.arg0, r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
+            if a0 == 0 then
+                ret
+            end
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, align 16
+                req_id := a0
+                invoke win_save_current
+                addr @t0, rstate
+                prev_s:32 = mem32[t0 + RuntimeState.cur_win_slot]
+                cap:32 = mem32[t0 + RuntimeState.win_table_cap]
+                s = 0
+                while s <u cap do
+                    a0 := s
+                    invoke win_slot_ptr
+                    if r0 ~= 0 then
+                        t0:32 = mem32[r0 + WinSlot.in_use]
+                        if t0:32 ~= 0 then
+                            t0:32 = mem32[r0 + WinSlot.pending_close]
+                            if t0:32 == 0 then
+                                t1 = mem64[r0 + WinSlot.toast_timer_id]
+                                if t1 == req_id then
+                                    a0 := s
+                                    invoke win_switch_slot
+                                    addr @t0, rstate
+                                    t1 = 0
+                                    mem64[t0 + RuntimeState.toast_timer_id] = t1
+                                    invoke usys.u_clock_monotonic
+                                    addr @t0, runner
+                                    mem64[t0 + rcore.RunnerState.tree + mtypes.Tree.clock_ns] = r0
+                                    addr @a0, runner
+                                    invoke rcore.dismiss_toast
+                                    invoke win_save_current
+                                    break
+                                end
+                            end
+                        end
+                    end
+                    s += 1
+                end
+                a0 := prev_s
+                invoke win_slot_ptr
+                if r0 ~= 0 then
+                    t0:32 = mem32[r0 + WinSlot.in_use]
+                    if t0:32 ~= 0 then
+                        a0 := prev_s
+                        invoke win_switch_slot
+                    end
+                end
+            end
+            ret
+        end
+
+    // dispatch_app_timer(req_id) — routes process interval timer to the owning window even across window switches
+    align 4
+    dispatch_app_timer:
+        do
+            let req_id @ abi.s0, prev_s @ abi.s1, s @ abi.s2, cap @ abi.s3
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
+            addr @t0, rstate
+            t1 = mem64[t0 + RuntimeState.app_timer_id]
+            if t1 == 0 then
+                ret
+            end
+            if a0 ~= t1 then
+                ret
+            end
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, align 16
+                req_id := a0
+                addr @t0, rstate
+                t1 = 0
+                mem64[t0 + RuntimeState.app_timer_id] = t1
+                prev_s:32 = mem32[t0 + RuntimeState.cur_win_slot]
+                invoke win_save_current
+
+                // Find owning live slot with interval_ms != 0 (prefer current slot, else scan WinSlot table)
+                addr @t0, runner
+                t1:32 = mem32[t0 + rcore.RunnerState.interval_ms]
+                if t1:32 == 0 then
+                    addr @t0, rstate
+                    cap:32 = mem32[t0 + RuntimeState.win_table_cap]
+                    s = 0
+                    while s <u cap do
+                        a0 := s
+                        invoke win_slot_ptr
+                        if r0 ~= 0 then
+                            t0:32 = mem32[r0 + WinSlot.in_use]
+                            if t0:32 ~= 0 then
+                                t0:32 = mem32[r0 + WinSlot.pending_close]
+                                if t0:32 == 0 then
+                                    movi @t0, WinSlot.runner + rcore.RunnerState.interval_ms
+                                    t1:32 = mem32[r0 + t0]
+                                    if t1:32 ~= 0 then
+                                        a0 := s
+                                        invoke win_switch_slot
+                                        break
+                                    end
+                                end
+                            end
+                        end
+                        s += 1
+                    end
+                end
+
+                invoke usys.u_clock_monotonic
+                addr @t0, runner
+                mem64[t0 + rcore.RunnerState.tree + mtypes.Tree.clock_ns] = r0
+                addr @t0, rstate
+                t1 = mem64[t0 + RuntimeState.kheap_va]
+                if t1 ~= 0 then
+                    addr @a0, runner
+                    addr @a1, cb_buf
+                    movi @a2, CALLBACK_BUF_CAP
+                    invoke rcore.format_interval_callback
+                    if r0 ~= 0 then
+                        a1 := r0
+                        addr @a0, cb_buf
+                        movi @a2, rcore.KAHLUA_CALLBACK_FUEL
+                        invoke eval_kahlua_checked
+                    end
+                end
+                addr @t0, runner
+                t1:32 = mem32[t0 + rcore.RunnerState.interval_ms]
+                if t1:32 ~= 0 then
+                    t1:32 = mem32[t0 + rcore.RunnerState.interval_dirty]
+                    if t1:32 == 0 then
+                        t1 = 1
+                        mem32[t0 + rcore.RunnerState.interval_dirty] = t1:32
+                    end
+                end
+                invoke arm_app_timer_if_needed
+                invoke win_save_current
+
+                a0 := prev_s
+                invoke win_slot_ptr
+                if r0 ~= 0 then
+                    t0:32 = mem32[r0 + WinSlot.in_use]
+                    if t0:32 ~= 0 then
+                        t0:32 = mem32[r0 + WinSlot.pending_close]
+                        if t0:32 == 0 then
+                            a0 := prev_s
+                            invoke win_switch_slot
+                        end
+                    end
+                end
             end
             ret
         end
@@ -6193,9 +6386,15 @@ region text, exec, align=16
                     invoke rcore.handle_edit_action
                     p1_l := r0
                     invoke flush_pending_ipc
+                    if p1_l == 2 then
+                        invoke dispatch_kahlua_callback
+                    end
                     a0 := vmp
                     a1 := nargs
-                    a2 := p1_l
+                    a2 = 0
+                    if p1_l ~= 0 then
+                        a2 = 1
+                    end
                     invoke rcore.push_bool_ret
                     nret := r0
 
@@ -9434,6 +9633,26 @@ end
                                 a0 -= t0
                                 invoke win_switch_slot
                             .drain_win:
+                                // Always re-verify/re-select ev_slot in case a Lua callback switched cur_win_slot!
+                                movi @t0, KEY_WINDOW_BASE
+                                a0 := key
+                                a0 -= t0
+                                invoke win_slot_ptr
+                                if r0 == 0 then
+                                    goto .win_drained
+                                end
+                                t1:32 = mem32[r0 + WinSlot.in_use]
+                                if t1:32 == 0 then
+                                    goto .win_drained
+                                end
+                                t1:32 = mem32[r0 + WinSlot.pending_close]
+                                if t1:32 ~= 0 then
+                                    goto .win_drained
+                                end
+                                movi @t0, KEY_WINDOW_BASE
+                                a0 := key
+                                a0 -= t0
+                                invoke win_switch_slot
                                 addr @a0, rstate
                                 a0 = mem64[a0 + RuntimeState.cur_win_ch]
                                 if a0 == 0 then
@@ -9458,6 +9677,22 @@ end
                                 addr @t0, rx_handle
                                 a2 = mem64[t0]
                                 invoke handle_porygon_event
+                                // Check should_exit on the event's own slot
+                                movi @t0, KEY_WINDOW_BASE
+                                a0 := key
+                                a0 -= t0
+                                invoke win_slot_ptr
+                                if r0 == 0 then
+                                    goto .win_drained
+                                end
+                                t1:32 = mem32[r0 + WinSlot.in_use]
+                                if t1:32 == 0 then
+                                    goto .win_drained
+                                end
+                                movi @t0, KEY_WINDOW_BASE
+                                a0 := key
+                                a0 -= t0
+                                invoke win_switch_slot
                                 addr @t0, runner
                                 t1:32 = mem32[t0 + rcore.RunnerState.should_exit]
                                 if t1:32 ~= 0 then
@@ -9466,28 +9701,29 @@ end
                                 goto .drain_win
                             .win_drained:
                                 if ev_closed ~= 0 then
-                                    addr @t0, runner
-                                    t1 = 1
-                                    mem32[t0 + rcore.RunnerState.should_exit] = t1:32
+                                    movi @t0, KEY_WINDOW_BASE
+                                    a0 := key
+                                    a0 -= t0
+                                    invoke win_slot_ptr
+                                    if r0 ~= 0 then
+                                        t1:32 = mem32[r0 + WinSlot.in_use]
+                                        if t1:32 ~= 0 then
+                                            movi @t0, KEY_WINDOW_BASE
+                                            a0 := key
+                                            a0 -= t0
+                                            invoke win_switch_slot
+                                            addr @t0, runner
+                                            t1 = 1
+                                            mem32[t0 + rcore.RunnerState.should_exit] = t1:32
+                                        end
+                                    end
                                 end
                             end
                         end
                     end
                 elseif key == KEY_TOAST_TIMER then
                     a0 = mem64[ev_ptr + ipc.PortEvent.req_id]
-                    addr @t0, rstate
-                    t1 = mem64[t0 + RuntimeState.toast_timer_id]
-                    if t1 ~= 0 then
-                        if a0 == t1 then
-                            t1 = 0
-                            mem64[t0 + RuntimeState.toast_timer_id] = t1
-                            invoke usys.u_clock_monotonic
-                            addr @t0, runner
-                            mem64[t0 + rcore.RunnerState.tree + mtypes.Tree.clock_ns] = r0
-                            addr @a0, runner
-                            invoke rcore.dismiss_toast
-                        end
-                    end
+                    invoke dispatch_toast_timer
                 elseif key == KEY_ANIM_TIMER then
                     a0 = mem64[ev_ptr + ipc.PortEvent.req_id]
                     addr @t0, rstate
@@ -9506,41 +9742,7 @@ end
                     end
                 elseif key == KEY_APP_TIMER then
                     a0 = mem64[ev_ptr + ipc.PortEvent.req_id]
-                    addr @t0, rstate
-                    t1 = mem64[t0 + RuntimeState.app_timer_id]
-                    if t1 ~= 0 then
-                        if a0 == t1 then
-                            t1 = 0
-                            mem64[t0 + RuntimeState.app_timer_id] = t1
-                            invoke usys.u_clock_monotonic
-                            addr @t0, runner
-                            mem64[t0 + rcore.RunnerState.tree + mtypes.Tree.clock_ns] = r0
-                            addr @t0, rstate
-                            t1 = mem64[t0 + RuntimeState.kheap_va]
-                            if t1 ~= 0 then
-                                addr @a0, runner
-                                addr @a1, cb_buf
-                                movi @a2, CALLBACK_BUF_CAP
-                                invoke rcore.format_interval_callback
-                                if r0 ~= 0 then
-                                    a1 := r0
-                                    addr @a0, cb_buf
-                                    movi @a2, rcore.KAHLUA_CALLBACK_FUEL
-                                    invoke eval_kahlua_checked
-                                end
-                            end
-                            addr @t0, runner
-                            t1:32 = mem32[t0 + rcore.RunnerState.interval_ms]
-                            if t1:32 ~= 0 then
-                                t1:32 = mem32[t0 + rcore.RunnerState.interval_dirty]
-                                if t1:32 == 0 then
-                                    t1 = 1
-                                    mem32[t0 + rcore.RunnerState.interval_dirty] = t1:32
-                                end
-                            end
-                            invoke arm_app_timer_if_needed
-                        end
-                    end
+                    invoke dispatch_app_timer
                 elseif key == KEY_SETTINGS then
                     invoke drain_settings_channel
                     if ev_closed ~= 0 then

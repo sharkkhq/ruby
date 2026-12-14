@@ -1587,8 +1587,8 @@ LOCAL_WP_SEEDS   := $(foreach f,$(LOCAL_WALLPAPERS),System/Wallpapers/$(notdir $
 
 define MKGFS_DISK_RECIPE
 	./$(GFS_TOOL) pack $@ --size $(DISK_MB)M --label "Ruby" \
-		--ro-dir Applications System System/Commands System/Drivers System/Fonts System/Shims System/Shims/fat32.shim System/Toolchain System/Wallpapers \
-		--mkdir Home Home/Documents Home/Downloads Home/Fonts Home/Pictures Home/Projects \
+		--ro-dir System System/Commands System/Drivers System/Fonts System/Shims System/Shims/fat32.shim System/Toolchain System/Wallpapers \
+		--mkdir Applications Home Home/Documents Home/Downloads Home/Fonts Home/Pictures Home/Projects \
 			Settings Settings/Fonts System System/Commands System/Drivers System/Fonts System/Services System/Shims System/Shims/fat32.shim System/Toolchain System/Wallpapers \
 			Temp Trash Volumes \
 		--seed Settings/startup.lua=user/startup.lua \
@@ -1608,7 +1608,7 @@ define MKGFS_DISK_RECIPE
 			System/Fonts/default.glyf=assets/emerald/fonts/fonts.glyf \
 			System/Fonts/RobotoMono-Regular.ttf=assets/emerald/fonts/RobotoMono-Regular.ttf \
 		--seed-dir-ro System/Toolchain/std=$(SAPPHIRE_ROOT)/std \
-			Applications/Showcase.app=user/apps/showcase \
+		--seed-dir Applications/Showcase.app=user/apps/showcase \
 			Applications/Settings.app=user/apps/klink \
 			Applications/Files.app=user/apps/files \
 			Applications/Terminal.app=$(4) \

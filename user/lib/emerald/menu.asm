@@ -354,8 +354,10 @@ region text, align=16
                 ret
             end
             if a1 == 0 then
+                t0 = 1
+                mem32[a0 + MenuBuilder.overflow] = t0:32
                 r0 = 0
-                r1 = 1
+                r1 = 0
                 ret
             end
             frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, align 16

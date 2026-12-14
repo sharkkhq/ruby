@@ -18123,7 +18123,7 @@ handle_edit_action:
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l3: u64, l4: u64, l6: u64, l7: u64, e0: u64), align 16
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l3: u64, l4: u64, l6: u64, l7: u64, l8: u64, e0: u64), align 16
             r_s0 := a0
             r_s1 := a1
             r_s2 := a2
@@ -18225,18 +18225,20 @@ handle_edit_action:
             invoke milotic.on_key
             t0 := r0
             mem64[stack + frame.l6] = t0
+            t0 = 1
+            mem64[stack + frame.l7] = t0
             t0 = mem64[stack + frame.l6]
             if t0 == 15 then
             t0 := r_s0
             a0 := t0
-            t0 = mem64[stack + frame.l4]
-            t0 += 72
+            t0 := r_s0
+            t0 += 160
             a1 := t0
             invoke mtypes.span_ptr
             t0 := r0
-            mem64[stack + frame.l7] = t0
-            t0 = mem64[stack + frame.l4]
-            t0 += 72
+            mem64[stack + frame.l8] = t0
+            t0 := r_s0
+            t0 += 160
             t0 = mem32[t0 + 4]
             r_s4 := t0
             if r_s4 >u 1024 then
@@ -18251,7 +18253,7 @@ handle_edit_action:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             a0 := t0
-            a1 = mem64[stack + frame.l7]
+            a1 = mem64[stack + frame.l8]
             a2 := r_s4
             invoke copy_bytes
             t0 := r_s4
@@ -18259,6 +18261,13 @@ handle_edit_action:
             mem32[r_s0 + 12856] = t0
             t0 = 1
             mem32[r_s0 + 12848] = t0
+            end
+            t0 := r_s0
+            t0 += 464
+            t0 = mem32[t0 + 12]
+            if t0 == 1 then
+            t0 = 2
+            mem64[stack + frame.l7] = t0
             end
             else
             t0 = mem64[stack + frame.l6]
@@ -18273,7 +18282,7 @@ handle_edit_action:
             mem32[r_s0 + 12676] = t0
             t0 = 1
             mem32[r_s0 + 12680] = t0
-            t0 = 1
+            t0 = mem64[stack + frame.l7]
             r0 := t0
         .ret:
         end
@@ -18296,7 +18305,7 @@ format_menu_action_callback:
             a0 := r_s1
             a1 := r_s0
             a2 := r_s2
-            addr.near @t0, _hstr_20061
+            addr.near @t0, _hstr_20077
             a3 := t0
             a4 = 50
             invoke buf_append
@@ -18313,7 +18322,7 @@ format_menu_action_callback:
             a0 := r_s1
             a1 := r_s0
             a2 := r_s2
-            addr.near @t0, _hstr_20080
+            addr.near @t0, _hstr_20096
             a3 := t0
             a4 = 1
             invoke buf_append
@@ -18330,7 +18339,7 @@ format_menu_action_callback:
             a0 := r_s1
             a1 := r_s0
             a2 := r_s2
-            addr.near @t0, _hstr_20099
+            addr.near @t0, _hstr_20115
             a3 := t0
             a4 = 5
             invoke buf_append
@@ -18358,7 +18367,7 @@ format_win_close_callback:
             a0 := r_s1
             a1 := r_s0
             a2 := r_s2
-            addr.near @t0, _hstr_20123
+            addr.near @t0, _hstr_20139
             a3 := t0
             a4 = 48
             invoke buf_append
@@ -18375,7 +18384,7 @@ format_win_close_callback:
             a0 := r_s1
             a1 := r_s0
             a2 := r_s2
-            addr.near @t0, _hstr_20142
+            addr.near @t0, _hstr_20158
             a3 := t0
             a4 = 5
             invoke buf_append
@@ -18436,7 +18445,7 @@ path_touches_applications:
             r0 := t0
             goto .ret
             end
-            addr.near @t0, _hstr_20200
+            addr.near @t0, _hstr_20216
             mem64[stack + frame.l4] = t0
             t0 = 0
             r_s2 := t0
@@ -19084,17 +19093,17 @@ _hstr_19922:
     byte "paste", 0
 _hstr_19933:
     byte "select_all", 0
-_hstr_20061:
+_hstr_20077:
     byte "if __sdk_on_menu_action then __sdk_on_menu_action(", 0
-_hstr_20080:
+_hstr_20096:
     byte ",", 0
-_hstr_20099:
+_hstr_20115:
     byte ") end", 0
-_hstr_20123:
+_hstr_20139:
     byte "if __sdk_on_win_closed then __sdk_on_win_closed(", 0
-_hstr_20142:
+_hstr_20158:
     byte ") end", 0
-_hstr_20200:
+_hstr_20216:
     byte "applications", 0
 end
 // @hydro-provenance v1
@@ -19110,7 +19119,7 @@ end
 // @hydro-input kind=asm path=kahlua/std.asm ver=0.0.0 blake3=0463ae5b73d5a1e97351066eb5372301a74cfc213b61989dd49485a6a7e36cff
 // @hydro-input kind=asm path=kahlua/vm.asm ver=0.0.0 blake3=d6cd352a0978b88b3cbb48f8f26cf9178749948f384f99c125f17bb3305199c3
 // @hydro-input kind=asm path=kahlua/vm_loop.asm ver=0.0.0 blake3=dc1d364d809bb313b869a3c7cebcdbbb195517995c6b00b72a6d68b207a29e37
-// @hydro-input kind=hydro path=runner_core.hydro ver=0.0.0 blake3=4bea131b2f772cd6387602900d3eba6d6aae163e1948efaf28ee4512056a410a
+// @hydro-input kind=hydro path=runner_core.hydro ver=0.0.0 blake3=c3aae5cab798409a3459d525ede8584c593cba6ed0decbf342d83cd0b4fe118e
 // @hydro-input kind=asm path=src/l0_abi/dev_types.asm ver=0.0.0 blake3=8286cabaedaf6e573378e7fb3352caaae4163851782b709273c33162c6249a3f
 // @hydro-input kind=asm path=src/l0_abi/sys_types.asm ver=0.0.0 blake3=621cfdbf7de0ae4f993541ab73f150be6a77673bd04b768f33670ac975280134
 // @hydro-input kind=asm path=src/l0_abi/syspage.asm ver=0.0.0 blake3=e9001971e983506da60504e819ee75fa7bc1bb6dda8cb0986c3da4fb123ba2ce
@@ -19123,8 +19132,8 @@ end
 // @hydro-input kind=asm path=std/mem.asm ver=1.0.0 blake3=fd1f6813a4ebc53f61a3d3b344443c6f9a4699fafd712cd1757ffbb641b735e3
 // @hydro-input kind=asm path=std/str.asm ver=1.0.0 blake3=768f9f538e9d9b9e81b0bd8f7135dd90c579a4ad9354f50f9dbc4844d3f956f3
 // @hydro-input kind=asm path=std/toml.asm ver=1.0.0 blake3=e828e2f8c281b49a724d2142835014482a887075c562d20a4d7d0acf2a8f3af7
-// @hydro-input kind=asm path=user/lib/emerald/menu.asm ver=0.0.0 blake3=2a19a9a01d1502117f8a9d75159f7f60324b7712808635c9d8e53800a58cf8ca
-// @hydro-input kind=asm path=user/lib/emerald/protocol.asm ver=0.0.0 blake3=9072c2d5fb9c99ce4b9f3d070ffa57259e430224a04c25a1081b506a570e0ee1
+// @hydro-input kind=asm path=user/lib/emerald/menu.asm ver=0.0.0 blake3=6d39fa453ab338c90f85de7a8aeaae0953f782b109fad126e442bf1ada95830a
+// @hydro-input kind=asm path=user/lib/emerald/protocol.asm ver=0.0.0 blake3=6a65c61121ea30a5c502e86d7f939a1082e551185ac5ab4d42f0857407250797
 // @hydro-input kind=asm path=user/lib/gfx/blur_shadow.asm ver=0.0.0 blake3=2eb9bb42c428fee5727a0d53a4617cf72f134d6226c847fdc27272ac9fb88d21
 // @hydro-input kind=asm path=user/lib/gfx/color.asm ver=0.0.0 blake3=88e5d5078bf52fed8b46c583985ea821d07b67608d165fe8b3f6a44c9e9bd539
 // @hydro-input kind=asm path=user/lib/gfx/font.asm ver=0.0.0 blake3=34faa10490a8e286482044c35e29e247234a54261602f4d6b5c58bd9727f6200

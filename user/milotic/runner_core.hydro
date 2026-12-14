@@ -3952,14 +3952,18 @@ region text
         elseif mtypes.bytes_equal(verb_ptr, verb_len, "select_all", 10) then hid = 0x04 // HID 'A'
         else return 0 end
         local ev_kind: u32 = milotic.on_key(&runner.tree, hid, 0, 2, 1)        // MOD_CTRL = 2, KEY_DOWN = 1
+        local rc: u32 = 1
         if ev_kind == mtypes.EVENT_CLIPBOARD_COPY then
-            local src: *const u8 = mtypes.span_ptr(&runner.tree, &n.text)
-            local slen: u64 = n.text.len as u64
+            local src: *const u8 = mtypes.span_ptr(&runner.tree, &runner.tree.clip_span)
+            local slen: u64 = runner.tree.clip_span.len as u64
             if slen > 1024 then slen = 1024 end
             if slen > 0 then
                 copy_bytes(&runner.clip_out_buf[0], src, slen)
                 runner.clip_out_len = slen as u32
                 runner.clip_copy_pending = 1
+            end
+            if runner.tree.last_event.aux == 1 then
+                rc = 2  // Cut modified text value -> caller dispatches on-input callback
             end
         elseif ev_kind == mtypes.EVENT_CLIPBOARD_PASTE then
             runner.clip_get_pending = 1
@@ -3967,7 +3971,7 @@ region text
         runner.need_resolve = 1
         runner.need_layout = 1
         runner.need_paint = 1
-        return 1
+        return rc
     end
 
     export function format_menu_action_callback(win_id: u32, action_id: u32, out_buf: *u8, out_cap: u64): u64

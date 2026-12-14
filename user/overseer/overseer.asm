@@ -8446,13 +8446,13 @@ _start:
                 invoke overseer_try_add_binding
                 bcnt := r0
 
-                // 6. Applications -> /Applications [RO]
+                // 6. Applications -> /Applications [RW] (drop .app to install, delete to uninstall)
                 a0 := bcnt
                 addr @a1, str_dir_apps
                 a2 = 12
                 addr @a3, str_dir_apps
                 a4 = 12
-                a5 := ro_r
+                a5 := rw_r
                 invoke overseer_try_add_binding
                 bcnt := r0
 

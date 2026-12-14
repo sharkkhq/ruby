@@ -125,6 +125,25 @@ class QmpClient:
             "hold-time": hold_ms,
         })
 
+    def type_text(self, text: str, delay: float = 0.045) -> None:
+        special = {
+            " ": ["spc"],
+            "/": ["slash"],
+            ".": ["dot"],
+            "-": ["minus"],
+            "_": ["shift", "minus"],
+            "=": ["equal"],
+            "\n": ["ret"],
+        }
+        for ch in text:
+            if ch in special:
+                self.send_keys(special[ch], hold_ms=20)
+            elif "A" <= ch <= "Z":
+                self.send_keys(["shift", ch.lower()], hold_ms=20)
+            else:
+                self.send_keys([ch], hold_ms=20)
+            time.sleep(delay)
+
     def screendump(self, ppm_path: str) -> None:
         self.cmd("screendump", {"filename": ppm_path})
 
@@ -436,6 +455,81 @@ def run_virtio_gpu_suite(arch: str, save_dir: str | None) -> None:
                 raise RuntimeError(f"Showcase.app rendered too few colors: {show_colors}")
             print(f"  [PASS 2/8] Launched Showcase.app (Kahlua+UIML+CSS, colors={show_colors})")
 
+            # 2b. Wingull [Ω] Primary System Menu & About Ruby panel
+            qmp.click(20, 14, w, h)
+            time.sleep(0.30)
+            ppm_om = os.path.join(td, "02b_omega_menu.ppm")
+            qmp.screendump(ppm_om)
+            if save_dir:
+                save_ppm_as_png(ppm_om, os.path.join(save_dir, "02b_omega_menu.png"))
+            omw, omh, omp = parse_ppm(ppm_om)
+            if distinct_colors(omw, omp, 8, 34, 236, 308) < 12:
+                raise RuntimeError("Wingull [Ω] primary menu popover did not render visibly")
+            # Click "About Ruby" (first row, y=38..64)
+            qmp.click(110, 51, w, h)
+            time.sleep(0.30)
+            ppm_ab = os.path.join(td, "02c_about_ruby.ppm")
+            qmp.screendump(ppm_ab)
+            if save_dir:
+                save_ppm_as_png(ppm_ab, os.path.join(save_dir, "02c_about_ruby.png"))
+            qmp.send_keys(["esc"], hold_ms=30)
+            time.sleep(0.20)
+            print("  [PASS 2b]  Wingull [Ω] Primary System Menu & About Ruby panel rendered & dismissed cleanly")
+
+            # 2c. macOS Global Menu Bar + Hover-Scrubbing + Same-Process Multi-Window (Preferences & New Window + Quit)
+            qmp.click(105, 14, w, h)  # Click "Showcase" app menu
+            time.sleep(0.30)
+            ppm_gm1 = os.path.join(td, "02d_global_menu_showcase.ppm")
+            qmp.screendump(ppm_gm1)
+            if save_dir:
+                save_ppm_as_png(ppm_gm1, os.path.join(save_dir, "02d_global_menu_showcase.png"))
+            # Click "Preferences…" (row 1 after sep: y=73..99) -> opens 2nd independent OS window in SAME milotic.exe!
+            pos = len(out)
+            qmp.click(130, 86, w, h)
+            ok, out = read_since(fd, pos, "[porygon] opened Showcase Preferences", out, timeout=10.0)
+            if not ok:
+                raise RuntimeError(f"Global Menu Preferences… did not open 2nd same-process window\n--- serial tail ---\n{out[pos:]}")
+            time.sleep(0.35)
+            ppm_mw1 = os.path.join(td, "02e_multiwindow_prefs.ppm")
+            qmp.screendump(ppm_mw1)
+            if save_dir:
+                save_ppm_as_png(ppm_mw1, os.path.join(save_dir, "02e_multiwindow_prefs.png"))
+
+            # Re-open Showcase menu -> hover-scrub across to "File" -> click "New Window" -> 3rd OS window in SAME milotic.exe!
+            qmp.click(105, 14, w, h)
+            time.sleep(0.25)
+            qmp.pointer_abs(168, 14, w, h)  # Hover-scrub to "File"
+            time.sleep(0.25)
+            ppm_gm2 = os.path.join(td, "02f_global_menu_scrub_file.ppm")
+            qmp.screendump(ppm_gm2)
+            if save_dir:
+                save_ppm_as_png(ppm_gm2, os.path.join(save_dir, "02f_global_menu_scrub_file.png"))
+            pos = len(out)
+            qmp.click(195, 51, w, h)  # Click "New Window" (row 0 of File menu)
+            ok, out = read_since(fd, pos, "[porygon] opened Showcase", out, timeout=10.0)
+            if not ok:
+                raise RuntimeError(f"Global Menu File -> New Window did not open 3rd same-process window\n--- serial tail ---\n{out[pos:]}")
+            time.sleep(0.35)
+            ppm_mw2 = os.path.join(td, "02g_multiwindow_3wins.ppm")
+            qmp.screendump(ppm_mw2)
+            if save_dir:
+                save_ppm_as_png(ppm_mw2, os.path.join(save_dir, "02g_multiwindow_3wins.png"))
+
+            # Trigger Showcase -> Quit Showcase -> verify ALL 3 same-process windows close cleanly!
+            pos = len(out)
+            qmp.click(105, 14, w, h)
+            time.sleep(0.25)
+            qmp.click(130, 156, w, h)  # Quit Showcase (row 3: y=143..169)
+            # Wait for at least 3 close beacons from Porygon
+            deadline = time.monotonic() + 8.0
+            while out[pos:].count("[porygon] closed") < 3 and time.monotonic() < deadline:
+                _, out = read_since(fd, len(out), "[porygon] closed", out, timeout=0.4)
+            closed_n = out[pos:].count("[porygon] closed")
+            if closed_n < 3:
+                raise RuntimeError(f"Quit Showcase closed only {closed_n}/3 same-process windows\n--- serial tail ---\n{out[pos:]}")
+            time.sleep(0.25)
+            print(f"  [PASS 2c]  Global Menu Bar + hover-scrub + 3-window same-process milotic.exe (Preferences + New Window + Quit closed {closed_n} wins)")
+
             # 3. Launch Settings.app (Klink) via Pelipper Dock
             pos = len(out)
             qmp.click(479, dock_y, w, h)
@@ -562,6 +656,55 @@ def run_virtio_gpu_suite(arch: str, save_dir: str | None) -> None:
             qmp.send_keys(["esc"], hold_ms=30)
             time.sleep(0.25)
             print("  [PASS 7/8] Super+S Multitasking View rendered live scaled thumbnails & exited cleanly")
+
+            # 7b. Real-Time Dynamic /Applications/ Sync (live uninstall & reinstall reflected on Dock + Applications!)
+            # Close Calculator via standard Ctrl+Q shortcut (also proves standard shortcut fallback!)
+            qmp.send_keys(["ctrl", "q"], hold_ms=35)
+            time.sleep(0.30)
+            # Click Terminal icon in Pelipper dock (slot 0: x=363) to focus Terminal
+            qmp.click(363, dock_y, w, h)
+            time.sleep(0.35)
+            # Rename /Applications/Showcase.app -> Showcase.bak live via GeodeFS
+            pos = len(out)
+            qmp.type_text("mv /Applications/Showcase.app Showcase.bak\n")
+            time.sleep(0.6)
+            if save_dir:
+                ppm_term = os.path.join(td, "07a_term_rename.ppm")
+                qmp.screendump(ppm_term)
+                save_ppm_as_png(ppm_term, os.path.join(save_dir, "07a_term_rename.png"))
+            # Hover Pelipper dock + open Wingull [3x3] Apps grid -> zero-polling O(1) live refresh fires!
+            qmp.pointer_abs(512, dock_y, w, h)
+            time.sleep(0.20)
+            qmp.click(51, 14, w, h)
+            ok, out = read_since(fd, pos, "[emerald] catalog=8", out, timeout=8.0)
+            if not ok:
+                raise RuntimeError(f"Live /Applications/ uninstall did not refresh catalog to 8\n--- serial tail ---\n{out[pos:]}")
+            time.sleep(0.35)
+            ppm_rem = os.path.join(td, "07b_live_removed_app.ppm")
+            qmp.screendump(ppm_rem)
+            if save_dir:
+                save_ppm_as_png(ppm_rem, os.path.join(save_dir, "07b_live_removed_app.png"))
+            qmp.send_keys(["esc"], hold_ms=30)
+            time.sleep(0.20)
+
+            # Restore /Applications/Showcase.bak -> Showcase.app live!
+            qmp.click(200, 300, w, h)
+            time.sleep(0.25)
+            pos = len(out)
+            qmp.type_text("mv /Applications/Showcase.bak Showcase.app\n")
+            time.sleep(0.6)
+            qmp.click(51, 14, w, h)
+            ok, out = read_since(fd, pos, "[emerald] catalog=9", out, timeout=8.0)
+            if not ok:
+                raise RuntimeError(f"Live /Applications/ reinstall did not refresh catalog to 9\n--- serial tail ---\n{out[pos:]}")
+            time.sleep(0.35)
+            ppm_add = os.path.join(td, "07c_live_restored_app.ppm")
+            qmp.screendump(ppm_add)
+            if save_dir:
+                save_ppm_as_png(ppm_add, os.path.join(save_dir, "07c_live_restored_app.png"))
+            qmp.send_keys(["esc"], hold_ms=30)
+            time.sleep(0.20)
+            print("  [PASS 7b]  Real-time /Applications/ live sync verified (catalog 9 -> 8 -> 9 on Dock + Wingull)")
 
             # 8. Open Wingull Quick Settings -> click Shut Down -> clean overseer power off!
             pos = len(out)

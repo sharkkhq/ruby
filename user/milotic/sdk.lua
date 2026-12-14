@@ -808,8 +808,9 @@ local _win_close_cbs = {}
 local function _with_win(win_id, fn, a1, a2, a3, a4)
     local prev = __win_select(win_id)
     if not prev then return nil end
-    local r = fn(a1, a2, a3, a4)
+    local ok, r = pcall(fn, a1, a2, a3, a4)
     __win_select(prev)
+    if not ok then error(r, 0) end
     return r
 end
 
@@ -1099,7 +1100,7 @@ local function _open_builtin_preferences()
         local parts = {}
         parts[#parts + 1] = '<window id="prefs_win" title="' .. _xml_esc(ptitle) .. '" width="' .. tostring(pw) .. '" height="' .. tostring(ph) .. '" min-width="340" min-height="220">'
         parts[#parts + 1] = '<header-bar title="' .. _xml_esc(ptitle) .. '" />'
-        parts[#parts + 1] = '<scroll-view class="prefs-scroll"><box class="col prefs-body">'
+        parts[#parts + 1] = '<overlay><scroll-view class="prefs-scroll"><box class="col prefs-body">'
         local items = p.items or {}
         for i = 1, #items do
             local it = items[i]
@@ -1116,7 +1117,7 @@ local function _open_builtin_preferences()
                 local mn = tostring(it.min or 0)
                 local mx = tostring(it.max or 100)
                 local vl = tostring(it.value or it.min or 0)
-                parts[#parts + 1] = '<slider id="' .. nid .. '" min="' .. mn .. '" max="' .. mx .. '" value="' .. vl .. '" on-change="__sdk_prefs_change" />'
+                parts[#parts + 1] = '<slider id="' .. nid .. '" class="prefs-slider" min="' .. mn .. '" max="' .. mx .. '" value="' .. vl .. '" on-change="__sdk_prefs_change" />'
             elseif it.type == "text" then
                 local vl = _xml_esc(tostring(it.value or ""))
                 parts[#parts + 1] = '<text-field id="' .. nid .. '" text="' .. vl .. '" on-input="__sdk_prefs_input" />'
@@ -1126,10 +1127,10 @@ local function _open_builtin_preferences()
             end
             parts[#parts + 1] = '</box>'
         end
-        parts[#parts + 1] = '</box></scroll-view><overlay /></window>'
+        parts[#parts + 1] = '</box></scroll-view></overlay></window>'
         uiml = table.concat(parts)
     end
-    local extra_css = (p.css or "") .. "\n.prefs-scroll { flex-grow: 1; } .prefs-body { padding: 16pt; gap: 12pt; } .prefs-row { align-items: center; justify-content: space-between; gap: 12pt; padding: 8pt 10pt; border-radius: 8pt; background-color: @surface_bg; } .prefs-meta { flex-grow: 1; gap: 2pt; } .prefs-lbl { font-weight: 600; font-size: 13pt; } .prefs-desc { font-size: 11pt; }\n"
+    local extra_css = (p.css or "") .. "\n.prefs-scroll { grow: 1; } .prefs-body { padding: 16pt; gap: 10pt; } .prefs-row { align: center; justify: between; gap: 12pt; padding: 10pt 12pt; border: 1pt @border-subtle; border-radius: 8pt; background: @view-bg; } .prefs-meta { grow: 1; gap: 2pt; } .prefs-lbl { font-weight: bold; font-size: 13pt; } .prefs-desc { font-size: 11pt; text-overflow: wrap; } .prefs-slider { width: 120pt; }\n"
     local w = app:new_window({
         title = ptitle,
         uiml = uiml,
@@ -1167,7 +1168,7 @@ local function _open_builtin_help()
     local parts = {}
     parts[#parts + 1] = '<window id="help_win" title="' .. _xml_esc(htitle) .. '" width="480" height="380" min-width="340" min-height="240">'
     parts[#parts + 1] = '<header-bar title="' .. _xml_esc(htitle) .. '" />'
-    parts[#parts + 1] = '<scroll-view class="help-scroll"><box class="col help-body">'
+    parts[#parts + 1] = '<overlay><scroll-view class="help-scroll"><box class="col help-body">'
     parts[#parts + 1] = '<label class="help-h1">' .. _xml_esc(aname) .. '</label>'
     parts[#parts + 1] = '<label class="dim-label help-p">' .. _xml_esc(sum) .. '</label>'
     if type(h) == "table" and type(h.sections) == "table" then
@@ -1196,8 +1197,8 @@ local function _open_builtin_help()
             end
         end
     end
-    parts[#parts + 1] = '</box></scroll-view><overlay /></window>'
-    local help_css = ".help-scroll { flex-grow: 1; } .help-body { padding: 18pt; gap: 8pt; } .help-h1 { font-size: 18pt; font-weight: 700; } .help-h2 { font-size: 13pt; font-weight: 600; margin-top: 8pt; } .help-p { font-size: 12pt; } .help-sc-row { justify-content: space-between; padding: 4pt 8pt; border-radius: 6pt; background-color: @surface_bg; } .help-sc-lbl { font-size: 12pt; } .help-sc-key { font-size: 11pt; font-family: monospace; }\n"
+    parts[#parts + 1] = '</box></scroll-view></overlay></window>'
+    local help_css = ".help-scroll { grow: 1; } .help-body { padding: 18pt; gap: 8pt; } .help-h1 { font-size: 18pt; font-weight: bold; } .help-h2 { font-size: 13pt; font-weight: bold; margin: 8pt 0pt 0pt 0pt; } .help-p { font-size: 12pt; text-overflow: wrap; } .help-sc-row { justify: between; align: center; padding: 6pt 10pt; border: 1pt @border-subtle; border-radius: 6pt; background: @view-bg; } .help-sc-lbl { font-size: 12pt; } .help-sc-key { font-size: 11pt; font-family: mono; }\n"
     local w = app:new_window({
         title = htitle,
         uiml = table.concat(parts),
@@ -1305,10 +1306,11 @@ local function _build_and_publish_menu(spec)
     local it_prefs = reg("app.preferences", { id = 2, label = "Preferences...", shortcut = "Ctrl+,", visible = has_prefs, enabled = has_prefs, on_action = _open_builtin_preferences })
     local it_hide  = reg("app.hide", { id = 3, label = "Minimize " .. aname, shortcut = "Ctrl+H", visible = true, enabled = true, on_action = function(w) if w then w:minimize() end end })
     local it_quit  = reg("app.quit", { id = 4, label = "Quit " .. aname, shortcut = "Ctrl+Q", visible = true, enabled = true, destructive = true, on_action = function() app:quit() end })
-    _apply_std_override(it_about, std.about or (type(std.app) == "table" and std.app.about))
-    _apply_std_override(it_prefs, std.preferences or (type(std.app) == "table" and std.app.preferences))
-    _apply_std_override(it_hide,  std.hide or (type(std.app) == "table" and std.app.hide))
-    _apply_std_override(it_quit,  std.quit or (type(std.app) == "table" and std.app.quit))
+    local astd = (type(std.app) == "table") and std.app or {}
+    _apply_std_override(it_about, std.about ~= nil and std.about or astd.about)
+    _apply_std_override(it_prefs, std.preferences ~= nil and std.preferences or astd.preferences)
+    _apply_std_override(it_hide,  std.hide ~= nil and std.hide or astd.hide)
+    _apply_std_override(it_quit,  std.quit ~= nil and std.quit or astd.quit)
     local sec_app = mk_sec("app", aname, true, { it_about, it_prefs, { separator = true }, it_hide, { separator = true }, it_quit })
 
     -- 2. File Menu
