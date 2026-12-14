@@ -262,35 +262,76 @@ region text
         out.cursor = fp.desired_cursor
     end
 
-    function normalize_path(dst: *u8, cap: u32, src: *const u8, len: u32): u32
-        if cap < 2 then return 0 end
+    function is_valid_leaf_name(ptr: *const u8, len: u32): bool
+        if (ptr as u64) == 0 or len == 0 then return false end
+        if len == 1 and ptr[0] == 46 then return false end
+        if len == 2 and ptr[0] == 46 and ptr[1] == 46 then return false end
+        for i in 0 ..< len do
+            if ptr[i] == 47 then return false end
+        end
+        return true
+    end
+
+    function normalize_path_ex(dst: *u8, cap: u32, src: *const u8, len: u32, truncated: *u8): u32
+        if (truncated as u64) ~= 0 then truncated[0] = 0 end
+        if cap < 2 then
+            if (truncated as u64) ~= 0 then truncated[0] = 1 end
+            return 0
+        end
         if (src as u64) == 0 or len == 0 then
             dst[0] = 47 // '/'
             dst[1] = 0
             return 1
         end
-        local p: u32 = 0
-        dst[p] = 47
-        p += 1
+        local p: u32 = 1
+        dst[0] = 47
         local i: u32 = 0
-        while i < len and p + 1 < cap do
-            local c: u8 = src[i]
-            if c == 47 then
-                if p > 1 and dst[p - 1] ~= 47 then
+        while i < len do
+            while i < len and src[i] == 47 do
+                i += 1
+            end
+            if i >= len then break end
+            local seg_start: u32 = i
+            while i < len and src[i] ~= 47 do
+                i += 1
+            end
+            local seg_len: u32 = i - seg_start
+            if seg_len == 1 and src[seg_start] == 46 then
+                // Skip "." segment
+            elseif seg_len == 2 and src[seg_start] == 46 and src[seg_start + 1] == 46 then
+                // Pop previous segment, clamped at "/"
+                if p > 1 then
+                    while p > 1 and dst[p - 1] ~= 47 do
+                        p -= 1
+                    end
+                    if p > 1 then
+                        p -= 1
+                    end
+                end
+            else
+                local sep: u32 = 0
+                if p > 1 then sep = 1 end
+                if seg_len >= cap or p + sep >= cap - seg_len then
+                    if (truncated as u64) ~= 0 then truncated[0] = 1 end
+                end
+                if sep ~= 0 and p + 1 < cap then
                     dst[p] = 47
                     p += 1
                 end
-            else
-                dst[p] = c
-                p += 1
+                local k: u32 = 0
+                while k < seg_len and p + 1 < cap do
+                    dst[p] = src[seg_start + k]
+                    p += 1
+                    k += 1
+                end
             end
-            i += 1
-        end
-        while p > 1 and dst[p - 1] == 47 do
-            p -= 1
         end
         dst[p] = 0
         return p
+    end
+
+    function normalize_path(dst: *u8, cap: u32, src: *const u8, len: u32): u32
+        return normalize_path_ex(dst, cap, src, len, 0 as *u8)
     end
 
     function join_path(dst: *u8, cap: u32, dir: *const u8, dlen: u32, leaf: *const u8, llen: u32): u32
@@ -356,7 +397,15 @@ region text
 
     function navigate_to_path(fp: *FilePickerState, ptr: *const u8, len: u32, out: *PickerOutcome): bool
         local tmp: [256]u8
-        local nlen: u32 = normalize_path(&tmp[0], 256, ptr, len)
+        local truncated: u8 = 0
+        local nlen: u32 = normalize_path_ex(&tmp[0], 256, ptr, len, &truncated)
+        if truncated ~= 0 or nlen > 255 then
+            picker_set_error(fp, "Path too long", 13)
+            if (out as u64) ~= 0 then
+                out.dirty = 1
+            end
+            return false
+        end
         if ui.streq(&tmp[0], nlen, &fp.cwd[0], fp.cwd_len) then
             return false
         end
@@ -997,7 +1046,22 @@ region text
         end
 
         // PICK_SAVE_FILE
+        if fp.focus_field == FOCUS_LIST and fp.selected_vis >= 0 and (fp.selected_vis as u32) < fp.filtered_count then
+            local ei: u32 = fp.filtered_idx[fp.selected_vis] as u32
+            local e: *const PickerEntry = &fp.entries[ei]
+            if e.is_dir ~= 0 then
+                local next_p: [384]u8
+                local nlen: u32 = join_path(&next_p[0], 384, &fp.cwd[0], fp.cwd_len, &e.name[0], e.name_len as u32)
+                navigate_to_path(fp, &next_p[0], nlen, out)
+                return
+            end
+        end
         if fp.filename_len == 0 or fp.dir_conflict ~= 0 then
+            return
+        end
+        if not is_valid_leaf_name(&fp.filename_buf[0], fp.filename_len) then
+            picker_set_error(fp, "Invalid file name", 17)
+            out.dirty = 1
             return
         end
         fp.result_len = join_path(&fp.result_path[0], 384, &fp.cwd[0], fp.cwd_len, &fp.filename_buf[0], fp.filename_len)
@@ -1035,7 +1099,7 @@ region text
         fp.desired_cursor = proto.CURSOR_DEFAULT as u32
         fp.has_custom_pal = spec.has_custom_pal
         if spec.has_custom_pal ~= 0 then
-            fp.pal = spec.custom_pal
+            ui.copy_bytes(&fp.pal as *u8, sizeof(ui.ThemeSurfacePalette) as u32, &spec.custom_pal as *const u8, sizeof(ui.ThemeSurfacePalette) as u32)
         else
             refresh_default_palette(fp)
         end
@@ -1079,11 +1143,19 @@ region text
         fp.hist_idx = 0
         fp.hist_len = 1
 
+        fp.filename_len = 0
+        fp.filename_buf[0] = 0
         if (spec.default_name_ptr as u64) ~= 0 and spec.default_name_len > 0 then
-            fp.filename_len = ui.copy_bytes(&fp.filename_buf[0], 128, spec.default_name_ptr, spec.default_name_len)
-        else
-            fp.filename_len = 0
-            fp.filename_buf[0] = 0
+            local dstart: u32 = 0
+            for di in 0 ..< spec.default_name_len do
+                if spec.default_name_ptr[di] == 47 then
+                    dstart = di + 1
+                end
+            end
+            local dlen: u32 = spec.default_name_len - dstart
+            if dlen > 0 and is_valid_leaf_name(&spec.default_name_ptr[dstart], dlen) then
+                fp.filename_len = ui.copy_bytes(&fp.filename_buf[0], 128, &spec.default_name_ptr[dstart], dlen)
+            end
         end
 
         if (spec.title_ptr as u64) ~= 0 and spec.title_len > 0 then
@@ -1106,7 +1178,7 @@ region text
     export function picker_set_palette(fp: *FilePickerState, pal: *const ui.ThemeSurfacePalette)
         if (fp as u64) == 0 or (pal as u64) == 0 then return end
         fp.has_custom_pal = 1
-        fp.pal = pal[0]
+        ui.copy_bytes(&fp.pal as *u8, sizeof(ui.ThemeSurfacePalette) as u32, pal as *const u8, sizeof(ui.ThemeSurfacePalette) as u32)
         fp.dirty = 1
     end
 
@@ -1251,8 +1323,18 @@ region text
         if kind == (proto.POINTER_SCROLL as u32) then
             local delta: i32 = ev.scroll_y
             if delta ~= 0 then
+                if delta > 24000 then delta = 24000 end
+                if delta < -24000 then delta = -24000 end
+                local step: i32 = math.divide_signed_32(delta * 3, 120)
+                if step == 0 then
+                    if delta > 0 then
+                        step = 1
+                    else
+                        step = -1
+                    end
+                end
                 local old_s: i32 = fp.scroll_row
-                fp.scroll_row = old_s - delta
+                fp.scroll_row = old_s + step
                 clamp_scroll(fp)
                 if fp.scroll_row ~= old_s then
                     fp.dirty = 1
@@ -2330,6 +2412,7 @@ region text
                 end
                 off += rec_sz
             end
+            if (cursor.primary | cursor.secondary) == 0 then break end
         end
 
         picker_finish_entries(fp)
@@ -2338,6 +2421,10 @@ region text
 
     export function picker_create_storage_dir(fp: *FilePickerState, storage_ch: u64, port_slot: *u64): i32
         if (fp as u64) == 0 or storage_ch == 0 or fp.newdir_len == 0 then
+            return -22
+        end
+        if not is_valid_leaf_name(&fp.newdir_buf[0], fp.newdir_len) then
+            picker_set_error(fp, "Invalid folder name", 19)
             return -22
         end
         local dir_info: sproto.ObjectInfo

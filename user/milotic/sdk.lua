@@ -926,17 +926,26 @@ local function _run_file_picker(mode, opts, cb, win_id)
             handler = opts.on_select or opts.on_result or opts.callback or opts.cb
         end
     end
+    local prev_cb = _picker_cb
+    local set_cb = false
     local cb_name = ""
     if type(handler) == "function" then
         _picker_cb = handler
+        set_cb = true
         cb_name = "__sdk_picker_cb"
     elseif type(handler) == "string" then
         cb_name = handler
     end
+    local opened
     if win_id then
-        return _with_win(win_id, ui_show_file_chooser, mode, dir, default_name, cb_name, title)
+        opened = _with_win(win_id, ui_show_file_chooser, mode, dir, default_name, cb_name, title)
+    else
+        opened = ui_show_file_chooser(mode, dir, default_name, cb_name, title)
     end
-    return ui_show_file_chooser(mode, dir, default_name, cb_name, title)
+    if set_cb and opened == false then
+        _picker_cb = prev_cb
+    end
+    return opened
 end
 
 local function _win_pick_file(self, opts, cb) return _run_file_picker("open", opts, cb, self.win_id) end

@@ -596,7 +596,30 @@ def run_virtio_gpu_suite(arch: str, save_dir: str | None) -> None:
             if not ok:
                 raise RuntimeError(f"Code Preferences did not close cleanly on Esc\n--- serial tail ---\n{out[pos:]}")
             time.sleep(0.20)
-            print("  [PASS 4/8] Launched Files.app & Code.app + verified native Code Preferences multi-window")
+            # 4c. Shared OS-Native Default File Picker in Code.app via Ctrl+O (ROLE_DIALOG over MSG_CREATE_WINDOW)
+            pos = len(out)
+            qmp.send_keys(["ctrl", "o"], hold_ms=35)
+            ok, out = read_since(fd, pos, "[porygon] opened Open File", out, timeout=5.0)
+            ppm_fp = os.path.join(td, "04c_code_file_picker.ppm")
+            qmp.screendump(ppm_fp)
+            if save_dir:
+                save_ppm_as_png(ppm_fp, os.path.join(save_dir, "04c_code_file_picker.png"))
+            if not ok:
+                raise RuntimeError(f"Code.app Ctrl+O did not open Shared Default File Picker\n--- serial tail ---\n{out[pos:]}")
+            time.sleep(0.35)
+            # Click "Home" in Places sidebar to prove non-empty directory pagination terminates cleanly!
+            qmp.click(252, 201, w, h)
+            time.sleep(0.35)
+            qmp.screendump(ppm_fp)
+            if save_dir:
+                save_ppm_as_png(ppm_fp, os.path.join(save_dir, "04c_code_file_picker.png"))
+            pos = len(out)
+            qmp.send_keys(["esc"], hold_ms=30)
+            ok, out = read_since(fd, pos, "[porygon] closed Open File", out, timeout=5.0)
+            if not ok:
+                raise RuntimeError(f"Shared Default File Picker did not close cleanly on Esc\n--- serial tail ---\n{out[pos:]}")
+            time.sleep(0.20)
+            print("  [PASS 4/8] Launched Files.app & Code.app + verified native Code Preferences & Shared File Picker")
 
             # 5. Open Wingull Quick Settings -> toggle Dark Style + Purple Accent
             pos = len(out)

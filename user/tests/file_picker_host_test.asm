@@ -913,6 +913,249 @@ _start:
             invoke harness.report_fail
         end
 
+        // ====================================================================
+        // Test 8: '.' & '..' Path Normalization (and Root Clamp)
+        // ====================================================================
+        ok = 1
+        a0 := spec_p
+        a1 = 0
+        a2 = fpick.FilePickerSpec.SIZE
+        invoke mem.set
+
+        t0 = fpick.PICK_OPEN_FILE
+        mem32[spec_p + fpick.FilePickerSpec.mode] = t0:32
+        addr @t0, g_entries
+        mem64[spec_p + fpick.FilePickerSpec.entries_ptr] = t0
+        t0 = fpick.PICKER_MAX_ENTRIES
+        mem32[spec_p + fpick.FilePickerSpec.entries_cap] = t0:32
+        addr @t0, s_dotdot_path
+        mem64[spec_p + fpick.FilePickerSpec.start_dir_ptr] = t0
+        t0 = 36
+        mem32[spec_p + fpick.FilePickerSpec.start_dir_len] = t0:32
+
+        a0 := st
+        a1 := spec_p
+        invoke fpick.picker_init
+
+        a0 := st
+        addr @a1, g_out_len
+        invoke fpick.picker_get_cwd
+        a0 := r0
+        addr @t0, g_out_len
+        a1:32 = mem32[t0]
+        addr @a2, s_home_docs
+        a3 = 15
+        invoke bytes_eq
+        if r0 == 0 then
+            ok = 0
+        end
+
+        // Excess ".." clamps cleanly at "/"
+        addr @t0, s_root_clamp
+        mem64[spec_p + fpick.FilePickerSpec.start_dir_ptr] = t0
+        t0 = 14
+        mem32[spec_p + fpick.FilePickerSpec.start_dir_len] = t0:32
+        a0 := st
+        a1 := spec_p
+        invoke fpick.picker_init
+
+        a0 := st
+        addr @a1, g_out_len
+        invoke fpick.picker_get_cwd
+        a0 := r0
+        addr @t0, g_out_len
+        a1:32 = mem32[t0]
+        addr @a2, s_root
+        a3 = 1
+        invoke bytes_eq
+        if r0 == 0 then
+            ok = 0
+        end
+
+        if ok ~= 0 then
+            addr @a0, str_t8
+            a1 = 44
+            invoke harness.report_pass
+        else
+            fails += 1
+            addr @a0, str_t8
+            a1 = 44
+            invoke harness.report_fail
+        end
+
+        // ====================================================================
+        // Test 9: default_name Prefix Stripping & '.' / '..' Rejection
+        // ====================================================================
+        ok = 1
+        t0 = fpick.PICK_SAVE_FILE
+        mem32[spec_p + fpick.FilePickerSpec.mode] = t0:32
+        addr @t0, s_home_docs
+        mem64[spec_p + fpick.FilePickerSpec.start_dir_ptr] = t0
+        t0 = 15
+        mem32[spec_p + fpick.FilePickerSpec.start_dir_len] = t0:32
+        addr @t0, s_prefixed_name
+        mem64[spec_p + fpick.FilePickerSpec.default_name_ptr] = t0
+        t0 = 21
+        mem32[spec_p + fpick.FilePickerSpec.default_name_len] = t0:32
+
+        a0 := st
+        a1 := spec_p
+        invoke fpick.picker_init
+
+        t0:32 = mem32[st + fpick.FilePickerState.filename_len]
+        if t0 ~= 10 then
+            ok = 0
+        end
+        a0 := st
+        a0 += fpick.FilePickerState.filename_buf
+        a1 := t0
+        addr @a2, s_report
+        a3 = 10
+        invoke bytes_eq
+        if r0 == 0 then
+            ok = 0
+        end
+
+        // "foo/.." -> rejected (filename_len == 0)
+        addr @t0, s_bad_dotdot
+        mem64[spec_p + fpick.FilePickerSpec.default_name_ptr] = t0
+        t0 = 6
+        mem32[spec_p + fpick.FilePickerSpec.default_name_len] = t0:32
+        a0 := st
+        a1 := spec_p
+        invoke fpick.picker_init
+        t0:32 = mem32[st + fpick.FilePickerState.filename_len]
+        if t0 ~= 0 then
+            ok = 0
+        end
+
+        // "." -> rejected (filename_len == 0)
+        addr @t0, s_bad_dot
+        mem64[spec_p + fpick.FilePickerSpec.default_name_ptr] = t0
+        t0 = 1
+        mem32[spec_p + fpick.FilePickerSpec.default_name_len] = t0:32
+        a0 := st
+        a1 := spec_p
+        invoke fpick.picker_init
+        t0:32 = mem32[st + fpick.FilePickerState.filename_len]
+        if t0 ~= 0 then
+            ok = 0
+        end
+
+        if ok ~= 0 then
+            addr @a0, str_t9
+            a1 = 49
+            invoke harness.report_pass
+        else
+            fails += 1
+            addr @a0, str_t9
+            a1 = 49
+            invoke harness.report_fail
+        end
+
+        // ====================================================================
+        // Test 10: +/-120 Scroll Wheel Sign & Magnitude (+120 -> +3 rows)
+        // ====================================================================
+        ok = 1
+        t0 = fpick.PICK_OPEN_FILE
+        mem32[spec_p + fpick.FilePickerSpec.mode] = t0:32
+        t0 = 0
+        mem64[spec_p + fpick.FilePickerSpec.default_name_ptr] = t0
+        mem32[spec_p + fpick.FilePickerSpec.default_name_len] = t0:32
+        a0 := st
+        a1 := spec_p
+        invoke fpick.picker_init
+
+        // Populate 30 entries so list is scrollable
+        px_light = 0
+        while px_light <u 30 do
+            a0 := st
+            addr @a1, s_file2
+            a2 = 9
+            a3 = 128
+            a4 = 0
+            invoke fpick.picker_add_entry
+            px_light += 1
+        end
+        a0 := st
+        invoke fpick.picker_finish_entries
+
+        addr @a0, g_pev
+        a1 = 0
+        a2 = proto.PointerEvent.SIZE
+        invoke mem.set
+
+        // +120 wheel detent -> scroll_row becomes 3
+        addr @t0, g_pev
+        t1 = proto.POINTER_SCROLL
+        mem32[t0 + proto.PointerEvent.kind] = t1:32
+        t1 = 120
+        mem32[t0 + proto.PointerEvent.scroll_y] = t1:32
+        a0 := st
+        a1 := t0
+        movi @a2, 7000000000
+        addr @a3, g_outcome
+        invoke fpick.picker_on_pointer
+        t0 = smem32[st + fpick.FilePickerState.scroll_row]
+        if t0 ~= 3 then
+            ok = 0
+        end
+
+        // Second +120 wheel detent -> scroll_row becomes 6
+        addr @t0, g_pev
+        a0 := st
+        a1 := t0
+        movi @a2, 7100000000
+        addr @a3, g_outcome
+        invoke fpick.picker_on_pointer
+        t0 = smem32[st + fpick.FilePickerState.scroll_row]
+        if t0 ~= 6 then
+            ok = 0
+        end
+
+        // -120 wheel detent -> scroll_row becomes 3
+        addr @t0, g_pev
+        movi @t1, -120
+        mem32[t0 + proto.PointerEvent.scroll_y] = t1:32
+        a0 := st
+        a1 := t0
+        movi @a2, 7200000000
+        addr @a3, g_outcome
+        invoke fpick.picker_on_pointer
+        t0 = smem32[st + fpick.FilePickerState.scroll_row]
+        if t0 ~= 3 then
+            ok = 0
+        end
+
+        // Two more -120 detents -> clamps cleanly at 0
+        addr @t0, g_pev
+        a0 := st
+        a1 := t0
+        movi @a2, 7300000000
+        addr @a3, g_outcome
+        invoke fpick.picker_on_pointer
+        addr @t0, g_pev
+        a0 := st
+        a1 := t0
+        movi @a2, 7400000000
+        addr @a3, g_outcome
+        invoke fpick.picker_on_pointer
+        t0 = smem32[st + fpick.FilePickerState.scroll_row]
+        if t0 ~= 0 then
+            ok = 0
+        end
+
+        if ok ~= 0 then
+            addr @a0, str_t10
+            a1 = 48
+            invoke harness.report_pass
+        else
+            fails += 1
+            addr @a0, str_t10
+            a1 = 48
+            invoke harness.report_fail
+        end
+
         a0 := fails
         invoke harness.exit_process
     end
@@ -957,6 +1200,9 @@ str_t4:           byte "4. PICK_SAVE_FILE overwrite match & confirm!"
 str_t5:           byte "5. Back/Forward/Up nav & breadcrumb jump!!!!"
 str_t6:           byte "6. 16pt L-shaped corner resize detection!"
 str_t7:           byte "7. offscreen ARGB render (Light & Dark themes)!"
+str_t8:           byte "8. '.' and '..' path normalization & root!!!"
+str_t9:           byte "9. default_name prefix strip & '..' rejection!!!!"
+str_t10:          byte "10. +/-120 scroll wheel sign & +3 row step!!!!!!"
 
 s_home:           byte "/Home"
 s_root:           byte "/"
@@ -964,6 +1210,11 @@ s_home_proj:      byte "/Home/Projects"
 s_home_proj_ruby: byte "/Home/Projects/ruby"
 s_home_docs:      byte "/Home/Documents"
 s_docs_report:    byte "/Home/Documents/report.txt"
+s_dotdot_path:    byte "/Home/./Projects/../Documents/sub/.."
+s_root_clamp:     byte "/Home/../../.."
+s_prefixed_name:  byte "/Home/Docs/report.txt"
+s_bad_dotdot:     byte "foo/.."
+s_bad_dot:        byte "."
 s_file10:         byte "file10.txt"
 s_file2:          byte "file2.txt"
 s_alpha:          byte "alpha.txt"

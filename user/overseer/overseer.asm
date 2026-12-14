@@ -430,7 +430,8 @@ region bss, write, nobits, align=16
     k_storage_port:  reserve u64
     k_storage_vinfo: reserve u8[sproto.VolumeInfo.SIZE]
     k_storage_oinfo: reserve u8[sproto.ObjectInfo.SIZE]
-    k_ray_gfs_cli:   reserve u64
+    k_ray_gfs_cli:    reserve u64
+    k_ray_gfs_app_ro: reserve u64
     k_shell_gfs_cli: reserve u64
     k_init_lua_h:    reserve u64
     k_rng_dev_h:    reserve u64
@@ -6690,7 +6691,8 @@ _start:
                 t1 = mem64[t0 + 8]
                 mem64[stack + frame.sh_ctl] = t1
 
-                // 5. Derive fresh per-shell GFS Storage ChannelEnd (user namespace or root fallback)
+                // 5. Derive fresh per-shell GFS Storage ChannelEnd (user namespace with /Applications [RW])
+                a0 = 1
                 invoke overseer_derive_user_namespace
                 if r0 ~= 0 then
                     mem64[stack + frame.gfs_h] = r0
@@ -8310,14 +8312,17 @@ _start:
             ret
         end
 
-    // overseer_derive_user_namespace() -> ret0 = derived Namespace View ChannelEnd handle (0 on fallback)
+    // overseer_derive_user_namespace(apps_rw) -> ret0 = derived Namespace View ChannelEnd handle (0 on fallback)
+    // apps_rw != 0 binds /Applications [RW] (for shell.exe & emerald/Files.app);
+    // apps_rw == 0 binds /Applications [RO] (pre-attenuated namespace for general storage_folder apps).
     align 4
     overseer_derive_user_namespace:
         do
-            let bcnt @ abi.s0, rw_r @ abi.s1, ro_r @ abi.s2, rec @ abi.s3, on_disk @ abi.s4
+            let bcnt @ abi.s0, rw_r @ abi.s1, ro_r @ abi.s2, rec @ abi.s3, on_disk @ abi.s4, apps_rw @ abi.s5
             let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
             let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0
-            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, align 16
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, abi.s5, align 16
+                apps_rw := a0
                 addr @t0, k_storage_chan_h
                 a0 = mem64[t0]
                 if a0 == 0 then
@@ -8446,13 +8451,17 @@ _start:
                 invoke overseer_try_add_binding
                 bcnt := r0
 
-                // 6. Applications -> /Applications [RW] (drop .app to install, delete to uninstall)
+                // 6. Applications -> /Applications [RW when apps_rw != 0, else RO]
                 a0 := bcnt
                 addr @a1, str_dir_apps
                 a2 = 12
                 addr @a3, str_dir_apps
                 a4 = 12
-                a5 := rw_r
+                if apps_rw ~= 0 then
+                    a5 := rw_r
+                else
+                    a5 := ro_r
+                end
                 invoke overseer_try_add_binding
                 bcnt := r0
 
@@ -15115,14 +15124,23 @@ _start:
                         addr @a2, quota_buf
                         invoke usys.u_syscall5
 
-                        // Derive per-user 7-mount Namespace View for emerald.exe Slot 6 (fallback escrowed/derive_root on minimal test disks)!
+                        // Derive per-user 7-mount Namespace View for emerald.exe Slot 6 (/Applications [RW]) & Slot 15 (/Applications [RO])!
                         addr @t0, k_ray_gfs_cli
                         t1 = 0
                         mem64[t0] = t1
+                        addr @t0, k_ray_gfs_app_ro
+                        mem64[t0] = t1
+                        a0 = 1
                         invoke overseer_derive_user_namespace
                         if r0 ~= 0 then
                             addr @t0, k_ray_gfs_cli
                             mem64[t0] = r0
+                            a0 = 0
+                            invoke overseer_derive_user_namespace
+                            if r0 ~= 0 then
+                                addr @t0, k_ray_gfs_app_ro
+                                mem64[t0] = r0
+                            end
                         else
                             addr @t0, k_ray_gfs_cli
                             t1 = 0
@@ -15314,6 +15332,22 @@ _start:
                             r_d += 1
                         end
 
+                        addr @a0, k_ray_gfs_app_ro
+                        t1 = mem64[a0]
+                        if t1 ~= 0 then
+                            t0 += st.HandleGrant.SIZE
+                            mem64[t0 + st.HandleGrant.src_handle] = t1
+                            t1 = 15
+                            mem32[t0 + st.HandleGrant.dst_slot] = t1:32
+                            movi @t1, typ.RIGHT_ALL
+                            mem32[t0 + st.HandleGrant.rights_mask] = t1:32
+                            t1 = st.GRANT_MOVE
+                            mem32[t0 + st.HandleGrant.flags] = t1:32
+                            t1 = 0
+                            mem32[t0 + st.HandleGrant.pad] = t1:32
+                            r_d += 1
+                        end
+
                         // Compute emerald.exe entry_arg (bit 0 = --remote-dev via boot.toml [policy].remote_dev or SysPage boot_flags bit 2)
                         a1 = 0
                         addr @a0, k_boot_policy
@@ -15363,6 +15397,8 @@ _start:
                             addr @t0, k_ray_gfs_cli
                             t1 = 0
                             mem64[t0] = t1                  // moved into emerald Slot 6
+                            addr @t0, k_ray_gfs_app_ro
+                            mem64[t0] = t1                  // moved into emerald Slot 15
                             addr @t0, k_ray_proc_h
                             a0 = mem64[t0]
                             a1 = 7
@@ -15380,6 +15416,8 @@ _start:
                             a1 := r_e
                             invoke usys.u_syscall5
                             addr @a0, k_ray_gfs_cli
+                            invoke overseer_close_h
+                            addr @a0, k_ray_gfs_app_ro
                             invoke overseer_close_h
                             addr @a0, k_ray_ctl_h
                             invoke overseer_close_h
