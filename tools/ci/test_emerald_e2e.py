@@ -519,7 +519,7 @@ def run_virtio_gpu_suite(arch: str, save_dir: str | None) -> None:
             pos = len(out)
             qmp.click(105, 14, w, h)
             time.sleep(0.25)
-            qmp.click(130, 156, w, h)  # Quit Showcase (row 3: y=143..169)
+            qmp.click(130, 121, w, h)  # Quit Showcase (row 2 after Preferences + sep: y=108..134)
             # Wait for at least 3 close beacons from Porygon
             deadline = time.monotonic() + 8.0
             while out[pos:].count("[porygon] closed") < 3 and time.monotonic() < deadline:
@@ -601,12 +601,12 @@ def run_virtio_gpu_suite(arch: str, save_dir: str | None) -> None:
                 return cnt
 
             apps_ink_100 = _bright_ink_count(dw, dp, 12, 4, 130, 24)
-            # Click "Larger" (130%) text scale pill in Quick Settings Row 6 (x=748+16+160+38=962, y=32+258+12=302)
+            # Click "Larger" (130%) text scale pill in Display & Appearance popover (x=962, y=254..284 -> 269)
             pos = len(out)
-            qmp.click(962, 302, w, h)
+            qmp.click(962, 269, w, h)
             ok, out = read_since(fd, pos, "text_scale=2", out, timeout=8.0)
             if not ok:
-                raise RuntimeError(f"Quick Settings Larger text_scale=2 did not apply\n--- serial tail ---\n{out[pos:]}")
+                raise RuntimeError(f"Display & Appearance Larger text_scale=2 did not apply\n--- serial tail ---\n{out[pos:]}")
             time.sleep(0.45)
             ppm_qs_ts = os.path.join(td, "06b_text_scale_larger.ppm")
             qmp.screendump(ppm_qs_ts)
@@ -620,12 +620,25 @@ def run_virtio_gpu_suite(arch: str, save_dir: str | None) -> None:
                     f"default={apps_ink_100} px vs larger={apps_ink_130} px"
                 )
             print(
-                f"  [PASS 5/8] Wingull Quick Settings switched live to Dark + Purple + Larger 130% text "
+                f"  [PASS 5/8] Wingull Display & Appearance switched live to Dark + Purple + Larger 130% text "
                 f"(dark_wp={dark_wp}, apps_ink={apps_ink_100}->{apps_ink_130} px)"
             )
 
-            # Close Quick Settings popover by clicking top-right indicator again
-            qmp.click(985, 14, w, h)
+            # 5b. Click Live System Resources mini-monitor icon (x=905, y=14) -> verify live telemetry card renders!
+            qmp.click(905, 14, w, h)
+            time.sleep(0.55)  # allow 250ms first CPU% delta sample to render!
+            ppm_res = os.path.join(td, "05b_resources_popover.ppm")
+            qmp.screendump(ppm_res)
+            if save_dir:
+                save_ppm_as_png(ppm_res, os.path.join(save_dir, "05b_resources_popover.png"))
+            rw, rh, rp = parse_ppm(ppm_res)
+            res_colors = distinct_colors(rw, rp, 644, 36, 948, 386)
+            if res_colors < 15:
+                raise RuntimeError(f"Wingull Live System Resources popover rendered too few colors: {res_colors}")
+            print(f"  [PASS 5b]  Wingull Live System Resources mini-monitor rendered live telemetry (colors={res_colors})")
+
+            # Close Resources popover cleanly via Escape (reverts Wingull timer to 0% idle RTC sleep)
+            qmp.send_keys(["esc"], hold_ms=30)
             time.sleep(0.25)
 
             # 6. Open Wingull Applications Launcher (top-left "Applications"), search & launch Calculator.app!
@@ -706,20 +719,19 @@ def run_virtio_gpu_suite(arch: str, save_dir: str | None) -> None:
             time.sleep(0.20)
             print("  [PASS 7b]  Real-time /Applications/ live sync verified (catalog 9 -> 8 -> 9 on Dock + Wingull)")
 
-            # 8. Open Wingull Quick Settings -> click Shut Down -> clean overseer power off!
+            # 8. Open Wingull [Ω] primary system menu -> click Shut Down… -> clean overseer power off!
             pos = len(out)
-            qmp.click(985, 14, w, h)
-            ok, out = read_since(fd, pos, "[porygon] opened Wingull", out, timeout=5.0)
-            time.sleep(0.25)
-            # Shut Down button inside Quick Settings card (x=848, y=244)
-            qmp.click(848, 244, w, h)
+            qmp.click(20, 14, w, h)
+            time.sleep(0.30)
+            # Shut Down… is row 8 in POPOVER_OMEGA (OMEGA_Y=32 + row_y[8]=250 + 13 = 295)
+            qmp.click(110, 295, w, h)
             ok, out = read_since(fd, pos, "[overseer] powering off", out, timeout=10.0)
             if not ok:
-                raise RuntimeError(f"Wingull Shut Down did not reach overseer power off\n--- serial tail ---\n{out[pos:]}")
+                raise RuntimeError(f"Wingull [Ω] Shut Down did not reach overseer power off\n--- serial tail ---\n{out[pos:]}")
             rc = p.wait(timeout=8.0)
             if rc != expected_rc:
                 raise RuntimeError(f"expected clean QEMU exit rc={expected_rc}, got {rc}")
-            print(f"  [PASS 8/8] Wingull Shut Down cleanly tore down Emerald & powered off via overseer (rc={rc})")
+            print(f"  [PASS 8/8] Wingull [Ω] Shut Down cleanly tore down Emerald & powered off via overseer (rc={rc})")
         finally:
             if qmp is not None:
                 try:
