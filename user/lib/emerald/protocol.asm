@@ -76,6 +76,23 @@ CFG_FLAG_REDUCE_MOTION    = 1
 CFG_FLAG_TEXT_SCALE_SHIFT = 1                   // bits 1..2: 0=Default(100%), 1=Large(115%), 2=Larger(130%)
 CFG_FLAG_TEXT_SCALE_MASK  = 6
 
+// ---- PrefsRequest Header Flags (SHELL_SET_PREFS header.flags) ----
+PREF_FLAG_DIM_WALLPAPER   = 1                   // bit 0: 0=off, 1=dim wallpaper in Dark style
+PREF_FLAG_DIM_VALID       = 2                   // bit 1: 1=apply dim_wallpaper, 0=unchanged (legacy/VOPR safe)
+
+// ---- Wallpaper Fit Modes (SHELL_SET_WALLPAPER header.flags bits 0..1) ----
+WP_FIT_ZOOM               = 0
+WP_FIT_CENTERED           = 1
+WP_FIT_SPANNED            = 2
+
+// ---- Wallpaper Builtin / Solid / Control Aux Codes (SHELL_SET_WALLPAPER header.aux when handle == 0) ----
+WP_AUX_AUTO               = 0
+WP_AUX_DAY                = 1
+WP_AUX_NIGHT              = 2
+WP_AUX_SOLID_ACCENT       = 3
+WP_AUX_FIT_ONLY           = 0xFE000000          // update fit mode only (flags & 3), preserve active wallpaper
+WP_AUX_SOLID_RGB_MASK     = 0xFF000000          // when (aux & 0xFF000000) == 0xFF000000, aux is 0xFFRRGGBB solid color
+
 // ---- Pixel Formats ----
 PIXEL_XRGB8888         = 0
 PIXEL_ARGB8888_PREMUL  = 1

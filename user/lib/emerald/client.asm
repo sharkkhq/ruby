@@ -939,8 +939,7 @@ region text, align=16
                 addr_stack @t0, frame.req
                 t1 = proto.SHELL_SET_PREFS
                 mem16[t0 + proto.Header.kind] = t1
-                t1 = 0
-                mem16[t0 + proto.Header.flags] = t1
+                // Preserve caller's header.flags (e.g. PREF_FLAG_DIM_VALID | PREF_FLAG_DIM_WALLPAPER)
                 t1 = proto.PrefsRequest.SIZE
                 mem32[t0 + proto.Header.size] = t1:32
                 t1 = 0
