@@ -132,6 +132,7 @@ POINTER_DOWN           = 4
 POINTER_UP             = 5
 POINTER_SCROLL         = 6
 POINTER_CANCEL         = 7
+POINTER_DRAG_MOVE      = 8                      // Hover-drag motion over target surface (spring-loaded folders)
 
 // ---- Client -> Porygon Message Kinds ----
 MSG_OPEN               = 1                      // OpenRequest
@@ -473,7 +474,7 @@ end
 assert LaunchArgsRequest.SIZE == 344
 
 struct DragRequest, layout=c
-    header:            Header                   // +0x00 (16 B; serial = live press_serial)
+    header:            Header                   // +0x00 (16 B; serial = live press_serial, aux = optional drag_count: 0/1=single, >=2=multi-item stack)
     kind:              u32                      // +0x10 1=app_bundle, 2=file, 3=text
     payload_len:       u32                      // +0x14 0..255
     payload:           u8[256]                  // +0x18 e.g. "/Applications/Showcase.app" or "/Home/Documents/readme.txt"
@@ -559,7 +560,7 @@ assert DisplayInfoMsg.SIZE == 80
 struct DataOfferRequest, layout=c
     header:            Header                   // +0x00 (16 B; aux = OFFER_*, serial = press_serial for OFFER_DRAG)
     type_count:        u32                      // +0x10 1..MAX_OFFER_TYPES (8)
-    reserved:          u32                      // +0x14 0
+    reserved:          u32                      // +0x14 optional drag_count for OFFER_DRAG (0/1=single, >=2=multi-item stack; 0 for clipboard)
     types:             u8[256]                  // +0x18 8 x 32-byte NUL-padded ASCII MIME strings
     ghost_icon:        u8[32]                   // +0x118 optional drag ghost icon name
     ghost_label:       u8[64]                   // +0x138 optional drag ghost label

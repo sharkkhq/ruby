@@ -212,6 +212,15 @@ contract begin_drag
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
     outputs   abi.ret0
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, abi.syscall_clobbers, flags
+    stack_max 640
+    stack_net 0
+end
+
+// hydro: function begin_drag_count(channel: u64, press_serial: u32, kind: u32, payload_ptr: *const u8, payload_len: u32, drag_count: u32): i64
+contract begin_drag_count
+    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5
+    outputs   abi.ret0
+    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, abi.syscall_clobbers, flags
     stack_max 576
     stack_net 0
 end
@@ -820,19 +829,33 @@ region text, align=16
         end
 
     // begin_drag(channel, press_serial, kind, payload_ptr, payload_len) -> err
-    // Builds DragRequest, clamps payload_len <= MAX_DRAG_PAYLOAD (255), and sends MSG_BEGIN_DRAG.
+    // Backward-compatible single-item drag wrapper (sets Header.aux = 0).
     align 4
     begin_drag:
         do
-            let channel @ abi.s0, serial_v @ abi.s1, kind_v @ abi.s2, pay_p @ abi.s3, pay_l @ abi.s4
-            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4
+            let a5 @ abi.arg5
+            frame save abi.lr, align 16
+                a5 = 0
+                invoke begin_drag_count
+            end
+            ret
+        end
+
+    // begin_drag_count(channel, press_serial, kind, payload_ptr, payload_len, drag_count) -> err
+    // Builds DragRequest (Header.aux = drag_count), clamps payload_len <= MAX_DRAG_PAYLOAD (255), and sends MSG_BEGIN_DRAG.
+    align 4
+    begin_drag_count:
+        do
+            let channel @ abi.s0, serial_v @ abi.s1, kind_v @ abi.s2, pay_p @ abi.s3, pay_l @ abi.s4, cnt_v @ abi.s5
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
             let t0 @ abi.t0, t1 @ abi.t1
-            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(req: u8[proto.DragRequest.SIZE]), align 16
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, abi.s5, locals(req: u8[proto.DragRequest.SIZE]), align 16
                 channel := a0
                 serial_v:32 := a1:32
                 kind_v:32 := a2:32
                 pay_p := a3
                 pay_l:32 := a4:32
+                cnt_v:32 := a5:32
                 if pay_p == 0 then
                     pay_l = 0
                 end
@@ -850,6 +873,7 @@ region text, align=16
                 t1 = proto.DragRequest.SIZE
                 mem32[t0 + proto.Header.size] = t1:32
                 mem32[t0 + proto.Header.serial] = serial_v:32
+                mem32[t0 + proto.Header.aux] = cnt_v:32
                 mem32[t0 + proto.DragRequest.kind] = kind_v:32
                 mem32[t0 + proto.DragRequest.payload_len] = pay_l:32
 
