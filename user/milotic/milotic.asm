@@ -585,6 +585,10 @@ region rodata, alloc, align=16
         incbin "user/lib/milotic/styles/system.css"
     sys_css_end:
 
+    sdk_ui_lua_start:
+        incbin "user/lib/milotic/kahlua/sdk_ui.lua"
+    sdk_ui_lua_end:
+
     sdk_lua_start:
         incbin "user/milotic/sdk.lua"
     sdk_lua_end:
@@ -7263,7 +7267,15 @@ end
             addr @t0, rstate
             mem64[t0 + RuntimeState.port_h] = r0
 
-            // 9a. Evaluate embedded RO Milotic Lua App SDK prelude (sdk.lua)
+            // 9a. Evaluate embedded RO portable Milotic UI SDK prelude (sdk_ui.lua),
+            //     then Ruby/Emerald OS extensions (sdk.lua)
+            addr @a0, sdk_ui_lua_start
+            addr @a1, sdk_ui_lua_end
+            a1 -= a0
+            if a1 ~= 0 then
+                movi @a2, rcore.KAHLUA_INIT_FUEL
+                invoke eval_kahlua_checked
+            end
             addr @a0, sdk_lua_start
             addr @a1, sdk_lua_end
             a1 -= a0
