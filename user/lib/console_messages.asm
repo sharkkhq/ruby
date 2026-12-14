@@ -14,6 +14,7 @@ H_SHELL_AGENT      = (1 << 16) | 5          // optional agent.exe ChannelEnd
 H_SHELL_NETD       = (1 << 16) | 6          // optional netd control ChannelEnd (client 1)
 H_SHELL_GFS_ROOT   = (1 << 16) | 7          // optional GeodeFS (GFS) root DirHandle (Wave 3B)
 H_SHELL_INIT_LUA   = (1 << 16) | 8          // optional initrd default init.lua RO VMO (Wave 3B)
+H_SHELL_TERM_CTL   = (1 << 16) | 9          // optional Terminal.app control ChannelEnd (CON_OP_RESIZE / CON_OP_HANGUP)
 
 // Isolated agent.exe (spawned by PID 1 overseer; ZERO console/fs/dev handles):
 H_AGENT_SHELL      = (1 << 16) | 3          // shell.exe framed ChannelEnd

@@ -55,6 +55,17 @@ SHARED_FUTEX    = 64
 MAX_USERS           = 8
 ARGON2_WORK_BYTES   = 2097152       // 2 MiB (m_cost = 2048 KiB)
 
+MAX_DESK_SHELLS          = 32
+KEY_DESK_SHELL_PROC_BASE = 64       // 64..95:  SIG_PROC_TERMINATED -> reap desktop shell Job
+KEY_DESK_SHELL_CTL_BASE  = 96       // 96..127: SIG_READABLE -> service shell control verbs
+
+struct DeskShellSlot, layout=c
+    job_h:  u64                     // +0x00
+    proc_h: u64                     // +0x08
+    ctl_h:  u64                     // +0x10
+end
+assert DeskShellSlot.SIZE == 24
+
 struct UserRecord, layout=c
     name:           u8[32]          // +0x00
     display_name:   u8[64]          // +0x20
@@ -158,6 +169,9 @@ str_verb_spawn_clock: byte "start clock", 0
 str_verb_spawn_kahlua: byte "start lua", 0
 str_verb_spawn_bin: byte "start /System/Commands/", 0
 str_verb_spawn_upd: byte "start /System/Commands/update.exe", 0
+str_verb_spawn_shell: byte "spawn_shell", 0
+str_rep_ok_plain:   byte "ok", 0
+str_rep_err_plain:  byte "err", 0
 str_verb_upg_net: byte "upgrade network", 0
 str_verb_upg_stor: byte "upgrade storage", 0
 str_verb_fk_net: byte "fault-kill-net", 0
@@ -385,6 +399,9 @@ region bss, write, nobits, align=16
     k_job_h:        reserve u64
     k_proc_h:       reserve u64
     k_ctl_h:        reserve u64
+    k_active_job_h: reserve u64
+    k_active_ctl_h: reserve u64
+    k_desk_shells:  reserve u8[MAX_DESK_SHELLS * DeskShellSlot.SIZE]
     k_msg_buf:      reserve u8[256]
     k_rep_buf:      reserve u8[256]
     k_gr_one:       reserve u8[st.HandleGrant.SIZE]
@@ -5390,8 +5407,12 @@ _start:
                     mem32[t0 + ipc.ChanMsgDesc.handles_len] = t1:32
                 end
                 a0 = sc.SYS_CHAN_SEND
-                addr @t1, k_ctl_h
+                addr @t1, k_active_ctl_h
                 a1 = mem64[t1]
+                if a1 == 0 then
+                    addr @t1, k_ctl_h
+                    a1 = mem64[t1]
+                end
                 addr @a2, k_chan_desc
                 invoke usys.u_syscall5
                 r0 := r1
@@ -6480,12 +6501,408 @@ _start:
             ret
         end
 
-    // overseer_kill_all_jobs() — kills & closes shell, agent, netd Jobs and session handles
+    // overseer_reap_desk_shell(arg0=slot_idx) — cleanly unbinds, kills & closes one desktop shell slot
+    align 4
+    overseer_reap_desk_shell:
+        do
+            let idx @ abi.s0, slot_p @ abi.s1
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let t0 @ abi.t0, t1 @ abi.t1
+            frame save abi.lr, abi.s0, abi.s1, align 16
+                idx := a0
+                if idx >=u MAX_DESK_SHELLS then
+                    goto .done
+                end
+                movi @t0, DeskShellSlot.SIZE
+                t0 *= idx
+                addr @slot_p, k_desk_shells
+                slot_p += t0
+
+                a2 = mem64[slot_p + DeskShellSlot.ctl_h]
+                if a2 ~= 0 then
+                    addr @t0, k_sup_pt_h
+                    a1 = mem64[t0]
+                    if a1 ~= 0 then
+                        a0 = sc.SYS_PORT_BIND
+                        a3 = 0
+                        a4 := idx
+                        a4 += KEY_DESK_SHELL_CTL_BASE
+                        a5 = ipc.PORT_BIND_UNBIND
+                        invoke usys.u_syscall5
+                    end
+                    a0 := slot_p
+                    a0 += DeskShellSlot.ctl_h
+                    invoke overseer_close_h
+                end
+
+                a0 = mem64[slot_p + DeskShellSlot.proc_h]
+                if a0 ~= 0 then
+                    a1 := idx
+                    a1 += KEY_DESK_SHELL_PROC_BASE
+                    invoke overseer_unbind_proc
+                end
+
+                a0 := slot_p
+                a0 += DeskShellSlot.job_h
+                a1 := slot_p
+                a1 += DeskShellSlot.proc_h
+                invoke overseer_kill_job
+            .done:
+            end
+            ret
+        end
+
+    // overseer_spawn_desk_shell(arg0=hcnt) — handles "spawn_shell" on k_ray_ctl_h
+    // Expects exact hcnt == 2 in k_h_rx[0..1]: [0]=shell_io (OBJ_BYTE_STREAM), [1]=shell_term_ctl (OBJ_CHANNEL_END).
+    // Replies "ok" or "err" on k_ray_ctl_h; closes all handles cleanly on any failure (zero leaks).
+    align 4
+    overseer_spawn_desk_shell:
+        do
+            let hcnt @ abi.s0, io_h @ abi.s1, tctl_h @ abi.s2, slot_i @ abi.s3, job_h @ abi.s4, ov_ctl @ abi.s5
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, abi.s5, locals(sh_ctl: u64, gfs_h: u64, proc_h: u64, gcnt: u64), align 16
+                hcnt := a0
+                io_h = 0
+                tctl_h = 0
+                slot_i = MAX_DESK_SHELLS
+                job_h = 0
+                ov_ctl = 0
+                t0 = 0
+                mem64[stack + frame.sh_ctl] = t0
+                mem64[stack + frame.gfs_h] = t0
+                mem64[stack + frame.proc_h] = t0
+                mem64[stack + frame.gcnt] = t0
+
+                // 1. Validate exact hcnt == 2; close unexpected handles on mismatch
+                if hcnt ~= 2 then
+                    a2 = 0
+                    while a2 <u hcnt do
+                        addr @t0, k_h_rx
+                        t1 := a2
+                        t1 <<= 3
+                        a1 = mem64[t0 + t1]
+                        if a1 ~= 0 then
+                            a0 = sc.SYS_HANDLE_CLOSE
+                            invoke usys.u_syscall5
+                        end
+                        a2 += 1
+                    end
+                    goto .reply_err
+                end
+
+                addr @t0, k_h_rx
+                io_h = mem64[t0 + 0]
+                tctl_h = mem64[t0 + 8]
+                if io_h == 0 then
+                    goto .fail
+                end
+                if tctl_h == 0 then
+                    goto .fail
+                end
+
+                // Inspect both caller-supplied handles before trusting them
+                a0 = sc.SYS_HANDLE_INSPECT
+                a1 := io_h
+                a2 = 0
+                invoke usys.u_syscall5
+                if r1 ~= err.OK then
+                    goto .fail
+                end
+                r0 &= 0xFFFF
+                if r0 ~= typ.OBJ_BYTE_STREAM then
+                    goto .fail
+                end
+
+                a0 = sc.SYS_HANDLE_INSPECT
+                a1 := tctl_h
+                a2 = 0
+                invoke usys.u_syscall5
+                if r1 ~= err.OK then
+                    goto .fail
+                end
+                r0 &= 0xFFFF
+                if r0 ~= typ.OBJ_CHANNEL_END then
+                    goto .fail
+                end
+
+                // 2. Allocate free DeskShellSlot
+                a0 = 0
+                while a0 <u MAX_DESK_SHELLS do
+                    movi @t0, DeskShellSlot.SIZE
+                    t0 *= a0
+                    addr @t1, k_desk_shells
+                    t1 += t0
+                    a1 = mem64[t1 + DeskShellSlot.job_h]
+                    if a1 == 0 then
+                        slot_i := a0
+                        break
+                    end
+                    a0 += 1
+                end
+                if slot_i >=u MAX_DESK_SHELLS then
+                    goto .fail
+                end
+
+                // 3. Create bounded child Job (32..256 MiB RAM-scaled, 96 max handles)
+                a0 = sc.SYS_JOB_CREATE
+                movi @a1, H_ROOT_JOB
+                a2 = 0
+                invoke usys.u_syscall5
+                if r1 ~= err.OK then
+                    goto .fail
+                end
+                job_h := r0
+
+                movi @a0, 33554432
+                a1 = 4
+                movi @a2, 268435456
+                invoke overseer_scale_quota
+                addr @t0, quota_buf
+                mem64[t0 + st.JobQuotaDesc.mem_limit] = r0
+                t1 = 100
+                mem32[t0 + st.JobQuotaDesc.cpu_weight] = t1:32
+                t1 = 96
+                mem32[t0 + st.JobQuotaDesc.max_handles] = t1:32
+                t1 = 0
+                mem64[t0 + st.JobQuotaDesc.cpu_mask] = t1
+                mem64[t0 + st.JobQuotaDesc.flags] = t1
+                a0 = sc.SYS_JOB_SET_QUOTA
+                a1 := job_h
+                addr @a2, quota_buf
+                invoke usys.u_syscall5
+                if r1 ~= err.OK then
+                    goto .fail
+                end
+
+                // 4. Create control ChannelEnd pair [ov_ctl, sh_ctl]
+                a0 = sc.SYS_CHAN_CREATE
+                movi @a1, H_ROOT_JOB
+                a2 = 8
+                a3 = 0
+                addr @a4, m5_ends
+                invoke usys.u_syscall5
+                if r1 ~= err.OK then
+                    goto .fail
+                end
+                addr @t0, m5_ends
+                ov_ctl = mem64[t0 + 0]
+                t1 = mem64[t0 + 8]
+                mem64[stack + frame.sh_ctl] = t1
+
+                // 5. Derive fresh per-shell GFS Storage ChannelEnd (user namespace or root fallback)
+                invoke overseer_derive_user_namespace
+                if r0 ~= 0 then
+                    mem64[stack + frame.gfs_h] = r0
+                else
+                    addr @t0, k_storage_chan_h
+                    a0 = mem64[t0]
+                    if a0 ~= 0 then
+                        addr @a1, k_storage_port
+                        a2 = 1
+                        movi @a3, typ.RIGHT_READ | typ.RIGHT_WRITE | typ.RIGHT_ENUMERATE | typ.RIGHT_INSPECT | typ.RIGHT_FLUSH
+                        invoke storage.derive_root
+                        if r1 == err.OK then
+                            mem64[stack + frame.gfs_h] = r0
+                        end
+                    end
+                end
+
+                // 6. Build HandleGrants:
+                //    Slot 3 = sh_ctl (GRANT_MOVE)
+                //    Slot 4 = io_h   (GRANT_MOVE)
+                //    Slot 9 = tctl_h (GRANT_MOVE)
+                //    Slot 7 = gfs_h  (GRANT_MOVE, optional)
+                //    Slot 8 = k_init_lua_h (GRANT_DUP, optional)
+                addr @t0, grants_buf
+                t1 = mem64[stack + frame.sh_ctl]
+                mem64[t0 + st.HandleGrant.src_handle] = t1
+                t1 = 3
+                mem32[t0 + st.HandleGrant.dst_slot] = t1:32
+                movi @t1, typ.RIGHT_ALL
+                mem32[t0 + st.HandleGrant.rights_mask] = t1:32
+                t1 = st.GRANT_MOVE
+                mem32[t0 + st.HandleGrant.flags] = t1:32
+                t1 = 0
+                mem32[t0 + st.HandleGrant.pad] = t1:32
+
+                t0 += st.HandleGrant.SIZE
+                mem64[t0 + st.HandleGrant.src_handle] = io_h
+                t1 = 4
+                mem32[t0 + st.HandleGrant.dst_slot] = t1:32
+                movi @t1, typ.RIGHT_ALL
+                mem32[t0 + st.HandleGrant.rights_mask] = t1:32
+                t1 = st.GRANT_MOVE
+                mem32[t0 + st.HandleGrant.flags] = t1:32
+                t1 = 0
+                mem32[t0 + st.HandleGrant.pad] = t1:32
+
+                t0 += st.HandleGrant.SIZE
+                mem64[t0 + st.HandleGrant.src_handle] = tctl_h
+                t1 = 9
+                mem32[t0 + st.HandleGrant.dst_slot] = t1:32
+                movi @t1, typ.RIGHT_ALL
+                mem32[t0 + st.HandleGrant.rights_mask] = t1:32
+                t1 = st.GRANT_MOVE
+                mem32[t0 + st.HandleGrant.flags] = t1:32
+                t1 = 0
+                mem32[t0 + st.HandleGrant.pad] = t1:32
+
+                a2 = 3
+                a1 = mem64[stack + frame.gfs_h]
+                if a1 ~= 0 then
+                    t0 += st.HandleGrant.SIZE
+                    mem64[t0 + st.HandleGrant.src_handle] = a1
+                    t1 = 7
+                    mem32[t0 + st.HandleGrant.dst_slot] = t1:32
+                    movi @t1, typ.RIGHT_ALL
+                    mem32[t0 + st.HandleGrant.rights_mask] = t1:32
+                    t1 = st.GRANT_MOVE
+                    mem32[t0 + st.HandleGrant.flags] = t1:32
+                    t1 = 0
+                    mem32[t0 + st.HandleGrant.pad] = t1:32
+                    a2 += 1
+                end
+
+                addr @a0, k_init_lua_h
+                a1 = mem64[a0]
+                if a1 ~= 0 then
+                    t0 += st.HandleGrant.SIZE
+                    mem64[t0 + st.HandleGrant.src_handle] = a1
+                    t1 = 8
+                    mem32[t0 + st.HandleGrant.dst_slot] = t1:32
+                    movi @t1, typ.RIGHT_READ | typ.RIGHT_MAP
+                    mem32[t0 + st.HandleGrant.rights_mask] = t1:32
+                    t1 = 0
+                    mem32[t0 + st.HandleGrant.flags] = t1:32
+                    t1 = 0
+                    mem32[t0 + st.HandleGrant.pad] = t1:32
+                    a2 += 1
+                end
+                mem64[stack + frame.gcnt] = a2
+
+                // 7. Spawn shell.exe (H_CHECK_IMG)
+                addr @t0, desc_buf
+                addr @t1, grants_buf
+                mem64[t0 + st.ProcSpawnDesc.grants_ptr] = t1
+                t1 = mem64[stack + frame.gcnt]
+                mem32[t0 + st.ProcSpawnDesc.grants_len] = t1:32
+                t1 = 0
+                mem32[t0 + st.ProcSpawnDesc.flags] = t1:32
+                mem64[t0 + st.ProcSpawnDesc.entry_arg] = t1
+                movi @t1, 32768
+                mem64[t0 + st.ProcSpawnDesc.stack_bytes] = t1
+                t1 = 0
+                mem64[t0 + st.ProcSpawnDesc.bootstrap_vmo] = t1
+                mem64[t0 + st.ProcSpawnDesc.exception_port] = t1
+                addr @t1, str_shell_gex
+                mem64[t0 + st.ProcSpawnDesc.name_ptr] = t1
+                t1 = 9
+                mem32[t0 + st.ProcSpawnDesc.name_len] = t1:32
+                t1 = 0
+                mem32[t0 + st.ProcSpawnDesc.pad] = t1:32
+
+                a0 = sc.SYS_PROC_SPAWN
+                a1 := job_h
+                movi @a2, H_CHECK_IMG
+                addr @a3, desc_buf
+                invoke usys.u_syscall5
+                if r1 ~= err.OK then
+                    goto .fail
+                end
+                mem64[stack + frame.proc_h] = r0
+                // Moved handles are now owned by child shell.exe!
+                io_h = 0
+                tctl_h = 0
+                t0 = 0
+                mem64[stack + frame.sh_ctl] = t0
+                mem64[stack + frame.gfs_h] = t0
+
+                // 8. Record slot and bind proc_h + ov_ctl onto k_sup_pt_h
+                movi @t0, DeskShellSlot.SIZE
+                t0 *= slot_i
+                addr @t1, k_desk_shells
+                t1 += t0
+                mem64[t1 + DeskShellSlot.job_h] = job_h
+                a0 = mem64[stack + frame.proc_h]
+                mem64[t1 + DeskShellSlot.proc_h] = a0
+                mem64[t1 + DeskShellSlot.ctl_h] = ov_ctl
+
+                a1 := slot_i
+                a1 += KEY_DESK_SHELL_PROC_BASE
+                invoke overseer_bind_proc
+
+                a0 = sc.SYS_PORT_BIND
+                addr @t0, k_sup_pt_h
+                a1 = mem64[t0]
+                a2 := ov_ctl
+                a3 = ipc.SIG_READABLE
+                a4 := slot_i
+                a4 += KEY_DESK_SHELL_CTL_BASE
+                a5 = 0
+                invoke usys.u_syscall5
+
+                addr @a0, str_rep_ok_plain
+                a1 = 2
+                invoke overseer_ray_reply
+                goto .done
+
+            .fail:
+                if io_h ~= 0 then
+                    a0 = sc.SYS_HANDLE_CLOSE
+                    a1 := io_h
+                    invoke usys.u_syscall5
+                end
+                if tctl_h ~= 0 then
+                    a0 = sc.SYS_HANDLE_CLOSE
+                    a1 := tctl_h
+                    invoke usys.u_syscall5
+                end
+                a1 = mem64[stack + frame.sh_ctl]
+                if a1 ~= 0 then
+                    a0 = sc.SYS_HANDLE_CLOSE
+                    invoke usys.u_syscall5
+                end
+                a1 = mem64[stack + frame.gfs_h]
+                if a1 ~= 0 then
+                    a0 = sc.SYS_HANDLE_CLOSE
+                    invoke usys.u_syscall5
+                end
+                if ov_ctl ~= 0 then
+                    a0 = sc.SYS_HANDLE_CLOSE
+                    a1 := ov_ctl
+                    invoke usys.u_syscall5
+                end
+                if job_h ~= 0 then
+                    a0 = sc.SYS_JOB_KILL
+                    a1 := job_h
+                    invoke usys.u_syscall5
+                    a0 = sc.SYS_HANDLE_CLOSE
+                    a1 := job_h
+                    invoke usys.u_syscall5
+                end
+            .reply_err:
+                addr @a0, str_rep_err_plain
+                a1 = 3
+                invoke overseer_ray_reply
+            .done:
+            end
+            ret
+        end
+
+    // overseer_kill_all_jobs() — kills & closes shell, desktop shells, agent, netd Jobs and session handles
     align 4
     overseer_kill_all_jobs:
         do
+            let i @ abi.s0
             let a0 @ abi.arg0, a1 @ abi.arg1
-            frame save abi.lr, align 16
+            frame save abi.lr, abi.s0, align 16
+                i = 0
+                while i <u MAX_DESK_SHELLS do
+                    a0 := i
+                    invoke overseer_reap_desk_shell
+                    i += 1
+                end
                 addr @a0, k_job_h
                 addr @a1, k_proc_h
                 invoke overseer_kill_job
@@ -6737,9 +7154,13 @@ _start:
                 invoke overseer_streq
                 mem64[stack + frame.is_upd] = r0
 
-                // 3. Create bounded child Job parented to k_job_h (killing shell's Job kills all child panes!)
-                addr @t0, k_job_h
+                // 3. Create bounded child Job parented to active shell's Job (killing shell's Job kills all child panes!)
+                addr @t0, k_active_job_h
                 a1 = mem64[t0]
+                if a1 == 0 then
+                    addr @t0, k_job_h
+                    a1 = mem64[t0]
+                end
                 if a1 == 0 then
                     goto .fail
                 end
@@ -14059,7 +14480,7 @@ _start:
                 // Create overseer's single supervision Port & bind storage.exe (key=4) if online!
                 a0 = sc.SYS_PORT_CREATE
                 movi @a1, H_ROOT_JOB
-                a2 = 16
+                a2 = ipc.PORT_MAX_CQ
                 a3 = 0
                 invoke usys.u_syscall5
                 pt_h := r0
@@ -15240,9 +15661,11 @@ _start:
                     mem64[t0 + ipc.ChanMsgDesc.bytes_ptr] = t1
                     t1 = 248
                     mem32[t0 + ipc.ChanMsgDesc.bytes_len] = t1:32
-                    t1 = 0
+                    addr @t1, k_h_rx
                     mem64[t0 + ipc.ChanMsgDesc.handles_ptr] = t1
+                    t1 = 8
                     mem32[t0 + ipc.ChanMsgDesc.handles_len] = t1:32
+                    t1 = 0
                     mem32[t0 + ipc.ChanMsgDesc.flags] = t1:32
                     mem32[t0 + ipc.ChanMsgDesc.pad] = t1:32
                     a0 = sc.SYS_CHAN_RECV
@@ -15254,6 +15677,40 @@ _start:
                         r_e := r0
                         movi @t1, 0xffffffff
                         r_e &= t1
+                        if r_e >u 248 then
+                            r_e = 248
+                        end
+                        r_b := r0
+                        r_b >>= 32
+                        if r_b >u 8 then
+                            r_b = 8
+                        end
+
+                        // Check for "spawn_shell" BEFORE closing received handles!
+                        addr @a0, k_msg_buf
+                        a1 := r_e
+                        addr @a2, str_verb_spawn_shell
+                        invoke overseer_streq
+                        if r0 ~= 0 then
+                            a0 := r_b
+                            invoke overseer_spawn_desk_shell
+                            goto .sup_loop
+                        end
+
+                        // Close any unexpected handles on non-spawn_shell ray_ctl verbs immediately
+                        r_c = 0
+                        while r_c <u r_b do
+                            addr @t0, k_h_rx
+                            t1 := r_c
+                            t1 <<= 3
+                            a1 = mem64[t0 + t1]
+                            if a1 ~= 0 then
+                                a0 = sc.SYS_HANDLE_CLOSE
+                                invoke usys.u_syscall5
+                            end
+                            r_c += 1
+                        end
+
                         a0 := r_e
                         invoke overseer_handle_ray_ctl
                         if r0 == 1 then
@@ -15372,8 +15829,43 @@ _start:
                     goto .sup_loop
                 end
 
+                if r_d >=u KEY_DESK_SHELL_PROC_BASE then
+                    if r_d <u KEY_DESK_SHELL_CTL_BASE then
+                        a0 := r_d
+                        a0 -= KEY_DESK_SHELL_PROC_BASE
+                        invoke overseer_reap_desk_shell
+                        goto .sup_loop
+                    end
+                    a0 := r_d
+                    a0 -= KEY_DESK_SHELL_CTL_BASE
+                    if a0 <u MAX_DESK_SHELLS then
+                        movi @t0, DeskShellSlot.SIZE
+                        t0 *= a0
+                        addr @t1, k_desk_shells
+                        t1 += t0
+                        a1 = mem64[t1 + DeskShellSlot.ctl_h]
+                        a2 = mem64[t1 + DeskShellSlot.job_h]
+                        if a1 ~= 0 then
+                            addr @t0, k_active_ctl_h
+                            mem64[t0] = a1
+                            addr @t0, k_active_job_h
+                            mem64[t0] = a2
+                            goto .drain_ctl
+                        end
+                    end
+                    goto .sup_loop
+                end
+
                 if r_d == 2 then
-                    // Drain exact control verbs on overseer_ctl!
+                    addr @t0, k_ctl_h
+                    t1 = mem64[t0]
+                    addr @t0, k_active_ctl_h
+                    mem64[t0] = t1
+                    addr @t0, k_job_h
+                    t1 = mem64[t0]
+                    addr @t0, k_active_job_h
+                    mem64[t0] = t1
+                    // Drain exact control verbs on active shell control ChannelEnd!
                 .drain_ctl:
                     addr @t0, k_chan_desc
                     addr @t1, k_msg_buf
@@ -15389,7 +15881,7 @@ _start:
                     mem32[t0 + ipc.ChanMsgDesc.pad] = t1:32
 
                     a0 = sc.SYS_CHAN_RECV
-                    addr @t0, k_ctl_h
+                    addr @t0, k_active_ctl_h
                     a1 = mem64[t0]
                     addr @a2, k_chan_desc
                     invoke usys.u_syscall5
