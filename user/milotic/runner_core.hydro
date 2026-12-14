@@ -137,6 +137,7 @@ export const NAT_UI_IS_POPOVER_OPEN: u32   = 163
 export const NAT_UI_WORKER_CORES: u32      = 164
 export const NAT_UI_WORKER_SUBMIT: u32     = 165
 export const NAT_UI_SET_MEDIA_FIT: u32     = 166
+export const NAT_UI_SET_PREVIEW: u32       = 167
 
 // Kahlua value layout mirrors (verified against user/kahlua/kahlua/kahlua_core.hydro)
 const KVAL_NIL: u32   = 0
@@ -769,6 +770,9 @@ region text
         local graphs_ptr: *mtypes.GraphData = cur as *mtypes.GraphData
         cur = align16(cur + ((mtypes.MAX_GRAPHS as u64) * (sizeof(mtypes.GraphData) as u64)))
 
+        local previews_ptr: *mtypes.PreviewSpec = cur as *mtypes.PreviewSpec
+        cur = align16(cur + ((mtypes.MAX_PREVIEWS as u64) * (sizeof(mtypes.PreviewSpec) as u64)))
+
         runner.font_cache_ptr = cur
         cur = align16(cur + FONT_CACHE_CAP)
 
@@ -782,6 +786,7 @@ region text
 
         milotic.init_tree(&runner.tree, nodes_ptr, NODE_CAP, strings_ptr, STR_CAP)
         milotic.set_tree_graphs(&runner.tree, graphs_ptr, mtypes.MAX_GRAPHS)
+        milotic.set_tree_previews(&runner.tree, previews_ptr, mtypes.MAX_PREVIEWS)
         milotic.init_stylesheet(&runner.sheet, rules_ptr, RULE_CAP, decls_ptr, DECL_CAP)
         milotic.set_stylesheet_tracks(&runner.sheet, tracks_ptr, TRACK_CAP)
         mbridge.init_bridge(&runner.bridge, &runner.tree)
@@ -1517,6 +1522,233 @@ region text
         mbridge.register_ui_globals(vm_ptr)
     end
 
+    function extract_flag_u8(v: *const KValView): (u8, bool)
+        if v.tag == KVAL_BOOL then
+            if v.aux ~= 0 or v.data ~= 0 then return 1, true end
+            return 0, true
+        elseif v.tag == KVAL_INT then
+            if v.data ~= 0 then return 1, true end
+            return 0, true
+        elseif v.tag == KVAL_FLOAT then
+            if krt.rt_f64_to_i64(v.data) ~= 0 then return 1, true end
+            return 0, true
+        end
+        return 0, false
+    end
+
+    function clamp_i64(v: i64, lo: i64, hi: i64): i64
+        if v < lo then return lo end
+        if v > hi then return hi end
+        return v
+    end
+
+    function read_flag_field(vm_ptr: *u8, tbl: *u8, k_ptr: *const u8, k_len: u64, dst: *u8)
+        local fv: KValView
+        table_get_field(vm_ptr, tbl, k_ptr, k_len, &fv)
+        local fl, ok = extract_flag_u8(&fv)
+        if ok then dst[0] = fl end
+    end
+
+    function read_u8_clamped_field(vm_ptr: *u8, tbl: *u8, k_ptr: *const u8, k_len: u64, lo_hi: u32, dst: *u8)
+        local fv: KValView
+        table_get_field(vm_ptr, tbl, k_ptr, k_len, &fv)
+        local iv, ok = extract_int(&fv)
+        if ok then
+            local lo: i64 = ((lo_hi >> 16) & 0xFFFF) as i64
+            local hi: i64 = (lo_hi & 0xFFFF) as i64
+            dst[0] = clamp_i64(iv, lo, hi) as u8
+        end
+    end
+
+    function handle_set_preview(runner: *RunnerState, vm_ptr: *u8, nargs: u32): i64
+        local vm: *VmView = vm_ptr as *VmView
+        if nargs < 2 then
+            return push_bool_result(vm_ptr, nargs, 0)
+        end
+        local nid: i32 = resolve_node_arg(&runner.tree, arg_slot(vm, nargs, 0))
+        if nid < 0 then
+            return push_bool_result(vm_ptr, nargs, 0)
+        end
+        local opts_v: *const KValView = arg_slot(vm, nargs, 1)
+        if opts_v.tag ~= KVAL_TABLE or opts_v.data == 0 then
+            return push_bool_result(vm_ptr, nargs, 0)
+        end
+        local tbl: *u8 = opts_v.data as *u8
+
+        local was_new: bool = (mtypes.preview_find(&runner.tree, nid) as u64) == 0
+        local pv: *mtypes.PreviewSpec = milotic.preview_acquire(&runner.tree, nid)
+        if (pv as u64) == 0 then
+            return push_bool_result(vm_ptr, nargs, 0)
+        end
+
+        local fv: KValView
+
+        // scene: "style"(0) | "wallpaper"(1) | "dock"(2) | "night_light"(3) | "scale"(4) | "hot_corners"(5) | 0..5
+        table_get_field(vm_ptr, tbl, "scene", 5, &fv)
+        if fv.tag == KVAL_STR then
+            local sp, sl = extract_str(&fv)
+            if (sp as u64) ~= 0 then
+                if mtypes.bytes_equal(sp, sl, "style", 5) then
+                    pv.scene = mtypes.PREVIEW_SCENE_STYLE
+                elseif mtypes.bytes_equal(sp, sl, "wallpaper", 9) then
+                    pv.scene = mtypes.PREVIEW_SCENE_WALLPAPER
+                elseif mtypes.bytes_equal(sp, sl, "dock", 4) then
+                    pv.scene = mtypes.PREVIEW_SCENE_DOCK
+                elseif mtypes.bytes_equal(sp, sl, "night_light", 11) then
+                    pv.scene = mtypes.PREVIEW_SCENE_NIGHT_LIGHT
+                elseif mtypes.bytes_equal(sp, sl, "scale", 5) then
+                    pv.scene = mtypes.PREVIEW_SCENE_SCALE
+                elseif mtypes.bytes_equal(sp, sl, "hot_corners", 11) then
+                    pv.scene = mtypes.PREVIEW_SCENE_HOT_CORNERS
+                end
+            end
+        else
+            local iv, ok = extract_int(&fv)
+            if ok and iv >= 0 and iv <= 5 then
+                pv.scene = iv as u8
+            end
+        end
+        if pv.scene == mtypes.PREVIEW_SCENE_HOT_CORNERS then
+            pv.anim_period_ms = 3800
+        elseif pv.scene == mtypes.PREVIEW_SCENE_DOCK then
+            pv.anim_period_ms = 4400
+        end
+
+        // theme: "light"(0) | "dark"(1) | "auto"(2) | 0..2
+        table_get_field(vm_ptr, tbl, "theme", 5, &fv)
+        if fv.tag == KVAL_STR then
+            local sp, sl = extract_str(&fv)
+            if (sp as u64) ~= 0 then
+                if mtypes.bytes_equal(sp, sl, "light", 5) then
+                    pv.theme = 0
+                elseif mtypes.bytes_equal(sp, sl, "dark", 4) then
+                    pv.theme = 1
+                elseif mtypes.bytes_equal(sp, sl, "auto", 4) then
+                    pv.theme = 2
+                end
+            end
+        else
+            local iv, ok = extract_int(&fv)
+            if ok and iv >= 0 and iv <= 2 then
+                pv.theme = iv as u8
+            end
+        end
+
+        // accent: "auto"(255) | 0..7 | 255
+        table_get_field(vm_ptr, tbl, "accent", 6, &fv)
+        if fv.tag == KVAL_STR then
+            local sp, sl = extract_str(&fv)
+            if (sp as u64) ~= 0 and mtypes.bytes_equal(sp, sl, "auto", 4) then
+                pv.accent = 255
+            end
+        else
+            local iv, ok = extract_int(&fv)
+            if ok and ((iv >= 0 and iv <= 7) or iv == 255) then
+                pv.accent = iv as u8
+            end
+        end
+
+        // wallpaper_kind: "image"/"auto"(0) | "solid"(1) | 0..1
+        table_get_field(vm_ptr, tbl, "wallpaper_kind", 14, &fv)
+        if fv.tag == KVAL_STR then
+            local sp, sl = extract_str(&fv)
+            if (sp as u64) ~= 0 then
+                if mtypes.bytes_equal(sp, sl, "solid", 5) then
+                    pv.wallpaper_kind = 1
+                elseif mtypes.bytes_equal(sp, sl, "image", 5) or mtypes.bytes_equal(sp, sl, "auto", 4) then
+                    pv.wallpaper_kind = 0
+                end
+            end
+        else
+            local iv, ok = extract_int(&fv)
+            if ok and iv >= 0 and iv <= 1 then
+                pv.wallpaper_kind = iv as u8
+            end
+        end
+
+        // solid_argb: integer (0 or 0xFFRRGGBB)
+        table_get_field(vm_ptr, tbl, "solid_argb", 10, &fv)
+        local solid_iv, solid_ok = extract_int(&fv)
+        if solid_ok then pv.solid_argb = solid_iv as u32 end
+
+        // wallpaper_fit: "zoom"/"cover"(0) | "centered"(1) | "spanned"(2) | 0..2
+        table_get_field(vm_ptr, tbl, "wallpaper_fit", 13, &fv)
+        if fv.tag == KVAL_STR then
+            local sp, sl = extract_str(&fv)
+            if (sp as u64) ~= 0 then
+                if mtypes.bytes_equal(sp, sl, "centered", 8) then
+                    pv.wallpaper_fit = 1
+                elseif mtypes.bytes_equal(sp, sl, "spanned", 7) then
+                    pv.wallpaper_fit = 2
+                elseif mtypes.bytes_equal(sp, sl, "zoom", 4) or mtypes.bytes_equal(sp, sl, "cover", 5) then
+                    pv.wallpaper_fit = 0
+                end
+            end
+        else
+            local iv, ok = extract_int(&fv)
+            if ok and iv >= 0 and iv <= 2 then
+                pv.wallpaper_fit = iv as u8
+            end
+        end
+
+        read_flag_field(vm_ptr, tbl, "dim_wallpaper", 13, &pv.dim_wallpaper)
+        read_flag_field(vm_ptr, tbl, "panel_transparent", 17, &pv.panel_transparent)
+        read_flag_field(vm_ptr, tbl, "dock_intellihide", 16, &pv.dock_intellihide)
+        read_u8_clamped_field(vm_ptr, tbl, "dock_icon_size", 14, (36 << 16) | 64, &pv.dock_icon_size)
+        read_flag_field(vm_ptr, tbl, "dock_show_ws", 12, &pv.dock_show_ws)
+
+        table_get_field(vm_ptr, tbl, "display_scale", 13, &fv)
+        local sc_iv, sc_ok = extract_int(&fv)
+        if sc_ok then pv.display_scale_pct = clamp_i64(sc_iv, 100, 200) as u16 end
+
+        read_u8_clamped_field(vm_ptr, tbl, "night_light_level", 17, 100, &pv.night_light_level)
+        read_flag_field(vm_ptr, tbl, "hot_corners_enabled", 19, &pv.hot_corners_enabled)
+        read_u8_clamped_field(vm_ptr, tbl, "hc_tl", 5, 3, &pv.hc_tl)
+        read_u8_clamped_field(vm_ptr, tbl, "hc_tr", 5, 3, &pv.hc_tr)
+        read_u8_clamped_field(vm_ptr, tbl, "hc_bl", 5, 3, &pv.hc_bl)
+        read_u8_clamped_field(vm_ptr, tbl, "hc_br", 5, 3, &pv.hc_br)
+
+        // hc_demo_corner: "tl"(0) | "tr"(1) | "bl"(2) | "br"(3) | 0..3
+        table_get_field(vm_ptr, tbl, "hc_demo_corner", 14, &fv)
+        if fv.tag == KVAL_STR then
+            local sp, sl = extract_str(&fv)
+            if (sp as u64) ~= 0 then
+                if mtypes.bytes_equal(sp, sl, "tl", 2) then
+                    pv.hc_demo_corner = 0
+                elseif mtypes.bytes_equal(sp, sl, "tr", 2) then
+                    pv.hc_demo_corner = 1
+                elseif mtypes.bytes_equal(sp, sl, "bl", 2) then
+                    pv.hc_demo_corner = 2
+                elseif mtypes.bytes_equal(sp, sl, "br", 2) then
+                    pv.hc_demo_corner = 3
+                end
+            end
+        else
+            local iv, ok = extract_int(&fv)
+            if ok and iv >= 0 and iv <= 3 then
+                pv.hc_demo_corner = iv as u8
+            end
+        end
+
+        read_flag_field(vm_ptr, tbl, "animate", 7, &pv.animate)
+        read_flag_field(vm_ptr, tbl, "show_bezel", 10, &pv.show_bezel)
+
+        if was_new then
+            pv.cur_scale_pct_q8 = pv.display_scale_pct << 8
+            pv.night_cur_q8 = (pv.night_light_level as u16) << 8
+            pv.dock_sz_cur_q8 = (pv.dock_icon_size as u16) << 8
+            if pv.dock_show_ws ~= 0 then pv.ws_cur_q16 = 65536 else pv.ws_cur_q16 = 0 end
+            if pv.panel_transparent ~= 0 then pv.trans_cur_q16 = 65536 else pv.trans_cur_q16 = 0 end
+            pv.transition_active = 0
+        else
+            pv.transition_active = 1
+        end
+
+        mtypes.mark_dirty(&runner.tree, nid)
+        runner.need_paint = 1
+        return push_bool_result(vm_ptr, nargs, 1)
+    end
+
     // Handle all non-GFS Kahlua host bindings (`NAT_UI_*`):
     // Delegates all 30+ portable UI natives to user/lib/milotic/kahlua/bridge.hydro,
     // then handles only the 7 Ruby/Emerald desktop natives below.
@@ -1774,6 +2006,9 @@ region text
         when NAT_UI_GET_KEYMAP then
             kcore.kval_set_int(arg_slot(vm, nargs, 0) as *u8, runner.live_keymap_id as i64)
             return 1
+
+        when NAT_UI_SET_PREVIEW then
+            return handle_set_preview(runner, vm_ptr, nargs)
         end
 
         return 0

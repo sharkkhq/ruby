@@ -35,6 +35,7 @@ import "user/lib/milotic/types.asm" as mtypes
 import "user/lib/milotic/uiml.asm" as muiml
 import "user/lib/milotic/css.asm" as mcss
 import "user/lib/milotic/layout.asm" as mlay
+import "user/lib/milotic/desktop_preview.asm" as mprev
 import "user/lib/milotic/render.asm" as mren
 import "user/lib/milotic/milotic.asm" as milotic
 import "user/tests/host_harness.asm" as harness
@@ -7028,6 +7029,7 @@ emit mtypes.text
 emit muiml.text
 emit mcss.text
 emit mlay.text
+emit mprev.text
 emit mren.text
 emit milotic.text
 
@@ -7043,6 +7045,7 @@ emit mtypes.rodata
 emit muiml.rodata
 emit mcss.rodata
 emit mlay.rodata
+emit mprev.rodata
 emit mren.rodata
 emit milotic.rodata
 

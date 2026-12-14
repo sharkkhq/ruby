@@ -50,6 +50,7 @@ import "user/lib/milotic/types.asm" as mtypes
 import "user/lib/milotic/uiml.asm" as muiml
 import "user/lib/milotic/css.asm" as mcss
 import "user/lib/milotic/layout.asm" as mlay
+import "user/lib/milotic/desktop_preview.asm" as mprev
 import "user/lib/milotic/render.asm" as mren
 import "user/lib/milotic/milotic.asm" as milotic
 import "user/lib/milotic/kahlua/bridge.asm" as mbridge
@@ -711,6 +712,7 @@ region rodata, alloc, align=16
     str_ui_set_font:          byte "ui_set_font"
     str_ui_font_info:         byte "ui_font_info"
     str_ui_set_graph:         byte "ui_set_graph"
+    str_ui_set_preview:       byte "ui_set_preview"
     str_ui_set_interval:      byte "ui_set_interval"
     str_ui_sys_telemetry:     byte "ui_sys_telemetry"
     str_ui_proc_list:         byte "ui_proc_list"
@@ -817,6 +819,7 @@ region rodata, alloc, align=16
     emit muiml.rodata
     emit mcss.rodata
     emit mlay.rodata
+    emit mprev.rodata
     emit mren.rodata
     emit milotic.rodata
     emit mbridge.rodata
@@ -1948,7 +1951,7 @@ region text, exec, align=16
             ret
         end
 
-    // scrub_dead_media_slots() — frees any active slot whose node_id is out of range or no longer Tag.Vector
+    // scrub_dead_media_slots() — frees any active slot whose node_id is out of range or no longer Tag.Vector/Tag.Canvas
     align 4
     scrub_dead_media_slots:
         do
@@ -1990,8 +1993,10 @@ region text, exec, align=16
                                     t1 += a0
                                     t0 = mem8[t1 + mtypes.Node.tag]
                                     if t0 ~= mtypes.Tag__Vector then
-                                        a0 := i
-                                        invoke free_media_slot
+                                        if t0 ~= mtypes.Tag__Canvas then
+                                            a0 := i
+                                            invoke free_media_slot
+                                        end
                                     end
                                 end
                             end
@@ -5240,6 +5245,12 @@ region text, exec, align=16
                 invoke kvm.kahlua_vm_register_native
 
                 addr @a0, kahlua_vm
+                addr @a1, str_ui_set_preview
+                a2 = 14
+                a3 = rcore.NAT_UI_SET_PREVIEW
+                invoke kvm.kahlua_vm_register_native
+
+                addr @a0, kahlua_vm
                 addr @a1, str_ui_set_interval
                 a2 = 15
                 a3 = rcore.NAT_UI_SET_INTERVAL
@@ -8174,6 +8185,7 @@ end
     emit muiml.text
     emit mcss.text
     emit mlay.text
+    emit mprev.text
     emit mren.text
     emit milotic.text
     emit mbridge.text
