@@ -211,7 +211,7 @@ export SAPPHIRE KYOGRE HYDRO HOST_ABI OVMF_CODE OVMF_VARS AAVMF_CODE AAVMF_VARS 
 
 KAHLUA_SENTINEL  := user/kahlua/kahlua/lib.asm
 
-.PHONY: all doctor check-toolchain update-status kernel direct uefi pxe-stage test-pxe user initrd check lint wx run run-gui fonts icons test-gfx test-font test-glyf test-gimg test-pack test-gcheck test-signer test-drivers test-baremetal-drivers test-igb test-r8169 test-xhci-usb test-disp-intel test-audio test-fat32 test-volumes test-fullstack-driver-swap test-iommu test-live-update test-vex test-phase1 test-milotic test-porygon test-emerald test-console test-kahlua test-ai test-network test-http test-live-llm test-gfs test-gfs-unit test-gfs-exec test-remote-unit test-remote test-remote-diff test-emerald-fuzz test-vopr-fast vopr-burn test-vopr-swarm vopr-burn-all test-tls test-panes test-reclaim test-hw-stress test-sec test-update-kernel test-k3 test-k4-baremetal test-m0 test-m0-neg test-m1 test-m2 test-m3 test-m4 test-m5 test-m6 test-m7 clean
+.PHONY: all doctor check-toolchain update-status kernel direct uefi pxe-stage test-pxe user initrd check lint wx run run-gui fonts icons test-gfx test-gpu-compositor test-font test-glyf test-gimg test-pack test-gcheck test-signer test-drivers test-baremetal-drivers test-igb test-r8169 test-xhci-usb test-disp-intel test-audio test-fat32 test-volumes test-fullstack-driver-swap test-iommu test-live-update test-vex test-phase1 test-milotic test-porygon test-emerald test-console test-kahlua test-ai test-network test-http test-live-llm test-gfs test-gfs-unit test-gfs-exec test-remote-unit test-remote test-remote-diff test-emerald-fuzz test-vopr-fast vopr-burn test-vopr-swarm vopr-burn-all test-tls test-panes test-reclaim test-hw-stress test-sec test-update-kernel test-k3 test-k4-baremetal test-m0 test-m0-neg test-m1 test-m2 test-m3 test-m4 test-m5 test-m6 test-m7 clean
 
 all: kernel direct uefi initrd $(HELLO_X64) $(HELLO_ARM64) $(INFO_X64) $(INFO_ARM64)
 
@@ -1421,6 +1421,18 @@ test-gfx: | $(BUILD_DIR)
 	@chmod +x $(BUILD_DIR)/gfx_host_test
 	./$(BUILD_DIR)/gfx_host_test
 
+test-gpu-compositor: | $(BUILD_DIR)
+	$(KYOGRE) build --target sysv_x64 -I . -o $(BUILD_DIR)/gpu_compositor_host_test user/tests/gpu_compositor_host_test.asm
+	@chmod +x $(BUILD_DIR)/gpu_compositor_host_test
+	@mkdir -p /tmp/opencode
+	./$(BUILD_DIR)/gpu_compositor_host_test
+	@if command -v spirv-val >/dev/null 2>&1; then \
+		for spv in /tmp/opencode/gpu_comp_*.spv; do \
+			spirv-val --target-env vulkan1.0 "$$spv" || exit 1; \
+		done; \
+		echo "  [PASS] spirv-val --target-env vulkan1.0 validated all 6 embedded SPIR-V blobs"; \
+	fi
+
 test-font: | $(BUILD_DIR)
 	$(KYOGRE) build --target sysv_x64 -I . -o $(BUILD_DIR)/font_host_test user/tests/font_host_test.asm
 	@chmod +x $(BUILD_DIR)/font_host_test
@@ -1437,7 +1449,7 @@ test-phase1: $(GLYF_TOOL) $(VEX_TOOL) $(PACK_TOOL) test-gfx test-glyf test-gimg 
 	./$(GLYF_TOOL) verify assets/emerald/fonts/fonts.glyf
 	./$(VEX_TOOL) verify assets/emerald/icons/core_icons.vpk assets/emerald/icons/icons.vpk
 
-test-milotic: | $(BUILD_DIR)
+test-milotic: $(wildcard user/lib/milotic/*.asm) | $(BUILD_DIR)
 	$(KYOGRE) build --target sysv_x64 -I . -o $(BUILD_DIR)/milotic_host_test user/tests/milotic_host_test.asm
 	@chmod +x $(BUILD_DIR)/milotic_host_test
 	./$(BUILD_DIR)/milotic_host_test
