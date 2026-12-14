@@ -192,20 +192,20 @@ def run_suite(tmp: Path, arch: str) -> int:
     # ---- Boot 1: Command listing, disk-backed execution, security negatives, 8x soak, live 10 KiB CoW write ----
     q = QemuSession(disk, arch)
     try:
-        mark = q.wait_for("ruby> ", start=0, timeout=10.0)
+        mark = q.wait_for("\x1b[0m  \x1b[1;36m", start=0, timeout=10.0)
 
         # 0. `run` with no arguments lists built-in apps + disk `/System/Commands/`!
         q.send("run\n")
         mark = q.wait_for("Built-in apps: clock, lua", start=mark)
         mark = q.wait_for("info.exe", start=mark)
-        mark = q.wait_for("ruby> ", start=mark)
+        mark = q.wait_for("\x1b[0m  \x1b[1;36m", start=mark)
 
         # 1a. Execute standalone /System/Commands/info.exe from disk!
         q.send("run /System/Commands/info.exe\n")
         mark = q.wait_for("Ruby 0.1", start=mark)
         mark = q.wait_for(f"Architecture: {arch}", start=mark)
         mark = q.wait_for("Isolation: 4 MiB memory limit", start=mark)
-        mark = q.wait_for("ruby> ", start=mark)
+        mark = q.wait_for("\x1b[0m  \x1b[1;36m", start=mark)
 
         # 1b. Execute standalone /System/Commands/hello.exe from disk & verify strict confinement!
         q.send("run /System/Commands/hello.exe\n")
@@ -214,7 +214,7 @@ def run_suite(tmp: Path, arch: str) -> int:
             start=mark,
         )
         mark = q.wait_for("[hello.exe] confinement s3=- s4=S s5=C s6=- s7=-", start=mark)
-        mark = q.wait_for("ruby> ", start=mark)
+        mark = q.wait_for("\x1b[0m  \x1b[1;36m", start=mark)
 
         # 2. Execute 131 KiB (33-page) multi-block indirect /System/Commands/lua.exe from disk!
         q.send("run /System/Commands/lua.exe\n")
@@ -223,7 +223,7 @@ def run_suite(tmp: Path, arch: str) -> int:
         mark = q.wait_for("42", start=mark)
         mark = q.wait_for("lua> ", start=mark)
         q.send("exit\n")
-        mark = q.wait_for("ruby> ", start=mark)
+        mark = q.wait_for("\x1b[0m  \x1b[1;36m", start=mark)
 
         # 3. Negative security gates: bad CRC, wrong arch, traversal, /bin/ rejected, missing
         for bad_cmd in (
@@ -235,24 +235,24 @@ def run_suite(tmp: Path, arch: str) -> int:
         ):
             q.send(bad_cmd + "\n")
             mark = q.wait_for("[panes] could not start app", start=mark)
-            mark = q.wait_for("ruby> ", start=mark)
+            mark = q.wait_for("\x1b[0m  \x1b[1;36m", start=mark)
 
         # 4. Immutable `System/Commands/` folder & binary protection (create, overwrite, delete all denied!)
         q.send("write System/Commands/evil.txt pwn\n")
         mark = q.wait_for("cannot save file: not allowed", start=mark)
-        mark = q.wait_for("ruby> ", start=mark)
+        mark = q.wait_for("\x1b[0m  \x1b[1;36m", start=mark)
         q.send('lua print("IMM_WR=" .. tostring(write_file("System/Commands/hello.exe", "pwn")))\n')
         mark = q.wait_for("IMM_WR=false", start=mark)
-        mark = q.wait_for("ruby> ", start=mark)
+        mark = q.wait_for("\x1b[0m  \x1b[1;36m", start=mark)
         q.send("delete System/Commands/hello.exe\n")
         mark = q.wait_for("cannot delete: not allowed", start=mark)
-        mark = q.wait_for("ruby> ", start=mark)
+        mark = q.wait_for("\x1b[0m  \x1b[1;36m", start=mark)
 
         # 5. Repeated 8x disk-backed execution soak (proves zero handle/VMO/Job leaks!)
         for _ in range(8):
             q.send("run /System/Commands/hello.exe\n")
             mark = q.wait_for("[hello.exe] confinement s3=- s4=S s5=C s6=- s7=-", start=mark)
-            mark = q.wait_for("ruby> ", start=mark)
+            mark = q.wait_for("\x1b[0m  \x1b[1;36m", start=mark)
 
         # 6. Live 10,000 B multi-block CoW write + rename
         q.send(
@@ -261,10 +261,10 @@ def run_suite(tmp: Path, arch: str) -> int:
             'print("WR10K=" .. tostring(write_file("cow_10k.dat", w)))\n'
         )
         mark = q.wait_for("WR10K=true", start=mark)
-        mark = q.wait_for("ruby> ", start=mark)
+        mark = q.wait_for("\x1b[0m  \x1b[1;36m", start=mark)
         q.send("rename cow_10k.dat cow_renamed.dat\n")
         mark = q.wait_for("renamed cow_10k.dat to cow_renamed.dat", start=mark)
-        mark = q.wait_for("ruby> ", start=mark)
+        mark = q.wait_for("\x1b[0m  \x1b[1;36m", start=mark)
 
         q.send("power off\n")
         rc1 = q.proc.wait(timeout=5.0)
@@ -282,13 +282,13 @@ def run_suite(tmp: Path, arch: str) -> int:
     # ---- Boot 2: Verify renamed 10,000 B file persisted across reboot + clean shrink/delete ----
     q2 = QemuSession(disk, arch)
     try:
-        mark = q2.wait_for("ruby> ", start=0, timeout=10.0)
+        mark = q2.wait_for("\x1b[0m  \x1b[1;36m", start=0, timeout=10.0)
         q2.send(
             'lua local r = read_file("cow_renamed.dat"); '
             'print("PERSIST=" .. tostring(r and #r or -1) .. ":" .. (r and string.sub(r, 9991, 10000) or ""))\n'
         )
         mark = q2.wait_for("PERSIST=10000:0123456789", start=mark)
-        mark = q2.wait_for("ruby> ", start=mark)
+        mark = q2.wait_for("\x1b[0m  \x1b[1;36m", start=mark)
 
         # Shrink 10 KiB -> 64 B, verify, then delete!
         q2.send(
@@ -296,14 +296,14 @@ def run_suite(tmp: Path, arch: str) -> int:
             'print("SHRINK=" .. tostring(write_file("cow_renamed.dat", s)))\n'
         )
         mark = q2.wait_for("SHRINK=true", start=mark)
-        mark = q2.wait_for("ruby> ", start=mark)
+        mark = q2.wait_for("\x1b[0m  \x1b[1;36m", start=mark)
         q2.send("delete cow_renamed.dat\n")
-        mark = q2.wait_for("ruby> ", start=mark)
+        mark = q2.wait_for("\x1b[0m  \x1b[1;36m", start=mark)
 
         # Confirm /System/Commands/hello.exe still runs cleanly after all CoW commits & deletes!
         q2.send("run /System/Commands/hello.exe\n")
         mark = q2.wait_for("[hello.exe] confinement s3=- s4=S s5=C s6=- s7=-", start=mark)
-        mark = q2.wait_for("ruby> ", start=mark)
+        mark = q2.wait_for("\x1b[0m  \x1b[1;36m", start=mark)
 
         q2.send("power off\n")
         rc2 = q2.proc.wait(timeout=5.0)

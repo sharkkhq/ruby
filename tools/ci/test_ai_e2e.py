@@ -52,7 +52,7 @@ def main() -> int:
         ok, out = read_until(fd, "[overseer] AI helper ready", out, timeout=8.0)
         if not ok:
             raise RuntimeError("overseer did not spawn isolated agent.exe from Slot 5 RO initrd")
-        ok, out = read_until(fd, "ruby> ", out, timeout=5.0)
+        ok, out = read_until(fd, "\x1b[0m  \x1b[1;36m", out, timeout=5.0)
         if not ok:
             raise RuntimeError("did not reach ruby> prompt")
 
@@ -68,7 +68,7 @@ def main() -> int:
         # Wait for agent's post-tool streamed summary & fresh prompt
         pos = out.rfind("[ai] tool:")
         deadline = time.monotonic() + 5.0
-        while "ruby> " not in out[pos:]:
+        while "\x1b[0m  \x1b[1;36m" not in out[pos:]:
             if time.monotonic() > deadline:
                 raise RuntimeError("agent did not finish multi-turn tool response")
             r, _, _ = select.select([fd], [], [], 0.2)

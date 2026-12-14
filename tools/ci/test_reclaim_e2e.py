@@ -91,7 +91,7 @@ def run_one(arch: str) -> int:
         p.stdin.flush()
 
     try:
-        ok, out = read_since(fd, 0, "ruby> ", out, timeout=10.0)
+        ok, out = read_since(fd, 0, "\x1b[0m  \x1b[1;36m", out, timeout=10.0)
         if not ok:
             raise RuntimeError("did not reach initial ruby> prompt")
 
@@ -126,7 +126,7 @@ def run_one(arch: str) -> int:
                 ok, out = read_since(fd, p2, "crashed", out, timeout=6.0)
                 if not ok:
                     raise RuntimeError(f"cycle {i}/{pane_cycles}: crashed clock did not report crashed")
-                ok, out = read_since(fd, out.rfind("crashed"), "ruby> ", out, timeout=6.0)
+                ok, out = read_since(fd, out.rfind("crashed"), "\x1b[0m  \x1b[1;36m", out, timeout=6.0)
                 if not ok:
                     raise RuntimeError(f"cycle {i}/{pane_cycles}: prompt did not return after child fault")
             else:
@@ -155,7 +155,7 @@ def run_one(arch: str) -> int:
             ok, out = read_since(fd, pos, "[overseer] shell crashed; restarting", out, timeout=8.0)
             if not ok:
                 raise RuntimeError(f"crash-respawn {r}/3: missing overseer crash notice")
-            ok, out = read_since(fd, pos, "ruby> ", out, timeout=8.0)
+            ok, out = read_since(fd, pos, "\x1b[0m  \x1b[1;36m", out, timeout=8.0)
             if not ok:
                 raise RuntimeError(f"crash-respawn {r}/3: shell did not respawn cleanly")
 

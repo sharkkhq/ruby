@@ -251,7 +251,7 @@ def main() -> int:
         ok, out = read_until(fd, "[overseer] network ready", out, timeout=8.0)
         if not ok:
             raise RuntimeError("overseer did not start client network.exe")
-        ok, out = read_until(fd, "ruby> ", out, timeout=5.0)
+        ok, out = read_until(fd, "\x1b[0m  \x1b[1;36m", out, timeout=5.0)
         if not ok:
             raise RuntimeError("did not reach ruby> prompt")
 
@@ -289,7 +289,7 @@ def main() -> int:
         pos = len(out)
         p.stdin.write(b"history\n")
         p.stdin.flush()
-        ok, out = read_since(fd, pos, "ruby> ", out, timeout=5.0)
+        ok, out = read_since(fd, pos, "\x1b[0m  \x1b[1;36m", out, timeout=5.0)
         if secret_key in out[pos:]:
             raise RuntimeError("secret API key leaked into shell command history!")
 
@@ -300,7 +300,7 @@ def main() -> int:
         ok, out = read_since(fd, pos, "Hello from live SLIRP!", out, timeout=8.0)
         if not ok:
             raise RuntimeError("live SSE stream did not deliver 'Hello from live SLIRP!'")
-        ok, out = read_since(fd, out.rfind("Hello from live SLIRP!"), "ruby> ", out, timeout=5.0)
+        ok, out = read_since(fd, out.rfind("Hello from live SLIRP!"), "\x1b[0m  \x1b[1;36m", out, timeout=5.0)
         if not ok:
             raise RuntimeError("did not receive TURN_DONE prompt after live SSE stream")
 
@@ -336,7 +336,7 @@ def main() -> int:
         ok, out = read_since(fd, pos, "BIG_STREAM_END", out, timeout=8.0)
         if not ok:
             raise RuntimeError("big multi-chunk SSE stream did not deliver BIG_STREAM_END")
-        ok, out = read_since(fd, out.rfind("BIG_STREAM_END"), "ruby> ", out, timeout=5.0)
+        ok, out = read_since(fd, out.rfind("BIG_STREAM_END"), "\x1b[0m  \x1b[1;36m", out, timeout=5.0)
         if not ok:
             raise RuntimeError("did not receive TURN_DONE prompt after big stream")
 

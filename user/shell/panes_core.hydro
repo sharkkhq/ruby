@@ -65,7 +65,7 @@ export struct Pane
     hist_head:    u32
     hist_count:   u32
     hist_nav:     u32
-    _pad0:        u32
+    line_cur:     u32
     h_io:         u64
     h_ctl:        u64
     h_proc:       u64
@@ -447,6 +447,7 @@ region text
             p.hist_head = 0
             p.hist_count = 0
             p.hist_nav = 0
+            p.line_cur = 0
             p.h_io = 0
             p.h_ctl = 0
             p.h_proc = 0
@@ -503,6 +504,7 @@ region text
         p.hist_head = 0
         p.hist_count = 0
         p.hist_nav = 0
+        p.line_cur = 0
         p.h_io = 0
         p.h_ctl = 0
         p.h_proc = 0
@@ -642,6 +644,30 @@ region text
         p.hist_nav = 0
     end
 
+    // Fetch the rev_idx-th most recent command (1 = latest, hist_count = oldest) into out_buf[0..cap) -> len
+    export function mux_hist_get(ctx: *const MuxCtx, pane_id: u32, rev_idx: u32, out_buf: *u8, cap: u32): u32
+        if pane_id >= MAX_PANES or rev_idx == 0 or cap == 0 then
+            return 0
+        end
+        local p: *const Pane = &ctx.panes[pane_id]
+        if rev_idx > p.hist_count then
+            return 0
+        end
+        local slot: u32 = (p.hist_head + HIST_CAP - rev_idx) & (HIST_CAP - 1)
+        local base: u64 = ((pane_id as u64) * (HIST_CAP as u64) + (slot as u64)) * (LINE_CAP as u64)
+        local n: u32 = 0
+        while n + 1 < cap and n + 1 < LINE_CAP do
+            local ch: u8 = ctx.hists[base + (n as u64)]
+            if ch == 0 then
+                break
+            end
+            out_buf[n] = ch
+            n += 1
+        end
+        out_buf[n] = 0
+        return n
+    end
+
     // Feed raw byte stream into pane_id via std/tui/vt.asm VT500 state machine
     export function pane_feed(ctx: *MuxCtx, pane_id: u32, data: *const u8, len: u64)
         if pane_id >= MAX_PANES or len == 0 then
@@ -669,6 +695,10 @@ region text
                 local ch: u8 = '?' as u8
                 if cp >= 32 and cp <= 126 then
                     ch = cp as u8
+                elseif cp == 0x00BB or cp == 0x203A then
+                    ch = '>' as u8
+                elseif cp == 0x2022 or cp == 0x00B7 then
+                    ch = '-' as u8
                 end
                 if p.cur_x >= p.cols then
                     p.cur_x = 0

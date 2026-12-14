@@ -84,7 +84,7 @@ def run_one(arch: str) -> int:
     out = ""
     try:
         fd = p.stdout.fileno()
-        ok, out = read_until(fd, "ruby> ", out, timeout=8.0)
+        ok, out = read_until(fd, "\x1b[0m  \x1b[1;36m", out, timeout=8.0)
         if not ok:
             raise RuntimeError("did not reach initial ruby> prompt")
 
@@ -94,7 +94,7 @@ def run_one(arch: str) -> int:
         if not ok:
             raise RuntimeError("status command did not report restarts=0")
         marker_pos = out.rfind("restarts=0")
-        while "ruby> " not in out[marker_pos:]:
+        while "\x1b[0m  \x1b[1;36m" not in out[marker_pos:]:
             r, _, _ = select.select([fd], [], [], 0.2)
             if r:
                 chunk = os.read(fd, 4096)
@@ -111,7 +111,7 @@ def run_one(arch: str) -> int:
             raise RuntimeError("overseer did not report shell crash & respawn")
         # Wait for the respawned shell's banner + prompt
         marker_pos = out.rfind("[overseer] shell crashed; restarting") + 1
-        while "ruby> " not in out[marker_pos:]:
+        while "\x1b[0m  \x1b[1;36m" not in out[marker_pos:]:
             r, _, _ = select.select([fd], [], [], 0.2)
             if r:
                 chunk = os.read(fd, 4096)
@@ -127,7 +127,7 @@ def run_one(arch: str) -> int:
         if not ok:
             raise RuntimeError("respawned shell did not report restarts=1")
         marker_pos = out.rfind("restarts=1")
-        while "ruby> " not in out[marker_pos:]:
+        while "\x1b[0m  \x1b[1;36m" not in out[marker_pos:]:
             r, _, _ = select.select([fd], [], [], 0.2)
             if r:
                 chunk = os.read(fd, 4096)

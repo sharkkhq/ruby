@@ -324,7 +324,7 @@ def main() -> int:
             out = ""
             try:
                 fd = p.stdout.fileno()
-                ok, out = read_until(fd, "ruby> ", out, timeout=8.0)
+                ok, out = read_until(fd, "\x1b[0m  \x1b[1;36m", out, timeout=8.0)
                 if not ok:
                     raise RuntimeError("did not reach ruby> prompt")
 
@@ -351,7 +351,7 @@ def main() -> int:
                 ok, out = read_since(fd, pos, "Hello over direct TLS 1.3!", out, timeout=12.0)
                 if not ok:
                     raise RuntimeError("direct TLS 1.3 HTTPS stream did not deliver 'Hello over direct TLS 1.3!'")
-                ok, out = read_since(fd, out.rfind("Hello over direct TLS 1.3!"), "ruby> ", out, timeout=5.0)
+                ok, out = read_since(fd, out.rfind("Hello over direct TLS 1.3!"), "\x1b[0m  \x1b[1;36m", out, timeout=5.0)
                 if not ok:
                     raise RuntimeError("did not reach prompt after TLS 1.3 TURN_DONE")
 
@@ -410,7 +410,7 @@ def main() -> int:
             out = ""
             try:
                 fd = p.stdout.fileno()
-                ok, out = read_until(fd, "ruby> ", out, timeout=8.0)
+                ok, out = read_until(fd, "\x1b[0m  \x1b[1;36m", out, timeout=8.0)
                 if not ok:
                     raise RuntimeError("boot 2 did not reach ruby> prompt")
                 if "[DEV] Bare-metal CSPRNG RNG online" not in out:

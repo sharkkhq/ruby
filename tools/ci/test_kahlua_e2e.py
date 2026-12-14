@@ -75,7 +75,7 @@ def run_one(arch: str) -> int:
     out = ""
     try:
         fd = p.stdout.fileno()
-        ok, out = read_until(fd, "ruby> ", out, timeout=8.0)
+        ok, out = read_until(fd, "\x1b[0m  \x1b[1;36m", out, timeout=8.0)
         if not ok:
             raise RuntimeError("did not reach initial ruby> prompt")
 

@@ -94,7 +94,7 @@ def run_one(arch: str) -> int:
     out = ""
     try:
         fd = p.stdout.fileno()
-        ok, out = read_until(fd, "ruby> ", out, timeout=8.0)
+        ok, out = read_until(fd, "\x1b[0m  \x1b[1;36m", out, timeout=8.0)
         if not ok:
             raise RuntimeError("did not reach ruby> prompt")
 
@@ -125,7 +125,7 @@ def run_one(arch: str) -> int:
         ok, out = read_since(fd, pos_c, "exited", out, timeout=5.0)
         if not ok:
             raise RuntimeError("shell did not report clock.exe clean exit")
-        ok, out = read_since(fd, out.rfind("exited"), "ruby> ", out, timeout=5.0)
+        ok, out = read_since(fd, out.rfind("exited"), "\x1b[0m  \x1b[1;36m", out, timeout=5.0)
 
         # 2. `run kahlua`: standalone isolated Lua 5.5 REPL in its own 4 MiB Job
         pos = len(out)
@@ -150,7 +150,7 @@ def run_one(arch: str) -> int:
         if not ok:
             raise RuntimeError("standalone kahlua.exe did not exit cleanly")
         ok, out = read_since(fd, pos_x, "exited", out, timeout=5.0)
-        ok, out = read_since(fd, out.rfind("exited"), "ruby> ", out, timeout=5.0)
+        ok, out = read_since(fd, out.rfind("exited"), "\x1b[0m  \x1b[1;36m", out, timeout=5.0)
 
         # 3. Child fault isolation (`run clock` + `!` deliberate fault -> shell stays alive!)
         pos = len(out)
@@ -163,7 +163,7 @@ def run_one(arch: str) -> int:
         ok, out = read_since(fd, pos_f, "crashed", out, timeout=5.0)
         if not ok:
             raise RuntimeError("shell did not report child fault")
-        ok, out = read_since(fd, out.rfind("crashed"), "ruby> ", out, timeout=5.0)
+        ok, out = read_since(fd, out.rfind("crashed"), "\x1b[0m  \x1b[1;36m", out, timeout=5.0)
 
         pos_st = len(out)
         p.stdin.write(b"status\n")
@@ -171,7 +171,7 @@ def run_one(arch: str) -> int:
         ok, out = read_since(fd, pos_st, "restarts=0", out, timeout=5.0)
         if not ok:
             raise RuntimeError("shell did not stay alive (restarts=0) after child fault!")
-        ok, out = read_since(fd, out.rfind("restarts=0"), "ruby> ", out, timeout=5.0)
+        ok, out = read_since(fd, out.rfind("restarts=0"), "\x1b[0m  \x1b[1;36m", out, timeout=5.0)
 
         # 4. Path traversal & unknown program rejection
         pos_r = len(out)
@@ -180,7 +180,7 @@ def run_one(arch: str) -> int:
         ok, out = read_since(fd, pos_r, "could not start app", out, timeout=5.0)
         if not ok:
             raise RuntimeError("overseer did not reject traversal spawn '../overseer.exe'")
-        ok, out = read_since(fd, out.rfind("could not start app"), "ruby> ", out, timeout=5.0)
+        ok, out = read_since(fd, out.rfind("could not start app"), "\x1b[0m  \x1b[1;36m", out, timeout=5.0)
 
         # 5. Clean halt
         pos = len(out)

@@ -41,6 +41,7 @@ KEY_AGENT          = 3
 KEY_TIMER_DRAW     = 4
 KEY_TIMER_ESC      = 5
 KEY_NETD           = 6
+KEY_TERM_CTL       = 7
 KEY_PANE_IO_BASE   = 16
 KEY_PANE_CTL_BASE  = 32
 KEY_PANE_PROC_BASE = 48
@@ -53,7 +54,7 @@ DRAW_COALESCE_NS   = 33000000       // 33 ms (~30 FPS dirty-diff coalescing)
 ESC_DISAMBIG_NS    = 25000000       // 25 ms ESC vs CSI disambiguation
 
 region rodata, alloc, align=8
-    msg_banner:     byte "\nWelcome to Ruby. Type 'help' to see commands.\n", 0
+    msg_banner:     byte "\n", 27, "[1;35mRuby", 27, "[0m ", 27, "[90m", 0xE2, 0x80, 0xA2, 27, "[0m ", 27, "[36mShell", 27, "[0m  ", 27, "[90m(type 'help' for commands)", 27, "[0m\n", 0
     str_nat_mcnt:   byte "pane_count", 0
     str_nat_mspl:   byte "split_pane", 0
     str_nat_up:     byte "uptime_ms", 0
@@ -133,16 +134,41 @@ region rodata, alloc, align=8
     emit gfs.rodata
     emit errt.rodata
     emit mux.rodata
-    msg_prompt:     byte "ruby> ", 0
-    msg_help:       byte "Files:   cd [dir], list/ls [dir], read/cat <file>, write <file> <text>, cp <src> <dst>,\n"
+    msg_prompt:     byte 27, "[1;32m", 0xC2, 0xBB, 27, "[0m  ", 0
+    msg_prompt_err: byte 27, "[1;31m", 0xC2, 0xBB, 27, "[0m  ", 0
+    str_sgr_cyan:   byte 27, "[1;36m", 0
+    str_sgr_blue:   byte 27, "[1;34m", 0
+    str_sgr_green:  byte 27, "[1;32m", 0
+    str_sgr_dim:    byte 27, "[90m", 0
+    str_sgr_rst:    byte 27, "[0m", 0
+    str_sgr_rst_sp: byte 27, "[0m ", 0
+    str_el_eol:     byte 27, "[K", 0
+    str_osc_pre:    byte 27, "]0;", 0
+    str_osc_suf:    byte " - Ruby", 7, 0
+    str_home_dir:   byte "Home", 0
+    str_home_abs:   byte "/Home", 0
+    str_cmd_exit:   byte "exit", 0
+    str_cmd_quit:   byte "quit", 0
+    msg_exit_ser:   byte "Use 'power off' to shut down.\n", 0
+    str_sys_cmd_p:  byte "/System/Commands/", 0
+    str_sys_cmd_r:  byte "System/Commands/", 0
+    str_dot_exe:    byte ".exe", 0
+    // NUL-delimited, double-NUL-terminated built-in command table for Tab completion
+    tab_cmd_list:   byte "help", 0, "list", 0, "ls", 0, "read", 0, "cat", 0, "write", 0, "cp", 0
+                    byte "delete", 0, "rm", 0, "newfolder", 0, "mkdir", 0, "rename", 0, "mv", 0
+                    byte "touch", 0, "cd", 0, "pwd", 0, "echo", 0, "clear", 0, "status", 0
+                    byte "uptime", 0, "history", 0, "uname", 0, "lua", 0, "run", 0, "open", 0
+                    byte "network", 0, "ai", 0, "panes", 0, "resize", 0, "random", 0, "exit", 0
+                    byte "power off", 0, 0
+    msg_help:       byte 27, "[1;36mFiles:", 27, "[0m   cd [dir|-|~], list/ls [dir], read/cat <file>, write <file> <text>, cp <src> <dst>,\n"
                     byte "         delete/rm <path>, newfolder/mkdir <path>, rename/mv <old> <new>, touch <file>\n"
-                    byte "Apps:    run [clock | lua | /System/Commands/<name>.exe | file.lua], open <app>, lua <code>\n"
-                    byte "Panes:   panes/tmux [split right|down | list | focus <n> | close | peek <n> | off]\n"
-                    byte "Network: network/ip/ifconfig <status | lookup <host> | time [ip] [port]>\n"
-                    byte "AI:      ai <question | setup <url> <model> [key] | demo | stop>\n"
-                    byte "System:  help/man, status/ps, uptime, uname, pwd, echo, clear, history,\n"
+                    byte 27, "[1;36mApps:", 27, "[0m    run [clock | lua | /System/Commands/<name>.exe | file.lua], open <app>, lua <code>\n"
+                    byte 27, "[1;36mPanes:", 27, "[0m   panes/tmux [split right|down | list | focus <n> | close | peek <n> | off]\n"
+                    byte 27, "[1;36mNetwork:", 27, "[0m network/ip/ifconfig <status | lookup <host> | time [ip] [port]>\n"
+                    byte 27, "[1;36mAI:", 27, "[0m      ai <question | setup <url> <model> [key] | demo | stop>\n"
+                    byte 27, "[1;36mSystem:", 27, "[0m  help/man, status/ps, uptime, uname, pwd, echo, clear, history, exit,\n"
                     byte "         resize <cols> <rows>, random, power off/poweroff/shutdown/halt\n"
-                    byte "Keys:    Ctrl-A then r/d (split), n/p (next/prev), a (AI), x (close), m (toggle)\n", 0
+                    byte 27, "[1;36mEditing:", 27, "[0m Up/Down history, Left/Right/Home/End, Ctrl+Left/Right words, Tab complete, Ctrl+W/U/K/L\n", 0
     msg_mux_keys:   byte "[panes] Keys: Ctrl-A r=right d=down n=next p=prev a=AI x=close m=toggle q=line\n", 0
     msg_unknown:    byte "Unknown command. Type 'help' to see commands.\n", 0
     msg_hint_pre:   byte "Did you mean '", 0
@@ -300,6 +326,10 @@ region bss, write, nobits, align=16
     netd_ok:                  reserve u64
     has_gfs:                  reserve u64
     has_init_lua:             reserve u64
+    has_term_ctl:             reserve u64
+    last_cmd_ok:              reserve u64
+    csi_len:                  reserve u64
+    csi_buf:                  reserve u8[24]
     confirm_pending:          reserve u64
     pending_tool_turn:        reserve u64
     pending_tool_pane:        reserve u64
@@ -348,6 +378,12 @@ region bss, write, nobits, align=16
     tmp_buf:          reserve u8[512]
     shell_cwd:        reserve u8[256]
     shell_cwd_len:    reserve u32[1]
+    prev_cwd:         reserve u8[256]
+    prev_cwd_len:     reserve u32[1]
+    prompt_buf:       reserve u8[256]
+    ls_line_buf:      reserve u8[512]
+    cmd_auto_buf:     reserve u8[128]
+    tab_lcp_buf:      reserve u8[128]
     path_res_buf:     reserve u8[256]
     path_res_buf2:    reserve u8[256]
     one_byte:         reserve u8[8]
@@ -502,14 +538,315 @@ region text, exec, align=16
             ret
         end
 
-    // emit_prompt(arg0=pane_id)
+    // append_display_cwd(arg0=dst, arg1=wpos, arg2=cap) -> ret0=new_wpos
+    // Abbreviates "/Home" -> "~" and "/Home/foo" -> "~/foo", else emits shell_cwd verbatim.
+    align 4
+    append_display_cwd:
+        do
+            let dst @ abi.s0, wpos @ abi.s1, cap @ abi.s2, clen @ abi.s3, i @ abi.s4
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2
+            let r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, align 16
+                dst := a0
+                wpos := a1
+                cap := a2
+                addr @t0, shell_cwd_len
+                clen:32 = mem32[t0]
+                if clen == 0 then
+                    if wpos <u cap then
+                        t0 = '/'
+                        mem8[dst + wpos] = t0
+                        wpos += 1
+                    end
+                    r0 := wpos
+                    goto .done
+                end
+                // Check if shell_cwd equals "/Home" or starts with "/Home/"
+                t0 = 0
+                if clen >=u 5 then
+                    addr @a0, shell_cwd
+                    a1 = mem8[a0 + 0]
+                    if a1 == '/' then
+                        a1 = mem8[a0 + 1]
+                        if a1 == 'H' then
+                            a1 = mem8[a0 + 2]
+                            if a1 == 'o' then
+                                a1 = mem8[a0 + 3]
+                                if a1 == 'm' then
+                                    a1 = mem8[a0 + 4]
+                                    if a1 == 'e' then
+                                        if clen == 5 then
+                                            t0 = 1
+                                        else
+                                            a1 = mem8[a0 + 5]
+                                            if a1 == '/' then
+                                                t0 = 1
+                                            end
+                                        end
+                                    end
+                                end
+                            end
+                        end
+                    end
+                end
+                if t0 ~= 0 then
+                    if wpos <u cap then
+                        t1 = '~'
+                        mem8[dst + wpos] = t1
+                        wpos += 1
+                    end
+                    i = 5
+                    while i <u clen do
+                        if wpos >=u cap then
+                            break
+                        end
+                        addr @t0, shell_cwd
+                        t1 = mem8[t0 + i]
+                        mem8[dst + wpos] = t1
+                        wpos += 1
+                        i += 1
+                    end
+                else
+                    i = 0
+                    while i <u clen do
+                        if wpos >=u cap then
+                            break
+                        end
+                        addr @t0, shell_cwd
+                        t1 = mem8[t0 + i]
+                        mem8[dst + wpos] = t1
+                        wpos += 1
+                        i += 1
+                    end
+                end
+                r0 := wpos
+            .done:
+            end
+            ret
+        end
+
+    // emit_prompt(arg0=pane_id) — Oh My Zsh (robbyrussell) styled prompt built atomically in prompt_buf!
+    // Emits optional OSC 0 title (when attached to Terminal.app) + green/red » + bold cyan cwd + space.
     align 4
     emit_prompt:
         do
-            let a1 @ abi.arg1
-            frame save abi.lr, align 16
-                addr @a1, msg_prompt
+            let pid @ abi.s0, wpos @ abi.s1
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+            let r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
+            frame save abi.lr, abi.s0, abi.s1, align 16
+                pid := a0
+                wpos = 0
+
+                // Emit OSC 0 window/tab/pane title when connected to Terminal.app (has_term_ctl != 0)
+                addr @t0, has_term_ctl
+                t1 = mem64[t0]
+                if t1 ~= 0 then
+                    addr @a0, prompt_buf
+                    a1 := wpos
+                    a2 = 240
+                    addr @a3, str_osc_pre
+                    invoke buf_append_cstr
+                    wpos := r0
+
+                    addr @a0, prompt_buf
+                    a1 := wpos
+                    a2 = 240
+                    invoke append_display_cwd
+                    wpos := r0
+
+                    addr @a0, prompt_buf
+                    a1 := wpos
+                    a2 = 240
+                    addr @a3, str_osc_suf
+                    invoke buf_append_cstr
+                    wpos := r0
+                end
+
+                // Green » on success (or initial), Red » on failure
+                addr @a0, prompt_buf
+                a1 := wpos
+                a2 = 240
+                addr @t0, last_cmd_ok
+                t1 = mem64[t0]
+                if t1 == 0 then
+                    addr @a3, msg_prompt_err
+                else
+                    addr @a3, msg_prompt
+                end
+                invoke buf_append_cstr
+                wpos := r0
+
+                // Bold cyan display cwd + reset + trailing space
+                addr @a0, prompt_buf
+                a1 := wpos
+                a2 = 240
+                addr @a3, str_sgr_cyan
+                invoke buf_append_cstr
+                wpos := r0
+
+                addr @a0, prompt_buf
+                a1 := wpos
+                a2 = 240
+                invoke append_display_cwd
+                wpos := r0
+
+                addr @a0, prompt_buf
+                a1 := wpos
+                a2 = 255
+                addr @a3, str_sgr_rst_sp
+                invoke buf_append_cstr
+                wpos := r0
+
+                a0 := pid
+                addr @a1, prompt_buf
+                a2 := wpos
+                invoke pane_out_bytes
+            end
+            ret
+        end
+
+    // redraw_input_line(arg0=pane_id) — redraws current prompt + input buffer + positions cursor at line_cur
+    align 4
+    redraw_input_line:
+        do
+            let pid @ abi.s0, p_ptr @ abi.s1, llen @ abi.s2, lcur @ abi.s3, wpos @ abi.s4
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2
+            let r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, align 16
+                pid := a0
+                t0 := pid
+                movi @t1, mux.Pane.SIZE
+                t0 *= t1
+                addr @p_ptr, mux_panes
+                p_ptr += t0
+                llen:32 = mem32[p_ptr + mux.Pane.line_len]
+                lcur:32 = mem32[p_ptr + mux.Pane.line_cur]
+                if lcur >u llen then
+                    lcur := llen
+                    mem32[p_ptr + mux.Pane.line_cur] = lcur:32
+                end
+
+                // Move to column 0
+                addr @a1, one_byte
+                t0 = 13
+                mem8[a1] = t0
+                a0 := pid
+                a2 = 1
+                invoke pane_out_bytes
+
+                // Emit prompt
+                a0 := pid
+                invoke emit_prompt
+
+                // Emit line buffer
+                if llen ~= 0 then
+                    t0 := pid
+                    movi @t1, mux.LINE_CAP
+                    t0 *= t1
+                    addr @a1, mux_lines
+                    a1 += t0
+                    a0 := pid
+                    a2 := llen
+                    invoke pane_out_bytes
+                end
+
+                // Clear any trailing chars to end of line
+                a0 := pid
+                addr @a1, str_el_eol
                 invoke pane_out_cstr
+
+                // Move cursor left by (llen - lcur) if cursor is mid-line
+                if lcur <u llen then
+                    t0 := llen
+                    t0 -= lcur
+                    addr @a1, tmp_buf
+                    t1 = 27
+                    mem8[a1 + 0] = t1
+                    t1 = '['
+                    mem8[a1 + 1] = t1
+                    a0 := t0
+                    a1 += 2
+                    invoke ucon.u64_to_dec
+                    wpos := r0
+                    wpos += 2
+                    addr @t0, tmp_buf
+                    t1 = 'D'
+                    mem8[t0 + wpos] = t1
+                    wpos += 1
+                    a0 := pid
+                    addr @a1, tmp_buf
+                    a2 := wpos
+                    invoke pane_out_bytes
+                end
+            end
+            ret
+        end
+
+    // drain_term_ctl() — drains optional H_SHELL_TERM_CTL (Slot 9) frames from Terminal.app (RESIZE / HANGUP)
+    align 4
+    drain_term_ctl:
+        do
+            let nbytes @ abi.s0
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
+            frame save abi.lr, abi.s0, align 16
+                addr @t0, has_term_ctl
+                t1 = mem64[t0]
+                if t1 == 0 then
+                    goto .done
+                end
+            .loop:
+                addr @t0, chan_desc
+                addr @t1, con_ctrl_rx
+                mem64[t0 + ipc.ChanMsgDesc.bytes_ptr]   = t1
+                t1 = pcon.ConCtrlFrame.SIZE
+                mem32[t0 + ipc.ChanMsgDesc.bytes_len]   = t1:32
+                addr @t1, rx_handles
+                mem64[t0 + ipc.ChanMsgDesc.handles_ptr] = t1
+                t1 = 8
+                mem32[t0 + ipc.ChanMsgDesc.handles_len] = t1:32
+                t1 = 0
+                mem32[t0 + ipc.ChanMsgDesc.flags]       = t1:32
+                mem32[t0 + ipc.ChanMsgDesc.pad]         = t1:32
+
+                a0 = sc.SYS_CHAN_RECV
+                movi @a1, pcon.H_SHELL_TERM_CTL
+                addr @a2, chan_desc
+                invoke usys.u_syscall5
+                t0 = err.ERR_AGAIN
+                if r1 == t0 then
+                    goto .done
+                end
+                if r1 ~= err.OK then
+                    // Peer closed -> Terminal closed this pane/tab; exit cleanly!
+                    a0 = sc.SYS_PROC_EXIT
+                    a1 = 0
+                    invoke usys.u_syscall5
+                end
+                nbytes:32 := r0:32
+                a1 = r0
+                a1 >>= 32
+                if a1 ~= 0 then
+                    addr @a0, rx_handles
+                    invoke ucon.close_rx_handles
+                end
+                if nbytes >=u pcon.ConCtrlFrame.SIZE then
+                    addr @t0, con_ctrl_rx
+                    t1:32 = mem32[t0 + pcon.ConCtrlFrame.kind]
+                    if t1:32 == pcon.CON_OP_RESIZE then
+                        a1 = mem16[t0 + pcon.ConCtrlFrame.a16]
+                        a2 = mem16[t0 + pcon.ConCtrlFrame.b16]
+                        addr @a0, mux_ctx
+                        invoke mux.mux_resize
+                        invoke broadcast_pane_resizes
+                    elseif t1:32 == pcon.CON_OP_HANGUP then
+                        a0 = sc.SYS_PROC_EXIT
+                        a1 = 0
+                        invoke usys.u_syscall5
+                    end
+                end
+                goto .loop
+            .done:
             end
             ret
         end
@@ -1586,6 +1923,9 @@ region text, exec, align=16
 
                     addr @t0, mux_ctx
                     spid:32 = mem32[t0 + mux.MuxCtx.active_pane]
+                    addr @t0, last_cmd_ok
+                    t1 = 0
+                    mem64[t0] = t1
                     a0 := spid
                     addr @a1, msg_run_fail
                     invoke pane_out_cstr
@@ -4738,14 +5078,17 @@ region text, exec, align=16
     // ========================================================================
 
     // pane_out_fs_err(arg0=pane_id, arg1=prefix_cstr, arg2=err_i32)
-    // Prints "<prefix><plain-English error_text(err)>\n"
+    // Prints "<prefix><plain-English error_text(err)>\n" and marks last_cmd_ok = 0!
     align 4
     pane_out_fs_err:
         do
             let pid @ abi.s0, pre @ abi.s1, ec @ abi.s2
             let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2
-            let r0 @ abi.ret0
+            let r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
             frame save abi.lr, abi.s0, abi.s1, abi.s2, align 16
+                addr @t0, last_cmd_ok
+                t1 = 0
+                mem64[t0] = t1
                 pid = a0
                 pre = a1
                 ec = a2
@@ -4838,13 +5181,14 @@ region text, exec, align=16
         end
 
     // cmd_do_cd(arg0=pane_id, arg1=arg_ptr, arg2=arg_len)
+    // Supports: `cd` (to /Home if present else /), `cd ~`, `cd ~/sub`, `cd -` (prev_cwd toggle), and normal paths.
     align 4
     cmd_do_cd:
         do
             let pid @ abi.s0, ap @ abi.s1, alen @ abi.s2, res_len @ abi.s3
             let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2
             let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
-            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, align 16
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(tilde_buf: u8[256]), align 16
                 pid := a0
                 ap := a1
                 alen := a2
@@ -4854,26 +5198,120 @@ region text, exec, align=16
                 a2 = 0
                 invoke next_token
                 if r1 == 0 then
-                    // `cd` with no argument resets cwd to "/"
-                    addr @t0, shell_cwd
+                    // `cd` with no argument goes to /Home if it exists on GFS, else "/"
+                    addr @t0, has_gfs
+                    t0 = mem64[t0]
+                    if t0 ~= 0 then
+                        addr @a0, str_home_dir
+                        a1 = 4
+                        invoke gfs.fs_check_dir
+                        if r0 == 0 then
+                            addr @a0, path_res_buf
+                            addr @a1, str_home_abs
+                            a2 = 5
+                            invoke uuser.g_memcpy
+                            res_len = 5
+                            goto .commit_cwd
+                        end
+                    end
+                    addr @t0, path_res_buf
                     t1 = '/'
                     mem8[t0] = t1
-                    addr @t0, shell_cwd_len
-                    t1 = 1
-                    mem32[t0] = t1:32
-                    goto .done
+                    res_len = 1
+                    goto .commit_cwd
                 end
 
                 ap += r0
                 alen := r1
 
+                // `cd -` -> swap with prev_cwd and print new path
+                if alen == 1 then
+                    t0 = mem8[ap]
+                    if t0 == '-' then
+                        addr @t0, prev_cwd_len
+                        res_len:32 = mem32[t0]
+                        if res_len == 0 then
+                            addr @t0, path_res_buf
+                            t1 = '/'
+                            mem8[t0] = t1
+                            res_len = 1
+                        else
+                            addr @a0, path_res_buf
+                            addr @a1, prev_cwd
+                            a2 := res_len
+                            invoke uuser.g_memcpy
+                        end
+                        // Save current shell_cwd -> prev_cwd, commit path_res_buf -> shell_cwd, print it
+                        addr @t0, shell_cwd_len
+                        a2:32 = mem32[t0]
+                        addr @t0, prev_cwd_len
+                        mem32[t0] = a2:32
+                        if a2 ~= 0 then
+                            addr @a0, prev_cwd
+                            addr @a1, shell_cwd
+                            invoke uuser.g_memcpy
+                        end
+                        addr @a0, shell_cwd
+                        addr @a1, path_res_buf
+                        a2 := res_len
+                        invoke uuser.g_memcpy
+                        addr @t0, shell_cwd_len
+                        mem32[t0] = res_len:32
+                        a0 := pid
+                        addr @a1, shell_cwd
+                        a2 := res_len
+                        invoke pane_out_bytes
+                        a0 := pid
+                        addr @a1, msg_nl
+                        invoke pane_out_cstr
+                        goto .done
+                    end
+                end
+
                 addr @t0, has_gfs
                 t0 = mem64[t0]
                 if t0 == 0 then
+                    addr @t0, last_cmd_ok
+                    t1 = 0
+                    mem64[t0] = t1
                     a0 := pid
                     addr @a1, msg_fs_unmnt
                     invoke pane_out_cstr
                     goto .done
+                end
+
+                // Expand leading "~" or "~/..." -> "/Home" or "/Home/..."
+                t0 = mem8[ap]
+                if t0 == '~' then
+                    t1 = 0
+                    if alen == 1 then
+                        t1 = 1
+                    else
+                        t0 = mem8[ap + 1]
+                        if t0 == '/' then
+                            t1 = 1
+                        end
+                    end
+                    if t1 ~= 0 then
+                        addr_stack @a0, frame.tilde_buf
+                        addr @a1, str_home_abs
+                        a2 = 5
+                        invoke uuser.g_memcpy
+                        t0 = 1
+                        a2 = 5
+                        while t0 <u alen do
+                            if a2 >=u 255 then
+                                break
+                            end
+                            t1 = mem8[ap + t0]
+                            addr_stack @a0, frame.tilde_buf
+                            mem8[a0 + a2] = t1
+                            a2 += 1
+                            t0 += 1
+                        end
+                        addr_stack @ap, frame.tilde_buf
+                        alen := a2
+                    end
                 end
 
                 a0 := ap
@@ -4881,6 +5319,9 @@ region text, exec, align=16
                 addr @a2, path_res_buf
                 invoke shell_resolve_path
                 if r1 == 0 then
+                    addr @t0, last_cmd_ok
+                    t1 = 0
+                    mem64[t0] = t1
                     a0 := pid
                     addr @a1, msg_cd_noent
                     invoke pane_out_cstr
@@ -4892,17 +5333,34 @@ region text, exec, align=16
                 a1 := res_len
                 invoke gfs.fs_check_dir
                 if r0 == 1 then
+                    addr @t0, last_cmd_ok
+                    t1 = 0
+                    mem64[t0] = t1
                     a0 := pid
                     addr @a1, msg_cd_noent
                     invoke pane_out_cstr
                     goto .done
                 elseif r0 == 2 then
+                    addr @t0, last_cmd_ok
+                    t1 = 0
+                    mem64[t0] = t1
                     a0 := pid
                     addr @a1, msg_cd_notdir
                     invoke pane_out_cstr
                     goto .done
                 end
 
+            .commit_cwd:
+                // Snapshot old shell_cwd -> prev_cwd before updating
+                addr @t0, shell_cwd_len
+                a2:32 = mem32[t0]
+                addr @t0, prev_cwd_len
+                mem32[t0] = a2:32
+                if a2 ~= 0 then
+                    addr @a0, prev_cwd
+                    addr @a1, shell_cwd
+                    invoke uuser.g_memcpy
+                end
                 // Commit validated normalized path to shell_cwd
                 addr @a0, shell_cwd
                 addr @a1, path_res_buf
@@ -4919,20 +5377,23 @@ region text, exec, align=16
             ret
         end
 
-    // cmd_do_ls(arg0=pane_id, arg1=arg_ptr, arg2=arg_len)
+    // cmd_do_ls(arg0=pane_id, arg1=arg_ptr, arg2=arg_len) — Oh My Zsh colorized directory listing
     align 4
     cmd_do_ls:
         do
-            let pid @ abi.s0, ap @ abi.s1, alen @ abi.s2
+            let pid @ abi.s0, ap @ abi.s1, alen @ abi.s2, total @ abi.s3, pos @ abi.s4, lstart @ abi.s5
             let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0
-            frame save abi.lr, abi.s0, abi.s1, abi.s2, align 16
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, abi.s5, locals(llen: u64, sp_off: u64, wpos: u64), align 16
                 pid = a0
                 ap = a1
                 alen = a2
                 addr @t0, has_gfs
                 t0 = mem64[t0]
                 if t0 == 0 then
+                    addr @t0, last_cmd_ok
+                    t1 = 0
+                    mem64[t0] = t1
                     a0 := pid
                     addr @a1, msg_fs_unmnt
                     invoke pane_out_cstr
@@ -4977,11 +5438,197 @@ region text, exec, align=16
                     addr @a1, msg_fs_empty
                     invoke pane_out_cstr
                 else
-                    t0 := r0
-                    a0 := pid
-                    addr @a1, fs_io_buf
-                    a2 := t0
-                    invoke pane_out_bytes
+                    // Colorize each line of fs_io_buf[0..total):
+                    //   "<name>/"         -> bold blue
+                    //   "<name>.exe (N)" -> bold green name + dim size
+                    //   "<name> (N)"     -> default name + dim size
+                    total := r0
+                    pos = 0
+                    while pos <u total do
+                        lstart := pos
+                        while pos <u total do
+                            addr @t0, fs_io_buf
+                            t1 = mem8[t0 + pos]
+                            if t1 == 10 then
+                                break
+                            end
+                            pos += 1
+                        end
+                        a0 := pos
+                        a0 -= lstart
+                        mem64[stack + frame.llen] = a0
+                        if pos <u total then
+                            pos += 1
+                        end
+                        if a0 == 0 then
+                            goto .ls_next
+                        end
+
+                        t0 = 0
+                        mem64[stack + frame.wpos] = t0
+
+                        // Check if directory (last char before LF is '/')
+                        addr @a1, fs_io_buf
+                        a1 += lstart
+                        a2 := a0
+                        a2 -= 1
+                        t1 = mem8[a1 + a2]
+                        if t1 == '/' then
+                            addr @a0, ls_line_buf
+                            a1 = 0
+                            a2 = 480
+                            addr @a3, str_sgr_blue
+                            invoke buf_append_cstr
+                            mem64[stack + frame.wpos] = r0
+
+                            a0 = mem64[stack + frame.llen]
+                            if a0 >u 400 then
+                                a0 = 400
+                            end
+                            a1 := a0
+                            addr @a0, ls_line_buf
+                            t0 = mem64[stack + frame.wpos]
+                            a0 += t0
+                            t0 += a1
+                            mem64[stack + frame.wpos] = t0
+                            addr @t1, fs_io_buf
+                            t1 += lstart
+                            a2 := a1
+                            a1 := t1
+                            invoke uuser.g_memcpy
+
+                            addr @a0, ls_line_buf
+                            a1 = mem64[stack + frame.wpos]
+                            a2 = 508
+                            addr @a3, str_sgr_rst
+                            invoke buf_append_cstr
+                            mem64[stack + frame.wpos] = r0
+                        else
+                            // Scan for " (" separating filename from "(N B)" size tag
+                            a2 = mem64[stack + frame.llen]
+                            t0 = a2
+                            if a2 >=u 2 then
+                                a2 -= 1
+                                a3 = 0
+                                while a3 <u a2 do
+                                    addr @t1, fs_io_buf
+                                    t1 += lstart
+                                    t1 += a3
+                                    a0 = mem8[t1 + 0]
+                                    if a0 == ' ' then
+                                        a0 = mem8[t1 + 1]
+                                        if a0 == '(' then
+                                            t0 := a3
+                                        end
+                                    end
+                                    a3 += 1
+                                end
+                            end
+                            mem64[stack + frame.sp_off] = t0
+
+                            // Check if name[0..sp_off) ends with ".exe"
+                            a3 = 0
+                            if t0 >=u 4 then
+                                addr @t1, fs_io_buf
+                                t1 += lstart
+                                t1 += t0
+                                t1 -= 4
+                                a0 = mem8[t1 + 0]
+                                if a0 == '.' then
+                                    a0 = mem8[t1 + 1]
+                                    a0 |= 0x20
+                                    if a0 == 'e' then
+                                        a0 = mem8[t1 + 2]
+                                        a0 |= 0x20
+                                        if a0 == 'x' then
+                                            a0 = mem8[t1 + 3]
+                                            a0 |= 0x20
+                                            if a0 == 'e' then
+                                                a3 = 1
+                                            end
+                                        end
+                                    end
+                                end
+                            end
+
+                            if a3 ~= 0 then
+                                addr @a0, ls_line_buf
+                                a1 = 0
+                                a2 = 480
+                                addr @a3, str_sgr_green
+                                invoke buf_append_cstr
+                                mem64[stack + frame.wpos] = r0
+                            end
+
+                            // Copy filename[0..sp_off)
+                            a2 = mem64[stack + frame.sp_off]
+                            if a2 >u 360 then
+                                a2 = 360
+                            end
+                            addr @a0, ls_line_buf
+                            t0 = mem64[stack + frame.wpos]
+                            a0 += t0
+                            t0 += a2
+                            mem64[stack + frame.wpos] = t0
+                            addr @a1, fs_io_buf
+                            a1 += lstart
+                            invoke uuser.g_memcpy
+
+                            // Reset if .exe
+                            addr @a0, ls_line_buf
+                            a1 = mem64[stack + frame.wpos]
+                            a2 = 480
+                            addr @a3, str_sgr_rst
+                            invoke buf_append_cstr
+                            mem64[stack + frame.wpos] = r0
+
+                            // Dim suffix " (N B)" if present
+                            t0 = mem64[stack + frame.sp_off]
+                            a2 = mem64[stack + frame.llen]
+                            if t0 <u a2 then
+                                addr @a0, ls_line_buf
+                                a1 = mem64[stack + frame.wpos]
+                                a2 = 480
+                                addr @a3, str_sgr_dim
+                                invoke buf_append_cstr
+                                mem64[stack + frame.wpos] = r0
+
+                                t0 = mem64[stack + frame.sp_off]
+                                a2 = mem64[stack + frame.llen]
+                                a2 -= t0
+                                if a2 >u 64 then
+                                    a2 = 64
+                                end
+                                addr @a0, ls_line_buf
+                                t1 = mem64[stack + frame.wpos]
+                                a0 += t1
+                                t1 += a2
+                                mem64[stack + frame.wpos] = t1
+                                addr @a1, fs_io_buf
+                                a1 += lstart
+                                a1 += t0
+                                invoke uuser.g_memcpy
+
+                                addr @a0, ls_line_buf
+                                a1 = mem64[stack + frame.wpos]
+                                a2 = 508
+                                addr @a3, str_sgr_rst
+                                invoke buf_append_cstr
+                                mem64[stack + frame.wpos] = r0
+                            end
+                        end
+
+                        t0 = mem64[stack + frame.wpos]
+                        addr @t1, ls_line_buf
+                        a0 = 10
+                        mem8[t1 + t0] = a0
+                        t0 += 1
+                        a0 := pid
+                        addr @a1, ls_line_buf
+                        a2 := t0
+                        invoke pane_out_bytes
+                    .ls_next:
+                    end
                 end
             .done:
             end
@@ -5958,7 +6605,7 @@ region text, exec, align=16
         do
             let pid @ abi.s0, lbuf @ abi.s1, llen @ abi.s2, off @ abi.s3
             let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-            let r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
             frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, align 16
                 pid = a0
                 t0 = pid
@@ -5990,6 +6637,11 @@ region text, exec, align=16
                 end
                 lbuf += r0
                 llen -= r0
+
+                // Default command status = OK (error paths set last_cmd_ok = 0)
+                addr @t0, last_cmd_ok
+                t1 = 1
+                mem64[t0] = t1
 
                 // Push into per-pane command history ring (SCRUB secrets for `ai config ...`!)
                 a0 := lbuf
@@ -6855,6 +7507,117 @@ region text, exec, align=16
                     goto .done
                 end
 
+                // exit / quit -> exit cleanly in Terminal panes; hint on headless serial
+                a0 := lbuf
+                a1 := llen
+                addr @a2, str_cmd_exit
+                invoke match_word
+                if r0 == 0 then
+                    a0 := lbuf
+                    a1 := llen
+                    addr @a2, str_cmd_quit
+                    invoke match_word
+                end
+                if r0 ~= 0 then
+                    addr @t0, has_term_ctl
+                    t1 = mem64[t0]
+                    if t1 ~= 0 then
+                        a0 = sc.SYS_PROC_EXIT
+                        a1 = 0
+                        invoke usys.u_syscall5
+                    end
+                    a0 := pid
+                    addr @a1, msg_exit_ser
+                    invoke pane_out_cstr
+                    r0 = 0
+                    goto .done
+                end
+
+                // Auto-run /System/Commands/<word>.exe directly by bare command name (e.g. `info`, `hello`, `gfs`, `vex`)!
+                addr @t0, has_gfs
+                t1 = mem64[t0]
+                if t1 ~= 0 then
+                    // Extract first word token
+                    a0 := lbuf
+                    a1 := llen
+                    a2 = 0
+                    invoke next_token
+                    if r1 >u 0 then
+                        if r1 <=u 48 then
+                            off := r1
+                            // Ensure single clean component (no '/' or '.')
+                            a2 = 0
+                            t1 = 1
+                            while a2 <u off do
+                                t0 = mem8[lbuf + a2]
+                                if t0 == '/' then
+                                    t1 = 0
+                                    break
+                                elseif t0 == '.' then
+                                    t1 = 0
+                                    break
+                                end
+                                a2 += 1
+                            end
+                            if t1 ~= 0 then
+                                // Probe "System/Commands/<word>.exe" via fs_read(..., cap=1)
+                                addr @a0, cmd_auto_buf
+                                a1 = 0
+                                a2 = 120
+                                addr @a3, str_sys_cmd_r
+                                invoke buf_append_cstr
+                                t0 := r0
+                                addr @a0, cmd_auto_buf
+                                a0 += t0
+                                a1 := lbuf
+                                a2 := off
+                                invoke uuser.g_memcpy
+                                t0 := off
+                                t0 += 16
+                                addr @a0, cmd_auto_buf
+                                a1 := t0
+                                a2 = 126
+                                addr @a3, str_dot_exe
+                                invoke buf_append_cstr
+                                a1 := r0
+                                addr @a0, cmd_auto_buf
+                                addr @a2, tmp_buf
+                                a3 = 1
+                                invoke gfs.fs_read
+                                if r1 == err.OK then
+                                    // Found! Build "/System/Commands/<word>.exe" and execute via cmd_do_run!
+                                    addr @a0, cmd_auto_buf
+                                    a1 = 0
+                                    a2 = 120
+                                    addr @a3, str_sys_cmd_p
+                                    invoke buf_append_cstr
+                                    t0 := r0
+                                    addr @a0, cmd_auto_buf
+                                    a0 += t0
+                                    a1 := lbuf
+                                    a2 := off
+                                    invoke uuser.g_memcpy
+                                    t0 := off
+                                    t0 += 17
+                                    addr @a0, cmd_auto_buf
+                                    a1 := t0
+                                    a2 = 126
+                                    addr @a3, str_dot_exe
+                                    invoke buf_append_cstr
+                                    a2 := r0
+                                    a0 := pid
+                                    addr @a1, cmd_auto_buf
+                                    invoke cmd_do_run
+                                    goto .done
+                                end
+                            end
+                        end
+                    end
+                end
+
+                addr @t0, last_cmd_ok
+                t1 = 0
+                mem64[t0] = t1
                 a0 := pid
                 addr @a1, msg_unknown
                 invoke pane_out_cstr
@@ -6866,8 +7629,603 @@ region text, exec, align=16
         end
 
     // ========================================================================
-    // Input State Machine (Ctrl-A prefix, Ctrl-C, 25 ms ESC disambiguation)
+    // Input State Machine (Interactive Line Editor, Tab Complete, CSI, Ctrl-A)
     // ========================================================================
+
+    // delete_prev_word(arg0=pane_id) — deletes word left of line_cur (Ctrl-W / Alt-Backspace)
+    align 4
+    delete_prev_word:
+        do
+            let pid @ abi.s0, p_ptr @ abi.s1, lbuf @ abi.s2, llen @ abi.s3, lcur @ abi.s4, ncur @ abi.s5
+            let a0 @ abi.arg0, t0 @ abi.t0, t1 @ abi.t1
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, abi.s5, align 16
+                pid := a0
+                t0 := pid
+                movi @t1, mux.Pane.SIZE
+                t0 *= t1
+                addr @p_ptr, mux_panes
+                p_ptr += t0
+                llen:32 = mem32[p_ptr + mux.Pane.line_len]
+                lcur:32 = mem32[p_ptr + mux.Pane.line_cur]
+                if lcur == 0 then
+                    goto .done
+                end
+                if lcur >u llen then
+                    lcur := llen
+                end
+                t0 := pid
+                movi @t1, mux.LINE_CAP
+                t0 *= t1
+                addr @lbuf, mux_lines
+                lbuf += t0
+
+                ncur := lcur
+                while ncur >u 0 do
+                    t0 := ncur
+                    t0 -= 1
+                    t1 = mem8[lbuf + t0]
+                    if t1 ~= ' ' then
+                        break
+                    end
+                    ncur -= 1
+                end
+                while ncur >u 0 do
+                    t0 := ncur
+                    t0 -= 1
+                    t1 = mem8[lbuf + t0]
+                    if t1 == ' ' then
+                        break
+                    end
+                    ncur -= 1
+                end
+                if ncur == lcur then
+                    goto .done
+                end
+                // Shift lbuf[lcur..llen) down to lbuf[ncur..)
+                t0 := ncur
+                t1 := lcur
+                while t1 <u llen do
+                    a0 = mem8[lbuf + t1]
+                    mem8[lbuf + t0] = a0
+                    t0 += 1
+                    t1 += 1
+                end
+                llen := t0
+                mem32[p_ptr + mux.Pane.line_len] = llen:32
+                mem32[p_ptr + mux.Pane.line_cur] = ncur:32
+                a0 := pid
+                invoke redraw_input_line
+            .done:
+            end
+            ret
+        end
+
+    // handle_csi_key(arg0=pane_id, arg1=final_byte) — handles ESC[<csi_buf><final_byte>
+    align 4
+    handle_csi_key:
+        do
+            let pid @ abi.s0, fb @ abi.s1, p_ptr @ abi.s2, lbuf @ abi.s3, llen @ abi.s4, lcur @ abi.s5
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4
+            let r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, abi.s5, align 16
+                pid := a0
+                fb := a1
+                t0 := pid
+                movi @t1, mux.Pane.SIZE
+                t0 *= t1
+                addr @p_ptr, mux_panes
+                p_ptr += t0
+
+                // If child PANE_PROC attached, forward complete ESC[<params><fb> verbatim!
+                a1 = mem64[p_ptr + mux.Pane.h_io]
+                if a1 ~= 0 then
+                    addr @t0, tmp_buf
+                    t1 = 27
+                    mem8[t0 + 0] = t1
+                    t1 = '['
+                    mem8[t0 + 1] = t1
+                    addr @a2, csi_len
+                    a3 = mem64[a2]
+                    if a3 >u 20 then
+                        a3 = 20
+                    end
+                    a0 = 0
+                    while a0 <u a3 do
+                        addr @a2, csi_buf
+                        t1 = mem8[a2 + a0]
+                        a2 := t0
+                        a2 += a0
+                        mem8[a2 + 2] = t1
+                        a0 += 1
+                    end
+                    a2 := t0
+                    a2 += a3
+                    mem8[a2 + 2] = fb
+                    a3 += 3
+                    a0 = sc.SYS_STREAM_WRITE
+                    a2 := t0
+                    a4 = 0
+                    invoke usys.u_syscall5
+                    goto .done
+                end
+
+                t0 := pid
+                movi @t1, mux.LINE_CAP
+                t0 *= t1
+                addr @lbuf, mux_lines
+                lbuf += t0
+                llen:32 = mem32[p_ptr + mux.Pane.line_len]
+                lcur:32 = mem32[p_ptr + mux.Pane.line_cur]
+                if lcur >u llen then
+                    lcur := llen
+                end
+
+                // Check for modifier ";5" or ";3" (Ctrl/Alt + Arrow word navigation)
+                a4 = 0
+                addr @t0, csi_len
+                t1 = mem64[t0]
+                if t1 >=u 3 then
+                    addr @t0, csi_buf
+                    a0 = mem8[t0 + 1]
+                    if a0 == ';' then
+                        a4 = 1
+                    end
+                end
+
+                if fb == 'A' then
+                    // Up arrow: previous history entry
+                    t0:32 = mem32[p_ptr + mux.Pane.hist_count]
+                    t1:32 = mem32[p_ptr + mux.Pane.hist_nav]
+                    if t1 <u t0 then
+                        t1 += 1
+                        mem32[p_ptr + mux.Pane.hist_nav] = t1:32
+                        addr @a0, mux_ctx
+                        a1 := pid
+                        a2 := t1
+                        a3 := lbuf
+                        movi @a4, mux.LINE_CAP
+                        invoke mux.mux_hist_get
+                        mem32[p_ptr + mux.Pane.line_len] = r0:32
+                        mem32[p_ptr + mux.Pane.line_cur] = r0:32
+                        a0 := pid
+                        invoke redraw_input_line
+                    end
+                elseif fb == 'B' then
+                    // Down arrow: next history entry (or empty line when nav reaches 0)
+                    t1:32 = mem32[p_ptr + mux.Pane.hist_nav]
+                    if t1 >u 0 then
+                        t1 -= 1
+                        mem32[p_ptr + mux.Pane.hist_nav] = t1:32
+                        if t1 == 0 then
+                            t0 = 0
+                            mem32[p_ptr + mux.Pane.line_len] = t0:32
+                            mem32[p_ptr + mux.Pane.line_cur] = t0:32
+                        else
+                            addr @a0, mux_ctx
+                            a1 := pid
+                            a2 := t1
+                            a3 := lbuf
+                            movi @a4, mux.LINE_CAP
+                            invoke mux.mux_hist_get
+                            mem32[p_ptr + mux.Pane.line_len] = r0:32
+                            mem32[p_ptr + mux.Pane.line_cur] = r0:32
+                        end
+                        a0 := pid
+                        invoke redraw_input_line
+                    end
+                elseif fb == 'D' then
+                    // Left arrow (or Ctrl/Alt+Left word jump)
+                    if a4 ~= 0 then
+                        while lcur >u 0 do
+                            t0 := lcur
+                            t0 -= 1
+                            t1 = mem8[lbuf + t0]
+                            if t1 ~= ' ' then
+                                break
+                            end
+                            lcur -= 1
+                        end
+                        while lcur >u 0 do
+                            t0 := lcur
+                            t0 -= 1
+                            t1 = mem8[lbuf + t0]
+                            if t1 == ' ' then
+                                break
+                            end
+                            lcur -= 1
+                        end
+                        mem32[p_ptr + mux.Pane.line_cur] = lcur:32
+                        a0 := pid
+                        invoke redraw_input_line
+                    elseif lcur >u 0 then
+                        lcur -= 1
+                        mem32[p_ptr + mux.Pane.line_cur] = lcur:32
+                        a0 := pid
+                        invoke redraw_input_line
+                    end
+                elseif fb == 'C' then
+                    // Right arrow (or Ctrl/Alt+Right word jump)
+                    if a4 ~= 0 then
+                        while lcur <u llen do
+                            t1 = mem8[lbuf + lcur]
+                            if t1 == ' ' then
+                                break
+                            end
+                            lcur += 1
+                        end
+                        while lcur <u llen do
+                            t1 = mem8[lbuf + lcur]
+                            if t1 ~= ' ' then
+                                break
+                            end
+                            lcur += 1
+                        end
+                        mem32[p_ptr + mux.Pane.line_cur] = lcur:32
+                        a0 := pid
+                        invoke redraw_input_line
+                    elseif lcur <u llen then
+                        lcur += 1
+                        mem32[p_ptr + mux.Pane.line_cur] = lcur:32
+                        a0 := pid
+                        invoke redraw_input_line
+                    end
+                elseif fb == 'H' then
+                    // Home
+                    t0 = 0
+                    mem32[p_ptr + mux.Pane.line_cur] = t0:32
+                    a0 := pid
+                    invoke redraw_input_line
+                elseif fb == 'F' then
+                    // End
+                    mem32[p_ptr + mux.Pane.line_cur] = llen:32
+                    a0 := pid
+                    invoke redraw_input_line
+                elseif fb == '~' then
+                    addr @t0, csi_len
+                    t1 = mem64[t0]
+                    if t1 >=u 1 then
+                        addr @t0, csi_buf
+                        a0 = mem8[t0]
+                        if a0 == '3' then
+                            // Delete key (ESC[3~)
+                            if lcur <u llen then
+                                a2 := llen
+                                a2 -= 1
+                                t0 := lcur
+                                while t0 <u a2 do
+                                    a3 := lbuf
+                                    a3 += t0
+                                    t1 = mem8[a3 + 1]
+                                    mem8[a3 + 0] = t1
+                                    t0 += 1
+                                end
+                                llen -= 1
+                                mem32[p_ptr + mux.Pane.line_len] = llen:32
+                                a0 := pid
+                                invoke redraw_input_line
+                            end
+                        elseif a0 == '1' then
+                            t0 = 0
+                            mem32[p_ptr + mux.Pane.line_cur] = t0:32
+                            a0 := pid
+                            invoke redraw_input_line
+                        elseif a0 == '4' then
+                            mem32[p_ptr + mux.Pane.line_cur] = llen:32
+                            a0 := pid
+                            invoke redraw_input_line
+                        end
+                    end
+                end
+            .done:
+            end
+            ret
+        end
+
+    // handle_tab_complete(arg0=pane_id) — Tab completion for built-in commands & GFS files/folders!
+    align 4
+    handle_tab_complete:
+        do
+            let pid @ abi.s0, p_ptr @ abi.s1, lbuf @ abi.s2, llen @ abi.s3, lcur @ abi.s4, wstart @ abi.s5
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, abi.s5, locals(pfx_len: u64, mcnt: u64, lcp_len: u64, is_dir: u64, pos: u64, total: u64), align 16
+                pid := a0
+                t0 := pid
+                movi @t1, mux.Pane.SIZE
+                t0 *= t1
+                addr @p_ptr, mux_panes
+                p_ptr += t0
+                llen:32 = mem32[p_ptr + mux.Pane.line_len]
+                lcur:32 = mem32[p_ptr + mux.Pane.line_cur]
+                if lcur ~= llen then
+                    goto .done
+                end
+                t0 := pid
+                movi @t1, mux.LINE_CAP
+                t0 *= t1
+                addr @lbuf, mux_lines
+                lbuf += t0
+
+                // Find start of current word (last space before lcur)
+                wstart := lcur
+                while wstart >u 0 do
+                    t0 := wstart
+                    t0 -= 1
+                    t1 = mem8[lbuf + t0]
+                    if t1 == ' ' then
+                        break
+                    end
+                    wstart -= 1
+                end
+                t0 := lcur
+                t0 -= wstart
+                mem64[stack + frame.pfx_len] = t0
+                t1 = 0
+                mem64[stack + frame.mcnt] = t1
+                mem64[stack + frame.lcp_len] = t1
+                mem64[stack + frame.is_dir] = t1
+
+                if wstart == 0 then
+                    // ---- 1. Command completion from tab_cmd_list ----
+                    if t0 == 0 then
+                        goto .done
+                    end
+                    addr @t0, tab_cmd_list
+                    mem64[stack + frame.pos] = t0
+                .cmd_loop:
+                    a0 = mem64[stack + frame.pos]
+                    t1 = mem8[a0]
+                    if t1 == 0 then
+                        goto .apply_match
+                    end
+                    // Compute candidate length
+                    a1 = 0
+                    while a1 <u 64 do
+                        t1 = mem8[a0 + a1]
+                        if t1 == 0 then
+                            break
+                        end
+                        a1 += 1
+                    end
+                    t0 := a0
+                    t0 += a1
+                    t0 += 1
+                    mem64[stack + frame.pos] = t0
+
+                    // Check prefix match against lbuf[0..pfx_len)
+                    a2 = mem64[stack + frame.pfx_len]
+                    if a1 <u a2 then
+                        goto .cmd_loop
+                    end
+                    a3 = 0
+                    t0 = 1
+                    while a3 <u a2 do
+                        t1 = mem8[a0 + a3]
+                        r0 = mem8[lbuf + a3]
+                        if t1 ~= r0 then
+                            t0 = 0
+                            break
+                        end
+                        a3 += 1
+                    end
+                    if t0 == 0 then
+                        goto .cmd_loop
+                    end
+
+                    // Matched candidate a0[0..a1)! Update mcnt & tab_lcp_buf
+                    t0 = mem64[stack + frame.mcnt]
+                    if t0 == 0 then
+                        if a1 >u 120 then
+                            a1 = 120
+                        end
+                        mem64[stack + frame.lcp_len] = a1
+                        a2 := a1
+                        a1 := a0
+                        addr @a0, tab_lcp_buf
+                        invoke uuser.g_memcpy
+                    else
+                        a2 = mem64[stack + frame.lcp_len]
+                        if a1 <u a2 then
+                            a2 := a1
+                        end
+                        a3 = 0
+                        while a3 <u a2 do
+                            addr @t1, tab_lcp_buf
+                            r0 = mem8[t1 + a3]
+                            r1 = mem8[a0 + a3]
+                            if r0 ~= r1 then
+                                break
+                            end
+                            a3 += 1
+                        end
+                        mem64[stack + frame.lcp_len] = a3
+                    end
+                    t0 = mem64[stack + frame.mcnt]
+                    t0 += 1
+                    mem64[stack + frame.mcnt] = t0
+                    goto .cmd_loop
+                else
+                    // ---- 2. Filename/directory completion in shell_cwd via GFS ----
+                    addr @t0, has_gfs
+                    t1 = mem64[t0]
+                    if t1 == 0 then
+                        goto .done
+                    end
+                    addr @a0, shell_cwd
+                    addr @t0, shell_cwd_len
+                    a1:32 = mem32[t0]
+                    addr @a2, fs_io_buf
+                    movi @a3, FS_IO_BUF_CAP
+                    invoke gfs.fs_list_dir
+                    if r1 ~= err.OK then
+                        goto .done
+                    end
+                    if r0 == 0 then
+                        goto .done
+                    end
+                    mem64[stack + frame.total] = r0
+                    t0 = 0
+                    mem64[stack + frame.pos] = t0
+
+                .fs_loop:
+                    a0 = mem64[stack + frame.pos]
+                    a1 = mem64[stack + frame.total]
+                    if a0 >=u a1 then
+                        goto .apply_match
+                    end
+                    // Scan line [a0 .. end)
+                    a2 := a0
+                    while a2 <u a1 do
+                        addr @t0, fs_io_buf
+                        t1 = mem8[t0 + a2]
+                        if t1 == 10 then
+                            break
+                        end
+                        a2 += 1
+                    end
+                    // Advance saved pos past LF
+                    t0 := a2
+                    if t0 <u a1 then
+                        t0 += 1
+                    end
+                    mem64[stack + frame.pos] = t0
+
+                    // Entry line is fs_io_buf[a0..a2). Strip " (N B)" suffix if file, keep "/" if dir
+                    a1 := a2
+                    a1 -= a0
+                    if a1 == 0 then
+                        goto .fs_loop
+                    end
+                    addr @t0, fs_io_buf
+                    t0 += a0                            // t0 = cand_ptr, a1 = line_len
+                    // Check if ends with '/'
+                    a2 := a1
+                    a2 -= 1
+                    t1 = mem8[t0 + a2]
+                    r1 = 0                              // r1 = 1 if dir
+                    if t1 == '/' then
+                        r1 = 1
+                    else
+                        // Trim at " ("
+                        if a1 >=u 2 then
+                            a2 := a1
+                            a2 -= 1
+                            a3 = 0
+                            while a3 <u a2 do
+                                r0 := t0
+                                r0 += a3
+                                a0 = mem8[r0 + 0]
+                                if a0 == ' ' then
+                                    a0 = mem8[r0 + 1]
+                                    if a0 == '(' then
+                                        a1 := a3
+                                        break
+                                    end
+                                end
+                                a3 += 1
+                            end
+                        end
+                    end
+
+                    // Prefix match against lbuf[wstart..lcur)
+                    a2 = mem64[stack + frame.pfx_len]
+                    if a1 <u a2 then
+                        goto .fs_loop
+                    end
+                    a3 = 0
+                    r0 = 1
+                    while a3 <u a2 do
+                        t1 = mem8[t0 + a3]
+                        a0 := lbuf
+                        a0 += wstart
+                        a0 = mem8[a0 + a3]
+                        if t1 ~= a0 then
+                            r0 = 0
+                            break
+                        end
+                        a3 += 1
+                    end
+                    if r0 == 0 then
+                        goto .fs_loop
+                    end
+
+                    a0 = mem64[stack + frame.mcnt]
+                    if a0 == 0 then
+                        if a1 >u 120 then
+                            a1 = 120
+                        end
+                        mem64[stack + frame.lcp_len] = a1
+                        mem64[stack + frame.is_dir] = r1
+                        a2 := a1
+                        a1 := t0
+                        addr @a0, tab_lcp_buf
+                        invoke uuser.g_memcpy
+                    else
+                        a2 = mem64[stack + frame.lcp_len]
+                        if a1 <u a2 then
+                            a2 := a1
+                        end
+                        a3 = 0
+                        while a3 <u a2 do
+                            addr @a0, tab_lcp_buf
+                            r0 = mem8[a0 + a3]
+                            t1 = mem8[t0 + a3]
+                            if r0 ~= t1 then
+                                break
+                            end
+                            a3 += 1
+                        end
+                        mem64[stack + frame.lcp_len] = a3
+                    end
+                    a0 = mem64[stack + frame.mcnt]
+                    a0 += 1
+                    mem64[stack + frame.mcnt] = a0
+                    goto .fs_loop
+                end
+
+            .apply_match:
+                a0 = mem64[stack + frame.mcnt]
+                if a0 == 0 then
+                    goto .done
+                end
+                a1 = mem64[stack + frame.lcp_len]
+                a2 = mem64[stack + frame.pfx_len]
+                if a1 >u a2 then
+                    // Append tab_lcp_buf[pfx_len..lcp_len) to lbuf
+                    a3 := a2
+                    while a3 <u a1 do
+                        movi @t0, mux.LINE_CAP - 2
+                        if llen >=u t0 then
+                            break
+                        end
+                        addr @t0, tab_lcp_buf
+                        t1 = mem8[t0 + a3]
+                        mem8[lbuf + llen] = t1
+                        llen += 1
+                        a3 += 1
+                    end
+                end
+                // If unique match and not a directory (which already has '/'), append trailing space!
+                a0 = mem64[stack + frame.mcnt]
+                if a0 == 1 then
+                    a1 = mem64[stack + frame.is_dir]
+                    if a1 == 0 then
+                        movi @t0, mux.LINE_CAP - 1
+                        if llen <u t0 then
+                            t1 = ' '
+                            mem8[lbuf + llen] = t1
+                            llen += 1
+                        end
+                    end
+                end
+                mem32[p_ptr + mux.Pane.line_len] = llen:32
+                mem32[p_ptr + mux.Pane.line_cur] = llen:32
+                a0 := pid
+                invoke redraw_input_line
+            .done:
+            end
+            ret
+        end
 
     // handle_input_byte(arg0=bch)
     align 4
@@ -7029,8 +8387,8 @@ region text, exec, align=16
                             mem32[t0 + mux.MuxCtx.mux_mode] = t1:32
                             addr @a0, msg_mux_off
                             invoke ucon.con_write_cstr
-                            addr @a0, msg_prompt
-                            invoke ucon.con_write_cstr
+                            a0 := pid
+                            invoke emit_prompt
                         end
                         goto .done
                     elseif bch == 'q' then
@@ -7041,8 +8399,8 @@ region text, exec, align=16
                             mem32[t0 + mux.MuxCtx.mux_mode] = t1:32
                             addr @a0, msg_mux_off
                             invoke ucon.con_write_cstr
-                            addr @a0, msg_prompt
-                            invoke ucon.con_write_cstr
+                            a0 := pid
+                            invoke emit_prompt
                         end
                         goto .done
                     elseif bch == 'n' then
@@ -7161,18 +8519,45 @@ region text, exec, align=16
                     if bch == '[' then
                         t1 = 2
                         mem64[t0] = t1
+                        addr @t0, csi_len
+                        t1 = 0
+                        mem64[t0] = t1
+                        goto .done
+                    elseif bch == 127 then
+                        t1 = 0
+                        mem64[t0] = t1
+                        a0 := pid
+                        invoke delete_prev_word
+                        goto .done
+                    elseif bch == 8 then
+                        t1 = 0
+                        mem64[t0] = t1
+                        a0 := pid
+                        invoke delete_prev_word
                         goto .done
                     else
                         t1 = 0
                         mem64[t0] = t1
                     end
                 elseif t1 == 2 then
-                    // Consume CSI params until final byte 0x40..0x7E
+                    // Collect CSI params until final byte 0x40..0x7E, then dispatch handle_csi_key!
                     if bch >=u 0x40 then
                         if bch <=u 0x7e then
                             t1 = 0
                             mem64[t0] = t1
+                            a0 := pid
+                            a1 := bch
+                            invoke handle_csi_key
+                            goto .done
                         end
+                    end
+                    addr @t0, csi_len
+                    t1 = mem64[t0]
+                    if t1 <u 22 then
+                        addr @a0, csi_buf
+                        mem8[a0 + t1] = bch
+                        t1 += 1
+                        mem64[t0] = t1
                     end
                     goto .done
                 end
@@ -7206,6 +8591,10 @@ region text, exec, align=16
                     else
                         t1 = 0
                         mem32[p_ptr + mux.Pane.line_len] = t1:32
+                        mem32[p_ptr + mux.Pane.line_cur] = t1:32
+                        mem32[p_ptr + mux.Pane.hist_nav] = t1:32
+                        addr @t0, last_cmd_ok
+                        mem64[t0] = t1
                         a0 := pid
                         addr @a1, msg_ctrl_c
                         invoke pane_out_cstr
@@ -7264,44 +8653,150 @@ region text, exec, align=16
                     invoke pane_out_cstr
                     a0 := pid
                     invoke dispatch_line
-                    // Reset line_len of the pane that ran the command
+                    // Reset line_len, line_cur & hist_nav of the pane that ran the command
                     t1 = 0
                     mem32[p_ptr + mux.Pane.line_len] = t1:32
+                    mem32[p_ptr + mux.Pane.line_cur] = t1:32
+                    mem32[p_ptr + mux.Pane.hist_nav] = t1:32
                     if r0 == 0 then
                         addr @t0, mux_ctx
                         a0:32 = mem32[t0 + mux.MuxCtx.active_pane]
                         invoke emit_prompt
                     end
+                elseif bch == 9 then
+                    // TAB -> command & GFS path completion
+                    a0 := pid
+                    invoke handle_tab_complete
+                elseif bch == 5 then
+                    // Ctrl-E -> move cursor to end of line
+                    t1:32 = mem32[p_ptr + mux.Pane.line_len]
+                    mem32[p_ptr + mux.Pane.line_cur] = t1:32
+                    a0 := pid
+                    invoke redraw_input_line
+                elseif bch == 11 then
+                    // Ctrl-K -> kill from cursor to end of line
+                    t1:32 = mem32[p_ptr + mux.Pane.line_cur]
+                    mem32[p_ptr + mux.Pane.line_len] = t1:32
+                    a0 := pid
+                    invoke redraw_input_line
+                elseif bch == 12 then
+                    // Ctrl-L -> clear screen and redraw prompt + input line
+                    a0 := pid
+                    addr @a1, msg_clear_seq
+                    invoke pane_out_cstr
+                    a0 := pid
+                    invoke redraw_input_line
+                elseif bch == 21 then
+                    // Ctrl-U -> kill from start of line to cursor
+                    a2:32 = mem32[p_ptr + mux.Pane.line_cur]
+                    a3:32 = mem32[p_ptr + mux.Pane.line_len]
+                    if a2 ~= 0 then
+                        t0 := pid
+                        movi @t1, mux.LINE_CAP
+                        t0 *= t1
+                        addr @a0, mux_lines
+                        a0 += t0
+                        t0 = 0
+                        while a2 <u a3 do
+                            t1 = mem8[a0 + a2]
+                            mem8[a0 + t0] = t1
+                            t0 += 1
+                            a2 += 1
+                        end
+                        mem32[p_ptr + mux.Pane.line_len] = t0:32
+                        t1 = 0
+                        mem32[p_ptr + mux.Pane.line_cur] = t1:32
+                        a0 := pid
+                        invoke redraw_input_line
+                    end
+                elseif bch == 23 then
+                    // Ctrl-W -> delete previous word
+                    a0 := pid
+                    invoke delete_prev_word
                 elseif bch == 8 then
                     goto .do_bs
                 elseif bch == 127 then
                 .do_bs:
-                    t1:32 = mem32[p_ptr + mux.Pane.line_len]
-                    if t1 ~= 0 then
-                        t1 -= 1
-                        mem32[p_ptr + mux.Pane.line_len] = t1:32
-                        a0 := pid
-                        addr @a1, msg_bs
-                        invoke pane_out_cstr
+                    a2:32 = mem32[p_ptr + mux.Pane.line_cur]
+                    a3:32 = mem32[p_ptr + mux.Pane.line_len]
+                    if a2 ~= 0 then
+                        if a2 == a3 then
+                            // Fast path: delete at end of line
+                            a3 -= 1
+                            mem32[p_ptr + mux.Pane.line_len] = a3:32
+                            mem32[p_ptr + mux.Pane.line_cur] = a3:32
+                            a0 := pid
+                            addr @a1, msg_bs
+                            invoke pane_out_cstr
+                        else
+                            // Mid-line backspace: shift left by 1 and redraw
+                            t0 := pid
+                            movi @t1, mux.LINE_CAP
+                            t0 *= t1
+                            addr @a0, mux_lines
+                            a0 += t0
+                            a1 := a3
+                            a1 -= 1
+                            t0 := a2
+                            t0 -= 1
+                            while t0 <u a1 do
+                                a4 := a0
+                                a4 += t0
+                                t1 = mem8[a4 + 1]
+                                mem8[a4 + 0] = t1
+                                t0 += 1
+                            end
+                            a3 -= 1
+                            a2 -= 1
+                            mem32[p_ptr + mux.Pane.line_len] = a3:32
+                            mem32[p_ptr + mux.Pane.line_cur] = a2:32
+                            a0 := pid
+                            invoke redraw_input_line
+                        end
                     end
                 elseif bch >=u 32 then
                     if bch <=u 126 then
-                        t1:32 = mem32[p_ptr + mux.Pane.line_len]
+                        a3:32 = mem32[p_ptr + mux.Pane.line_len]
+                        a2:32 = mem32[p_ptr + mux.Pane.line_cur]
+                        if a2 >u a3 then
+                            a2 := a3
+                        end
                         movi @t0, mux.LINE_CAP - 1
-                        if t1 <u t0 then
-                            t0 = pid
+                        if a3 <u t0 then
+                            t0 := pid
                             movi @a0, mux.LINE_CAP
                             t0 *= a0
                             addr @a0, mux_lines
                             a0 += t0
-                            mem8[a0 + t1] = bch
-                            t1 += 1
-                            mem32[p_ptr + mux.Pane.line_len] = t1:32
-                            addr @a1, one_byte
-                            mem8[a1] = bch
-                            a0 := pid
-                            a2 = 1
-                            invoke pane_out_bytes
+                            if a2 == a3 then
+                                // Fast path: append at end of line
+                                mem8[a0 + a3] = bch
+                                a3 += 1
+                                mem32[p_ptr + mux.Pane.line_len] = a3:32
+                                mem32[p_ptr + mux.Pane.line_cur] = a3:32
+                                addr @a1, one_byte
+                                mem8[a1] = bch
+                                a0 := pid
+                                a2 = 1
+                                invoke pane_out_bytes
+                            else
+                                // Mid-line insert: shift right by 1 and redraw
+                                t0 := a3
+                                while t0 >u a2 do
+                                    a4 := t0
+                                    a4 -= 1
+                                    t1 = mem8[a0 + a4]
+                                    mem8[a0 + t0] = t1
+                                    t0 -= 1
+                                end
+                                mem8[a0 + a2] = bch
+                                a3 += 1
+                                a2 += 1
+                                mem32[p_ptr + mux.Pane.line_len] = a3:32
+                                mem32[p_ptr + mux.Pane.line_cur] = a2:32
+                                a0 := pid
+                                invoke redraw_input_line
+                            end
                         end
                     end
                 end
@@ -7330,7 +8825,12 @@ region text, exec, align=16
                 end
                 if r1 ~= err.OK then
                     a0 = sc.SYS_PROC_EXIT
-                    a1 = 1
+                    a1 = 0
+                    invoke usys.u_syscall5
+                end
+                if r0 == 0 then
+                    a0 = sc.SYS_PROC_EXIT
+                    a1 = 0
                     invoke usys.u_syscall5
                 end
                 nread = r0
@@ -7422,6 +8922,24 @@ _start:
         end
         mem64[t0] = t1
 
+        // Probe optional Slot 9 (H_SHELL_TERM_CTL — Terminal.app CON_OP_RESIZE / CON_OP_HANGUP ChannelEnd)
+        a0 = sc.SYS_HANDLE_INSPECT
+        movi @a1, pcon.H_SHELL_TERM_CTL
+        a2 = 0
+        invoke usys.u_syscall5
+        addr @t0, has_term_ctl
+        if r1 == err.OK then
+            t1 = 1
+        else
+            t1 = 0
+        end
+        mem64[t0] = t1
+
+        // Initial prompt status = OK (green »)
+        addr @t0, last_cmd_ok
+        t1 = 1
+        mem64[t0] = t1
+
         // 1. Create single event Port (capacity 32)
         a0 = sc.SYS_PORT_CREATE
         movi @a1, pcon.H_SLOT_SELF_JOB
@@ -7431,11 +8949,17 @@ _start:
         addr @t0, port_h
         mem64[t0] = r0
 
-        // 1b. Initialize shell_cwd to "/" and GFS adapter with dedicated private 4-slot fs_port_h if Slot 7 is wired!
+        // 1b. Initialize shell_cwd to "/" (or "/Home" in GUI Terminal when /Home exists!) and GFS adapter
         addr @t0, shell_cwd
         t1 = '/'
         mem8[t0] = t1
         addr @t0, shell_cwd_len
+        t1 = 1
+        mem32[t0] = t1:32
+        addr @t0, prev_cwd
+        t1 = '/'
+        mem8[t0] = t1
+        addr @t0, prev_cwd_len
         t1 = 1
         mem32[t0] = t1:32
         addr @t0, has_gfs
@@ -7447,6 +8971,30 @@ _start:
                 addr @t0, has_gfs
                 t1 = 0
                 mem64[t0] = t1
+            else
+                addr @t0, has_term_ctl
+                t1 = mem64[t0]
+                if t1 ~= 0 then
+                    addr @a0, str_home_dir
+                    a1 = 4
+                    invoke gfs.fs_check_dir
+                    if r0 == 0 then
+                        addr @a0, shell_cwd
+                        addr @a1, str_home_abs
+                        a2 = 5
+                        invoke uuser.g_memcpy
+                        addr @t0, shell_cwd_len
+                        t1 = 5
+                        mem32[t0] = t1:32
+                        addr @a0, prev_cwd
+                        addr @a1, str_home_abs
+                        a2 = 5
+                        invoke uuser.g_memcpy
+                        addr @t0, prev_cwd_len
+                        t1 = 5
+                        mem32[t0] = t1:32
+                    end
+                end
             end
         end
 
@@ -7503,6 +9051,25 @@ _start:
             invoke usys.u_syscall5
             if r1 ~= err.OK then
                 addr @t0, netd_ok
+                t1 = 0
+                mem64[t0] = t1
+            end
+        end
+
+        // 4c. Bind optional H_SHELL_TERM_CTL (SIG_READABLE | SIG_PEER_CLOSED, key=7) only if pre-wired
+        addr @t0, has_term_ctl
+        t1 = mem64[t0]
+        if t1 ~= 0 then
+            a0 = sc.SYS_PORT_BIND
+            addr @t0, port_h
+            a1 = mem64[t0]
+            movi @a2, pcon.H_SHELL_TERM_CTL
+            a3 = ipc.SIG_READABLE | ipc.SIG_PEER_CLOSED
+            a4 = KEY_TERM_CTL
+            a5 = 0
+            invoke usys.u_syscall5
+            if r1 ~= err.OK then
+                addr @t0, has_term_ctl
                 t1 = 0
                 mem64[t0] = t1
             end
@@ -7625,6 +9192,7 @@ _start:
         invoke drain_overseer
         invoke drain_agent
         invoke drain_netd
+        invoke drain_term_ctl
 
         a0 = sc.SYS_PORT_WAIT
         addr @t0, port_h
@@ -7653,6 +9221,8 @@ _start:
                 invoke drain_agent
             elseif key == KEY_NETD then
                 invoke drain_netd
+            elseif key == KEY_TERM_CTL then
+                invoke drain_term_ctl
             elseif key == KEY_TIMER_DRAW then
                 addr @t0, draw_timer_armed
                 t1 = 0
