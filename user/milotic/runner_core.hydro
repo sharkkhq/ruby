@@ -423,6 +423,20 @@ export struct MediaLoadArgs
 end
 const assert(sizeof(MediaLoadArgs) == 24)
 
+export struct PickerOpenArgs
+    mode:      u32     // 0=PICK_OPEN_FILE, 1=PICK_OPEN_FOLDER, 2=PICK_SAVE_FILE
+    dir_len:   u32
+    name_len:  u32
+    cb_len:    u32
+    title_len: u32
+    _pad0:     u32
+    dir_buf:   [256]u8
+    name_buf:  [128]u8
+    cb_buf:    [64]u8
+    title_buf: [48]u8
+end
+const assert(sizeof(PickerOpenArgs) == 520)
+
 export struct DownsamplePlan
     needed:      u32
     dst_w:       u32
@@ -4009,6 +4023,108 @@ region text
             return 1
         end
         return 0
+    end
+
+    // Extract ui_show_file_chooser(mode, dir, default_name, cb_name [, title]) arguments
+    // Mode mapping: "open"/0 -> 0 (PICK_OPEN_FILE), "folder"/"dir"/2 -> 1 (PICK_OPEN_FOLDER), "save"/1 -> 2 (PICK_SAVE_FILE)
+    export function extract_picker_open_args(vm_ptr: *u8, nargs: u32, out: *PickerOpenArgs)
+        if (out as u64) == 0 then return end
+        out.mode = 0
+        out.dir_len = 0
+        out.name_len = 0
+        out.cb_len = 0
+        out.title_len = 0
+        out._pad0 = 0
+        out.dir_buf[0] = 0
+        out.name_buf[0] = 0
+        out.cb_buf[0] = 0
+        out.title_buf[0] = 0
+
+        if (vm_ptr as u64) == 0 then return end
+        local vm: *VmView = vm_ptr as *VmView
+
+        if nargs >= 1 then
+            local a0: *const KValView = arg_slot(vm, nargs, 0)
+            local mp, ml = extract_str(a0)
+            if (mp as u64) ~= 0 and ml > 0 then
+                if mtypes.bytes_equal(mp, ml, "save", 4) then
+                    out.mode = 2
+                elseif mtypes.bytes_equal(mp, ml, "folder", 6) or mtypes.bytes_equal(mp, ml, "dir", 3) then
+                    out.mode = 1
+                else
+                    out.mode = 0
+                end
+            else
+                local mv, ok_m = extract_int(a0)
+                if ok_m then
+                    if mv == 1 then
+                        out.mode = 2
+                    elseif mv == 2 then
+                        out.mode = 1
+                    else
+                        out.mode = 0
+                    end
+                end
+            end
+        end
+
+        if nargs >= 2 then
+            local dp, dl = extract_str(arg_slot(vm, nargs, 1))
+            if (dp as u64) ~= 0 and dl > 0 then
+                if dl > 255 then dl = 255 end
+                for i in 0 ..< dl do out.dir_buf[i] = dp[i] end
+                out.dir_buf[dl] = 0
+                out.dir_len = dl as u32
+            end
+        end
+
+        if nargs >= 3 then
+            local np, nl = extract_str(arg_slot(vm, nargs, 2))
+            if (np as u64) ~= 0 and nl > 0 then
+                if nl > 127 then nl = 127 end
+                for i in 0 ..< nl do out.name_buf[i] = np[i] end
+                out.name_buf[nl] = 0
+                out.name_len = nl as u32
+            end
+        end
+
+        if nargs >= 4 then
+            local cp, cl = extract_str(arg_slot(vm, nargs, 3))
+            if (cp as u64) ~= 0 and cl > 0 then
+                if cl > 63 then cl = 63 end
+                for i in 0 ..< cl do out.cb_buf[i] = cp[i] end
+                out.cb_buf[cl] = 0
+                out.cb_len = cl as u32
+            end
+        end
+
+        if nargs >= 5 then
+            local tp, tl = extract_str(arg_slot(vm, nargs, 4))
+            if (tp as u64) ~= 0 and tl > 0 then
+                if tl > 47 then tl = 47 end
+                for i in 0 ..< tl do out.title_buf[i] = tp[i] end
+                out.title_buf[tl] = 0
+                out.title_len = tl as u32
+            end
+        end
+    end
+
+    export function format_picker_callback(cb_ptr: *const u8, cb_len: u32, path_ptr: *const u8, path_len: u32, out_buf: *u8, out_cap: u64): u64
+        if (cb_ptr as u64) == 0 or cb_len == 0 then return 0 end
+        if not is_valid_lua_ident(cb_ptr, cb_len as u64) then return 0 end
+        local p: u64 = 0
+        p = buf_append(out_buf, p, out_cap, "if type(", 8)
+        p = buf_append(out_buf, p, out_cap, cb_ptr, cb_len as u64)
+        p = buf_append(out_buf, p, out_cap, ") == \"function\" then ", 21)
+        p = buf_append(out_buf, p, out_cap, cb_ptr, cb_len as u64)
+        if (path_ptr as u64) ~= 0 and path_len > 0 then
+            p = buf_append(out_buf, p, out_cap, "(\"", 2)
+            p = buf_append_lua_escaped(out_buf, p, out_cap, path_ptr, path_len as u64)
+            p = buf_append(out_buf, p, out_cap, "\") end", 6)
+        else
+            p = buf_append(out_buf, p, out_cap, "(nil) end", 9)
+        end
+        return p
     end
 
 end

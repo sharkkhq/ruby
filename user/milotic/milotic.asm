@@ -47,6 +47,8 @@ import "user/lib/emerald/protocol.asm" as proto
 import "user/lib/emerald/client.asm" as window
 import "user/lib/emerald/menu.asm" as gmenu
 import "user/lib/emerald/runtime.asm" as rt
+import "user/emerald/common/panel_ui.asm" as pui
+import "user/lib/emerald/file_picker.asm" as fpick
 import "user/lib/milotic/types.asm" as mtypes
 import "user/lib/milotic/uiml.asm" as muiml
 import "user/lib/milotic/css.asm" as mcss
@@ -72,7 +74,10 @@ KEY_DATA_TO_0    = 12
 KEY_DATA_TO_1    = 13
 KEY_NET_HTTP     = 60
 KEY_WORKER       = 70
+KEY_PICKER_WIN   = 80
 KEY_WINDOW_BASE  = 0x1000       // KEY_WINDOW_BASE + slot_idx for every OS window in this process!
+
+PICKER_ENTRIES_VMO_BYTES = 65536 // 64 KiB lazily allocated RW VMO for 512 * PickerEntry (freed on close -> 0 B persistent!)
 
 WIN_INIT_CAP     = 8            // Initial WinSlot table capacity (doubles dynamically via VmObj!)
 GMENU_SEC_CAP    = 32
@@ -193,6 +198,18 @@ struct RuntimeState, layout=c
     win_table_bytes:     u64            // page-aligned mapped bytes of win_table_vmo
     font_cache_vmo:      u64            // process-wide shared FontService glyph cache VmObj (survives closing Window 0!)
     font_cache_va:       u64            // mapped VA of font_cache_vmo
+end
+
+struct PickerHostState, layout=c
+    pool:                rt.SurfacePool // +0x00 backing VmObj, frame pacing, cursor, native_w/h
+    win_ch:              u64            // Porygon ChannelEnd handle (0 = closed)
+    entries_vmo:         u64            // lazily allocated 64 KiB RW VMO for 512 * PickerEntry
+    entries_va:          u64            // mapped VA of entries_vmo
+    config_serial:       u32            // latest ConfigureEvent serial for pool_present
+    parent_slot:         u32            // WinSlot index of parent window
+    parent_win_id:       u32            // monotonic win_id of parent window
+    cb_len:              u32            // byte length of cb[] (0..63)
+    cb:                  u8[64]         // Lua callback identifier
 end
 
 struct WinSlot, layout=c
@@ -332,6 +349,46 @@ contract flush_all_windows
     outputs   none
     clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
     stack_max 5120
+    stack_net 0
+end
+
+contract picker_close
+    inputs    none
+    outputs   none
+    clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
+    stack_max 512
+    stack_net 0
+end
+
+contract picker_flush
+    inputs    none
+    outputs   none
+    clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
+    stack_max 4096
+    stack_net 0
+end
+
+contract picker_open_from_lua
+    inputs    abi.arg0, abi.arg1
+    outputs   none
+    clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
+    stack_max 2048
+    stack_net 0
+end
+
+contract picker_apply_outcome
+    inputs    abi.arg0, abi.arg1
+    outputs   none
+    clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
+    stack_max 2048
+    stack_net 0
+end
+
+contract handle_picker_events
+    inputs    abi.arg0
+    outputs   none
+    clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
+    stack_max 2560
     stack_net 0
 end
 
@@ -959,6 +1016,7 @@ region rodata, alloc, align=16
     str_win_bundle_view:      byte "__win_bundle_view"
     str_init_default_menu:    byte "if __sdk_init_default_menu then __sdk_init_default_menu() end"
     str_init_default_menu_end:
+    str_picker_appid:         byte "ruby.picker"
 
     align 8
     emit deflate.rodata
@@ -977,6 +1035,8 @@ region rodata, alloc, align=16
     emit mbridge.rodata
     emit rcore.rodata
     emit klua.rodata
+    emit pui.rodata
+    emit fpick.rodata
 end
 
 // ============================================================================
@@ -985,6 +1045,8 @@ end
 
 region bss, write, nobits, align=16
     rstate:       reserve u8[RuntimeState.SIZE]
+    pstate:       reserve u8[PickerHostState.SIZE]
+    picker_state: reserve u8[fpick.FilePickerState.SIZE]
     wstate:       reserve u8[WorkerRuntime.SIZE]
     worker_pool:  reserve u8[workers.WorkerPool.SIZE]
     runner:       reserve u8[rcore.RunnerState.SIZE]
@@ -1578,6 +1640,19 @@ region text, exec, align=16
                             t0 |= quit_all
                             if t0:32 ~= 0 then
                                 closed_wid:32 = mem32[slotp + WinSlot.win_id]
+                                // If this window owns the open OS-native file picker dialog, close picker cleanly
+                                addr @t0, pstate
+                                t1 = mem64[t0 + PickerHostState.win_ch]
+                                if t1 ~= 0 then
+                                    if quit_all:32 ~= 0 then
+                                        invoke picker_close
+                                    else
+                                        t1:32 = mem32[t0 + PickerHostState.parent_win_id]
+                                        if t1:32 == closed_wid:32 then
+                                            invoke picker_close
+                                        end
+                                    end
+                                end
                                 a0 := s
                                 invoke win_load_slot
 
@@ -1777,6 +1852,651 @@ region text, exec, align=16
                         invoke win_switch_slot
                     end
                 end
+                invoke picker_flush
+            end
+            ret
+        end
+
+    // ========================================================================
+    // Shared OS-Native Default File Picker Dialog (ROLE_DIALOG via fpick.*)
+    // Zero persistent 48 KiB entry BSS: 64 KiB entries VMO lazily allocated on
+    // open and unmapped + closed immediately on picker close.
+    // ========================================================================
+
+    align 4
+    picker_close:
+        do
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let t0 @ abi.t0, t1 @ abi.t1
+
+            frame save abi.lr, align 16
+                addr @t0, pstate
+                a0 = mem64[t0 + PickerHostState.win_ch]
+                if a0 ~= 0 then
+                    invoke window.close
+                    a0 = sc.SYS_PORT_BIND
+                    addr @t0, rstate
+                    a1 = mem64[t0 + RuntimeState.port_h]
+                    addr @t0, pstate
+                    a2 = mem64[t0 + PickerHostState.win_ch]
+                    a3 = 0
+                    a4 = KEY_PICKER_WIN
+                    a5 = ipc.PORT_BIND_UNBIND
+                    invoke usys.u_syscall5
+
+                    a0 = sc.SYS_HANDLE_CLOSE
+                    addr @t0, pstate
+                    a1 = mem64[t0 + PickerHostState.win_ch]
+                    a2 = 0
+                    a3 = 0
+                    a4 = 0
+                    a5 = 0
+                    invoke usys.u_syscall5
+
+                    addr @t0, pstate
+                    t1 = 0
+                    mem64[t0 + PickerHostState.win_ch] = t1
+                end
+
+                addr @t0, pstate
+                a0 = mem64[t0 + PickerHostState.pool + rt.SurfacePool.vmo_h]
+                a1 = mem64[t0 + PickerHostState.pool + rt.SurfacePool.vmo_va]
+                a2 = mem64[t0 + PickerHostState.pool + rt.SurfacePool.vmo_bytes]
+                invoke rt.free_vmo
+                addr @a0, pstate
+                invoke rt.retire_old_pool
+                addr @a0, pstate
+                movi @a1, rt.SurfacePool.SIZE
+                invoke mem.zero
+
+                addr @t0, pstate
+                a0 = mem64[t0 + PickerHostState.entries_vmo]
+                if a0 ~= 0 then
+                    a1 = mem64[t0 + PickerHostState.entries_va]
+                    movi @a2, PICKER_ENTRIES_VMO_BYTES
+                    invoke rt.free_vmo
+                    addr @t0, pstate
+                    t1 = 0
+                    mem64[t0 + PickerHostState.entries_vmo] = t1
+                    mem64[t0 + PickerHostState.entries_va] = t1
+                end
+
+                addr @t0, pstate
+                t1 = 0
+                mem32[t0 + PickerHostState.config_serial] = t1:32
+                mem32[t0 + PickerHostState.parent_slot] = t1:32
+                mem32[t0 + PickerHostState.parent_win_id] = t1:32
+                mem32[t0 + PickerHostState.cb_len] = t1:32
+            end
+            ret
+        end
+
+    align 4
+    picker_flush:
+        do
+            let nw @ abi.s0, nh @ abi.s1, slot_i @ abi.s2
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
+
+            addr @t0, pstate
+            t1 = mem64[t0 + PickerHostState.win_ch]
+            if t1 == 0 then
+                ret
+            end
+
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, locals(bsurf: u8[blit.BlitSurface.SIZE], renv: u8[pui.RenderEnv.SIZE]), align 16
+                addr @a0, pstate
+                a1 = mem64[a0 + PickerHostState.win_ch]
+                addr @t0, picker_state
+                a2:32 = mem32[t0 + fpick.FilePickerState.desired_cursor]
+                invoke rt.sync_cursor
+
+                addr @t0, picker_state
+                a0:32 = mem32[t0 + fpick.FilePickerState.dirty]
+                addr @t1, pstate
+                a1:32 = mem32[t1 + PickerHostState.pool + rt.SurfacePool.fresh_pool]
+                a0 |= a1
+                if a0:32 == 0 then
+                    goto .pf_done
+                end
+
+                nw:32 = mem32[t1 + PickerHostState.pool + rt.SurfacePool.native_w]
+                nh:32 = mem32[t1 + PickerHostState.pool + rt.SurfacePool.native_h]
+                if nw:32 == 0 then
+                    goto .pf_done
+                end
+                if nh:32 == 0 then
+                    goto .pf_done
+                end
+
+                invoke usys.u_clock_monotonic
+                a1 := r0
+                addr @a0, pstate
+                invoke rt.pool_can_present
+                if r0 == 0 then
+                    goto .pf_done
+                end
+
+                addr @a0, pstate
+                invoke rt.pool_acquire_back_slot
+                if r1 == 0 then
+                    goto .pf_done
+                end
+                slot_i:32 := r0:32
+
+                addr_stack @a0, frame.bsurf
+                a1 := r1
+                a2 := nw
+                a3 := nh
+                a4 := nw
+                invoke blit.surface_init
+
+                addr_stack @a0, frame.renv
+                addr_stack @t0, frame.bsurf
+                mem64[a0 + pui.RenderEnv.surface] = t0
+                addr @t0, rstate
+                t1:32 = mem32[t0 + RuntimeState.fonts_ready]
+                if t1:32 ~= 0 then
+                    addr @t1, font_svc
+                else
+                    t1 = 0
+                end
+                mem64[a0 + pui.RenderEnv.fonts] = t1
+                t1 = mem64[t0 + RuntimeState.icons_data_ptr]
+                mem64[a0 + pui.RenderEnv.icons_pack] = t1
+                t1 = mem64[t0 + RuntimeState.icons_data_len]
+                mem64[a0 + pui.RenderEnv.icons_len] = t1
+                addr @t0, runner
+                t1 = mem64[t0 + rcore.RunnerState.vec_scratch_ptr]
+                mem64[a0 + pui.RenderEnv.scratch] = t1
+                t1 = mem64[t0 + rcore.RunnerState.vec_scratch_len]
+                mem64[a0 + pui.RenderEnv.scratch_len] = t1
+                t1 = 0
+                mem64[a0 + pui.RenderEnv.icon_cache] = t1
+
+                addr @a0, picker_state
+                addr_stack @a1, frame.renv
+                invoke fpick.picker_render
+
+                addr @a0, pstate
+                a1 = mem64[a0 + PickerHostState.win_ch]
+                a2:32 := slot_i:32
+                a3:32 = mem32[a0 + PickerHostState.config_serial]
+                a4 = 0
+                a5 = 0
+                invoke rt.pool_present
+            .pf_done:
+            end
+            ret
+        end
+
+    align 4
+    picker_open_from_lua:
+        do
+            let vmp @ abi.s0, nargs @ abi.s1, parent_sid @ abi.s2, new_ch @ abi.s3
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
+
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(pargs: u8[rcore.PickerOpenArgs.SIZE], spec: u8[fpick.FilePickerSpec.SIZE]), align 16
+                vmp := a0
+                nargs:32 := a1:32
+
+                // If picker is already open, restore/focus it cleanly
+                addr @t0, pstate
+                a0 = mem64[t0 + PickerHostState.win_ch]
+                if a0 ~= 0 then
+                    a1 = proto.REQUEST_RESTORE
+                    invoke window.request_state
+                    goto .po_done
+                end
+
+                // Extract Lua arguments (mode, dir, default_name, cb_name [, title])
+                a0 := vmp
+                a1 := nargs
+                addr_stack @a2, frame.pargs
+                invoke rcore.extract_picker_open_args
+
+                // Lazily allocate 64 KiB RW VMO for 512 * PickerEntry (freed immediately on close!)
+                movi @a0, PICKER_ENTRIES_VMO_BYTES
+                invoke rt.alloc_rw_vmo
+                if r0 == 0 then
+                    goto .po_done
+                end
+                addr @t0, pstate
+                mem64[t0 + PickerHostState.entries_va] = r0
+                mem64[t0 + PickerHostState.entries_vmo] = r1
+
+                // Record parent window slot, win_id, and Porygon surface_id
+                parent_sid = 0
+                addr @t0, rstate
+                a0:32 = mem32[t0 + RuntimeState.cur_win_slot]
+                t1:32 = mem32[t0 + RuntimeState.cur_win_id]
+                addr @a1, pstate
+                mem32[a1 + PickerHostState.parent_slot] = a0:32
+                mem32[a1 + PickerHostState.parent_win_id] = t1:32
+                invoke win_slot_ptr
+                if r0 ~= 0 then
+                    parent_sid:32 = mem32[r0 + WinSlot.surface_id]
+                end
+
+                // Copy Lua callback identifier
+                addr_stack @t0, frame.pargs
+                a2:32 = mem32[t0 + rcore.PickerOpenArgs.cb_len]
+                addr @t1, pstate
+                mem32[t1 + PickerHostState.cb_len] = a2:32
+                if a2:32 ~= 0 then
+                    addr @a0, pstate
+                    a0 += PickerHostState.cb
+                    addr_stack @a1, frame.pargs
+                    a1 += rcore.PickerOpenArgs.cb_buf
+                    invoke mem.copy
+                end
+
+                // Open child Porygon window ChannelEnd via MSG_CREATE_WINDOW
+                addr @t0, rstate
+                a0 = mem64[t0 + RuntimeState.cur_win_ch]
+                if a0 == 0 then
+                    invoke picker_close
+                    goto .po_done
+                end
+                invoke window.create_window
+                if r1 ~= err.OK then
+                    invoke picker_close
+                    goto .po_done
+                end
+                if r0 == 0 then
+                    invoke picker_close
+                    goto .po_done
+                end
+                new_ch := r0
+                addr @t0, pstate
+                mem64[t0 + PickerHostState.win_ch] = new_ch
+
+                // Bind picker ChannelEnd onto process master Port at KEY_PICKER_WIN
+                a0 = sc.SYS_PORT_BIND
+                addr @t0, rstate
+                a1 = mem64[t0 + RuntimeState.port_h]
+                a2 := new_ch
+                a3 = ipc.SIG_READABLE | ipc.SIG_PEER_CLOSED
+                a4 = KEY_PICKER_WIN
+                a5 = 0
+                invoke usys.u_syscall5
+                if r1 ~= err.OK then
+                    invoke picker_close
+                    goto .po_done
+                end
+
+                addr @a0, pstate
+                movi @a1, rt.SurfacePool.SIZE
+                invoke mem.zero
+                addr @t0, pstate
+                t1 = 0
+                mem32[t0 + PickerHostState.config_serial] = t1:32
+
+                // Initialize fpick.FilePickerState via FilePickerSpec
+                addr_stack @a0, frame.spec
+                movi @a1, fpick.FilePickerSpec.SIZE
+                invoke mem.zero
+
+                addr_stack @a0, frame.spec
+                addr_stack @a1, frame.pargs
+                t0:32 = mem32[a1 + rcore.PickerOpenArgs.mode]
+                mem32[a0 + fpick.FilePickerSpec.mode] = t0:32
+                addr @t1, runner
+                t0:32 = mem32[t1 + rcore.RunnerState.theme]
+                mem32[a0 + fpick.FilePickerSpec.theme] = t0:32
+                t0:32 = mem32[t1 + rcore.RunnerState.accent]
+                mem32[a0 + fpick.FilePickerSpec.accent] = t0:32
+                addr @t1, pstate
+                t0 = mem64[t1 + PickerHostState.entries_va]
+                mem64[a0 + fpick.FilePickerSpec.entries_ptr] = t0
+                movi @t0, fpick.PICKER_MAX_ENTRIES
+                mem32[a0 + fpick.FilePickerSpec.entries_cap] = t0:32
+
+                t0:32 = mem32[a1 + rcore.PickerOpenArgs.dir_len]
+                if t0:32 ~= 0 then
+                    mem32[a0 + fpick.FilePickerSpec.start_dir_len] = t0:32
+                    t1 := a1
+                    t1 += rcore.PickerOpenArgs.dir_buf
+                    mem64[a0 + fpick.FilePickerSpec.start_dir_ptr] = t1
+                end
+
+                t0:32 = mem32[a1 + rcore.PickerOpenArgs.name_len]
+                if t0:32 ~= 0 then
+                    mem32[a0 + fpick.FilePickerSpec.default_name_len] = t0:32
+                    t1 := a1
+                    t1 += rcore.PickerOpenArgs.name_buf
+                    mem64[a0 + fpick.FilePickerSpec.default_name_ptr] = t1
+                end
+
+                t0:32 = mem32[a1 + rcore.PickerOpenArgs.title_len]
+                if t0:32 ~= 0 then
+                    mem32[a0 + fpick.FilePickerSpec.title_len] = t0:32
+                    t1 := a1
+                    t1 += rcore.PickerOpenArgs.title_buf
+                    mem64[a0 + fpick.FilePickerSpec.title_ptr] = t1
+                end
+
+                addr @a0, picker_state
+                addr_stack @a1, frame.spec
+                invoke fpick.picker_init
+
+                // Build ROLE_DIALOG OpenRequest and send MSG_OPEN
+                addr @a0, open_req
+                movi @a1, proto.OpenRequest.SIZE
+                invoke mem.zero
+                addr @t0, open_req
+                t1 = proto.ROLE_DIALOG
+                mem32[t0 + proto.OpenRequest.role] = t1:32
+                t1 = 6
+                mem32[t0 + proto.OpenRequest.corner_radius] = t1:32
+                movi @t1, fpick.PICKER_WIN_W_PT
+                mem32[t0 + proto.OpenRequest.width] = t1:32
+                movi @t1, fpick.PICKER_WIN_H_PT
+                mem32[t0 + proto.OpenRequest.height] = t1:32
+                movi @t1, fpick.PICKER_MIN_W_PT
+                mem32[t0 + proto.OpenRequest.min_width] = t1:32
+                movi @t1, fpick.PICKER_MIN_H_PT
+                mem32[t0 + proto.OpenRequest.min_height] = t1:32
+                movi @t1, proto.FLAG_RESIZABLE | proto.FLAG_MAXIMIZABLE | proto.FLAG_CLOSABLE | proto.FLAG_PREMUL_ALPHA | proto.FLAG_ROUNDED_CLIP
+                mem32[t0 + proto.OpenRequest.surface_flags] = t1:32
+                mem32[t0 + proto.OpenRequest.parent_id] = parent_sid:32
+
+                addr @t1, picker_state
+                a2:32 = mem32[t1 + fpick.FilePickerState.title_len]
+                if a2:32 >u 47 then
+                    a2 = 47
+                end
+                mem32[t0 + proto.OpenRequest.title_len] = a2:32
+                if a2:32 ~= 0 then
+                    addr @a0, open_req
+                    a0 += proto.OpenRequest.title
+                    addr @a1, picker_state
+                    a1 += fpick.FilePickerState.title_buf
+                    invoke mem.copy
+                end
+
+                addr @t0, open_req
+                t1 = 11
+                mem32[t0 + proto.OpenRequest.app_id_len] = t1:32
+                addr @a0, open_req
+                a0 += proto.OpenRequest.app_id
+                addr @a1, str_picker_appid
+                a2 = 11
+                invoke mem.copy
+
+                a0 := new_ch
+                addr @a1, open_req
+                invoke window.open
+
+                // Probe sidebar Places and load starting directory over Storage Protocol v1
+                addr @a0, picker_state
+                addr @t0, rstate
+                a1 = mem64[t0 + RuntimeState.storage_h]
+                addr @a2, rstate
+                a2 += RuntimeState.fs_port_h
+                invoke fpick.picker_probe_places
+
+                addr @a0, picker_state
+                addr @t0, rstate
+                a1 = mem64[t0 + RuntimeState.storage_h]
+                addr @a2, rstate
+                a2 += RuntimeState.fs_port_h
+                addr @a3, dir_list_buf
+                movi @a4, 3840
+                invoke fpick.picker_load_storage_dir
+            .po_done:
+            end
+            ret
+        end
+
+    // picker_apply_outcome(outcome_ptr, press_serial)
+    align 4
+    picker_apply_outcome:
+        do
+            let outp @ abi.s0, pser @ abi.s1, act @ abi.s2, pwid @ abi.s3, cblen @ abi.s4
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
+
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(res_len: u32), align 16
+                outp := a0
+                pser:32 := a1:32
+                act:32 = mem32[outp + fpick.PickerOutcome.action]
+
+                if act:32 == fpick.PICK_ACT_NONE then
+                    goto .pao_done
+                elseif act:32 == fpick.PICK_ACT_RELOAD_DIR then
+                    addr @a0, picker_state
+                    addr @t0, rstate
+                    a1 = mem64[t0 + RuntimeState.storage_h]
+                    addr @a2, rstate
+                    a2 += RuntimeState.fs_port_h
+                    addr @a3, dir_list_buf
+                    movi @a4, 3840
+                    invoke fpick.picker_load_storage_dir
+                elseif act:32 == fpick.PICK_ACT_CREATE_DIR then
+                    addr @a0, picker_state
+                    addr @t0, rstate
+                    a1 = mem64[t0 + RuntimeState.storage_h]
+                    addr @a2, rstate
+                    a2 += RuntimeState.fs_port_h
+                    invoke fpick.picker_create_storage_dir
+                    if r0 == 0 then
+                        addr @a0, picker_state
+                        addr @t0, rstate
+                        a1 = mem64[t0 + RuntimeState.storage_h]
+                        addr @a2, rstate
+                        a2 += RuntimeState.fs_port_h
+                        addr @a3, dir_list_buf
+                        movi @a4, 3840
+                        invoke fpick.picker_load_storage_dir
+                    end
+                elseif act:32 == fpick.PICK_ACT_BEGIN_MOVE then
+                    addr @t0, pstate
+                    a0 = mem64[t0 + PickerHostState.win_ch]
+                    a1 := pser
+                    invoke window.begin_move
+                elseif act:32 == fpick.PICK_ACT_BEGIN_RESIZE then
+                    addr @t0, pstate
+                    a0 = mem64[t0 + PickerHostState.win_ch]
+                    a1 := pser
+                    a2:32 = mem32[outp + fpick.PickerOutcome.aux]
+                    invoke window.begin_resize
+                elseif act:32 == fpick.PICK_ACT_MINIMIZE then
+                    addr @t0, pstate
+                    a0 = mem64[t0 + PickerHostState.win_ch]
+                    a1 = proto.REQUEST_MINIMIZE
+                    invoke window.request_state
+                elseif act:32 == fpick.PICK_ACT_TOGGLE_MAX then
+                    addr @t0, pstate
+                    a0 = mem64[t0 + PickerHostState.win_ch]
+                    a1 = proto.REQUEST_TOGGLE_MAX
+                    invoke window.request_state
+                elseif act:32 == fpick.PICK_ACT_CONFIRM then
+                    addr @a0, picker_state
+                    addr_stack @a1, frame.res_len
+                    invoke fpick.picker_get_result
+                    a2 := r0
+                    addr_stack @t0, frame.res_len
+                    a3:32 = mem32[t0]
+                    addr @t1, pstate
+                    pwid:32 = mem32[t1 + PickerHostState.parent_win_id]
+                    addr @a0, pstate
+                    a0 += PickerHostState.cb
+                    a1:32 = mem32[t1 + PickerHostState.cb_len]
+                    addr @a4, cb_buf
+                    movi @a5, CALLBACK_BUF_CAP
+                    invoke rcore.format_picker_callback
+                    cblen := r0
+                    invoke picker_close
+                    if cblen ~= 0 then
+                        a0 := pwid
+                        invoke win_find_slot_by_id
+                        if r0 >=s 0 then
+                            a0 := r0
+                            invoke win_switch_slot
+                        end
+                        addr @a0, cb_buf
+                        a1 := cblen
+                        movi @a2, rcore.KAHLUA_CALLBACK_FUEL
+                        invoke eval_kahlua_checked
+                    end
+                elseif act:32 == fpick.PICK_ACT_CANCEL then
+                    addr @t1, pstate
+                    pwid:32 = mem32[t1 + PickerHostState.parent_win_id]
+                    addr @a0, pstate
+                    a0 += PickerHostState.cb
+                    a1:32 = mem32[t1 + PickerHostState.cb_len]
+                    a2 = 0
+                    a3 = 0
+                    addr @a4, cb_buf
+                    movi @a5, CALLBACK_BUF_CAP
+                    invoke rcore.format_picker_callback
+                    cblen := r0
+                    invoke picker_close
+                    if cblen ~= 0 then
+                        a0 := pwid
+                        invoke win_find_slot_by_id
+                        if r0 >=s 0 then
+                            a0 := r0
+                            invoke win_switch_slot
+                        end
+                        addr @a0, cb_buf
+                        a1 := cblen
+                        movi @a2, rcore.KAHLUA_CALLBACK_FUEL
+                        invoke eval_kahlua_checked
+                    end
+                end
+            .pao_done:
+            end
+            ret
+        end
+
+    // handle_picker_events(ev_closed) — drains KEY_PICKER_WIN channel events
+    align 4
+    handle_picker_events:
+        do
+            let ev_closed @ abi.s0, blen @ abi.s1, kind @ abi.s2
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
+
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, locals(outcome: u8[fpick.PickerOutcome.SIZE]), align 16
+                ev_closed := a0
+            .drain_picker:
+                addr @t0, pstate
+                a0 = mem64[t0 + PickerHostState.win_ch]
+                if a0 == 0 then
+                    goto .picker_done
+                end
+                addr @a1, ev_rx_buf
+                movi @a2, ipc.CHAN_MAX_MSG_BYTES
+                addr @a3, rx_handle
+                invoke window.receive_event
+                t0 = err.ERR_AGAIN
+                if r1 == t0 then
+                    goto .picker_drained
+                end
+                if r1 ~= err.OK then
+                    ev_closed = 1
+                    goto .picker_drained
+                end
+                blen := r0
+
+                // Close any unexpected attached handle on picker channel (zero handle leak)
+                addr @t0, rx_handle
+                a1 = mem64[t0]
+                if a1 ~= 0 then
+                    a0 = sc.SYS_HANDLE_CLOSE
+                    a2 = 0
+                    a3 = 0
+                    a4 = 0
+                    a5 = 0
+                    invoke usys.u_syscall5
+                end
+
+                if blen <u proto.Header.SIZE then
+                    goto .drain_picker
+                end
+                addr @t0, ev_rx_buf
+                kind = mem16[t0 + proto.Header.kind]
+
+                if kind == proto.EVENT_CONFIGURED then
+                    if blen >=u proto.ConfigureEvent.SIZE then
+                        t1:32 = mem32[t0 + proto.Header.serial]
+                        addr @a0, pstate
+                        mem32[a0 + PickerHostState.config_serial] = t1:32
+                        a0 = mem64[a0 + PickerHostState.win_ch]
+                        a1 := t1
+                        invoke window.ack_configure
+
+                        addr @a0, pstate
+                        a1 = mem64[a0 + PickerHostState.win_ch]
+                        addr @t0, ev_rx_buf
+                        a2:32 = mem32[t0 + proto.ConfigureEvent.native_width]
+                        a3:32 = mem32[t0 + proto.ConfigureEvent.native_height]
+                        movi @a4, fpick.PICKER_WIN_W_PT
+                        movi @a5, fpick.PICKER_WIN_H_PT
+                        invoke rt.ensure_pool_size
+
+                        addr @a0, picker_state
+                        addr @a1, ev_rx_buf
+                        invoke fpick.picker_configure
+                    end
+                elseif kind == proto.EVENT_FOCUS then
+                    addr @a0, picker_state
+                    a1:32 = mem32[t0 + proto.Header.aux]
+                    invoke fpick.picker_set_focus
+                elseif kind == proto.EVENT_POINTER then
+                    if blen >=u proto.PointerEvent.SIZE then
+                        invoke usys.u_clock_monotonic
+                        a2 := r0
+                        addr @a0, picker_state
+                        addr @a1, ev_rx_buf
+                        addr_stack @a3, frame.outcome
+                        invoke fpick.picker_on_pointer
+
+                        addr_stack @a0, frame.outcome
+                        addr @t0, ev_rx_buf
+                        a1:32 = mem32[t0 + proto.PointerEvent.press_serial]
+                        invoke picker_apply_outcome
+                    end
+                elseif kind == proto.EVENT_KEY then
+                    if blen >=u proto.KeyEvent.SIZE then
+                        addr @a0, picker_state
+                        addr @a1, ev_rx_buf
+                        addr_stack @a2, frame.outcome
+                        invoke fpick.picker_on_key
+
+                        addr_stack @a0, frame.outcome
+                        a1 = 0
+                        invoke picker_apply_outcome
+                    end
+                elseif kind == proto.EVENT_FRAME_SHOWN then
+                    addr @a0, pstate
+                    a1:32 = mem32[t0 + proto.Header.serial]
+                    invoke rt.pool_on_frame_shown_serial
+                elseif kind == proto.EVENT_CLOSE_REQUESTED then
+                    addr_stack @a0, frame.outcome
+                    t1 = fpick.PICK_ACT_CANCEL
+                    mem32[a0 + fpick.PickerOutcome.action] = t1:32
+                    a1 = 0
+                    invoke picker_apply_outcome
+                end
+                goto .drain_picker
+
+            .picker_drained:
+                if ev_closed ~= 0 then
+                    addr @t0, pstate
+                    t1 = mem64[t0 + PickerHostState.win_ch]
+                    if t1 ~= 0 then
+                        addr_stack @a0, frame.outcome
+                        t1 = fpick.PICK_ACT_CANCEL
+                        mem32[a0 + fpick.PickerOutcome.action] = t1:32
+                        a1 = 0
+                        invoke picker_apply_outcome
+                    end
+                end
+            .picker_done:
             end
             ret
         end
@@ -5617,12 +6337,20 @@ region text, exec, align=16
                     nret := r0
 
                 elseif nid:32 == rcore.NAT_UI_SHOW_FILE_CHOOSER then
-                    addr @a0, runner
-                    a1 := vmp
-                    a2 := nargs
-                    invoke rcore.open_file_chooser_from_lua
-                    if r0 ~= 0 then
-                        invoke reload_chooser_dir
+                    addr @t0, rstate
+                    t1 = mem64[t0 + RuntimeState.storage_h]
+                    if t1 ~= 0 then
+                        a0 := vmp
+                        a1 := nargs
+                        invoke picker_open_from_lua
+                    else
+                        addr @a0, runner
+                        a1 := vmp
+                        a2 := nargs
+                        invoke rcore.open_file_chooser_from_lua
+                        if r0 ~= 0 then
+                            invoke reload_chooser_dir
+                        end
                     end
                     nret = 0
 
@@ -9793,6 +10521,9 @@ end
                     invoke handle_net_http_event
                 elseif key == KEY_WORKER then
                     invoke handle_worker_event
+                elseif key == KEY_PICKER_WIN then
+                    a0 := ev_closed
+                    invoke handle_picker_events
                 end
                 i += 1
             end
@@ -9810,6 +10541,9 @@ end
             goto .wait_loop
 
         .exit_ok:
+            // Cleanly close OS-native file picker dialog (if open) before releasing resources
+            invoke picker_close
+
             // Cleanly stop any lazy-initialized background workers before releasing VMOs
             invoke worker_shutdown_if_init
 
@@ -9895,6 +10629,8 @@ end
     emit mbridge.text
     emit rcore.text
     emit klua.text
+    emit pui.text
+    emit fpick.text
     // Keep std/compress & std/gfx (which use addr.near -> AArch64 +/-1 MiB adr) adjacent to SEG_RO!
     emit deflate.text
     emit codec.text

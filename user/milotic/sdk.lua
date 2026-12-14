@@ -805,10 +805,10 @@ workers = {
 local _win_handles = {}
 local _win_close_cbs = {}
 
-local function _with_win(win_id, fn, a1, a2, a3, a4)
+local function _with_win(win_id, fn, a1, a2, a3, a4, a5)
     local prev = __win_select(win_id)
     if not prev then return nil end
-    local ok, r = pcall(fn, a1, a2, a3, a4)
+    local ok, r = pcall(fn, a1, a2, a3, a4, a5)
     __win_select(prev)
     if not ok then error(r, 0) end
     return r
@@ -892,6 +892,57 @@ local function _win_toast(self, msg, opts)
     if type(opts) == "number" then opts = { duration_ms = opts } end
     return _with_win(self.win_id, ui_show_toast, msg, opts)
 end
+local _picker_cb = nil
+function __sdk_picker_cb(path)
+    local fn = _picker_cb
+    _picker_cb = nil
+    if type(fn) == "function" then
+        fn(path)
+    end
+end
+
+local function _run_file_picker(mode, opts, cb, win_id)
+    local dir = "/Home"
+    local default_name = ""
+    local title = ""
+    local handler = cb
+    if type(opts) == "function" then
+        handler = opts
+    elseif type(opts) == "string" then
+        if mode == "save" and string.sub(opts, 1, 1) ~= "/" then
+            default_name = opts
+        else
+            dir = opts
+        end
+    elseif type(opts) == "table" then
+        if type(opts.dir) == "string" and #opts.dir > 0 then dir = opts.dir end
+        if type(opts.default_name) == "string" then
+            default_name = opts.default_name
+        elseif type(opts.name) == "string" then
+            default_name = opts.name
+        end
+        if type(opts.title) == "string" then title = opts.title end
+        if handler == nil then
+            handler = opts.on_select or opts.on_result or opts.callback or opts.cb
+        end
+    end
+    local cb_name = ""
+    if type(handler) == "function" then
+        _picker_cb = handler
+        cb_name = "__sdk_picker_cb"
+    elseif type(handler) == "string" then
+        cb_name = handler
+    end
+    if win_id then
+        return _with_win(win_id, ui_show_file_chooser, mode, dir, default_name, cb_name, title)
+    end
+    return ui_show_file_chooser(mode, dir, default_name, cb_name, title)
+end
+
+local function _win_pick_file(self, opts, cb) return _run_file_picker("open", opts, cb, self.win_id) end
+local function _win_pick_folder(self, opts, cb) return _run_file_picker("folder", opts, cb, self.win_id) end
+local function _win_save_file(self, opts, cb) return _run_file_picker("save", opts, cb, self.win_id) end
+
 local function _win_set_menu(self, raw_menus)
     return __win_set_menu(raw_menus, self.win_id)
 end
@@ -917,6 +968,9 @@ local function _wrap_win(win_id)
         menu = _win_menu,
         popover = _win_popover,
         toast = _win_toast,
+        pick_file = _win_pick_file,
+        pick_folder = _win_pick_folder,
+        save_file = _win_save_file,
         set_menu = _win_set_menu,
     }
     _win_handles[win_id] = h
@@ -1014,6 +1068,18 @@ end
 
 app.quit = function(self)
     return __app_quit()
+end
+
+app.pick_file = function(self, opts, cb)
+    return _run_file_picker("open", opts, cb, nil)
+end
+
+app.pick_folder = function(self, opts, cb)
+    return _run_file_picker("folder", opts, cb, nil)
+end
+
+app.save_file = function(self, opts, cb)
+    return _run_file_picker("save", opts, cb, nil)
 end
 
 -- ============================================================================
