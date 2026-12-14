@@ -286,7 +286,8 @@ drag = {
         _drag_providers = providers
         local icon = (type(opts) == "table" and opts.icon) or ""
         local label = (type(opts) == "table" and opts.label) or ""
-        return __data_offer(2, csv, icon, label)
+        local count = (type(opts) == "table" and type(opts.count) == "number" and opts.count) or 0
+        return __data_offer(2, csv, icon, label, count)
     end,
     file = function(self, path, opts)
         return self:start({
@@ -295,8 +296,8 @@ drag = {
             ["text/plain"] = path,
         }, opts)
     end,
-    path = function(self, kind, path)
-        return __drag_legacy(kind, path)
+    path = function(self, kind, path, count)
+        return __drag_legacy(kind, path, count)
     end,
 }
 

@@ -151,6 +151,7 @@ export const NAT_WIN_SET_MENU: u32         = 176
 export const NAT_EDIT_ACTION: u32          = 177
 export const NAT_WIN_BUNDLE_VIEW: u32      = 178
 export const NAT_UI_SET_MEDIA_TILT: u32    = 179
+export const NAT_UI_LOAD_FOLDER_PEEK: u32  = 180
 
 // Kahlua value layout mirrors (verified against user/kahlua/kahlua/kahlua_core.hydro)
 const KVAL_NIL: u32   = 0
@@ -327,6 +328,10 @@ export struct RunnerState
     media_h:              u32
     media_ptr:            u64
     media_len:            u64
+    media_avg_r:          i32
+    media_avg_g:          i32
+    media_avg_b:          i32
+    _pad_media_avg:       i32
     live_night_light:     u32
     live_hot_corners:     u32
     live_dock_intellihide: u32
@@ -373,6 +378,7 @@ export struct RunnerState
     self_surface_id:      u32
     press_active:         u32
     drag_fired:           u32
+    drag_hover_active:    u32
     press_serial:         u32
     press_x_pt:           i32
     press_y_pt:           i32
@@ -425,6 +431,16 @@ export struct MediaLoadArgs
     _pad0:      u32
 end
 const assert(sizeof(MediaLoadArgs) == 32)
+
+export struct FolderPeekArgs
+    node_id:   i32
+    size_px:   u32
+    path1_ptr: *const u8
+    path1_len: u64
+    path2_ptr: *const u8
+    path2_len: u64
+end
+const assert(sizeof(FolderPeekArgs) == 40)
 
 export struct PickerOpenArgs
     mode:      u32     // 0=PICK_OPEN_FILE, 1=PICK_OPEN_FOLDER, 2=PICK_SAVE_FILE
@@ -732,6 +748,10 @@ region text
         runner.media_h = 0
         runner.media_ptr = 0
         runner.media_len = 0
+        runner.media_avg_r = -1
+        runner.media_avg_g = -1
+        runner.media_avg_b = -1
+        runner._pad_media_avg = 0
         runner.live_night_light = 0
         runner.live_hot_corners = 0
         runner.live_dock_intellihide = 1
@@ -797,6 +817,7 @@ region text
         runner.self_surface_id = 0
         runner.press_active = 0
         runner.drag_fired = 0
+        runner.drag_hover_active = 0
         runner.press_serial = 0
         runner.press_x_pt = 0
         runner.press_y_pt = 0
@@ -1248,6 +1269,7 @@ region text
             runner.states &= (~(proto.STATE_FOCUSED as u32))
             runner.press_active = 0
             runner.drag_fired = 0
+            runner.drag_hover_active = 0
             runner.press_node_id = -1
             milotic.on_window_blur(&runner.tree)
             if runner.tree.need_relayout ~= 0 then
@@ -2600,6 +2622,61 @@ region text
         return 1
     end
 
+    // Extract (node_id, path1_ptr/len, path2_ptr/len, size_px) for ui_load_folder_peek(id, path1 [, path2, size_px])
+    export function extract_folder_peek_args(runner: *const RunnerState, vm_ptr: *u8, nargs: u32, out_args: *FolderPeekArgs): u32
+        if (out_args as u64) == 0 then
+            return 0
+        end
+        out_args.node_id = -1
+        out_args.size_px = 128
+        out_args.path1_ptr = 0 as *const u8
+        out_args.path1_len = 0
+        out_args.path2_ptr = 0 as *const u8
+        out_args.path2_len = 0
+        if nargs < 2 then
+            return 0
+        end
+        local vm: *VmView = vm_ptr as *VmView
+        local nid: i32 = resolve_node_arg(&runner.tree, arg_slot(vm, nargs, 0))
+        if nid < 0 then
+            return 0
+        end
+        local p1_ptr, p1_len = extract_str(arg_slot(vm, nargs, 1))
+        if (p1_ptr as u64) == 0 or p1_len == 0 then
+            return 0
+        end
+        out_args.node_id = nid
+        out_args.path1_ptr = p1_ptr
+        out_args.path1_len = p1_len
+
+        local sz: i64 = 128
+        if nargs >= 3 then
+            local v2: *const KValView = arg_slot(vm, nargs, 2)
+            if v2.tag == KVAL_STR then
+                local p2_ptr, p2_len = extract_str(v2)
+                if (p2_ptr as u64) ~= 0 and p2_len > 0 then
+                    out_args.path2_ptr = p2_ptr
+                    out_args.path2_len = p2_len
+                end
+            elseif nargs == 3 then
+                local sv, ok_s = extract_int(v2)
+                if ok_s then
+                    sz = sv
+                end
+            end
+        end
+        if nargs >= 4 then
+            local sv, ok_s = extract_int(arg_slot(vm, nargs, 3))
+            if ok_s then
+                sz = sv
+            end
+        end
+        if sz < 48 then sz = 48 end
+        if sz > 256 then sz = 256 end
+        out_args.size_px = sz as u32
+        return 1
+    end
+
     // Extract optional fit_mode for ui_set_wallpaper(target [, fit_mode])
     export function extract_wallpaper_fit_arg(vm_ptr: *u8, nargs: u32, arg_idx: u32): u32
         if arg_idx >= nargs then
@@ -2947,6 +3024,86 @@ region text
         surf.blit_retina(&bsurf, &bspec)
     end
 
+    // Center-weighted chromatic average RGB from a premultiplied ARGB8888 buffer.
+    // Skips pixels with alpha < 16, un-premultiplies RGB, and weights the inner
+    // 50% center rect [w/4 .. 3w/4) x [h/4 .. 3h/4) by 2x to ignore dark vignettes.
+    // Writes -1 to out_r/g/b when total weight == 0.
+    export function compute_avg_rgb_premul(pixels: *const u32, w: u32, h: u32, out_r: *i32, out_g: *i32, out_b: *i32)
+        if (out_r as u64) == 0 or (out_g as u64) == 0 or (out_b as u64) == 0 then
+            return
+        end
+        out_r[0] = -1
+        out_g[0] = -1
+        out_b[0] = -1
+        if (pixels as u64) == 0 or w == 0 or h == 0 then
+            return
+        end
+
+        local step: u32 = 1
+        if w > 64 then
+            step = 2
+        end
+        local cx0: u32 = w >> 2
+        local cx1: u32 = (w * 3) >> 2
+        local cy0: u32 = h >> 2
+        local cy1: u32 = (h * 3) >> 2
+
+        local sum_r: u64 = 0
+        local sum_g: u64 = 0
+        local sum_b: u64 = 0
+        local tot_w: u64 = 0
+
+        local y: u32 = 0
+        while y < h do
+            local row_off: u64 = (y as u64) * (w as u64)
+            local in_cy: bool = (y >= cy0 and y < cy1)
+            local x: u32 = 0
+            while x < w do
+                local px: u32 = pixels[row_off + (x as u64)]
+                local a: u32 = (px >> 24) & 0xFF
+                if a >= 16 then
+                    local pr: u32 = (px >> 16) & 0xFF
+                    local pg: u32 = (px >> 8) & 0xFF
+                    local pb: u32 = px & 0xFF
+                    local r: u32 = pr
+                    local g: u32 = pg
+                    local b: u32 = pb
+                    if a < 255 then
+                        r = math.divide_unsigned_64((pr as u64) * 255, a as u64) as u32
+                        g = math.divide_unsigned_64((pg as u64) * 255, a as u64) as u32
+                        b = math.divide_unsigned_64((pb as u64) * 255, a as u64) as u32
+                        if r > 255 then r = 255 end
+                        if g > 255 then g = 255 end
+                        if b > 255 then b = 255 end
+                    end
+                    local wt: u64 = 1
+                    if in_cy and x >= cx0 and x < cx1 then
+                        wt = 2
+                    end
+                    sum_r += (r as u64) * wt
+                    sum_g += (g as u64) * wt
+                    sum_b += (b as u64) * wt
+                    tot_w += wt
+                end
+                x += step
+            end
+            y += step
+        end
+
+        if tot_w == 0 then
+            return
+        end
+        local ar: u64 = math.divide_unsigned_64(sum_r + (tot_w >> 1), tot_w)
+        local ag: u64 = math.divide_unsigned_64(sum_g + (tot_w >> 1), tot_w)
+        local ab: u64 = math.divide_unsigned_64(sum_b + (tot_w >> 1), tot_w)
+        if ar > 255 then ar = 255 end
+        if ag > 255 then ag = 255 end
+        if ab > 255 then ab = 255 end
+        out_r[0] = ar as i32
+        out_g[0] = ag as i32
+        out_b[0] = ab as i32
+    end
+
     // Returns transient RW scratch size (4 KiB aligned, <= 8 MiB) needed when rendering large VEX media slots
     // that exceed the base arena's vec_scratch_len, or 0 when base arena scratch suffices.
     export function media_vex_scratch_needed(runner: *const RunnerState, slots: *const mtypes.MediaSlot, slot_count: u32): u64
@@ -3089,10 +3246,10 @@ region text
         return 0
     end
 
-    // Push { ok = true, kind = "png"|"vex", width = w, height = h, bytes = n } or { ok = false } to Kahlua
+    // Push { ok = true, kind = "png"|"vex", width = w, height = h, bytes = n, avg_r = r, avg_g = g, avg_b = b } or { ok = false } to Kahlua
     export function push_media_result(runner: *const RunnerState, vm_ptr: *u8, nargs: u32, ok: u32): i64
         local vm: *VmView = vm_ptr as *VmView
-        local tbl: *u8 = kcore.ktable_new(vm_ptr, 0, 8)
+        local tbl: *u8 = kcore.ktable_new(vm_ptr, 0, 16)
         if (tbl as u64) == 0 then
             kcore.kval_set_nil(arg_slot(vm, nargs, 0) as *u8)
             return 1
@@ -3108,6 +3265,9 @@ region text
             set_table_int_field(vm_ptr, tbl, "width", 5, runner.media_w as i64)
             set_table_int_field(vm_ptr, tbl, "height", 6, runner.media_h as i64)
             set_table_int_field(vm_ptr, tbl, "bytes", 5, runner.media_len as i64)
+            set_table_int_field(vm_ptr, tbl, "avg_r", 5, runner.media_avg_r as i64)
+            set_table_int_field(vm_ptr, tbl, "avg_g", 5, runner.media_avg_g as i64)
+            set_table_int_field(vm_ptr, tbl, "avg_b", 5, runner.media_avg_b as i64)
         else
             set_table_bool_field(vm_ptr, tbl, "ok", 2, 0)
         end
@@ -3342,6 +3502,46 @@ region text
         return p
     end
 
+    export function format_drag_motion_callback(runner: *RunnerState, x_pt: i32, y_pt: i32, out_buf: *u8, out_cap: u64): u64
+        local id_ptr: *const u8 = ""
+        local id_len: u64 = 0
+        local cur: i32 = milotic.hit_test(&runner.tree, x_pt, y_pt)
+        local steps: u32 = 0
+        while cur >= 0 and (cur as u32) < runner.tree.node_count and steps < 64 do
+            local n: *const mtypes.Node = mtypes.node_const(&runner.tree, cur)
+            if n.id.len > 0 then
+                id_ptr = mtypes.span_ptr(&runner.tree, &n.id)
+                id_len = n.id.len as u64
+                break
+            end
+            cur = n.parent
+            steps += 1
+        end
+        runner.drag_hover_active = 1
+
+        local p: u64 = 0
+        p = buf_append(out_buf, p, out_cap, "if type(on_drag_motion)==\"function\" then on_drag_motion(\"", 57)
+        p = buf_append_lua_escaped(out_buf, p, out_cap, id_ptr, id_len)
+        p = buf_append(out_buf, p, out_cap, "\",", 2)
+        p = buf_append_i64(out_buf, p, out_cap, x_pt as i64)
+        p = buf_append(out_buf, p, out_cap, ",", 1)
+        p = buf_append_i64(out_buf, p, out_cap, y_pt as i64)
+        p = buf_append(out_buf, p, out_cap, ") end", 5)
+        if p >= out_cap then return 0 end
+        return p
+    end
+
+    export function format_drag_leave_callback(runner: *RunnerState, out_buf: *u8, out_cap: u64): u64
+        if runner.drag_hover_active == 0 then
+            return 0
+        end
+        runner.drag_hover_active = 0
+        local p: u64 = 0
+        p = buf_append(out_buf, p, out_cap, "if type(on_drag_leave)==\"function\" then on_drag_leave() end", 59)
+        if p >= out_cap then return 0 end
+        return p
+    end
+
     export function build_data_offer_request(runner: *RunnerState, vm_ptr: *u8, nargs: u32, out_req: *proto.DataOfferRequest): u32
         if nargs < 2 or (out_req as u64) == 0 then
             return 0
@@ -3410,6 +3610,13 @@ region text
         out_req.header.aux = kind_i as u32
         out_req.type_count = tcnt
         out_req.reserved = 0
+        if kind_i == (proto.OFFER_DRAG as i64) and nargs >= 5 then
+            local cnt_i, ok_c = extract_int(arg_slot(vm, nargs, 4))
+            if ok_c and cnt_i >= 1 then
+                if cnt_i > 9999 then cnt_i = 9999 end
+                out_req.reserved = cnt_i as u32
+            end
+        end
 
         if kind_i == (proto.OFFER_DRAG as i64) then
             out_req.header.serial = runner.press_serial

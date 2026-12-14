@@ -576,6 +576,22 @@ contract os_load_media
     stack_net 0
 end
 
+contract os_decode_peek_thumb64
+    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
+    outputs   abi.ret0
+    clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
+    stack_max 10240
+    stack_net 0
+end
+
+contract os_load_folder_peek
+    inputs    abi.arg0
+    outputs   abi.ret0
+    clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
+    stack_max 12288
+    stack_net 0
+end
+
 contract os_data_request
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
     outputs   abi.ret0
@@ -901,6 +917,7 @@ region rodata, alloc, align=16
     str_ui_load_media:        byte "ui_load_media"
     str_ui_set_media_fit:     byte "ui_set_media_fit"
     str_ui_set_media_tilt:    byte "ui_set_media_tilt"
+    str_ui_load_folder_peek:  byte "ui_load_folder_peek"
     str_ui_text_insert:       byte "ui_text_insert"
     str_ui_text_wrap:         byte "ui_text_wrap"
     str_ui_text_backspace:    byte "ui_text_backspace"
@@ -4461,6 +4478,29 @@ region text, exec, align=16
                 // Clear tmp ownership and mark repaint
                 a2 = 0
                 mem64[tmp_p + DecodedMediaTmp.pix_h] = a2
+
+                // Compute center-weighted chromatic average RGB for every MEDIA_SLOT_RGBA commit
+                a1:32 = mem32[stack + frame.slot_kind]
+                if a1:32 == mtypes.MEDIA_SLOT_RGBA then
+                    a0 = mem64[tmp_p + DecodedMediaTmp.pix_va]
+                    a1:32 := slot_w:32
+                    a2:32 := slot_h:32
+                    addr @a3, runner
+                    movi @t0, rcore.RunnerState.media_avg_r
+                    a3 += t0
+                    a4 := a3
+                    a4 += 4
+                    a5 := a4
+                    a5 += 4
+                    invoke rcore.compute_avg_rgb_premul
+                else
+                    addr @a0, runner
+                    t0 = -1
+                    mem32[a0 + rcore.RunnerState.media_avg_r] = t0:32
+                    mem32[a0 + rcore.RunnerState.media_avg_g] = t0:32
+                    mem32[a0 + rcore.RunnerState.media_avg_b] = t0:32
+                end
+
                 addr @t0, runner
                 t1 = 1
                 mem32[t0 + rcore.RunnerState.tree + mtypes.Tree.dirty_full] = t1:32
@@ -4530,6 +4570,10 @@ region text, exec, align=16
                     mem32[t0 + rcore.RunnerState.media_w] = t1:32
                     mem32[t0 + rcore.RunnerState.media_h] = t1:32
                     mem64[t0 + rcore.RunnerState.media_len] = t1
+                    t1 = -1
+                    mem32[t0 + rcore.RunnerState.media_avg_r] = t1:32
+                    mem32[t0 + rcore.RunnerState.media_avg_g] = t1:32
+                    mem32[t0 + rcore.RunnerState.media_avg_b] = t1:32
                     t1 = 1
                     mem32[t0 + rcore.RunnerState.tree + mtypes.Tree.dirty_full] = t1:32
                     mem32[t0 + rcore.RunnerState.need_paint] = t1:32
@@ -4653,6 +4697,571 @@ region text, exec, align=16
                     a5:32 = mem32[stack + frame.tilt_deg10]
                     invoke os_commit_media_slot
                     ok := r0
+                end
+            .done:
+                r0 := ok
+            end
+            ret
+        end
+
+    // os_decode_peek_thumb64(path_ptr=arg0, path_len=arg1, out_tmp=arg2, out_w=arg3, out_h=arg4) -> ret0 = 1 ok, 0 fail
+    // Decodes a PNG/JPEG/QOI or .vex/.app file into a tiny <= 64x64 premultiplied ARGB8888 transient VMO.
+    // All intermediate source/scratch VMOs are unmapped & closed before returning; on failure out_tmp->pix_h == 0.
+    align 4
+    os_decode_peek_thumb64:
+        do
+            let p_ptr @ abi.s0, p_len @ abi.s1, out_tmp @ abi.s2, out_w @ abi.s3, out_h @ abi.s4, ok @ abi.s5
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
+
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, abi.s5, locals(fsize: u64, chan_h: u64, vmo_h: u64, map_va: u64, map_len: u64, thumb_h: u64, thumb_va: u64, thumb_bytes: u64, vscr_h: u64, vscr_va: u64, dec_w: u32, dec_h: u32, info: u8[sproto.ObjectInfo.SIZE], plan: u8[rcore.DownsamplePlan.SIZE], bsurf: u8[blit.BlitSurface.SIZE], vspec: u8[vec.RenderSpec.SIZE]), align 16
+                p_ptr := a0
+                p_len := a1
+                out_tmp := a2
+                out_w := a3
+                out_h := a4
+                ok = 0
+
+                t0 = 0
+                mem64[out_tmp + DecodedMediaTmp.pix_h] = t0
+                mem64[out_tmp + DecodedMediaTmp.pix_va] = t0
+                mem64[out_tmp + DecodedMediaTmp.pix_bytes] = t0
+                mem32[out_w] = t0:32
+                mem32[out_h] = t0:32
+                mem64[stack + frame.fsize] = t0
+                mem64[stack + frame.chan_h] = t0
+                mem64[stack + frame.vmo_h] = t0
+                mem64[stack + frame.map_va] = t0
+                mem64[stack + frame.map_len] = t0
+                mem64[stack + frame.thumb_h] = t0
+                mem64[stack + frame.thumb_va] = t0
+                mem64[stack + frame.thumb_bytes] = t0
+                mem64[stack + frame.vscr_h] = t0
+                mem64[stack + frame.vscr_va] = t0
+
+                if p_ptr == 0 then
+                    goto .done
+                end
+                if p_len == 0 then
+                    goto .done
+                end
+
+                a0 := p_ptr
+                a1 := p_len
+                addr_stack @a2, frame.chan_h
+                invoke resolve_storage_target
+                p_ptr := r0
+                p_len := r1
+                a0 = mem64[stack + frame.chan_h]
+                if a0 == 0 then
+                    goto .done
+                end
+                if p_len == 0 then
+                    goto .done
+                end
+
+                addr @t0, rstate
+                a1 := t0
+                a1 += RuntimeState.fs_port_h
+                a2 = 0
+                a3 := p_ptr
+                a4 := p_len
+                addr_stack @a5, frame.info
+                invoke storage.open_path
+                if r0 ~= err.OK then
+                    goto .done
+                end
+
+                addr_stack @t0, frame.info
+                t1 = mem16[t0 + sproto.ObjectInfo.kind]
+                if t1 == sproto.OBJECT_KIND_DIRECTORY then
+                    a2 = mem64[t0 + sproto.ObjectInfo.object_id]
+                    addr @t1, rstate
+                    a0 = mem64[stack + frame.chan_h]
+                    a1 := t1
+                    a1 += RuntimeState.fs_port_h
+                    addr @a3, str_icon_vex
+                    a4 = 8
+                    addr_stack @a5, frame.info
+                    invoke storage.open_path
+                    if r0 ~= err.OK then
+                        goto .done
+                    end
+                    addr_stack @t0, frame.info
+                    t1 = mem16[t0 + sproto.ObjectInfo.kind]
+                end
+                if t1 ~= sproto.OBJECT_KIND_FILE then
+                    goto .done
+                end
+                t1 = mem64[t0 + sproto.ObjectInfo.size_bytes]
+                if t1 == 0 then
+                    goto .done
+                end
+                mem64[stack + frame.fsize] = t1
+
+                a2 = mem64[t0 + sproto.ObjectInfo.object_id]
+                addr @t1, rstate
+                a0 = mem64[stack + frame.chan_h]
+                a1 := t1
+                a1 += RuntimeState.fs_port_h
+                addr_stack @a3, frame.vmo_h
+                invoke storage.map_file_as_memory
+                if r0 ~= err.OK then
+                    goto .unmap_src
+                end
+
+                t0 = mem64[stack + frame.fsize]
+                t0 += 4095
+                movi @t1, typ.PAGE_MASK
+                t0 &= t1
+                mem64[stack + frame.map_len] = t0
+
+                movi @a0, proto.HANDLE_SELF_SPACE
+                a1 = 0
+                a2 = mem64[stack + frame.vmo_h]
+                a3 = 0
+                a4 := t0
+                a5 = mm.VM_PROT_READ
+                invoke usys.u_sys_vm_map
+                if r1 ~= err.OK then
+                    goto .unmap_src
+                end
+                mem64[stack + frame.map_va] = r0
+
+                a0 = 0
+                a1 := r0
+                a2 = mem64[stack + frame.fsize]
+                a3 = 64
+                a4 = 64
+                a5 := out_tmp
+                invoke os_decode_media_raw
+                ok := r0
+
+            .unmap_src:
+                a0 = mem64[stack + frame.vmo_h]
+                if a0 ~= 0 then
+                    a1 = mem64[stack + frame.map_va]
+                    a2 = mem64[stack + frame.map_len]
+                    t0 = 0
+                    mem64[stack + frame.vmo_h] = t0
+                    mem64[stack + frame.map_va] = t0
+                    mem64[stack + frame.map_len] = t0
+                    invoke rt.free_vmo
+                end
+
+                if ok == 0 then
+                    goto .fail_free
+                end
+                ok = 0
+
+                addr @t0, runner
+                t1:32 = mem32[t0 + rcore.RunnerState.media_w]
+                mem32[stack + frame.dec_w] = t1:32
+                t1:32 = mem32[t0 + rcore.RunnerState.media_h]
+                mem32[stack + frame.dec_h] = t1:32
+                t1:32 = mem32[t0 + rcore.RunnerState.media_kind]
+
+                if t1:32 == mtypes.MEDIA_KIND_PNG then
+                    a0:32 = mem32[stack + frame.dec_w]
+                    a1:32 = mem32[stack + frame.dec_h]
+                    a2 = 64
+                    a3 = 64
+                    a4 = mtypes.MEDIA_FIT_CONTAIN
+                    addr_stack @a5, frame.plan
+                    invoke rcore.compute_downsample_plan
+
+                    addr_stack @t0, frame.plan
+                    t1:32 = mem32[t0 + rcore.DownsamplePlan.needed]
+                    if t1:32 ~= 0 then
+                    .alloc_ds_thumb:
+                        addr_stack @t0, frame.plan
+                        a0 = mem64[t0 + rcore.DownsamplePlan.thumb_bytes]
+                        mem64[stack + frame.thumb_bytes] = a0
+                        invoke rt.alloc_rw_vmo
+                        if r0 == 0 then
+                            invoke evict_one_media_slot
+                            if r0 ~= 0 then
+                                goto .alloc_ds_thumb
+                            end
+                            goto .fail_free
+                        end
+                        mem64[stack + frame.thumb_va] = r0
+                        mem64[stack + frame.thumb_h] = r1
+
+                        a0 = mem64[out_tmp + DecodedMediaTmp.pix_va]
+                        a1:32 = mem32[stack + frame.dec_w]
+                        a2 = mem64[stack + frame.thumb_va]
+                        addr_stack @a3, frame.plan
+                        invoke rcore.downsample_rgba_pixels
+
+                        // Free full-res decoded VMO immediately
+                        a0 = mem64[out_tmp + DecodedMediaTmp.pix_h]
+                        a1 = mem64[out_tmp + DecodedMediaTmp.pix_va]
+                        a2 = mem64[out_tmp + DecodedMediaTmp.pix_bytes]
+                        invoke rt.free_vmo
+
+                        t0 = mem64[stack + frame.thumb_h]
+                        mem64[out_tmp + DecodedMediaTmp.pix_h] = t0
+                        t0 = mem64[stack + frame.thumb_va]
+                        mem64[out_tmp + DecodedMediaTmp.pix_va] = t0
+                        t0 = mem64[stack + frame.thumb_bytes]
+                        mem64[out_tmp + DecodedMediaTmp.pix_bytes] = t0
+                        t0 = 0
+                        mem64[stack + frame.thumb_h] = t0
+                        mem64[stack + frame.thumb_va] = t0
+
+                        addr_stack @t0, frame.plan
+                        t1:32 = mem32[t0 + rcore.DownsamplePlan.dst_w]
+                        mem32[stack + frame.dec_w] = t1:32
+                        t1:32 = mem32[t0 + rcore.DownsamplePlan.dst_h]
+                        mem32[stack + frame.dec_h] = t1:32
+                    end
+
+                    t0:32 = mem32[stack + frame.dec_w]
+                    mem32[out_w] = t0:32
+                    t0:32 = mem32[stack + frame.dec_h]
+                    mem32[out_h] = t0:32
+                    ok = 1
+                    goto .done
+                else
+                    // Rasterize .vex source into a 64x64 premul ARGB8888 VMO (16384 B = 4 pages)
+                    movi @t0, 16384
+                    mem64[stack + frame.thumb_bytes] = t0
+
+                .alloc_peek_vex_thumb:
+                    movi @a0, 16384
+                    invoke rt.alloc_rw_vmo
+                    if r0 == 0 then
+                        invoke evict_one_media_slot
+                        if r0 ~= 0 then
+                            goto .alloc_peek_vex_thumb
+                        end
+                        goto .fail_free
+                    end
+                    mem64[stack + frame.thumb_va] = r0
+                    mem64[stack + frame.thumb_h] = r1
+
+                .alloc_peek_vex_scr:
+                    movi @a0, 524288
+                    invoke rt.alloc_rw_vmo
+                    if r0 == 0 then
+                        invoke evict_one_media_slot
+                        if r0 ~= 0 then
+                            goto .alloc_peek_vex_scr
+                        end
+                        goto .fail_free
+                    end
+                    mem64[stack + frame.vscr_va] = r0
+                    mem64[stack + frame.vscr_h] = r1
+
+                    addr_stack @a0, frame.bsurf
+                    a1 = mem64[stack + frame.thumb_va]
+                    a2 = 64
+                    a3 = 64
+                    a4 = 64
+                    invoke blit.surface_init
+
+                    addr_stack @a1, frame.vspec
+                    t0 = mem64[out_tmp + DecodedMediaTmp.pix_va]
+                    mem64[a1 + vec.RenderSpec.src_ptr] = t0
+                    addr @t0, runner
+                    t0 = mem64[t0 + rcore.RunnerState.media_len]
+                    mem64[a1 + vec.RenderSpec.src_len] = t0
+                    t0 = mem64[stack + frame.vscr_va]
+                    mem64[a1 + vec.RenderSpec.scratch_ptr] = t0
+                    movi @t0, 524288
+                    mem64[a1 + vec.RenderSpec.scratch_len] = t0
+                    t0 = 0
+                    mem32[a1 + vec.RenderSpec.dst_x] = t0:32
+                    mem32[a1 + vec.RenderSpec.dst_y] = t0:32
+                    t0 = 64
+                    mem32[a1 + vec.RenderSpec.dst_width] = t0:32
+                    mem32[a1 + vec.RenderSpec.dst_height] = t0:32
+                    t0 = 0
+                    mem32[a1 + vec.RenderSpec.tint_argb] = t0:32
+                    mem32[a1 + vec.RenderSpec.flags] = t0:32
+                    mem64[a1 + vec.RenderSpec.out_diag] = t0
+
+                    addr_stack @a0, frame.bsurf
+                    invoke vec.render
+                    ok := r0
+
+                    // Always free VEX scratch and raw .vex source VMO immediately
+                    a0 = mem64[stack + frame.vscr_h]
+                    a1 = mem64[stack + frame.vscr_va]
+                    movi @a2, 524288
+                    t0 = 0
+                    mem64[stack + frame.vscr_h] = t0
+                    mem64[stack + frame.vscr_va] = t0
+                    invoke rt.free_vmo
+
+                    a0 = mem64[out_tmp + DecodedMediaTmp.pix_h]
+                    a1 = mem64[out_tmp + DecodedMediaTmp.pix_va]
+                    a2 = mem64[out_tmp + DecodedMediaTmp.pix_bytes]
+                    t0 = 0
+                    mem64[out_tmp + DecodedMediaTmp.pix_h] = t0
+                    mem64[out_tmp + DecodedMediaTmp.pix_va] = t0
+                    mem64[out_tmp + DecodedMediaTmp.pix_bytes] = t0
+                    invoke rt.free_vmo
+
+                    if ok == 0 then
+                        t0 = mem64[stack + frame.thumb_h]
+                        mem64[out_tmp + DecodedMediaTmp.pix_h] = t0
+                        t0 = mem64[stack + frame.thumb_va]
+                        mem64[out_tmp + DecodedMediaTmp.pix_va] = t0
+                        t0 = mem64[stack + frame.thumb_bytes]
+                        mem64[out_tmp + DecodedMediaTmp.pix_bytes] = t0
+                        t0 = 0
+                        mem64[stack + frame.thumb_h] = t0
+                        mem64[stack + frame.thumb_va] = t0
+                        t0 = 64
+                        mem32[out_w] = t0:32
+                        mem32[out_h] = t0:32
+                        ok = 1
+                        goto .done
+                    end
+                    ok = 0
+                end
+
+            .fail_free:
+                a0 = mem64[stack + frame.vscr_h]
+                if a0 ~= 0 then
+                    a1 = mem64[stack + frame.vscr_va]
+                    movi @a2, 524288
+                    t0 = 0
+                    mem64[stack + frame.vscr_h] = t0
+                    invoke rt.free_vmo
+                end
+                a0 = mem64[stack + frame.thumb_h]
+                if a0 ~= 0 then
+                    a1 = mem64[stack + frame.thumb_va]
+                    a2 = mem64[stack + frame.thumb_bytes]
+                    t0 = 0
+                    mem64[stack + frame.thumb_h] = t0
+                    invoke rt.free_vmo
+                end
+                a0 = mem64[out_tmp + DecodedMediaTmp.pix_h]
+                if a0 ~= 0 then
+                    a1 = mem64[out_tmp + DecodedMediaTmp.pix_va]
+                    a2 = mem64[out_tmp + DecodedMediaTmp.pix_bytes]
+                    t0 = 0
+                    mem64[out_tmp + DecodedMediaTmp.pix_h] = t0
+                    mem64[out_tmp + DecodedMediaTmp.pix_va] = t0
+                    mem64[out_tmp + DecodedMediaTmp.pix_bytes] = t0
+                    invoke rt.free_vmo
+                end
+            .done:
+                r0 := ok
+            end
+            ret
+        end
+
+    // os_load_folder_peek(args_ptr=arg0) -> ret0 = 1 ok, 0 fail
+    // Decodes 1 or 2 sample images into transient 64x64 VMOs, composes a single size_px x size_px
+    // live-peek manila folder thumbnail via mren.compose_folder_peek_rgba, immediately releases
+    // both transient VMOs, and commits the thumbnail into alloc_media_slot_for_node(node_id).
+    align 4
+    os_load_folder_peek:
+        do
+            let args_p @ abi.s0, nid @ abi.s1, sz @ abi.s2, out_h @ abi.s3, out_va @ abi.s4, ok @ abi.s5
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
+
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, abi.s5, locals(out_bytes: u64, slot_idx: u64, w1: u32, h1: u32, w2: u32, h2: u32, tmp1: u8[DecodedMediaTmp.SIZE], tmp2: u8[DecodedMediaTmp.SIZE], bsurf: u8[blit.BlitSurface.SIZE], spec: u8[mren.FolderPeekSpec.SIZE]), align 16
+                args_p := a0
+                nid = smem32[args_p + rcore.FolderPeekArgs.node_id]
+                sz:32 = mem32[args_p + rcore.FolderPeekArgs.size_px]
+                out_h = 0
+                out_va = 0
+                ok = 0
+
+                t0 = 0
+                mem64[stack + frame.out_bytes] = t0
+                mem32[stack + frame.w1] = t0:32
+                mem32[stack + frame.h1] = t0:32
+                mem32[stack + frame.w2] = t0:32
+                mem32[stack + frame.h2] = t0:32
+                addr_stack @a0, frame.tmp1
+                mem64[a0 + DecodedMediaTmp.pix_h] = t0
+                mem64[a0 + DecodedMediaTmp.pix_va] = t0
+                mem64[a0 + DecodedMediaTmp.pix_bytes] = t0
+                addr_stack @a0, frame.tmp2
+                mem64[a0 + DecodedMediaTmp.pix_h] = t0
+                mem64[a0 + DecodedMediaTmp.pix_va] = t0
+                mem64[a0 + DecodedMediaTmp.pix_bytes] = t0
+
+                if nid <s 0 then
+                    goto .done
+                end
+                if sz == 0 then
+                    goto .done
+                end
+
+                // 1. Decode path1 into transient <= 64x64 premul ARGB VMO
+                a0 = mem64[args_p + rcore.FolderPeekArgs.path1_ptr]
+                a1 = mem64[args_p + rcore.FolderPeekArgs.path1_len]
+                addr_stack @a2, frame.tmp1
+                addr_stack @a3, frame.w1
+                addr_stack @a4, frame.h1
+                invoke os_decode_peek_thumb64
+                if r0 == 0 then
+                    goto .cleanup
+                end
+
+                // 2. Optionally decode path2 into second transient <= 64x64 premul ARGB VMO
+                a1 = mem64[args_p + rcore.FolderPeekArgs.path2_len]
+                if a1 ~= 0 then
+                    a0 = mem64[args_p + rcore.FolderPeekArgs.path2_ptr]
+                    addr_stack @a2, frame.tmp2
+                    addr_stack @a3, frame.w2
+                    addr_stack @a4, frame.h2
+                    invoke os_decode_peek_thumb64
+                end
+
+                // 3. Allocate single size_px x size_px RW thumbnail VMO (zero-initialized by kernel)
+                t0 := sz
+                t0 *= sz
+                t0 <<= 2
+                t0 += 4095
+                movi @t1, typ.PAGE_MASK
+                t0 &= t1
+                mem64[stack + frame.out_bytes] = t0
+
+            .alloc_out:
+                a0 = mem64[stack + frame.out_bytes]
+                invoke rt.alloc_rw_vmo
+                if r0 == 0 then
+                    invoke evict_one_media_slot
+                    if r0 ~= 0 then
+                        goto .alloc_out
+                    end
+                    goto .cleanup
+                end
+                out_va := r0
+                out_h := r1
+
+                // 4. Compose layered manila folder + tilted mini-prints via mren.compose_folder_peek_rgba
+                addr_stack @a0, frame.bsurf
+                a1 := out_va
+                a2:32 := sz:32
+                a3:32 := sz:32
+                a4:32 := sz:32
+                invoke blit.surface_init
+
+                addr_stack @a0, frame.spec
+                addr_stack @t0, frame.bsurf
+                mem64[a0 + mren.FolderPeekSpec.dst] = t0
+                addr_stack @t0, frame.tmp1
+                t1 = mem64[t0 + DecodedMediaTmp.pix_va]
+                mem64[a0 + mren.FolderPeekSpec.img1_px] = t1
+                t1:32 = mem32[stack + frame.w1]
+                mem32[a0 + mren.FolderPeekSpec.img1_w] = t1:32
+                t1:32 = mem32[stack + frame.h1]
+                mem32[a0 + mren.FolderPeekSpec.img1_h] = t1:32
+                addr_stack @t0, frame.tmp2
+                t1 = mem64[t0 + DecodedMediaTmp.pix_va]
+                mem64[a0 + mren.FolderPeekSpec.img2_px] = t1
+                t1:32 = mem32[stack + frame.w2]
+                mem32[a0 + mren.FolderPeekSpec.img2_w] = t1:32
+                t1:32 = mem32[stack + frame.h2]
+                mem32[a0 + mren.FolderPeekSpec.img2_h] = t1:32
+                addr @t0, runner
+                t1:32 = mem32[t0 + rcore.RunnerState.theme]
+                mem32[a0 + mren.FolderPeekSpec.dark] = t1:32
+                invoke mren.compose_folder_peek_rgba
+
+                // 5. Immediately unmap & close BOTH transient 64x64 source VMOs
+                addr_stack @t0, frame.tmp2
+                a0 = mem64[t0 + DecodedMediaTmp.pix_h]
+                if a0 ~= 0 then
+                    a1 = mem64[t0 + DecodedMediaTmp.pix_va]
+                    a2 = mem64[t0 + DecodedMediaTmp.pix_bytes]
+                    t1 = 0
+                    mem64[t0 + DecodedMediaTmp.pix_h] = t1
+                    invoke rt.free_vmo
+                end
+                addr_stack @t0, frame.tmp1
+                a0 = mem64[t0 + DecodedMediaTmp.pix_h]
+                if a0 ~= 0 then
+                    a1 = mem64[t0 + DecodedMediaTmp.pix_va]
+                    a2 = mem64[t0 + DecodedMediaTmp.pix_bytes]
+                    t1 = 0
+                    mem64[t0 + DecodedMediaTmp.pix_h] = t1
+                    invoke rt.free_vmo
+                end
+
+                // 6. Commit composed thumbnail into media slot for nid
+                a0 := nid
+                invoke alloc_media_slot_for_node
+                mem64[stack + frame.slot_idx] = r0
+
+                a0 := r0
+                invoke free_media_slot
+
+                t0 = mem64[stack + frame.slot_idx]
+                t1 = MediaHostSlot.SIZE
+                t0 *= t1
+                addr @t1, rstate
+                t1 += RuntimeState.media_host_slots
+                t1 += t0
+                mem64[t1 + MediaHostSlot.vmo_h] = out_h
+                mem64[t1 + MediaHostSlot.va] = out_va
+                a0 = mem64[stack + frame.out_bytes]
+                mem64[t1 + MediaHostSlot.bytes] = a0
+
+                t0 = mem64[stack + frame.slot_idx]
+                t0 <<= 5
+                addr @t1, rstate
+                t1 += RuntimeState.media_paint_slots
+                t1 += t0
+                mem32[t1 + mtypes.MediaSlot.node_id] = nid:32
+                a2 = mtypes.MEDIA_SLOT_RGBA
+                mem8[t1 + mtypes.MediaSlot.kind] = a2
+                a2 = mtypes.MEDIA_FIT_CONTAIN
+                mem8[t1 + mtypes.MediaSlot.fit_mode] = a2
+                a2 = 0
+                mem16[t1 + mtypes.MediaSlot.tilt_deg10] = a2
+                mem32[t1 + mtypes.MediaSlot.w] = sz:32
+                mem32[t1 + mtypes.MediaSlot.h] = sz:32
+                mem64[t1 + mtypes.MediaSlot.data] = out_va
+                a2 := sz
+                a2 *= sz
+                a2 <<= 2
+                mem64[t1 + mtypes.MediaSlot.len] = a2
+
+                // Transfer VMO ownership to slot and trigger repaint
+                out_h = 0
+                addr @t0, runner
+                t1 = 1
+                mem32[t0 + rcore.RunnerState.tree + mtypes.Tree.dirty_full] = t1:32
+                mem32[t0 + rcore.RunnerState.need_paint] = t1:32
+                ok = 1
+
+            .cleanup:
+                addr_stack @t0, frame.tmp2
+                a0 = mem64[t0 + DecodedMediaTmp.pix_h]
+                if a0 ~= 0 then
+                    a1 = mem64[t0 + DecodedMediaTmp.pix_va]
+                    a2 = mem64[t0 + DecodedMediaTmp.pix_bytes]
+                    t1 = 0
+                    mem64[t0 + DecodedMediaTmp.pix_h] = t1
+                    invoke rt.free_vmo
+                end
+                addr_stack @t0, frame.tmp1
+                a0 = mem64[t0 + DecodedMediaTmp.pix_h]
+                if a0 ~= 0 then
+                    a1 = mem64[t0 + DecodedMediaTmp.pix_va]
+                    a2 = mem64[t0 + DecodedMediaTmp.pix_bytes]
+                    t1 = 0
+                    mem64[t0 + DecodedMediaTmp.pix_h] = t1
+                    invoke rt.free_vmo
+                end
+                if out_h ~= 0 then
+                    a0 := out_h
+                    a1 := out_va
+                    a2 = mem64[stack + frame.out_bytes]
+                    out_h = 0
+                    invoke rt.free_vmo
                 end
             .done:
                 r0 := ok
@@ -6334,7 +6943,7 @@ region text, exec, align=16
             let vmp @ abi.s0, nid @ abi.s1, nargs @ abi.s2, nret @ abi.s3, p1_l @ abi.s4, p2_l @ abi.s5
             let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
             let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
-            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, abi.s5, locals(vol_sum: u8[rcore.StorageVolumeSummary.SIZE], vol_info: u8[sproto.VolumeInfo.SIZE], root_info: u8[sproto.ObjectInfo.SIZE], offer_req: u8[proto.DataOfferRequest.SIZE], mload: u8[rcore.MediaLoadArgs.SIZE], tilt_nid: i32, tilt_val: i32), align 16
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, abi.s5, locals(vol_sum: u8[rcore.StorageVolumeSummary.SIZE], vol_info: u8[sproto.VolumeInfo.SIZE], root_info: u8[sproto.ObjectInfo.SIZE], offer_req: u8[proto.DataOfferRequest.SIZE], mload: u8[rcore.MediaLoadArgs.SIZE], fpeek: u8[rcore.FolderPeekArgs.SIZE], tilt_nid: i32, tilt_val: i32, drag_cnt: u32), align 16
                 vmp := a0
                 nid:32 := a1:32
                 nargs:32 := a2:32
@@ -6644,6 +7253,24 @@ region text, exec, align=16
                     invoke rcore.push_bool_result
                     nret := r0
 
+                elseif nid:32 == rcore.NAT_UI_LOAD_FOLDER_PEEK then
+                    addr @a0, runner
+                    a1 := vmp
+                    a2 := nargs
+                    addr_stack @a3, frame.fpeek
+                    invoke rcore.extract_folder_peek_args
+                    if r0 ~= 0 then
+                        addr_stack @a0, frame.fpeek
+                        invoke os_load_folder_peek
+                        a2 := r0
+                    else
+                        a2 = 0
+                    end
+                    a0 := vmp
+                    a1 := nargs
+                    invoke rcore.push_bool_result
+                    nret := r0
+
                 elseif nid:32 == rcore.NAT_UI_SET_WALLPAPER then
                     a0 := vmp
                     a1 := nargs
@@ -6872,6 +7499,15 @@ region text, exec, align=16
                     movi @a4, 255
                     invoke rcore.extract_str_arg
                     p2_l := r0
+                    a0 := vmp
+                    a1 := nargs
+                    a2 = 2
+                    a3 = 1
+                    invoke rcore.extract_int_arg
+                    if r0 <s 1 then
+                        r0 = 1
+                    end
+                    mem32[stack + frame.drag_cnt] = r0:32
                     a2 = 0
                     if p1_l ~= 0 then
                         if p2_l ~= 0 then
@@ -6880,13 +7516,14 @@ region text, exec, align=16
                             addr @a0, runner
                             invoke rcore.cancel_tree_pressed
                             addr @a0, rstate
-                        a0 = mem64[a0 + RuntimeState.cur_win_ch]
+                            a0 = mem64[a0 + RuntimeState.cur_win_ch]
                             addr @t0, runner
                             a1:32 = mem32[t0 + rcore.RunnerState.press_serial]
                             a2:32 := p1_l:32
                             addr @a3, dir_path_buf
                             a4:32 := p2_l:32
-                            invoke window.begin_drag
+                            a5:32 = mem32[stack + frame.drag_cnt]
+                            invoke window.begin_drag_count
                             if r0 == err.OK then
                                 a2 = 1
                             else
@@ -7611,6 +8248,12 @@ region text, exec, align=16
                 addr @a1, str_ui_set_media_tilt
                 a2 = 17
                 a3 = rcore.NAT_UI_SET_MEDIA_TILT
+                invoke kvm.kahlua_vm_register_native
+
+                addr @a0, kahlua_vm
+                addr @a1, str_ui_load_folder_peek
+                a2 = 19
+                a3 = rcore.NAT_UI_LOAD_FOLDER_PEEK
                 invoke kvm.kahlua_vm_register_native
 
                 addr @a0, kahlua_vm
@@ -9655,6 +10298,29 @@ end
                         addr @a0, runner
                         a0 += rcore.RunnerState.tree
                         invoke milotic.on_pointer_leave
+                        addr @a0, runner
+                        addr @a1, cb_buf
+                        movi @a2, CALLBACK_BUF_CAP
+                        invoke rcore.format_drag_leave_callback
+                        if r0 ~= 0 then
+                            a1 := r0
+                            addr @a0, cb_buf
+                            movi @a2, rcore.KAHLUA_CALLBACK_FUEL
+                            invoke eval_kahlua_checked
+                        end
+                    elseif t0:32 == proto.POINTER_DRAG_MOVE then
+                        addr @a0, runner
+                        a1 := lx
+                        a2 := ly
+                        addr @a3, cb_buf
+                        movi @a4, CALLBACK_BUF_CAP
+                        invoke rcore.format_drag_motion_callback
+                        if r0 ~= 0 then
+                            a1 := r0
+                            addr @a0, cb_buf
+                            movi @a2, rcore.KAHLUA_CALLBACK_FUEL
+                            invoke eval_kahlua_checked
+                        end
                     elseif t0:32 == proto.POINTER_CANCEL then
                         addr @a0, runner
                         invoke rcore.cancel_tree_pressed
@@ -9976,6 +10642,19 @@ end
 
                 elseif kind == proto.EVENT_DATA_OFFER then
                     if blen >=u proto.DataOfferEvent.SIZE then
+                        t0:32 = mem32[bufp + proto.Header.aux]
+                        if t0:32 == proto.OFFER_DRAG then
+                            addr @a0, runner
+                            addr @a1, cb_buf
+                            movi @a2, CALLBACK_BUF_CAP
+                            invoke rcore.format_drag_leave_callback
+                            if r0 ~= 0 then
+                                a1 := r0
+                                addr @a0, cb_buf
+                                movi @a2, rcore.KAHLUA_CALLBACK_FUEL
+                                invoke eval_kahlua_checked
+                            end
+                        end
                         addr @a0, runner
                         a1 := bufp
                         addr @a2, cb_buf
@@ -9991,6 +10670,16 @@ end
 
                 elseif kind == proto.EVENT_DROP then
                     if blen >=u proto.DropEvent.SIZE then
+                        addr @a0, runner
+                        addr @a1, cb_buf
+                        movi @a2, CALLBACK_BUF_CAP
+                        invoke rcore.format_drag_leave_callback
+                        if r0 ~= 0 then
+                            a1 := r0
+                            addr @a0, cb_buf
+                            movi @a2, rcore.KAHLUA_CALLBACK_FUEL
+                            invoke eval_kahlua_checked
+                        end
                         lx := bufp
                         lx += proto.DropEvent.SIZE
                         ly := blen
