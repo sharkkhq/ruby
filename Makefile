@@ -374,11 +374,26 @@ user/emerald/pelipper/pelipper_core.asm: user/emerald/pelipper/pelipper_core.hyd
 user/emerald/session/session_core.asm: user/emerald/session/session_core.hydro user/lib/emerald/protocol.asm $(wildcard user/lib/gfx/*.asm)
 	$(HYDRO) compile -t portable -I . -I $(SAPPHIRE_ROOT) $< -o $@
 
-user/apps/terminal/terminal_core.asm: user/apps/terminal/terminal_core.hydro user/lib/shell_config.asm user/lib/emerald/protocol.asm $(wildcard user/lib/gfx/*.asm) $(wildcard user/vex/*.asm)
+user/apps/terminal/config.asm: user/apps/terminal/config.hydro
 	$(HYDRO) compile -t portable -I . -I $(SAPPHIRE_ROOT) $< -o $@
 
-user/apps/code/code_core.asm: user/apps/code/code_core.hydro user/lib/emerald/protocol.asm $(wildcard user/lib/gfx/*.asm) $(wildcard user/vex/*.asm)
+user/apps/terminal/terminal_core.asm: user/apps/terminal/terminal_core.hydro user/apps/terminal/config.asm user/lib/shell_config.asm user/lib/emerald/protocol.asm $(wildcard user/lib/gfx/*.asm) $(wildcard user/vex/*.asm)
 	$(HYDRO) compile -t portable -I . -I $(SAPPHIRE_ROOT) $< -o $@
+
+user/apps/code/themes.asm: user/apps/code/themes.hydro user/lib/gfx/color.asm
+	$(HYDRO) compile -t portable -I . -I $(SAPPHIRE_ROOT) $< -o $@
+
+user/apps/code/grammar.asm: user/apps/code/grammar.hydro user/apps/code/themes.hydro
+	$(HYDRO) compile -t portable -I . -I $(SAPPHIRE_ROOT) $< -o $@
+
+user/apps/code/plugins.asm: user/apps/code/plugins.hydro user/apps/code/themes.hydro user/apps/code/grammar.hydro $(KAHLUA_SENTINEL)
+	$(HYDRO) compile -t portable -I . -I user/kahlua -I $(SAPPHIRE_ROOT) $< -o $@
+
+user/apps/code/code_core.asm: user/apps/code/code_core.hydro user/apps/code/themes.hydro user/apps/code/grammar.hydro user/apps/code/plugins.hydro user/lib/emerald/protocol.asm $(wildcard user/lib/gfx/*.asm) $(wildcard user/vex/*.asm) $(KAHLUA_SENTINEL)
+	$(HYDRO) compile -t portable -I . -I user/kahlua -I $(SAPPHIRE_ROOT) $< -o $@
+
+user/apps/code/tests/test_core.asm: user/apps/code/tests/test_core.hydro user/apps/code/code_core.hydro user/apps/code/themes.hydro user/apps/code/grammar.hydro user/apps/code/plugins.hydro $(KAHLUA_SENTINEL)
+	$(HYDRO) compile -t portable -I . -I user/kahlua -I $(SAPPHIRE_ROOT) $< -o $@
 
 user/tools/pack/core/grd1.asm: user/tools/pack/core/grd1.hydro
 	$(HYDRO) compile -t portable -I . -I $(SAPPHIRE_ROOT) $< -o $@
@@ -742,10 +757,10 @@ $(TERMINAL_X64): user/apps/terminal/terminal.asm user/apps/terminal/terminal_cor
 $(TERMINAL_ARM64): user/apps/terminal/terminal.asm user/apps/terminal/terminal_core.asm $(wildcard user/lib/gfx/*.asm) $(wildcard user/vex/*.asm) $(wildcard user/lib/emerald/*.asm) user/lib/system_calls.asm $(wildcard src/l0_abi/*.asm) | $(BUILD_DIR)
 	$(BUILD_USER_ARM64)
 
-$(CODE_X64): user/apps/code/code.asm user/apps/code/code_core.asm $(wildcard user/lib/gfx/*.asm) $(wildcard user/vex/*.asm) $(wildcard user/lib/emerald/*.asm) user/lib/storage.asm user/gfs/protocol/storage_protocol.asm user/lib/system_calls.asm $(wildcard src/l0_abi/*.asm) | $(BUILD_DIR)
+$(CODE_X64): user/apps/code/code.asm user/apps/code/code_core.asm user/apps/code/themes.asm user/apps/code/grammar.asm user/apps/code/plugins.asm $(KAHLUA_SENTINEL) $(wildcard user/kahlua/kahlua/*.asm) $(wildcard user/lib/gfx/*.asm) $(wildcard user/vex/*.asm) $(wildcard user/lib/emerald/*.asm) user/lib/storage.asm user/gfs/protocol/storage_protocol.asm user/lib/system_calls.asm $(wildcard src/l0_abi/*.asm) | $(BUILD_DIR)
 	$(BUILD_USER_X64)
 
-$(CODE_ARM64): user/apps/code/code.asm user/apps/code/code_core.asm $(wildcard user/lib/gfx/*.asm) $(wildcard user/vex/*.asm) $(wildcard user/lib/emerald/*.asm) user/lib/storage.asm user/gfs/protocol/storage_protocol.asm user/lib/system_calls.asm $(wildcard src/l0_abi/*.asm) | $(BUILD_DIR)
+$(CODE_ARM64): user/apps/code/code.asm user/apps/code/code_core.asm user/apps/code/themes.asm user/apps/code/grammar.asm user/apps/code/plugins.asm $(KAHLUA_SENTINEL) $(wildcard user/kahlua/kahlua/*.asm) $(wildcard user/lib/gfx/*.asm) $(wildcard user/vex/*.asm) $(wildcard user/lib/emerald/*.asm) user/lib/storage.asm user/gfs/protocol/storage_protocol.asm user/lib/system_calls.asm $(wildcard src/l0_abi/*.asm) | $(BUILD_DIR)
 	$(BUILD_USER_ARM64)
 
 # ---- Emerald Desktop Asset Archive & Self-Contained .app Bundles ----
@@ -802,15 +817,23 @@ $(TERMINAL_APP_ARM64): user/apps/terminal/app.toml user/apps/terminal/icon.vex $
 	@cp $(TERMINAL_ARM64) $(BUILD_DIR)/stage/arm64/Terminal.app/main.exe
 	./$(PACK_TOOL) app $(BUILD_DIR)/stage/arm64/Terminal.app -o $@
 
-$(CODE_APP_X64): user/apps/code/app.toml user/apps/code/icon.vex $(CODE_X64) $(PACK_TOOL) | $(BUILD_DIR)
-	@mkdir -p $(BUILD_DIR)/x64/apps $(BUILD_DIR)/stage/x64/Code.app
+$(CODE_APP_X64): user/apps/code/app.toml user/apps/code/icon.vex $(wildcard user/apps/code/themes/*.toml) $(wildcard user/apps/code/grammars/*) $(wildcard user/apps/code/plugins/*.lua) $(CODE_X64) $(PACK_TOOL) | $(BUILD_DIR)
+	@rm -rf $(BUILD_DIR)/stage/x64/Code.app
+	@mkdir -p $(BUILD_DIR)/x64/apps $(BUILD_DIR)/stage/x64/Code.app/themes $(BUILD_DIR)/stage/x64/Code.app/grammars $(BUILD_DIR)/stage/x64/Code.app/plugins
 	@cp user/apps/code/app.toml user/apps/code/icon.vex $(BUILD_DIR)/stage/x64/Code.app/
+	@cp user/apps/code/themes/*.toml $(BUILD_DIR)/stage/x64/Code.app/themes/
+	@cp user/apps/code/grammars/* $(BUILD_DIR)/stage/x64/Code.app/grammars/
+	@cp user/apps/code/plugins/*.lua $(BUILD_DIR)/stage/x64/Code.app/plugins/
 	@cp $(CODE_X64) $(BUILD_DIR)/stage/x64/Code.app/main.exe
 	./$(PACK_TOOL) app $(BUILD_DIR)/stage/x64/Code.app -o $@
 
-$(CODE_APP_ARM64): user/apps/code/app.toml user/apps/code/icon.vex $(CODE_ARM64) $(PACK_TOOL) | $(BUILD_DIR)
-	@mkdir -p $(BUILD_DIR)/arm64/apps $(BUILD_DIR)/stage/arm64/Code.app
+$(CODE_APP_ARM64): user/apps/code/app.toml user/apps/code/icon.vex $(wildcard user/apps/code/themes/*.toml) $(wildcard user/apps/code/grammars/*) $(wildcard user/apps/code/plugins/*.lua) $(CODE_ARM64) $(PACK_TOOL) | $(BUILD_DIR)
+	@rm -rf $(BUILD_DIR)/stage/arm64/Code.app
+	@mkdir -p $(BUILD_DIR)/arm64/apps $(BUILD_DIR)/stage/arm64/Code.app/themes $(BUILD_DIR)/stage/arm64/Code.app/grammars $(BUILD_DIR)/stage/arm64/Code.app/plugins
 	@cp user/apps/code/app.toml user/apps/code/icon.vex $(BUILD_DIR)/stage/arm64/Code.app/
+	@cp user/apps/code/themes/*.toml $(BUILD_DIR)/stage/arm64/Code.app/themes/
+	@cp user/apps/code/grammars/* $(BUILD_DIR)/stage/arm64/Code.app/grammars/
+	@cp user/apps/code/plugins/*.lua $(BUILD_DIR)/stage/arm64/Code.app/plugins/
 	@cp $(CODE_ARM64) $(BUILD_DIR)/stage/arm64/Code.app/main.exe
 	./$(PACK_TOOL) app $(BUILD_DIR)/stage/arm64/Code.app -o $@
 
@@ -1466,6 +1489,13 @@ test-milotic: user/lib/milotic/desktop_preview.asm $(wildcard user/lib/milotic/*
 	@chmod +x $(BUILD_DIR)/milotic_host_test
 	./$(BUILD_DIR)/milotic_host_test
 	$(MAKE) -C user/lib/milotic BUILD_DIR=$(abspath $(BUILD_DIR))/milotic-c lib-all test kahlua-all test-kahlua
+
+test-code: user/apps/code/themes.asm user/apps/code/grammar.asm user/apps/code/plugins.asm user/apps/code/code_core.asm user/apps/code/tests/test_core.asm $(CODE_APP_X64) $(CODE_APP_ARM64) $(GCHECK_TOOL) | $(BUILD_DIR)
+	./$(GCHECK_TOOL) exe --arch x86_64 --kind user $(CODE_X64)
+	./$(GCHECK_TOOL) exe --arch aarch64 --kind user $(CODE_ARM64)
+	$(KYOGRE) build --target $(HOST_ABI) -I . -I user/kahlua -o $(BUILD_DIR)/code_host_test user/apps/code/tests/code_host_test.asm
+	@chmod +x $(BUILD_DIR)/code_host_test
+	./$(BUILD_DIR)/code_host_test
 
 test-signer: $(HELLO_X64) $(SIGNER_X64) $(SIGNER_ARM64) | $(BUILD_DIR)
 	$(KYOGRE) check --emit exe --no-simd --contracts --target sysv_x64,aapcs64 -I . user/signer/signer.asm
