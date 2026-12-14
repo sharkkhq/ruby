@@ -33,6 +33,7 @@ import "std/gpu/adreno/ir3.asm" as gpu_ir3
 import "std/gpu/spirv.asm" as gpu_spv
 import "std/gpu/amd/rdna.asm" as gpu_rdna
 import "std/gpu/apple/msl.asm" as gpu_msl
+import "std/gpu/intel/eu.asm" as gpu_eu
 import "std/crypto/blake3.asm" as blake3
 import "exe/abi/exe.asm" as exe
 import "exe/exe.asm" as exefmt
@@ -129,6 +130,7 @@ emit gpu_ir3.text
 emit gpu_spv.text
 emit gpu_rdna.text
 emit gpu_msl.text
+emit gpu_eu.text
 emit blake3.text
 emit lz4.text
 emit crc.rodata
