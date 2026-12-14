@@ -314,6 +314,9 @@ user/gfs/service/volumes_core.asm: user/gfs/service/volumes_core.hydro user/gfs/
 user/gfs/shim/fat32_core.asm: user/gfs/shim/fat32_core.hydro user/gfs/core/format.hydro user/gfs/core/crypto.asm user/gfs/core/storage_io.asm user/gfs/protocol/storage_protocol.hydro user/gfs/shim/shim_sdk.hydro
 	$(HYDRO) compile -t portable -I . -I user/gfs -I $(SAPPHIRE_ROOT) $< -o $@
 
+user/lib/shell_config.asm: user/lib/shell_config.hydro
+	$(HYDRO) compile -t portable -I . -I $(SAPPHIRE_ROOT) $< -o $@
+
 user/shell/panes_core.asm: user/shell/panes_core.hydro user/lib/console_messages.asm
 	$(HYDRO) compile -t portable -I . -I $(SAPPHIRE_ROOT) $< -o $@
 
@@ -371,7 +374,7 @@ user/emerald/pelipper/pelipper_core.asm: user/emerald/pelipper/pelipper_core.hyd
 user/emerald/session/session_core.asm: user/emerald/session/session_core.hydro user/lib/emerald/protocol.asm $(wildcard user/lib/gfx/*.asm)
 	$(HYDRO) compile -t portable -I . -I $(SAPPHIRE_ROOT) $< -o $@
 
-user/apps/terminal/terminal_core.asm: user/apps/terminal/terminal_core.hydro user/lib/emerald/protocol.asm $(wildcard user/lib/gfx/*.asm) $(wildcard user/vex/*.asm)
+user/apps/terminal/terminal_core.asm: user/apps/terminal/terminal_core.hydro user/lib/shell_config.asm user/lib/emerald/protocol.asm $(wildcard user/lib/gfx/*.asm) $(wildcard user/vex/*.asm)
 	$(HYDRO) compile -t portable -I . -I $(SAPPHIRE_ROOT) $< -o $@
 
 user/apps/code/code_core.asm: user/apps/code/code_core.hydro user/lib/emerald/protocol.asm $(wildcard user/lib/gfx/*.asm) $(wildcard user/vex/*.asm)
@@ -446,10 +449,10 @@ $(FAT32_SHIM_ARM64): user/gfs/shim/examples/fat32.shim/main.asm user/gfs/shim/fa
 	$(BUILD_USER_ARM64)
 	./$(GCHECK_TOOL) exe --arch aarch64 --kind user $@
 
-$(SHELL_X64): user/shell/shell.asm user/shell/panes_core.asm user/shell/files.asm $(KAHLUA_SENTINEL) $(wildcard user/kahlua/kahlua/*.asm) $(wildcard user/lib/*.asm) user/gfs/protocol/storage_protocol.asm $(wildcard src/l0_abi/*.asm) | $(BUILD_DIR)
+$(SHELL_X64): user/shell/shell.asm user/shell/panes_core.asm user/shell/files.asm user/lib/shell_config.asm $(KAHLUA_SENTINEL) $(wildcard user/kahlua/kahlua/*.asm) $(wildcard user/lib/*.asm) user/gfs/protocol/storage_protocol.asm $(wildcard src/l0_abi/*.asm) | $(BUILD_DIR)
 	$(BUILD_USER_X64)
 
-$(SHELL_ARM64): user/shell/shell.asm user/shell/panes_core.asm user/shell/files.asm $(KAHLUA_SENTINEL) $(wildcard user/kahlua/kahlua/*.asm) $(wildcard user/lib/*.asm) user/gfs/protocol/storage_protocol.asm $(wildcard src/l0_abi/*.asm) | $(BUILD_DIR)
+$(SHELL_ARM64): user/shell/shell.asm user/shell/panes_core.asm user/shell/files.asm user/lib/shell_config.asm $(KAHLUA_SENTINEL) $(wildcard user/kahlua/kahlua/*.asm) $(wildcard user/lib/*.asm) user/gfs/protocol/storage_protocol.asm $(wildcard src/l0_abi/*.asm) | $(BUILD_DIR)
 	$(BUILD_USER_ARM64)
 
 $(AGENT_X64): user/agent/agent.asm user/agent/agent_core.asm user/agent/sse.asm user/agent/json_util.asm $(wildcard user/lib/*.asm) $(wildcard src/l0_abi/*.asm) | $(BUILD_DIR)

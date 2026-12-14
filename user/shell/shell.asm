@@ -17,6 +17,8 @@ import "l0/trap_types.asm" as tt
 import "l0/syscalls.asm" as sc
 import "l0/errors.asm" as err
 import "std/mem.asm" as mem
+import "std/toml.asm" as toml
+import "user/lib/shell_config.asm" as shcfg
 import "user/lib/system_calls.asm" as usys
 import "user/lib/helpers.asm" as uuser
 import "user/lib/error_text.asm" as errt
@@ -66,6 +68,9 @@ region rodata, alloc, align=8
     str_nat_mkdir:  byte "make_folder", 0
     str_nat_ren:    byte "rename_file", 0
     str_init_lua:   byte "Settings/startup.lua", 0
+    str_shell_toml: byte "Settings/shell.toml", 0
+    str_cmd_reload: byte "reload", 0
+    msg_reloaded:   byte "[shell] reloaded /Settings/shell.toml\n", 0
     msg_safe_mode:  byte "[shell] safe mode (restarts >= 2): skipping startup.lua\n", 0
     msg_init_err:   byte "[startup.lua error] ", 0
     msg_init_fuel:  byte "[startup.lua error] script ran too long\n", 0
@@ -158,7 +163,7 @@ region rodata, alloc, align=8
                     byte "delete", 0, "rm", 0, "newfolder", 0, "mkdir", 0, "rename", 0, "mv", 0
                     byte "touch", 0, "cd", 0, "pwd", 0, "echo", 0, "clear", 0, "status", 0
                     byte "uptime", 0, "history", 0, "uname", 0, "lua", 0, "run", 0, "open", 0
-                    byte "network", 0, "ai", 0, "panes", 0, "resize", 0, "random", 0, "exit", 0
+                    byte "network", 0, "ai", 0, "panes", 0, "resize", 0, "random", 0, "reload", 0, "exit", 0
                     byte "power off", 0, 0
     msg_help:       byte 27, "[1;36mFiles:", 27, "[0m   cd [dir|-|~], list/ls [dir], read/cat <file>, write <file> <text>, cp <src> <dst>,\n"
                     byte "         delete/rm <path>, newfolder/mkdir <path>, rename/mv <old> <new>, touch <file>\n"
@@ -316,6 +321,7 @@ region rodata, alloc, align=8
     sub_status:     byte "status", 0
     sub_dns:        byte "lookup", 0
     sub_time:       byte "time", 0
+    emit shcfg.rodata
 end
 
 region bss, write, nobits, align=16
@@ -328,6 +334,7 @@ region bss, write, nobits, align=16
     has_init_lua:             reserve u64
     has_term_ctl:             reserve u64
     last_cmd_ok:              reserve u64
+    shell_cfg:                reserve u8[shcfg.PromptConfig.SIZE]
     csi_len:                  reserve u64
     csi_buf:                  reserve u8[24]
     confirm_pending:          reserve u64
@@ -625,13 +632,42 @@ region text, exec, align=16
             ret
         end
 
-    // emit_prompt(arg0=pane_id) — Oh My Zsh (robbyrussell) styled prompt built atomically in prompt_buf!
-    // Emits optional OSC 0 title (when attached to Terminal.app) + green/red » + bold cyan cwd + space.
+    // load_shell_cfg() — loads /Settings/shell.toml via std/toml.asm (or robbyrussell defaults if absent/diskless)
+    align 4
+    load_shell_cfg:
+        do
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0
+            frame save abi.lr, align 16
+                addr @a0, shell_cfg
+                invoke shcfg.init_defaults
+
+                addr @t0, has_gfs
+                t0 = mem64[t0]
+                if t0 ~= 0 then
+                    addr @a0, str_shell_toml
+                    a1 = 19
+                    addr @a2, fs_io_buf
+                    movi @a3, 16384
+                    invoke gfs.fs_read
+                    if r1 == err.OK then
+                        a2 := r0
+                        addr @a0, shell_cfg
+                        addr @a1, fs_io_buf
+                        invoke shcfg.parse_toml
+                    end
+                end
+            end
+            ret
+        end
+
+    // emit_prompt(arg0=pane_id) — TOML-customizable Oh My Zsh styled prompt built atomically in prompt_buf!
+    // Emits optional OSC 0 title (when attached to Terminal.app) + styled prompt via shcfg.format_prompt_ansi.
     align 4
     emit_prompt:
         do
             let pid @ abi.s0, wpos @ abi.s1
-            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
             let r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
             frame save abi.lr, abi.s0, abi.s1, align 16
                 pid := a0
@@ -662,40 +698,19 @@ region text, exec, align=16
                     wpos := r0
                 end
 
-                // Green » on success (or initial), Red » on failure
-                addr @a0, prompt_buf
-                a1 := wpos
-                a2 = 240
+                // Append styled ANSI prompt from shared user/lib/shell_config.hydro
+                addr @a0, shell_cfg
+                addr @a1, shell_cwd
+                addr @t0, shell_cwd_len
+                a2:32 = mem32[t0]
                 addr @t0, last_cmd_ok
-                t1 = mem64[t0]
-                if t1 == 0 then
-                    addr @a3, msg_prompt_err
-                else
-                    addr @a3, msg_prompt
-                end
-                invoke buf_append_cstr
-                wpos := r0
-
-                // Bold cyan display cwd + reset + trailing space
-                addr @a0, prompt_buf
-                a1 := wpos
-                a2 = 240
-                addr @a3, str_sgr_cyan
-                invoke buf_append_cstr
-                wpos := r0
-
-                addr @a0, prompt_buf
-                a1 := wpos
-                a2 = 240
-                invoke append_display_cwd
-                wpos := r0
-
-                addr @a0, prompt_buf
-                a1 := wpos
-                a2 = 255
-                addr @a3, str_sgr_rst_sp
-                invoke buf_append_cstr
-                wpos := r0
+                a3 = mem64[t0]
+                addr @a4, prompt_buf
+                a4 += wpos
+                a5 = 255
+                a5 -= wpos
+                invoke shcfg.format_prompt_ansi
+                wpos += r0
 
                 a0 := pid
                 addr @a1, prompt_buf
@@ -843,6 +858,11 @@ region text, exec, align=16
                         a0 = sc.SYS_PROC_EXIT
                         a1 = 0
                         invoke usys.u_syscall5
+                    elseif t1:32 == pcon.CON_OP_RELOAD_CFG then
+                        invoke load_shell_cfg
+                        addr @t0, mux_ctx
+                        a0:32 = mem32[t0 + mux.MuxCtx.active_pane]
+                        invoke redraw_input_line
                     end
                 end
                 goto .loop
@@ -7507,6 +7527,20 @@ region text, exec, align=16
                     goto .done
                 end
 
+                // reload -> hot-reload /Settings/shell.toml prompt config
+                a0 := lbuf
+                a1 := llen
+                addr @a2, str_cmd_reload
+                invoke match_word
+                if r0 ~= 0 then
+                    invoke load_shell_cfg
+                    a0 := pid
+                    addr @a1, msg_reloaded
+                    invoke pane_out_cstr
+                    r0 = 0
+                    goto .done
+                end
+
                 // exit / quit -> exit cleanly in Terminal panes; hint on headless serial
                 a0 := lbuf
                 a1 := llen
@@ -9177,10 +9211,15 @@ _start:
         addr @a0, mux_ctx
         invoke mux.mux_init
 
-        // 6. Print initial banner, auto-load /init.lua (with Safe Mode!), & emit prompt!
-        a0 = 0
-        addr @a1, msg_banner
-        invoke pane_out_cstr
+        // 6. Load /Settings/shell.toml, print optional banner, auto-load /init.lua (with Safe Mode!), & emit prompt!
+        invoke load_shell_cfg
+        addr @t0, shell_cfg
+        t1 = mem8[t0 + shcfg.PromptConfig.show_banner]
+        if t1 ~= 0 then
+            a0 = 0
+            addr @a1, msg_banner
+            invoke pane_out_cstr
+        end
         invoke shell_run_init_lua
         addr @t0, mux_ctx
         a0:32 = mem32[t0 + mux.MuxCtx.active_pane]
@@ -9259,6 +9298,8 @@ _start:
     end
 
 emit mem.text
+emit toml.text
+emit shcfg.text
 emit uuser.text
 emit ucon.text
 emit storage.text

@@ -37,6 +37,7 @@ CON_OP_CANCEL      = 2                      // mux -> child: cooperative Ctrl-C 
 CON_OP_HANGUP      = 3                      // mux -> child: pane closing
 CON_OP_FOCUS       = 4                      // mux -> child: c32=1 (focused) or 0
 CON_OP_MODE        = 5                      // child -> mux: c32=CON_MODE_RAW (0) or CON_MODE_LINE (1)
+CON_OP_RELOAD_CFG  = 6                      // terminal -> shell: hot-reload /Settings/shell.toml
 
 CON_MODE_RAW       = 0
 CON_MODE_LINE      = 1
