@@ -468,8 +468,8 @@ contract cb_disp_modeset_fn
     callback
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, cpu
     outputs   abi.ret0
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.t0, abi.t1, flags
-    stack_max 352
+    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
+    stack_max 416
     stack_net 0
 end
 contract cb_disp_present_fn

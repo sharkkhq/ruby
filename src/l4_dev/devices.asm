@@ -3184,7 +3184,7 @@ region text
                 end
             .vq_irq_done:
 
-                // 5. Setup Q0 (and Q1 for NET)
+                // 5. Setup Q0 (and Q1 for NET & VirtIO-GPU cursorq)
                 a0 := dr
                 a1 = 0
                 invoke virtio_setup_vq
@@ -3198,6 +3198,11 @@ region text
                     if r0 ~= err.OK then
                         goto .fail
                     end
+                elseif dkind == devt.DEV_KIND_DISPLAY then
+                    // VirtIO-GPU Queue 1 (cursorq): optional; fall back gracefully if only 1 queue exists
+                    a0 := dr
+                    a1 = 1
+                    invoke virtio_setup_vq
                 end
 
                 // 6. Allocate 1 zeroed scratch page for sync request headers/status
@@ -6066,7 +6071,7 @@ region text
         do
             let in_vh @ abi.arg0, in_off @ abi.arg1, in_len @ abi.arg2, in_dir @ abi.arg3, in_dh @ abi.arg4
             let vidx @ abi.s0, didx @ abi.s1, np @ abi.s2, st_p @ abi.s3, pva @ abi.s4
-            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
 
             if in_len == 0 then
                 goto .early_inval
@@ -6247,38 +6252,18 @@ region text
                                 goto .rollback_pins
                             end
                             mem64[stack + frame.iova_s] = r0
-                            t0 = 0
-                            mem64[stack + frame.pin_i] = t0
-                            while t0 <u np do
-                                a0 = mem64[stack + frame.dom_s]
-                                a1 = mem64[stack + frame.iova_s]
-                                t1 = t0
-                                t1 <<= typ.PAGE_SHIFT
-                                a1 += t1
-                                t1 = st_p
-                                t1 += t0
-                                a2 = mem64[pva + t1 * 8]
-                                a3 = mem64[stack + frame.dir_s]
-                                invoke iommu.iommu_domain_map
-                                if r0 ~= err.OK then
-                                    mem64[stack + frame.slot_s] = r0
-                                    t0 = mem64[stack + frame.pin_i]
-                                    while t0 ~= 0 do
-                                        t0 -= 1
-                                        mem64[stack + frame.pin_i] = t0
-                                        a0 = mem64[stack + frame.dom_s]
-                                        a1 = mem64[stack + frame.iova_s]
-                                        t1 = t0
-                                        t1 <<= typ.PAGE_SHIFT
-                                        a1 += t1
-                                        invoke iommu.iommu_domain_unmap
-                                        t0 = mem64[stack + frame.pin_i]
-                                    end
-                                    goto .rollback_pins
-                                end
-                                t0 = mem64[stack + frame.pin_i]
-                                t0 += 1
-                                mem64[stack + frame.pin_i] = t0
+                            a1 := r0
+                            a0 = mem64[stack + frame.dom_s]
+                            t0 = st_p
+                            t0 <<= 3
+                            a2 = pva
+                            a2 += t0
+                            a3 := np
+                            a4 = mem64[stack + frame.dir_s]
+                            invoke iommu.iommu_domain_map_range
+                            if r0 ~= err.OK then
+                                mem64[stack + frame.slot_s] = r0
+                                goto .rollback_pins
                             end
                         end
                     end
@@ -7153,6 +7138,81 @@ end
                     addr_stack @a4, frame.tmp
                     invoke dev_dmabuf_get_sg_impl
                     goto .done
+                elseif op == devt.DEV_OP_DISPLAY_CURSOR_SET then
+                    // Snapshot DispCursorSetReq (32 B) & optional pixel rows BEFORE taking dev_lock!
+                    if ca0 == 0 then
+                        r0 = 0
+                        r1 = err.ERR_INVAL
+                        goto .done
+                    end
+                    addr_stack @a0, frame.tmp
+                    a1 := ca0
+                    a2 = devt.DispCursorSetReq.SIZE
+                    invoke uacc.copy_from_user
+                    if r0 ~= err.OK then
+                        r1 := r0
+                        r0 = 0
+                        goto .done
+                    end
+                    addr_stack @t0, frame.tmp
+                    a0:32 = mem32[t0 + devt.DispCursorSetReq.output_idx]
+                    if a0 >=u devt.DISP_MAX_OUTPUTS then
+                        r0 = 0
+                        r1 = err.ERR_INVAL
+                        goto .done
+                    end
+                    a1:32 = mem32[t0 + devt.DispCursorSetReq.width]
+                    a2:32 = mem32[t0 + devt.DispCursorSetReq.height]
+                    if a1 >u 64 then
+                        r0 = 0
+                        r1 = err.ERR_INVAL
+                        goto .done
+                    end
+                    if a2 >u 64 then
+                        r0 = 0
+                        r1 = err.ERR_INVAL
+                        goto .done
+                    end
+                    a3:32 = mem32[t0 + devt.DispCursorSetReq.visible]
+                    if a3 ~= 0 then
+                        if a1 ~= 0 then
+                            if a2 ~= 0 then
+                                a4 = mem64[t0 + devt.DispCursorSetReq.pixels_ptr]
+                                if a4 == 0 then
+                                    r0 = 0
+                                    r1 = err.ERR_INVAL
+                                    goto .done
+                                end
+                                a0 = 2                          // order-2 = 4 pages = 16 KiB staging buffer
+                                a1 = 0
+                                invoke pmm.pmm_alloc_order
+                                if r1 ~= err.OK then
+                                    r0 = 0
+                                    goto .done
+                                end
+                                mem64[stack + frame.aux_s] = r0 // save stage_pa for unconditional free after dev_lock
+                                movi @t1, typ.RUBY_HHDM_BASE
+                                a0 := r0
+                                a0 += t1                        // stage_va
+                                addr_stack @t0, frame.tmp
+                                a1 = mem64[t0 + devt.DispCursorSetReq.pixels_ptr]
+                                a2:32 = mem32[t0 + devt.DispCursorSetReq.width]
+                                t1:32 = mem32[t0 + devt.DispCursorSetReq.height]
+                                a2 *= t1
+                                a2 <<= 2                        // w * h * 4 <= 16384 B
+                                invoke uacc.copy_from_user
+                                if r0 ~= err.OK then
+                                    mem64[stack + frame.res_e] = r0
+                                    a0 = mem64[stack + frame.aux_s]
+                                    a1 = 2
+                                    invoke pmm.pmm_free_order
+                                    r0 = 0
+                                    r1 = mem64[stack + frame.res_e]
+                                    goto .done
+                                end
+                            end
+                        end
+                    end
                 end
 
                 invoke dev_lock_take
@@ -7171,7 +7231,7 @@ end
                 a0:32 = mem32[t1 + lt.DevRec.kind]
                 a1 = 0
                 match op
-                when devt.DEV_OP_MODESET_TEST, devt.DEV_OP_MODESET_COMMIT, devt.DEV_OP_PRESENT_IMPORT_BACKING, devt.DEV_OP_DISPLAY_EDID, devt.DEV_OP_DISPLAY_DPMS, devt.DEV_OP_DISPLAY_OUTPUTS then
+                when devt.DEV_OP_MODESET_TEST, devt.DEV_OP_MODESET_COMMIT, devt.DEV_OP_PRESENT_IMPORT_BACKING, devt.DEV_OP_DISPLAY_EDID, devt.DEV_OP_DISPLAY_DPMS, devt.DEV_OP_DISPLAY_OUTPUTS, devt.DEV_OP_DISPLAY_CURSOR_SET, devt.DEV_OP_DISPLAY_CURSOR_MOVE, devt.DEV_OP_DISPLAY_HANDOFF then
                     a1 = devt.DEV_KIND_DISPLAY
                 when devt.DEV_OP_INPUT_SNAPSHOT then
                     // Opcode 0x04 is valid for both DEV_KIND_DISPLAY (RELEASE_BACKING) and DEV_KIND_INPUT (INPUT_SNAPSHOT)
@@ -7424,6 +7484,58 @@ end
                         invoke_ind @t0 // advise:contract lt.cb_disp_modeset_fn
                         mem64[stack + frame.res_v] = r0
                         goto .rel_ok
+                    end
+                when devt.DEV_OP_DISPLAY_CURSOR_SET then
+                    // frame.tmp = DispCursorSetReq (32 B), frame.aux_s = stage_pa (or 0 if hidden/empty)
+                    addr @t0, disp_drv_ptr
+                    t0 = mem64[t0]
+                    if t0 == 0 then
+                        t0 = err.ERR_UNSUPPORTED
+                        mem64[stack + frame.res_e] = t0
+                    else
+                        a0 = mem64[stack + frame.dr_s]
+                        a1 = 4                          // subop 4 = DEV_OP_DISPLAY_CURSOR_SET
+                        addr_stack @a2, frame.tmp
+                        a3 = mem64[stack + frame.aux_s]
+                        if a3 ~= 0 then
+                            movi @t1, typ.RUBY_HHDM_BASE
+                            a3 += t1                    // stage_va
+                        end
+                        t0 = mem64[t0 + lt.DisplayTable.modeset_locked]
+                        invoke_ind @t0 // advise:contract lt.cb_disp_modeset_fn
+                        mem64[stack + frame.res_e] = r0
+                    end
+                when devt.DEV_OP_DISPLAY_CURSOR_MOVE then
+                    // ca0 = ((y & 0xFFFFFFFF) << 32) | (x & 0xFFFFFFFF), ca1 = (output_idx << 16) | (visible & 1)
+                    addr @t0, disp_drv_ptr
+                    t0 = mem64[t0]
+                    if t0 == 0 then
+                        t0 = err.ERR_UNSUPPORTED
+                        mem64[stack + frame.res_e] = t0
+                    else
+                        a0 = mem64[stack + frame.dr_s]
+                        a1 = 5                          // subop 5 = DEV_OP_DISPLAY_CURSOR_MOVE
+                        a2 := ca0
+                        a3 := ca1
+                        t0 = mem64[t0 + lt.DisplayTable.modeset_locked]
+                        invoke_ind @t0 // advise:contract lt.cb_disp_modeset_fn
+                        mem64[stack + frame.res_e] = r0
+                    end
+                when devt.DEV_OP_DISPLAY_HANDOFF then
+                    // ca0 = 1 (silence GOP fallback) / 0 (restore GOP fallback)
+                    addr @t0, disp_drv_ptr
+                    t0 = mem64[t0]
+                    if t0 == 0 then
+                        t0 = err.ERR_UNSUPPORTED
+                        mem64[stack + frame.res_e] = t0
+                    else
+                        a0 = mem64[stack + frame.dr_s]
+                        a1 = 6                          // subop 6 = DEV_OP_DISPLAY_HANDOFF
+                        a2 := ca0
+                        a3 = 0
+                        t0 = mem64[t0 + lt.DisplayTable.modeset_locked]
+                        invoke_ind @t0 // advise:contract lt.cb_disp_modeset_fn
+                        mem64[stack + frame.res_e] = r0
                     end
                 when devt.DEV_OP_FI_INPUT_SAT then
                     // B1: saturate input ring, latch HID key bit in authoritative bitmap & post IN_OVERFLOW_RESET!
@@ -7970,6 +8082,13 @@ end
                         r1 = mem64[stack + frame.res_e]
                         goto .done
                     end
+                elseif op == devt.DEV_OP_DISPLAY_CURSOR_SET then
+                    a0 = mem64[stack + frame.aux_s]
+                    if a0 ~= 0 then
+                        a1 = 2
+                        invoke pmm.pmm_free_order
+                    end
+                    r1 = mem64[stack + frame.res_e]
                 end
                 if r1 ~= err.OK then
                     r0 = 0
@@ -9265,6 +9384,13 @@ end
                     invoke virtio_reprogram_vq_locked
                     if r0 ~= err.OK then
                         goto .done
+                    end
+                elseif dkind == devt.DEV_KIND_DISPLAY then
+                    t0 = mem64[dr + lt.DevRec.vq + lt.VirtqState.SIZE + lt.VirtqState.pa]
+                    if t0 ~= 0 then
+                        a0 := dr
+                        a1 = 1
+                        invoke virtio_reprogram_vq_locked
                     end
                 end
 

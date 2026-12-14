@@ -20,6 +20,7 @@ import "l2/vmm.asm" as vmm
 import "l3/core.asm" as core
 
 MAX_DISP_BACKINGS = 64
+VIRTIO_CURSOR_RES_ID = 0x100
 
 struct DispBacking, layout=c
     in_use:       u32                       // +0x00
@@ -50,7 +51,15 @@ region bss, nobits, align=64
     disp_out_dpms_off: reserve u32[devt.DISP_MAX_OUTPUTS]
     disp_out_count:   reserve u32
     disp_gop_format:  reserve u32           // bi.FB_FMT_XRGB8888 (1) or bi.FB_FMT_XBGR8888 (2)
+    disp_gop_dormant: reserve u32           // 1 when DEV_OP_DISPLAY_HANDOFF silenced UEFI GOP blits
     disp_gpu_has_edid: reserve u32          // 1 if VirtIO-GPU negotiated VIRTIO_GPU_F_EDID
+    disp_cursor_res_inited: reserve u32     // 1 when VirtIO-GPU 64x64 cursor resource 0x100 is attached
+    disp_cursor_pa:   reserve u64           // 16 KiB (order-2, 4 contiguous pages) 64x64 ARGB8888 cursor backing
+    disp_cursor_va:   reserve u64
+    disp_cursor_x:    reserve u32
+    disp_cursor_y:    reserve u32
+    disp_cursor_hot_x: reserve u32
+    disp_cursor_hot_y: reserve u32
     disp_edid_len:    reserve u32           // 0..512 cached raw EDID bytes
     disp_edid_buf:    reserve u8[512]       // UEFI or VirtIO-GPU raw EDID bytes (up to 4 blocks)
     disp_backings:         reserve u8[MAX_DISP_BACKINGS * DispBacking.SIZE]
@@ -324,6 +333,8 @@ region text
                 mem64[t1 + 8] = t0
                 mem64[t1 + 16] = t0
                 mem64[t1 + 24] = t0
+                addr @t1, disp_cursor_res_inited
+                mem32[t1] = t0:32
                 a0 := saved
                 invoke disp_lock_release
             end
@@ -1116,6 +1127,15 @@ region text
                         t1:32 = mem32[t0 + k * 4]
                     end
 
+                    // Advertise hardware cursor plane on VirtIO-GPU outputs when cursorq (vq[1]) is active
+                    t0 = mem64[dr + lt.DevRec.fb_va]
+                    if t0 == 0 then
+                        t0 = mem64[dr + lt.DevRec.vq + lt.VirtqState.SIZE + lt.VirtqState.pa]
+                        if t0 ~= 0 then
+                            flg |= devt.DISP_OUT_F_HW_CURSOR
+                        end
+                    end
+
                     mem32[dst + devt.DisplayOutputInfo.output_id] = k:32
                     mem32[dst + devt.DisplayOutputInfo.flags] = flg:32
                     mem32[dst + devt.DisplayOutputInfo.width_px] = w:32
@@ -1145,14 +1165,375 @@ region text
             ret
         end
 
+    // disp_gpu_cursor_ensure_locked(arg0=dr, cpu) -> ret0=err
+    // Allocates 16 KiB physically contiguous 64x64 cursor backing once & creates/attaches VirtIO-GPU resource 0x100.
+    align 4
+    contract disp_gpu_cursor_ensure_locked
+        inputs    abi.arg0, cpu
+        outputs   abi.ret0
+        clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
+        stack_max 224
+        stack_net 0
+    end
+    disp_gpu_cursor_ensure_locked:
+        do
+            let in_dr @ abi.arg0
+            let dr @ abi.s0
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
+            frame save abi.lr, abi.s0, align 16
+                dr = in_dr
+                addr @t0, disp_cursor_pa
+                t1 = mem64[t0]
+                if t1 == 0 then
+                    a0 = 2                                  // order-2 = 4 contiguous pages (16 KiB = 64*64*4 B)
+                    a1 = 0
+                    invoke pmm.pmm_alloc_order
+                    if r1 ~= err.OK then
+                        r0 := r1
+                        goto .done
+                    end
+                    addr @t0, disp_cursor_pa
+                    mem64[t0] = r0
+                    movi @t1, typ.RUBY_HHDM_BASE
+                    r0 += t1
+                    addr @t0, disp_cursor_va
+                    mem64[t0] = r0
+                    a0 := r0
+                    movi @a1, 16384
+                    invoke smem.zero
+                end
+
+                addr @t0, disp_cursor_res_inited
+                t1:32 = mem32[t0]
+                if t1:32 ~= 0 then
+                    r0 = err.OK
+                    goto .done
+                end
+
+                // 1. RESOURCE_CREATE_2D (0x0101): res_id=0x100, fmt=1 (B8G8R8A8_UNORM), 64x64
+                a0 := dr
+                a1 = 0x0101
+                invoke virtio_gpu_prep_cmd
+                t0 = VIRTIO_CURSOR_RES_ID
+                mem32[r0 + 24] = t0:32
+                t0 = 1                                      // VIRTIO_GPU_FORMAT_B8G8R8A8_UNORM
+                mem32[r0 + 28] = t0:32
+                t0 = 64
+                mem32[r0 + 32] = t0:32
+                mem32[r0 + 36] = t0:32
+                a0 := dr
+                a1 = 40
+                a2 = 24
+                a3 = 0
+                invoke virtio_gpu_cmd_locked
+                if r0 ~= err.OK then
+                    goto .done
+                end
+
+                // 2. RESOURCE_ATTACH_BACKING (0x0106): 1 contiguous 16 KiB entry at disp_cursor_pa
+                a0 := dr
+                a1 = 0x0106
+                invoke virtio_gpu_prep_cmd
+                t0 = VIRTIO_CURSOR_RES_ID
+                mem32[r0 + 24] = t0:32
+                t0 = 1
+                mem32[r0 + 28] = t0:32                      // nr_entries = 1
+                addr @t0, disp_cursor_pa
+                t1 = mem64[t0]
+                mem64[r0 + 32] = t1                         // entry[0].addr
+                movi @t0, 16384
+                mem32[r0 + 40] = t0:32                      // entry[0].length = 16384
+                t0 = 0
+                mem32[r0 + 44] = t0:32                      // entry[0].padding
+                a0 := dr
+                a1 = 48
+                a2 = 24
+                a3 = 0
+                invoke virtio_gpu_cmd_locked
+                if r0 ~= err.OK then
+                    goto .done
+                end
+
+                t0 = 1
+                addr @t1, disp_cursor_res_inited
+                mem32[t1] = t0:32
+                r0 = err.OK
+            .done:
+            end
+            ret
+        end
+
+    // disp_gpu_cursor_send_locked(arg0=dr, arg1=cmd(0x0300/0x0301), arg2=scanout_id, arg3=(y<<32)|x, arg4=res_id) -> ret0=err
+    // Submits 56-byte virtio_gpu_update_cursor on VirtIO-GPU Queue 1 (cursorq) under disp_lock.
+    align 4
+    contract disp_gpu_cursor_send_locked
+        inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
+        outputs   abi.ret0
+        clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.t0, abi.t1, flags
+        stack_max 192
+        stack_net 0
+    end
+    disp_gpu_cursor_send_locked:
+        do
+            let in_dr @ abi.arg0, in_cmd @ abi.arg1, in_sc @ abi.arg2, in_xy @ abi.arg3, in_rid @ abi.arg4
+            let dr @ abi.s0, cva @ abi.s1, cpa @ abi.s2
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, align 16
+                dr = in_dr
+                cva = mem64[dr + lt.DevRec.scratch_va]
+                cva += 0x800
+                cpa = mem64[dr + lt.DevRec.scratch_pa]
+                cpa += 0x800
+
+                // Populate 56-byte virtio_gpu_update_cursor struct
+                t0 = 0
+                mem64[cva + 0] = t0
+                mem64[cva + 8] = t0
+                mem64[cva + 16] = t0
+                mem64[cva + 24] = t0
+                mem64[cva + 32] = t0
+                mem64[cva + 40] = t0
+                mem64[cva + 48] = t0
+
+                mem32[cva + 0] = in_cmd:32                  // hdr.type (0x0300 UPDATE / 0x0301 MOVE)
+                mem32[cva + 24] = in_sc:32                  // pos.scanout_id
+                mem32[cva + 28] = in_xy:32                  // pos.x
+                t0 = in_xy
+                t0 >>= 32
+                mem32[cva + 32] = t0:32                     // pos.y
+                mem32[cva + 40] = in_rid:32                 // resource_id (0x100 or 0)
+                addr @t1, disp_cursor_hot_x
+                t0:32 = mem32[t1]
+                mem32[cva + 44] = t0:32                     // hot_x
+                addr @t1, disp_cursor_hot_y
+                t0:32 = mem32[t1]
+                mem32[cva + 48] = t0:32                     // hot_y
+
+                a0 := cva
+                a1 = 56
+                a2 = 1                                      // FOR_DEV
+                invoke mmio.dma_cache_sync
+
+                addr @t0, disp_bus_ptr
+                t0 = mem64[t0]
+                if t0 == 0 then
+                    r0 = err.ERR_DEVICE_LOST
+                    goto .done
+                end
+
+                // Single device-readable 56 B descriptor on cursorq (vq[1])
+                a0 = mem64[dr + lt.DevRec.vq + lt.VirtqState.SIZE + lt.VirtqState.va]
+                a1 = 0
+                a2 := cpa
+                a3 = 56
+                a4 = 0
+                a5 = 0
+                t0 = mem64[t0 + lt.DevBusTable.virtio_desc_set]
+                invoke_ind @t0 // advise:contract lt.cb_bus_virtio_desc_fn
+
+                a0 := dr
+                a1 = 1                                      // Queue 1 = cursorq
+                a2 = 0
+                addr @t0, disp_bus_ptr
+                t0 = mem64[t0]
+                t0 = mem64[t0 + lt.DevBusTable.virtio_vq_kick_and_wait]
+                invoke_ind @t0 // advise:contract lt.cb_bus_virtio_kaw_fn
+            .done:
+            end
+            ret
+        end
+
+    // disp_gpu_cursor_set_locked(arg0=dr, arg1=req_ptr, arg2=stage_va, cpu) -> ret0=err
+    // Uploads 0..64x0..64 ARGB8888 cursor pixels into 64x64 VirtIO-GPU resource 0x100 and submits UPDATE_CURSOR on cursorq.
+    align 4
+    contract disp_gpu_cursor_set_locked
+        inputs    abi.arg0, abi.arg1, abi.arg2, cpu
+        outputs   abi.ret0
+        clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
+        stack_max 352
+        stack_net 0
+    end
+    disp_gpu_cursor_set_locked:
+        do
+            let in_dr @ abi.arg0, in_req @ abi.arg1, in_stg @ abi.arg2
+            let dr @ abi.s0, req @ abi.s1, stg @ abi.s2, row_y @ abi.s3, row_b @ abi.s4
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, align 16
+                dr = in_dr
+                req = in_req
+                stg = in_stg
+
+                t0 = mem64[dr + lt.DevRec.fb_va]
+                if t0 ~= 0 then
+                    r0 = err.ERR_UNSUPPORTED
+                    goto .done
+                end
+                t0 = mem64[dr + lt.DevRec.vq + lt.VirtqState.SIZE + lt.VirtqState.pa]
+                if t0 == 0 then
+                    r0 = err.ERR_UNSUPPORTED
+                    goto .done
+                end
+
+                a0 := dr
+                invoke disp_gpu_cursor_ensure_locked
+                if r0 ~= err.OK then
+                    goto .done
+                end
+
+                t0:32 = mem32[req + devt.DispCursorSetReq.hot_x]
+                addr @t1, disp_cursor_hot_x
+                mem32[t1] = t0:32
+                t0:32 = mem32[req + devt.DispCursorSetReq.hot_y]
+                addr @t1, disp_cursor_hot_y
+                mem32[t1] = t0:32
+
+                a4 = 0                                      // default resource_id = 0 (hidden)
+                t0:32 = mem32[req + devt.DispCursorSetReq.visible]
+                if t0:32 ~= 0 then
+                    if stg ~= 0 then
+                        a0:32 = mem32[req + devt.DispCursorSetReq.width]
+                        a1:32 = mem32[req + devt.DispCursorSetReq.height]
+                        if a0:32 ~= 0 then
+                            if a1:32 ~= 0 then
+                                // Clear 64x64 cursor backing and copy w*4 bytes per row [0..h) into top-left
+                                addr @t0, disp_cursor_va
+                                a0 = mem64[t0]
+                                movi @a1, 16384
+                                invoke smem.zero
+
+                                row_b:32 = mem32[req + devt.DispCursorSetReq.width]
+                                row_b <<= 2                 // w * 4 bytes/row
+                                row_y = 0
+                                while row_y <u 64 do
+                                    t0:32 = mem32[req + devt.DispCursorSetReq.height]
+                                    if row_y >=u t0 then
+                                        break
+                                    end
+                                    addr @t0, disp_cursor_va
+                                    a0 = mem64[t0]
+                                    t1 = row_y
+                                    t1 <<= 8                // y * (64 * 4) = y * 256
+                                    a0 += t1
+                                    t1 = row_y
+                                    t1 *= row_b             // y * (w * 4)
+                                    a1 = stg
+                                    a1 += t1
+                                    a2 := row_b
+                                    invoke smem.copy
+                                    row_y += 1
+                                end
+
+                                // DMA-sync backing & TRANSFER_TO_HOST_2D (0x0105) on controlq (Q0)
+                                addr @t0, disp_cursor_va
+                                a0 = mem64[t0]
+                                movi @a1, 16384
+                                a2 = 1                      // FOR_DEV
+                                invoke mmio.dma_cache_sync
+
+                                a0 := dr
+                                a1 = 0x0105                 // VIRTIO_GPU_CMD_TRANSFER_TO_HOST_2D
+                                a2 = 0                      // x=0, y=0
+                                movi @a3, (64 << 32) | 64
+                                a4 = 0                      // offset=0
+                                a5 = VIRTIO_CURSOR_RES_ID
+                                invoke disp_gpu_rect_cmd_locked
+                                if r0 ~= err.OK then
+                                    goto .done
+                                end
+                                a4 = VIRTIO_CURSOR_RES_ID
+                            end
+                        end
+                    end
+                end
+
+                // Submit VIRTIO_GPU_CMD_UPDATE_CURSOR (0x0300) on cursorq (Q1)
+                a0 := dr
+                a1 = 0x0300
+                a2:32 = mem32[req + devt.DispCursorSetReq.output_idx]
+                addr @t0, disp_cursor_y
+                a3:32 = mem32[t0]
+                a3 <<= 32
+                addr @t0, disp_cursor_x
+                t1:32 = mem32[t0]
+                a3 |= t1
+                invoke disp_gpu_cursor_send_locked
+            .done:
+            end
+            ret
+        end
+
+    // disp_gpu_cursor_move_locked(arg0=dr, arg1=(y<<32)|x, arg2=(output_idx<<16)|visible) -> ret0=err
+    // Submits VIRTIO_GPU_CMD_MOVE_CURSOR (0x0301) on cursorq (Q1) with zero copy_from_user overhead.
+    align 4
+    contract disp_gpu_cursor_move_locked
+        inputs    abi.arg0, abi.arg1, abi.arg2
+        outputs   abi.ret0
+        clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.t0, abi.t1, flags
+        stack_max 224
+        stack_net 0
+    end
+    disp_gpu_cursor_move_locked:
+        do
+            let in_dr @ abi.arg0, in_xy @ abi.arg1, in_ov @ abi.arg2
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4
+            let r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
+            frame save abi.lr, align 16
+                t0 = mem64[in_dr + lt.DevRec.fb_va]
+                if t0 ~= 0 then
+                    r0 = err.ERR_UNSUPPORTED
+                    goto .done
+                end
+                t0 = mem64[in_dr + lt.DevRec.vq + lt.VirtqState.SIZE + lt.VirtqState.pa]
+                if t0 == 0 then
+                    r0 = err.ERR_UNSUPPORTED
+                    goto .done
+                end
+
+                t0 = in_ov
+                t0 >>= 16
+                if t0 >=u devt.DISP_MAX_OUTPUTS then
+                    r0 = err.ERR_INVAL
+                    goto .done
+                end
+
+                addr @t1, disp_cursor_x
+                mem32[t1] = in_xy:32
+                a3 := in_xy
+                t1 = in_xy
+                t1 >>= 32
+                addr @a4, disp_cursor_y
+                mem32[a4] = t1:32
+
+                a4 = 0
+                t1 = in_ov
+                t1 &= 1
+                if t1 ~= 0 then
+                    addr @t1, disp_cursor_res_inited
+                    t1:32 = mem32[t1]
+                    if t1:32 ~= 0 then
+                        a4 = VIRTIO_CURSOR_RES_ID
+                    end
+                end
+
+                a0 := in_dr
+                a1 = 0x0301                                 // VIRTIO_GPU_CMD_MOVE_CURSOR
+                a2 := t0                                    // scanout_id = output_idx
+                invoke disp_gpu_cursor_send_locked
+            .done:
+            end
+            ret
+        end
+
     // disp_modeset_locked(arg0=dr, arg1=subop, arg2=a2, arg3=a3, cpu) -> ret0=err_or_count
-    // subop 0=MODESET_TEST, 1=MODESET_COMMIT, 2=DEV_OP_DISPLAY_DPMS, 3=DEV_OP_DISPLAY_OUTPUTS under dev_lock + disp_lock.
+    // subop 0=MODESET_TEST, 1=MODESET_COMMIT, 2=DPMS, 3=OUTPUTS, 4=CURSOR_SET, 5=CURSOR_MOVE, 6=HANDOFF.
     align 4
     contract disp_modeset_locked
         inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, cpu
         outputs   abi.ret0
-        clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.t0, abi.t1, flags
-        stack_max 352
+        clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
+        stack_max 416
         stack_net 0
     end
     disp_modeset_locked:
@@ -1181,6 +1562,32 @@ region text
                     a2 := a3
                     invoke disp_ioctl_outputs_locked
                     res_e := r0
+                    goto .rel_disp
+                elseif a1 == 4 then
+                    a1 := a2
+                    a2 := a3
+                    invoke disp_gpu_cursor_set_locked
+                    res_e := r0
+                    goto .rel_disp
+                elseif a1 == 5 then
+                    a1 := a2
+                    a2 := a3
+                    invoke disp_gpu_cursor_move_locked
+                    res_e := r0
+                    goto .rel_disp
+                elseif a1 == 6 then
+                    t0 = mem64[dr + lt.DevRec.fb_va]
+                    if t0 == 0 then
+                        res_e = err.ERR_UNSUPPORTED
+                    else
+                        t1 = 0
+                        if a2 ~= 0 then
+                            t1 = 1
+                        end
+                        addr @t0, disp_gop_dormant
+                        mem32[t0] = t1:32
+                        res_e = err.OK
+                    end
                     goto .rel_disp
                 end
                 a0 = a2
@@ -1800,6 +2207,11 @@ region text
             let y @ abi.s0, src_off @ abi.s1, dst_va @ abi.s2, rem @ abi.s3, pages_va @ abi.s4
             let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, t0 @ abi.t0, t1 @ abi.t1
             frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(fb_va: u64, fb_cap: u64, fb_pitch: u64, req_stride: u64, req_boff: u64, max_w: u64, max_h: u64, dmg_p: u64, dmg_n: u64, ri: u64, rx_b: u64, rw_b: u64, y_end: u64, is_bgr: u64, row_src: u64, row_dst: u64, row_fb_end: u64), align 16
+                addr @t0, disp_gop_dormant
+                t1:32 = mem32[t0]
+                if t1:32 ~= 0 then
+                    goto .done
+                end
                 addr @t0, disp_gop_format
                 t1:32 = mem32[t0]
                 t0 = 0

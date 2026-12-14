@@ -24,7 +24,11 @@ IOMMU_KIND_SMMUV3   = 2
 IOMMU_KIND_AMDVI    = 3
 
 IOMMU_MAX_DOMAINS   = 64                    // domain IDs 1..64 (0 reserved/invalid)
-IOMMU_MAX_EXTENTS   = 64                    // 64 coalescing extents per domain (64 * 16 B = 1 KiB/domain)
+IOMMU_MAX_EXTENTS   = 512                   // 512 coalescing extents per domain (512 * 16 B = 8 KiB/domain)
+IOMMU_EXTENT_SHIFT  = 13                    // 1 << 13 == 8192 == IOMMU_MAX_EXTENTS * fl.Extent.SIZE
+IOMMU_EXTENT_BYTES  = IOMMU_MAX_EXTENTS * fl.Extent.SIZE
+assert IOMMU_EXTENT_BYTES == 8192
+assert (1 << IOMMU_EXTENT_SHIFT) == IOMMU_EXTENT_BYTES
 IOMMU_IOVA_BASE     = 0x10000000            // 256 MiB: deliberately non-identity IOVA start
 IOMMU_IOVA_MAX      = 0x7000000000          // 448 GiB (< 512 GiB: fits both 39-bit 3-level & 48-bit 4-level!)
 
@@ -260,7 +264,7 @@ region text
                 ret
             end
             t0 -= 1
-            t0 <<= 10                       // IOMMU_MAX_EXTENTS(64) * Extent.SIZE(16) = 1024
+            t0 <<= IOMMU_EXTENT_SHIFT       // IOMMU_MAX_EXTENTS(512) * Extent.SIZE(16) = 8192
             addr @t1, iommu_extents
             t0 += t1
             ret
@@ -287,7 +291,7 @@ region text
                 ret
             end
             t0 -= 1
-            t0 <<= 10                       // IOMMU_MAX_EXTENTS(64) * Extent.SIZE(16) = 1024
+            t0 <<= IOMMU_EXTENT_SHIFT       // IOMMU_MAX_EXTENTS(512) * Extent.SIZE(16) = 8192
             addr @t1, iommu_pending
             t0 += t1
             ret

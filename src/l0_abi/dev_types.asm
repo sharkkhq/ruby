@@ -17,6 +17,9 @@ DEV_OP_INPUT_READ            = 0x07
 DEV_OP_DISPLAY_EDID          = 0x08         // arg0 = user_buf_va, arg1 = cap -> (edid_bytes_copied, OK)
 DEV_OP_DISPLAY_DPMS          = 0x09         // arg0 = (output_idx<<16) | enable (0=OFF, 1=ON; output_idx 0..3 or 0xFF=all)
 DEV_OP_DISPLAY_OUTPUTS       = 0x0A         // arg0 = user_buf_va, arg1 = max_outputs -> (output_count, OK)
+DEV_OP_DISPLAY_CURSOR_SET    = 0x0B         // arg0 = DispCursorSetReq* (32 B; w,h<=64 ARGB8888) -> (0, OK)
+DEV_OP_DISPLAY_CURSOR_MOVE   = 0x0C         // arg0 = (y<<32)|(x&0xFFFFFFFF), arg1 = (output_idx<<16)|(visible&1) -> (0, OK)
+DEV_OP_DISPLAY_HANDOFF       = 0x0D         // arg0 = 1 (silence GOP fallback) / 0 (restore GOP fallback) -> (0, OK)
 // 0x10..0x13 retired (legacy in-kernel GFS ops removed; served by userspace storage.exe)
 DEV_OP_BLK_SCOPE             = 0x14
 DEV_OP_QUERY_RESET_CAPS      = 0x15         // query PCI_RESET_CAP_* bitmask for OBJ_DEVICE
@@ -76,6 +79,8 @@ OUT_F_CONNECTED              = 1 << 0
 OUT_F_ENABLED                = 1 << 1
 OUT_F_INTERNAL               = 1 << 2
 OUT_F_DPMS_OFF               = 1 << 3
+OUT_F_HW_CURSOR              = 1 << 4
+DISP_OUT_F_HW_CURSOR         = OUT_F_HW_CURSOR
 PWR_F_PRESENT                = 1 << 0
 PWR_F_AC_ONLINE              = 1 << 1
 PWR_F_CHARGING               = 1 << 2
@@ -257,6 +262,17 @@ struct DisplayOutputInfo, layout=c
     phys_h_mm:        u32                   // +0x1C physical height in mm (0 if unknown)
 end
 assert DisplayOutputInfo.SIZE == 32
+
+struct DispCursorSetReq, layout=c
+    output_idx:       u32                   // +0x00 scanout index (0..DISP_MAX_OUTPUTS-1)
+    width:            u32                   // +0x04 cursor width in pixels (0..64)
+    height:           u32                   // +0x08 cursor height in pixels (0..64)
+    hot_x:            i32                   // +0x0C hotspot X offset
+    hot_y:            i32                   // +0x10 hotspot Y offset
+    visible:          u32                   // +0x14 0=hide, 1=show
+    pixels_ptr:       u64                   // +0x18 user VA of width*height*4 B ARGB8888 pixels
+end
+assert DispCursorSetReq.SIZE == 32
 
 struct PowerTelemetry, layout=c
     flags:            u32                   // +0x00 PWR_F_*
