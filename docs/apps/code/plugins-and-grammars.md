@@ -3,10 +3,11 @@
 This document defines the clean, extensible customization formats supported by Ruby's native `Code.app` (`user/apps/code/`):
 
 1. **TOML Color Themes** (with automatic HeaderBar & window chrome synchronization)
-2. **Ruby Grammar Format (`grammar = 1`)** — our clean, declarative, multi-line-aware TOML grammar format
+2. **Ruby Grammar Format (`grammar = 1`)** — our clean, declarative, multi-line-aware TOML grammar format (including `[intel]` code-intelligence rules)
 3. **TextMate Grammar Support (`.tmLanguage.json`)** — compiled into the same unified grammar IR
-4. **Sandboxed Lua 5.5 Plugins** — powered by Kahlua with strict instruction fuel metering
+4. **Sandboxed Lua 5.5 Plugins** — powered by Kahlua with strict instruction fuel metering (including `code.intel.*` language providers)
 5. **Declarative `[open_with]` File & Folder Registration** — discovered automatically by `Files.app`
+6. **Zero-Network Code Intelligence (`intel.hydro`)** — linting, formatting, autocomplete, codebase-wide intellisense, and token-accurate rename refactoring without JSON-RPC or external language server daemons
 
 ---
 
@@ -146,3 +147,41 @@ Drop any standard TextMate `.tmLanguage.json` file into `/Settings/Code/grammars
 - **Open Folder / Project (`Ctrl+Shift+O`, Welcome → Open Folder, or Sidebar header button):** mounts any directory as the active project with directories-first expandable tree navigation.
 - **New Empty Window (`Ctrl+Shift+N`, Settings → New Window, or `--new-window` launch arg):** spawns an isolated Code window with 0 tabs open and no active project loaded.
 - **Declarative `"Open with Code"` in `Files.app`:** declared in `user/apps/code/app.toml` under `[open_with]` (`folders = true`, `bundles = true`, `any_text_file = true`, `extensions`, `filenames`) and automatically discovered by `Files.app` for item context menus, folder background context menus, and the Miller inspector.
+
+---
+
+## 6. Zero-Network Code Intelligence (`intel.hydro`)
+
+Code ships a reusable, OS-agnostic, caller-arena-backed code intelligence engine (`user/apps/code/intel.hydro`) that delivers LSP-grade tooling with **zero networking, zero JSON-RPC, and zero external language server processes**:
+
+- **Caller-Owned Arena Scaling:** `WorkspaceIndex` proportionally partitions any caller-provided arena (2 MiB RW `VmObj` in `Code.app`) across documents, symbols, hash buckets, references, and separate compactable string pools. FNV-1a 64-bit content hashing skips unchanged files in O(1), and automatic in-place tombstone + string-pool compaction keeps long editing sessions zero-leak.
+- **Tokenizer-Driven Accuracy:** Symbol extraction, linting, formatting, and renaming walk `grammar.tokenize_line` spans (with multi-line comment/string state propagation), so comments and string literals never produce false positives or corrupted refactors.
+- **Declarative `[intel]` Grammar Extension:** Any Ruby TOML grammar can unlock language-aware indexing and formatting with zero engine code changes:
+
+```toml
+[intel]
+block = "braces"             # "braces" | "end" | "indent" | "none"
+func = ["fn"]
+type = ["struct", "enum", "trait", "type", "impl", "mod"]
+var = ["let", "const", "static"]
+import = ["use", "extern"]
+indent_open = []             # for block = "end" (e.g. Lua/Hydro/Kyogre)
+indent_close = []
+indent_mid = []              # e.g. ["else", "elseif"]
+```
+
+- **Built-in Capabilities & Shortcuts:**
+  - **`Ctrl+Space` — Autocomplete:** Ranked multi-source completions (current-file symbols, workspace symbols, grammar keywords/types) with kind badges and live signatures.
+  - **`F12` — Go to Definition:** Instant same-file and cross-file jump across all open tabs and indexed project folders (including nested subdirectories).
+  - **`Shift+F12` — Find All References:** Lists every real code reference across the workspace and jumps on click.
+  - **`Ctrl+Shift+M` — Workspace Symbols:** Fuzzy/prefix jump to any function, type, constant, label, or TOML section in the project.
+  - **`F2` — Rename Symbol:** Token-accurate refactoring across all open tabs (with atomic undo) and indexed non-open project files (atomic GFS writes + immediate re-index), strictly ignoring comments and strings.
+  - **`F8` / `Shift+F8` & StatusBar Diagnostics Pill — Real-Time Linting:** Inline gutter dots, underlines, and diagnostics list covering mismatched/unclosed brackets, unclosed quotes/block comments, plus native `std/toml.asm` and `std/json.asm` syntax validation.
+  - **`Alt+Shift+F` — Format Document:** Brace-style and `end`-keyword structural re-indentation with trailing-whitespace cleanup, preserving multi-line strings and block comments verbatim.
+
+- **Lua Intelligence Provider API (`code.intel.*`):**
+  Plugins can register custom language-specific (or `"*"` wildcard) providers inside the fuel-metered Kahlua sandbox:
+  - `code.intel.register_linter(lang_id, fn)` — runs after built-in lint; emit diagnostics via `code.intel.add_diagnostic(line, col, severity, message)` (`"error"` | `"warning"` | `"info"`).
+  - `code.intel.register_completer(lang_id, fn)` — appends custom completion items via `code.intel.add_completion(label, kind, detail)` (`"func"` | `"type"` | `"var"` | `"const"` | `"keyword"`).
+  - `code.intel.register_formatter(lang_id, fn)` — overrides built-in formatting for `lang_id` by mutating `code.buffer.set_text(...)`.
+  - `code.intel.symbols(prefix)` — queries live indexed workspace symbol names matching `prefix`.
