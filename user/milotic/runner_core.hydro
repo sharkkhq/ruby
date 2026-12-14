@@ -27,6 +27,7 @@ import "user/lib/grd1.asm" as grd1
 import "user/lib/emerald/protocol.asm" as proto
 import "user/lib/milotic/types.hydro" as mtypes
 import "user/lib/milotic/milotic.hydro" as milotic
+import "user/lib/milotic/kahlua/bridge.hydro" as mbridge
 import "user/kahlua/kahlua/kahlua_rt.asm" as krt
 import "user/kahlua/kahlua/kahlua_core.asm" as kcore
 
@@ -351,6 +352,7 @@ export struct RunnerState
     launch_arg_out:       [256]u8
     clip_offer_types:     [264]u8
     drop_offer_types:     [264]u8
+    bridge:               mbridge.BridgeState
 end
 
 export struct StorageVolumeSummary
@@ -747,6 +749,7 @@ region text
         milotic.set_tree_graphs(&runner.tree, graphs_ptr, mtypes.MAX_GRAPHS)
         milotic.init_stylesheet(&runner.sheet, rules_ptr, RULE_CAP, decls_ptr, DECL_CAP)
         milotic.set_stylesheet_tracks(&runner.sheet, tracks_ptr, TRACK_CAP)
+        mbridge.init_bridge(&runner.bridge, &runner.tree)
         return mtypes.OK
     end
 
@@ -802,6 +805,7 @@ region text
             end
         end
 
+        sync_to_bridge(runner)
         runner.need_resolve = 1
         runner.need_layout = 1
         runner.need_paint = 1
@@ -960,10 +964,11 @@ region text
         if geom_changed or style_changed then
             runner.need_resolve = 1
         end
+        sync_to_bridge(runner)
         if geom_changed then
             runner.need_layout = 1
-            if runner.toast_visible ~= 0 and runner.toast_custom_place ~= 0 then
-                solve_toast_rect(runner, fonts, &runner.toast_box_pt)
+            if runner.bridge.toast_visible ~= 0 and runner.bridge.toast_custom_place ~= 0 then
+                solve_toast_rect(runner, fonts, &runner.bridge.toast_box_pt)
             end
         end
         if geom_changed or style_changed or runner.tree.dirty_full ~= 0 then
@@ -1105,23 +1110,72 @@ region text
         runner.need_paint = 1
     end
 
+    function sync_to_bridge(runner: *RunnerState)
+        runner.bridge.tree = &runner.tree
+        runner.bridge.theme = runner.theme
+        runner.bridge.accent = runner.accent
+        runner.bridge.scale_q16 = runner.scale_q16
+        runner.bridge.log_w = runner.log_w
+        runner.bridge.log_h = runner.log_h
+        runner.bridge.has_configured = runner.has_configured
+        runner.bridge.toast_box_id = runner.toast_box_id
+        runner.bridge.toast_label_id = runner.toast_label_id
+    end
+
+    function sync_from_bridge(runner: *RunnerState)
+        local b: *mbridge.BridgeState = &runner.bridge
+        if b.need_resolve ~= 0 then runner.need_resolve = 1; b.need_resolve = 0 end
+        if b.need_layout ~= 0 then runner.need_layout = 1; b.need_layout = 0 end
+        if b.need_paint ~= 0 then runner.need_paint = 1; b.need_paint = 0 end
+        if b.title_dirty ~= 0 then runner.title_dirty = 1; b.title_dirty = 0 end
+        runner.toast_visible = b.toast_visible as u32
+        runner.toast_duration_ms = b.toast_duration_ms
+
+        local acts: u32 = b.pending_actions
+        b.pending_actions = 0
+        if (acts & mbridge.ACT_TOAST_TIMER) ~= 0 then
+            runner.toast_arm_timer = 1
+        end
+        if (acts & mbridge.ACT_CLOSE) ~= 0 then
+            runner.should_exit = 1
+        end
+        if (acts & mbridge.ACT_RESIZE) ~= 0 then
+            runner.win_resize_w = b.req_win_w
+            runner.win_resize_h = b.req_win_h
+            runner.win_resize_pending = 1
+        end
+        if (acts & mbridge.ACT_APPEARANCE) ~= 0 then
+            runner.theme = b.theme
+            runner.accent = b.accent
+            runner.last_cb_theme = b.theme
+            runner.last_cb_accent = b.accent
+            runner.appear_theme = b.req_theme
+            runner.appear_accent = b.req_accent
+            runner.appear_scale = b.req_scale_q16
+            runner.appear_pending = 1
+        end
+        if (acts & mbridge.ACT_INTERVAL) ~= 0 then
+            runner.interval_ms = b.interval_ms
+            runner.interval_cb_len = b.interval_cb_len
+            copy_bytes(&runner.interval_cb[0], &b.interval_cb[0], 64)
+            runner.interval_dirty = 1
+        end
+        if (acts & mbridge.ACT_CLIP_COPY) ~= 0 then
+            local n: u64 = b.clip_out_len as u64
+            if n > 1024 then n = 1024 end
+            copy_bytes(&runner.clip_out_buf[0], &b.clip_out_buf[0], n)
+            runner.clip_out_len = n as u32
+            runner.clip_copy_pending = 1
+        end
+        if (acts & mbridge.ACT_CLIP_PASTE) ~= 0 then
+            runner.clip_get_pending = 1
+        end
+    end
+
     export function dismiss_toast(runner: *RunnerState)
-        if runner.toast_visible == 0 then
-            return
-        end
-        if mtypes.overlay_anim_start_close(&runner.tree, &runner.tree.toast_anim, mtypes.ANIM_TOAST_OUT_NS) then
-            runner.tree.dirty_full = 1
-            runner.need_paint = 1
-            return
-        end
-        runner.toast_visible = 0
-        if runner.toast_box_id >= 0 then
-            milotic.add_class(&runner.tree, runner.toast_box_id, "hidden", 6)
-            runner.need_resolve = 1
-            runner.need_layout = 1
-        end
-        runner.tree.dirty_full = 1
-        runner.need_paint = 1
+        sync_to_bridge(runner)
+        mbridge.dismiss_toast(&runner.bridge)
+        sync_from_bridge(runner)
     end
 
     export function has_active_anim(runner: *const RunnerState): u32
@@ -1133,18 +1187,12 @@ region text
     end
 
     export function tick_animations(runner: *RunnerState, now_ns: u64): u32
+        sync_to_bridge(runner)
         local ch: u32 = milotic.tick_animations(&runner.tree, now_ns)
-        if runner.toast_visible ~= 0 and runner.tree.toast_anim.active == 0 and runner.tree.toast_anim.anim_q16 == 0 then
-            runner.toast_visible = 0
-            if runner.toast_box_id >= 0 then
-                milotic.add_class(&runner.tree, runner.toast_box_id, "hidden", 6)
-            end
-            runner.need_resolve = 1
-            runner.need_layout = 1
-            runner.tree.dirty_full = 1
-            runner.need_paint = 1
+        if mbridge.tick_toast_close(&runner.bridge) ~= 0 then
             ch = 1
         end
+        sync_from_bridge(runner)
         if runner.tree.need_resolve ~= 0 then
             runner.need_resolve = 1
         end
@@ -1158,62 +1206,10 @@ region text
     end
 
     export function show_eval_error(runner: *RunnerState, err_ptr: *const u8, err_len: u64, err_code: i32)
-        local pos: u64 = buf_append(&runner.toast_buf[0], 0, 127, "Script error: ", 14)
-
-        if (err_ptr as u64) ~= 0 and err_len > 0 then
-            // Trim trailing whitespace/newlines and surface the final error line cleanly
-            local end_i: u64 = err_len
-            while end_i > 0 and (err_ptr[end_i - 1] == 10 or err_ptr[end_i - 1] == 13 or err_ptr[end_i - 1] == 32) do
-                end_i -= 1
-            end
-            local start_i: u64 = end_i
-            while start_i > 0 and err_ptr[start_i - 1] ~= 10 and err_ptr[start_i - 1] ~= 13 do
-                start_i -= 1
-            end
-            for i in start_i ..< end_i do
-                if pos >= 127 then
-                    break
-                end
-                local ch: u8 = err_ptr[i]
-                if ch == 9 then
-                    ch = 32
-                end
-                if ch >= 32 and ch < 127 then
-                    runner.toast_buf[pos] = ch
-                    pos += 1
-                end
-            end
-        end
-
-        if pos == 14 then
-            if err_code == 1 then
-                pos = buf_append(&runner.toast_buf[0], pos, 127, "compile failure", 15)
-            elseif err_code == 2 then
-                pos = buf_append(&runner.toast_buf[0], pos, 127, "runtime failure", 15)
-            elseif err_code == 3 then
-                pos = buf_append(&runner.toast_buf[0], pos, 127, "fuel exhausted", 14)
-            elseif err_code == 4 then
-                pos = buf_append(&runner.toast_buf[0], pos, 127, "out of memory", 13)
-            else
-                pos = buf_append(&runner.toast_buf[0], pos, 127, "unknown error", 13)
-            end
-        end
-
-        runner.toast_buf[pos] = 0
-        runner.toast_len = pos as u32
-        runner.toast_visible = 1
+        sync_to_bridge(runner)
+        mbridge.show_eval_error(&runner.bridge, err_ptr, err_len, err_code)
+        sync_from_bridge(runner)
         runner.toast_arm_timer = 0
-        runner.toast_duration_ms = 0
-        runner.toast_custom_place = 0
-        mtypes.overlay_anim_start_open(&runner.tree, &runner.tree.toast_anim, mtypes.ANIM_TOAST_IN_NS)
-        if runner.toast_box_id >= 0 and runner.toast_label_id >= 0 then
-            milotic.set_text(&runner.tree, runner.toast_label_id, &runner.toast_buf[0], pos)
-            milotic.remove_class(&runner.tree, runner.toast_box_id, "hidden", 6)
-            runner.need_resolve = 1
-            runner.need_layout = 1
-        end
-        runner.tree.dirty_full = 1
-        runner.need_paint = 1
     end
 
     export function on_scroll(runner: *RunnerState, x_pt: i32, y_pt: i32, delta_y: i32)
@@ -1295,340 +1291,40 @@ region text
         end
     end
 
-    // Solve adaptive toast pill logical rect via canonical mtypes.solve_anchored_rect()
+    // Solve adaptive toast pill logical rect (delegates to portable kahlua/bridge.hydro)
     export function solve_toast_rect(runner: *const RunnerState, fonts: *font.Service, out_rect: *mtypes.Rect): u8
-        local vw: i32 = runner.tree.viewport_w
-        local vh: i32 = runner.tree.viewport_h
-        if vw <= 0 then vw = runner.log_w end
-        if vh <= 0 then vh = runner.log_h end
-        if vw <= 0 then vw = 800 end
-        if vh <= 0 then vh = 540 end
-
-        local ts_1x: u32 = math.text_scale_q16(math.SCALE_ONE as u32, runner.tree.text_scale as u32)
-        local dp: font.DrawParams = {
-            face = font.FACE_SANS_MEDIUM as u32,
-            ppem_q6 = math.pt_to_ppem_q6(13, ts_1x),
-            fg_argb = 0xFFFFFFFF,
-            ..0,
-        }
-        local text_w_pt: i32 = (runner.toast_len as i32) * (7 + (runner.tree.text_scale as i32))
-        if (fonts as u64) ~= 0 and runner.toast_len > 0 then
-            local tw_q6: i32 = font.measure_text(fonts, &dp, &runner.toast_buf[0], runner.toast_len as u64)
-            if tw_q6 > 0 then
-                text_w_pt = (tw_q6 + 63) >> 6
-            end
-        end
-
-        local sp: *const mtypes.MenuPlaceSpec = &runner.toast_place
-        local pill_w_pt: i32 = text_w_pt + 32
-        if (sp.opts & mtypes.PLACE_OPT_MATCH_WIDTH) ~= 0 and sp.anchor_w > pill_w_pt then
-            pill_w_pt = sp.anchor_w
-        end
-        if sp.min_width > 0 and pill_w_pt < sp.min_width then
-            pill_w_pt = sp.min_width
-        end
-        if pill_w_pt < 80 then pill_w_pt = 80 end
-        if sp.max_width > 0 and pill_w_pt > sp.max_width then
-            pill_w_pt = sp.max_width
-        end
-        local max_vw: i32 = vw - 16
-        if max_vw < 80 then max_vw = 80 end
-        if pill_w_pt > max_vw then pill_w_pt = max_vw end
-
-        local pill_h_pt: i32 = 36 + ((runner.tree.text_scale as i32) * 2)
-        return mtypes.solve_anchored_rect(sp, pill_w_pt, pill_h_pt, vw, vh, out_rect)
+        return mbridge.solve_toast_rect(&runner.bridge, fonts, out_rect)
     end
 
-    // Adaptive / fallback toast pill renderer (used when UIML has no <overlay> OR custom placement/anchor is active)
     export function paint_toast_fallback(runner: *const RunnerState, ctx: *const mtypes.PaintContext)
-        if runner.toast_visible == 0 or runner.toast_len == 0 then
-            return
-        end
-        if runner.toast_box_id >= 0 and runner.toast_custom_place == 0 then
-            return
-        end
-        local q16: u32 = runner.tree.toast_anim.anim_q16
-        local alpha_u8: u32 = 255
-        if q16 < 65536 then
-            alpha_u8 = ((q16 * 255) + 32768) >> 16
-            if alpha_u8 > 255 then alpha_u8 = 255 end
-        end
-        if alpha_u8 == 0 then
-            return
-        end
-
-        local sc: u32 = runner.scale_q16
-        if sc == 0 then sc = math.SCALE_ONE as u32 end
-        local tsc: u32 = math.text_scale_q16(sc, runner.tree.text_scale as u32)
-        local pad_x: i32 = math.scale_q16(16, sc)
-        local ppem_q6: u32 = math.pt_to_ppem_q6(13, tsc)
-        local face: u32 = font.FACE_SANS_MEDIUM as u32
-
-        local r_pt: mtypes.Rect
-        local rpl: u8 = solve_toast_rect(runner, ctx.fonts, &r_pt)
-        local max_slide: i32 = 6
-        if runner.tree.toast_anim.closing ~= 0 then max_slide = 4 end
-        local slide_px: i32 = math.scale_q16(motion.lerp_i32(max_slide, 0, q16), sc)
-        local dy_slide: i32 = slide_px
-        if rpl <= mtypes.PLACE_TOP_END then
-            dy_slide = -slide_px
-        end
-
-        local px: i32 = math.scale_q16(r_pt.x, sc)
-        local py: i32 = math.scale_q16(r_pt.y, sc) + dy_slide
-        local pill_w: i32 = math.scale_q16(r_pt.w, sc)
-        local pill_h: i32 = math.scale_q16(r_pt.h, sc)
-
-        local dp: font.DrawParams = {
-            face = face,
-            ppem_q6 = ppem_q6,
-            fg_argb = color.scale_alpha(0xFFFFFFFF, alpha_u8),
-            ..0,
-        }
-        local text_w: i32 = math.scale_q16((runner.toast_len as i32) * 7, tsc)
-        if (ctx.fonts as u64) ~= 0 then
-            local tw_q6: i32 = font.measure_text(ctx.fonts, &dp, &runner.toast_buf[0], runner.toast_len as u64)
-            if tw_q6 > 0 then
-                text_w = (tw_q6 + 63) >> 6
-            end
-        end
-
-        local rad: i32 = pill_h >> 1
-        local sh: effects.ShadowSpec = {
-            x = px, y = py, width = pill_w, height = pill_h,
-            corner_radius = rad,
-            offset_y = math.scale_q16_min1(4, sc),
-            spread = math.scale_q16_min1(12, sc),
-            alpha = blit.mul255(96, alpha_u8),
-        }
-        if sh.alpha > 0 then
-            effects.draw_elevation_shadow(ctx.surface, &sh)
-        end
-
-        local box: surf.RoundedBoxSpec = {
-            x = px, y = py, width = pill_w, height = pill_h,
-            radius_px = rad,
-            fill_top = color.scale_alpha(0xEB222222, alpha_u8),
-            fill_bottom = color.scale_alpha(0xEB1A1A1A, alpha_u8),
-            border_color = color.scale_alpha(0x24FFFFFF, alpha_u8),
-            highlight_color = color.scale_alpha(0x18FFFFFF, alpha_u8),
-            ..0,
-        }
-        surf.draw_bordered_box(ctx.surface, &box)
-
-        if (ctx.fonts as u64) ~= 0 then
-            local lm: font.LineMetrics
-            local asc: i32 = (ppem_q6 >> 6) as i32
-            local lh: i32 = asc + 4
-            local cap_h: i32 = 0
-            if font.line_metrics(ctx.fonts, face, ppem_q6, &lm) == 0 then
-                asc = lm.ascent_px
-                if lm.line_h_px > 0 then lh = lm.line_h_px end
-                if lm.cap_height > 0 then cap_h = lm.cap_height end
-            end
-            local base_y: i32 = py + ((pill_h - lh) >> 1) + asc
-            if cap_h > 0 then
-                base_y = py + ((pill_h + cap_h) >> 1)
-                if base_y < py + asc then base_y = py + asc end
-                if base_y > py + pill_h then base_y = py + pill_h end
-            end
-            local draw_x: i32 = px + pad_x
-            local avail_w: i32 = pill_w - (pad_x << 1)
-            if text_w < avail_w then
-                draw_x = px + pad_x + ((avail_w - text_w) >> 1)
-            end
-            dp.x_q6 = draw_x << 6
-            dp.base_y = base_y
-            local s: *blit.BlitSurface = ctx.surface
-            local old_x0: i32 = s.clip_x0
-            local old_y0: i32 = s.clip_y0
-            local old_x1: i32 = s.clip_x1
-            local old_y1: i32 = s.clip_y1
-            local cx0: i32 = px + pad_x
-            local cy0: i32 = py
-            local cx1: i32 = px + pill_w - pad_x
-            local cy1: i32 = py + pill_h
-            if cx0 < old_x0 then cx0 = old_x0 end
-            if cy0 < old_y0 then cy0 = old_y0 end
-            if cx1 > old_x1 then cx1 = old_x1 end
-            if cy1 > old_y1 then cy1 = old_y1 end
-            if cx0 < cx1 and cy0 < cy1 then
-                blit.set_clip(s, cx0, cy0, cx1, cy1)
-                font.draw_text(ctx.fonts, s, &dp, &runner.toast_buf[0], runner.toast_len as u64)
-                blit.set_clip(s, old_x0, old_y0, old_x1, old_y1)
-            end
-        end
+        mbridge.paint_toast_fallback(&runner.bridge, ctx)
     end
 
     function is_valid_lua_ident(ptr: *const u8, len: u64): bool
-        if (ptr as u64) == 0 or len == 0 or len > 64 then
-            return false
-        end
-        if not is_ident_start(ptr[0]) then
-            return false
-        end
-        for i in 1 ..< len do
-            if not is_ident_cont(ptr[i]) then
-                return false
-            end
-        end
-        return true
+        return mbridge.is_valid_lua_ident(ptr, len)
     end
 
     function buf_append_lua_escaped(dst: *u8, pos: u64, cap: u64, src: *const u8, len: u64): u64
-        local p: u64 = pos
-        for i in 0 ..< len do
-            local c: u8 = src[i]
-            if c == '"' or c == '\\' then
-                p = buf_append_byte(dst, p, cap, '\\')
-                p = buf_append_byte(dst, p, cap, c)
-            elseif (c >= 32 and c < 127) or c >= 128 then
-                p = buf_append_byte(dst, p, cap, c)
-            end
-        end
-        return p
-    end
-
-    function hid_key_name(hid: u32, out_buf: *u8): u64
-        if hid >= 0x04 and hid <= 0x1D then
-            out_buf[0] = ('a' + ((hid - 0x04) as u8))
-            return 1
-        elseif hid >= 0x1E and hid <= 0x26 then
-            out_buf[0] = ('1' + ((hid - 0x1E) as u8))
-            return 1
-        elseif hid == 0x27 then
-            out_buf[0] = '0'
-            return 1
-        elseif hid == 0x28 then
-            copy_bytes(out_buf, "enter", 5)
-            return 5
-        elseif hid == 0x29 then
-            copy_bytes(out_buf, "escape", 6)
-            return 6
-        elseif hid == 0x2A then
-            copy_bytes(out_buf, "backspace", 9)
-            return 9
-        elseif hid == 0x2B then
-            copy_bytes(out_buf, "tab", 3)
-            return 3
-        elseif hid == 0x2C then
-            copy_bytes(out_buf, "space", 5)
-            return 5
-        elseif hid == 0x2D then
-            out_buf[0] = '-'
-            return 1
-        elseif hid == 0x2E then
-            out_buf[0] = '='
-            return 1
-        elseif hid == 0x37 or hid == 0x63 then
-            out_buf[0] = '.'
-            return 1
-        elseif hid == 0x38 or hid == 0x54 then
-            out_buf[0] = '/'
-            return 1
-        elseif hid == 0x55 then
-            out_buf[0] = '*'
-            return 1
-        elseif hid == 0x56 then
-            out_buf[0] = '-'
-            return 1
-        elseif hid == 0x57 then
-            out_buf[0] = '+'
-            return 1
-        elseif hid == 0x58 then
-            copy_bytes(out_buf, "enter", 5)
-            return 5
-        elseif hid >= 0x59 and hid <= 0x61 then
-            out_buf[0] = ('1' + ((hid - 0x59) as u8))
-            return 1
-        elseif hid == 0x62 then
-            out_buf[0] = '0'
-            return 1
-        elseif hid >= 0x3A and hid <= 0x45 then
-            // F1..F12
-            local n: u32 = (hid - 0x3A) + 1
-            out_buf[0] = 'f'
-            if n < 10 then
-                out_buf[1] = ('0' + (n as u8))
-                return 2
-            else
-                out_buf[1] = '1'
-                out_buf[2] = ('0' + ((n - 10) as u8))
-                return 3
-            end
-        elseif hid == 0x4A then
-            copy_bytes(out_buf, "home", 4)
-            return 4
-        elseif hid == 0x4B then
-            copy_bytes(out_buf, "page_up", 7)
-            return 7
-        elseif hid == 0x4C then
-            copy_bytes(out_buf, "delete", 6)
-            return 6
-        elseif hid == 0x4D then
-            copy_bytes(out_buf, "end", 3)
-            return 3
-        elseif hid == 0x4E then
-            copy_bytes(out_buf, "page_down", 9)
-            return 9
-        elseif hid == 0x4F then
-            copy_bytes(out_buf, "right", 5)
-            return 5
-        elseif hid == 0x50 then
-            copy_bytes(out_buf, "left", 4)
-            return 4
-        elseif hid == 0x51 then
-            copy_bytes(out_buf, "down", 4)
-            return 4
-        elseif hid == 0x52 then
-            copy_bytes(out_buf, "up", 2)
-            return 2
-        end
-        return 0
+        return mbridge.buf_append_lua_escaped(dst, pos, cap, src, len)
     end
 
     export function store_clipboard_data(runner: *RunnerState, ptr: *const u8, len: u64)
-        local c: u64 = len
-        if c > 1024 then c = 1024 end
-        if (ptr as u64) ~= 0 and c > 0 then
-            copy_bytes(&runner.clip_in_buf[0], ptr, c)
-            runner.clip_in_len = c as u32
-        else
-            runner.clip_in_len = 0
-        end
+        mbridge.store_clipboard_data(&runner.bridge, ptr, len)
+        local c: u64 = runner.bridge.clip_in_len as u64
+        if c > 0 then copy_bytes(&runner.clip_in_buf[0], &runner.bridge.clip_in_buf[0], c) end
+        runner.clip_in_len = runner.bridge.clip_in_len
     end
 
     export function format_clipboard_callback(runner: *const RunnerState, out_buf: *u8, out_cap: u64): u64
-        local p: u64 = 0
-        p = buf_append(out_buf, p, out_cap, "if type(on_clipboard_data) == \"function\" then on_clipboard_data(\"", 65)
-        p = buf_append_lua_escaped(out_buf, p, out_cap, &runner.clip_in_buf[0], runner.clip_in_len as u64)
-        p = buf_append(out_buf, p, out_cap, "\") end", 6)
-        if p >= out_cap then return 0 end
-        return p
+        return mbridge.format_clipboard_callback(&runner.bridge, out_buf, out_cap)
     end
 
     export function format_appearance_callback(runner: *const RunnerState, out_buf: *u8, out_cap: u64): u64
-        local p: u64 = 0
-        p = buf_append(out_buf, p, out_cap, "if type(on_appearance_changed) == \"function\" then on_appearance_changed(", 72)
-        p = buf_append_i64(out_buf, p, out_cap, runner.theme as i64)
-        p = buf_append_byte(out_buf, p, out_cap, ',')
-        p = buf_append_i64(out_buf, p, out_cap, runner.accent as i64)
-        p = buf_append_byte(out_buf, p, out_cap, ',')
-        p = buf_append_i64(out_buf, p, out_cap, runner.scale_q16 as i64)
-        p = buf_append(out_buf, p, out_cap, ") end", 5)
-        if p >= out_cap then return 0 end
-        return p
+        return mbridge.format_appearance_callback(runner.theme, runner.accent, runner.scale_q16, out_buf, out_cap)
     end
 
     export function format_resize_callback(runner: *const RunnerState, out_buf: *u8, out_cap: u64): u64
-        local p: u64 = 0
-        p = buf_append(out_buf, p, out_cap, "if type(on_resize) == \"function\" then on_resize(", 48)
-        p = buf_append_i64(out_buf, p, out_cap, runner.log_w as i64)
-        p = buf_append_byte(out_buf, p, out_cap, ',')
-        p = buf_append_i64(out_buf, p, out_cap, runner.log_h as i64)
-        p = buf_append(out_buf, p, out_cap, ") end", 5)
-        if p >= out_cap then return 0 end
-        return p
+        return mbridge.format_resize_callback(runner.log_w, runner.log_h, out_buf, out_cap)
     end
 
     export function format_prefs_callback(runner: *const RunnerState, out_buf: *u8, out_cap: u64): u64
@@ -1667,186 +1363,15 @@ region text
     end
 
     export function format_font_changed_callback(out_buf: *u8, out_cap: u64): u64
-        local p: u64 = 0
-        p = buf_append(out_buf, p, out_cap, "if type(on_font_changed) == \"function\" then on_font_changed() end", 65)
-        return p
+        return mbridge.format_font_changed_callback(out_buf, out_cap)
     end
 
     export function format_interval_callback(runner: *const RunnerState, out_buf: *u8, out_cap: u64): u64
-        if runner.interval_cb_len == 0 or not is_valid_lua_ident(&runner.interval_cb[0], runner.interval_cb_len as u64) then
-            return 0
-        end
-        local p: u64 = 0
-        p = buf_append(out_buf, p, out_cap, "if type(", 8)
-        p = buf_append(out_buf, p, out_cap, &runner.interval_cb[0], runner.interval_cb_len as u64)
-        p = buf_append(out_buf, p, out_cap, ") == \"function\" then ", 21)
-        p = buf_append(out_buf, p, out_cap, &runner.interval_cb[0], runner.interval_cb_len as u64)
-        p = buf_append(out_buf, p, out_cap, "() end", 6)
-        return p
+        return mbridge.format_interval_callback(&runner.bridge, out_buf, out_cap)
     end
 
-    // Format a safe, injection-proof Lua callback call for tree.last_event -> byte length (0 if none)
     export function format_event_callback(runner: *const RunnerState, out_buf: *u8, out_cap: u64): u64
-        local ev: *const mtypes.UiEvent = &runner.tree.last_event
-        if ev.kind == mtypes.EVENT_NONE then
-            return 0
-        end
-
-        // Overlay menu item callback
-        if ev.kind == mtypes.EVENT_MENU_ITEM then
-            if ev.value < 0 or (ev.value as u32) >= (runner.tree.menu.item_count as u32) then
-                return 0
-            end
-            local it: *const mtypes.MenuItem = &runner.tree.menu.items[ev.value as u64]
-            if not is_valid_lua_ident(&it.callback[0], it.cb_len as u64) then
-                return 0
-            end
-            local p: u64 = 0
-            p = buf_append(out_buf, p, out_cap, "if type(", 8)
-            p = buf_append(out_buf, p, out_cap, &it.callback[0], it.cb_len as u64)
-            p = buf_append(out_buf, p, out_cap, ") == \"function\" then ", 21)
-            p = buf_append(out_buf, p, out_cap, &it.callback[0], it.cb_len as u64)
-            p = buf_append_byte(out_buf, p, out_cap, '(')
-            if it.id_len > 0 then
-                p = buf_append_byte(out_buf, p, out_cap, '"')
-                p = buf_append_lua_escaped(out_buf, p, out_cap, &it.item_id[0], it.id_len as u64)
-                p = buf_append(out_buf, p, out_cap, "\", ", 3)
-                p = buf_append_i64(out_buf, p, out_cap, (ev.value + 1) as i64)
-            else
-                p = buf_append_i64(out_buf, p, out_cap, (ev.value + 1) as i64)
-            end
-            p = buf_append(out_buf, p, out_cap, ") end", 5)
-            return p
-        end
-
-        // Modal MessageDialog confirm callback
-        if ev.kind == mtypes.EVENT_DIALOG_CONFIRM then
-            if not is_valid_lua_ident(&runner.tree.dialog.confirm_cb[0], runner.tree.dialog.cb_len as u64) then
-                return 0
-            end
-            local p: u64 = 0
-            p = buf_append(out_buf, p, out_cap, "if type(", 8)
-            p = buf_append(out_buf, p, out_cap, &runner.tree.dialog.confirm_cb[0], runner.tree.dialog.cb_len as u64)
-            p = buf_append(out_buf, p, out_cap, ") == \"function\" then ", 21)
-            p = buf_append(out_buf, p, out_cap, &runner.tree.dialog.confirm_cb[0], runner.tree.dialog.cb_len as u64)
-            p = buf_append(out_buf, p, out_cap, "() end", 6)
-            return p
-        end
-
-        // Native File Chooser confirm / cancel callbacks
-        if ev.kind == mtypes.EVENT_CHOOSER_CONFIRM then
-            if not is_valid_lua_ident(&runner.tree.chooser.result_cb[0], runner.tree.chooser.cb_len as u64) then
-                return 0
-            end
-            local p: u64 = 0
-            p = buf_append(out_buf, p, out_cap, "if type(", 8)
-            p = buf_append(out_buf, p, out_cap, &runner.tree.chooser.result_cb[0], runner.tree.chooser.cb_len as u64)
-            p = buf_append(out_buf, p, out_cap, ") == \"function\" then ", 21)
-            p = buf_append(out_buf, p, out_cap, &runner.tree.chooser.result_cb[0], runner.tree.chooser.cb_len as u64)
-            p = buf_append(out_buf, p, out_cap, "(\"", 2)
-            p = buf_append_lua_escaped(out_buf, p, out_cap, &runner.tree.chooser.result_path[0], runner.tree.chooser.result_len as u64)
-            p = buf_append(out_buf, p, out_cap, "\") end", 6)
-            return p
-        end
-
-        if ev.kind == mtypes.EVENT_CHOOSER_CANCEL then
-            if not is_valid_lua_ident(&runner.tree.chooser.result_cb[0], runner.tree.chooser.cb_len as u64) then
-                return 0
-            end
-            local p: u64 = 0
-            p = buf_append(out_buf, p, out_cap, "if type(", 8)
-            p = buf_append(out_buf, p, out_cap, &runner.tree.chooser.result_cb[0], runner.tree.chooser.cb_len as u64)
-            p = buf_append(out_buf, p, out_cap, ") == \"function\" then ", 21)
-            p = buf_append(out_buf, p, out_cap, &runner.tree.chooser.result_cb[0], runner.tree.chooser.cb_len as u64)
-            p = buf_append(out_buf, p, out_cap, "(nil) end", 9)
-            return p
-        end
-
-        // Focus-independent window keyboard accelerator -> on_key(key_name, mods)
-        if ev.kind == mtypes.EVENT_KEY_ACCEL then
-            local kbuf: [16]u8
-            local klen: u64 = hid_key_name(ev.value as u32, &kbuf[0])
-            if klen == 0 then
-                return 0
-            end
-            local p: u64 = 0
-            p = buf_append(out_buf, p, out_cap, "if type(on_key) == \"function\" then on_key(\"", 43)
-            p = buf_append(out_buf, p, out_cap, &kbuf[0], klen)
-            p = buf_append(out_buf, p, out_cap, "\", ", 3)
-            p = buf_append_i64(out_buf, p, out_cap, ev.aux as i64)
-            p = buf_append(out_buf, p, out_cap, ") end", 5)
-            return p
-        end
-
-        if ev.handler.len == 0 or ev.handler.len > 64 then
-            return 0
-        end
-        local hptr: *const u8 = mtypes.span_ptr(&runner.tree, &ev.handler)
-        local hlen: u64 = ev.handler.len as u64
-        if not is_valid_lua_ident(hptr, hlen) then
-            return 0
-        end
-
-        // Extract target node id string if present
-        local id_ptr: *const u8 = ""
-        local id_len: u64 = 0
-        local val_ptr: *const u8 = ""
-        local val_len: u64 = 0
-        if ev.node_id >= 0 and (ev.node_id as u32) < runner.tree.node_count then
-            local n: *const mtypes.Node = mtypes.node_const(&runner.tree, ev.node_id)
-            if n.id.len > 0 then
-                id_ptr = mtypes.span_ptr(&runner.tree, &n.id)
-                id_len = n.id.len as u64
-            end
-            if n.value.len > 0 then
-                val_ptr = mtypes.span_ptr(&runner.tree, &n.value)
-                val_len = n.value.len as u64
-            end
-        end
-
-        local p: u64 = 0
-        p = buf_append(out_buf, p, out_cap, "if type(", 8)
-        p = buf_append(out_buf, p, out_cap, hptr, hlen)
-        p = buf_append(out_buf, p, out_cap, ") == \"function\" then ", 21)
-        p = buf_append(out_buf, p, out_cap, hptr, hlen)
-        p = buf_append_byte(out_buf, p, out_cap, '(')
-
-        if ev.kind == mtypes.EVENT_CLICK or ev.kind == mtypes.EVENT_DOUBLE_CLICK then
-            p = buf_append_byte(out_buf, p, out_cap, '"')
-            p = buf_append(out_buf, p, out_cap, id_ptr, id_len)
-            p = buf_append_byte(out_buf, p, out_cap, '"')
-        elseif ev.kind == mtypes.EVENT_CONTEXT_MENU then
-            p = buf_append_byte(out_buf, p, out_cap, '"')
-            p = buf_append(out_buf, p, out_cap, id_ptr, id_len)
-            p = buf_append(out_buf, p, out_cap, "\", ", 3)
-            p = buf_append_i64(out_buf, p, out_cap, ev.value as i64)
-            p = buf_append(out_buf, p, out_cap, ", ", 2)
-            p = buf_append_i64(out_buf, p, out_cap, (ev.aux as i32) as i64)
-        elseif ev.kind == mtypes.EVENT_TOGGLE then
-            if ev.value ~= 0 then
-                p = buf_append(out_buf, p, out_cap, "true", 4)
-            else
-                p = buf_append(out_buf, p, out_cap, "false", 5)
-            end
-            p = buf_append(out_buf, p, out_cap, ", \"", 3)
-            p = buf_append(out_buf, p, out_cap, id_ptr, id_len)
-            p = buf_append_byte(out_buf, p, out_cap, '"')
-        elseif ev.kind == mtypes.EVENT_CHANGE then
-            p = buf_append_i64(out_buf, p, out_cap, ev.value as i64)
-            p = buf_append(out_buf, p, out_cap, ", \"", 3)
-            p = buf_append(out_buf, p, out_cap, id_ptr, id_len)
-            p = buf_append_byte(out_buf, p, out_cap, '"')
-        elseif ev.kind == mtypes.EVENT_INPUT or ev.kind == mtypes.EVENT_SUBMIT or (ev.kind == mtypes.EVENT_CLIPBOARD_COPY and ev.aux == 1) then
-            p = buf_append_byte(out_buf, p, out_cap, '"')
-            p = buf_append_lua_escaped(out_buf, p, out_cap, val_ptr, val_len)
-            p = buf_append(out_buf, p, out_cap, "\", \"", 4)
-            p = buf_append(out_buf, p, out_cap, id_ptr, id_len)
-            p = buf_append_byte(out_buf, p, out_cap, '"')
-        end
-
-        p = buf_append(out_buf, p, out_cap, ") end", 5)
-        if p >= out_cap then return 0 end
-        return p
+        return mbridge.format_event_callback(&runner.tree, out_buf, out_cap)
     end
 
     // ========================================================================
@@ -1931,1270 +1456,35 @@ region text
         kcore.gc_pop_roots(vm_ptr, 1)
     end
 
-    function apply_table_node_props(runner: *RunnerState, vm_ptr: *u8, tbl: *u8, nid: i32)
-        local v: KValView
-        table_get_field(vm_ptr, tbl, "id", 2, &v)
-        if v.tag == KVAL_STR then
-            local p, l = extract_str(&v)
-            if (p as u64) ~= 0 then milotic.set_id(&runner.tree, nid, p, l) end
-        end
-
-        table_get_field(vm_ptr, tbl, "class", 5, &v)
-        if v.tag == KVAL_STR then
-            local p, l = extract_str(&v)
-            if (p as u64) ~= 0 then milotic.set_class(&runner.tree, nid, p, l) end
-        end
-
-        table_get_field(vm_ptr, tbl, "text", 4, &v)
-        if v.tag == KVAL_NIL then
-            table_get_field(vm_ptr, tbl, "label", 5, &v)
-        end
-        if v.tag == KVAL_NIL then
-            table_get_field(vm_ptr, tbl, "title", 5, &v)
-        end
-        if v.tag == KVAL_STR then
-            local p, l = extract_str(&v)
-            if (p as u64) ~= 0 then milotic.set_text(&runner.tree, nid, p, l) end
-        end
-
-        table_get_field(vm_ptr, tbl, "icon", 4, &v)
-        if v.tag == KVAL_NIL then
-            table_get_field(vm_ptr, tbl, "name", 4, &v)
-        end
-        if v.tag == KVAL_STR then
-            local p, l = extract_str(&v)
-            if (p as u64) ~= 0 then milotic.set_icon(&runner.tree, nid, p, l) end
-        end
-
-        table_get_field(vm_ptr, tbl, "size", 4, &v)
-        local sz, ok_sz = extract_int(&v)
-        if ok_sz and sz > 0 and sz <= 256 then
-            milotic.set_icon_size(&runner.tree, nid, sz as u16)
-        end
-
-        table_get_field(vm_ptr, tbl, "checked", 7, &v)
-        if v.tag ~= KVAL_NIL then
-            milotic.set_checked(&runner.tree, nid, extract_bool(&v))
-        end
-
-        table_get_field(vm_ptr, tbl, "disabled", 8, &v)
-        if v.tag ~= KVAL_NIL then
-            milotic.set_disabled(&runner.tree, nid, extract_bool(&v))
-        end
-
-        table_get_field(vm_ptr, tbl, "tooltip", 7, &v)
-        if v.tag == KVAL_STR then
-            local p, l = extract_str(&v)
-            if (p as u64) ~= 0 then milotic.set_tooltip(&runner.tree, nid, p, l) end
-        end
-
-        table_get_field(vm_ptr, tbl, "tooltip_placement", 17, &v)
-        if v.tag == KVAL_STR then
-            local p, l = extract_str(&v)
-            local tpl, tok = mtypes.parse_placement(p, l)
-            if tok then
-                mtypes.node_ptr(&runner.tree, nid).tooltip_place = tpl
-            end
-        end
-
-        table_get_field(vm_ptr, tbl, "placeholder", 11, &v)
-        if v.tag == KVAL_STR then
-            local p, l = extract_str(&v)
-            if (p as u64) ~= 0 then milotic.set_placeholder(&runner.tree, nid, p, l) end
-        end
-
-        table_get_field(vm_ptr, tbl, "value", 5, &v)
-        if v.tag == KVAL_STR then
-            local p, l = extract_str(&v)
-            if (p as u64) ~= 0 then mtypes.set_text_value(&runner.tree, nid, p, l) end
-        elseif v.tag == KVAL_INT then
-            milotic.set_value(&runner.tree, nid, v.data as i32)
-        elseif v.tag == KVAL_FLOAT then
-            local node: *const mtypes.Node = mtypes.node_const(&runner.tree, nid)
-            if node.tag == mtypes.Tag.ProgressBar then
-                local f1000: u64 = 0x408F400000000000
-                local permille: i32 = krt.rt_f64_to_i64(krt.rt_f64_mul(v.data, f1000)) as i32
-                milotic.set_value(&runner.tree, nid, permille)
-            else
-                milotic.set_value(&runner.tree, nid, krt.rt_f64_to_i64(v.data) as i32)
-            end
-        end
-
-        table_get_field(vm_ptr, tbl, "slot", 4, &v)
-        if v.tag == KVAL_STR then
-            local p, l = extract_str(&v)
-            local nd: *mtypes.Node = mtypes.node_ptr(&runner.tree, nid)
-            if mtypes.bytes_equal(p, l, "start", 5) then nd.slot = mtypes.SLOT_START
-            elseif mtypes.bytes_equal(p, l, "center", 6) then nd.slot = mtypes.SLOT_CENTER
-            elseif mtypes.bytes_equal(p, l, "end", 3) then nd.slot = mtypes.SLOT_END end
-        end
-
-        table_get_field(vm_ptr, tbl, "on_click", 8, &v)
-        if v.tag == KVAL_NIL then table_get_field(vm_ptr, tbl, "on_change", 9, &v) end
-        if v.tag == KVAL_NIL then table_get_field(vm_ptr, tbl, "on_toggle", 9, &v) end
-        if v.tag == KVAL_NIL then table_get_field(vm_ptr, tbl, "on_input", 8, &v) end
-        if v.tag == KVAL_STR then
-            local p, l = extract_str(&v)
-            if (p as u64) ~= 0 then milotic.set_handler(&runner.tree, nid, mtypes.HANDLER_PRIMARY, p, l) end
-        end
-
-        table_get_field(vm_ptr, tbl, "on_submit", 9, &v)
-        if v.tag == KVAL_STR then
-            local p, l = extract_str(&v)
-            if (p as u64) ~= 0 then milotic.set_handler(&runner.tree, nid, mtypes.HANDLER_SECONDARY, p, l) end
-        end
-
-        table_get_field(vm_ptr, tbl, "on_double_click", 15, &v)
-        if v.tag == KVAL_STR then
-            local p, l = extract_str(&v)
-            if (p as u64) ~= 0 then milotic.set_handler(&runner.tree, nid, mtypes.HANDLER_DBLCLICK, p, l) end
-        end
-
-        table_get_field(vm_ptr, tbl, "on_context_menu", 15, &v)
-        if v.tag == KVAL_STR then
-            local p, l = extract_str(&v)
-            if (p as u64) ~= 0 then milotic.set_handler(&runner.tree, nid, mtypes.HANDLER_CONTEXT, p, l) end
-        end
-    end
-
     function set_table_str_field(vm_ptr: *u8, tbl: *u8, k_ptr: *const u8, k_len: u64, v_ptr: *const u8, v_len: u64)
-        local ks: *u8 = kcore.kstr_new(vm_ptr, k_ptr, k_len)
-        if (ks as u64) == 0 then return end
-        kcore.gc_push_root(vm_ptr, ks)
-        local vs: *u8 = kcore.kstr_new(vm_ptr, v_ptr, v_len)
-        if (vs as u64) == 0 then
-            kcore.gc_pop_roots(vm_ptr, 1)
-            return
-        end
-        kcore.gc_push_root(vm_ptr, vs)
-        local kv: KValView
-        kcore.kval_set_str((&kv) as *u8, vs)
-        kcore.ktable_set_str(vm_ptr, tbl, ks, (&kv) as *u8)
-        kcore.gc_pop_roots(vm_ptr, 2)
+        mbridge.set_table_str_field(vm_ptr, tbl, k_ptr, k_len, v_ptr, v_len)
     end
 
     function set_table_int_field(vm_ptr: *u8, tbl: *u8, k_ptr: *const u8, k_len: u64, val: i64)
-        local ks: *u8 = kcore.kstr_new(vm_ptr, k_ptr, k_len)
-        if (ks as u64) == 0 then return end
-        kcore.gc_push_root(vm_ptr, ks)
-        local kv: KValView
-        kcore.kval_set_int((&kv) as *u8, val)
-        kcore.ktable_set_str(vm_ptr, tbl, ks, (&kv) as *u8)
-        kcore.gc_pop_roots(vm_ptr, 1)
+        mbridge.set_table_int_field(vm_ptr, tbl, k_ptr, k_len, val)
     end
 
     function set_table_bool_field(vm_ptr: *u8, tbl: *u8, k_ptr: *const u8, k_len: u64, val: u32)
-        local ks: *u8 = kcore.kstr_new(vm_ptr, k_ptr, k_len)
-        if (ks as u64) == 0 then return end
-        kcore.gc_push_root(vm_ptr, ks)
-        local kv: KValView
-        kcore.kval_set_bool((&kv) as *u8, val)
-        kcore.ktable_set_str(vm_ptr, tbl, ks, (&kv) as *u8)
-        kcore.gc_pop_roots(vm_ptr, 1)
+        mbridge.set_table_bool_field(vm_ptr, tbl, k_ptr, k_len, val)
     end
 
-    function parse_hex_nibble(c: u8): i32
-        if c >= '0' and c <= '9' then return (c - '0') as i32 end
-        if c >= 'a' and c <= 'f' then return ((c - 'a') as i32) + 10 end
-        if c >= 'A' and c <= 'F' then return ((c - 'A') as i32) + 10 end
-        return -1
-    end
-
-    function parse_graph_color(v: *const KValView, default_argb: u32): u32
-        if v.tag == KVAL_INT or v.tag == KVAL_FLOAT then
-            local iv, ok = extract_int(v)
-            if not ok then return default_argb end
-            local col: u32 = iv as u32
-            if col ~= 0 and (col & 0xFF000000) == 0 then
-                col |= 0xFF000000
-            end
-            return col
-        elseif v.tag == KVAL_STR then
-            local sp, sl = extract_str(v)
-            if (sp as u64) == 0 or sl == 0 then return default_argb end
-            if mtypes.bytes_equal(sp, sl, "blue", 4) then return 0xFF117DBB end
-            if mtypes.bytes_equal(sp, sl, "purple", 6) then return 0xFF8B12AE end
-            if mtypes.bytes_equal(sp, sl, "green", 5) then return 0xFF2B8A3E end
-            if mtypes.bytes_equal(sp, sl, "orange", 6) then return 0xFFD96B27 end
-            if mtypes.bytes_equal(sp, sl, "teal", 4) then return 0xFF0E8A8A end
-            if mtypes.bytes_equal(sp, sl, "red", 3) then return 0xFFC6262E end
-            if mtypes.bytes_equal(sp, sl, "yellow", 6) then return 0xFFD48E15 end
-            if mtypes.bytes_equal(sp, sl, "pink", 4) then return 0xFFDE3E80 end
-            if mtypes.bytes_equal(sp, sl, "graphite", 8) then return 0xFF667885 end
-            if mtypes.bytes_equal(sp, sl, "accent", 6) then return 0 end
-            if sp[0] == '#' and (sl == 7 or sl == 9) then
-                local acc: u32 = 0
-                local ok_hex: bool = true
-                for i in 1 ..< sl do
-                    local nib: i32 = parse_hex_nibble(sp[i])
-                    if nib < 0 then
-                        ok_hex = false
-                        break
-                    end
-                    acc = (acc << 4) | (nib as u32)
-                end
-                if ok_hex then
-                    if sl == 7 then acc |= 0xFF000000 end
-                    return acc
-                end
-            end
-        end
-        return default_argb
-    end
-
-    function extract_graph_series(arr: *u8, dst: *u16): u32
-        local len: i64 = kcore.ktable_len(arr)
-        if len <= 0 then
-            return 0
-        end
-        local start_i: i64 = 1
-        local cnt: u32 = len as u32
-        if len > (mtypes.GRAPH_MAX_PTS as i64) then
-            start_i = len - (mtypes.GRAPH_MAX_PTS as i64) + 1
-            cnt = mtypes.GRAPH_MAX_PTS
-        end
-        for i in 0 ..< cnt do
-            local ev: KValView
-            kcore.ktable_get_int(arr, start_i + (i as i64), (&ev) as *u8)
-            local iv, ok = extract_int(&ev)
-            if not ok or iv < 0 then iv = 0 end
-            if iv > 1000 then iv = 1000 end
-            dst[i as u64] = iv as u16
-        end
-        return cnt
-    end
-
-    function init_place_spec(spec: *mtypes.MenuPlaceSpec, mode: u8, placement: u8, pad: i32, vw: i32, vh: i32)
-        spec.anchor_mode = mode
-        spec.placement = placement
-        spec.opts = mtypes.PLACE_OPT_FLIP | mtypes.PLACE_OPT_SHIFT
-        spec.fallback_count = 0
-        spec.fallbacks[0] = placement
-        spec.fallbacks[1] = placement
-        spec.fallbacks[2] = placement
-        spec.fallbacks[3] = placement
-        spec.anchor_x = 0
-        spec.anchor_y = 0
-        if mode == mtypes.ANCHOR_VIEWPORT then
-            spec.anchor_w = vw
-            spec.anchor_h = vh
-        else
-            spec.anchor_w = 0
-            spec.anchor_h = 0
-        end
-        spec.offset_skid = 0
-        spec.offset_dist = 0
-        spec.padding = pad
-        spec.min_width = 0
-        spec.max_width = 0
-    end
-
-    function get_viewport(runner: *const RunnerState): (i32, i32)
-        local vw: i32 = runner.tree.viewport_w
-        local vh: i32 = runner.tree.viewport_h
-        if vw <= 0 then vw = runner.log_w end
-        if vh <= 0 then vh = runner.log_h end
-        if vw <= 0 then vw = 800 end
-        if vh <= 0 then vh = 540 end
-        return vw, vh
-    end
-
-    function get_cursor(runner: *const RunnerState, vw: i32, vh: i32): (i32, i32)
-        if runner.tree.has_last_ptr ~= 0 then
-            return runner.tree.last_ptr_x, runner.tree.last_ptr_y
-        end
-        return vw >> 1, vh >> 1
-    end
-
-    // Resolve unified `anchor` value ("cursor" | "viewport" | widget_id | node_idx | {x, y, [w, h]})
-    // Returns (resolved, anchor_node_id)
-    function resolve_anchor_val(runner: *const RunnerState, vm_ptr: *u8, av: *const KValView, spec: *mtypes.MenuPlaceSpec, default_dist: i32): (bool, i32)
-        local vw, vh = get_viewport(runner)
-        local ptr_x, ptr_y = get_cursor(runner, vw, vh)
-        if av.tag == KVAL_STR then
-            local ap, al = extract_str(av)
-            if (ap as u64) == 0 or al == 0 then return false, -1 end
-            if mtypes.bytes_equal(ap, al, "cursor", 6) then
-                spec.anchor_mode = mtypes.ANCHOR_CURSOR
-                spec.anchor_x = ptr_x
-                spec.anchor_y = ptr_y
-                spec.anchor_w = 0
-                spec.anchor_h = 0
-                if default_dist > 4 then
-                    spec.offset_skid = 0
-                    spec.offset_dist = default_dist
-                else
-                    spec.offset_skid = 2
-                    spec.offset_dist = 2
-                end
-                spec.opts = mtypes.PLACE_OPT_FLIP | mtypes.PLACE_OPT_SHIFT
-                return true, -1
-            elseif mtypes.bytes_equal(ap, al, "viewport", 8) then
-                spec.anchor_mode = mtypes.ANCHOR_VIEWPORT
-                spec.anchor_x = 0
-                spec.anchor_y = 0
-                spec.anchor_w = vw
-                spec.anchor_h = vh
-                spec.offset_skid = 0
-                spec.offset_dist = 0
-                return true, -1
-            end
-            local aid: i32 = resolve_node_arg(&runner.tree, av)
-            if aid >= 0 then
-                local an: *const mtypes.Node = mtypes.node_const(&runner.tree, aid)
-                spec.anchor_mode = mtypes.ANCHOR_WIDGET
-                if an.box_pt.w > 0 and an.box_pt.h > 0 then
-                    spec.anchor_x = an.box_pt.x
-                    spec.anchor_y = an.box_pt.y
-                    spec.anchor_w = an.box_pt.w
-                    spec.anchor_h = an.box_pt.h
-                else
-                    spec.anchor_x = ptr_x
-                    spec.anchor_y = ptr_y
-                    spec.anchor_w = 0
-                    spec.anchor_h = 0
-                end
-                spec.offset_skid = 0
-                spec.offset_dist = default_dist
-                spec.opts = mtypes.PLACE_OPT_FLIP | mtypes.PLACE_OPT_SHIFT
-                return true, aid
-            end
-            return false, -1
-        elseif av.tag == KVAL_INT then
-            local aid: i32 = resolve_node_arg(&runner.tree, av)
-            if aid >= 0 then
-                local an: *const mtypes.Node = mtypes.node_const(&runner.tree, aid)
-                spec.anchor_mode = mtypes.ANCHOR_WIDGET
-                if an.box_pt.w > 0 and an.box_pt.h > 0 then
-                    spec.anchor_x = an.box_pt.x
-                    spec.anchor_y = an.box_pt.y
-                    spec.anchor_w = an.box_pt.w
-                    spec.anchor_h = an.box_pt.h
-                else
-                    spec.anchor_x = ptr_x
-                    spec.anchor_y = ptr_y
-                    spec.anchor_w = 0
-                    spec.anchor_h = 0
-                end
-                spec.offset_skid = 0
-                spec.offset_dist = default_dist
-                spec.opts = mtypes.PLACE_OPT_FLIP | mtypes.PLACE_OPT_SHIFT
-                return true, aid
-            end
-            return false, -1
-        elseif av.tag == KVAL_TABLE and av.data ~= 0 then
-            local atbl: *u8 = av.data as *u8
-            local tv: KValView
-            local ax: i32 = ptr_x
-            local ay: i32 = ptr_y
-            local aw: i32 = 0
-            local ah: i32 = 0
-
-            table_get_field(vm_ptr, atbl, "x", 1, &tv)
-            if tv.tag == KVAL_NIL then kcore.ktable_get_int(atbl, 1, (&tv) as *u8) end
-            local xv, ok_x = extract_int(&tv)
-            if ok_x then ax = xv as i32 end
-
-            table_get_field(vm_ptr, atbl, "y", 1, &tv)
-            if tv.tag == KVAL_NIL then kcore.ktable_get_int(atbl, 2, (&tv) as *u8) end
-            local yv, ok_y = extract_int(&tv)
-            if ok_y then ay = yv as i32 end
-
-            table_get_field(vm_ptr, atbl, "w", 1, &tv)
-            if tv.tag == KVAL_NIL then table_get_field(vm_ptr, atbl, "width", 5, &tv) end
-            if tv.tag == KVAL_NIL then kcore.ktable_get_int(atbl, 3, (&tv) as *u8) end
-            local wv, ok_w = extract_int(&tv)
-            if ok_w and wv > 0 then aw = wv as i32 end
-
-            table_get_field(vm_ptr, atbl, "h", 1, &tv)
-            if tv.tag == KVAL_NIL then table_get_field(vm_ptr, atbl, "height", 6, &tv) end
-            if tv.tag == KVAL_NIL then kcore.ktable_get_int(atbl, 4, (&tv) as *u8) end
-            local hv, ok_h = extract_int(&tv)
-            if ok_h and hv > 0 then ah = hv as i32 end
-
-            spec.anchor_x = ax
-            spec.anchor_y = ay
-            spec.anchor_w = aw
-            spec.anchor_h = ah
-            if aw > 0 or ah > 0 then
-                spec.anchor_mode = mtypes.ANCHOR_EXPLICIT
-                spec.offset_skid = 0
-                spec.offset_dist = default_dist
-                spec.opts = mtypes.PLACE_OPT_FLIP | mtypes.PLACE_OPT_SHIFT
-            else
-                spec.anchor_mode = mtypes.ANCHOR_CURSOR
-                spec.offset_skid = 2
-                spec.offset_dist = 2
-                spec.opts = mtypes.PLACE_OPT_FLIP | mtypes.PLACE_OPT_SHIFT
-            end
-            return true, -1
-        end
-        return false, -1
-    end
-
-    // Apply unified Tippy.js placement option table across ALL 5 floating primitives
-    // anchor_cfg: low 8 bits = anchor_default_pl (0xFF = keep), bits 8..15 = anchor_pad (0xFF = keep)
-    // Returns (any_place_opt_set, anchor_node_id)
-    function apply_place_opts(
-        runner: *RunnerState,
-        vm_ptr: *u8,
-        opts_tbl: *u8,
-        spec: *mtypes.MenuPlaceSpec,
-        default_dist: i32,
-        anchor_cfg: u32
-    ): (bool, i32)
-        if (opts_tbl as u64) == 0 then return false, -1 end
-        local any_set: bool = false
-        local anchor_nid: i32 = -1
-        local anchor_default_pl: u8 = (anchor_cfg & 0xFF) as u8
-        local anchor_pad_raw: u32 = (anchor_cfg >> 8) & 0xFF
-        local fv: KValView
-
-        table_get_field(vm_ptr, opts_tbl, "anchor", 6, &fv)
-        if fv.tag ~= KVAL_NIL then
-            local aok, aid = resolve_anchor_val(runner, vm_ptr, &fv, spec, default_dist)
-            if aok then
-                any_set = true
-                anchor_nid = aid
-                if spec.anchor_mode ~= mtypes.ANCHOR_VIEWPORT then
-                    if anchor_pad_raw ~= 0xFF then
-                        spec.padding = anchor_pad_raw as i32
-                    end
-                    if anchor_default_pl <= mtypes.PLACE_CENTER then
-                        spec.placement = anchor_default_pl
-                    end
-                end
-            end
-        end
-
-        table_get_field(vm_ptr, opts_tbl, "placement", 9, &fv)
-        if fv.tag == KVAL_STR then
-            local p, l = extract_str(&fv)
-            local pl, ok = mtypes.parse_placement(p, l)
-            if ok then
-                spec.placement = pl
-                any_set = true
-            end
-        end
-
-        table_get_field(vm_ptr, opts_tbl, "fallback_placements", 19, &fv)
-        if fv.tag == KVAL_TABLE and fv.data ~= 0 then
-            local farr: *u8 = fv.data as *u8
-            local flen: i64 = kcore.ktable_len(farr)
-            if flen > 0 then
-                spec.fallback_count = 0
-                local max_i: i64 = flen
-                if max_i > 8 then max_i = 8 end
-                for fi in 1 ..< (max_i + 1) do
-                    if spec.fallback_count >= 4 then break end
-                    local ev: KValView
-                    kcore.ktable_get_int(farr, fi, (&ev) as *u8)
-                    if ev.tag == KVAL_STR then
-                        local ep, el = extract_str(&ev)
-                        local fpl, fok = mtypes.parse_placement(ep, el)
-                        if fok then
-                            spec.fallbacks[spec.fallback_count as u64] = fpl
-                            spec.fallback_count += 1
-                            any_set = true
-                        end
-                    end
-                end
-            end
-        end
-
-        table_get_field(vm_ptr, opts_tbl, "offset", 6, &fv)
-        if fv.tag == KVAL_TABLE and fv.data ~= 0 then
-            local oarr: *u8 = fv.data as *u8
-            local ov: KValView
-            kcore.ktable_get_int(oarr, 1, (&ov) as *u8)
-            local sv, ok_s = extract_int(&ov)
-            if ok_s then
-                if sv < -2048 then sv = -2048 end
-                if sv > 2048 then sv = 2048 end
-                spec.offset_skid = sv as i32
-                any_set = true
-            end
-            kcore.ktable_get_int(oarr, 2, (&ov) as *u8)
-            local dv, ok_d = extract_int(&ov)
-            if ok_d then
-                if dv < -2048 then dv = -2048 end
-                if dv > 2048 then dv = 2048 end
-                spec.offset_dist = dv as i32
-                any_set = true
-            end
-        elseif fv.tag == KVAL_INT or fv.tag == KVAL_FLOAT then
-            local dv, ok_d = extract_int(&fv)
-            if ok_d then
-                if dv < -2048 then dv = -2048 end
-                if dv > 2048 then dv = 2048 end
-                spec.offset_dist = dv as i32
-                any_set = true
-            end
-        end
-
-        table_get_field(vm_ptr, opts_tbl, "flip", 4, &fv)
-        if fv.tag ~= KVAL_NIL then
-            if extract_bool(&fv) ~= 0 then
-                spec.opts |= mtypes.PLACE_OPT_FLIP
-            else
-                spec.opts &= (~mtypes.PLACE_OPT_FLIP)
-            end
-            any_set = true
-        end
-
-        table_get_field(vm_ptr, opts_tbl, "shift", 5, &fv)
-        if fv.tag ~= KVAL_NIL then
-            if extract_bool(&fv) ~= 0 then
-                spec.opts |= mtypes.PLACE_OPT_SHIFT
-            else
-                spec.opts &= (~mtypes.PLACE_OPT_SHIFT)
-            end
-            any_set = true
-        end
-
-        table_get_field(vm_ptr, opts_tbl, "padding", 7, &fv)
-        if fv.tag ~= KVAL_NIL then
-            local pv, ok_p = extract_int(&fv)
-            if ok_p then
-                if pv < 0 then pv = 0 end
-                if pv > 64 then pv = 64 end
-                spec.padding = pv as i32
-                any_set = true
-            end
-        end
-
-        table_get_field(vm_ptr, opts_tbl, "min_width", 9, &fv)
-        if fv.tag ~= KVAL_NIL then
-            local mv, ok_m = extract_int(&fv)
-            if ok_m then
-                if mv < 40 then mv = 40 end
-                if mv > 640 then mv = 640 end
-                spec.min_width = mv as i32
-                any_set = true
-            end
-        end
-
-        table_get_field(vm_ptr, opts_tbl, "max_width", 9, &fv)
-        if fv.tag ~= KVAL_NIL then
-            local mv, ok_m = extract_int(&fv)
-            if ok_m then
-                if mv < 40 then mv = 40 end
-                if mv > 640 then mv = 640 end
-                spec.max_width = mv as i32
-                any_set = true
-            end
-        end
-
-        table_get_field(vm_ptr, opts_tbl, "match_width", 11, &fv)
-        if fv.tag ~= KVAL_NIL then
-            if extract_bool(&fv) ~= 0 then
-                spec.opts |= mtypes.PLACE_OPT_MATCH_WIDTH
-            else
-                spec.opts &= (~mtypes.PLACE_OPT_MATCH_WIDTH)
-            end
-            any_set = true
-        end
-
-        return any_set, anchor_nid
-    end
-
-    function handle_show_menu(runner: *RunnerState, vm_ptr: *u8, nargs: u32): i64
-        if nargs < 1 then return 0 end
-        local vm: *VmView = vm_ptr as *VmView
-        local vw, vh = get_viewport(runner)
-        local ptr_x, ptr_y = get_cursor(runner, vw, vh)
-
-        local spec: mtypes.MenuPlaceSpec
-        init_place_spec(&spec, mtypes.ANCHOR_CURSOR, mtypes.PLACE_BOTTOM_START, 6, vw, vh)
-        spec.anchor_x = ptr_x
-        spec.anchor_y = ptr_y
-        spec.offset_skid = 2
-        spec.offset_dist = 2
-
-        local items_tbl: *u8 = 0 as *u8
-        local opts_tbl: *u8 = 0 as *u8
-        local def_cb_p: *const u8 = 0 as *const u8
-        local def_cb_l: u64 = 0
-        local trail_idx: u32 = 0
-        local parse_trail: bool = false
-
-        local a0: *const KValView = arg_slot(vm, nargs, 0)
-        if a0.tag == KVAL_TABLE and a0.data ~= 0 then
-            local t0: *u8 = a0.data as *u8
-            local iv_chk: KValView
-            table_get_field(vm_ptr, t0, "items", 5, &iv_chk)
-            if iv_chk.tag == KVAL_TABLE and iv_chk.data ~= 0 then
-                // Form 1: Tippy single config table: ui_show_menu({ anchor=..., items=..., on_select=..., ... })
-                items_tbl = iv_chk.data as *u8
-                opts_tbl = t0
-
-                local cbv: KValView
-                table_get_field(vm_ptr, t0, "on_select", 9, &cbv)
-                if cbv.tag == KVAL_NIL then
-                    table_get_field(vm_ptr, t0, "callback", 8, &cbv)
-                end
-                if cbv.tag == KVAL_STR then
-                    local cp, cl = extract_str(&cbv)
-                    if (cp as u64) ~= 0 and cl > 0 then
-                        def_cb_p = cp
-                        def_cb_l = cl
-                    end
-                end
-            else
-                // Form 2: Cursor short form: ui_show_menu(items_array [, cb [, opts]])
-                items_tbl = t0
-                trail_idx = 1
-                parse_trail = true
-            end
-        elseif a0.tag == KVAL_STR then
-            // Form 3: Widget short form: ui_show_menu(anchor_node_id, items_array [, cb [, opts]])
-            if nargs < 2 then return 0 end
-            local items_arg: *const KValView = arg_slot(vm, nargs, 1)
-            if items_arg.tag ~= KVAL_TABLE or items_arg.data == 0 then return 0 end
-            items_tbl = items_arg.data as *u8
-            resolve_anchor_val(runner, vm_ptr, a0, &spec, 4)
-            trail_idx = 2
-            parse_trail = true
-        else
-            // Form 4: Coordinate form: ui_show_menu(x, y, items_array [, cb [, opts]])
-            if nargs < 3 then return 0 end
-            if a0.tag ~= KVAL_NIL then
-                local x_v, ok_x = extract_int(a0)
-                if not ok_x then return 0 end
-                spec.anchor_x = x_v as i32
-            end
-            local a1: *const KValView = arg_slot(vm, nargs, 1)
-            if a1.tag ~= KVAL_NIL then
-                local y_v, ok_y = extract_int(a1)
-                if not ok_y then return 0 end
-                spec.anchor_y = y_v as i32
-            end
-            local items_arg: *const KValView = arg_slot(vm, nargs, 2)
-            if items_arg.tag ~= KVAL_TABLE or items_arg.data == 0 then return 0 end
-            items_tbl = items_arg.data as *u8
-            trail_idx = 3
-            parse_trail = true
-        end
-
-        if parse_trail and nargs > trail_idx then
-            local t_arg: *const KValView = arg_slot(vm, nargs, trail_idx)
-            if t_arg.tag == KVAL_STR then
-                local cp, cl = extract_str(t_arg)
-                if (cp as u64) ~= 0 and cl > 0 then
-                    def_cb_p = cp
-                    def_cb_l = cl
-                end
-                if nargs > trail_idx + 1 then
-                    local o_arg: *const KValView = arg_slot(vm, nargs, trail_idx + 1)
-                    if o_arg.tag == KVAL_TABLE and o_arg.data ~= 0 then
-                        opts_tbl = o_arg.data as *u8
-                    end
-                end
-            elseif t_arg.tag == KVAL_TABLE and t_arg.data ~= 0 then
-                opts_tbl = t_arg.data as *u8
-            elseif t_arg.tag == KVAL_NIL and nargs > trail_idx + 1 then
-                local o_arg: *const KValView = arg_slot(vm, nargs, trail_idx + 1)
-                if o_arg.tag == KVAL_TABLE and o_arg.data ~= 0 then
-                    opts_tbl = o_arg.data as *u8
-                end
-            end
-        end
-
-        if (items_tbl as u64) == 0 then return 0 end
-        if (opts_tbl as u64) ~= 0 then
-            apply_place_opts(runner, vm_ptr, opts_tbl, &spec, 4, 0xFFFF)
-        end
-
-        local cnt: i64 = kcore.ktable_len(items_tbl)
-        if cnt <= 0 then return 0 end
-        if cnt > (mtypes.MAX_MENU_ITEMS as i64) then cnt = mtypes.MAX_MENU_ITEMS as i64 end
-
-        milotic.menu_begin_placed(&runner.tree, &spec)
-        for i in 1 ..< (cnt + 1) do
-            local iv: KValView
-            kcore.ktable_get_int(items_tbl, i, (&iv) as *u8)
-            local sp: mtypes.MenuItemSpec
-            sp.kind = mtypes.MENU_ITEM_NORMAL
-            sp.flags = 0
-            sp._pad0 = 0
-            sp._pad1 = 0
-            sp.label_ptr = 0 as *const u8
-            sp.label_len = 0
-            sp.icon_ptr = 0 as *const u8
-            sp.icon_len = 0
-            sp.shortcut_ptr = 0 as *const u8
-            sp.shortcut_len = 0
-            sp.cb_ptr = def_cb_p
-            sp.cb_len = def_cb_l
-            sp.id_ptr = 0 as *const u8
-            sp.id_len = 0
-
-            if iv.tag == KVAL_STR then
-                local s_p, s_l = extract_str(&iv)
-                if mtypes.bytes_equal(s_p, s_l, "-", 1) then
-                    sp.kind = mtypes.MENU_ITEM_SEPARATOR
-                    milotic.menu_add_item(&runner.tree, &sp)
-                end
-            elseif iv.tag == KVAL_TABLE and iv.data ~= 0 then
-                local itbl: *u8 = iv.data as *u8
-                local fv: KValView
-                table_get_field(vm_ptr, itbl, "separator", 9, &fv)
-                if extract_bool(&fv) ~= 0 then
-                    sp.kind = mtypes.MENU_ITEM_SEPARATOR
-                    milotic.menu_add_item(&runner.tree, &sp)
-                    continue
-                end
-                table_get_field(vm_ptr, itbl, "id", 2, &fv)
-                if fv.tag == KVAL_STR then
-                    local p, l = extract_str(&fv)
-                    sp.id_ptr = p
-                    sp.id_len = l
-                end
-                table_get_field(vm_ptr, itbl, "label", 5, &fv)
-                if fv.tag == KVAL_STR then
-                    local p, l = extract_str(&fv)
-                    sp.label_ptr = p
-                    sp.label_len = l
-                end
-                table_get_field(vm_ptr, itbl, "icon", 4, &fv)
-                if fv.tag == KVAL_STR then
-                    local p, l = extract_str(&fv)
-                    sp.icon_ptr = p
-                    sp.icon_len = l
-                end
-                table_get_field(vm_ptr, itbl, "accel", 5, &fv)
-                if fv.tag == KVAL_NIL then
-                    table_get_field(vm_ptr, itbl, "shortcut", 8, &fv)
-                end
-                if fv.tag == KVAL_STR then
-                    local p, l = extract_str(&fv)
-                    sp.shortcut_ptr = p
-                    sp.shortcut_len = l
-                end
-                table_get_field(vm_ptr, itbl, "callback", 8, &fv)
-                if fv.tag == KVAL_NIL then
-                    table_get_field(vm_ptr, itbl, "on_click", 8, &fv)
-                end
-                if fv.tag == KVAL_STR then
-                    local p, l = extract_str(&fv)
-                    sp.cb_ptr = p
-                    sp.cb_len = l
-                end
-                table_get_field(vm_ptr, itbl, "disabled", 8, &fv)
-                if extract_bool(&fv) ~= 0 then sp.flags |= mtypes.MENU_FLAG_DISABLED end
-                table_get_field(vm_ptr, itbl, "destructive", 11, &fv)
-                if extract_bool(&fv) ~= 0 then sp.flags |= mtypes.MENU_FLAG_DESTRUCTIVE end
-                milotic.menu_add_item(&runner.tree, &sp)
-            end
-        end
-        milotic.menu_finish(&runner.tree)
-        runner.need_paint = 1
-        return 0
-    end
-
-    function is_anchor_rect_table(vm_ptr: *u8, tbl: *u8): bool
-        local fv: KValView
-        table_get_field(vm_ptr, tbl, "x", 1, &fv)
-        if fv.tag == KVAL_INT or fv.tag == KVAL_FLOAT then return true end
-        table_get_field(vm_ptr, tbl, "y", 1, &fv)
-        if fv.tag == KVAL_INT or fv.tag == KVAL_FLOAT then return true end
-        kcore.ktable_get_int(tbl, 1, (&fv) as *u8)
-        if fv.tag == KVAL_INT or fv.tag == KVAL_FLOAT then return true end
-        return false
-    end
-
-    function handle_show_popover(runner: *RunnerState, vm_ptr: *u8, nargs: u32): i64
-        if nargs < 1 then return 0 end
-        local vm: *VmView = vm_ptr as *VmView
-        local vw, vh = get_viewport(runner)
-        local ptr_x, ptr_y = get_cursor(runner, vw, vh)
-
-        local spec: mtypes.MenuPlaceSpec
-        init_place_spec(&spec, mtypes.ANCHOR_CURSOR, mtypes.PLACE_BOTTOM_START, 6, vw, vh)
-        spec.anchor_x = ptr_x
-        spec.anchor_y = ptr_y
-        spec.offset_skid = 0
-        spec.offset_dist = 6
-
-        local panel_nid: i32 = -1
-        local anchor_nid: i32 = -1
-        local opts_tbl: *u8 = 0 as *u8
-        local dismiss_out: u8 = 1
-
-        local a0: *const KValView = arg_slot(vm, nargs, 0)
-        if a0.tag == KVAL_TABLE and a0.data ~= 0 then
-            // Form 1: Single config table: ui_show_popover({ panel = "card", anchor = "btn", placement = "bottom-end", ... })
-            local t0: *u8 = a0.data as *u8
-            local pv: KValView
-            table_get_field(vm_ptr, t0, "panel", 5, &pv)
-            if pv.tag == KVAL_NIL then
-                table_get_field(vm_ptr, t0, "id", 2, &pv)
-            end
-            panel_nid = resolve_node_arg(&runner.tree, &pv)
-            opts_tbl = t0
-        else
-            // Form 2: Positional: ui_show_popover(panel_id [, anchor [, opts]])
-            panel_nid = resolve_node_arg(&runner.tree, a0)
-            if nargs >= 2 then
-                local a1: *const KValView = arg_slot(vm, nargs, 1)
-                if a1.tag == KVAL_TABLE and a1.data ~= 0 then
-                    local t1: *u8 = a1.data as *u8
-                    if is_anchor_rect_table(vm_ptr, t1) then
-                        local _, aid = resolve_anchor_val(runner, vm_ptr, a1, &spec, 6)
-                        anchor_nid = aid
-                        if nargs >= 3 then
-                            local a2: *const KValView = arg_slot(vm, nargs, 2)
-                            if a2.tag == KVAL_TABLE and a2.data ~= 0 then
-                                opts_tbl = a2.data as *u8
-                            end
-                        end
-                    else
-                        opts_tbl = t1
-                    end
-                elseif a1.tag ~= KVAL_NIL then
-                    local _, aid = resolve_anchor_val(runner, vm_ptr, a1, &spec, 6)
-                    anchor_nid = aid
-                    if nargs >= 3 then
-                        local a2: *const KValView = arg_slot(vm, nargs, 2)
-                        if a2.tag == KVAL_TABLE and a2.data ~= 0 then
-                            opts_tbl = a2.data as *u8
-                        end
-                    end
-                elseif nargs >= 3 then
-                    local a2: *const KValView = arg_slot(vm, nargs, 2)
-                    if a2.tag == KVAL_TABLE and a2.data ~= 0 then
-                        opts_tbl = a2.data as *u8
-                    end
-                end
-            end
-        end
-
-        if panel_nid < 0 then return 0 end
-
-        if (opts_tbl as u64) ~= 0 then
-            local _, aid2 = apply_place_opts(runner, vm_ptr, opts_tbl, &spec, 6, (6 << 8) | 0xFF)
-            if aid2 >= 0 then anchor_nid = aid2 end
-            local dv: KValView
-            table_get_field(vm_ptr, opts_tbl, "dismiss_outside", 15, &dv)
-            if dv.tag ~= KVAL_NIL then
-                if extract_bool(&dv) ~= 0 then dismiss_out = 1 else dismiss_out = 0 end
-            end
-        end
-
-        milotic.popover_show(&runner.tree, panel_nid, anchor_nid, &spec, dismiss_out)
-        runner.need_resolve = 1
-        runner.need_layout = 1
-        runner.need_paint = 1
-        return 0
-    end
-
-    function handle_set_tooltip(runner: *RunnerState, vm_ptr: *u8, nargs: u32): i64
-        if nargs < 2 then return 0 end
-        local vm: *VmView = vm_ptr as *VmView
-        local nid: i32 = resolve_node_arg(&runner.tree, arg_slot(vm, nargs, 0))
-        if nid < 0 then return 0 end
-
-        local tp, tl = extract_str(arg_slot(vm, nargs, 1))
-        if (tp as u64) ~= 0 then
-            milotic.set_tooltip(&runner.tree, nid, tp, tl)
-        else
-            milotic.set_tooltip(&runner.tree, nid, "", 0)
-        end
-
-        if nargs >= 3 then
-            local a2: *const KValView = arg_slot(vm, nargs, 2)
-            local cur_n: *const mtypes.Node = mtypes.node_const(&runner.tree, nid)
-            if a2.tag == KVAL_STR then
-                local pp, pl_len = extract_str(a2)
-                local tpl, tok = mtypes.parse_placement(pp, pl_len)
-                if tok then
-                    milotic.set_tooltip_placement(&runner.tree, nid, tpl, cur_n.tooltip_dist, cur_n.tooltip_skid, cur_n.tooltip_opts)
-                end
-            elseif a2.tag == KVAL_TABLE and a2.data ~= 0 then
-                local otbl: *u8 = a2.data as *u8
-                local pl: u8 = cur_n.tooltip_place
-                local dist: i32 = 6
-                local skid: i32 = 0
-                local topts: u8 = mtypes.TOOLTIP_OPT_CUSTOM | mtypes.TOOLTIP_OPT_FLIP | mtypes.TOOLTIP_OPT_SHIFT
-                if (cur_n.tooltip_opts & mtypes.TOOLTIP_OPT_CUSTOM) ~= 0 then
-                    dist = cur_n.tooltip_dist as i32
-                    skid = cur_n.tooltip_skid as i32
-                    topts = cur_n.tooltip_opts
-                end
-
-                local fv: KValView
-                table_get_field(vm_ptr, otbl, "anchor", 6, &fv)
-                if fv.tag == KVAL_STR then
-                    local ap, al = extract_str(&fv)
-                    if mtypes.bytes_equal(ap, al, "cursor", 6) then
-                        topts |= mtypes.TOOLTIP_OPT_CURSOR
-                    elseif mtypes.bytes_equal(ap, al, "widget", 6) then
-                        topts &= (~mtypes.TOOLTIP_OPT_CURSOR)
-                    end
-                end
-
-                table_get_field(vm_ptr, otbl, "placement", 9, &fv)
-                if fv.tag == KVAL_STR then
-                    local pp, pl_len = extract_str(&fv)
-                    local tpl, tok = mtypes.parse_placement(pp, pl_len)
-                    if tok then pl = tpl end
-                end
-
-                table_get_field(vm_ptr, otbl, "offset", 6, &fv)
-                if fv.tag == KVAL_TABLE and fv.data ~= 0 then
-                    local oarr: *u8 = fv.data as *u8
-                    local ov: KValView
-                    kcore.ktable_get_int(oarr, 1, (&ov) as *u8)
-                    local sv, ok_s = extract_int(&ov)
-                    if ok_s then
-                        if sv < -127 then sv = -127 end
-                        if sv > 127 then sv = 127 end
-                        skid = sv as i32
-                    end
-                    kcore.ktable_get_int(oarr, 2, (&ov) as *u8)
-                    local dv, ok_d = extract_int(&ov)
-                    if ok_d then
-                        if dv < -127 then dv = -127 end
-                        if dv > 127 then dv = 127 end
-                        dist = dv as i32
-                    end
-                elseif fv.tag == KVAL_INT or fv.tag == KVAL_FLOAT then
-                    local dv, ok_d = extract_int(&fv)
-                    if ok_d then
-                        if dv < -127 then dv = -127 end
-                        if dv > 127 then dv = 127 end
-                        dist = dv as i32
-                    end
-                end
-
-                table_get_field(vm_ptr, otbl, "flip", 4, &fv)
-                if fv.tag ~= KVAL_NIL then
-                    if extract_bool(&fv) ~= 0 then
-                        topts |= mtypes.TOOLTIP_OPT_FLIP
-                    else
-                        topts &= (~mtypes.TOOLTIP_OPT_FLIP)
-                    end
-                end
-
-                table_get_field(vm_ptr, otbl, "shift", 5, &fv)
-                if fv.tag ~= KVAL_NIL then
-                    if extract_bool(&fv) ~= 0 then
-                        topts |= mtypes.TOOLTIP_OPT_SHIFT
-                    else
-                        topts &= (~mtypes.TOOLTIP_OPT_SHIFT)
-                    end
-                end
-
-                milotic.set_tooltip_placement(&runner.tree, nid, pl, dist as i8, skid as i8, topts)
-            end
-        end
-        return 0
-    end
-
-    function handle_show_toast(runner: *RunnerState, vm_ptr: *u8, nargs: u32): i64
-        if nargs < 1 then return 0 end
-        local vm: *VmView = vm_ptr as *VmView
-        local vw, vh = get_viewport(runner)
-
-        local mp: *const u8 = 0 as *const u8
-        local ml: u64 = 0
-        local opts_tbl: *u8 = 0 as *u8
-
-        local a0: *const KValView = arg_slot(vm, nargs, 0)
-        if a0.tag == KVAL_TABLE and a0.data ~= 0 then
-            opts_tbl = a0.data as *u8
-            local mv: KValView
-            table_get_field(vm_ptr, opts_tbl, "text", 4, &mv)
-            if mv.tag == KVAL_NIL then
-                table_get_field(vm_ptr, opts_tbl, "message", 7, &mv)
-            end
-            local p, l = extract_str(&mv)
-            mp = p
-            ml = l
-        else
-            local p, l = extract_str(a0)
-            mp = p
-            ml = l
-            if nargs >= 2 then
-                local a1: *const KValView = arg_slot(vm, nargs, 1)
-                if a1.tag == KVAL_TABLE and a1.data ~= 0 then
-                    opts_tbl = a1.data as *u8
-                end
-            end
-        end
-
-        if (mp as u64) == 0 or ml == 0 then return 0 end
-        local c: u64 = ml
-        if c > 127 then c = 127 end
-        copy_bytes(&runner.toast_buf[0], mp, c)
-        runner.toast_buf[c] = 0
-        runner.toast_len = c as u32
-
-        init_place_spec(&runner.toast_place, mtypes.ANCHOR_VIEWPORT, mtypes.PLACE_BOTTOM, 18, vw, vh)
-        runner.toast_duration_ms = 3000
-        runner.toast_custom_place = 0
-
-        if (opts_tbl as u64) ~= 0 then
-            local dv: KValView
-            table_get_field(vm_ptr, opts_tbl, "duration_ms", 11, &dv)
-            if dv.tag ~= KVAL_NIL then
-                local dms, ok_d = extract_int(&dv)
-                if ok_d then
-                    if dms <= 0 then
-                        runner.toast_duration_ms = 0
-                    else
-                        if dms < 100 then dms = 100 end
-                        if dms > 600000 then dms = 600000 end
-                        runner.toast_duration_ms = dms as u32
-                    end
-                end
-            end
-
-            local any_place, _ = apply_place_opts(runner, vm_ptr, opts_tbl, &runner.toast_place, 8, (6 << 8) | 0xFF)
-            if any_place then
-                runner.toast_custom_place = 1
-            end
-        end
-
-        solve_toast_rect(runner, runner.tree.fonts, &runner.toast_box_pt)
-        runner.toast_visible = 1
-        runner.toast_arm_timer = 1
-        mtypes.overlay_anim_start_open(&runner.tree, &runner.tree.toast_anim, mtypes.ANIM_TOAST_IN_NS)
-
-        if runner.toast_box_id >= 0 and runner.toast_label_id >= 0 then
-            if runner.toast_custom_place == 0 then
-                milotic.set_text(&runner.tree, runner.toast_label_id, &runner.toast_buf[0], c)
-                milotic.remove_class(&runner.tree, runner.toast_box_id, "hidden", 6)
-            else
-                milotic.add_class(&runner.tree, runner.toast_box_id, "hidden", 6)
-            end
-            runner.need_resolve = 1
-            runner.need_layout = 1
-        end
-        runner.tree.dirty_full = 1
-        runner.need_paint = 1
-        return 0
-    end
-
-    // Register standard modifier bitmask globals in Kahlua's _ENV
     export function register_kahlua_globals(vm_ptr: *u8)
-        if (vm_ptr as u64) == 0 then
-            return
-        end
-        local vm: *VmView = vm_ptr as *VmView
-        if (vm.env as u64) == 0 then
-            return
-        end
-        set_table_int_field(vm_ptr, vm.env, "MOD_SHIFT", 9, 1)
-        set_table_int_field(vm_ptr, vm.env, "MOD_CTRL", 8, 4)
-        set_table_int_field(vm_ptr, vm.env, "MOD_ALT", 7, 8)
-        set_table_int_field(vm_ptr, vm.env, "MOD_SUPER", 9, 16)
+        mbridge.register_ui_globals(vm_ptr)
     end
 
-    // Handle all non-GFS Kahlua host bindings (`NAT_UI_*`)
+    // Handle all non-GFS Kahlua host bindings (`NAT_UI_*`):
+    // Delegates all 30+ portable UI natives to user/lib/milotic/kahlua/bridge.hydro,
+    // then handles only the 7 Ruby/Emerald desktop natives below.
     export function handle_native(runner: *RunnerState, vm_ptr: *u8, nat_id: u32, nargs: u32): i64
+        sync_to_bridge(runner)
+        local nret, handled = mbridge.handle_ui_native(&runner.bridge, 0 as *const font.Service, vm_ptr, nat_id, nargs)
+        if handled then
+            sync_from_bridge(runner)
+            return nret
+        end
+
         local vm: *VmView = vm_ptr as *VmView
-
         match nat_id
-        when NAT_UI_SET_TEXT then
-            if nargs < 2 then return 0 end
-            local nid: i32 = resolve_node_arg(&runner.tree, arg_slot(vm, nargs, 0))
-            if nid < 0 then return 0 end
-
-            local changed: bool = false
-            local a1: *const KValView = arg_slot(vm, nargs, 1)
-            if a1.tag == KVAL_STR then
-                local tp, tl = extract_str(a1)
-                if (tp as u64) ~= 0 then
-                    local _err, ch = mtypes.set_text_changed(&runner.tree, nid, tp, tl)
-                    changed = ch
-                end
-            elseif a1.tag == KVAL_INT then
-                local nbuf: [32]u8
-                local nlen: u64 = buf_append_i64(&nbuf[0], 0, 32, a1.data as i64)
-                local _err, ch = mtypes.set_text_changed(&runner.tree, nid, &nbuf[0], nlen)
-                changed = ch
-            elseif a1.tag == KVAL_BOOL then
-                if a1.aux ~= 0 or a1.data ~= 0 then
-                    local _err, ch = mtypes.set_text_changed(&runner.tree, nid, "true", 4)
-                    changed = ch
-                else
-                    local _err, ch = mtypes.set_text_changed(&runner.tree, nid, "false", 5)
-                    changed = ch
-                end
-            end
-            if changed then
-                if nid == runner.tree.root then
-                    runner.title_dirty = 1
-                end
-                runner.need_layout = 1
-                runner.need_paint = 1
-            end
-            return 0
-
-        when NAT_UI_SET_VALUE then
-            if nargs < 2 then return 0 end
-            local nid: i32 = resolve_node_arg(&runner.tree, arg_slot(vm, nargs, 0))
-            if nid < 0 then return 0 end
-
-            local node: *const mtypes.Node = mtypes.node_const(&runner.tree, nid)
-            local a1: *const KValView = arg_slot(vm, nargs, 1)
-            if a1.tag == KVAL_STR then
-                local vp, vl = extract_str(a1)
-                if (vp as u64) ~= 0 then
-                    mtypes.set_text_value(&runner.tree, nid, vp, vl)
-                    if node.tag == mtypes.Tag.Stack then
-                        runner.need_layout = 1
-                    end
-                end
-            elseif a1.tag == KVAL_FLOAT then
-                if node.tag == mtypes.Tag.ProgressBar then
-                    // Scale 0.0..1.0 float to 0..1000 permille via Kahlua IEEE-754 helper
-                    local f1000: u64 = 0x408F400000000000 // 1000.0
-                    local scaled: u64 = krt.rt_f64_mul(a1.data, f1000)
-                    local permille: i32 = krt.rt_f64_to_i64(scaled) as i32
-                    milotic.set_value(&runner.tree, nid, permille)
-                else
-                    local iv: i32 = krt.rt_f64_to_i64(a1.data) as i32
-                    milotic.set_value(&runner.tree, nid, iv)
-                end
-            elseif a1.tag == KVAL_INT then
-                milotic.set_value(&runner.tree, nid, a1.data as i32)
-            end
-            runner.need_paint = 1
-            return 0
-
-        when NAT_UI_SET_CHECKED then
-            if nargs < 2 then return 0 end
-            local nid: i32 = resolve_node_arg(&runner.tree, arg_slot(vm, nargs, 0))
-            if nid < 0 then return 0 end
-
-            local chk: u32 = extract_bool(arg_slot(vm, nargs, 1))
-            milotic.set_checked(&runner.tree, nid, chk)
-            runner.need_resolve = 1
-            runner.need_paint = 1
-            return 0
-
-        when NAT_UI_ADD_CLASS then
-            if nargs < 2 then return 0 end
-            local nid: i32 = resolve_node_arg(&runner.tree, arg_slot(vm, nargs, 0))
-            local cl_p, cl_l = extract_str(arg_slot(vm, nargs, 1))
-            if nid < 0 or (cl_p as u64) == 0 then return 0 end
-            local _err, ch = mtypes.add_class_changed(&runner.tree, nid, cl_p, cl_l)
-            if ch then
-                runner.need_resolve = 1
-                runner.need_layout = 1
-                runner.need_paint = 1
-            end
-            return 0
-
-        when NAT_UI_REMOVE_CLASS then
-            if nargs < 2 then return 0 end
-            local nid: i32 = resolve_node_arg(&runner.tree, arg_slot(vm, nargs, 0))
-            local cl_p, cl_l = extract_str(arg_slot(vm, nargs, 1))
-            if nid < 0 or (cl_p as u64) == 0 then return 0 end
-            local _err, ch = mtypes.remove_class_changed(&runner.tree, nid, cl_p, cl_l)
-            if ch then
-                runner.need_resolve = 1
-                runner.need_layout = 1
-                runner.need_paint = 1
-            end
-            return 0
-
-        when NAT_UI_SET_CLASS then
-            if nargs < 3 then return 0 end
-            local nid: i32 = resolve_node_arg(&runner.tree, arg_slot(vm, nargs, 0))
-            local cl_p, cl_l = extract_str(arg_slot(vm, nargs, 1))
-            if nid < 0 or (cl_p as u64) == 0 then return 0 end
-            local en_v: *const KValView = arg_slot(vm, nargs, 2)
-            local enabled: bool = false
-            if en_v.tag == KVAL_NIL then
-                enabled = false
-            elseif en_v.tag == KVAL_BOOL then
-                enabled = (en_v.aux ~= 0 or en_v.data ~= 0)
-            elseif en_v.tag == KVAL_INT then
-                enabled = (en_v.data ~= 0)
-            elseif en_v.tag == KVAL_FLOAT then
-                enabled = ((en_v.data & 0x7FFFFFFFFFFFFFFF) ~= 0)
-            else
-                enabled = true
-            end
-            local ch: bool = false
-            if enabled then
-                local _err, c = mtypes.add_class_changed(&runner.tree, nid, cl_p, cl_l)
-                ch = c
-            else
-                local _err, c = mtypes.remove_class_changed(&runner.tree, nid, cl_p, cl_l)
-                ch = c
-            end
-            if ch then
-                runner.need_resolve = 1
-                runner.need_layout = 1
-                runner.need_paint = 1
-            end
-            return 0
-
-        when NAT_UI_SET_ACTIVE then
-            if nargs < 2 then return 0 end
-            local sid: i32 = resolve_node_arg(&runner.tree, arg_slot(vm, nargs, 0))
-            local cid_p, cid_l = extract_str(arg_slot(vm, nargs, 1))
-            if sid < 0 or (cid_p as u64) == 0 then return 0 end
-            milotic.set_active_child(&runner.tree, sid, cid_p, cid_l)
-            runner.need_resolve = 1
-            runner.need_layout = 1
-            runner.need_paint = 1
-            return 0
-
-        when NAT_UI_SHOW_TOAST then
-            return handle_show_toast(runner, vm_ptr, nargs)
-
-        when NAT_UI_SET_APPEARANCE then
-            local req_theme: u32 = 0xFFFFFFFF
-            local req_accent: u32 = 0xFFFFFFFF
-            local req_scale: u32 = 0
-            local next_theme: u32 = runner.theme
-            local next_accent: u32 = runner.accent
-
-            if nargs >= 1 then
-                local tv, ok_t = extract_int(arg_slot(vm, nargs, 0))
-                if ok_t and tv >= 0 and tv <= (color.THEME_DARK as i64) then
-                    req_theme = tv as u32
-                    next_theme = req_theme
-                end
-            end
-            if nargs >= 2 then
-                local av, ok_a = extract_int(arg_slot(vm, nargs, 1))
-                if ok_a and av >= 0 and av < (color.ACCENT_COUNT as i64) then
-                    req_accent = av as u32
-                    next_accent = req_accent
-                end
-            end
-            if nargs >= 3 then
-                local sv, ok_s = extract_int(arg_slot(vm, nargs, 2))
-                if ok_s and sv >= 32768 and sv <= 262144 then
-                    req_scale = sv as u32
-                end
-            end
-
-            if runner.has_configured ~= 0 and (next_theme ~= runner.theme or next_accent ~= runner.accent) then
-                milotic.start_appearance_morph(&runner.tree, next_theme, next_accent, runner.tree.clock_ns)
-            end
-            runner.theme = next_theme
-            runner.tree.theme = next_theme
-            runner.accent = next_accent
-            runner.tree.accent = next_accent
-            runner.last_cb_theme = next_theme
-            runner.last_cb_accent = next_accent
-
-            runner.appear_theme = req_theme
-            runner.appear_accent = req_accent
-            runner.appear_scale = req_scale
-            runner.appear_pending = 1
-            runner.need_resolve = 1
-            runner.tree.dirty_full = 1
-            runner.need_paint = 1
-            return 0
-
         when NAT_UI_SYS_INFO then
             local cores: i64 = 1
             local ram_mib: i64 = 256
@@ -3216,7 +1506,6 @@ region text
                 arch_l = 7
             end
 
-            // Build plain-English summary string
             local sum: [128]u8
             local sp_len: u64 = 0
             sp_len = buf_append(&sum[0], sp_len, 128, "Ruby OS 0.1.0 (", 15)
@@ -3285,281 +1574,6 @@ region text
             end
             kcore.kval_set_table(arg_slot(vm, nargs, 0) as *u8, tbl)
             kcore.gc_pop_roots(vm_ptr, 1)
-            return 1
-
-        when NAT_UI_CLOSE then
-            runner.should_exit = 1
-            return 0
-
-        when NAT_UI_CLEAR then
-            if nargs < 1 then return 0 end
-            local pid: i32 = resolve_node_arg(&runner.tree, arg_slot(vm, nargs, 0))
-            if pid < 0 then return 0 end
-            milotic.clear_children(&runner.tree, pid)
-            runner.need_resolve = 1
-            runner.need_layout = 1
-            runner.need_paint = 1
-            return 0
-
-        when NAT_UI_ADD then
-            if nargs < 2 then
-                kcore.kval_set_nil(arg_slot(vm, nargs, 0) as *u8)
-                return 1
-            end
-            local pid: i32 = resolve_node_arg(&runner.tree, arg_slot(vm, nargs, 0))
-            if pid < 0 then
-                kcore.kval_set_nil(arg_slot(vm, nargs, 0) as *u8)
-                return 1
-            end
-
-            local a1: *const KValView = arg_slot(vm, nargs, 1)
-            if a1.tag == KVAL_TABLE and a1.data ~= 0 then
-                local tbl: *u8 = a1.data as *u8
-                local tv: KValView
-                table_get_field(vm_ptr, tbl, "tag", 3, &tv)
-                local tp, tl = extract_str(&tv)
-                if (tp as u64) == 0 then
-                    kcore.kval_set_nil(arg_slot(vm, nargs, 0) as *u8)
-                    return 1
-                end
-                local tag: mtypes.Tag = mtypes.lookup_tag(tp, tl)
-                if tag == mtypes.Tag.None then
-                    kcore.kval_set_nil(arg_slot(vm, nargs, 0) as *u8)
-                    return 1
-                end
-                local nid: i32 = milotic.add_node(&runner.tree, pid, tag)
-                if nid < 0 then
-                    kcore.kval_set_nil(arg_slot(vm, nargs, 0) as *u8)
-                    return 1
-                end
-                apply_table_node_props(runner, vm_ptr, tbl, nid)
-                runner.need_resolve = 1
-                runner.need_layout = 1
-                runner.need_paint = 1
-                kcore.kval_set_int(arg_slot(vm, nargs, 0) as *u8, nid as i64)
-                return 1
-            elseif a1.tag == KVAL_STR then
-                // Positional form: ui_add(parent, tag, [id, cls, text, icon, on_click, on_dblclick])
-                local tp, tl = extract_str(a1)
-                local tag: mtypes.Tag = mtypes.lookup_tag(tp, tl)
-                if tag == mtypes.Tag.None then
-                    kcore.kval_set_nil(arg_slot(vm, nargs, 0) as *u8)
-                    return 1
-                end
-                local nid: i32 = milotic.add_node(&runner.tree, pid, tag)
-                if nid < 0 then
-                    kcore.kval_set_nil(arg_slot(vm, nargs, 0) as *u8)
-                    return 1
-                end
-                if nargs >= 3 then
-                    local p, l = extract_str(arg_slot(vm, nargs, 2))
-                    if (p as u64) ~= 0 then milotic.set_id(&runner.tree, nid, p, l) end
-                end
-                if nargs >= 4 then
-                    local p, l = extract_str(arg_slot(vm, nargs, 3))
-                    if (p as u64) ~= 0 then milotic.set_class(&runner.tree, nid, p, l) end
-                end
-                if nargs >= 5 then
-                    local p, l = extract_str(arg_slot(vm, nargs, 4))
-                    if (p as u64) ~= 0 then milotic.set_text(&runner.tree, nid, p, l) end
-                end
-                if nargs >= 6 then
-                    local p, l = extract_str(arg_slot(vm, nargs, 5))
-                    if (p as u64) ~= 0 then milotic.set_icon(&runner.tree, nid, p, l) end
-                end
-                if nargs >= 7 then
-                    local p, l = extract_str(arg_slot(vm, nargs, 6))
-                    if (p as u64) ~= 0 then milotic.set_handler(&runner.tree, nid, mtypes.HANDLER_PRIMARY, p, l) end
-                end
-                if nargs >= 8 then
-                    local p, l = extract_str(arg_slot(vm, nargs, 7))
-                    if (p as u64) ~= 0 then milotic.set_handler(&runner.tree, nid, mtypes.HANDLER_DBLCLICK, p, l) end
-                end
-                runner.need_resolve = 1
-                runner.need_layout = 1
-                runner.need_paint = 1
-                kcore.kval_set_int(arg_slot(vm, nargs, 0) as *u8, nid as i64)
-                return 1
-            end
-            kcore.kval_set_nil(arg_slot(vm, nargs, 0) as *u8)
-            return 1
-
-        when NAT_UI_SET_ICON then
-            if nargs < 2 then return 0 end
-            local nid: i32 = resolve_node_arg(&runner.tree, arg_slot(vm, nargs, 0))
-            local ip, il = extract_str(arg_slot(vm, nargs, 1))
-            if nid < 0 or (ip as u64) == 0 then return 0 end
-            milotic.set_icon(&runner.tree, nid, ip, il)
-            runner.need_paint = 1
-            return 0
-
-        when NAT_UI_SET_DISABLED then
-            if nargs < 2 then return 0 end
-            local nid: i32 = resolve_node_arg(&runner.tree, arg_slot(vm, nargs, 0))
-            if nid < 0 then return 0 end
-            milotic.set_disabled(&runner.tree, nid, extract_bool(arg_slot(vm, nargs, 1)))
-            runner.need_resolve = 1
-            runner.need_paint = 1
-            return 0
-
-        when NAT_UI_SET_TOOLTIP then
-            return handle_set_tooltip(runner, vm_ptr, nargs)
-
-        when NAT_UI_SHOW_MENU then
-            return handle_show_menu(runner, vm_ptr, nargs)
-
-        when NAT_UI_SHOW_POPOVER then
-            return handle_show_popover(runner, vm_ptr, nargs)
-
-        when NAT_UI_HIDE_POPOVER then
-            milotic.popover_dismiss(&runner.tree)
-            runner.need_resolve = 1
-            runner.need_layout = 1
-            runner.need_paint = 1
-            return 0
-
-        when NAT_UI_IS_POPOVER_OPEN then
-            local open: u32 = 0
-            if runner.tree.popover.visible ~= 0 and runner.tree.popover.anim.closing == 0 then
-                open = 1
-            end
-            kcore.kval_set_bool(arg_slot(vm, nargs, 0) as *u8, open)
-            return 1
-
-        when NAT_UI_SHOW_DIALOG then
-            if nargs < 1 then return 0 end
-            local ds: mtypes.DialogSpec
-            ds.title_ptr = 0 as *const u8
-            ds.title_len = 0
-            ds.body_ptr = 0 as *const u8
-            ds.body_len = 0
-            ds.icon_ptr = 0 as *const u8
-            ds.icon_len = 0
-            ds.cancel_ptr = 0 as *const u8
-            ds.cancel_len = 0
-            ds.confirm_ptr = 0 as *const u8
-            ds.confirm_len = 0
-            ds.cb_ptr = 0 as *const u8
-            ds.cb_len = 0
-            ds.destructive = 0
-            ds._pad0 = 0
-
-            local vw, vh = get_viewport(runner)
-            local dplace: mtypes.MenuPlaceSpec
-            init_place_spec(&dplace, mtypes.ANCHOR_VIEWPORT, mtypes.PLACE_CENTER, 8, vw, vh)
-            local use_placed: bool = false
-
-            local a0: *const KValView = arg_slot(vm, nargs, 0)
-            if a0.tag == KVAL_TABLE and a0.data ~= 0 then
-                local dtbl: *u8 = a0.data as *u8
-                local fv: KValView
-                table_get_field(vm_ptr, dtbl, "title", 5, &fv)
-                if fv.tag == KVAL_STR then
-                    local p, l = extract_str(&fv)
-                    ds.title_ptr = p
-                    ds.title_len = l
-                end
-                table_get_field(vm_ptr, dtbl, "body", 4, &fv)
-                if fv.tag == KVAL_STR then
-                    local p, l = extract_str(&fv)
-                    ds.body_ptr = p
-                    ds.body_len = l
-                end
-                table_get_field(vm_ptr, dtbl, "icon", 4, &fv)
-                if fv.tag == KVAL_STR then
-                    local p, l = extract_str(&fv)
-                    ds.icon_ptr = p
-                    ds.icon_len = l
-                end
-                table_get_field(vm_ptr, dtbl, "cancel_label", 12, &fv)
-                if fv.tag == KVAL_STR then
-                    local p, l = extract_str(&fv)
-                    ds.cancel_ptr = p
-                    ds.cancel_len = l
-                end
-                table_get_field(vm_ptr, dtbl, "confirm_label", 13, &fv)
-                if fv.tag == KVAL_STR then
-                    local p, l = extract_str(&fv)
-                    ds.confirm_ptr = p
-                    ds.confirm_len = l
-                end
-                table_get_field(vm_ptr, dtbl, "destructive", 11, &fv)
-                ds.destructive = extract_bool(&fv)
-                table_get_field(vm_ptr, dtbl, "on_confirm", 10, &fv)
-                if fv.tag == KVAL_NIL then
-                    table_get_field(vm_ptr, dtbl, "callback", 8, &fv)
-                end
-                if fv.tag == KVAL_STR then
-                    local p, l = extract_str(&fv)
-                    ds.cb_ptr = p
-                    ds.cb_len = l
-                end
-                local any_p, _ = apply_place_opts(runner, vm_ptr, dtbl, &dplace, 6, (6 << 8) | (mtypes.PLACE_BOTTOM_START as u32))
-                if any_p and (dplace.anchor_mode ~= mtypes.ANCHOR_VIEWPORT or dplace.placement ~= mtypes.PLACE_CENTER or dplace.offset_skid ~= 0 or dplace.offset_dist ~= 0 or dplace.min_width > 0 or dplace.max_width > 0 or dplace.padding ~= 8) then
-                    use_placed = true
-                end
-            else
-                // Positional: ui_show_dialog(title, body, icon, cancel_lbl, confirm_lbl, destructive, confirm_cb)
-                local p0, l0 = extract_str(a0)
-                ds.title_ptr = p0
-                ds.title_len = l0
-                if nargs >= 2 then
-                    local p, l = extract_str(arg_slot(vm, nargs, 1))
-                    ds.body_ptr = p
-                    ds.body_len = l
-                end
-                if nargs >= 3 then
-                    local p, l = extract_str(arg_slot(vm, nargs, 2))
-                    ds.icon_ptr = p
-                    ds.icon_len = l
-                end
-                if nargs >= 4 then
-                    local p, l = extract_str(arg_slot(vm, nargs, 3))
-                    ds.cancel_ptr = p
-                    ds.cancel_len = l
-                end
-                if nargs >= 5 then
-                    local p, l = extract_str(arg_slot(vm, nargs, 4))
-                    ds.confirm_ptr = p
-                    ds.confirm_len = l
-                end
-                if nargs >= 6 then
-                    ds.destructive = extract_bool(arg_slot(vm, nargs, 5))
-                end
-                if nargs >= 7 then
-                    local p, l = extract_str(arg_slot(vm, nargs, 6))
-                    ds.cb_ptr = p
-                    ds.cb_len = l
-                end
-            end
-
-            if use_placed then
-                milotic.dialog_show_placed(&runner.tree, &ds, &dplace)
-            else
-                milotic.dialog_show(&runner.tree, &ds)
-            end
-            runner.need_paint = 1
-            return 0
-
-        when NAT_UI_CLIPBOARD_COPY then
-            if nargs < 1 then return 0 end
-            local cp, cl = extract_str(arg_slot(vm, nargs, 0))
-            if (cp as u64) == 0 then return 0 end
-            local n: u64 = cl
-            if n > 1024 then n = 1024 end
-            copy_bytes(&runner.clip_out_buf[0], cp, n)
-            runner.clip_out_len = n as u32
-            runner.clip_copy_pending = 1
-            return 0
-
-        when NAT_UI_CLIPBOARD_PASTE then
-            runner.clip_get_pending = 1
-            local s: *u8 = kcore.kstr_new(vm_ptr, &runner.clip_in_buf[0], runner.clip_in_len as u64)
-            if (s as u64) ~= 0 then
-                kcore.kval_set_str(arg_slot(vm, nargs, 0) as *u8, s)
-            else
-                kcore.kval_set_nil(arg_slot(vm, nargs, 0) as *u8)
-            end
             return 1
 
         when NAT_UI_LAUNCH_APP then
@@ -3665,274 +1679,6 @@ region text
         when NAT_UI_GET_KEYMAP then
             kcore.kval_set_int(arg_slot(vm, nargs, 0) as *u8, runner.live_keymap_id as i64)
             return 1
-
-        when NAT_UI_FOCUS then
-            local nid: i32 = -1
-            if nargs >= 1 then
-                local a0: *const KValView = arg_slot(vm, nargs, 0)
-                if a0.tag ~= KVAL_NIL then
-                    nid = resolve_node_arg(&runner.tree, a0)
-                    if nid < 0 then return 0 end
-                end
-            end
-            milotic.set_focus(&runner.tree, nid)
-            runner.need_resolve = 1
-            runner.need_paint = 1
-            return 0
-
-        when NAT_UI_SCROLL_TO then
-            if nargs < 2 then return 0 end
-            local nid: i32 = resolve_node_arg(&runner.tree, arg_slot(vm, nargs, 0))
-            if nid < 0 then return 0 end
-            local yv, ok_y = extract_int(arg_slot(vm, nargs, 1))
-            if ok_y then
-                milotic.scroll_to(&runner.tree, nid, yv as i32)
-            end
-            if nargs >= 3 then
-                local xv, ok_x = extract_int(arg_slot(vm, nargs, 2))
-                if ok_x then
-                    milotic.scroll_to_x(&runner.tree, nid, xv as i32)
-                end
-            end
-            runner.need_layout = 1
-            runner.need_paint = 1
-            return 0
-
-        when NAT_UI_TEXT_INSERT then
-            if nargs < 2 then
-                kcore.kval_set_nil(arg_slot(vm, nargs, 0) as *u8)
-                return 1
-            end
-            local nid: i32 = resolve_node_arg(&runner.tree, arg_slot(vm, nargs, 0))
-            if nid < 0 then
-                kcore.kval_set_nil(arg_slot(vm, nargs, 0) as *u8)
-                return 1
-            end
-            local sp, sl = extract_str(arg_slot(vm, nargs, 1))
-            if (sp as u64) ~= 0 and sl > 0 then
-                milotic.text_insert(&runner.tree, nid, sp, sl)
-            end
-            milotic.focus_keep_caret(&runner.tree, nid)
-            runner.need_resolve = 1
-            runner.need_paint = 1
-            local fn: *const mtypes.Node = mtypes.node_const(&runner.tree, nid)
-            local s: *u8 = kcore.kstr_new(vm_ptr, mtypes.span_ptr(&runner.tree, &fn.value), fn.value.len as u64)
-            if (s as u64) ~= 0 then
-                kcore.kval_set_str(arg_slot(vm, nargs, 0) as *u8, s)
-            else
-                kcore.kval_set_nil(arg_slot(vm, nargs, 0) as *u8)
-            end
-            return 1
-
-        when NAT_UI_TEXT_WRAP then
-            if nargs < 2 then
-                kcore.kval_set_nil(arg_slot(vm, nargs, 0) as *u8)
-                return 1
-            end
-            local nid: i32 = resolve_node_arg(&runner.tree, arg_slot(vm, nargs, 0))
-            if nid < 0 then
-                kcore.kval_set_nil(arg_slot(vm, nargs, 0) as *u8)
-                return 1
-            end
-            local pp, pl = extract_str(arg_slot(vm, nargs, 1))
-            local sp: *const u8 = 0 as *const u8
-            local sl: u64 = 0
-            if nargs >= 3 then
-                local s_p, s_l = extract_str(arg_slot(vm, nargs, 2))
-                sp = s_p
-                sl = s_l
-            end
-            milotic.text_wrap(&runner.tree, nid, pp, pl, sp, sl)
-            milotic.focus_keep_caret(&runner.tree, nid)
-            runner.need_resolve = 1
-            runner.need_paint = 1
-            local fn: *const mtypes.Node = mtypes.node_const(&runner.tree, nid)
-            local s: *u8 = kcore.kstr_new(vm_ptr, mtypes.span_ptr(&runner.tree, &fn.value), fn.value.len as u64)
-            if (s as u64) ~= 0 then
-                kcore.kval_set_str(arg_slot(vm, nargs, 0) as *u8, s)
-            else
-                kcore.kval_set_nil(arg_slot(vm, nargs, 0) as *u8)
-            end
-            return 1
-
-        when NAT_UI_TEXT_BACKSPACE then
-            if nargs < 1 then
-                kcore.kval_set_nil(arg_slot(vm, nargs, 0) as *u8)
-                return 1
-            end
-            local nid: i32 = resolve_node_arg(&runner.tree, arg_slot(vm, nargs, 0))
-            if nid < 0 then
-                kcore.kval_set_nil(arg_slot(vm, nargs, 0) as *u8)
-                return 1
-            end
-            milotic.text_backspace(&runner.tree, nid)
-            milotic.focus_keep_caret(&runner.tree, nid)
-            runner.need_resolve = 1
-            runner.need_paint = 1
-            local fn: *const mtypes.Node = mtypes.node_const(&runner.tree, nid)
-            local s: *u8 = kcore.kstr_new(vm_ptr, mtypes.span_ptr(&runner.tree, &fn.value), fn.value.len as u64)
-            if (s as u64) ~= 0 then
-                kcore.kval_set_str(arg_slot(vm, nargs, 0) as *u8, s)
-            else
-                kcore.kval_set_nil(arg_slot(vm, nargs, 0) as *u8)
-            end
-            return 1
-
-        when NAT_UI_SET_WINDOW_SIZE then
-            if nargs < 2 then return 0 end
-            local wv, ok_w = extract_int(arg_slot(vm, nargs, 0))
-            local hv, ok_h = extract_int(arg_slot(vm, nargs, 1))
-            if ok_w and ok_h and wv > 0 and hv > 0 then
-                if wv > 65535 then wv = 65535 end
-                if hv > 65535 then hv = 65535 end
-                runner.win_resize_w = wv as u32
-                runner.win_resize_h = hv as u32
-                runner.win_resize_pending = 1
-            end
-            return 0
-
-        when NAT_UI_SET_GRAPH then
-            if nargs < 2 then return 0 end
-            local nid: i32 = resolve_node_arg(&runner.tree, arg_slot(vm, nargs, 0))
-            if nid < 0 then return 0 end
-            local a1: *const KValView = arg_slot(vm, nargs, 1)
-            if a1.tag ~= KVAL_TABLE or a1.data == 0 then return 0 end
-
-            local g: *mtypes.GraphData = milotic.graph_acquire(&runner.tree, nid)
-            if (g as u64) == 0 then return 0 end
-            local tbl: *u8 = a1.data as *u8
-            local fv: KValView
-
-            table_get_field(vm_ptr, tbl, "values", 6, &fv)
-            if fv.tag == KVAL_TABLE and fv.data ~= 0 then
-                g.count = extract_graph_series(fv.data as *u8, &g.vals1[0])
-            elseif fv.tag ~= KVAL_NIL then
-                g.count = 0
-            end
-
-            table_get_field(vm_ptr, tbl, "values2", 7, &fv)
-            if fv.tag == KVAL_TABLE and fv.data ~= 0 then
-                g.count2 = extract_graph_series(fv.data as *u8, &g.vals2[0])
-                g.flags |= mtypes.GRAPH_FLAG_HAS_S2
-            else
-                g.count2 = 0
-                g.flags &= (~mtypes.GRAPH_FLAG_HAS_S2)
-            end
-
-            table_get_field(vm_ptr, tbl, "color", 5, &fv)
-            if fv.tag ~= KVAL_NIL then
-                g.color1 = parse_graph_color(&fv, g.color1)
-            end
-
-            table_get_field(vm_ptr, tbl, "color2", 6, &fv)
-            if fv.tag ~= KVAL_NIL then
-                g.color2 = parse_graph_color(&fv, g.color2)
-            end
-
-            table_get_field(vm_ptr, tbl, "compact", 7, &fv)
-            if fv.tag ~= KVAL_NIL then
-                if extract_bool(&fv) ~= 0 then
-                    g.flags |= mtypes.GRAPH_FLAG_COMPACT
-                    g.grid_cols = 4
-                    g.grid_rows = 2
-                else
-                    g.flags &= (~mtypes.GRAPH_FLAG_COMPACT)
-                    g.grid_cols = 10
-                    g.grid_rows = 4
-                end
-            end
-
-            table_get_field(vm_ptr, tbl, "grid_cols", 9, &fv)
-            local gc_v, ok_gc = extract_int(&fv)
-            if ok_gc and gc_v >= 1 and gc_v <= 20 then
-                g.grid_cols = gc_v as u32
-            end
-
-            table_get_field(vm_ptr, tbl, "grid_rows", 9, &fv)
-            local gr_v, ok_gr = extract_int(&fv)
-            if ok_gr and gr_v >= 1 and gr_v <= 10 then
-                g.grid_rows = gr_v as u32
-            end
-
-            table_get_field(vm_ptr, tbl, "dashed2", 7, &fv)
-            if fv.tag ~= KVAL_NIL then
-                if extract_bool(&fv) ~= 0 then
-                    g.flags |= mtypes.GRAPH_FLAG_DASHED_S2
-                else
-                    g.flags &= (~mtypes.GRAPH_FLAG_DASHED_S2)
-                end
-            end
-
-            table_get_field(vm_ptr, tbl, "grid_phase", 10, &fv)
-            local gp_v, ok_gp = extract_int(&fv)
-            if ok_gp then
-                local gp_mod: i64 = gp_v - (math.divide_signed_64(gp_v, 10) * 10)
-                if gp_mod < 0 then gp_mod += 10 end
-                g.grid_phase = gp_mod as u32
-            end
-
-            table_get_field(vm_ptr, tbl, "top_left", 8, &fv)
-            if fv.tag == KVAL_STR then
-                local p, l = extract_str(&fv)
-                milotic.graph_set_label(g, 0, p, l)
-            end
-            table_get_field(vm_ptr, tbl, "top_right", 9, &fv)
-            if fv.tag == KVAL_STR then
-                local p, l = extract_str(&fv)
-                milotic.graph_set_label(g, 1, p, l)
-            end
-            table_get_field(vm_ptr, tbl, "bottom_left", 11, &fv)
-            if fv.tag == KVAL_STR then
-                local p, l = extract_str(&fv)
-                milotic.graph_set_label(g, 2, p, l)
-            end
-            table_get_field(vm_ptr, tbl, "bottom_right", 12, &fv)
-            if fv.tag == KVAL_STR then
-                local p, l = extract_str(&fv)
-                milotic.graph_set_label(g, 3, p, l)
-            end
-
-            mtypes.mark_dirty(&runner.tree, nid)
-            runner.need_paint = 1
-            return 0
-
-        when NAT_UI_SET_INTERVAL then
-            local ms: i64 = 0
-            if nargs >= 1 then
-                local mv, ok_m = extract_int(arg_slot(vm, nargs, 0))
-                if ok_m then ms = mv end
-            end
-            if ms <= 0 then
-                runner.interval_ms = 0
-                runner.interval_cb_len = 0
-                runner.interval_cb[0] = 0
-                runner.interval_dirty = 1
-                return 0
-            end
-            if ms < 100 then ms = 100 end
-            if ms > 60000 then ms = 60000 end
-            local cb_p: *const u8 = 0 as *const u8
-            local cb_l: u64 = 0
-            if nargs >= 2 then
-                local p, l = extract_str(arg_slot(vm, nargs, 1))
-                cb_p = p
-                cb_l = l
-            end
-            if not is_valid_lua_ident(cb_p, cb_l) then
-                runner.interval_ms = 0
-                runner.interval_cb_len = 0
-                runner.interval_cb[0] = 0
-                runner.interval_dirty = 1
-                return 0
-            end
-            local c: u64 = cb_l
-            if c > 63 then c = 63 end
-            copy_bytes(&runner.interval_cb[0], cb_p, c)
-            runner.interval_cb[c] = 0
-            runner.interval_cb_len = c as u32
-            runner.interval_ms = ms as u32
-            runner.interval_dirty = 1
-            return 0
         end
 
         return 0
@@ -4050,40 +1796,8 @@ region text
         return default_val
     end
 
-    // Push { family, style, weight, faces, upem } (or nil if uninitialized) for ui_font_info()
     export function push_font_info_result(vm_ptr: *u8, nargs: u32, svc: *const font.Service): i64
-        local vm: *VmView = vm_ptr as *VmView
-        if (svc as u64) == 0 or svc.valid == 0 then
-            kcore.kval_set_nil(arg_slot(vm, nargs, 0) as *u8)
-            return 1
-        end
-        local finfo: font.FaceInfo
-        if font.face_info(svc, 0, &finfo) ~= (font.OK as u64) then
-            kcore.kval_set_nil(arg_slot(vm, nargs, 0) as *u8)
-            return 1
-        end
-        local tbl: *u8 = kcore.ktable_new(vm_ptr, 0, 8)
-        if (tbl as u64) == 0 then
-            kcore.kval_set_nil(arg_slot(vm, nargs, 0) as *u8)
-            return 1
-        end
-        kcore.gc_push_root(vm_ptr, tbl)
-        if finfo.family_ptr ~= 0 and finfo.family_len > 0 then
-            set_table_str_field(vm_ptr, tbl, "family", 6, finfo.family_ptr as *const u8, finfo.family_len as u64)
-        else
-            set_table_str_field(vm_ptr, tbl, "family", 6, "", 0)
-        end
-        if finfo.style_ptr ~= 0 and finfo.style_len > 0 then
-            set_table_str_field(vm_ptr, tbl, "style", 5, finfo.style_ptr as *const u8, finfo.style_len as u64)
-        else
-            set_table_str_field(vm_ptr, tbl, "style", 5, "", 0)
-        end
-        set_table_int_field(vm_ptr, tbl, "weight", 6, finfo.weight as i64)
-        set_table_int_field(vm_ptr, tbl, "faces", 5, svc.num_faces as i64)
-        set_table_int_field(vm_ptr, tbl, "upem", 4, finfo.upem as i64)
-        kcore.kval_set_table(arg_slot(vm, nargs, 0) as *u8, tbl)
-        kcore.gc_pop_roots(vm_ptr, 1)
-        return 1
+        return mbridge.push_font_info_result(vm_ptr, nargs, svc)
     end
 
     export function push_bool_result(vm_ptr: *u8, nargs: u32, ok: u32): i64
@@ -4183,58 +1897,12 @@ region text
         return 1
     end
 
-    // Open Native File Chooser from Kahlua: ui_show_file_chooser(mode, start_dir, default_name, on_result)
+    // Open Native File Chooser from Kahlua (delegates to portable kahlua/bridge.hydro)
     export function open_file_chooser_from_lua(runner: *RunnerState, vm_ptr: *u8, nargs: u32): u32
-        local vm: *VmView = vm_ptr as *VmView
-        local sp: mtypes.FileChooserSpec
-        sp.mode = mtypes.CHOOSER_MODE_OPEN as u32
-        sp._pad0 = 0
-        sp.dir_ptr = "/"
-        sp.dir_len = 1
-        sp.default_ptr = 0 as *const u8
-        sp.default_len = 0
-        sp.cb_ptr = 0 as *const u8
-        sp.cb_len = 0
-
-        if nargs >= 1 then
-            local a0: *const KValView = arg_slot(vm, nargs, 0)
-            if a0.tag == KVAL_STR then
-                local mp, ml = extract_str(a0)
-                if mtypes.bytes_equal(mp, ml, "save", 4) then
-                    sp.mode = mtypes.CHOOSER_MODE_SAVE as u32
-                end
-            else
-                local mv, ok_m = extract_int(a0)
-                if ok_m and mv ~= 0 then
-                    sp.mode = mtypes.CHOOSER_MODE_SAVE as u32
-                end
-            end
-        end
-        if nargs >= 2 then
-            local dp, dl = extract_str(arg_slot(vm, nargs, 1))
-            if (dp as u64) ~= 0 and dl > 0 then
-                sp.dir_ptr = dp
-                sp.dir_len = dl
-            end
-        end
-        if nargs >= 3 then
-            local np, nl = extract_str(arg_slot(vm, nargs, 2))
-            if (np as u64) ~= 0 and nl > 0 then
-                sp.default_ptr = np
-                sp.default_len = nl
-            end
-        end
-        if nargs >= 4 then
-            local cp, cl = extract_str(arg_slot(vm, nargs, 3))
-            if (cp as u64) ~= 0 and cl > 0 then
-                sp.cb_ptr = cp
-                sp.cb_len = cl
-            end
-        end
-
-        milotic.file_chooser_open(&runner.tree, &sp)
-        runner.need_paint = 1
-        return 1
+        sync_to_bridge(runner)
+        local r: u32 = mbridge.open_file_chooser_from_lua(&runner.bridge, vm_ptr, nargs)
+        sync_from_bridge(runner)
+        return r
     end
 
     // Streaming OverlayFileChooser entry helpers (Storage Protocol v1)

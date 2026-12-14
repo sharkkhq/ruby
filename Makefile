@@ -344,8 +344,11 @@ user/lib/milotic/render.asm: user/lib/milotic/render.hydro user/lib/milotic/type
 user/lib/milotic/milotic.asm: user/lib/milotic/milotic.hydro user/lib/milotic/types.hydro user/lib/milotic/uiml.hydro user/lib/milotic/css.hydro user/lib/milotic/layout.hydro user/lib/milotic/render.hydro
 	$(HYDRO) compile -t portable -I . -I $(SAPPHIRE_ROOT) $< -o $@
 
-user/milotic/runner_core.asm: user/milotic/runner_core.hydro $(wildcard user/lib/milotic/*.hydro) user/lib/emerald/protocol.asm user/lib/grd1.asm
-	$(HYDRO) compile -t portable -I . -I $(SAPPHIRE_ROOT) $< -o $@
+user/lib/milotic/kahlua/bridge.asm: user/lib/milotic/kahlua/bridge.hydro $(wildcard user/lib/milotic/*.hydro) $(KAHLUA_SENTINEL)
+	$(HYDRO) compile -t portable -I . -I user/kahlua -I $(SAPPHIRE_ROOT) $< -o $@
+
+user/milotic/runner_core.asm: user/milotic/runner_core.hydro $(wildcard user/lib/milotic/*.hydro) user/lib/milotic/kahlua/bridge.hydro user/lib/emerald/protocol.asm user/lib/grd1.asm
+	$(HYDRO) compile -t portable -I . -I user/kahlua -I $(SAPPHIRE_ROOT) $< -o $@
 
 user/lib/gfx/jpeg.asm: user/lib/gfx/jpeg.hydro
 	$(HYDRO) compile -t portable -I . -I $(SAPPHIRE_ROOT) $< -o $@
@@ -718,10 +721,10 @@ $(EMERALD_X64): user/emerald/session/emerald.asm user/emerald/session/session_co
 $(EMERALD_ARM64): user/emerald/session/emerald.asm user/emerald/session/session_core.asm user/lib/gfx/math.asm user/lib/gfx/color.asm $(wildcard user/lib/emerald/*.asm) user/lib/grd1.asm user/lib/storage.asm user/gfs/protocol/storage_protocol.asm user/lib/system_calls.asm $(wildcard src/l0_abi/*.asm) | $(BUILD_DIR)
 	$(BUILD_USER_ARM64)
 
-$(MILOTIC_X64): user/milotic/milotic.asm user/milotic/runner_core.asm $(wildcard user/lib/milotic/*.asm) $(wildcard user/lib/gfx/*.asm) $(wildcard user/vex/*.asm) $(wildcard user/lib/emerald/*.asm) user/lib/grd1.asm user/lib/storage.asm user/gfs/protocol/storage_protocol.asm $(KAHLUA_SENTINEL) $(wildcard user/kahlua/kahlua/*.asm) user/lib/milotic/styles/system.css user/lib/milotic/kahlua/sdk_ui.lua user/milotic/sdk.lua user/lib/system_calls.asm $(wildcard src/l0_abi/*.asm) | $(BUILD_DIR)
+$(MILOTIC_X64): user/milotic/milotic.asm user/milotic/runner_core.asm $(wildcard user/lib/milotic/*.asm) user/lib/milotic/kahlua/bridge.asm $(wildcard user/lib/gfx/*.asm) $(wildcard user/vex/*.asm) $(wildcard user/lib/emerald/*.asm) user/lib/grd1.asm user/lib/storage.asm user/gfs/protocol/storage_protocol.asm $(KAHLUA_SENTINEL) $(wildcard user/kahlua/kahlua/*.asm) user/lib/milotic/styles/system.css user/lib/milotic/kahlua/sdk_ui.lua user/milotic/sdk.lua user/lib/system_calls.asm $(wildcard src/l0_abi/*.asm) | $(BUILD_DIR)
 	$(BUILD_USER_X64)
 
-$(MILOTIC_ARM64): user/milotic/milotic.asm user/milotic/runner_core.asm $(wildcard user/lib/milotic/*.asm) $(wildcard user/lib/gfx/*.asm) $(wildcard user/vex/*.asm) $(wildcard user/lib/emerald/*.asm) user/lib/grd1.asm user/lib/storage.asm user/gfs/protocol/storage_protocol.asm $(KAHLUA_SENTINEL) $(wildcard user/kahlua/kahlua/*.asm) user/lib/milotic/styles/system.css user/lib/milotic/kahlua/sdk_ui.lua user/milotic/sdk.lua user/lib/system_calls.asm $(wildcard src/l0_abi/*.asm) | $(BUILD_DIR)
+$(MILOTIC_ARM64): user/milotic/milotic.asm user/milotic/runner_core.asm $(wildcard user/lib/milotic/*.asm) user/lib/milotic/kahlua/bridge.asm $(wildcard user/lib/gfx/*.asm) $(wildcard user/vex/*.asm) $(wildcard user/lib/emerald/*.asm) user/lib/grd1.asm user/lib/storage.asm user/gfs/protocol/storage_protocol.asm $(KAHLUA_SENTINEL) $(wildcard user/kahlua/kahlua/*.asm) user/lib/milotic/styles/system.css user/lib/milotic/kahlua/sdk_ui.lua user/milotic/sdk.lua user/lib/system_calls.asm $(wildcard src/l0_abi/*.asm) | $(BUILD_DIR)
 	$(BUILD_USER_ARM64)
 
 $(TERMINAL_X64): user/apps/terminal/terminal.asm user/apps/terminal/terminal_core.asm $(wildcard user/lib/gfx/*.asm) $(wildcard user/vex/*.asm) $(wildcard user/lib/emerald/*.asm) user/lib/system_calls.asm $(wildcard src/l0_abi/*.asm) | $(BUILD_DIR)

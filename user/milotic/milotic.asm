@@ -52,6 +52,7 @@ import "user/lib/milotic/css.asm" as mcss
 import "user/lib/milotic/layout.asm" as mlay
 import "user/lib/milotic/render.asm" as mren
 import "user/lib/milotic/milotic.asm" as milotic
+import "user/lib/milotic/kahlua/bridge.asm" as mbridge
 import "kahlua/lib.asm" as klua
 import "kahlua/vm.asm" as kvm
 import "user/milotic/runner_core.asm" as rcore
@@ -747,6 +748,7 @@ region rodata, alloc, align=16
     emit mlay.rodata
     emit mren.rodata
     emit milotic.rodata
+    emit mbridge.rodata
     emit rcore.rodata
     emit klua.rodata
 end
@@ -7631,6 +7633,7 @@ end
     emit mlay.text
     emit mren.text
     emit milotic.text
+    emit mbridge.text
     emit rcore.text
     emit klua.text
 end
