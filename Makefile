@@ -1453,6 +1453,7 @@ test-milotic: $(wildcard user/lib/milotic/*.asm) | $(BUILD_DIR)
 	$(KYOGRE) build --target sysv_x64 -I . -o $(BUILD_DIR)/milotic_host_test user/tests/milotic_host_test.asm
 	@chmod +x $(BUILD_DIR)/milotic_host_test
 	./$(BUILD_DIR)/milotic_host_test
+	$(MAKE) -C user/lib/milotic BUILD_DIR=$(abspath $(BUILD_DIR))/milotic-c lib-all test
 
 test-signer: $(HELLO_X64) $(SIGNER_X64) $(SIGNER_ARM64) | $(BUILD_DIR)
 	$(KYOGRE) check --emit exe --no-simd --contracts --target sysv_x64,aapcs64 -I . user/signer/signer.asm
