@@ -395,6 +395,9 @@ user/apps/terminal/config.asm: user/apps/terminal/config.hydro
 user/apps/terminal/terminal_core.asm: user/apps/terminal/terminal_core.hydro user/apps/terminal/config.asm user/lib/shell_config.asm user/lib/emerald/protocol.asm $(wildcard user/lib/gfx/*.asm) $(wildcard user/vex/*.asm)
 	$(HYDRO) compile -t portable -I . -I $(SAPPHIRE_ROOT) $< -o $@
 
+user/apps/terminal/term_chrome.asm: user/apps/terminal/term_chrome.hydro user/apps/terminal/terminal_core.hydro $(wildcard user/lib/milotic/*.hydro) user/lib/emerald/protocol.asm
+	$(HYDRO) compile -t portable -I . -I $(SAPPHIRE_ROOT) $< -o $@
+
 user/apps/code/themes.asm: user/apps/code/themes.hydro user/lib/gfx/color.asm
 	$(HYDRO) compile -t portable -I . -I $(SAPPHIRE_ROOT) $< -o $@
 
@@ -797,10 +800,10 @@ $(MILOTIC_X64): user/milotic/milotic.asm user/milotic/runner_core.asm user/lib/m
 $(MILOTIC_ARM64): user/milotic/milotic.asm user/milotic/runner_core.asm user/lib/milotic/desktop_preview.asm $(wildcard user/lib/milotic/*.asm) user/lib/milotic/kahlua/bridge.asm $(wildcard user/lib/gfx/*.asm) $(wildcard user/vex/*.asm) $(wildcard user/lib/emerald/*.asm) user/lib/grd1.asm user/lib/storage.asm user/gfs/protocol/storage_protocol.asm $(KAHLUA_SENTINEL) $(wildcard user/kahlua/kahlua/*.asm) user/lib/milotic/styles/system.css user/lib/milotic/kahlua/sdk_ui.lua user/milotic/sdk.lua user/lib/system_calls.asm $(wildcard src/l0_abi/*.asm) | $(BUILD_DIR)
 	$(BUILD_USER_ARM64)
 
-$(TERMINAL_X64): user/apps/terminal/terminal.asm user/apps/terminal/terminal_core.asm user/apps/terminal/config.asm user/lib/shell_config.asm user/lib/storage.asm user/gfs/protocol/storage_protocol.asm $(wildcard user/lib/gfx/*.asm) $(wildcard user/vex/*.asm) $(wildcard user/lib/emerald/*.asm) user/lib/system_calls.asm $(wildcard src/l0_abi/*.asm) | $(BUILD_DIR)
+$(TERMINAL_X64): user/apps/terminal/terminal.asm user/apps/terminal/terminal_core.asm user/apps/terminal/term_chrome.asm user/apps/terminal/config.asm user/apps/terminal/view.uiml user/apps/terminal/style.css user/lib/milotic/styles/system.css $(wildcard user/lib/milotic/*.asm) user/lib/shell_config.asm user/lib/storage.asm user/gfs/protocol/storage_protocol.asm $(wildcard user/lib/gfx/*.asm) $(wildcard user/vex/*.asm) $(wildcard user/lib/emerald/*.asm) user/lib/system_calls.asm $(wildcard src/l0_abi/*.asm) | $(BUILD_DIR)
 	$(BUILD_USER_X64)
 
-$(TERMINAL_ARM64): user/apps/terminal/terminal.asm user/apps/terminal/terminal_core.asm user/apps/terminal/config.asm user/lib/shell_config.asm user/lib/storage.asm user/gfs/protocol/storage_protocol.asm $(wildcard user/lib/gfx/*.asm) $(wildcard user/vex/*.asm) $(wildcard user/lib/emerald/*.asm) user/lib/system_calls.asm $(wildcard src/l0_abi/*.asm) | $(BUILD_DIR)
+$(TERMINAL_ARM64): user/apps/terminal/terminal.asm user/apps/terminal/terminal_core.asm user/apps/terminal/term_chrome.asm user/apps/terminal/config.asm user/apps/terminal/view.uiml user/apps/terminal/style.css user/lib/milotic/styles/system.css $(wildcard user/lib/milotic/*.asm) user/lib/shell_config.asm user/lib/storage.asm user/gfs/protocol/storage_protocol.asm $(wildcard user/lib/gfx/*.asm) $(wildcard user/vex/*.asm) $(wildcard user/lib/emerald/*.asm) user/lib/system_calls.asm $(wildcard src/l0_abi/*.asm) | $(BUILD_DIR)
 	$(BUILD_USER_ARM64)
 
 $(CODE_X64): user/apps/code/code.asm user/apps/code/code_core.asm user/apps/code/themes.asm user/apps/code/grammar.asm user/apps/code/intel.asm user/apps/code/plugins.asm $(KAHLUA_SENTINEL) $(wildcard user/kahlua/kahlua/*.asm) $(wildcard user/lib/gfx/*.asm) $(wildcard user/vex/*.asm) $(wildcard user/lib/emerald/*.asm) user/lib/storage.asm user/gfs/protocol/storage_protocol.asm user/lib/system_calls.asm $(wildcard src/l0_abi/*.asm) | $(BUILD_DIR)
@@ -1736,7 +1739,7 @@ YRES    ?= 1080
 MEM     ?= 512M
 endif
 SMP     ?= 4
-DISK_MB ?= 48
+DISK_MB ?= 64
 
 _RUN_ACCEL := $(ACCEL)
 ifeq ($(_RUN_ACCEL),auto)
