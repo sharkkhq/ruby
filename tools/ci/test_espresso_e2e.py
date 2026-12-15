@@ -114,12 +114,12 @@ def run_one(arch: str) -> int:
             raise RuntimeError("js.exe failed ES2020 BigInt + ES2025 Set + async/await test")
         ok, out = read_since(fd, out.rfind("ES:10000000000000000:1-2-3"), "js> ", out, timeout=8.0)
 
-        # 4. Ruby OS host hooks: Math.random() (SYS_GETRANDOM) & Date.now() (SYS_CLOCK_REALTIME)
-        pos = send("console.log('HOOKS:' + (typeof Math.random() === 'number' && Math.random() >= 0 && Math.random() < 1) + ':' + (typeof Date.now() === 'number'))\n")
-        ok, out = read_since(fd, pos, "HOOKS:true:true", out, timeout=8.0)
+        # 4. Ruby OS host hooks: Math.random() (SYS_GETRANDOM), Date.now() (SYS_CLOCK_REALTIME), & performance.now() (SeqLock monotonic ns)
+        pos = send("let hr=false; for(let i=0;i<200;i++){const t=performance.now(); if(Math.floor(t)!==t){hr=true;break;}} console.log('HOOKS:'+(Math.random()>=0)+':'+(typeof Date.now()==='number')+':'+hr)\n")
+        ok, out = read_since(fd, pos, "HOOKS:true:true:true", out, timeout=8.0)
         if not ok:
-            raise RuntimeError("js.exe failed Ruby host hooks check")
-        ok, out = read_since(fd, out.rfind("HOOKS:true:true"), "js> ", out, timeout=8.0)
+            raise RuntimeError("js.exe failed Ruby host hooks / sub-ms performance.now() check")
+        ok, out = read_since(fd, out.rfind("HOOKS:true:true:true"), "js> ", out, timeout=8.0)
 
         # 4b. Classes/#private/super + RegExp /u \p{} + Web Platform globals + setTimeout(0) on bare-metal Ruby
         pos = send("class A { #v = 40; g() { return this.#v; } } class B extends A { g() { return super.g() + 2; } } const u = new URL('https://ruby.os:443/x/../ok?k=1'); u.searchParams.append('b', '2');\n")

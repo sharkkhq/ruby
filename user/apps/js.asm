@@ -163,6 +163,16 @@ region text, exec, align=16
             ret
         end
 
+    // host_mono_ns(ctx=arg0) -> monotonic nanoseconds (zero-syscall RubySysPage SeqLock)
+    align 4
+    host_mono_ns:
+        do
+            frame save abi.lr, align 16
+                invoke usys.u_clock_monotonic
+            end
+            ret
+        end
+
     // host_random_u64(ctx=arg0) -> 64-bit CSPRNG integer
     align 4
     host_random_u64:
@@ -538,6 +548,10 @@ region text, exec, align=16
             addr @a0, js_vm
             addr @a1, host_now_ms
             invoke espresso.espresso_set_time_hook
+
+            addr @a0, js_vm
+            addr @a1, host_mono_ns
+            invoke espresso.espresso_set_mono_clock_hook
 
             addr @a0, js_vm
             addr @a1, host_random_u64
