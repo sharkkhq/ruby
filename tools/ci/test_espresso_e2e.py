@@ -121,6 +121,21 @@ def run_one(arch: str) -> int:
             raise RuntimeError("js.exe failed Ruby host hooks check")
         ok, out = read_since(fd, out.rfind("HOOKS:true:true"), "js> ", out, timeout=8.0)
 
+        # 4b. Classes/#private/super + RegExp /u \p{} + Web Platform globals + setTimeout(0) on bare-metal Ruby
+        pos = send("class A { #v = 40; g() { return this.#v; } } class B extends A { g() { return super.g() + 2; } } const u = new URL('https://ruby.os:443/x/../ok?k=1'); u.searchParams.append('b', '2');\n")
+        ok, out = read_since(fd, pos, "js> ", out, timeout=8.0)
+        if not ok:
+            raise RuntimeError("js.exe failed class/#private/super/URL setup")
+        pos = send("const td = new TextDecoder().decode(new TextEncoder().encode(atob(btoa('Hi')))); const okU = /^[0-9a-f-]{36}$/.test(crypto.randomUUID()) && /^\\p{Letter}+$/u.test('Ruby');\n")
+        ok, out = read_since(fd, pos, "js> ", out, timeout=8.0)
+        if not ok:
+            raise RuntimeError("js.exe failed TextCodec/crypto/RegExp /u setup")
+        pos = send("setTimeout((t) => console.log(t + ':' + structuredClone({n: new B().g()}).n + ':' + u.href + ':' + td + ':' + okU), 0, 'WEB')\n")
+        ok, out = read_since(fd, pos, "WEB:42:https://ruby.os/ok?k=1&b=2:Hi:true", out, timeout=10.0)
+        if not ok:
+            raise RuntimeError("js.exe failed Web Platform + classes/#private/super + RegExp /u + setTimeout test")
+        ok, out = read_since(fd, out.rfind("WEB:42:https://ruby.os/ok?k=1&b=2:Hi:true"), "js> ", out, timeout=8.0)
+
         # 5. Dynamic >1 MiB heap growth via Ruby SYS_VMOBJ_CREATE + SYS_VM_MAP
         pos = send("let big = []; for (let i = 0; i < 1500; i++) big.push('row_' + i + '_' + 'x'.repeat(1024)); console.log('GROW:' + big.length)\n")
         ok, out = read_since(fd, pos, "GROW:1500", out, timeout=15.0)
