@@ -176,6 +176,7 @@ MSG_DATA_REQUEST       = 17                     // DataRequest + moved attenuate
 MSG_CREATE_WINDOW      = 18                     // Header + 1 moved OBJ_CHANNEL_END (same-process multi-window)
 MSG_SET_MENU           = 19                     // Header (aux = gmnu_bytes) + inline GMNU (<= 3840 B) OR 1 moved RO VmObj (0 clears)
 MSG_ATTACH_SWAPCHAIN   = 20                     // AttachSwapchainRequest + RO VmObj handle (GRANT_MOVE)
+MSG_SET_BLUR_SUBRECT   = 21                     // BlurSubrectRequest (secondary frosted glass rect for ROLE_PANEL popovers/menus)
 
 // ---- Dynamic VEX Cursor Kinds (MSG_SET_CURSOR header.aux) ----
 CURSOR_DEFAULT         = 0
@@ -404,6 +405,17 @@ struct TitleRequest, layout=c
     title:             u8[48]                   // +0x14 UTF-8 title
 end
 assert TitleRequest.SIZE == 68
+
+struct BlurSubrectRequest, layout=c
+    header:            Header                   // +0x00 (16 B; kind = MSG_SET_BLUR_SUBRECT)
+    x_pt:              i32                      // +0x10 surface-local logical X (pt)
+    y_pt:              i32                      // +0x14 surface-local logical Y (pt)
+    w_pt:              u32                      // +0x18 logical width (pt; 0 clears subrect)
+    h_pt:              u32                      // +0x1C logical height (pt; 0 clears subrect)
+    radius_pt:         u32                      // +0x20 corner radius (pt)
+    sigma_pt:          u32                      // +0x24 optional blur sigma (pt; 0 = surface default)
+end
+assert BlurSubrectRequest.SIZE == 40
 
 struct ConfigureEvent, layout=c
     header:            Header                   // +0x00 (16 B; serial = config_serial, aux = surface_id)
