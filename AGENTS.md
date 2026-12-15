@@ -99,8 +99,9 @@ Write **idiomatic Kyogre assembly** and **idiomatic Hydro** — never translate 
   - Any extra capability (`console_stream`, `storage_folder`, `shell_control`, `system_settings`, `system_telemetry`) must be declared in `app.toml` and explicitly granted by policy.
 - **Finite UIML + Scoped CSS Scope (Anti-Browser-Creep Gate):**
   - **UIML** and **CSS** are strictly bounded by the finite grammar, tag table, selector syntax, property allowlist, and refusal ledger frozen in `docs/spec/15-milotic-uiml-and-css.md`. Adding any new tag, selector, or CSS property requires an explicit spec amendment and justification against the refusal ledger.
-- **Visual & Interaction Standard:**
-  - Genuine **1:1 elementary / Pantheon appearance** (CSD `HeaderBar` with close-left & maximize-right, 6pt/12pt HIG rhythm, crisp 1px translucent borders, dynamic transparent-to-black Wingull top bar, floating frosted Pelipper dock, Inter + Roboto Mono typography, upstream `elementary/icons` compiled to VEX v1 as a separate external GPL-3.0 data pack).
+- **Visual & Interaction Standard (Authoritative Spec: [`DESIGN.md`](DESIGN.md)):**
+  - Every UI surface, widget, token, radius, height, typography class, and motion timing across Ruby, Emerald, Milotic, and `.app` bundles **must** conform to **`DESIGN.md`** (and stay 1:1 synced with `user/lib/milotic/styles/system.css`, `user/lib/milotic/css.hydro`, `user/lib/milotic/render.hydro`, and `user/apps/showcase/`).
+  - Default application material is **opaque matte aluminum (Light) / tactile charcoal (Dark)** with 12-bit linear-light bevels, 6pt/12pt HIG rhythm, `28pt` unified controls, `44pt` CSD `HeaderBar`, and 2-layer shadows; `backdrop-blur` frosted glass is opt-in for shell chrome (`Pelipper`) and deliberate translucent surfaces.
   - **Apple HIG ergonomics:** direct manipulation, drag-and-drop everywhere, release-inside button tracking, forgiving dialogs, plain-English copy.
   - **Aqua-named accents** (`Blue`, `Purple`, `Pink`, `Red`, `Orange`, `Yellow`, `Green`, `Graphite`) backed by calibrated `100 / 300 / 500 / 700 / 900` Light/Dark contrast ramps.
 - **Minimal Resource Budgets:**
