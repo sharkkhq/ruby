@@ -942,10 +942,16 @@ region text
         return mtypes.OK
     end
 
-    export function build_open_request(runner: *const RunnerState, files: *const BundleFiles, out_req: *proto.OpenRequest)
+    export function build_open_request(runner: *RunnerState, files: *const BundleFiles, out_req: *proto.OpenRequest)
         local raw: *u8 = out_req as *u8
         for i in 0 ..< sizeof(proto.OpenRequest) do
             raw[i] = 0
+        end
+
+        if runner.need_resolve ~= 0 or runner.tree.need_resolve ~= 0 then
+            milotic.resolve(&runner.tree, &runner.sheet, runner.theme, runner.accent)
+            runner.need_resolve = 0
+            runner.tree.need_resolve = 0
         end
 
         out_req.role = proto.ROLE_WINDOW as u32
@@ -965,6 +971,10 @@ region text
             if rn.attr_min_h > 0 then out_req.min_height = rn.attr_min_h as u32 end
             if (rn.widget_flags & mtypes.WFLAG_RESIZABLE) == 0 then
                 out_req.surface_flags &= (~((proto.FLAG_RESIZABLE | proto.FLAG_MAXIMIZABLE) as u32))
+            end
+            if rn.style.backdrop_blur > 0 then
+                out_req.surface_flags |= (proto.FLAG_BACKDROP_BLUR as u32)
+                out_req.header.aux = rn.style.backdrop_blur as u32
             end
             if rn.text.len > 0 then
                 local c: u64 = rn.text.len as u64

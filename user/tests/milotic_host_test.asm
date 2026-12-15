@@ -8668,4 +8668,11 @@ vec_scratch    = icons_buf + ICONS_CAP
 ppm_buf        = vec_scratch + SCRATCH_CAP
 gpu_quad_batch = ppm_buf + ((PPM_CAP + 15) & ~15)
 gpu_quad_buf   = gpu_quad_batch + ((mtypes.UiQuadBatch.SIZE + 15) & ~15)
-mem_end        = gpu_quad_buf + (1024 * mtypes.UiQuadInstance.SIZE) + 4096
+gpu_quad_end   = gpu_quad_buf + (1024 * mtypes.UiQuadInstance.SIZE)
+
+region bss, address=gpu_quad_end, nobits, align=16
+    emit msink.bss
+    msink_bss_end:
+end
+
+mem_end        = msink_bss_end + 4096

@@ -908,7 +908,7 @@ contract load_document
     clobbers  abi.volatile_gp, flags
     stack_net 0
 end
-// hydro: function build_open_request(runner: *const RunnerState, files: *const BundleFiles, out_req: *proto.OpenRequest)
+// hydro: function build_open_request(runner: *RunnerState, files: *const BundleFiles, out_req: *proto.OpenRequest)
 contract build_open_request
     inputs    abi.arg0, abi.arg1, abi.arg2
     outputs   none
@@ -2139,13 +2139,13 @@ contract format_picker_callback
 end
 end
 region text
-// @hydro-local read_u32_le ptr const*u8 user/milotic/runner_core.hydro 486 1 0 0 8 7
-// @hydro-local read_u32_le off u64 user/milotic/runner_core.hydro 486 1 1 0 8 7
-// @hydro-local read_u32_le b0 u32 user/milotic/runner_core.hydro 487 1 2 0 4 6
-// @hydro-local read_u32_le b1 u32 user/milotic/runner_core.hydro 488 1 3 0 4 6
-// @hydro-local read_u32_le b2 u32 user/milotic/runner_core.hydro 489 1 4 0 4 6
-// @hydro-local read_u32_le b3 u32 user/milotic/runner_core.hydro 490 0 0 0 4 2
-// @loc user/milotic/runner_core.hydro:486
+// @hydro-local read_u32_le ptr const*u8 runner_core.hydro 486 1 0 0 8 7
+// @hydro-local read_u32_le off u64 runner_core.hydro 486 1 1 0 8 7
+// @hydro-local read_u32_le b0 u32 runner_core.hydro 487 1 2 0 4 6
+// @hydro-local read_u32_le b1 u32 runner_core.hydro 488 1 3 0 4 6
+// @hydro-local read_u32_le b2 u32 runner_core.hydro 489 1 4 0 4 6
+// @hydro-local read_u32_le b3 u32 runner_core.hydro 490 0 0 0 4 2
+// @loc runner_core.hydro:486
 align 4
 read_u32_le:
     do
@@ -2156,29 +2156,29 @@ read_u32_le:
         frame save abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l5: u64, e0: u64), align 16
             r_s0 := a0
             r_s1 := a1
-        // @loc user/milotic/runner_core.hydro:487
+        // @loc runner_core.hydro:487
             t0 = mem8[r_s0 + r_s1]
             t0:32 := t0:32
             r_s2 := t0
-        // @loc user/milotic/runner_core.hydro:488
+        // @loc runner_core.hydro:488
             t0 := r_s1
             t0 += 1
             t0 = mem8[r_s0 + t0]
             t0:32 := t0:32
             r_s3 := t0
-        // @loc user/milotic/runner_core.hydro:489
+        // @loc runner_core.hydro:489
             t0 := r_s1
             t0 += 2
             t0 = mem8[r_s0 + t0]
             t0:32 := t0:32
             r_s4 := t0
-        // @loc user/milotic/runner_core.hydro:490
+        // @loc runner_core.hydro:490
             t0 := r_s1
             t0 += 3
             t0 = mem8[r_s0 + t0]
             t0:32 := t0:32
             mem64[stack + frame.l5] = t0
-        // @loc user/milotic/runner_core.hydro:491
+        // @loc runner_core.hydro:491
             t0 := r_s2
             mem64[stack + frame.e0] = t0
             t0 := r_s3
@@ -2207,13 +2207,13 @@ read_u32_le:
         ret
     end
 
-// @hydro-local read_u32_be ptr const*u8 user/milotic/runner_core.hydro 494 1 0 0 8 7
-// @hydro-local read_u32_be off u64 user/milotic/runner_core.hydro 494 1 1 0 8 7
-// @hydro-local read_u32_be b0 u32 user/milotic/runner_core.hydro 495 1 2 0 4 6
-// @hydro-local read_u32_be b1 u32 user/milotic/runner_core.hydro 496 1 3 0 4 6
-// @hydro-local read_u32_be b2 u32 user/milotic/runner_core.hydro 497 1 4 0 4 6
-// @hydro-local read_u32_be b3 u32 user/milotic/runner_core.hydro 498 0 0 0 4 2
-// @loc user/milotic/runner_core.hydro:494
+// @hydro-local read_u32_be ptr const*u8 runner_core.hydro 494 1 0 0 8 7
+// @hydro-local read_u32_be off u64 runner_core.hydro 494 1 1 0 8 7
+// @hydro-local read_u32_be b0 u32 runner_core.hydro 495 1 2 0 4 6
+// @hydro-local read_u32_be b1 u32 runner_core.hydro 496 1 3 0 4 6
+// @hydro-local read_u32_be b2 u32 runner_core.hydro 497 1 4 0 4 6
+// @hydro-local read_u32_be b3 u32 runner_core.hydro 498 0 0 0 4 2
+// @loc runner_core.hydro:494
 align 4
 read_u32_be:
     do
@@ -2224,29 +2224,29 @@ read_u32_be:
         frame save abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l5: u64, e0: u64), align 16
             r_s0 := a0
             r_s1 := a1
-        // @loc user/milotic/runner_core.hydro:495
+        // @loc runner_core.hydro:495
             t0 = mem8[r_s0 + r_s1]
             t0:32 := t0:32
             r_s2 := t0
-        // @loc user/milotic/runner_core.hydro:496
+        // @loc runner_core.hydro:496
             t0 := r_s1
             t0 += 1
             t0 = mem8[r_s0 + t0]
             t0:32 := t0:32
             r_s3 := t0
-        // @loc user/milotic/runner_core.hydro:497
+        // @loc runner_core.hydro:497
             t0 := r_s1
             t0 += 2
             t0 = mem8[r_s0 + t0]
             t0:32 := t0:32
             r_s4 := t0
-        // @loc user/milotic/runner_core.hydro:498
+        // @loc runner_core.hydro:498
             t0 := r_s1
             t0 += 3
             t0 = mem8[r_s0 + t0]
             t0:32 := t0:32
             mem64[stack + frame.l5] = t0
-        // @loc user/milotic/runner_core.hydro:499
+        // @loc runner_core.hydro:499
             t0 := r_s2
             t0 <<= 24
             t0:32 := t0:32
@@ -2272,11 +2272,11 @@ read_u32_be:
         ret
     end
 
-// @hydro-local read_u64_le ptr const*u8 user/milotic/runner_core.hydro 502 1 0 0 8 7
-// @hydro-local read_u64_le off u64 user/milotic/runner_core.hydro 502 1 1 0 8 7
-// @hydro-local read_u64_le lo u64 user/milotic/runner_core.hydro 503 1 2 0 8 6
-// @hydro-local read_u64_le hi u64 user/milotic/runner_core.hydro 504 1 3 0 8 6
-// @loc user/milotic/runner_core.hydro:502
+// @hydro-local read_u64_le ptr const*u8 runner_core.hydro 502 1 0 0 8 7
+// @hydro-local read_u64_le off u64 runner_core.hydro 502 1 1 0 8 7
+// @hydro-local read_u64_le lo u64 runner_core.hydro 503 1 2 0 8 6
+// @hydro-local read_u64_le hi u64 runner_core.hydro 504 1 3 0 8 6
+// @loc runner_core.hydro:502
 align 4
 read_u64_le:
     do
@@ -2287,14 +2287,14 @@ read_u64_le:
         frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(e0: u64), align 16
             r_s0 := a0
             r_s1 := a1
-        // @loc user/milotic/runner_core.hydro:503
+        // @loc runner_core.hydro:503
             a0 := r_s0
             a1 := r_s1
             invoke read_u32_le
             t0 := r0
             t0:32 := t0:32
             r_s2 := t0
-        // @loc user/milotic/runner_core.hydro:504
+        // @loc runner_core.hydro:504
             a0 := r_s0
             t0 := r_s1
             t0 += 4
@@ -2303,7 +2303,7 @@ read_u64_le:
             t0 := r0
             t0:32 := t0:32
             r_s3 := t0
-        // @loc user/milotic/runner_core.hydro:505
+        // @loc runner_core.hydro:505
             t0 := r_s2
             mem64[stack + frame.e0] = t0
             t0 := r_s3
@@ -2317,8 +2317,8 @@ read_u64_le:
         ret
     end
 
-// @hydro-local align16 n u64 user/milotic/runner_core.hydro 508 1 0 0 8 7
-// @loc user/milotic/runner_core.hydro:508
+// @hydro-local align16 n u64 runner_core.hydro 508 1 0 0 8 7
+// @loc runner_core.hydro:508
 align 4
 align16:
     do
@@ -2328,7 +2328,7 @@ align16:
         let r_s0 @ abi.s0
         frame save abi.s0, locals(e0: u64), align 16
             r_s0 := a0
-        // @loc user/milotic/runner_core.hydro:509
+        // @loc runner_core.hydro:509
             t0 := r_s0
             t0 += 15
             mem64[stack + frame.e0] = t0
@@ -2343,8 +2343,8 @@ align16:
         ret
     end
 
-// @hydro-local align_4k n u64 user/milotic/runner_core.hydro 512 1 0 0 8 7
-// @loc user/milotic/runner_core.hydro:512
+// @hydro-local align_4k n u64 runner_core.hydro 512 1 0 0 8 7
+// @loc runner_core.hydro:512
 align 4
 align_4k:
     do
@@ -2354,7 +2354,7 @@ align_4k:
         let r_s0 @ abi.s0
         frame save abi.s0, locals(e0: u64), align 16
             r_s0 := a0
-        // @loc user/milotic/runner_core.hydro:513
+        // @loc runner_core.hydro:513
             t0 := r_s0
             t0 += 4095
             mem64[stack + frame.e0] = t0
@@ -2369,11 +2369,11 @@ align_4k:
         ret
     end
 
-// @hydro-local copy_bytes dst *u8 user/milotic/runner_core.hydro 516 1 1 0 8 7
-// @hydro-local copy_bytes src const*u8 user/milotic/runner_core.hydro 516 1 2 0 8 7
-// @hydro-local copy_bytes len u64 user/milotic/runner_core.hydro 516 1 3 0 8 7
-// @hydro-local copy_bytes i u64 user/milotic/runner_core.hydro 517 1 0 0 8 4
-// @loc user/milotic/runner_core.hydro:516
+// @hydro-local copy_bytes dst *u8 runner_core.hydro 516 1 1 0 8 7
+// @hydro-local copy_bytes src const*u8 runner_core.hydro 516 1 2 0 8 7
+// @hydro-local copy_bytes len u64 runner_core.hydro 516 1 3 0 8 7
+// @hydro-local copy_bytes i u64 runner_core.hydro 517 1 0 0 8 4
+// @loc runner_core.hydro:516
 align 4
 copy_bytes:
     do
@@ -2385,7 +2385,7 @@ copy_bytes:
             r_s1 := a0
             r_s2 := a1
             r_s3 := a2
-        // @loc user/milotic/runner_core.hydro:517
+        // @loc runner_core.hydro:517
             t0 = 0
             r_s0 := t0
             t0 := r_s3
@@ -2395,7 +2395,7 @@ copy_bytes:
             if r_s0 >=u t1 then
                 goto .L2
             end
-        // @loc user/milotic/runner_core.hydro:518
+        // @loc runner_core.hydro:518
             t0 = mem8[r_s2 + r_s0]
             mem8[r_s1 + r_s0] = t0
             .L1:
@@ -2407,14 +2407,14 @@ copy_bytes:
         ret
     end
 
-// @hydro-local buf_append dst *u8 user/milotic/runner_core.hydro 522 1 2 0 8 7
-// @hydro-local buf_append pos u64 user/milotic/runner_core.hydro 522 0 0 0 8 3
-// @hydro-local buf_append cap u64 user/milotic/runner_core.hydro 522 1 3 0 8 7
-// @hydro-local buf_append src const*u8 user/milotic/runner_core.hydro 522 1 4 0 8 7
-// @hydro-local buf_append len u64 user/milotic/runner_core.hydro 522 0 0 8 8 3
-// @hydro-local buf_append p u64 user/milotic/runner_core.hydro 523 1 0 0 8 6
-// @hydro-local buf_append i u64 user/milotic/runner_core.hydro 524 1 1 0 8 4
-// @loc user/milotic/runner_core.hydro:522
+// @hydro-local buf_append dst *u8 runner_core.hydro 522 1 2 0 8 7
+// @hydro-local buf_append pos u64 runner_core.hydro 522 0 0 0 8 3
+// @hydro-local buf_append cap u64 runner_core.hydro 522 1 3 0 8 7
+// @hydro-local buf_append src const*u8 runner_core.hydro 522 1 4 0 8 7
+// @hydro-local buf_append len u64 runner_core.hydro 522 0 0 8 8 3
+// @hydro-local buf_append p u64 runner_core.hydro 523 1 0 0 8 6
+// @hydro-local buf_append i u64 runner_core.hydro 524 1 1 0 8 4
+// @loc runner_core.hydro:522
 align 4
 buf_append:
     do
@@ -2435,9 +2435,9 @@ buf_append:
             mem64[stack + frame.l1] = a1
             r_s3 := a2
             r_s4 := a3
-        // @loc user/milotic/runner_core.hydro:523
+        // @loc runner_core.hydro:523
             r_s0 = mem64[stack + frame.l1]
-        // @loc user/milotic/runner_core.hydro:524
+        // @loc runner_core.hydro:524
             t0 = 0
             r_s1 := t0
             t0 = mem64[stack + frame.l4]
@@ -2447,23 +2447,23 @@ buf_append:
             if r_s1 >=u t1 then
                 goto .L5
             end
-        // @loc user/milotic/runner_core.hydro:525
+        // @loc runner_core.hydro:525
             if r_s0 >=u r_s3 then
-        // @loc user/milotic/runner_core.hydro:526
+        // @loc runner_core.hydro:526
             t0 := r_s0
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:528
+        // @loc runner_core.hydro:528
             t0 = mem8[r_s4 + r_s1]
             mem8[r_s2 + r_s0] = t0
-        // @loc user/milotic/runner_core.hydro:529
+        // @loc runner_core.hydro:529
             r_s0 += 1
             .L4:
             r_s1 += 1
             goto .L3
             .L5:
-        // @loc user/milotic/runner_core.hydro:531
+        // @loc runner_core.hydro:531
             t0 := r_s0
             r0 := t0
         .ret:
@@ -2471,11 +2471,11 @@ buf_append:
         ret
     end
 
-// @hydro-local buf_append_byte dst *u8 user/milotic/runner_core.hydro 534 1 1 0 8 7
-// @hydro-local buf_append_byte pos u64 user/milotic/runner_core.hydro 534 1 0 0 8 7
-// @hydro-local buf_append_byte cap u64 user/milotic/runner_core.hydro 534 1 2 0 8 7
-// @hydro-local buf_append_byte b u8 user/milotic/runner_core.hydro 534 1 3 0 1 7
-// @loc user/milotic/runner_core.hydro:534
+// @hydro-local buf_append_byte dst *u8 runner_core.hydro 534 1 1 0 8 7
+// @hydro-local buf_append_byte pos u64 runner_core.hydro 534 1 0 0 8 7
+// @hydro-local buf_append_byte cap u64 runner_core.hydro 534 1 2 0 8 7
+// @hydro-local buf_append_byte b u8 runner_core.hydro 534 1 3 0 1 7
+// @loc runner_core.hydro:534
 align 4
 buf_append_byte:
     do
@@ -2489,17 +2489,17 @@ buf_append_byte:
             r_s2 := a2
             r_s3 := a3
             r_s3 = zext8(r_s3)
-        // @loc user/milotic/runner_core.hydro:535
+        // @loc runner_core.hydro:535
             if r_s0 >=u r_s2 then
-        // @loc user/milotic/runner_core.hydro:536
+        // @loc runner_core.hydro:536
             t0 := r_s0
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:538
+        // @loc runner_core.hydro:538
             t0 := r_s3
             mem8[r_s1 + r_s0] = t0
-        // @loc user/milotic/runner_core.hydro:539
+        // @loc runner_core.hydro:539
             t0 := r_s0
             t0 += 1
             r0 := t0
@@ -2508,17 +2508,17 @@ buf_append_byte:
         ret
     end
 
-// @hydro-local buf_append_i64 dst *u8 user/milotic/runner_core.hydro 542 0 0 0 8 3
-// @hydro-local buf_append_i64 pos u64 user/milotic/runner_core.hydro 542 0 0 8 8 3
-// @hydro-local buf_append_i64 cap u64 user/milotic/runner_core.hydro 542 0 0 16 8 3
-// @hydro-local buf_append_i64 val i64 user/milotic/runner_core.hydro 542 0 0 24 8 3
-// @hydro-local buf_append_i64 p u64 user/milotic/runner_core.hydro 543 1 2 0 8 6
-// @hydro-local buf_append_i64 v i64 user/milotic/runner_core.hydro 544 1 1 0 8 6
-// @hydro-local buf_append_i64 digits [24]u8 user/milotic/runner_core.hydro 552 0 0 32 24 2
-// @hydro-local buf_append_i64 n u64 user/milotic/runner_core.hydro 553 1 0 0 8 6
-// @hydro-local buf_append_i64 q i64 user/milotic/runner_core.hydro 555 1 3 0 8 6
-// @hydro-local buf_append_i64 r i64 user/milotic/runner_core.hydro 556 1 4 0 8 6
-// @loc user/milotic/runner_core.hydro:542
+// @hydro-local buf_append_i64 dst *u8 runner_core.hydro 542 0 0 0 8 3
+// @hydro-local buf_append_i64 pos u64 runner_core.hydro 542 0 0 8 8 3
+// @hydro-local buf_append_i64 cap u64 runner_core.hydro 542 0 0 16 8 3
+// @hydro-local buf_append_i64 val i64 runner_core.hydro 542 0 0 24 8 3
+// @hydro-local buf_append_i64 p u64 runner_core.hydro 543 1 2 0 8 6
+// @hydro-local buf_append_i64 v i64 runner_core.hydro 544 1 1 0 8 6
+// @hydro-local buf_append_i64 digits [24]u8 runner_core.hydro 552 0 0 32 24 2
+// @hydro-local buf_append_i64 n u64 runner_core.hydro 553 1 0 0 8 6
+// @hydro-local buf_append_i64 q i64 runner_core.hydro 555 1 3 0 8 6
+// @hydro-local buf_append_i64 r i64 runner_core.hydro 556 1 4 0 8 6
+// @loc runner_core.hydro:542
 align 4
 buf_append_i64:
     do
@@ -2531,13 +2531,13 @@ buf_append_i64:
             mem64[stack + frame.l1] = a1
             mem64[stack + frame.l2] = a2
             mem64[stack + frame.l3] = a3
-        // @loc user/milotic/runner_core.hydro:543
+        // @loc runner_core.hydro:543
             r_s2 = mem64[stack + frame.l1]
-        // @loc user/milotic/runner_core.hydro:544
+        // @loc runner_core.hydro:544
             r_s1 = mem64[stack + frame.l3]
-        // @loc user/milotic/runner_core.hydro:545
+        // @loc runner_core.hydro:545
             if r_s1 <s 0 then
-        // @loc user/milotic/runner_core.hydro:546
+        // @loc runner_core.hydro:546
             a0 = mem64[stack + frame.l0]
             a1 := r_s2
             a2 = mem64[stack + frame.l2]
@@ -2545,14 +2545,14 @@ buf_append_i64:
             invoke buf_append_byte
             t0 := r0
             r_s2 := t0
-        // @loc user/milotic/runner_core.hydro:547
+        // @loc runner_core.hydro:547
             t0 := r_s1
             t0 = -t0
             r_s1 := t0
             end
-        // @loc user/milotic/runner_core.hydro:549
+        // @loc runner_core.hydro:549
             if r_s1 == 0 then
-        // @loc user/milotic/runner_core.hydro:550
+        // @loc runner_core.hydro:550
             a0 = mem64[stack + frame.l0]
             a1 := r_s2
             a2 = mem64[stack + frame.l2]
@@ -2560,10 +2560,10 @@ buf_append_i64:
             invoke buf_append_byte
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:552
-        // @loc user/milotic/runner_core.hydro:553
+        // @loc runner_core.hydro:552
+        // @loc runner_core.hydro:553
             r_s0 = 0
-        // @loc user/milotic/runner_core.hydro:554
+        // @loc runner_core.hydro:554
             .L6:
             if r_s1 <=s 0 then
                 goto .L7
@@ -2571,13 +2571,13 @@ buf_append_i64:
             if r_s0 >=u 24 then
                 goto .L7
             end
-        // @loc user/milotic/runner_core.hydro:555
+        // @loc runner_core.hydro:555
             a0 := r_s1
             a1 = 10
             invoke math.divide_signed_64
             t0 := r0
             r_s3 := t0
-        // @loc user/milotic/runner_core.hydro:556
+        // @loc runner_core.hydro:556
             t0 := r_s1
             mem64[stack + frame.e0] = t0
             t0 := r_s3
@@ -2587,7 +2587,7 @@ buf_append_i64:
             t0 = mem64[stack + frame.e0]
             t0 -= t1
             r_s4 := t0
-        // @loc user/milotic/runner_core.hydro:557
+        // @loc runner_core.hydro:557
             t0 = 48
             mem64[stack + frame.e0] = t0
             t0 := r_s4
@@ -2598,20 +2598,20 @@ buf_append_i64:
             t0 = zext8(t0)
             addr_stack @t1, frame.l6
             mem8[t1 + r_s0] = t0
-        // @loc user/milotic/runner_core.hydro:558
+        // @loc runner_core.hydro:558
             r_s0 += 1
-        // @loc user/milotic/runner_core.hydro:559
+        // @loc runner_core.hydro:559
             r_s1 := r_s3
             goto .L6
             .L7:
-        // @loc user/milotic/runner_core.hydro:561
+        // @loc runner_core.hydro:561
             .L8:
             if r_s0 <=u 0 then
                 goto .L9
             end
-        // @loc user/milotic/runner_core.hydro:562
+        // @loc runner_core.hydro:562
             r_s0 -= 1
-        // @loc user/milotic/runner_core.hydro:563
+        // @loc runner_core.hydro:563
             a0 = mem64[stack + frame.l0]
             a1 := r_s2
             a2 = mem64[stack + frame.l2]
@@ -2623,7 +2623,7 @@ buf_append_i64:
             r_s2 := t0
             goto .L8
             .L9:
-        // @loc user/milotic/runner_core.hydro:565
+        // @loc runner_core.hydro:565
             t0 := r_s2
             r0 := t0
         .ret:
@@ -2631,8 +2631,8 @@ buf_append_i64:
         ret
     end
 
-// @hydro-local is_ident_start b u8 user/milotic/runner_core.hydro 568 1 0 0 1 7
-// @loc user/milotic/runner_core.hydro:568
+// @hydro-local is_ident_start b u8 runner_core.hydro 568 1 0 0 1 7
+// @loc runner_core.hydro:568
 align 4
 is_ident_start:
     do
@@ -2643,7 +2643,7 @@ is_ident_start:
         frame save abi.s0, align 16
             r_s0 := a0
             r_s0 = zext8(r_s0)
-        // @loc user/milotic/runner_core.hydro:569
+        // @loc runner_core.hydro:569
             t0 := r_s0
             t1 = 97
             if t0 >=u t1 then
@@ -2701,8 +2701,8 @@ is_ident_start:
         ret
     end
 
-// @hydro-local is_ident_cont b u8 user/milotic/runner_core.hydro 572 1 0 0 1 7
-// @loc user/milotic/runner_core.hydro:572
+// @hydro-local is_ident_cont b u8 runner_core.hydro 572 1 0 0 1 7
+// @loc runner_core.hydro:572
 align 4
 is_ident_cont:
     do
@@ -2713,7 +2713,7 @@ is_ident_cont:
         frame save abi.lr, abi.s0, align 16
             r_s0 := a0
             r_s0 = zext8(r_s0)
-        // @loc user/milotic/runner_core.hydro:573
+        // @loc runner_core.hydro:573
             t0 := r_s0
             t1 = 97
             if t0 >=u t1 then
@@ -2793,23 +2793,23 @@ is_ident_cont:
         ret
     end
 
-// @hydro-local parse_bundle_manifest toml_ptr const*u8 user/milotic/runner_core.hydro 582 0 0 0 8 3
-// @hydro-local parse_bundle_manifest toml_len u64 user/milotic/runner_core.hydro 582 0 0 8 8 3
-// @hydro-local parse_bundle_manifest out_files *BundleFiles user/milotic/runner_core.hydro 582 1 2 0 8 7
-// @hydro-local parse_bundle_manifest out_names *BundleManifestNames user/milotic/runner_core.hydro 582 1 1 0 8 7
-// @hydro-local parse_bundle_manifest tp toml.TomlParser user/milotic/runner_core.hydro 602 0 0 16 32 2
-// @hydro-local parse_bundle_manifest ev toml.TomlEvent user/milotic/runner_core.hydro 603 0 0 48 56 2
-// @hydro-local parse_bundle_manifest kind i64 user/milotic/runner_core.hydro 606 0 0 104 8 2
-// @hydro-local parse_bundle_manifest sptr const*u8 user/milotic/runner_core.hydro 611 0 0 112 8 2
-// @hydro-local parse_bundle_manifest kp const*u8 user/milotic/runner_core.hydro 621 1 3 0 8 6
-// @hydro-local parse_bundle_manifest kl u64 user/milotic/runner_core.hydro 622 1 4 0 8 6
-// @hydro-local parse_bundle_manifest vp const*u8 user/milotic/runner_core.hydro 623 0 0 120 8 2
-// @hydro-local parse_bundle_manifest vl u64 user/milotic/runner_core.hydro 624 1 0 0 8 6
-// @hydro-local parse_bundle_manifest c u64 user/milotic/runner_core.hydro 626 0 0 128 8 2
-// @hydro-local parse_bundle_manifest c u64 user/milotic/runner_core.hydro 631 0 0 136 8 2
-// @hydro-local parse_bundle_manifest c u64 user/milotic/runner_core.hydro 636 0 0 144 8 2
-// @hydro-local parse_bundle_manifest c u64 user/milotic/runner_core.hydro 641 0 0 152 8 2
-// @loc user/milotic/runner_core.hydro:582
+// @hydro-local parse_bundle_manifest toml_ptr const*u8 runner_core.hydro 582 0 0 0 8 3
+// @hydro-local parse_bundle_manifest toml_len u64 runner_core.hydro 582 0 0 8 8 3
+// @hydro-local parse_bundle_manifest out_files *BundleFiles runner_core.hydro 582 1 2 0 8 7
+// @hydro-local parse_bundle_manifest out_names *BundleManifestNames runner_core.hydro 582 1 1 0 8 7
+// @hydro-local parse_bundle_manifest tp toml.TomlParser runner_core.hydro 602 0 0 16 32 2
+// @hydro-local parse_bundle_manifest ev toml.TomlEvent runner_core.hydro 603 0 0 48 56 2
+// @hydro-local parse_bundle_manifest kind i64 runner_core.hydro 606 0 0 104 8 2
+// @hydro-local parse_bundle_manifest sptr const*u8 runner_core.hydro 611 0 0 112 8 2
+// @hydro-local parse_bundle_manifest kp const*u8 runner_core.hydro 621 1 3 0 8 6
+// @hydro-local parse_bundle_manifest kl u64 runner_core.hydro 622 1 4 0 8 6
+// @hydro-local parse_bundle_manifest vp const*u8 runner_core.hydro 623 0 0 120 8 2
+// @hydro-local parse_bundle_manifest vl u64 runner_core.hydro 624 1 0 0 8 6
+// @hydro-local parse_bundle_manifest c u64 runner_core.hydro 626 0 0 128 8 2
+// @hydro-local parse_bundle_manifest c u64 runner_core.hydro 631 0 0 136 8 2
+// @hydro-local parse_bundle_manifest c u64 runner_core.hydro 636 0 0 144 8 2
+// @hydro-local parse_bundle_manifest c u64 runner_core.hydro 641 0 0 152 8 2
+// @loc runner_core.hydro:582
 align 4
 parse_bundle_manifest:
     do
@@ -2822,19 +2822,19 @@ parse_bundle_manifest:
             mem64[stack + frame.l1] = a1
             r_s2 := a2
             r_s1 := a3
-        // @loc user/milotic/runner_core.hydro:583
+        // @loc runner_core.hydro:583
             t0 = 0
             mem32[r_s2 + 80] = t0
-        // @loc user/milotic/runner_core.hydro:584
+        // @loc runner_core.hydro:584
             t0 = 0
             mem32[r_s2 + 84] = t0
-        // @loc user/milotic/runner_core.hydro:585
+        // @loc runner_core.hydro:585
             t0 = 0
             mem32[r_s2 + 88] = t0
-        // @loc user/milotic/runner_core.hydro:586
+        // @loc runner_core.hydro:586
             t0 = 0
             mem32[r_s2 + 92] = t0
-        // @loc user/milotic/runner_core.hydro:589
+        // @loc runner_core.hydro:589
             t0 := r_s1
             t0 += 16
             mem64[stack + frame.e0] = t0
@@ -2846,10 +2846,10 @@ parse_bundle_manifest:
             a1 := t0
             a2 = 9
             invoke copy_bytes
-        // @loc user/milotic/runner_core.hydro:590
+        // @loc runner_core.hydro:590
             t0 = 9
             mem32[r_s1] = t0
-        // @loc user/milotic/runner_core.hydro:591
+        // @loc runner_core.hydro:591
             t0 := r_s1
             t0 += 48
             mem64[stack + frame.e0] = t0
@@ -2861,10 +2861,10 @@ parse_bundle_manifest:
             a1 := t0
             a2 = 9
             invoke copy_bytes
-        // @loc user/milotic/runner_core.hydro:592
+        // @loc runner_core.hydro:592
             t0 = 9
             mem32[r_s1 + 4] = t0
-        // @loc user/milotic/runner_core.hydro:593
+        // @loc runner_core.hydro:593
             t0 := r_s1
             t0 += 80
             mem64[stack + frame.e0] = t0
@@ -2876,10 +2876,10 @@ parse_bundle_manifest:
             a1 := t0
             a2 = 8
             invoke copy_bytes
-        // @loc user/milotic/runner_core.hydro:594
+        // @loc runner_core.hydro:594
             t0 = 8
             mem32[r_s1 + 8] = t0
-        // @loc user/milotic/runner_core.hydro:595
+        // @loc runner_core.hydro:595
             t0 := r_s1
             t0 += 112
             mem64[stack + frame.e0] = t0
@@ -2891,10 +2891,10 @@ parse_bundle_manifest:
             a1 := t0
             a2 = 8
             invoke copy_bytes
-        // @loc user/milotic/runner_core.hydro:596
+        // @loc runner_core.hydro:596
             t0 = 8
             mem32[r_s1 + 12] = t0
-        // @loc user/milotic/runner_core.hydro:598
+        // @loc runner_core.hydro:598
             t0 = mem64[stack + frame.l0]
             if t0 == 0 then
                 goto .L21
@@ -2904,21 +2904,21 @@ parse_bundle_manifest:
                 goto .L20
             end
             .L21:
-        // @loc user/milotic/runner_core.hydro:599
+        // @loc runner_core.hydro:599
             goto .ret
             .L20:
-        // @loc user/milotic/runner_core.hydro:602
-        // @loc user/milotic/runner_core.hydro:603
-        // @loc user/milotic/runner_core.hydro:604
+        // @loc runner_core.hydro:602
+        // @loc runner_core.hydro:603
+        // @loc runner_core.hydro:604
             addr_stack @t0, frame.l4
             a0 := t0
             a1 = mem64[stack + frame.l0]
             t0 = mem64[stack + frame.l1]
             a2 := t0
             invoke toml.init
-        // @loc user/milotic/runner_core.hydro:605
+        // @loc runner_core.hydro:605
             .L22:
-        // @loc user/milotic/runner_core.hydro:606
+        // @loc runner_core.hydro:606
             addr_stack @t0, frame.l4
             a0 := t0
             addr_stack @t0, frame.l5
@@ -2926,21 +2926,21 @@ parse_bundle_manifest:
             invoke toml.next
             t0 := r0
             mem64[stack + frame.l6] = t0
-        // @loc user/milotic/runner_core.hydro:607
+        // @loc runner_core.hydro:607
             t0 = mem64[stack + frame.l6]
             if t0 == 0 then
-        // @loc user/milotic/runner_core.hydro:608
+        // @loc runner_core.hydro:608
             goto .L23
             else
-        // @loc user/milotic/runner_core.hydro:609
+        // @loc runner_core.hydro:609
             t0 = mem64[stack + frame.l6]
             movi @t1, 18446744073709551615
             if t0 == t1 then
-        // @loc user/milotic/runner_core.hydro:611
+        // @loc runner_core.hydro:611
             addr_stack @t0, frame.l4
             t0 = mem64[t0]
             mem64[stack + frame.l7] = t0
-        // @loc user/milotic/runner_core.hydro:612
+        // @loc runner_core.hydro:612
             .L24:
             addr_stack @t0, frame.l4
             t0 = mem64[t0 + 16]
@@ -2959,7 +2959,7 @@ parse_bundle_manifest:
             if t0 == 10 then
                 goto .L25
             end
-        // @loc user/milotic/runner_core.hydro:613
+        // @loc runner_core.hydro:613
             addr_stack @t0, frame.l4
             t0 += 16
             mem64[stack + frame.e0] = t0
@@ -2969,7 +2969,7 @@ parse_bundle_manifest:
             mem64[t1] = t0
             goto .L24
             .L25:
-        // @loc user/milotic/runner_core.hydro:615
+        // @loc runner_core.hydro:615
             addr_stack @t0, frame.l4
             t0 = mem64[t0 + 16]
             mem64[stack + frame.e0] = t0
@@ -2978,7 +2978,7 @@ parse_bundle_manifest:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 <u t1 then
-        // @loc user/milotic/runner_core.hydro:616
+        // @loc runner_core.hydro:616
             addr_stack @t0, frame.l4
             t0 += 16
             mem64[stack + frame.e0] = t0
@@ -2986,7 +2986,7 @@ parse_bundle_manifest:
             t0 += 1
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
-        // @loc user/milotic/runner_core.hydro:617
+        // @loc runner_core.hydro:617
             addr_stack @t0, frame.l4
             t0 += 24
             mem64[stack + frame.e0] = t0
@@ -2995,29 +2995,29 @@ parse_bundle_manifest:
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
             end
-        // @loc user/milotic/runner_core.hydro:619
+        // @loc runner_core.hydro:619
             goto .L22
             else
-        // @loc user/milotic/runner_core.hydro:620
+        // @loc runner_core.hydro:620
             t0 = mem64[stack + frame.l6]
             if t0 == 2 then
-        // @loc user/milotic/runner_core.hydro:621
+        // @loc runner_core.hydro:621
             addr_stack @t0, frame.l5
             t0 = mem64[t0 + 16]
             r_s3 := t0
-        // @loc user/milotic/runner_core.hydro:622
+        // @loc runner_core.hydro:622
             addr_stack @t0, frame.l5
             t0 = mem64[t0 + 24]
             r_s4 := t0
-        // @loc user/milotic/runner_core.hydro:623
+        // @loc runner_core.hydro:623
             addr_stack @t0, frame.l5
             t0 = mem64[t0 + 32]
             mem64[stack + frame.l10] = t0
-        // @loc user/milotic/runner_core.hydro:624
+        // @loc runner_core.hydro:624
             addr_stack @t0, frame.l5
             t0 = mem64[t0 + 40]
             r_s0 := t0
-        // @loc user/milotic/runner_core.hydro:625
+        // @loc runner_core.hydro:625
             a0 := r_s3
             a1 := r_s4
             addr.near @t0, _hstr_1709
@@ -3026,16 +3026,16 @@ parse_bundle_manifest:
             invoke mtypes.bytes_equal
             t0 := r0
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:626
+        // @loc runner_core.hydro:626
             t0 := r_s0
             mem64[stack + frame.l12] = t0
-        // @loc user/milotic/runner_core.hydro:627
+        // @loc runner_core.hydro:627
             t0 = mem64[stack + frame.l12]
             if t0 >u 47 then
             t0 = 47
             mem64[stack + frame.l12] = t0
             end
-        // @loc user/milotic/runner_core.hydro:628
+        // @loc runner_core.hydro:628
             t0 := r_s2
             t0 += 96
             mem64[stack + frame.e0] = t0
@@ -3046,12 +3046,12 @@ parse_bundle_manifest:
             a1 = mem64[stack + frame.l10]
             a2 = mem64[stack + frame.l12]
             invoke copy_bytes
-        // @loc user/milotic/runner_core.hydro:629
+        // @loc runner_core.hydro:629
             t0 = mem64[stack + frame.l12]
             t0:32 := t0:32
             mem32[r_s2 + 80] = t0
             else
-        // @loc user/milotic/runner_core.hydro:630
+        // @loc runner_core.hydro:630
             a0 := r_s3
             a1 := r_s4
             addr.near @t0, _hstr_1744
@@ -3060,16 +3060,16 @@ parse_bundle_manifest:
             invoke mtypes.bytes_equal
             t0 := r0
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:631
+        // @loc runner_core.hydro:631
             t0 := r_s0
             mem64[stack + frame.l13] = t0
-        // @loc user/milotic/runner_core.hydro:632
+        // @loc runner_core.hydro:632
             t0 = mem64[stack + frame.l13]
             if t0 >u 47 then
             t0 = 47
             mem64[stack + frame.l13] = t0
             end
-        // @loc user/milotic/runner_core.hydro:633
+        // @loc runner_core.hydro:633
             t0 := r_s2
             t0 += 144
             mem64[stack + frame.e0] = t0
@@ -3080,12 +3080,12 @@ parse_bundle_manifest:
             a1 = mem64[stack + frame.l10]
             a2 = mem64[stack + frame.l13]
             invoke copy_bytes
-        // @loc user/milotic/runner_core.hydro:634
+        // @loc runner_core.hydro:634
             t0 = mem64[stack + frame.l13]
             t0:32 := t0:32
             mem32[r_s2 + 84] = t0
             else
-        // @loc user/milotic/runner_core.hydro:635
+        // @loc runner_core.hydro:635
             a0 := r_s3
             a1 := r_s4
             addr.near @t0, _hstr_1779
@@ -3094,16 +3094,16 @@ parse_bundle_manifest:
             invoke mtypes.bytes_equal
             t0 := r0
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:636
+        // @loc runner_core.hydro:636
             t0 := r_s0
             mem64[stack + frame.l14] = t0
-        // @loc user/milotic/runner_core.hydro:637
+        // @loc runner_core.hydro:637
             t0 = mem64[stack + frame.l14]
             if t0 >u 127 then
             t0 = 127
             mem64[stack + frame.l14] = t0
             end
-        // @loc user/milotic/runner_core.hydro:638
+        // @loc runner_core.hydro:638
             t0 := r_s2
             t0 += 192
             mem64[stack + frame.e0] = t0
@@ -3114,12 +3114,12 @@ parse_bundle_manifest:
             a1 = mem64[stack + frame.l10]
             a2 = mem64[stack + frame.l14]
             invoke copy_bytes
-        // @loc user/milotic/runner_core.hydro:639
+        // @loc runner_core.hydro:639
             t0 = mem64[stack + frame.l14]
             t0:32 := t0:32
             mem32[r_s2 + 88] = t0
             else
-        // @loc user/milotic/runner_core.hydro:640
+        // @loc runner_core.hydro:640
             a0 := r_s3
             a1 := r_s4
             addr.near @t0, _hstr_1814
@@ -3128,16 +3128,16 @@ parse_bundle_manifest:
             invoke mtypes.bytes_equal
             t0 := r0
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:641
+        // @loc runner_core.hydro:641
             t0 := r_s0
             mem64[stack + frame.l15] = t0
-        // @loc user/milotic/runner_core.hydro:642
+        // @loc runner_core.hydro:642
             t0 = mem64[stack + frame.l15]
             if t0 >u 31 then
             t0 = 31
             mem64[stack + frame.l15] = t0
             end
-        // @loc user/milotic/runner_core.hydro:643
+        // @loc runner_core.hydro:643
             t0 := r_s2
             t0 += 320
             mem64[stack + frame.e0] = t0
@@ -3148,12 +3148,12 @@ parse_bundle_manifest:
             a1 = mem64[stack + frame.l10]
             a2 = mem64[stack + frame.l15]
             invoke copy_bytes
-        // @loc user/milotic/runner_core.hydro:644
+        // @loc runner_core.hydro:644
             t0 = mem64[stack + frame.l15]
             t0:32 := t0:32
             mem32[r_s2 + 92] = t0
             else
-        // @loc user/milotic/runner_core.hydro:645
+        // @loc runner_core.hydro:645
             a0 := r_s3
             a1 := r_s4
             addr.near @t0, _hstr_1849
@@ -3170,7 +3170,7 @@ parse_bundle_manifest:
             if r_s0 >=u 32 then
                 goto .L26
             end
-        // @loc user/milotic/runner_core.hydro:646
+        // @loc runner_core.hydro:646
             t0 := r_s1
             t0 += 16
             mem64[stack + frame.e0] = t0
@@ -3181,13 +3181,13 @@ parse_bundle_manifest:
             a1 = mem64[stack + frame.l10]
             a2 := r_s0
             invoke copy_bytes
-        // @loc user/milotic/runner_core.hydro:647
+        // @loc runner_core.hydro:647
             t0 := r_s0
             t0:32 := t0:32
             mem32[r_s1] = t0
             goto .L27
             .L26:
-        // @loc user/milotic/runner_core.hydro:648
+        // @loc runner_core.hydro:648
             a0 := r_s3
             a1 := r_s4
             addr.near @t0, _hstr_1881
@@ -3204,7 +3204,7 @@ parse_bundle_manifest:
             if r_s0 >=u 32 then
                 goto .L28
             end
-        // @loc user/milotic/runner_core.hydro:649
+        // @loc runner_core.hydro:649
             t0 := r_s1
             t0 += 48
             mem64[stack + frame.e0] = t0
@@ -3215,13 +3215,13 @@ parse_bundle_manifest:
             a1 = mem64[stack + frame.l10]
             a2 := r_s0
             invoke copy_bytes
-        // @loc user/milotic/runner_core.hydro:650
+        // @loc runner_core.hydro:650
             t0 := r_s0
             t0:32 := t0:32
             mem32[r_s1 + 4] = t0
             goto .L29
             .L28:
-        // @loc user/milotic/runner_core.hydro:651
+        // @loc runner_core.hydro:651
             a0 := r_s3
             a1 := r_s4
             addr.near @t0, _hstr_1913
@@ -3238,7 +3238,7 @@ parse_bundle_manifest:
             if r_s0 >=u 32 then
                 goto .L30
             end
-        // @loc user/milotic/runner_core.hydro:652
+        // @loc runner_core.hydro:652
             t0 := r_s1
             t0 += 80
             mem64[stack + frame.e0] = t0
@@ -3249,13 +3249,13 @@ parse_bundle_manifest:
             a1 = mem64[stack + frame.l10]
             a2 := r_s0
             invoke copy_bytes
-        // @loc user/milotic/runner_core.hydro:653
+        // @loc runner_core.hydro:653
             t0 := r_s0
             t0:32 := t0:32
             mem32[r_s1 + 8] = t0
             goto .L31
             .L30:
-        // @loc user/milotic/runner_core.hydro:654
+        // @loc runner_core.hydro:654
             a0 := r_s3
             a1 := r_s4
             addr.near @t0, _hstr_1945
@@ -3272,7 +3272,7 @@ parse_bundle_manifest:
             if r_s0 >=u 32 then
                 goto .L32
             end
-        // @loc user/milotic/runner_core.hydro:655
+        // @loc runner_core.hydro:655
             t0 := r_s1
             t0 += 112
             mem64[stack + frame.e0] = t0
@@ -3283,7 +3283,7 @@ parse_bundle_manifest:
             a1 = mem64[stack + frame.l10]
             a2 := r_s0
             invoke copy_bytes
-        // @loc user/milotic/runner_core.hydro:656
+        // @loc runner_core.hydro:656
             t0 := r_s0
             t0:32 := t0:32
             mem32[r_s1 + 12] = t0
@@ -3305,11 +3305,11 @@ parse_bundle_manifest:
         ret
     end
 
-// @hydro-local load_bundle_files archive_ptr const*u8 user/milotic/runner_core.hydro 663 1 1 0 8 7
-// @hydro-local load_bundle_files archive_len u64 user/milotic/runner_core.hydro 663 1 2 0 8 7
-// @hydro-local load_bundle_files out *BundleFiles user/milotic/runner_core.hydro 663 1 0 0 8 7
-// @hydro-local load_bundle_files names BundleManifestNames user/milotic/runner_core.hydro 679 0 0 0 144 2
-// @loc user/milotic/runner_core.hydro:663
+// @hydro-local load_bundle_files archive_ptr const*u8 runner_core.hydro 663 1 1 0 8 7
+// @hydro-local load_bundle_files archive_len u64 runner_core.hydro 663 1 2 0 8 7
+// @hydro-local load_bundle_files out *BundleFiles runner_core.hydro 663 1 0 0 8 7
+// @hydro-local load_bundle_files names BundleManifestNames runner_core.hydro 679 0 0 0 144 2
+// @loc runner_core.hydro:663
 align 4
 load_bundle_files:
     do
@@ -3321,43 +3321,43 @@ load_bundle_files:
             r_s1 := a0
             r_s2 := a1
             r_s0 := a2
-        // @loc user/milotic/runner_core.hydro:664
+        // @loc runner_core.hydro:664
             t0 = 0
             mem64[r_s0] = t0
-        // @loc user/milotic/runner_core.hydro:665
+        // @loc runner_core.hydro:665
             t0 = 0
             mem64[r_s0 + 8] = t0
-        // @loc user/milotic/runner_core.hydro:666
+        // @loc runner_core.hydro:666
             t0 = 0
             mem64[r_s0 + 16] = t0
-        // @loc user/milotic/runner_core.hydro:667
+        // @loc runner_core.hydro:667
             t0 = 0
             mem64[r_s0 + 24] = t0
-        // @loc user/milotic/runner_core.hydro:668
+        // @loc runner_core.hydro:668
             t0 = 0
             mem64[r_s0 + 32] = t0
-        // @loc user/milotic/runner_core.hydro:669
+        // @loc runner_core.hydro:669
             t0 = 0
             mem64[r_s0 + 40] = t0
-        // @loc user/milotic/runner_core.hydro:670
+        // @loc runner_core.hydro:670
             t0 = 0
             mem64[r_s0 + 48] = t0
-        // @loc user/milotic/runner_core.hydro:671
+        // @loc runner_core.hydro:671
             t0 = 0
             mem64[r_s0 + 56] = t0
-        // @loc user/milotic/runner_core.hydro:672
+        // @loc runner_core.hydro:672
             t0 = 0
             mem64[r_s0 + 64] = t0
-        // @loc user/milotic/runner_core.hydro:673
+        // @loc runner_core.hydro:673
             t0 = 0
             mem64[r_s0 + 72] = t0
-        // @loc user/milotic/runner_core.hydro:674
+        // @loc runner_core.hydro:674
             t0 = 0
             mem32[r_s0 + 80] = t0
-        // @loc user/milotic/runner_core.hydro:675
+        // @loc runner_core.hydro:675
             t0 = 0
             mem32[r_s0 + 84] = t0
-        // @loc user/milotic/runner_core.hydro:677
+        // @loc runner_core.hydro:677
             a0 := r_s1
             a1 := r_s2
             addr.near @t0, _hstr_2048
@@ -3382,8 +3382,8 @@ load_bundle_files:
             end
             invoke grd1.find
             t0 := r0
-        // @loc user/milotic/runner_core.hydro:679
-        // @loc user/milotic/runner_core.hydro:680
+        // @loc runner_core.hydro:679
+        // @loc runner_core.hydro:680
             t0 = mem64[r_s0]
             a0 := t0
             t0 = mem64[r_s0 + 8]
@@ -3392,7 +3392,7 @@ load_bundle_files:
             addr_stack @t0, frame.l3
             a3 := t0
             invoke parse_bundle_manifest
-        // @loc user/milotic/runner_core.hydro:682
+        // @loc runner_core.hydro:682
             a0 := r_s1
             a1 := r_s2
             addr_stack @t0, frame.l3
@@ -3425,7 +3425,7 @@ load_bundle_files:
             end
             invoke grd1.find
             t0 := r0
-        // @loc user/milotic/runner_core.hydro:683
+        // @loc runner_core.hydro:683
             a0 := r_s1
             a1 := r_s2
             addr_stack @t0, frame.l3
@@ -3458,7 +3458,7 @@ load_bundle_files:
             end
             invoke grd1.find
             t0 := r0
-        // @loc user/milotic/runner_core.hydro:684
+        // @loc runner_core.hydro:684
             a0 := r_s1
             a1 := r_s2
             addr_stack @t0, frame.l3
@@ -3491,7 +3491,7 @@ load_bundle_files:
             end
             invoke grd1.find
             t0 := r0
-        // @loc user/milotic/runner_core.hydro:685
+        // @loc runner_core.hydro:685
             a0 := r_s1
             a1 := r_s2
             addr_stack @t0, frame.l3
@@ -3524,7 +3524,7 @@ load_bundle_files:
             end
             invoke grd1.find
             t0 := r0
-        // @loc user/milotic/runner_core.hydro:687
+        // @loc runner_core.hydro:687
             t0 = mem64[r_s0 + 16]
             t1 = 0
             if t0 ~= t1 then
@@ -3549,20 +3549,20 @@ load_bundle_files:
         ret
     end
 
-// @hydro-local init runner *RunnerState user/milotic/runner_core.hydro 694 1 0 0 8 7
-// @hydro-local init arena_base u64 user/milotic/runner_core.hydro 694 1 2 0 8 7
-// @hydro-local init syspage_ptr u64 user/milotic/runner_core.hydro 694 1 4 0 8 7
-// @hydro-local init extra_kind u32 user/milotic/runner_core.hydro 694 0 0 0 4 3
-// @hydro-local init cur u64 user/milotic/runner_core.hydro 842 1 1 0 8 6
-// @hydro-local init nodes_ptr *mtypes.Node user/milotic/runner_core.hydro 843 0 0 8 8 2
-// @hydro-local init strings_ptr *u8 user/milotic/runner_core.hydro 846 0 0 16 8 2
-// @hydro-local init rules_ptr *mtypes.CssRule user/milotic/runner_core.hydro 849 0 0 24 8 2
-// @hydro-local init decls_ptr *mtypes.StyleDecl user/milotic/runner_core.hydro 852 0 0 32 8 2
-// @hydro-local init tracks_ptr *mtypes.GridTrack user/milotic/runner_core.hydro 855 0 0 40 8 2
-// @hydro-local init graphs_ptr *mtypes.GraphData user/milotic/runner_core.hydro 858 0 0 48 8 2
-// @hydro-local init previews_ptr *mtypes.PreviewSpec user/milotic/runner_core.hydro 861 0 0 56 8 2
-// @hydro-local init arena_end u64 user/milotic/runner_core.hydro 868 1 3 0 8 6
-// @loc user/milotic/runner_core.hydro:694
+// @hydro-local init runner *RunnerState runner_core.hydro 694 1 0 0 8 7
+// @hydro-local init arena_base u64 runner_core.hydro 694 1 2 0 8 7
+// @hydro-local init syspage_ptr u64 runner_core.hydro 694 1 4 0 8 7
+// @hydro-local init extra_kind u32 runner_core.hydro 694 0 0 0 4 3
+// @hydro-local init cur u64 runner_core.hydro 842 1 1 0 8 6
+// @hydro-local init nodes_ptr *mtypes.Node runner_core.hydro 843 0 0 8 8 2
+// @hydro-local init strings_ptr *u8 runner_core.hydro 846 0 0 16 8 2
+// @hydro-local init rules_ptr *mtypes.CssRule runner_core.hydro 849 0 0 24 8 2
+// @hydro-local init decls_ptr *mtypes.StyleDecl runner_core.hydro 852 0 0 32 8 2
+// @hydro-local init tracks_ptr *mtypes.GridTrack runner_core.hydro 855 0 0 40 8 2
+// @hydro-local init graphs_ptr *mtypes.GraphData runner_core.hydro 858 0 0 48 8 2
+// @hydro-local init previews_ptr *mtypes.PreviewSpec runner_core.hydro 861 0 0 56 8 2
+// @hydro-local init arena_end u64 runner_core.hydro 868 1 3 0 8 6
+// @loc runner_core.hydro:694
 align 4
 init:
     do
@@ -3577,236 +3577,236 @@ init:
             t0 := a3
             t0:32 := t0:32
             mem64[stack + frame.l3] = t0
-        // @loc user/milotic/runner_core.hydro:695
+        // @loc runner_core.hydro:695
             t0 := r_s4
             mem64[r_s0 + 12576] = t0
-        // @loc user/milotic/runner_core.hydro:696
+        // @loc runner_core.hydro:696
             t0 := r_s2
             mem64[r_s0 + 12584] = t0
-        // @loc user/milotic/runner_core.hydro:697
+        // @loc runner_core.hydro:697
             t0 = 0
             mem64[r_s0 + 12616] = t0
-        // @loc user/milotic/runner_core.hydro:698
+        // @loc runner_core.hydro:698
             t0 = 0
             mem64[r_s0 + 12624] = t0
-        // @loc user/milotic/runner_core.hydro:699
+        // @loc runner_core.hydro:699
             t0 = 1
             t0 = -t0
             t0 = sext32(t0)
             mem32[r_s0 + 12632] = t0
-        // @loc user/milotic/runner_core.hydro:700
+        // @loc runner_core.hydro:700
             t0 = 1
             t0 = -t0
             t0 = sext32(t0)
             mem32[r_s0 + 12636] = t0
-        // @loc user/milotic/runner_core.hydro:701
+        // @loc runner_core.hydro:701
             t0 = 0
             mem32[r_s0 + 12640] = t0
-        // @loc user/milotic/runner_core.hydro:702
+        // @loc runner_core.hydro:702
             t0 = 0
             mem32[r_s0 + 12644] = t0
-        // @loc user/milotic/runner_core.hydro:703
+        // @loc runner_core.hydro:703
             t0 = 0
             t0:32 := t0:32
             mem32[r_s0 + 12648] = t0
-        // @loc user/milotic/runner_core.hydro:704
+        // @loc runner_core.hydro:704
             t0 = 0
             t0:32 := t0:32
             mem32[r_s0 + 12652] = t0
-        // @loc user/milotic/runner_core.hydro:705
+        // @loc runner_core.hydro:705
             movi @t0, 65536
             t0:32 := t0:32
             mem32[r_s0 + 12656] = t0
-        // @loc user/milotic/runner_core.hydro:706
+        // @loc runner_core.hydro:706
             t0 = 800
             mem32[r_s0 + 12660] = t0
-        // @loc user/milotic/runner_core.hydro:707
+        // @loc runner_core.hydro:707
             t0 = 540
             mem32[r_s0 + 12664] = t0
-        // @loc user/milotic/runner_core.hydro:708
+        // @loc runner_core.hydro:708
             t0 = 1
             t0:32 := t0:32
             mem32[r_s0 + 12668] = t0
-        // @loc user/milotic/runner_core.hydro:709
+        // @loc runner_core.hydro:709
             t0 = 1
             mem32[r_s0 + 12672] = t0
-        // @loc user/milotic/runner_core.hydro:710
+        // @loc runner_core.hydro:710
             t0 = 1
             mem32[r_s0 + 12676] = t0
-        // @loc user/milotic/runner_core.hydro:711
+        // @loc runner_core.hydro:711
             t0 = 1
             mem32[r_s0 + 12680] = t0
-        // @loc user/milotic/runner_core.hydro:712
+        // @loc runner_core.hydro:712
             t0 = 0
             mem32[r_s0 + 12684] = t0
-        // @loc user/milotic/runner_core.hydro:713
+        // @loc runner_core.hydro:713
             t0 = 0
             mem32[r_s0 + 12688] = t0
-        // @loc user/milotic/runner_core.hydro:714
+        // @loc runner_core.hydro:714
             movi @t0, 4294967295
             mem32[r_s0 + 12692] = t0
-        // @loc user/milotic/runner_core.hydro:715
+        // @loc runner_core.hydro:715
             movi @t0, 4294967295
             mem32[r_s0 + 12696] = t0
-        // @loc user/milotic/runner_core.hydro:716
+        // @loc runner_core.hydro:716
             t0 = 0
             mem32[r_s0 + 12700] = t0
-        // @loc user/milotic/runner_core.hydro:717
+        // @loc runner_core.hydro:717
             t0 = 0
             mem32[r_s0 + 12704] = t0
-        // @loc user/milotic/runner_core.hydro:718
+        // @loc runner_core.hydro:718
             t0 = mem64[stack + frame.l3]
             mem32[r_s0 + 12708] = t0
-        // @loc user/milotic/runner_core.hydro:719
+        // @loc runner_core.hydro:719
             t0 = 0
             mem32[r_s0 + 12712] = t0
-        // @loc user/milotic/runner_core.hydro:720
+        // @loc runner_core.hydro:720
             t0 = 0
             mem32[r_s0 + 12848] = t0
-        // @loc user/milotic/runner_core.hydro:721
+        // @loc runner_core.hydro:721
             t0 = 0
             mem32[r_s0 + 12852] = t0
-        // @loc user/milotic/runner_core.hydro:722
+        // @loc runner_core.hydro:722
             t0 = 0
             mem32[r_s0 + 12856] = t0
-        // @loc user/milotic/runner_core.hydro:723
+        // @loc runner_core.hydro:723
             t0 = 0
             mem32[r_s0 + 12860] = t0
-        // @loc user/milotic/runner_core.hydro:724
+        // @loc runner_core.hydro:724
             t0 = 0
             mem32[r_s0 + 14912] = t0
-        // @loc user/milotic/runner_core.hydro:725
+        // @loc runner_core.hydro:725
             t0 = 0
             mem32[r_s0 + 14916] = t0
-        // @loc user/milotic/runner_core.hydro:726
+        // @loc runner_core.hydro:726
             t0 = 0
             mem32[r_s0 + 14984] = t0
-        // @loc user/milotic/runner_core.hydro:727
+        // @loc runner_core.hydro:727
             t0 = 0
             mem32[r_s0 + 14988] = t0
-        // @loc user/milotic/runner_core.hydro:728
+        // @loc runner_core.hydro:728
             t0 = 0
             mem32[r_s0 + 14992] = t0
-        // @loc user/milotic/runner_core.hydro:729
+        // @loc runner_core.hydro:729
             t0 = 0
             mem32[r_s0 + 14996] = t0
-        // @loc user/milotic/runner_core.hydro:730
+        // @loc runner_core.hydro:730
             t0 = 0
             mem32[r_s0 + 15192] = t0
-        // @loc user/milotic/runner_core.hydro:731
+        // @loc runner_core.hydro:731
             movi @t0, 4294967295
             mem32[r_s0 + 15196] = t0
-        // @loc user/milotic/runner_core.hydro:732
+        // @loc runner_core.hydro:732
             movi @t0, 4294967295
             mem32[r_s0 + 15200] = t0
-        // @loc user/milotic/runner_core.hydro:733
+        // @loc runner_core.hydro:733
             movi @t0, 4294967295
             mem32[r_s0 + 15204] = t0
-        // @loc user/milotic/runner_core.hydro:734
+        // @loc runner_core.hydro:734
             movi @t0, 4294967295
             mem32[r_s0 + 15208] = t0
-        // @loc user/milotic/runner_core.hydro:735
+        // @loc runner_core.hydro:735
             movi @t0, 4294967295
             mem32[r_s0 + 15212] = t0
-        // @loc user/milotic/runner_core.hydro:736
+        // @loc runner_core.hydro:736
             movi @t0, 4294967295
             mem32[r_s0 + 15216] = t0
-        // @loc user/milotic/runner_core.hydro:737
+        // @loc runner_core.hydro:737
             movi @t0, 4294967295
             mem32[r_s0 + 15220] = t0
-        // @loc user/milotic/runner_core.hydro:738
+        // @loc runner_core.hydro:738
             movi @t0, 4294967295
             mem32[r_s0 + 15224] = t0
-        // @loc user/milotic/runner_core.hydro:739
+        // @loc runner_core.hydro:739
             movi @t0, 4294967295
             mem32[r_s0 + 15228] = t0
-        // @loc user/milotic/runner_core.hydro:740
+        // @loc runner_core.hydro:740
             movi @t0, 4294967295
             mem32[r_s0 + 15232] = t0
-        // @loc user/milotic/runner_core.hydro:741
+        // @loc runner_core.hydro:741
             t0 = 0
             mem32[r_s0 + 15236] = t0
-        // @loc user/milotic/runner_core.hydro:742
+        // @loc runner_core.hydro:742
             t0 = 0
             mem32[r_s0 + 15240] = t0
-        // @loc user/milotic/runner_core.hydro:743
+        // @loc runner_core.hydro:743
             t0 = 0
             mem32[r_s0 + 15244] = t0
-        // @loc user/milotic/runner_core.hydro:744
+        // @loc runner_core.hydro:744
             t0 = 0
             mem32[r_s0 + 15248] = t0
-        // @loc user/milotic/runner_core.hydro:745
+        // @loc runner_core.hydro:745
             t0 = 0
             mem32[r_s0 + 15252] = t0
-        // @loc user/milotic/runner_core.hydro:746
+        // @loc runner_core.hydro:746
             t0 = 1
             t0 = -t0
             t0 = sext32(t0)
             mem32[r_s0 + 15256] = t0
-        // @loc user/milotic/runner_core.hydro:747
+        // @loc runner_core.hydro:747
             t0 = 0
             mem32[r_s0 + 15260] = t0
-        // @loc user/milotic/runner_core.hydro:748
+        // @loc runner_core.hydro:748
             t0 = 0
             mem32[r_s0 + 15264] = t0
-        // @loc user/milotic/runner_core.hydro:749
+        // @loc runner_core.hydro:749
             t0 = 0
             mem64[r_s0 + 15272] = t0
-        // @loc user/milotic/runner_core.hydro:750
+        // @loc runner_core.hydro:750
             t0 = 0
             mem64[r_s0 + 15280] = t0
-        // @loc user/milotic/runner_core.hydro:751
+        // @loc runner_core.hydro:751
             t0 = 1
             t0 = -t0
             t0 = sext32(t0)
             mem32[r_s0 + 15288] = t0
-        // @loc user/milotic/runner_core.hydro:752
+        // @loc runner_core.hydro:752
             t0 = 1
             t0 = -t0
             t0 = sext32(t0)
             mem32[r_s0 + 15292] = t0
-        // @loc user/milotic/runner_core.hydro:753
+        // @loc runner_core.hydro:753
             t0 = 1
             t0 = -t0
             t0 = sext32(t0)
             mem32[r_s0 + 15296] = t0
-        // @loc user/milotic/runner_core.hydro:754
+        // @loc runner_core.hydro:754
             t0 = 0
             mem32[r_s0 + 15300] = t0
-        // @loc user/milotic/runner_core.hydro:755
+        // @loc runner_core.hydro:755
             t0 = 0
             mem32[r_s0 + 15304] = t0
-        // @loc user/milotic/runner_core.hydro:756
+        // @loc runner_core.hydro:756
             t0 = 0
             mem32[r_s0 + 15308] = t0
-        // @loc user/milotic/runner_core.hydro:757
+        // @loc runner_core.hydro:757
             t0 = 1
             mem32[r_s0 + 15312] = t0
-        // @loc user/milotic/runner_core.hydro:758
+        // @loc runner_core.hydro:758
             t0 = 0
             mem32[r_s0 + 15316] = t0
-        // @loc user/milotic/runner_core.hydro:759
+        // @loc runner_core.hydro:759
             t0 = 1
             mem32[r_s0 + 15320] = t0
-        // @loc user/milotic/runner_core.hydro:760
+        // @loc runner_core.hydro:760
             t0 = 0
             mem32[r_s0 + 15324] = t0
-        // @loc user/milotic/runner_core.hydro:761
+        // @loc runner_core.hydro:761
             t0 = 48
             mem32[r_s0 + 15328] = t0
-        // @loc user/milotic/runner_core.hydro:762
+        // @loc runner_core.hydro:762
             t0 = 0
             mem32[r_s0 + 15332] = t0
-        // @loc user/milotic/runner_core.hydro:763
+        // @loc runner_core.hydro:763
             t0 = 0
             mem32[r_s0 + 15336] = t0
-        // @loc user/milotic/runner_core.hydro:764
+        // @loc runner_core.hydro:764
             t0 = 0
             mem32[r_s0 + 15340] = t0
-        // @loc user/milotic/runner_core.hydro:765
+        // @loc runner_core.hydro:765
             t0 = 0
             mem32[r_s0 + 15344] = t0
-        // @loc user/milotic/runner_core.hydro:766
+        // @loc runner_core.hydro:766
             t0 := r_s0
             t1 = 15348
             t0 += t1
@@ -3814,7 +3814,7 @@ init:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc user/milotic/runner_core.hydro:767
+        // @loc runner_core.hydro:767
             t0 := r_s0
             t1 = 15349
             t0 += t1
@@ -3822,7 +3822,7 @@ init:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc user/milotic/runner_core.hydro:768
+        // @loc runner_core.hydro:768
             t0 := r_s0
             t1 = 15350
             t0 += t1
@@ -3830,58 +3830,58 @@ init:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-        // @loc user/milotic/runner_core.hydro:769
+        // @loc runner_core.hydro:769
             t0 = 0
             mem32[r_s0 + 15352] = t0
-        // @loc user/milotic/runner_core.hydro:770
+        // @loc runner_core.hydro:770
             t0 = 0
             mem32[r_s0 + 15356] = t0
-        // @loc user/milotic/runner_core.hydro:771
+        // @loc runner_core.hydro:771
             t0 = 0
             t0:32 := t0:32
             mem32[r_s0 + 15360] = t0
-        // @loc user/milotic/runner_core.hydro:772
+        // @loc runner_core.hydro:772
             t0 = 0
             t0:32 := t0:32
             mem32[r_s0 + 15364] = t0
-        // @loc user/milotic/runner_core.hydro:773
+        // @loc runner_core.hydro:773
             movi @t0, 65536
             t0:32 := t0:32
             mem32[r_s0 + 15368] = t0
-        // @loc user/milotic/runner_core.hydro:774
+        // @loc runner_core.hydro:774
             t0 = 0
             mem32[r_s0 + 15372] = t0
-        // @loc user/milotic/runner_core.hydro:775
+        // @loc runner_core.hydro:775
             t0 = 0
             mem32[r_s0 + 15376] = t0
-        // @loc user/milotic/runner_core.hydro:776
+        // @loc runner_core.hydro:776
             t0 = 0
             mem32[r_s0 + 15380] = t0
-        // @loc user/milotic/runner_core.hydro:777
+        // @loc runner_core.hydro:777
             t0 = 0
             mem32[r_s0 + 15384] = t0
-        // @loc user/milotic/runner_core.hydro:778
+        // @loc runner_core.hydro:778
             t0 = 0
             mem32[r_s0 + 15388] = t0
-        // @loc user/milotic/runner_core.hydro:779
+        // @loc runner_core.hydro:779
             t0 = 0
             mem32[r_s0 + 15392] = t0
-        // @loc user/milotic/runner_core.hydro:780
+        // @loc runner_core.hydro:780
             t0 = 0
             mem32[r_s0 + 15396] = t0
-        // @loc user/milotic/runner_core.hydro:781
+        // @loc runner_core.hydro:781
             t0 = 0
             mem32[r_s0 + 15400] = t0
-        // @loc user/milotic/runner_core.hydro:782
+        // @loc runner_core.hydro:782
             t0 = 0
             mem32[r_s0 + 15404] = t0
-        // @loc user/milotic/runner_core.hydro:783
+        // @loc runner_core.hydro:783
             t0 = 0
             mem32[r_s0 + 15408] = t0
-        // @loc user/milotic/runner_core.hydro:784
+        // @loc runner_core.hydro:784
             t0 = 0
             mem32[r_s0 + 15412] = t0
-        // @loc user/milotic/runner_core.hydro:785
+        // @loc runner_core.hydro:785
             t0 := r_s0
             t1 = 15416
             t0 += t1
@@ -3893,19 +3893,19 @@ init:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc user/milotic/runner_core.hydro:786
+        // @loc runner_core.hydro:786
             t0 = 0
             mem32[r_s0 + 15448] = t0
-        // @loc user/milotic/runner_core.hydro:787
+        // @loc runner_core.hydro:787
             t0 = 0
             mem32[r_s0 + 15452] = t0
-        // @loc user/milotic/runner_core.hydro:788
+        // @loc runner_core.hydro:788
             t0 = 0
             mem32[r_s0 + 15456] = t0
-        // @loc user/milotic/runner_core.hydro:789
+        // @loc runner_core.hydro:789
             t0 = 0
             mem32[r_s0 + 15460] = t0
-        // @loc user/milotic/runner_core.hydro:790
+        // @loc runner_core.hydro:790
             t0 := r_s0
             t1 = 15464
             t0 += t1
@@ -3917,13 +3917,13 @@ init:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc user/milotic/runner_core.hydro:791
+        // @loc runner_core.hydro:791
             t0 = 3000
             mem32[r_s0 + 15528] = t0
-        // @loc user/milotic/runner_core.hydro:792
+        // @loc runner_core.hydro:792
             t0 = 0
             mem32[r_s0 + 15532] = t0
-        // @loc user/milotic/runner_core.hydro:793
+        // @loc runner_core.hydro:793
             t0 := r_s0
             t1 = 15536
             t0 += t1
@@ -3931,7 +3931,7 @@ init:
             t0 = 3
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc user/milotic/runner_core.hydro:794
+        // @loc runner_core.hydro:794
             t0 := r_s0
             t1 = 15536
             t0 += t1
@@ -3940,7 +3940,7 @@ init:
             t0 = 3
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc user/milotic/runner_core.hydro:795
+        // @loc runner_core.hydro:795
             t0 := r_s0
             t1 = 15536
             t0 += t1
@@ -3951,7 +3951,7 @@ init:
             t0 |= t1
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc user/milotic/runner_core.hydro:796
+        // @loc runner_core.hydro:796
             t0 := r_s0
             t1 = 15536
             t0 += t1
@@ -3960,7 +3960,7 @@ init:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc user/milotic/runner_core.hydro:797
+        // @loc runner_core.hydro:797
             t0 := r_s0
             t1 = 15536
             t0 += t1
@@ -3973,7 +3973,7 @@ init:
             t0 = 3
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc user/milotic/runner_core.hydro:798
+        // @loc runner_core.hydro:798
             t0 := r_s0
             t1 = 15536
             t0 += t1
@@ -3986,7 +3986,7 @@ init:
             t0 = 3
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc user/milotic/runner_core.hydro:799
+        // @loc runner_core.hydro:799
             t0 := r_s0
             t1 = 15536
             t0 += t1
@@ -3999,7 +3999,7 @@ init:
             t0 = 3
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc user/milotic/runner_core.hydro:800
+        // @loc runner_core.hydro:800
             t0 := r_s0
             t1 = 15536
             t0 += t1
@@ -4012,7 +4012,7 @@ init:
             t0 = 3
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc user/milotic/runner_core.hydro:801
+        // @loc runner_core.hydro:801
             t0 := r_s0
             t1 = 15536
             t0 += t1
@@ -4021,7 +4021,7 @@ init:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc user/milotic/runner_core.hydro:802
+        // @loc runner_core.hydro:802
             t0 := r_s0
             t1 = 15536
             t0 += t1
@@ -4030,7 +4030,7 @@ init:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc user/milotic/runner_core.hydro:803
+        // @loc runner_core.hydro:803
             t0 := r_s0
             t1 = 15536
             t0 += t1
@@ -4039,7 +4039,7 @@ init:
             t0 = 800
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc user/milotic/runner_core.hydro:804
+        // @loc runner_core.hydro:804
             t0 := r_s0
             t1 = 15536
             t0 += t1
@@ -4048,7 +4048,7 @@ init:
             t0 = 540
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc user/milotic/runner_core.hydro:805
+        // @loc runner_core.hydro:805
             t0 := r_s0
             t1 = 15536
             t0 += t1
@@ -4057,7 +4057,7 @@ init:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc user/milotic/runner_core.hydro:806
+        // @loc runner_core.hydro:806
             t0 := r_s0
             t1 = 15536
             t0 += t1
@@ -4066,7 +4066,7 @@ init:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc user/milotic/runner_core.hydro:807
+        // @loc runner_core.hydro:807
             t0 := r_s0
             t1 = 15536
             t0 += t1
@@ -4075,7 +4075,7 @@ init:
             t0 = 18
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc user/milotic/runner_core.hydro:808
+        // @loc runner_core.hydro:808
             t0 := r_s0
             t1 = 15536
             t0 += t1
@@ -4084,7 +4084,7 @@ init:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc user/milotic/runner_core.hydro:809
+        // @loc runner_core.hydro:809
             t0 := r_s0
             t1 = 15536
             t0 += t1
@@ -4093,7 +4093,7 @@ init:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc user/milotic/runner_core.hydro:810
+        // @loc runner_core.hydro:810
             t0 := r_s0
             t1 = 15580
             t0 += t1
@@ -4101,7 +4101,7 @@ init:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc user/milotic/runner_core.hydro:811
+        // @loc runner_core.hydro:811
             t0 := r_s0
             t1 = 15580
             t0 += t1
@@ -4110,7 +4110,7 @@ init:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc user/milotic/runner_core.hydro:812
+        // @loc runner_core.hydro:812
             t0 := r_s0
             t1 = 15580
             t0 += t1
@@ -4119,7 +4119,7 @@ init:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc user/milotic/runner_core.hydro:813
+        // @loc runner_core.hydro:813
             t0 := r_s0
             t1 = 15580
             t0 += t1
@@ -4128,75 +4128,75 @@ init:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc user/milotic/runner_core.hydro:814
+        // @loc runner_core.hydro:814
             t0 = 0
             mem32[r_s0 + 15596] = t0
-        // @loc user/milotic/runner_core.hydro:815
+        // @loc runner_core.hydro:815
             t0 = 0
             mem32[r_s0 + 15600] = t0
-        // @loc user/milotic/runner_core.hydro:816
+        // @loc runner_core.hydro:816
             t0 = 0
             mem32[r_s0 + 15604] = t0
-        // @loc user/milotic/runner_core.hydro:817
+        // @loc runner_core.hydro:817
             t0 = 0
             mem32[r_s0 + 15608] = t0
-        // @loc user/milotic/runner_core.hydro:818
+        // @loc runner_core.hydro:818
             t0 = 0
             mem32[r_s0 + 15612] = t0
-        // @loc user/milotic/runner_core.hydro:819
+        // @loc runner_core.hydro:819
             t0 = 0
             mem32[r_s0 + 15616] = t0
-        // @loc user/milotic/runner_core.hydro:820
+        // @loc runner_core.hydro:820
             t0 = 0
             mem32[r_s0 + 15620] = t0
-        // @loc user/milotic/runner_core.hydro:821
+        // @loc runner_core.hydro:821
             t0 = 0
             mem32[r_s0 + 15624] = t0
-        // @loc user/milotic/runner_core.hydro:822
+        // @loc runner_core.hydro:822
             t0 = 0
             mem32[r_s0 + 15628] = t0
-        // @loc user/milotic/runner_core.hydro:823
+        // @loc runner_core.hydro:823
             t0 = 0
             mem32[r_s0 + 15632] = t0
-        // @loc user/milotic/runner_core.hydro:824
+        // @loc runner_core.hydro:824
             t0 = 1
             t0 = -t0
             t0 = sext32(t0)
             mem32[r_s0 + 15636] = t0
-        // @loc user/milotic/runner_core.hydro:825
+        // @loc runner_core.hydro:825
             t0 = 0
             mem32[r_s0 + 15640] = t0
-        // @loc user/milotic/runner_core.hydro:826
+        // @loc runner_core.hydro:826
             t0 = 0
             mem32[r_s0 + 15644] = t0
-        // @loc user/milotic/runner_core.hydro:827
+        // @loc runner_core.hydro:827
             t0 = 0
             mem32[r_s0 + 15648] = t0
-        // @loc user/milotic/runner_core.hydro:828
+        // @loc runner_core.hydro:828
             t0 = 0
             mem32[r_s0 + 15652] = t0
-        // @loc user/milotic/runner_core.hydro:829
+        // @loc runner_core.hydro:829
             t0 = 0
             mem32[r_s0 + 15656] = t0
-        // @loc user/milotic/runner_core.hydro:830
+        // @loc runner_core.hydro:830
             t0 = 0
             mem32[r_s0 + 15660] = t0
-        // @loc user/milotic/runner_core.hydro:831
+        // @loc runner_core.hydro:831
             t0 = 0
             mem32[r_s0 + 15664] = t0
-        // @loc user/milotic/runner_core.hydro:832
+        // @loc runner_core.hydro:832
             t0 = 0
             mem32[r_s0 + 15668] = t0
-        // @loc user/milotic/runner_core.hydro:833
+        // @loc runner_core.hydro:833
             t0 = 0
             mem32[r_s0 + 15672] = t0
-        // @loc user/milotic/runner_core.hydro:834
+        // @loc runner_core.hydro:834
             t0 = 0
             mem64[r_s0 + 15680] = t0
-        // @loc user/milotic/runner_core.hydro:835
+        // @loc runner_core.hydro:835
             t0 = 0
             mem64[r_s0 + 15688] = t0
-        // @loc user/milotic/runner_core.hydro:836
+        // @loc runner_core.hydro:836
             t0 := r_s0
             t1 = 15696
             t0 += t1
@@ -4208,7 +4208,7 @@ init:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc user/milotic/runner_core.hydro:837
+        // @loc runner_core.hydro:837
             t0 := r_s0
             t1 = 15952
             t0 += t1
@@ -4220,7 +4220,7 @@ init:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc user/milotic/runner_core.hydro:838
+        // @loc runner_core.hydro:838
             t0 := r_s0
             t1 = 16208
             t0 += t1
@@ -4232,7 +4232,7 @@ init:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc user/milotic/runner_core.hydro:839
+        // @loc runner_core.hydro:839
             t0 := r_s0
             t1 = 16472
             t0 += t1
@@ -4244,7 +4244,7 @@ init:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc user/milotic/runner_core.hydro:842
+        // @loc runner_core.hydro:842
             t0 := r_s2
             t0 += 15
             mem64[stack + frame.e0] = t0
@@ -4254,10 +4254,10 @@ init:
             t0 = mem64[stack + frame.e0]
             t0 &= t1
             r_s1 := t0
-        // @loc user/milotic/runner_core.hydro:843
+        // @loc runner_core.hydro:843
             t0 := r_s1
             mem64[stack + frame.l5] = t0
-        // @loc user/milotic/runner_core.hydro:844
+        // @loc runner_core.hydro:844
             t0 := r_s1
             mem64[stack + frame.e0] = t0
             t0 = 2048
@@ -4279,10 +4279,10 @@ init:
             t0 = mem64[stack + frame.e1]
             t0 &= t1
             r_s1 := t0
-        // @loc user/milotic/runner_core.hydro:846
+        // @loc runner_core.hydro:846
             t0 := r_s1
             mem64[stack + frame.l6] = t0
-        // @loc user/milotic/runner_core.hydro:847
+        // @loc runner_core.hydro:847
             t0 := r_s1
             mem64[stack + frame.e0] = t0
             movi @t0, 65536
@@ -4299,10 +4299,10 @@ init:
             t0 = mem64[stack + frame.e1]
             t0 &= t1
             r_s1 := t0
-        // @loc user/milotic/runner_core.hydro:849
+        // @loc runner_core.hydro:849
             t0 := r_s1
             mem64[stack + frame.l7] = t0
-        // @loc user/milotic/runner_core.hydro:850
+        // @loc runner_core.hydro:850
             t0 := r_s1
             mem64[stack + frame.e0] = t0
             t0 = 1024
@@ -4324,10 +4324,10 @@ init:
             t0 = mem64[stack + frame.e1]
             t0 &= t1
             r_s1 := t0
-        // @loc user/milotic/runner_core.hydro:852
+        // @loc runner_core.hydro:852
             t0 := r_s1
             mem64[stack + frame.l8] = t0
-        // @loc user/milotic/runner_core.hydro:853
+        // @loc runner_core.hydro:853
             t0 := r_s1
             mem64[stack + frame.e0] = t0
             t0 = 3072
@@ -4349,10 +4349,10 @@ init:
             t0 = mem64[stack + frame.e1]
             t0 &= t1
             r_s1 := t0
-        // @loc user/milotic/runner_core.hydro:855
+        // @loc runner_core.hydro:855
             t0 := r_s1
             mem64[stack + frame.l9] = t0
-        // @loc user/milotic/runner_core.hydro:856
+        // @loc runner_core.hydro:856
             t0 := r_s1
             mem64[stack + frame.e0] = t0
             t0 = 256
@@ -4374,10 +4374,10 @@ init:
             t0 = mem64[stack + frame.e1]
             t0 &= t1
             r_s1 := t0
-        // @loc user/milotic/runner_core.hydro:858
+        // @loc runner_core.hydro:858
             t0 := r_s1
             mem64[stack + frame.l10] = t0
-        // @loc user/milotic/runner_core.hydro:859
+        // @loc runner_core.hydro:859
             t0 := r_s1
             mem64[stack + frame.e0] = t0
             t0 = 16
@@ -4399,10 +4399,10 @@ init:
             t0 = mem64[stack + frame.e1]
             t0 &= t1
             r_s1 := t0
-        // @loc user/milotic/runner_core.hydro:861
+        // @loc runner_core.hydro:861
             t0 := r_s1
             mem64[stack + frame.l11] = t0
-        // @loc user/milotic/runner_core.hydro:862
+        // @loc runner_core.hydro:862
             t0 := r_s1
             mem64[stack + frame.e0] = t0
             t0 = 8
@@ -4424,10 +4424,10 @@ init:
             t0 = mem64[stack + frame.e1]
             t0 &= t1
             r_s1 := t0
-        // @loc user/milotic/runner_core.hydro:864
+        // @loc runner_core.hydro:864
             t0 := r_s1
             mem64[r_s0 + 12592] = t0
-        // @loc user/milotic/runner_core.hydro:865
+        // @loc runner_core.hydro:865
             t0 := r_s1
             movi @t1, 262144
             t0 += t1
@@ -4441,26 +4441,26 @@ init:
             t0 = mem64[stack + frame.e1]
             t0 &= t1
             r_s1 := t0
-        // @loc user/milotic/runner_core.hydro:867
+        // @loc runner_core.hydro:867
             t0 := r_s1
             mem64[r_s0 + 12600] = t0
-        // @loc user/milotic/runner_core.hydro:868
+        // @loc runner_core.hydro:868
             t0 := r_s2
             movi @t1, 2621440
             t0 += t1
             r_s3 := t0
-        // @loc user/milotic/runner_core.hydro:869
+        // @loc runner_core.hydro:869
             if r_s3 >u r_s1 then
-        // @loc user/milotic/runner_core.hydro:870
+        // @loc runner_core.hydro:870
             t0 := r_s3
             t0 -= r_s1
             mem64[r_s0 + 12608] = t0
             else
-        // @loc user/milotic/runner_core.hydro:872
+        // @loc runner_core.hydro:872
             t0 = 0
             mem64[r_s0 + 12608] = t0
             end
-        // @loc user/milotic/runner_core.hydro:875
+        // @loc runner_core.hydro:875
             t0 := r_s0
             a0 := t0
             a1 = mem64[stack + frame.l5]
@@ -4477,7 +4477,7 @@ init:
             invoke milotic.init_tree
             t0 := r0
             t0:32 := t0:32
-        // @loc user/milotic/runner_core.hydro:876
+        // @loc runner_core.hydro:876
             t0 := r_s0
             t1 = 9426
             t0 += t1
@@ -4486,26 +4486,26 @@ init:
             t0 = 4
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc user/milotic/runner_core.hydro:877
+        // @loc runner_core.hydro:877
             t0 := r_s0
             a0 := t0
             a1 = 0
             a2 = 0
             a3 = 1
             invoke milotic.set_window_controls
-        // @loc user/milotic/runner_core.hydro:878
+        // @loc runner_core.hydro:878
             t0 := r_s0
             a0 := t0
             a1 = mem64[stack + frame.l10]
             a2 = 16
             invoke milotic.set_tree_graphs
-        // @loc user/milotic/runner_core.hydro:879
+        // @loc runner_core.hydro:879
             t0 := r_s0
             a0 := t0
             a1 = mem64[stack + frame.l11]
             a2 = 8
             invoke milotic.set_tree_previews
-        // @loc user/milotic/runner_core.hydro:880
+        // @loc runner_core.hydro:880
             t0 := r_s0
             t1 = 10448
             t0 += t1
@@ -4524,7 +4524,7 @@ init:
             invoke milotic.init_stylesheet
             t0 := r0
             t0:32 := t0:32
-        // @loc user/milotic/runner_core.hydro:881
+        // @loc runner_core.hydro:881
             t0 := r_s0
             t1 = 10448
             t0 += t1
@@ -4532,7 +4532,7 @@ init:
             a1 = mem64[stack + frame.l9]
             a2 = 256
             invoke milotic.set_stylesheet_tracks
-        // @loc user/milotic/runner_core.hydro:882
+        // @loc runner_core.hydro:882
             t0 := r_s0
             t1 = 16736
             t0 += t1
@@ -4540,7 +4540,7 @@ init:
             t0 := r_s0
             a1 := t0
             invoke mbridge.init_bridge
-        // @loc user/milotic/runner_core.hydro:883
+        // @loc runner_core.hydro:883
             t0 = 0
             r0 := t0
         .ret:
@@ -4548,10 +4548,10 @@ init:
         ret
     end
 
-// @hydro-local find_first_overlay tree const*mtypes.Tree user/milotic/runner_core.hydro 887 1 1 0 8 7
-// @hydro-local find_first_overlay cnt u32 user/milotic/runner_core.hydro 888 1 2 0 4 6
-// @hydro-local find_first_overlay i u32 user/milotic/runner_core.hydro 889 1 0 0 4 4
-// @loc user/milotic/runner_core.hydro:887
+// @hydro-local find_first_overlay tree const*mtypes.Tree runner_core.hydro 887 1 1 0 8 7
+// @hydro-local find_first_overlay cnt u32 runner_core.hydro 888 1 2 0 4 6
+// @hydro-local find_first_overlay i u32 runner_core.hydro 889 1 0 0 4 4
+// @loc runner_core.hydro:887
 align 4
 find_first_overlay:
     do
@@ -4561,10 +4561,10 @@ find_first_overlay:
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
         frame save abi.lr, abi.s0, abi.s1, abi.s2, locals(e0: u64), align 16
             r_s1 := a0
-        // @loc user/milotic/runner_core.hydro:888
+        // @loc runner_core.hydro:888
             t0 = mem32[r_s1 + 12]
             r_s2 := t0
-        // @loc user/milotic/runner_core.hydro:889
+        // @loc runner_core.hydro:889
             t0 = 0
             r_s0 := t0
             t0 := r_s2
@@ -4574,7 +4574,7 @@ find_first_overlay:
             if r_s0 >=u t1 then
                 goto .L36
             end
-        // @loc user/milotic/runner_core.hydro:890
+        // @loc runner_core.hydro:890
             a0 := r_s1
             t0 := r_s0
             t0 = sext32(t0)
@@ -4583,7 +4583,7 @@ find_first_overlay:
             t0 := r0
             t0 = mem8[t0 + 24]
             if t0 == 10 then
-        // @loc user/milotic/runner_core.hydro:891
+        // @loc runner_core.hydro:891
             t0 := r_s0
             t0 = sext32(t0)
             r0 := t0
@@ -4594,7 +4594,7 @@ find_first_overlay:
             r_s0:32 := r_s0:32
             goto .L34
             .L36:
-        // @loc user/milotic/runner_core.hydro:894
+        // @loc runner_core.hydro:894
             t0 = 1
             t0 = -t0
             t0 = sext32(t0)
@@ -4604,15 +4604,15 @@ find_first_overlay:
         ret
     end
 
-// @hydro-local load_document runner *RunnerState user/milotic/runner_core.hydro 897 1 0 0 8 7
-// @hydro-local load_document files const*BundleFiles user/milotic/runner_core.hydro 897 1 1 0 8 7
-// @hydro-local load_document sys_css_ptr const*u8 user/milotic/runner_core.hydro 897 0 0 0 8 3
-// @hydro-local load_document sys_css_len u64 user/milotic/runner_core.hydro 897 0 0 8 8 3
-// @hydro-local load_document rc u32 user/milotic/runner_core.hydro 898 1 2 0 4 6
-// @hydro-local load_document ov_id i32 user/milotic/runner_core.hydro 922 0 0 16 4 2
-// @hydro-local load_document tbox i32 user/milotic/runner_core.hydro 924 1 3 0 4 6
-// @hydro-local load_document tlbl i32 user/milotic/runner_core.hydro 928 1 4 0 4 6
-// @loc user/milotic/runner_core.hydro:897
+// @hydro-local load_document runner *RunnerState runner_core.hydro 897 1 0 0 8 7
+// @hydro-local load_document files const*BundleFiles runner_core.hydro 897 1 1 0 8 7
+// @hydro-local load_document sys_css_ptr const*u8 runner_core.hydro 897 0 0 0 8 3
+// @hydro-local load_document sys_css_len u64 runner_core.hydro 897 0 0 8 8 3
+// @hydro-local load_document rc u32 runner_core.hydro 898 1 2 0 4 6
+// @hydro-local load_document ov_id i32 runner_core.hydro 922 0 0 16 4 2
+// @hydro-local load_document tbox i32 runner_core.hydro 924 1 3 0 4 6
+// @hydro-local load_document tlbl i32 runner_core.hydro 928 1 4 0 4 6
+// @loc runner_core.hydro:897
 align 4
 load_document:
     do
@@ -4625,7 +4625,7 @@ load_document:
             r_s1 := a1
             mem64[stack + frame.l2] = a2
             mem64[stack + frame.l3] = a3
-        // @loc user/milotic/runner_core.hydro:898
+        // @loc runner_core.hydro:898
             t0 := r_s0
             a0 := t0
             t0 = mem64[r_s1 + 16]
@@ -4640,14 +4640,14 @@ load_document:
             t0 := r0
             t0:32 := t0:32
             r_s2 := t0
-        // @loc user/milotic/runner_core.hydro:899
+        // @loc runner_core.hydro:899
             if r_s2 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:900
+        // @loc runner_core.hydro:900
             t0 := r_s2
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:903
+        // @loc runner_core.hydro:903
             t0 := r_s0
             t1 = 10448
             t0 += t1
@@ -4662,14 +4662,14 @@ load_document:
             t0 := r0
             t0:32 := t0:32
             r_s2 := t0
-        // @loc user/milotic/runner_core.hydro:904
+        // @loc runner_core.hydro:904
             if r_s2 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:905
+        // @loc runner_core.hydro:905
             t0 := r_s2
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:908
+        // @loc runner_core.hydro:908
             t0 = mem64[r_s1 + 32]
             if t0 == 0 then
                 goto .L37
@@ -4678,7 +4678,7 @@ load_document:
             if t0 <=u 0 then
                 goto .L37
             end
-        // @loc user/milotic/runner_core.hydro:909
+        // @loc runner_core.hydro:909
             t0 := r_s0
             t1 = 10448
             t0 += t1
@@ -4695,15 +4695,15 @@ load_document:
             t0 := r0
             t0:32 := t0:32
             r_s2 := t0
-        // @loc user/milotic/runner_core.hydro:910
+        // @loc runner_core.hydro:910
             if r_s2 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:911
+        // @loc runner_core.hydro:911
             t0 := r_s2
             r0 := t0
             goto .ret
             end
             .L37:
-        // @loc user/milotic/runner_core.hydro:916
+        // @loc runner_core.hydro:916
             t0 := r_s0
             t1 = 10448
             t0 += t1
@@ -4718,23 +4718,23 @@ load_document:
             invoke milotic.append_css
             t0 := r0
             t0:32 := t0:32
-        // @loc user/milotic/runner_core.hydro:918
+        // @loc runner_core.hydro:918
             t0 = mem64[r_s1 + 64]
             mem64[r_s0 + 12616] = t0
-        // @loc user/milotic/runner_core.hydro:919
+        // @loc runner_core.hydro:919
             t0 = mem64[r_s1 + 72]
             mem64[r_s0 + 12624] = t0
-        // @loc user/milotic/runner_core.hydro:922
+        // @loc runner_core.hydro:922
             t0 := r_s0
             a0 := t0
             invoke find_first_overlay
             t0 := r0
             t0 = sext32(t0)
             mem64[stack + frame.l5] = t0
-        // @loc user/milotic/runner_core.hydro:923
+        // @loc runner_core.hydro:923
             t0 = mem64[stack + frame.l5]
             if t0 >=s 0 then
-        // @loc user/milotic/runner_core.hydro:924
+        // @loc runner_core.hydro:924
             t0 := r_s0
             a0 := t0
             a1 = mem64[stack + frame.l5]
@@ -4743,9 +4743,9 @@ load_document:
             t0 := r0
             t0 = sext32(t0)
             r_s3 := t0
-        // @loc user/milotic/runner_core.hydro:925
+        // @loc runner_core.hydro:925
             if r_s3 >=s 0 then
-        // @loc user/milotic/runner_core.hydro:926
+        // @loc runner_core.hydro:926
             t0 := r_s0
             a0 := t0
             a1 := r_s3
@@ -4755,7 +4755,7 @@ load_document:
             invoke milotic.add_class
             t0 := r0
             t0:32 := t0:32
-        // @loc user/milotic/runner_core.hydro:927
+        // @loc runner_core.hydro:927
             t0 := r_s0
             a0 := t0
             a1 := r_s3
@@ -4765,7 +4765,7 @@ load_document:
             invoke milotic.add_class
             t0 := r0
             t0:32 := t0:32
-        // @loc user/milotic/runner_core.hydro:928
+        // @loc runner_core.hydro:928
             t0 := r_s0
             a0 := t0
             a1 := r_s3
@@ -4774,9 +4774,9 @@ load_document:
             t0 := r0
             t0 = sext32(t0)
             r_s4 := t0
-        // @loc user/milotic/runner_core.hydro:929
+        // @loc runner_core.hydro:929
             if r_s4 >=s 0 then
-        // @loc user/milotic/runner_core.hydro:930
+        // @loc runner_core.hydro:930
             t0 := r_s0
             a0 := t0
             a1 := r_s4
@@ -4786,13 +4786,13 @@ load_document:
             invoke milotic.set_text
             t0 := r0
             t0:32 := t0:32
-        // @loc user/milotic/runner_core.hydro:931
+        // @loc runner_core.hydro:931
             t0 := r_s3
             mem32[r_s0 + 12632] = t0
-        // @loc user/milotic/runner_core.hydro:932
+        // @loc runner_core.hydro:932
             t0 := r_s4
             mem32[r_s0 + 12636] = t0
-        // @loc user/milotic/runner_core.hydro:933
+        // @loc runner_core.hydro:933
             t0 := r_s0
             t1 = 9420
             t0 += t1
@@ -4803,19 +4803,19 @@ load_document:
             end
             end
             end
-        // @loc user/milotic/runner_core.hydro:938
+        // @loc runner_core.hydro:938
             a0 := r_s0
             invoke sync_to_bridge
-        // @loc user/milotic/runner_core.hydro:939
+        // @loc runner_core.hydro:939
             t0 = 1
             mem32[r_s0 + 12672] = t0
-        // @loc user/milotic/runner_core.hydro:940
+        // @loc runner_core.hydro:940
             t0 = 1
             mem32[r_s0 + 12676] = t0
-        // @loc user/milotic/runner_core.hydro:941
+        // @loc runner_core.hydro:941
             t0 = 1
             mem32[r_s0 + 12680] = t0
-        // @loc user/milotic/runner_core.hydro:942
+        // @loc runner_core.hydro:942
             t0 = 0
             r0 := t0
         .ret:
@@ -4823,17 +4823,17 @@ load_document:
         ret
     end
 
-// @hydro-local build_open_request runner const*RunnerState user/milotic/runner_core.hydro 945 1 4 0 8 7
-// @hydro-local build_open_request files const*BundleFiles user/milotic/runner_core.hydro 945 1 3 0 8 7
-// @hydro-local build_open_request out_req *proto.OpenRequest user/milotic/runner_core.hydro 945 1 0 0 8 7
-// @hydro-local build_open_request raw *u8 user/milotic/runner_core.hydro 946 0 0 0 8 2
-// @hydro-local build_open_request i usize user/milotic/runner_core.hydro 947 1 2 0 8 4
-// @hydro-local build_open_request has_title bool user/milotic/runner_core.hydro 959 0 0 8 1 2
-// @hydro-local build_open_request rn const*mtypes.Node user/milotic/runner_core.hydro 961 1 1 0 8 6
-// @hydro-local build_open_request c u64 user/milotic/runner_core.hydro 970 0 0 16 8 2
-// @hydro-local build_open_request c u64 user/milotic/runner_core.hydro 979 0 0 24 8 2
-// @hydro-local build_open_request c u64 user/milotic/runner_core.hydro 986 0 0 32 8 2
-// @loc user/milotic/runner_core.hydro:945
+// @hydro-local build_open_request runner *RunnerState runner_core.hydro 945 1 2 0 8 7
+// @hydro-local build_open_request files const*BundleFiles runner_core.hydro 945 1 4 0 8 7
+// @hydro-local build_open_request out_req *proto.OpenRequest runner_core.hydro 945 1 0 0 8 7
+// @hydro-local build_open_request raw *u8 runner_core.hydro 946 0 0 0 8 2
+// @hydro-local build_open_request i usize runner_core.hydro 947 1 3 0 8 4
+// @hydro-local build_open_request has_title bool runner_core.hydro 965 0 0 8 1 2
+// @hydro-local build_open_request rn const*mtypes.Node runner_core.hydro 967 1 1 0 8 6
+// @hydro-local build_open_request c u64 runner_core.hydro 980 0 0 16 8 2
+// @hydro-local build_open_request c u64 runner_core.hydro 989 0 0 24 8 2
+// @hydro-local build_open_request c u64 runner_core.hydro 996 0 0 32 8 2
+// @loc runner_core.hydro:945
 align 4
 build_open_request:
     do
@@ -4842,50 +4842,87 @@ build_open_request:
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
         frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l3: u64, l5: u64, l7: u64, l8: u64, l9: u64, e0: u64, e1: u64), align 16
-            r_s4 := a0
-            r_s3 := a1
+            r_s2 := a0
+            r_s4 := a1
             r_s0 := a2
-        // @loc user/milotic/runner_core.hydro:946
+        // @loc runner_core.hydro:946
             t0 := r_s0
             mem64[stack + frame.l3] = t0
-        // @loc user/milotic/runner_core.hydro:947
+        // @loc runner_core.hydro:947
             t0 = 0
-            r_s2 := t0
+            r_s3 := t0
             t0 = 160
             mem64[stack + frame.e0] = t0
             .L38:
             t1 = mem64[stack + frame.e0]
-            if r_s2 >=u t1 then
+            if r_s3 >=u t1 then
                 goto .L40
             end
-        // @loc user/milotic/runner_core.hydro:948
+        // @loc runner_core.hydro:948
             t0 = 0
             t1 = mem64[stack + frame.l3]
-            mem8[t1 + r_s2] = t0
+            mem8[t1 + r_s3] = t0
             .L39:
-            r_s2 += 1
+            r_s3 += 1
             goto .L38
             .L40:
-        // @loc user/milotic/runner_core.hydro:951
+        // @loc runner_core.hydro:951
+            t0 = mem32[r_s2 + 12672]
+            if t0 ~= 0 then
+                goto .L42
+            end
+            t0 := r_s2
+            t1 = 9424
+            t0 += t1
+            t0 = mem8[t0]
+            if t0 == 0 then
+                goto .L41
+            end
+            .L42:
+        // @loc runner_core.hydro:952
+            t0 := r_s2
+            a0 := t0
+            t0 := r_s2
+            t1 = 10448
+            t0 += t1
+            a1 := t0
+            t0 = mem32[r_s2 + 12648]
+            a2 := t0
+            t0 = mem32[r_s2 + 12652]
+            a3 := t0
+            invoke milotic.resolve
+        // @loc runner_core.hydro:953
+            t0 = 0
+            mem32[r_s2 + 12672] = t0
+        // @loc runner_core.hydro:954
+            t0 := r_s2
+            t1 = 9424
+            t0 += t1
+            mem64[stack + frame.e0] = t0
+            t0 = 0
+            t1 = mem64[stack + frame.e0]
+            mem8[t1] = t0
+            .L41:
+        // @loc runner_core.hydro:957
             t0 = 1
             t0:32 := t0:32
             mem32[r_s0 + 16] = t0
-        // @loc user/milotic/runner_core.hydro:952
+        // @loc runner_core.hydro:958
             t0 = 9
             mem32[r_s0 + 28] = t0
-        // @loc user/milotic/runner_core.hydro:953
+        // @loc runner_core.hydro:959
             t0 = 800
             mem32[r_s0 + 32] = t0
-        // @loc user/milotic/runner_core.hydro:954
+        // @loc runner_core.hydro:960
             t0 = 540
             mem32[r_s0 + 36] = t0
-        // @loc user/milotic/runner_core.hydro:955
+        // @loc runner_core.hydro:961
             t0 = 400
             mem32[r_s0 + 40] = t0
-        // @loc user/milotic/runner_core.hydro:956
+        // @loc runner_core.hydro:962
             t0 = 300
             mem32[r_s0 + 44] = t0
-        // @loc user/milotic/runner_core.hydro:957
+        // @loc runner_core.hydro:963
             t0 = 1
             t1 = 2
             t0 |= t1
@@ -4897,56 +4934,56 @@ build_open_request:
             t0 |= t1
             t0:32 := t0:32
             mem32[r_s0 + 48] = t0
-        // @loc user/milotic/runner_core.hydro:959
+        // @loc runner_core.hydro:965
             t0 = 0
             mem64[stack + frame.l5] = t0
-        // @loc user/milotic/runner_core.hydro:960
-            t0 := r_s4
+        // @loc runner_core.hydro:966
+            t0 := r_s2
             t0 = smem32[t0 + 32]
             if t0 >=s 0 then
-        // @loc user/milotic/runner_core.hydro:961
-            t0 := r_s4
+        // @loc runner_core.hydro:967
+            t0 := r_s2
             a0 := t0
-            t0 := r_s4
+            t0 := r_s2
             t0 = smem32[t0 + 32]
             a1 := t0
             invoke mtypes.node_const
             t0 := r0
             r_s1 := t0
-        // @loc user/milotic/runner_core.hydro:962
+        // @loc runner_core.hydro:968
             t0 = smem32[r_s1 + 180]
             if t0 >s 0 then
             t0 = smem32[r_s1 + 180]
             t0:32 := t0:32
             mem32[r_s0 + 32] = t0
             end
-        // @loc user/milotic/runner_core.hydro:963
+        // @loc runner_core.hydro:969
             t0 = smem32[r_s1 + 184]
             if t0 >s 0 then
             t0 = smem32[r_s1 + 184]
             t0:32 := t0:32
             mem32[r_s0 + 36] = t0
             end
-        // @loc user/milotic/runner_core.hydro:964
+        // @loc runner_core.hydro:970
             t0 = smem32[r_s1 + 188]
             if t0 >s 0 then
             t0 = smem32[r_s1 + 188]
             t0:32 := t0:32
             mem32[r_s0 + 40] = t0
             end
-        // @loc user/milotic/runner_core.hydro:965
+        // @loc runner_core.hydro:971
             t0 = smem32[r_s1 + 192]
             if t0 >s 0 then
             t0 = smem32[r_s1 + 192]
             t0:32 := t0:32
             mem32[r_s0 + 44] = t0
             end
-        // @loc user/milotic/runner_core.hydro:966
+        // @loc runner_core.hydro:972
             t0 = mem8[r_s1 + 27]
             t1 = 2
             t0 &= t1
             if t0 == 0 then
-        // @loc user/milotic/runner_core.hydro:967
+        // @loc runner_core.hydro:973
             t0 := r_s0
             t0 += 48
             mem64[stack + frame.e0] = t0
@@ -4964,23 +5001,52 @@ build_open_request:
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             end
-        // @loc user/milotic/runner_core.hydro:969
+        // @loc runner_core.hydro:975
+            t0 := r_s1
+            t0 += 272
+            t0 = mem16[t0 + 18]
+            if t0 >u 0 then
+        // @loc runner_core.hydro:976
+            t0 := r_s0
+            t0 += 48
+            mem64[stack + frame.e0] = t0
+            t0 = 64
+            t0:32 := t0:32
+            mem64[stack + frame.e1] = t0
+            t0 = mem64[stack + frame.e0]
+            t0 = mem32[t0]
+            t1 = mem64[stack + frame.e1]
+            t0 |= t1
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+        // @loc runner_core.hydro:977
+            t0 := r_s0
+            t0 += 12
+            mem64[stack + frame.e0] = t0
+            t0 := r_s1
+            t0 += 272
+            t0 = mem16[t0 + 18]
+            t0:32 := t0:32
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+            end
+        // @loc runner_core.hydro:979
             t0 := r_s1
             t0 += 72
             t0 = mem32[t0 + 4]
             if t0 >u 0 then
-        // @loc user/milotic/runner_core.hydro:970
+        // @loc runner_core.hydro:980
             t0 := r_s1
             t0 += 72
             t0 = mem32[t0 + 4]
             mem64[stack + frame.l7] = t0
-        // @loc user/milotic/runner_core.hydro:971
+        // @loc runner_core.hydro:981
             t0 = mem64[stack + frame.l7]
             if t0 >u 47 then
             t0 = 47
             mem64[stack + frame.l7] = t0
             end
-        // @loc user/milotic/runner_core.hydro:972
+        // @loc runner_core.hydro:982
             t0 := r_s0
             t0 += 64
             mem64[stack + frame.e0] = t0
@@ -4988,7 +5054,7 @@ build_open_request:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.e0] = t0
-            t0 := r_s4
+            t0 := r_s2
             a0 := t0
             t0 := r_s1
             t0 += 72
@@ -5001,34 +5067,34 @@ build_open_request:
             a0 = mem64[stack + frame.e0]
             a1 = mem64[stack + frame.e1]
             invoke copy_bytes
-        // @loc user/milotic/runner_core.hydro:973
+        // @loc runner_core.hydro:983
             t0 = mem64[stack + frame.l7]
             t0:32 := t0:32
             mem32[r_s0 + 52] = t0
-        // @loc user/milotic/runner_core.hydro:974
+        // @loc runner_core.hydro:984
             t0 = 1
             mem64[stack + frame.l5] = t0
             end
             end
-        // @loc user/milotic/runner_core.hydro:978
+        // @loc runner_core.hydro:988
             t0 = mem64[stack + frame.l5]
             if t0 ~= 0 then
-                goto .L41
+                goto .L43
             end
-            t0 = mem32[r_s3 + 84]
+            t0 = mem32[r_s4 + 84]
             if t0 <=u 0 then
-                goto .L41
+                goto .L43
             end
-        // @loc user/milotic/runner_core.hydro:979
-            t0 = mem32[r_s3 + 84]
+        // @loc runner_core.hydro:989
+            t0 = mem32[r_s4 + 84]
             mem64[stack + frame.l8] = t0
-        // @loc user/milotic/runner_core.hydro:980
+        // @loc runner_core.hydro:990
             t0 = mem64[stack + frame.l8]
             if t0 >u 47 then
             t0 = 47
             mem64[stack + frame.l8] = t0
             end
-        // @loc user/milotic/runner_core.hydro:981
+        // @loc runner_core.hydro:991
             t0 := r_s0
             t0 += 64
             mem64[stack + frame.e0] = t0
@@ -5036,7 +5102,7 @@ build_open_request:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             a0 := t0
-            t0 := r_s3
+            t0 := r_s4
             t0 += 144
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -5045,24 +5111,24 @@ build_open_request:
             a1 := t0
             a2 = mem64[stack + frame.l8]
             invoke copy_bytes
-        // @loc user/milotic/runner_core.hydro:982
+        // @loc runner_core.hydro:992
             t0 = mem64[stack + frame.l8]
             t0:32 := t0:32
             mem32[r_s0 + 52] = t0
-            .L41:
-        // @loc user/milotic/runner_core.hydro:985
-            t0 = mem32[r_s3 + 80]
+            .L43:
+        // @loc runner_core.hydro:995
+            t0 = mem32[r_s4 + 80]
             if t0 >u 0 then
-        // @loc user/milotic/runner_core.hydro:986
-            t0 = mem32[r_s3 + 80]
+        // @loc runner_core.hydro:996
+            t0 = mem32[r_s4 + 80]
             mem64[stack + frame.l9] = t0
-        // @loc user/milotic/runner_core.hydro:987
+        // @loc runner_core.hydro:997
             t0 = mem64[stack + frame.l9]
             if t0 >u 47 then
             t0 = 47
             mem64[stack + frame.l9] = t0
             end
-        // @loc user/milotic/runner_core.hydro:988
+        // @loc runner_core.hydro:998
             t0 := r_s0
             t0 += 112
             mem64[stack + frame.e0] = t0
@@ -5070,7 +5136,7 @@ build_open_request:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             a0 := t0
-            t0 := r_s3
+            t0 := r_s4
             t0 += 96
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -5079,7 +5145,7 @@ build_open_request:
             a1 := t0
             a2 = mem64[stack + frame.l9]
             invoke copy_bytes
-        // @loc user/milotic/runner_core.hydro:989
+        // @loc runner_core.hydro:999
             t0 = mem64[stack + frame.l9]
             t0:32 := t0:32
             mem32[r_s0 + 56] = t0
@@ -5089,9 +5155,9 @@ build_open_request:
         ret
     end
 
-// @hydro-local get_window_title runner const*RunnerState user/milotic/runner_core.hydro 993 1 0 0 8 7
-// @hydro-local get_window_title rn const*mtypes.Node user/milotic/runner_core.hydro 997 1 1 0 8 6
-// @loc user/milotic/runner_core.hydro:993
+// @hydro-local get_window_title runner const*RunnerState runner_core.hydro 1003 1 0 0 8 7
+// @hydro-local get_window_title rn const*mtypes.Node runner_core.hydro 1007 1 1 0 8 6
+// @loc runner_core.hydro:1003
 align 4
 get_window_title:
     do
@@ -5101,11 +5167,11 @@ get_window_title:
         let r_s0 @ abi.s0, r_s1 @ abi.s1
         frame save abi.lr, abi.s0, abi.s1, locals(e0: u64), align 16
             r_s0 := a0
-        // @loc user/milotic/runner_core.hydro:994
+        // @loc runner_core.hydro:1004
             t0 := r_s0
             t0 = smem32[t0 + 32]
             if t0 <s 0 then
-        // @loc user/milotic/runner_core.hydro:995
+        // @loc runner_core.hydro:1005
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -5113,7 +5179,7 @@ get_window_title:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:997
+        // @loc runner_core.hydro:1007
             t0 := r_s0
             a0 := t0
             t0 := r_s0
@@ -5122,12 +5188,12 @@ get_window_title:
             invoke mtypes.node_const
             t0 := r0
             r_s1 := t0
-        // @loc user/milotic/runner_core.hydro:998
+        // @loc runner_core.hydro:1008
             t0 := r_s1
             t0 += 72
             t0 = mem32[t0 + 4]
             if t0 == 0 then
-        // @loc user/milotic/runner_core.hydro:999
+        // @loc runner_core.hydro:1009
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -5135,7 +5201,7 @@ get_window_title:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:1001
+        // @loc runner_core.hydro:1011
             t0 := r_s0
             a0 := t0
             t0 := r_s1
@@ -5154,31 +5220,31 @@ get_window_title:
         ret
     end
 
-// @hydro-local apply_configure runner *RunnerState user/milotic/runner_core.hydro 1008 1 0 0 8 7
-// @hydro-local apply_configure ev const*proto.ConfigureEvent user/milotic/runner_core.hydro 1008 1 1 0 8 7
-// @hydro-local apply_configure fonts *font.Service user/milotic/runner_core.hydro 1008 0 0 0 8 3
-// @hydro-local apply_configure prev_w i32 user/milotic/runner_core.hydro 1009 0 0 8 4 2
-// @hydro-local apply_configure prev_h i32 user/milotic/runner_core.hydro 1010 0 0 16 4 2
-// @hydro-local apply_configure prev_scale u32 user/milotic/runner_core.hydro 1011 0 0 24 4 2
-// @hydro-local apply_configure prev_cb_scale u32 user/milotic/runner_core.hydro 1012 0 0 32 4 2
-// @hydro-local apply_configure prev_theme u32 user/milotic/runner_core.hydro 1013 0 0 40 4 2
-// @hydro-local apply_configure prev_accent u32 user/milotic/runner_core.hydro 1014 0 0 48 4 2
-// @hydro-local apply_configure prev_states u32 user/milotic/runner_core.hydro 1015 0 0 56 4 2
-// @hydro-local apply_configure prev_ts u32 user/milotic/runner_core.hydro 1016 0 0 64 4 2
-// @hydro-local apply_configure was_cfg u32 user/milotic/runner_core.hydro 1017 1 2 0 4 6
-// @hydro-local apply_configure rm u32 user/milotic/runner_core.hydro 1019 0 0 72 4 2
-// @hydro-local apply_configure ts u32 user/milotic/runner_core.hydro 1029 1 3 0 4 6
-// @hydro-local apply_configure ts_changed bool user/milotic/runner_core.hydro 1033 0 0 80 1 2
-// @hydro-local apply_configure wc_side u8 user/milotic/runner_core.hydro 1035 0 0 88 1 2
-// @hydro-local apply_configure wc_order_u32 u32 user/milotic/runner_core.hydro 1039 0 0 96 4 2
-// @hydro-local apply_configure wc_order u8 user/milotic/runner_core.hydro 1041 0 0 104 1 2
-// @hydro-local apply_configure wc_changed bool user/milotic/runner_core.hydro 1042 0 0 112 1 2
-// @hydro-local apply_configure notify_lua u32 user/milotic/runner_core.hydro 1080 1 4 0 4 6
-// @hydro-local apply_configure is_backdrop u32 user/milotic/runner_core.hydro 1095 0 0 120 4 2
-// @hydro-local apply_configure is_max u32 user/milotic/runner_core.hydro 1099 0 0 128 4 2
-// @hydro-local apply_configure geom_changed bool user/milotic/runner_core.hydro 1106 0 0 136 1 2
-// @hydro-local apply_configure style_changed bool user/milotic/runner_core.hydro 1107 0 0 144 1 2
-// @loc user/milotic/runner_core.hydro:1008
+// @hydro-local apply_configure runner *RunnerState runner_core.hydro 1018 1 0 0 8 7
+// @hydro-local apply_configure ev const*proto.ConfigureEvent runner_core.hydro 1018 1 1 0 8 7
+// @hydro-local apply_configure fonts *font.Service runner_core.hydro 1018 0 0 0 8 3
+// @hydro-local apply_configure prev_w i32 runner_core.hydro 1019 0 0 8 4 2
+// @hydro-local apply_configure prev_h i32 runner_core.hydro 1020 0 0 16 4 2
+// @hydro-local apply_configure prev_scale u32 runner_core.hydro 1021 0 0 24 4 2
+// @hydro-local apply_configure prev_cb_scale u32 runner_core.hydro 1022 0 0 32 4 2
+// @hydro-local apply_configure prev_theme u32 runner_core.hydro 1023 0 0 40 4 2
+// @hydro-local apply_configure prev_accent u32 runner_core.hydro 1024 0 0 48 4 2
+// @hydro-local apply_configure prev_states u32 runner_core.hydro 1025 0 0 56 4 2
+// @hydro-local apply_configure prev_ts u32 runner_core.hydro 1026 0 0 64 4 2
+// @hydro-local apply_configure was_cfg u32 runner_core.hydro 1027 1 2 0 4 6
+// @hydro-local apply_configure rm u32 runner_core.hydro 1029 0 0 72 4 2
+// @hydro-local apply_configure ts u32 runner_core.hydro 1039 1 3 0 4 6
+// @hydro-local apply_configure ts_changed bool runner_core.hydro 1043 0 0 80 1 2
+// @hydro-local apply_configure wc_side u8 runner_core.hydro 1045 0 0 88 1 2
+// @hydro-local apply_configure wc_order_u32 u32 runner_core.hydro 1049 0 0 96 4 2
+// @hydro-local apply_configure wc_order u8 runner_core.hydro 1051 0 0 104 1 2
+// @hydro-local apply_configure wc_changed bool runner_core.hydro 1052 0 0 112 1 2
+// @hydro-local apply_configure notify_lua u32 runner_core.hydro 1090 1 4 0 4 6
+// @hydro-local apply_configure is_backdrop u32 runner_core.hydro 1105 0 0 120 4 2
+// @hydro-local apply_configure is_max u32 runner_core.hydro 1109 0 0 128 4 2
+// @hydro-local apply_configure geom_changed bool runner_core.hydro 1116 0 0 136 1 2
+// @hydro-local apply_configure style_changed bool runner_core.hydro 1117 0 0 144 1 2
+// @loc runner_core.hydro:1018
 align 4
 apply_configure:
     do
@@ -5190,46 +5256,46 @@ apply_configure:
             r_s0 := a0
             r_s1 := a1
             mem64[stack + frame.l2] = a2
-        // @loc user/milotic/runner_core.hydro:1009
+        // @loc runner_core.hydro:1019
             t0 = smem32[r_s0 + 12660]
             mem64[stack + frame.l3] = t0
-        // @loc user/milotic/runner_core.hydro:1010
+        // @loc runner_core.hydro:1020
             t0 = smem32[r_s0 + 12664]
             mem64[stack + frame.l4] = t0
-        // @loc user/milotic/runner_core.hydro:1011
+        // @loc runner_core.hydro:1021
             t0 = mem32[r_s0 + 12656]
             mem64[stack + frame.l5] = t0
-        // @loc user/milotic/runner_core.hydro:1012
+        // @loc runner_core.hydro:1022
             t0 = mem32[r_s0 + 15368]
             mem64[stack + frame.l6] = t0
-        // @loc user/milotic/runner_core.hydro:1013
+        // @loc runner_core.hydro:1023
             t0 = mem32[r_s0 + 12648]
             mem64[stack + frame.l7] = t0
-        // @loc user/milotic/runner_core.hydro:1014
+        // @loc runner_core.hydro:1024
             t0 = mem32[r_s0 + 12652]
             mem64[stack + frame.l8] = t0
-        // @loc user/milotic/runner_core.hydro:1015
+        // @loc runner_core.hydro:1025
             t0 = mem32[r_s0 + 12668]
             mem64[stack + frame.l9] = t0
-        // @loc user/milotic/runner_core.hydro:1016
+        // @loc runner_core.hydro:1026
             t0 = mem32[r_s0 + 15332]
             mem64[stack + frame.l10] = t0
-        // @loc user/milotic/runner_core.hydro:1017
+        // @loc runner_core.hydro:1027
             t0 = mem32[r_s0 + 15356]
             r_s2 := t0
-        // @loc user/milotic/runner_core.hydro:1019
+        // @loc runner_core.hydro:1029
             t0 = 0
             mem64[stack + frame.l12] = t0
-        // @loc user/milotic/runner_core.hydro:1020
+        // @loc runner_core.hydro:1030
             t0 := r_s1
             t0 = mem32[t0 + 12]
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:1021
+        // @loc runner_core.hydro:1031
             t0 := r_s1
             t0 = mem32[t0 + 12]
             mem32[r_s0 + 15608] = t0
             end
-        // @loc user/milotic/runner_core.hydro:1023
+        // @loc runner_core.hydro:1033
             t0 = mem32[r_s1 + 52]
             mem64[stack + frame.e0] = t0
             t0 = 1
@@ -5238,19 +5304,19 @@ apply_configure:
             t0 = mem64[stack + frame.e0]
             t0 &= t1
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:1024
+        // @loc runner_core.hydro:1034
             t0 = 1
             mem64[stack + frame.l12] = t0
             end
-        // @loc user/milotic/runner_core.hydro:1026
+        // @loc runner_core.hydro:1036
             t0 = mem64[stack + frame.l12]
             mem32[r_s0 + 15340] = t0
-        // @loc user/milotic/runner_core.hydro:1027
+        // @loc runner_core.hydro:1037
             t0 := r_s0
             a0 := t0
             a1 = mem64[stack + frame.l12]
             invoke milotic.set_reduce_motion
-        // @loc user/milotic/runner_core.hydro:1029
+        // @loc runner_core.hydro:1039
             t0 = mem32[r_s1 + 52]
             mem64[stack + frame.e0] = t0
             t0 = 6
@@ -5285,19 +5351,19 @@ apply_configure:
                 t0 >>= 1
             end
             r_s3 := t0
-        // @loc user/milotic/runner_core.hydro:1030
+        // @loc runner_core.hydro:1040
             if r_s3 >u 2 then
             r_s3 = 2
             end
-        // @loc user/milotic/runner_core.hydro:1031
+        // @loc runner_core.hydro:1041
             t0 := r_s3
             mem32[r_s0 + 15332] = t0
-        // @loc user/milotic/runner_core.hydro:1032
+        // @loc runner_core.hydro:1042
             t0 := r_s0
             a0 := t0
             a1 := r_s3
             invoke milotic.set_text_scale
-        // @loc user/milotic/runner_core.hydro:1033
+        // @loc runner_core.hydro:1043
             t0 = mem64[stack + frame.l10]
             t1 := r_s3
             if t0 ~= t1 then
@@ -5306,10 +5372,10 @@ apply_configure:
                 t0 = 0
             end
             mem64[stack + frame.l14] = t0
-        // @loc user/milotic/runner_core.hydro:1035
+        // @loc runner_core.hydro:1045
             t0 = 0
             mem64[stack + frame.l15] = t0
-        // @loc user/milotic/runner_core.hydro:1036
+        // @loc runner_core.hydro:1046
             t0 = mem32[r_s1 + 52]
             mem64[stack + frame.e0] = t0
             t0 = 8
@@ -5318,11 +5384,11 @@ apply_configure:
             t0 = mem64[stack + frame.e0]
             t0 &= t1
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:1037
+        // @loc runner_core.hydro:1047
             t0 = 1
             mem64[stack + frame.l15] = t0
             end
-        // @loc user/milotic/runner_core.hydro:1039
+        // @loc runner_core.hydro:1049
             t0 = mem32[r_s1 + 52]
             mem64[stack + frame.e0] = t0
             t0 = 112
@@ -5357,17 +5423,17 @@ apply_configure:
                 t0 >>= 1
             end
             mem64[stack + frame.l16] = t0
-        // @loc user/milotic/runner_core.hydro:1040
+        // @loc runner_core.hydro:1050
             t0 = mem64[stack + frame.l16]
             if t0 >u 5 then
             t0 = 0
             mem64[stack + frame.l16] = t0
             end
-        // @loc user/milotic/runner_core.hydro:1041
+        // @loc runner_core.hydro:1051
             t0 = mem64[stack + frame.l16]
             t0 = zext8(t0)
             mem64[stack + frame.l17] = t0
-        // @loc user/milotic/runner_core.hydro:1042
+        // @loc runner_core.hydro:1052
             t0 = mem64[stack + frame.l15]
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -5382,7 +5448,7 @@ apply_configure:
                 t0 = 0
             end
             if t0 ~= 0 then
-                goto .L42
+                goto .L44
             end
             t0 = mem64[stack + frame.l17]
             mem64[stack + frame.e0] = t0
@@ -5397,12 +5463,12 @@ apply_configure:
             else
                 t0 = 0
             end
-            .L42:
+            .L44:
             mem64[stack + frame.l18] = t0
-        // @loc user/milotic/runner_core.hydro:1043
+        // @loc runner_core.hydro:1053
             t0 = mem64[stack + frame.l18]
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:1044
+        // @loc runner_core.hydro:1054
             t0 := r_s0
             t1 = 15348
             t0 += t1
@@ -5410,7 +5476,7 @@ apply_configure:
             t0 = mem64[stack + frame.l15]
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc user/milotic/runner_core.hydro:1045
+        // @loc runner_core.hydro:1055
             t0 := r_s0
             t1 = 15349
             t0 += t1
@@ -5418,7 +5484,7 @@ apply_configure:
             t0 = mem64[stack + frame.l17]
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc user/milotic/runner_core.hydro:1046
+        // @loc runner_core.hydro:1056
             t0 := r_s0
             a0 := t0
             a1 = mem64[stack + frame.l15]
@@ -5426,57 +5492,57 @@ apply_configure:
             a3 = 1
             invoke milotic.set_window_controls
             end
-        // @loc user/milotic/runner_core.hydro:1049
+        // @loc runner_core.hydro:1059
             t0 = mem32[r_s1 + 16]
             if t0 <=u 0 then
-                goto .L43
+                goto .L45
             end
             t0 = mem32[r_s1 + 20]
             if t0 <=u 0 then
-                goto .L43
+                goto .L45
             end
-        // @loc user/milotic/runner_core.hydro:1050
+        // @loc runner_core.hydro:1060
             t0 = mem32[r_s1 + 16]
             t0 = sext32(t0)
             mem32[r_s0 + 12660] = t0
-        // @loc user/milotic/runner_core.hydro:1051
+        // @loc runner_core.hydro:1061
             t0 = mem32[r_s1 + 20]
             t0 = sext32(t0)
             mem32[r_s0 + 12664] = t0
-            goto .L44
-            .L43:
-        // @loc user/milotic/runner_core.hydro:1052
+            goto .L46
+            .L45:
+        // @loc runner_core.hydro:1062
             t0 = smem32[r_s0 + 12660]
             if t0 <=s 0 then
-                goto .L46
+                goto .L48
             end
             t0 = smem32[r_s0 + 12664]
             if t0 >s 0 then
-                goto .L45
+                goto .L47
             end
-            .L46:
-        // @loc user/milotic/runner_core.hydro:1053
+            .L48:
+        // @loc runner_core.hydro:1063
             t0 = 1
             mem32[r_s0 + 12660] = t0
-        // @loc user/milotic/runner_core.hydro:1054
+        // @loc runner_core.hydro:1064
             t0 = 1
             mem32[r_s0 + 12664] = t0
-            .L45:
-            .L44:
-        // @loc user/milotic/runner_core.hydro:1056
+            .L47:
+            .L46:
+        // @loc runner_core.hydro:1066
             t0 = mem32[r_s1 + 24]
             mem32[r_s0 + 12656] = t0
-        // @loc user/milotic/runner_core.hydro:1057
+        // @loc runner_core.hydro:1067
             t0 = mem32[r_s0 + 12656]
             if t0 == 0 then
-        // @loc user/milotic/runner_core.hydro:1058
+        // @loc runner_core.hydro:1068
             movi @t0, 65536
             t0:32 := t0:32
             mem32[r_s0 + 12656] = t0
             end
-        // @loc user/milotic/runner_core.hydro:1060
+        // @loc runner_core.hydro:1070
             if r_s2 == 0 then
-                goto .L47
+                goto .L49
             end
             t0 = mem32[r_s1 + 36]
             mem64[stack + frame.e0] = t0
@@ -5484,7 +5550,7 @@ apply_configure:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 ~= t1 then
-                goto .L48
+                goto .L50
             end
             t0 = mem32[r_s1 + 40]
             mem64[stack + frame.e0] = t0
@@ -5492,10 +5558,10 @@ apply_configure:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
-                goto .L47
+                goto .L49
             end
-            .L48:
-        // @loc user/milotic/runner_core.hydro:1061
+            .L50:
+        // @loc runner_core.hydro:1071
             t0 := r_s0
             a0 := t0
             t0 = mem32[r_s1 + 36]
@@ -5506,11 +5572,11 @@ apply_configure:
             t0 = mem64[t0 + 9432]
             a3 := t0
             invoke milotic.start_appearance_morph
-            goto .L49
-            .L47:
-        // @loc user/milotic/runner_core.hydro:1062
+            goto .L51
+            .L49:
+        // @loc runner_core.hydro:1072
             if r_s2 == 0 then
-        // @loc user/milotic/runner_core.hydro:1063
+        // @loc runner_core.hydro:1073
             t0 := r_s0
             t1 = 9400
             t0 += t1
@@ -5518,7 +5584,7 @@ apply_configure:
             t0 = mem32[r_s1 + 36]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc user/milotic/runner_core.hydro:1064
+        // @loc runner_core.hydro:1074
             t0 := r_s0
             t1 = 9404
             t0 += t1
@@ -5526,7 +5592,7 @@ apply_configure:
             t0 = mem32[r_s1 + 40]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc user/milotic/runner_core.hydro:1065
+        // @loc runner_core.hydro:1075
             t0 := r_s0
             t1 = 9408
             t0 += t1
@@ -5534,7 +5600,7 @@ apply_configure:
             movi @t0, 65536
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc user/milotic/runner_core.hydro:1066
+        // @loc runner_core.hydro:1076
             t0 := r_s0
             t1 = 9412
             t0 += t1
@@ -5543,56 +5609,56 @@ apply_configure:
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             end
-            .L49:
-        // @loc user/milotic/runner_core.hydro:1068
+            .L51:
+        // @loc runner_core.hydro:1078
             t0 = mem32[r_s1 + 36]
             mem32[r_s0 + 12648] = t0
-        // @loc user/milotic/runner_core.hydro:1069
+        // @loc runner_core.hydro:1079
             t0 = mem32[r_s1 + 40]
             mem32[r_s0 + 12652] = t0
-        // @loc user/milotic/runner_core.hydro:1070
+        // @loc runner_core.hydro:1080
             t0 = mem32[r_s1 + 44]
             mem32[r_s0 + 12668] = t0
-        // @loc user/milotic/runner_core.hydro:1074
+        // @loc runner_core.hydro:1084
             t0 := r_s0
             t0 += 108
             mem64[stack + frame.e0] = t0
             t0 = smem32[r_s0 + 12660]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc user/milotic/runner_core.hydro:1075
+        // @loc runner_core.hydro:1085
             t0 := r_s0
             t0 += 112
             mem64[stack + frame.e0] = t0
             t0 = smem32[r_s0 + 12664]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc user/milotic/runner_core.hydro:1076
+        // @loc runner_core.hydro:1086
             t0 := r_s0
             t0 += 104
             mem64[stack + frame.e0] = t0
             t0 = mem32[r_s0 + 12656]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc user/milotic/runner_core.hydro:1077
+        // @loc runner_core.hydro:1087
             t0 := r_s0
             t0 += 96
             mem64[stack + frame.e0] = t0
             t0 = mem32[r_s0 + 12648]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc user/milotic/runner_core.hydro:1078
+        // @loc runner_core.hydro:1088
             t0 := r_s0
             t0 += 100
             mem64[stack + frame.e0] = t0
             t0 = mem32[r_s0 + 12652]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc user/milotic/runner_core.hydro:1080
+        // @loc runner_core.hydro:1090
             r_s4 = 0
-        // @loc user/milotic/runner_core.hydro:1081
+        // @loc runner_core.hydro:1091
             if r_s2 == 0 then
-                goto .L51
+                goto .L53
             end
             t0 = mem32[r_s0 + 15360]
             mem64[stack + frame.e0] = t0
@@ -5600,7 +5666,7 @@ apply_configure:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 ~= t1 then
-                goto .L51
+                goto .L53
             end
             t0 = mem32[r_s0 + 15364]
             mem64[stack + frame.e0] = t0
@@ -5608,7 +5674,7 @@ apply_configure:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 ~= t1 then
-                goto .L51
+                goto .L53
             end
             t0 = mem32[r_s0 + 15368]
             mem64[stack + frame.e0] = t0
@@ -5616,28 +5682,28 @@ apply_configure:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
-                goto .L50
+                goto .L52
             end
-            .L51:
-        // @loc user/milotic/runner_core.hydro:1085
+            .L53:
+        // @loc runner_core.hydro:1095
             t0 = 1
             mem32[r_s0 + 15356] = t0
-        // @loc user/milotic/runner_core.hydro:1086
+        // @loc runner_core.hydro:1096
             t0 = mem32[r_s0 + 12648]
             mem32[r_s0 + 15360] = t0
-        // @loc user/milotic/runner_core.hydro:1087
+        // @loc runner_core.hydro:1097
             t0 = mem32[r_s0 + 12652]
             mem32[r_s0 + 15364] = t0
-        // @loc user/milotic/runner_core.hydro:1088
+        // @loc runner_core.hydro:1098
             t0 = mem32[r_s0 + 12656]
             mem32[r_s0 + 15368] = t0
-        // @loc user/milotic/runner_core.hydro:1089
+        // @loc runner_core.hydro:1099
             t0 = 1
             r_s4 |= t0
-            .L50:
-        // @loc user/milotic/runner_core.hydro:1091
+            .L52:
+        // @loc runner_core.hydro:1101
             if r_s2 == 0 then
-                goto .L53
+                goto .L55
             end
             t0 = mem64[stack + frame.l3]
             mem64[stack + frame.e0] = t0
@@ -5645,7 +5711,7 @@ apply_configure:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 ~= t1 then
-                goto .L53
+                goto .L55
             end
             t0 = mem64[stack + frame.l4]
             mem64[stack + frame.e0] = t0
@@ -5653,17 +5719,17 @@ apply_configure:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
-                goto .L52
+                goto .L54
             end
-            .L53:
-        // @loc user/milotic/runner_core.hydro:1092
+            .L55:
+        // @loc runner_core.hydro:1102
             t0 = 2
             r_s4 |= t0
-            .L52:
-        // @loc user/milotic/runner_core.hydro:1095
+            .L54:
+        // @loc runner_core.hydro:1105
             t0 = 0
             mem64[stack + frame.l20] = t0
-        // @loc user/milotic/runner_core.hydro:1096
+        // @loc runner_core.hydro:1106
             t0 = mem32[r_s1 + 44]
             mem64[stack + frame.e0] = t0
             t0 = 1
@@ -5672,14 +5738,14 @@ apply_configure:
             t0 = mem64[stack + frame.e0]
             t0 &= t1
             if t0 == 0 then
-        // @loc user/milotic/runner_core.hydro:1097
+        // @loc runner_core.hydro:1107
             t0 = 1
             mem64[stack + frame.l20] = t0
             end
-        // @loc user/milotic/runner_core.hydro:1099
+        // @loc runner_core.hydro:1109
             t0 = 0
             mem64[stack + frame.l21] = t0
-        // @loc user/milotic/runner_core.hydro:1100
+        // @loc runner_core.hydro:1110
             t0 = mem32[r_s1 + 44]
             mem64[stack + frame.e0] = t0
             t0 = 2
@@ -5688,21 +5754,21 @@ apply_configure:
             t0 = mem64[stack + frame.e0]
             t0 &= t1
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:1101
+        // @loc runner_core.hydro:1111
             t0 = 1
             mem64[stack + frame.l21] = t0
             end
-        // @loc user/milotic/runner_core.hydro:1103
+        // @loc runner_core.hydro:1113
             t0 := r_s0
             a0 := t0
             a1 = mem64[stack + frame.l20]
             invoke milotic.set_backdrop
-        // @loc user/milotic/runner_core.hydro:1104
+        // @loc runner_core.hydro:1114
             t0 := r_s0
             a0 := t0
             a1 = mem64[stack + frame.l21]
             invoke milotic.set_maximized
-        // @loc user/milotic/runner_core.hydro:1106
+        // @loc runner_core.hydro:1116
             t0 := r_s2
             t1 = 0
             if t0 == t1 then
@@ -5711,95 +5777,11 @@ apply_configure:
                 t0 = 0
             end
             if t0 ~= 0 then
-                goto .L58
+                goto .L60
             end
             t0 = mem64[stack + frame.l3]
             mem64[stack + frame.e0] = t0
             t0 = smem32[r_s0 + 12660]
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            if t0 ~= t1 then
-                t0 = 1
-            else
-                t0 = 0
-            end
-            .L58:
-            if t0 ~= 0 then
-                goto .L57
-            end
-            t0 = mem64[stack + frame.l4]
-            mem64[stack + frame.e0] = t0
-            t0 = smem32[r_s0 + 12664]
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            if t0 ~= t1 then
-                t0 = 1
-            else
-                t0 = 0
-            end
-            .L57:
-            if t0 ~= 0 then
-                goto .L56
-            end
-            t0 = mem64[stack + frame.l5]
-            mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s0 + 12656]
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            if t0 ~= t1 then
-                t0 = 1
-            else
-                t0 = 0
-            end
-            .L56:
-            if t0 ~= 0 then
-                goto .L55
-            end
-            t0 = mem64[stack + frame.l6]
-            mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s0 + 12656]
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            if t0 ~= t1 then
-                t0 = 1
-            else
-                t0 = 0
-            end
-            .L55:
-            if t0 ~= 0 then
-                goto .L54
-            end
-            t0 = mem64[stack + frame.l14]
-            .L54:
-            mem64[stack + frame.l22] = t0
-        // @loc user/milotic/runner_core.hydro:1107
-            t0 := r_s2
-            t1 = 0
-            if t0 == t1 then
-                t0 = 1
-            else
-                t0 = 0
-            end
-            if t0 ~= 0 then
-                goto .L61
-            end
-            t0 = mem64[stack + frame.l7]
-            mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s0 + 12648]
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            if t0 ~= t1 then
-                t0 = 1
-            else
-                t0 = 0
-            end
-            .L61:
-            if t0 ~= 0 then
-                goto .L60
-            end
-            t0 = mem64[stack + frame.l8]
-            mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s0 + 12652]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 ~= t1 then
@@ -5811,6 +5793,90 @@ apply_configure:
             if t0 ~= 0 then
                 goto .L59
             end
+            t0 = mem64[stack + frame.l4]
+            mem64[stack + frame.e0] = t0
+            t0 = smem32[r_s0 + 12664]
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
+            if t0 ~= t1 then
+                t0 = 1
+            else
+                t0 = 0
+            end
+            .L59:
+            if t0 ~= 0 then
+                goto .L58
+            end
+            t0 = mem64[stack + frame.l5]
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[r_s0 + 12656]
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
+            if t0 ~= t1 then
+                t0 = 1
+            else
+                t0 = 0
+            end
+            .L58:
+            if t0 ~= 0 then
+                goto .L57
+            end
+            t0 = mem64[stack + frame.l6]
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[r_s0 + 12656]
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
+            if t0 ~= t1 then
+                t0 = 1
+            else
+                t0 = 0
+            end
+            .L57:
+            if t0 ~= 0 then
+                goto .L56
+            end
+            t0 = mem64[stack + frame.l14]
+            .L56:
+            mem64[stack + frame.l22] = t0
+        // @loc runner_core.hydro:1117
+            t0 := r_s2
+            t1 = 0
+            if t0 == t1 then
+                t0 = 1
+            else
+                t0 = 0
+            end
+            if t0 ~= 0 then
+                goto .L63
+            end
+            t0 = mem64[stack + frame.l7]
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[r_s0 + 12648]
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
+            if t0 ~= t1 then
+                t0 = 1
+            else
+                t0 = 0
+            end
+            .L63:
+            if t0 ~= 0 then
+                goto .L62
+            end
+            t0 = mem64[stack + frame.l8]
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[r_s0 + 12652]
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
+            if t0 ~= t1 then
+                t0 = 1
+            else
+                t0 = 0
+            end
+            .L62:
+            if t0 ~= 0 then
+                goto .L61
+            end
             t0 = mem64[stack + frame.l9]
             mem64[stack + frame.e0] = t0
             t0 = mem32[r_s0 + 12668]
@@ -5821,58 +5887,58 @@ apply_configure:
             else
                 t0 = 0
             end
-            .L59:
+            .L61:
             mem64[stack + frame.l23] = t0
-        // @loc user/milotic/runner_core.hydro:1108
-            t0 = mem64[stack + frame.l22]
-            if t0 ~= 0 then
-                goto .L63
-            end
-            t0 = mem64[stack + frame.l23]
-            if t0 == 0 then
-                goto .L62
-            end
-            .L63:
-        // @loc user/milotic/runner_core.hydro:1109
-            t0 = 1
-            mem32[r_s0 + 12672] = t0
-            .L62:
-        // @loc user/milotic/runner_core.hydro:1111
-            a0 := r_s0
-            invoke sync_to_bridge
-        // @loc user/milotic/runner_core.hydro:1112
+        // @loc runner_core.hydro:1118
             t0 = mem64[stack + frame.l22]
             if t0 ~= 0 then
                 goto .L65
             end
-            t0 = mem64[stack + frame.l18]
+            t0 = mem64[stack + frame.l23]
             if t0 == 0 then
                 goto .L64
             end
             .L65:
-        // @loc user/milotic/runner_core.hydro:1113
+        // @loc runner_core.hydro:1119
             t0 = 1
-            mem32[r_s0 + 12676] = t0
-        // @loc user/milotic/runner_core.hydro:1114
+            mem32[r_s0 + 12672] = t0
+            .L64:
+        // @loc runner_core.hydro:1121
+            a0 := r_s0
+            invoke sync_to_bridge
+        // @loc runner_core.hydro:1122
             t0 = mem64[stack + frame.l22]
+            if t0 ~= 0 then
+                goto .L67
+            end
+            t0 = mem64[stack + frame.l18]
             if t0 == 0 then
                 goto .L66
+            end
+            .L67:
+        // @loc runner_core.hydro:1123
+            t0 = 1
+            mem32[r_s0 + 12676] = t0
+        // @loc runner_core.hydro:1124
+            t0 = mem64[stack + frame.l22]
+            if t0 == 0 then
+                goto .L68
             end
             t0 := r_s0
             t1 = 16736
             t0 += t1
             t0 = mem8[t0 + 48]
             if t0 == 0 then
-                goto .L66
+                goto .L68
             end
             t0 := r_s0
             t1 = 16736
             t0 += t1
             t0 = mem8[t0 + 49]
             if t0 == 0 then
-                goto .L66
+                goto .L68
             end
-        // @loc user/milotic/runner_core.hydro:1115
+        // @loc runner_core.hydro:1125
             a0 := r_s0
             a1 = mem64[stack + frame.l2]
             t0 := r_s0
@@ -5883,35 +5949,35 @@ apply_configure:
             invoke solve_toast_rect
             t0 := r0
             t0 = zext8(t0)
+            .L68:
             .L66:
-            .L64:
-        // @loc user/milotic/runner_core.hydro:1118
+        // @loc runner_core.hydro:1128
             t0 = mem64[stack + frame.l22]
             if t0 ~= 0 then
-                goto .L68
+                goto .L70
             end
             t0 = mem64[stack + frame.l23]
             if t0 ~= 0 then
-                goto .L68
+                goto .L70
             end
             t0 := r_s0
             t0 = mem32[t0 + 200]
             if t0 == 0 then
-                goto .L67
+                goto .L69
             end
-            .L68:
-        // @loc user/milotic/runner_core.hydro:1119
+            .L70:
+        // @loc runner_core.hydro:1129
             t0 := r_s0
             t0 += 200
             mem64[stack + frame.e0] = t0
             t0 = 1
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc user/milotic/runner_core.hydro:1120
+        // @loc runner_core.hydro:1130
             t0 = 1
             mem32[r_s0 + 12680] = t0
-            .L67:
-        // @loc user/milotic/runner_core.hydro:1122
+            .L69:
+        // @loc runner_core.hydro:1132
             t0 := r_s4
             r0 := t0
         .ret:
@@ -5919,11 +5985,11 @@ apply_configure:
         ret
     end
 
-// @hydro-local apply_pref_bool req_val u32 user/milotic/runner_core.hydro 1125 1 1 0 4 7
-// @hydro-local apply_pref_bool dst *u32 user/milotic/runner_core.hydro 1125 1 2 0 8 7
-// @hydro-local apply_pref_bool changed *u32 user/milotic/runner_core.hydro 1125 1 3 0 8 7
-// @hydro-local apply_pref_bool v u32 user/milotic/runner_core.hydro 1127 1 0 0 4 6
-// @loc user/milotic/runner_core.hydro:1125
+// @hydro-local apply_pref_bool req_val u32 runner_core.hydro 1135 1 1 0 4 7
+// @hydro-local apply_pref_bool dst *u32 runner_core.hydro 1135 1 2 0 8 7
+// @hydro-local apply_pref_bool changed *u32 runner_core.hydro 1135 1 3 0 8 7
+// @hydro-local apply_pref_bool v u32 runner_core.hydro 1137 1 0 0 4 6
+// @loc runner_core.hydro:1135
 align 4
 apply_pref_bool:
     do
@@ -5936,22 +6002,22 @@ apply_pref_bool:
             r_s1:32 := r_s1:32
             r_s2 := a1
             r_s3 := a2
-        // @loc user/milotic/runner_core.hydro:1126
+        // @loc runner_core.hydro:1136
             movi @t0, 4294967295
             if r_s1 ~= t0 then
-        // @loc user/milotic/runner_core.hydro:1127
+        // @loc runner_core.hydro:1137
             r_s0 = 0
-        // @loc user/milotic/runner_core.hydro:1128
+        // @loc runner_core.hydro:1138
             if r_s1 ~= 0 then
             r_s0 = 1
             end
-        // @loc user/milotic/runner_core.hydro:1129
+        // @loc runner_core.hydro:1139
             t0 = mem32[r_s2]
             if t0 ~= r_s0 then
-        // @loc user/milotic/runner_core.hydro:1130
+        // @loc runner_core.hydro:1140
             t0 := r_s0
             mem32[r_s2] = t0
-        // @loc user/milotic/runner_core.hydro:1131
+        // @loc runner_core.hydro:1141
             t0 = 1
             mem32[r_s3] = t0
             end
@@ -5961,24 +6027,24 @@ apply_pref_bool:
         ret
     end
 
-// @hydro-local apply_live_prefs runner *RunnerState user/milotic/runner_core.hydro 1136 1 0 0 8 7
-// @hydro-local apply_live_prefs msg_ptr const*u8 user/milotic/runner_core.hydro 1136 0 0 0 8 3
-// @hydro-local apply_live_prefs msg_len u64 user/milotic/runner_core.hydro 1136 0 0 8 8 3
-// @hydro-local apply_live_prefs hdr const*proto.Header user/milotic/runner_core.hydro 1140 0 0 16 8 2
-// @hydro-local apply_live_prefs dmsg const*proto.DisplayInfoMsg user/milotic/runner_core.hydro 1152 1 3 0 8 6
-// @hydro-local apply_live_prefs hz u32 user/milotic/runner_core.hydro 1153 0 0 24 4 2
-// @hydro-local apply_live_prefs has_edid u32 user/milotic/runner_core.hydro 1157 0 0 32 4 2
-// @hydro-local apply_live_prefs mlen u32 user/milotic/runner_core.hydro 1161 0 0 40 4 2
-// @hydro-local apply_live_prefs i u64 user/milotic/runner_core.hydro 1171 1 2 0 8 4
-// @hydro-local apply_live_prefs req const*proto.PrefsRequest user/milotic/runner_core.hydro 1180 1 1 0 8 6
-// @hydro-local apply_live_prefs changed u32 user/milotic/runner_core.hydro 1185 0 0 48 4 2
-// @hydro-local apply_live_prefs sz u32 user/milotic/runner_core.hydro 1206 1 4 0 4 6
-// @hydro-local apply_live_prefs ts u32 user/milotic/runner_core.hydro 1215 0 0 56 4 2
-// @hydro-local apply_live_prefs dw u32 user/milotic/runner_core.hydro 1234 0 0 64 4 2
-// @hydro-local apply_live_prefs side u8 user/milotic/runner_core.hydro 1244 0 0 72 1 2
-// @hydro-local apply_live_prefs order_u16 u16 user/milotic/runner_core.hydro 1248 0 0 80 2 2
-// @hydro-local apply_live_prefs order u8 user/milotic/runner_core.hydro 1250 0 0 88 1 2
-// @loc user/milotic/runner_core.hydro:1136
+// @hydro-local apply_live_prefs runner *RunnerState runner_core.hydro 1146 1 0 0 8 7
+// @hydro-local apply_live_prefs msg_ptr const*u8 runner_core.hydro 1146 0 0 0 8 3
+// @hydro-local apply_live_prefs msg_len u64 runner_core.hydro 1146 0 0 8 8 3
+// @hydro-local apply_live_prefs hdr const*proto.Header runner_core.hydro 1150 0 0 16 8 2
+// @hydro-local apply_live_prefs dmsg const*proto.DisplayInfoMsg runner_core.hydro 1162 1 3 0 8 6
+// @hydro-local apply_live_prefs hz u32 runner_core.hydro 1163 0 0 24 4 2
+// @hydro-local apply_live_prefs has_edid u32 runner_core.hydro 1167 0 0 32 4 2
+// @hydro-local apply_live_prefs mlen u32 runner_core.hydro 1171 0 0 40 4 2
+// @hydro-local apply_live_prefs i u64 runner_core.hydro 1181 1 2 0 8 4
+// @hydro-local apply_live_prefs req const*proto.PrefsRequest runner_core.hydro 1190 1 1 0 8 6
+// @hydro-local apply_live_prefs changed u32 runner_core.hydro 1195 0 0 48 4 2
+// @hydro-local apply_live_prefs sz u32 runner_core.hydro 1216 1 4 0 4 6
+// @hydro-local apply_live_prefs ts u32 runner_core.hydro 1225 0 0 56 4 2
+// @hydro-local apply_live_prefs dw u32 runner_core.hydro 1244 0 0 64 4 2
+// @hydro-local apply_live_prefs side u8 runner_core.hydro 1254 0 0 72 1 2
+// @hydro-local apply_live_prefs order_u16 u16 runner_core.hydro 1258 0 0 80 2 2
+// @hydro-local apply_live_prefs order u8 runner_core.hydro 1260 0 0 88 1 2
+// @loc runner_core.hydro:1146
 align 4
 apply_live_prefs:
     do
@@ -5990,10 +6056,10 @@ apply_live_prefs:
             r_s0 := a0
             mem64[stack + frame.l1] = a1
             mem64[stack + frame.l2] = a2
-        // @loc user/milotic/runner_core.hydro:1137
+        // @loc runner_core.hydro:1147
             t0 = mem64[stack + frame.l1]
             if t0 == 0 then
-                goto .L70
+                goto .L72
             end
             t0 = mem64[stack + frame.l2]
             mem64[stack + frame.e0] = t0
@@ -6001,18 +6067,18 @@ apply_live_prefs:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
-                goto .L69
+                goto .L71
             end
-            .L70:
-        // @loc user/milotic/runner_core.hydro:1138
+            .L72:
+        // @loc runner_core.hydro:1148
             t0 = 0
             r0 := t0
             goto .ret
-            .L69:
-        // @loc user/milotic/runner_core.hydro:1140
+            .L71:
+        // @loc runner_core.hydro:1150
             t0 = mem64[stack + frame.l1]
             mem64[stack + frame.l3] = t0
-        // @loc user/milotic/runner_core.hydro:1141
+        // @loc runner_core.hydro:1151
             t0 = mem64[stack + frame.l3]
             t0 = mem16[t0]
             mem64[stack + frame.e0] = t0
@@ -6021,7 +6087,7 @@ apply_live_prefs:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
-        // @loc user/milotic/runner_core.hydro:1142
+        // @loc runner_core.hydro:1152
             t0 = mem64[stack + frame.l3]
             t0 = mem32[t0 + 12]
             mem64[stack + frame.e0] = t0
@@ -6030,7 +6096,7 @@ apply_live_prefs:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
-                goto .L71
+                goto .L73
             end
             t0 = mem32[r_s0 + 15248]
             mem64[stack + frame.e0] = t0
@@ -6039,23 +6105,23 @@ apply_live_prefs:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
-                goto .L71
+                goto .L73
             end
-        // @loc user/milotic/runner_core.hydro:1143
+        // @loc runner_core.hydro:1153
             t0 = mem64[stack + frame.l3]
             t0 = mem32[t0 + 12]
             mem32[r_s0 + 15248] = t0
-        // @loc user/milotic/runner_core.hydro:1144
+        // @loc runner_core.hydro:1154
             t0 = 1
             r0 := t0
             goto .ret
-            .L71:
-        // @loc user/milotic/runner_core.hydro:1146
+            .L73:
+        // @loc runner_core.hydro:1156
             t0 = 0
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:1148
+        // @loc runner_core.hydro:1158
             t0 = mem64[stack + frame.l3]
             t0 = mem16[t0]
             mem64[stack + frame.e0] = t0
@@ -6064,28 +6130,28 @@ apply_live_prefs:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
-        // @loc user/milotic/runner_core.hydro:1149
+        // @loc runner_core.hydro:1159
             t0 = mem64[stack + frame.l2]
             mem64[stack + frame.e0] = t0
             t0 = 80
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 <u t1 then
-        // @loc user/milotic/runner_core.hydro:1150
+        // @loc runner_core.hydro:1160
             t0 = 0
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:1152
+        // @loc runner_core.hydro:1162
             t0 = mem64[stack + frame.l1]
             r_s3 := t0
-        // @loc user/milotic/runner_core.hydro:1153
+        // @loc runner_core.hydro:1163
             t0 = 0
             mem64[stack + frame.l5] = t0
-        // @loc user/milotic/runner_core.hydro:1154
+        // @loc runner_core.hydro:1164
             t0 = mem32[r_s3 + 24]
             if t0 >u 0 then
-        // @loc user/milotic/runner_core.hydro:1155
+        // @loc runner_core.hydro:1165
             t0 = mem32[r_s3 + 24]
             t0 += 500
             a0 := t0
@@ -6095,10 +6161,10 @@ apply_live_prefs:
             t0:32 := t0:32
             mem64[stack + frame.l5] = t0
             end
-        // @loc user/milotic/runner_core.hydro:1157
+        // @loc runner_core.hydro:1167
             t0 = 0
             mem64[stack + frame.l6] = t0
-        // @loc user/milotic/runner_core.hydro:1158
+        // @loc runner_core.hydro:1168
             t0 = mem32[r_s3 + 40]
             mem64[stack + frame.e0] = t0
             t0 = 1
@@ -6107,54 +6173,54 @@ apply_live_prefs:
             t0 = mem64[stack + frame.e0]
             t0 &= t1
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:1159
+        // @loc runner_core.hydro:1169
             t0 = 1
             mem64[stack + frame.l6] = t0
             end
-        // @loc user/milotic/runner_core.hydro:1161
+        // @loc runner_core.hydro:1171
             t0 = mem32[r_s3 + 44]
             mem64[stack + frame.l7] = t0
-        // @loc user/milotic/runner_core.hydro:1162
+        // @loc runner_core.hydro:1172
             t0 = mem64[stack + frame.l7]
             if t0 >u 31 then
             t0 = 31
             mem64[stack + frame.l7] = t0
             end
-        // @loc user/milotic/runner_core.hydro:1163
+        // @loc runner_core.hydro:1173
             t0 = mem32[r_s3 + 16]
             mem32[r_s0 + 15384] = t0
-        // @loc user/milotic/runner_core.hydro:1164
+        // @loc runner_core.hydro:1174
             t0 = mem32[r_s3 + 20]
             mem32[r_s0 + 15388] = t0
-        // @loc user/milotic/runner_core.hydro:1165
+        // @loc runner_core.hydro:1175
             t0 = mem64[stack + frame.l5]
             mem32[r_s0 + 15392] = t0
-        // @loc user/milotic/runner_core.hydro:1166
+        // @loc runner_core.hydro:1176
             t0 = mem32[r_s3 + 28]
             mem32[r_s0 + 15396] = t0
-        // @loc user/milotic/runner_core.hydro:1167
+        // @loc runner_core.hydro:1177
             t0 = mem32[r_s3 + 32]
             mem32[r_s0 + 15400] = t0
-        // @loc user/milotic/runner_core.hydro:1168
+        // @loc runner_core.hydro:1178
             t0 = mem32[r_s3 + 36]
             mem32[r_s0 + 15404] = t0
-        // @loc user/milotic/runner_core.hydro:1169
+        // @loc runner_core.hydro:1179
             t0 = mem64[stack + frame.l6]
             mem32[r_s0 + 15408] = t0
-        // @loc user/milotic/runner_core.hydro:1170
+        // @loc runner_core.hydro:1180
             t0 = mem64[stack + frame.l7]
             mem32[r_s0 + 15412] = t0
-        // @loc user/milotic/runner_core.hydro:1171
+        // @loc runner_core.hydro:1181
             t0 = 0
             r_s2 := t0
             t0 = mem64[stack + frame.l7]
             mem64[stack + frame.e0] = t0
-            .L72:
+            .L74:
             t1 = mem64[stack + frame.e0]
             if r_s2 >=u t1 then
-                goto .L74
+                goto .L76
             end
-        // @loc user/milotic/runner_core.hydro:1172
+        // @loc runner_core.hydro:1182
             t0 := r_s0
             t1 = 15416
             t0 += t1
@@ -6172,11 +6238,11 @@ apply_live_prefs:
             t0 = mem8[t0]
             t1 = mem64[stack + frame.e1]
             mem8[t1] = t0
-            .L73:
+            .L75:
             r_s2 += 1
-            goto .L72
-            .L74:
-        // @loc user/milotic/runner_core.hydro:1174
+            goto .L74
+            .L76:
+        // @loc runner_core.hydro:1184
             t0 := r_s0
             t1 = 15416
             t0 += t1
@@ -6188,27 +6254,27 @@ apply_live_prefs:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc user/milotic/runner_core.hydro:1175
+        // @loc runner_core.hydro:1185
             t0 = 1
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:1177
+        // @loc runner_core.hydro:1187
             t0 = mem64[stack + frame.l2]
             mem64[stack + frame.e0] = t0
             t0 = 56
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 <u t1 then
-        // @loc user/milotic/runner_core.hydro:1178
+        // @loc runner_core.hydro:1188
             t0 = 0
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:1180
+        // @loc runner_core.hydro:1190
             t0 = mem64[stack + frame.l1]
             r_s1 := t0
-        // @loc user/milotic/runner_core.hydro:1181
+        // @loc runner_core.hydro:1191
             t0 := r_s1
             t0 = mem16[t0]
             mem64[stack + frame.e0] = t0
@@ -6217,66 +6283,66 @@ apply_live_prefs:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 ~= t1 then
-        // @loc user/milotic/runner_core.hydro:1182
+        // @loc runner_core.hydro:1192
             t0 = 0
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:1185
+        // @loc runner_core.hydro:1195
             t0 = 0
             mem64[stack + frame.l10] = t0
-        // @loc user/milotic/runner_core.hydro:1186
+        // @loc runner_core.hydro:1196
             t0 = mem32[r_s0 + 15352]
             if t0 == 0 then
-        // @loc user/milotic/runner_core.hydro:1187
+        // @loc runner_core.hydro:1197
             t0 = 1
             mem64[stack + frame.l10] = t0
             end
-        // @loc user/milotic/runner_core.hydro:1189
+        // @loc runner_core.hydro:1199
             t0 = mem32[r_s1 + 16]
             movi @t1, 4294967295
             if t0 == t1 then
-                goto .L75
+                goto .L77
             end
             t0 = mem32[r_s1 + 16]
             if t0 >u 100 then
-                goto .L75
+                goto .L77
             end
-        // @loc user/milotic/runner_core.hydro:1190
+        // @loc runner_core.hydro:1200
             t0 = mem32[r_s0 + 15304]
             mem64[stack + frame.e0] = t0
             t0 = mem32[r_s1 + 16]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 ~= t1 then
-        // @loc user/milotic/runner_core.hydro:1191
+        // @loc runner_core.hydro:1201
             t0 = mem32[r_s1 + 16]
             mem32[r_s0 + 15304] = t0
-        // @loc user/milotic/runner_core.hydro:1192
+        // @loc runner_core.hydro:1202
             t0 = 1
             mem64[stack + frame.l10] = t0
             end
-            .L75:
-        // @loc user/milotic/runner_core.hydro:1195
+            .L77:
+        // @loc runner_core.hydro:1205
             t0 = mem32[r_s1 + 20]
             movi @t1, 4294967295
             if t0 ~= t1 then
-        // @loc user/milotic/runner_core.hydro:1196
+        // @loc runner_core.hydro:1206
             t0 = mem32[r_s0 + 15308]
             mem64[stack + frame.e0] = t0
             t0 = mem32[r_s1 + 20]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 ~= t1 then
-        // @loc user/milotic/runner_core.hydro:1197
+        // @loc runner_core.hydro:1207
             t0 = mem32[r_s1 + 20]
             mem32[r_s0 + 15308] = t0
-        // @loc user/milotic/runner_core.hydro:1198
+        // @loc runner_core.hydro:1208
             t0 = 1
             mem64[stack + frame.l10] = t0
             end
             end
-        // @loc user/milotic/runner_core.hydro:1201
+        // @loc runner_core.hydro:1211
             t0 = mem32[r_s1 + 24]
             a0 := t0
             t0 := r_s0
@@ -6286,7 +6352,7 @@ apply_live_prefs:
             addr_stack @t0, frame.l10
             a2 := t0
             invoke apply_pref_bool
-        // @loc user/milotic/runner_core.hydro:1202
+        // @loc runner_core.hydro:1212
             t0 = mem32[r_s1 + 28]
             a0 := t0
             t0 := r_s0
@@ -6296,7 +6362,7 @@ apply_live_prefs:
             addr_stack @t0, frame.l10
             a2 := t0
             invoke apply_pref_bool
-        // @loc user/milotic/runner_core.hydro:1203
+        // @loc runner_core.hydro:1213
             t0 = mem32[r_s1 + 32]
             a0 := t0
             t0 := r_s0
@@ -6306,7 +6372,7 @@ apply_live_prefs:
             addr_stack @t0, frame.l10
             a2 := t0
             invoke apply_pref_bool
-        // @loc user/milotic/runner_core.hydro:1204
+        // @loc runner_core.hydro:1214
             t0 = mem32[r_s1 + 36]
             a0 := t0
             t0 := r_s0
@@ -6316,71 +6382,71 @@ apply_live_prefs:
             addr_stack @t0, frame.l10
             a2 := t0
             invoke apply_pref_bool
-        // @loc user/milotic/runner_core.hydro:1205
+        // @loc runner_core.hydro:1215
             t0 = mem32[r_s1 + 40]
             movi @t1, 4294967295
             if t0 ~= t1 then
-        // @loc user/milotic/runner_core.hydro:1206
+        // @loc runner_core.hydro:1216
             t0 = mem32[r_s1 + 40]
             r_s4 := t0
-        // @loc user/milotic/runner_core.hydro:1207
+        // @loc runner_core.hydro:1217
             if r_s4 <u 36 then
             r_s4 = 36
             end
-        // @loc user/milotic/runner_core.hydro:1208
+        // @loc runner_core.hydro:1218
             if r_s4 >u 64 then
             r_s4 = 64
             end
-        // @loc user/milotic/runner_core.hydro:1209
+        // @loc runner_core.hydro:1219
             t0 = mem32[r_s0 + 15328]
             if t0 ~= r_s4 then
-        // @loc user/milotic/runner_core.hydro:1210
+        // @loc runner_core.hydro:1220
             t0 := r_s4
             mem32[r_s0 + 15328] = t0
-        // @loc user/milotic/runner_core.hydro:1211
+        // @loc runner_core.hydro:1221
             t0 = 1
             mem64[stack + frame.l10] = t0
             end
             end
-        // @loc user/milotic/runner_core.hydro:1214
+        // @loc runner_core.hydro:1224
             t0 = mem32[r_s1 + 44]
             movi @t1, 4294967295
             if t0 ~= t1 then
-        // @loc user/milotic/runner_core.hydro:1215
+        // @loc runner_core.hydro:1225
             t0 = mem32[r_s1 + 44]
             mem64[stack + frame.l12] = t0
-        // @loc user/milotic/runner_core.hydro:1216
+        // @loc runner_core.hydro:1226
             t0 = mem64[stack + frame.l12]
             if t0 >u 2 then
             t0 = 2
             mem64[stack + frame.l12] = t0
             end
-        // @loc user/milotic/runner_core.hydro:1217
+        // @loc runner_core.hydro:1227
             t0 = mem32[r_s0 + 15332]
             t1 = mem64[stack + frame.l12]
             if t0 ~= t1 then
-        // @loc user/milotic/runner_core.hydro:1218
+        // @loc runner_core.hydro:1228
             t0 = mem64[stack + frame.l12]
             mem32[r_s0 + 15332] = t0
-        // @loc user/milotic/runner_core.hydro:1219
+        // @loc runner_core.hydro:1229
             t0 = 1
             mem32[r_s0 + 12676] = t0
-        // @loc user/milotic/runner_core.hydro:1220
+        // @loc runner_core.hydro:1230
             t0 = 1
             mem32[r_s0 + 12680] = t0
-        // @loc user/milotic/runner_core.hydro:1221
+        // @loc runner_core.hydro:1231
             t0 = 1
             mem64[stack + frame.l10] = t0
-        // @loc user/milotic/runner_core.hydro:1222
+        // @loc runner_core.hydro:1232
             t0 = mem32[r_s0 + 12640]
             if t0 == 0 then
-                goto .L76
+                goto .L78
             end
             t0 = mem32[r_s0 + 15532]
             if t0 == 0 then
-                goto .L76
+                goto .L78
             end
-        // @loc user/milotic/runner_core.hydro:1223
+        // @loc runner_core.hydro:1233
             a0 := r_s0
             t0 := r_s0
             t0 = mem64[t0 + 144]
@@ -6392,15 +6458,15 @@ apply_live_prefs:
             invoke solve_toast_rect
             t0 := r0
             t0 = zext8(t0)
-            .L76:
+            .L78:
             end
-        // @loc user/milotic/runner_core.hydro:1226
+        // @loc runner_core.hydro:1236
             t0 := r_s0
             a0 := t0
             a1 = mem64[stack + frame.l12]
             invoke milotic.set_text_scale
             end
-        // @loc user/milotic/runner_core.hydro:1228
+        // @loc runner_core.hydro:1238
             t0 = mem32[r_s1 + 48]
             a0 := t0
             t0 := r_s0
@@ -6410,11 +6476,11 @@ apply_live_prefs:
             addr_stack @t0, frame.l10
             a2 := t0
             invoke apply_pref_bool
-        // @loc user/milotic/runner_core.hydro:1229
+        // @loc runner_core.hydro:1239
             t0 = mem32[r_s1 + 52]
             movi @t1, 4294967295
             if t0 ~= t1 then
-        // @loc user/milotic/runner_core.hydro:1230
+        // @loc runner_core.hydro:1240
             t0 = mem32[r_s1 + 52]
             a0 := t0
             t0 := r_s0
@@ -6424,14 +6490,14 @@ apply_live_prefs:
             addr_stack @t0, frame.l10
             a2 := t0
             invoke apply_pref_bool
-        // @loc user/milotic/runner_core.hydro:1231
+        // @loc runner_core.hydro:1241
             t0 := r_s0
             a0 := t0
             t0 = mem32[r_s0 + 15340]
             a1 := t0
             invoke milotic.set_reduce_motion
             end
-        // @loc user/milotic/runner_core.hydro:1233
+        // @loc runner_core.hydro:1243
             t0 := r_s1
             t0 = mem16[t0 + 2]
             mem64[stack + frame.e0] = t0
@@ -6441,10 +6507,10 @@ apply_live_prefs:
             t0 = mem64[stack + frame.e0]
             t0 &= t1
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:1234
+        // @loc runner_core.hydro:1244
             t0 = 0
             mem64[stack + frame.l13] = t0
-        // @loc user/milotic/runner_core.hydro:1235
+        // @loc runner_core.hydro:1245
             t0 := r_s1
             t0 = mem16[t0 + 2]
             mem64[stack + frame.e0] = t0
@@ -6454,23 +6520,23 @@ apply_live_prefs:
             t0 = mem64[stack + frame.e0]
             t0 &= t1
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:1236
+        // @loc runner_core.hydro:1246
             t0 = 1
             mem64[stack + frame.l13] = t0
             end
-        // @loc user/milotic/runner_core.hydro:1238
+        // @loc runner_core.hydro:1248
             t0 = mem32[r_s0 + 15344]
             t1 = mem64[stack + frame.l13]
             if t0 ~= t1 then
-        // @loc user/milotic/runner_core.hydro:1239
+        // @loc runner_core.hydro:1249
             t0 = mem64[stack + frame.l13]
             mem32[r_s0 + 15344] = t0
-        // @loc user/milotic/runner_core.hydro:1240
+        // @loc runner_core.hydro:1250
             t0 = 1
             mem64[stack + frame.l10] = t0
             end
             end
-        // @loc user/milotic/runner_core.hydro:1243
+        // @loc runner_core.hydro:1253
             t0 := r_s1
             t0 = mem16[t0 + 2]
             mem64[stack + frame.e0] = t0
@@ -6480,10 +6546,10 @@ apply_live_prefs:
             t0 = mem64[stack + frame.e0]
             t0 &= t1
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:1244
+        // @loc runner_core.hydro:1254
             t0 = 0
             mem64[stack + frame.l14] = t0
-        // @loc user/milotic/runner_core.hydro:1245
+        // @loc runner_core.hydro:1255
             t0 := r_s1
             t0 = mem16[t0 + 2]
             mem64[stack + frame.e0] = t0
@@ -6493,11 +6559,11 @@ apply_live_prefs:
             t0 = mem64[stack + frame.e0]
             t0 &= t1
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:1246
+        // @loc runner_core.hydro:1256
             t0 = 1
             mem64[stack + frame.l14] = t0
             end
-        // @loc user/milotic/runner_core.hydro:1248
+        // @loc runner_core.hydro:1258
             t0 := r_s1
             t0 = mem16[t0 + 2]
             mem64[stack + frame.e0] = t0
@@ -6533,24 +6599,24 @@ apply_live_prefs:
                 t0 >>= 1
             end
             mem64[stack + frame.l15] = t0
-        // @loc user/milotic/runner_core.hydro:1249
+        // @loc runner_core.hydro:1259
             t0 = mem64[stack + frame.l15]
             if t0 >u 5 then
             t0 = 0
             mem64[stack + frame.l15] = t0
             end
-        // @loc user/milotic/runner_core.hydro:1250
+        // @loc runner_core.hydro:1260
             t0 = mem64[stack + frame.l15]
             t0 = zext8(t0)
             mem64[stack + frame.l16] = t0
-        // @loc user/milotic/runner_core.hydro:1251
+        // @loc runner_core.hydro:1261
             t0 := r_s0
             t1 = 15348
             t0 += t1
             t0 = mem8[t0]
             t1 = mem64[stack + frame.l14]
             if t0 ~= t1 then
-                goto .L78
+                goto .L80
             end
             t0 := r_s0
             t1 = 15349
@@ -6558,10 +6624,10 @@ apply_live_prefs:
             t0 = mem8[t0]
             t1 = mem64[stack + frame.l16]
             if t0 == t1 then
-                goto .L77
+                goto .L79
             end
-            .L78:
-        // @loc user/milotic/runner_core.hydro:1252
+            .L80:
+        // @loc runner_core.hydro:1262
             t0 := r_s0
             t1 = 15348
             t0 += t1
@@ -6569,7 +6635,7 @@ apply_live_prefs:
             t0 = mem64[stack + frame.l14]
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc user/milotic/runner_core.hydro:1253
+        // @loc runner_core.hydro:1263
             t0 := r_s0
             t1 = 15349
             t0 += t1
@@ -6577,28 +6643,28 @@ apply_live_prefs:
             t0 = mem64[stack + frame.l16]
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc user/milotic/runner_core.hydro:1254
+        // @loc runner_core.hydro:1264
             t0 = 1
             mem32[r_s0 + 12676] = t0
-        // @loc user/milotic/runner_core.hydro:1255
+        // @loc runner_core.hydro:1265
             t0 = 1
             mem32[r_s0 + 12680] = t0
-        // @loc user/milotic/runner_core.hydro:1256
+        // @loc runner_core.hydro:1266
             t0 = 1
             mem64[stack + frame.l10] = t0
-        // @loc user/milotic/runner_core.hydro:1257
+        // @loc runner_core.hydro:1267
             t0 := r_s0
             a0 := t0
             a1 = mem64[stack + frame.l14]
             a2 = mem64[stack + frame.l16]
             a3 = 1
             invoke milotic.set_window_controls
-            .L77:
+            .L79:
             end
-        // @loc user/milotic/runner_core.hydro:1260
+        // @loc runner_core.hydro:1270
             t0 = 1
             mem32[r_s0 + 15352] = t0
-        // @loc user/milotic/runner_core.hydro:1261
+        // @loc runner_core.hydro:1271
             t0 = mem64[stack + frame.l10]
             r0 := t0
         .ret:
@@ -6606,10 +6672,10 @@ apply_live_prefs:
         ret
     end
 
-// @hydro-local apply_focus runner *RunnerState user/milotic/runner_core.hydro 1264 1 0 0 8 7
-// @hydro-local apply_focus focused u32 user/milotic/runner_core.hydro 1264 1 2 0 4 7
-// @hydro-local apply_focus is_backdrop u32 user/milotic/runner_core.hydro 1265 1 1 0 4 6
-// @loc user/milotic/runner_core.hydro:1264
+// @hydro-local apply_focus runner *RunnerState runner_core.hydro 1274 1 0 0 8 7
+// @hydro-local apply_focus focused u32 runner_core.hydro 1274 1 2 0 4 7
+// @hydro-local apply_focus is_backdrop u32 runner_core.hydro 1275 1 1 0 4 6
+// @loc runner_core.hydro:1274
 align 4
 apply_focus:
     do
@@ -6621,13 +6687,13 @@ apply_focus:
             r_s0 := a0
             r_s2 := a1
             r_s2:32 := r_s2:32
-        // @loc user/milotic/runner_core.hydro:1265
+        // @loc runner_core.hydro:1275
             r_s1 = 1
-        // @loc user/milotic/runner_core.hydro:1266
+        // @loc runner_core.hydro:1276
             if r_s2 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:1267
+        // @loc runner_core.hydro:1277
             r_s1 = 0
-        // @loc user/milotic/runner_core.hydro:1268
+        // @loc runner_core.hydro:1278
             t0 := r_s0
             t1 = 12668
             t0 += t1
@@ -6642,7 +6708,7 @@ apply_focus:
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             else
-        // @loc user/milotic/runner_core.hydro:1270
+        // @loc runner_core.hydro:1280
             t0 := r_s0
             t1 = 12668
             t0 += t1
@@ -6658,42 +6724,42 @@ apply_focus:
             t0 &= t1
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc user/milotic/runner_core.hydro:1271
+        // @loc runner_core.hydro:1281
             t0 = 0
             mem32[r_s0 + 15612] = t0
-        // @loc user/milotic/runner_core.hydro:1272
+        // @loc runner_core.hydro:1282
             t0 = 0
             mem32[r_s0 + 15616] = t0
-        // @loc user/milotic/runner_core.hydro:1273
+        // @loc runner_core.hydro:1283
             t0 = 0
             mem32[r_s0 + 15620] = t0
-        // @loc user/milotic/runner_core.hydro:1274
+        // @loc runner_core.hydro:1284
             t0 = 1
             t0 = -t0
             t0 = sext32(t0)
             mem32[r_s0 + 15636] = t0
-        // @loc user/milotic/runner_core.hydro:1275
+        // @loc runner_core.hydro:1285
             t0 := r_s0
             a0 := t0
             invoke milotic.on_window_blur
-        // @loc user/milotic/runner_core.hydro:1276
+        // @loc runner_core.hydro:1286
             t0 := r_s0
             t0 = mem8[t0 + 129]
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:1277
+        // @loc runner_core.hydro:1287
             t0 = 1
             mem32[r_s0 + 12676] = t0
             end
             end
-        // @loc user/milotic/runner_core.hydro:1280
+        // @loc runner_core.hydro:1290
             t0 := r_s0
             a0 := t0
             a1 := r_s1
             invoke milotic.set_backdrop
-        // @loc user/milotic/runner_core.hydro:1281
+        // @loc runner_core.hydro:1291
             t0 = 1
             mem32[r_s0 + 12672] = t0
-        // @loc user/milotic/runner_core.hydro:1282
+        // @loc runner_core.hydro:1292
             t0 = 1
             mem32[r_s0 + 12680] = t0
         .ret:
@@ -6701,8 +6767,8 @@ apply_focus:
         ret
     end
 
-// @hydro-local sync_to_bridge runner *RunnerState user/milotic/runner_core.hydro 1285 1 0 0 8 7
-// @loc user/milotic/runner_core.hydro:1285
+// @hydro-local sync_to_bridge runner *RunnerState runner_core.hydro 1295 1 0 0 8 7
+// @loc runner_core.hydro:1295
 align 4
 sync_to_bridge:
     do
@@ -6712,7 +6778,7 @@ sync_to_bridge:
         let r_s0 @ abi.s0
         frame save abi.s0, locals(e0: u64), align 16
             r_s0 := a0
-        // @loc user/milotic/runner_core.hydro:1286
+        // @loc runner_core.hydro:1296
             t0 := r_s0
             t1 = 16736
             t0 += t1
@@ -6720,7 +6786,7 @@ sync_to_bridge:
             t0 := r_s0
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
-        // @loc user/milotic/runner_core.hydro:1287
+        // @loc runner_core.hydro:1297
             t0 := r_s0
             t1 = 16736
             t0 += t1
@@ -6729,7 +6795,7 @@ sync_to_bridge:
             t0 = mem32[r_s0 + 12648]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc user/milotic/runner_core.hydro:1288
+        // @loc runner_core.hydro:1298
             t0 := r_s0
             t1 = 16736
             t0 += t1
@@ -6738,7 +6804,7 @@ sync_to_bridge:
             t0 = mem32[r_s0 + 12652]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc user/milotic/runner_core.hydro:1289
+        // @loc runner_core.hydro:1299
             t0 := r_s0
             t1 = 16736
             t0 += t1
@@ -6747,7 +6813,7 @@ sync_to_bridge:
             t0 = mem32[r_s0 + 12656]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc user/milotic/runner_core.hydro:1290
+        // @loc runner_core.hydro:1300
             t0 := r_s0
             t1 = 16736
             t0 += t1
@@ -6756,7 +6822,7 @@ sync_to_bridge:
             t0 = smem32[r_s0 + 12660]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc user/milotic/runner_core.hydro:1291
+        // @loc runner_core.hydro:1301
             t0 := r_s0
             t1 = 16736
             t0 += t1
@@ -6765,7 +6831,7 @@ sync_to_bridge:
             t0 = smem32[r_s0 + 12664]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc user/milotic/runner_core.hydro:1292
+        // @loc runner_core.hydro:1302
             t0 := r_s0
             t1 = 16736
             t0 += t1
@@ -6774,7 +6840,7 @@ sync_to_bridge:
             t0 = mem32[r_s0 + 15356]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc user/milotic/runner_core.hydro:1293
+        // @loc runner_core.hydro:1303
             t0 := r_s0
             t1 = 16736
             t0 += t1
@@ -6783,7 +6849,7 @@ sync_to_bridge:
             t0 = smem32[r_s0 + 12632]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc user/milotic/runner_core.hydro:1294
+        // @loc runner_core.hydro:1304
             t0 := r_s0
             t1 = 16736
             t0 += t1
@@ -6797,11 +6863,11 @@ sync_to_bridge:
         ret
     end
 
-// @hydro-local sync_from_bridge runner *RunnerState user/milotic/runner_core.hydro 1297 1 0 0 8 7
-// @hydro-local sync_from_bridge b *mbridge.BridgeState user/milotic/runner_core.hydro 1298 1 1 0 8 6
-// @hydro-local sync_from_bridge acts u32 user/milotic/runner_core.hydro 1306 1 2 0 4 6
-// @hydro-local sync_from_bridge n u64 user/milotic/runner_core.hydro 1336 1 3 0 8 6
-// @loc user/milotic/runner_core.hydro:1297
+// @hydro-local sync_from_bridge runner *RunnerState runner_core.hydro 1307 1 0 0 8 7
+// @hydro-local sync_from_bridge b *mbridge.BridgeState runner_core.hydro 1308 1 1 0 8 6
+// @hydro-local sync_from_bridge acts u32 runner_core.hydro 1316 1 2 0 4 6
+// @hydro-local sync_from_bridge n u64 runner_core.hydro 1346 1 3 0 8 6
+// @loc runner_core.hydro:1307
 align 4
 sync_from_bridge:
     do
@@ -6811,12 +6877,12 @@ sync_from_bridge:
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3
         frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(e0: u64), align 16
             r_s0 := a0
-        // @loc user/milotic/runner_core.hydro:1298
+        // @loc runner_core.hydro:1308
             t0 := r_s0
             t1 = 16736
             t0 += t1
             r_s1 := t0
-        // @loc user/milotic/runner_core.hydro:1299
+        // @loc runner_core.hydro:1309
             t0 = mem8[r_s1 + 32]
             if t0 ~= 0 then
             t0 = 1
@@ -6824,7 +6890,7 @@ sync_from_bridge:
             t0 = 0
             mem8[r_s1 + 32] = t0
             end
-        // @loc user/milotic/runner_core.hydro:1300
+        // @loc runner_core.hydro:1310
             t0 = mem8[r_s1 + 33]
             if t0 ~= 0 then
             t0 = 1
@@ -6832,7 +6898,7 @@ sync_from_bridge:
             t0 = 0
             mem8[r_s1 + 33] = t0
             end
-        // @loc user/milotic/runner_core.hydro:1301
+        // @loc runner_core.hydro:1311
             t0 = mem8[r_s1 + 34]
             if t0 ~= 0 then
             t0 = 1
@@ -6840,7 +6906,7 @@ sync_from_bridge:
             t0 = 0
             mem8[r_s1 + 34] = t0
             end
-        // @loc user/milotic/runner_core.hydro:1302
+        // @loc runner_core.hydro:1312
             t0 = mem8[r_s1 + 35]
             if t0 ~= 0 then
             t0 = 1
@@ -6848,94 +6914,94 @@ sync_from_bridge:
             t0 = 0
             mem8[r_s1 + 35] = t0
             end
-        // @loc user/milotic/runner_core.hydro:1303
+        // @loc runner_core.hydro:1313
             t0 = mem8[r_s1 + 48]
             t0:32 := t0:32
             mem32[r_s0 + 12640] = t0
-        // @loc user/milotic/runner_core.hydro:1304
+        // @loc runner_core.hydro:1314
             t0 = mem32[r_s1 + 52]
             mem32[r_s0 + 15528] = t0
-        // @loc user/milotic/runner_core.hydro:1306
+        // @loc runner_core.hydro:1316
             t0 = mem32[r_s1 + 36]
             r_s2 := t0
-        // @loc user/milotic/runner_core.hydro:1307
+        // @loc runner_core.hydro:1317
             t0 = 0
             mem32[r_s1 + 36] = t0
-        // @loc user/milotic/runner_core.hydro:1308
+        // @loc runner_core.hydro:1318
             t0 := r_s2
             t1 = 128
             t0 &= t1
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:1309
+        // @loc runner_core.hydro:1319
             t0 = 1
             mem32[r_s0 + 12644] = t0
             end
-        // @loc user/milotic/runner_core.hydro:1311
+        // @loc runner_core.hydro:1321
             t0 := r_s2
             t1 = 1
             t0 &= t1
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:1312
+        // @loc runner_core.hydro:1322
             t0 = 1
             mem32[r_s0 + 12704] = t0
             end
-        // @loc user/milotic/runner_core.hydro:1314
+        // @loc runner_core.hydro:1324
             t0 := r_s2
             t1 = 2
             t0 &= t1
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:1315
+        // @loc runner_core.hydro:1325
             t0 = mem32[r_s1 + 252]
             mem32[r_s0 + 15376] = t0
-        // @loc user/milotic/runner_core.hydro:1316
+        // @loc runner_core.hydro:1326
             t0 = mem32[r_s1 + 256]
             mem32[r_s0 + 15380] = t0
-        // @loc user/milotic/runner_core.hydro:1317
+        // @loc runner_core.hydro:1327
             t0 = 1
             mem32[r_s0 + 15372] = t0
             end
-        // @loc user/milotic/runner_core.hydro:1319
+        // @loc runner_core.hydro:1329
             t0 := r_s2
             t1 = 4
             t0 &= t1
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:1320
+        // @loc runner_core.hydro:1330
             t0 = mem32[r_s1 + 8]
             mem32[r_s0 + 12648] = t0
-        // @loc user/milotic/runner_core.hydro:1321
+        // @loc runner_core.hydro:1331
             t0 = mem32[r_s1 + 12]
             mem32[r_s0 + 12652] = t0
-        // @loc user/milotic/runner_core.hydro:1322
+        // @loc runner_core.hydro:1332
             t0 = mem32[r_s1 + 8]
             mem32[r_s0 + 15360] = t0
-        // @loc user/milotic/runner_core.hydro:1323
+        // @loc runner_core.hydro:1333
             t0 = mem32[r_s1 + 12]
             mem32[r_s0 + 15364] = t0
-        // @loc user/milotic/runner_core.hydro:1324
+        // @loc runner_core.hydro:1334
             t0 = mem32[r_s1 + 260]
             mem32[r_s0 + 12692] = t0
-        // @loc user/milotic/runner_core.hydro:1325
+        // @loc runner_core.hydro:1335
             t0 = mem32[r_s1 + 264]
             mem32[r_s0 + 12696] = t0
-        // @loc user/milotic/runner_core.hydro:1326
+        // @loc runner_core.hydro:1336
             t0 = mem32[r_s1 + 268]
             mem32[r_s0 + 12700] = t0
-        // @loc user/milotic/runner_core.hydro:1327
+        // @loc runner_core.hydro:1337
             t0 = 1
             mem32[r_s0 + 12688] = t0
             end
-        // @loc user/milotic/runner_core.hydro:1329
+        // @loc runner_core.hydro:1339
             t0 := r_s2
             t1 = 8
             t0 &= t1
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:1330
+        // @loc runner_core.hydro:1340
             t0 = mem32[r_s1 + 272]
             mem32[r_s0 + 15448] = t0
-        // @loc user/milotic/runner_core.hydro:1331
+        // @loc runner_core.hydro:1341
             t0 = mem32[r_s1 + 276]
             mem32[r_s0 + 15456] = t0
-        // @loc user/milotic/runner_core.hydro:1332
+        // @loc runner_core.hydro:1342
             t0 := r_s0
             t1 = 15464
             t0 += t1
@@ -6953,23 +7019,23 @@ sync_from_bridge:
             a1 := t0
             a2 = 64
             invoke copy_bytes
-        // @loc user/milotic/runner_core.hydro:1333
+        // @loc runner_core.hydro:1343
             t0 = 1
             mem32[r_s0 + 15452] = t0
             end
-        // @loc user/milotic/runner_core.hydro:1335
+        // @loc runner_core.hydro:1345
             t0 := r_s2
             t1 = 16
             t0 &= t1
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:1336
+        // @loc runner_core.hydro:1346
             t0 = mem32[r_s1 + 348]
             r_s3 := t0
-        // @loc user/milotic/runner_core.hydro:1337
+        // @loc runner_core.hydro:1347
             if r_s3 >u 1024 then
             r_s3 = 1024
             end
-        // @loc user/milotic/runner_core.hydro:1338
+        // @loc runner_core.hydro:1348
             t0 := r_s0
             t1 = 12864
             t0 += t1
@@ -6987,20 +7053,20 @@ sync_from_bridge:
             a1 := t0
             a2 := r_s3
             invoke copy_bytes
-        // @loc user/milotic/runner_core.hydro:1339
+        // @loc runner_core.hydro:1349
             t0 := r_s3
             t0:32 := t0:32
             mem32[r_s0 + 12856] = t0
-        // @loc user/milotic/runner_core.hydro:1340
+        // @loc runner_core.hydro:1350
             t0 = 1
             mem32[r_s0 + 12848] = t0
             end
-        // @loc user/milotic/runner_core.hydro:1342
+        // @loc runner_core.hydro:1352
             t0 := r_s2
             t1 = 32
             t0 &= t1
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:1343
+        // @loc runner_core.hydro:1353
             t0 = 1
             mem32[r_s0 + 12852] = t0
             end
@@ -7009,8 +7075,8 @@ sync_from_bridge:
         ret
     end
 
-// @hydro-local dismiss_toast runner *RunnerState user/milotic/runner_core.hydro 1347 1 0 0 8 7
-// @loc user/milotic/runner_core.hydro:1347
+// @hydro-local dismiss_toast runner *RunnerState runner_core.hydro 1357 1 0 0 8 7
+// @loc runner_core.hydro:1357
 align 4
 dismiss_toast:
     do
@@ -7020,16 +7086,16 @@ dismiss_toast:
         let r_s0 @ abi.s0
         frame save abi.lr, abi.s0, align 16
             r_s0 := a0
-        // @loc user/milotic/runner_core.hydro:1348
+        // @loc runner_core.hydro:1358
             a0 := r_s0
             invoke sync_to_bridge
-        // @loc user/milotic/runner_core.hydro:1349
+        // @loc runner_core.hydro:1359
             t0 := r_s0
             t1 = 16736
             t0 += t1
             a0 := t0
             invoke mbridge.dismiss_toast
-        // @loc user/milotic/runner_core.hydro:1350
+        // @loc runner_core.hydro:1360
             a0 := r_s0
             invoke sync_from_bridge
         .ret:
@@ -7037,8 +7103,8 @@ dismiss_toast:
         ret
     end
 
-// @hydro-local has_active_anim runner const*RunnerState user/milotic/runner_core.hydro 1353 1 0 0 8 7
-// @loc user/milotic/runner_core.hydro:1353
+// @hydro-local has_active_anim runner const*RunnerState runner_core.hydro 1363 1 0 0 8 7
+// @loc runner_core.hydro:1363
 align 4
 has_active_anim:
     do
@@ -7048,7 +7114,7 @@ has_active_anim:
         let r_s0 @ abi.s0
         frame save abi.lr, abi.s0, align 16
             r_s0 := a0
-        // @loc user/milotic/runner_core.hydro:1354
+        // @loc runner_core.hydro:1364
             t0 := r_s0
             a0 := t0
             invoke milotic.has_active_anim
@@ -7057,9 +7123,9 @@ has_active_anim:
         ret
     end
 
-// @hydro-local next_anim_delay_ns runner const*RunnerState user/milotic/runner_core.hydro 1357 1 0 0 8 7
-// @hydro-local next_anim_delay_ns now_ns u64 user/milotic/runner_core.hydro 1357 1 1 0 8 7
-// @loc user/milotic/runner_core.hydro:1357
+// @hydro-local next_anim_delay_ns runner const*RunnerState runner_core.hydro 1367 1 0 0 8 7
+// @hydro-local next_anim_delay_ns now_ns u64 runner_core.hydro 1367 1 1 0 8 7
+// @loc runner_core.hydro:1367
 align 4
 next_anim_delay_ns:
     do
@@ -7070,7 +7136,7 @@ next_anim_delay_ns:
         frame save abi.lr, abi.s0, abi.s1, align 16
             r_s0 := a0
             r_s1 := a1
-        // @loc user/milotic/runner_core.hydro:1358
+        // @loc runner_core.hydro:1368
             t0 := r_s0
             a0 := t0
             a1 := r_s1
@@ -7080,10 +7146,10 @@ next_anim_delay_ns:
         ret
     end
 
-// @hydro-local tick_animations runner *RunnerState user/milotic/runner_core.hydro 1361 1 0 0 8 7
-// @hydro-local tick_animations now_ns u64 user/milotic/runner_core.hydro 1361 1 2 0 8 7
-// @hydro-local tick_animations ch u32 user/milotic/runner_core.hydro 1363 1 1 0 4 6
-// @loc user/milotic/runner_core.hydro:1361
+// @hydro-local tick_animations runner *RunnerState runner_core.hydro 1371 1 0 0 8 7
+// @hydro-local tick_animations now_ns u64 runner_core.hydro 1371 1 2 0 8 7
+// @hydro-local tick_animations ch u32 runner_core.hydro 1373 1 1 0 4 6
+// @loc runner_core.hydro:1371
 align 4
 tick_animations:
     do
@@ -7094,10 +7160,10 @@ tick_animations:
         frame save abi.lr, abi.s0, abi.s1, abi.s2, locals(e0: u64), align 16
             r_s0 := a0
             r_s2 := a1
-        // @loc user/milotic/runner_core.hydro:1362
+        // @loc runner_core.hydro:1372
             a0 := r_s0
             invoke sync_to_bridge
-        // @loc user/milotic/runner_core.hydro:1363
+        // @loc runner_core.hydro:1373
             t0 := r_s0
             a0 := t0
             a1 := r_s2
@@ -7105,7 +7171,7 @@ tick_animations:
             t0 := r0
             t0:32 := t0:32
             r_s1 := t0
-        // @loc user/milotic/runner_core.hydro:1364
+        // @loc runner_core.hydro:1374
             t0 := r_s0
             t1 = 16736
             t0 += t1
@@ -7114,37 +7180,37 @@ tick_animations:
             t0 := r0
             t0:32 := t0:32
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:1365
+        // @loc runner_core.hydro:1375
             r_s1 = 1
             end
-        // @loc user/milotic/runner_core.hydro:1367
+        // @loc runner_core.hydro:1377
             a0 := r_s0
             invoke sync_from_bridge
-        // @loc user/milotic/runner_core.hydro:1368
+        // @loc runner_core.hydro:1378
             t0 := r_s0
             t1 = 9424
             t0 += t1
             t0 = mem8[t0]
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:1369
+        // @loc runner_core.hydro:1379
             t0 = 1
             mem32[r_s0 + 12672] = t0
             end
-        // @loc user/milotic/runner_core.hydro:1371
+        // @loc runner_core.hydro:1381
             t0 := r_s0
             t0 = mem8[t0 + 129]
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:1372
+        // @loc runner_core.hydro:1382
             t0 = 1
             mem32[r_s0 + 12676] = t0
             end
-        // @loc user/milotic/runner_core.hydro:1374
+        // @loc runner_core.hydro:1384
             if r_s1 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:1375
+        // @loc runner_core.hydro:1385
             t0 = 1
             mem32[r_s0 + 12680] = t0
             end
-        // @loc user/milotic/runner_core.hydro:1377
+        // @loc runner_core.hydro:1387
             t0 := r_s1
             r0 := t0
         .ret:
@@ -7152,11 +7218,11 @@ tick_animations:
         ret
     end
 
-// @hydro-local show_eval_error runner *RunnerState user/milotic/runner_core.hydro 1380 1 0 0 8 7
-// @hydro-local show_eval_error err_ptr const*u8 user/milotic/runner_core.hydro 1380 1 1 0 8 7
-// @hydro-local show_eval_error err_len u64 user/milotic/runner_core.hydro 1380 1 2 0 8 7
-// @hydro-local show_eval_error err_code i32 user/milotic/runner_core.hydro 1380 1 3 0 4 7
-// @loc user/milotic/runner_core.hydro:1380
+// @hydro-local show_eval_error runner *RunnerState runner_core.hydro 1390 1 0 0 8 7
+// @hydro-local show_eval_error err_ptr const*u8 runner_core.hydro 1390 1 1 0 8 7
+// @hydro-local show_eval_error err_len u64 runner_core.hydro 1390 1 2 0 8 7
+// @hydro-local show_eval_error err_code i32 runner_core.hydro 1390 1 3 0 4 7
+// @loc runner_core.hydro:1390
 align 4
 show_eval_error:
     do
@@ -7170,10 +7236,10 @@ show_eval_error:
             r_s2 := a2
             r_s3 := a3
             r_s3 = sext32(r_s3)
-        // @loc user/milotic/runner_core.hydro:1381
+        // @loc runner_core.hydro:1391
             a0 := r_s0
             invoke sync_to_bridge
-        // @loc user/milotic/runner_core.hydro:1382
+        // @loc runner_core.hydro:1392
             t0 := r_s0
             t1 = 16736
             t0 += t1
@@ -7182,10 +7248,10 @@ show_eval_error:
             a2 := r_s2
             a3 := r_s3
             invoke mbridge.show_eval_error
-        // @loc user/milotic/runner_core.hydro:1383
+        // @loc runner_core.hydro:1393
             a0 := r_s0
             invoke sync_from_bridge
-        // @loc user/milotic/runner_core.hydro:1384
+        // @loc runner_core.hydro:1394
             t0 = 0
             mem32[r_s0 + 12644] = t0
         .ret:
@@ -7193,11 +7259,11 @@ show_eval_error:
         ret
     end
 
-// @hydro-local on_scroll runner *RunnerState user/milotic/runner_core.hydro 1387 1 0 0 8 7
-// @hydro-local on_scroll x_pt i32 user/milotic/runner_core.hydro 1387 1 2 0 4 7
-// @hydro-local on_scroll y_pt i32 user/milotic/runner_core.hydro 1387 1 3 0 4 7
-// @hydro-local on_scroll delta_y i32 user/milotic/runner_core.hydro 1387 1 1 0 4 7
-// @loc user/milotic/runner_core.hydro:1387
+// @hydro-local on_scroll runner *RunnerState runner_core.hydro 1397 1 0 0 8 7
+// @hydro-local on_scroll x_pt i32 runner_core.hydro 1397 1 2 0 4 7
+// @hydro-local on_scroll y_pt i32 runner_core.hydro 1397 1 3 0 4 7
+// @hydro-local on_scroll delta_y i32 runner_core.hydro 1397 1 1 0 4 7
+// @loc runner_core.hydro:1397
 align 4
 on_scroll:
     do
@@ -7213,12 +7279,12 @@ on_scroll:
             r_s3 = sext32(r_s3)
             r_s1 := a3
             r_s1 = sext32(r_s1)
-        // @loc user/milotic/runner_core.hydro:1388
+        // @loc runner_core.hydro:1398
             if r_s1 == 0 then
-        // @loc user/milotic/runner_core.hydro:1389
+        // @loc runner_core.hydro:1399
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:1391
+        // @loc runner_core.hydro:1401
             t0 := r_s0
             a0 := t0
             a1 := r_s2
@@ -7228,46 +7294,46 @@ on_scroll:
             t0 := r0
             t0:32 := t0:32
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:1392
+        // @loc runner_core.hydro:1402
             t0 := r_s0
             t0 = mem8[t0 + 129]
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:1393
+        // @loc runner_core.hydro:1403
             t0 = 1
             mem32[r_s0 + 12676] = t0
             end
-        // @loc user/milotic/runner_core.hydro:1395
+        // @loc runner_core.hydro:1405
             t0 := r_s0
             t0 = mem32[t0 + 200]
             if t0 ~= 0 then
-                goto .L80
+                goto .L82
             end
             t0 := r_s0
             t0 = mem32[t0 + 204]
             if t0 == 0 then
-                goto .L79
+                goto .L81
             end
-            .L80:
-        // @loc user/milotic/runner_core.hydro:1396
+            .L82:
+        // @loc runner_core.hydro:1406
             t0 = 1
             mem32[r_s0 + 12680] = t0
-            .L79:
+            .L81:
             end
         .ret:
         end
         ret
     end
 
-// @hydro-local relayout_open_menu runner *RunnerState user/milotic/runner_core.hydro 1401 1 1 0 8 7
-// @hydro-local relayout_open_menu m *mtypes.OverlayMenu user/milotic/runner_core.hydro 1402 1 0 0 8 6
-// @hydro-local relayout_open_menu vw i32 user/milotic/runner_core.hydro 1406 1 2 0 4 6
-// @hydro-local relayout_open_menu vh i32 user/milotic/runner_core.hydro 1407 1 3 0 4 6
-// @hydro-local relayout_open_menu an const*mtypes.Node user/milotic/runner_core.hydro 1419 1 4 0 8 6
-// @hydro-local relayout_open_menu mw i32 user/milotic/runner_core.hydro 1426 0 0 0 4 2
-// @hydro-local relayout_open_menu mh i32 user/milotic/runner_core.hydro 1427 0 0 8 4 2
-// @hydro-local relayout_open_menu max_mw i32 user/milotic/runner_core.hydro 1431 0 0 16 4 2
-// @hydro-local relayout_open_menu solved mtypes.Rect user/milotic/runner_core.hydro 1435 0 0 24 16 2
-// @loc user/milotic/runner_core.hydro:1401
+// @hydro-local relayout_open_menu runner *RunnerState runner_core.hydro 1411 1 1 0 8 7
+// @hydro-local relayout_open_menu m *mtypes.OverlayMenu runner_core.hydro 1412 1 0 0 8 6
+// @hydro-local relayout_open_menu vw i32 runner_core.hydro 1416 1 2 0 4 6
+// @hydro-local relayout_open_menu vh i32 runner_core.hydro 1417 1 3 0 4 6
+// @hydro-local relayout_open_menu an const*mtypes.Node runner_core.hydro 1429 1 4 0 8 6
+// @hydro-local relayout_open_menu mw i32 runner_core.hydro 1436 0 0 0 4 2
+// @hydro-local relayout_open_menu mh i32 runner_core.hydro 1437 0 0 8 4 2
+// @hydro-local relayout_open_menu max_mw i32 runner_core.hydro 1441 0 0 16 4 2
+// @hydro-local relayout_open_menu solved mtypes.Rect runner_core.hydro 1445 0 0 24 16 2
+// @loc runner_core.hydro:1411
 align 4
 relayout_open_menu:
     do
@@ -7277,48 +7343,48 @@ relayout_open_menu:
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
         frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l5: u64, l6: u64, l7: u64, l8: u8[16], e0: u64), outargs 48, align 16
             r_s1 := a0
-        // @loc user/milotic/runner_core.hydro:1402
+        // @loc runner_core.hydro:1412
             t0 := r_s1
             t0 += 496
             r_s0 := t0
-        // @loc user/milotic/runner_core.hydro:1403
+        // @loc runner_core.hydro:1413
             t0 = mem8[r_s0]
             if t0 == 0 then
-        // @loc user/milotic/runner_core.hydro:1404
+        // @loc runner_core.hydro:1414
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:1406
+        // @loc runner_core.hydro:1416
             t0 := r_s1
             t0 = smem32[t0 + 108]
             r_s2 := t0
-        // @loc user/milotic/runner_core.hydro:1407
+        // @loc runner_core.hydro:1417
             t0 := r_s1
             t0 = smem32[t0 + 112]
             r_s3 := t0
-        // @loc user/milotic/runner_core.hydro:1408
+        // @loc runner_core.hydro:1418
             if r_s2 <=s 0 then
             t0 = smem32[r_s1 + 12660]
             r_s2 := t0
             end
-        // @loc user/milotic/runner_core.hydro:1409
+        // @loc runner_core.hydro:1419
             if r_s3 <=s 0 then
             t0 = smem32[r_s1 + 12664]
             r_s3 := t0
             end
-        // @loc user/milotic/runner_core.hydro:1410
+        // @loc runner_core.hydro:1420
             if r_s2 <=s 0 then
             r_s2 = 800
             end
-        // @loc user/milotic/runner_core.hydro:1411
+        // @loc runner_core.hydro:1421
             if r_s3 <=s 0 then
             r_s3 = 540
             end
-        // @loc user/milotic/runner_core.hydro:1413
+        // @loc runner_core.hydro:1423
             t0 := r_s0
             t0 += 12
             t0 = mem8[t0]
             if t0 == 3 then
-        // @loc user/milotic/runner_core.hydro:1414
+        // @loc runner_core.hydro:1424
             t0 := r_s0
             t0 += 12
             t0 += 8
@@ -7326,7 +7392,7 @@ relayout_open_menu:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc user/milotic/runner_core.hydro:1415
+        // @loc runner_core.hydro:1425
             t0 := r_s0
             t0 += 12
             t0 += 12
@@ -7334,7 +7400,7 @@ relayout_open_menu:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc user/milotic/runner_core.hydro:1416
+        // @loc runner_core.hydro:1426
             t0 := r_s0
             t0 += 12
             t0 += 16
@@ -7342,7 +7408,7 @@ relayout_open_menu:
             t0 := r_s2
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc user/milotic/runner_core.hydro:1417
+        // @loc runner_core.hydro:1427
             t0 := r_s0
             t0 += 12
             t0 += 20
@@ -7351,16 +7417,16 @@ relayout_open_menu:
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             else
-        // @loc user/milotic/runner_core.hydro:1418
+        // @loc runner_core.hydro:1428
             t0 := r_s0
             t0 += 12
             t0 = mem8[t0]
             if t0 ~= 1 then
-                goto .L81
+                goto .L83
             end
             t0 = smem32[r_s0 + 8]
             if t0 <s 0 then
-                goto .L81
+                goto .L83
             end
             t0 = smem32[r_s0 + 8]
             t0:32 := t0:32
@@ -7370,9 +7436,9 @@ relayout_open_menu:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
-                goto .L81
+                goto .L83
             end
-        // @loc user/milotic/runner_core.hydro:1419
+        // @loc runner_core.hydro:1429
             t0 := r_s1
             a0 := t0
             t0 = smem32[r_s0 + 8]
@@ -7380,7 +7446,7 @@ relayout_open_menu:
             invoke mtypes.node_const
             t0 := r0
             r_s4 := t0
-        // @loc user/milotic/runner_core.hydro:1420
+        // @loc runner_core.hydro:1430
             t0 := r_s0
             t0 += 12
             t0 += 8
@@ -7390,7 +7456,7 @@ relayout_open_menu:
             t0 = smem32[t0]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc user/milotic/runner_core.hydro:1421
+        // @loc runner_core.hydro:1431
             t0 := r_s0
             t0 += 12
             t0 += 12
@@ -7400,7 +7466,7 @@ relayout_open_menu:
             t0 = smem32[t0 + 4]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc user/milotic/runner_core.hydro:1422
+        // @loc runner_core.hydro:1432
             t0 := r_s0
             t0 += 12
             t0 += 16
@@ -7410,7 +7476,7 @@ relayout_open_menu:
             t0 = smem32[t0 + 8]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc user/milotic/runner_core.hydro:1423
+        // @loc runner_core.hydro:1433
             t0 := r_s0
             t0 += 12
             t0 += 20
@@ -7420,51 +7486,51 @@ relayout_open_menu:
             t0 = smem32[t0 + 12]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            .L81:
+            .L83:
             end
-        // @loc user/milotic/runner_core.hydro:1426
+        // @loc runner_core.hydro:1436
             t0 := r_s0
             t0 += 56
             t0 = smem32[t0 + 8]
             mem64[stack + frame.l5] = t0
-        // @loc user/milotic/runner_core.hydro:1427
+        // @loc runner_core.hydro:1437
             t0 := r_s0
             t0 += 56
             t0 = smem32[t0 + 12]
             mem64[stack + frame.l6] = t0
-        // @loc user/milotic/runner_core.hydro:1428
+        // @loc runner_core.hydro:1438
             t0 = mem64[stack + frame.l5]
             if t0 <=s 0 then
-                goto .L83
+                goto .L85
             end
             t0 = mem64[stack + frame.l6]
             if t0 >s 0 then
-                goto .L82
+                goto .L84
             end
-            .L83:
-        // @loc user/milotic/runner_core.hydro:1429
+            .L85:
+        // @loc runner_core.hydro:1439
             goto .ret
-            .L82:
-        // @loc user/milotic/runner_core.hydro:1431
+            .L84:
+        // @loc runner_core.hydro:1441
             t0 := r_s2
             t0 -= 16
             t0 = sext32(t0)
             mem64[stack + frame.l7] = t0
-        // @loc user/milotic/runner_core.hydro:1432
+        // @loc runner_core.hydro:1442
             t0 = mem64[stack + frame.l7]
             if t0 <s 80 then
             t0 = 80
             mem64[stack + frame.l7] = t0
             end
-        // @loc user/milotic/runner_core.hydro:1433
+        // @loc runner_core.hydro:1443
             t0 = mem64[stack + frame.l5]
             t1 = mem64[stack + frame.l7]
             if t0 >s t1 then
             t0 = mem64[stack + frame.l7]
             mem64[stack + frame.l5] = t0
             end
-        // @loc user/milotic/runner_core.hydro:1435
-        // @loc user/milotic/runner_core.hydro:1436
+        // @loc runner_core.hydro:1445
+        // @loc runner_core.hydro:1446
             t0 := r_s0
             t0 += 12
             a0 := t0
@@ -7491,7 +7557,7 @@ relayout_open_menu:
             t0 := r0
             t0 = zext8(t0)
             mem8[r_s0 + 4] = t0
-        // @loc user/milotic/runner_core.hydro:1437
+        // @loc runner_core.hydro:1447
             t0 := r_s0
             t0 += 56
             mem64[stack + frame.e0] = t0
@@ -7499,7 +7565,7 @@ relayout_open_menu:
             t0 = smem32[t0]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc user/milotic/runner_core.hydro:1438
+        // @loc runner_core.hydro:1448
             t0 := r_s0
             t0 += 56
             t0 += 4
@@ -7508,7 +7574,7 @@ relayout_open_menu:
             t0 = smem32[t0 + 4]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc user/milotic/runner_core.hydro:1439
+        // @loc runner_core.hydro:1449
             t0 := r_s0
             t0 += 56
             t0 += 8
@@ -7517,7 +7583,7 @@ relayout_open_menu:
             t0 = smem32[t0 + 8]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc user/milotic/runner_core.hydro:1440
+        // @loc runner_core.hydro:1450
             t0 := r_s0
             t0 += 56
             t0 += 12
@@ -7531,9 +7597,9 @@ relayout_open_menu:
         ret
     end
 
-// @hydro-local prepare_paint runner *RunnerState user/milotic/runner_core.hydro 1443 1 0 0 8 7
-// @hydro-local prepare_paint fonts *font.Service user/milotic/runner_core.hydro 1443 1 1 0 8 7
-// @loc user/milotic/runner_core.hydro:1443
+// @hydro-local prepare_paint runner *RunnerState runner_core.hydro 1453 1 0 0 8 7
+// @hydro-local prepare_paint fonts *font.Service runner_core.hydro 1453 1 1 0 8 7
+// @loc runner_core.hydro:1453
 align 4
 prepare_paint:
     do
@@ -7544,20 +7610,20 @@ prepare_paint:
         frame save abi.lr, abi.s0, abi.s1, locals(e0: u64), outargs 48, align 16
             r_s0 := a0
             r_s1 := a1
-        // @loc user/milotic/runner_core.hydro:1444
+        // @loc runner_core.hydro:1454
             t0 = mem32[r_s0 + 12672]
             if t0 ~= 0 then
-                goto .L85
+                goto .L87
             end
             t0 := r_s0
             t1 = 9424
             t0 += t1
             t0 = mem8[t0]
             if t0 == 0 then
-                goto .L84
+                goto .L86
             end
-            .L85:
-        // @loc user/milotic/runner_core.hydro:1445
+            .L87:
+        // @loc runner_core.hydro:1455
             t0 := r_s0
             a0 := t0
             t0 := r_s0
@@ -7569,10 +7635,10 @@ prepare_paint:
             t0 = mem32[r_s0 + 12652]
             a3 := t0
             invoke milotic.resolve
-        // @loc user/milotic/runner_core.hydro:1446
+        // @loc runner_core.hydro:1456
             t0 = 0
             mem32[r_s0 + 12672] = t0
-        // @loc user/milotic/runner_core.hydro:1447
+        // @loc runner_core.hydro:1457
             t0 := r_s0
             t1 = 9424
             t0 += t1
@@ -7580,19 +7646,19 @@ prepare_paint:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-            .L84:
-        // @loc user/milotic/runner_core.hydro:1449
+            .L86:
+        // @loc runner_core.hydro:1459
             t0 = mem32[r_s0 + 12676]
             if t0 ~= 0 then
-                goto .L87
+                goto .L89
             end
             t0 := r_s0
             t0 = mem8[t0 + 129]
             if t0 == 0 then
-                goto .L86
+                goto .L88
             end
-            .L87:
-        // @loc user/milotic/runner_core.hydro:1450
+            .L89:
+        // @loc runner_core.hydro:1460
             t0 := r_s0
             a0 := t0
             t0 = smem32[r_s0 + 12660]
@@ -7610,63 +7676,63 @@ prepare_paint:
                 mov x4, @t0
             end
             invoke milotic.layout
-        // @loc user/milotic/runner_core.hydro:1451
+        // @loc runner_core.hydro:1461
             t0 := r_s0
             t1 = 4304
             t0 += t1
             t0 = mem8[t0]
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:1452
+        // @loc runner_core.hydro:1462
             t0 := r_s0
             a0 := t0
             invoke milotic.file_chooser_layout
             end
-        // @loc user/milotic/runner_core.hydro:1454
+        // @loc runner_core.hydro:1464
             t0 := r_s0
             t0 += 3776
             t0 = mem8[t0]
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:1455
+        // @loc runner_core.hydro:1465
             t0 := r_s0
             a0 := t0
             invoke mtypes.dialog_layout
             end
-        // @loc user/milotic/runner_core.hydro:1457
+        // @loc runner_core.hydro:1467
             t0 := r_s0
             t0 += 496
             t0 = mem8[t0]
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:1458
+        // @loc runner_core.hydro:1468
             a0 := r_s0
             invoke relayout_open_menu
             end
-        // @loc user/milotic/runner_core.hydro:1460
+        // @loc runner_core.hydro:1470
             t0 = 0
             mem32[r_s0 + 12676] = t0
-        // @loc user/milotic/runner_core.hydro:1461
+        // @loc runner_core.hydro:1471
             t0 := r_s0
             t0 += 129
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc user/milotic/runner_core.hydro:1462
+        // @loc runner_core.hydro:1472
             t0 := r_s0
             t0 += 200
             mem64[stack + frame.e0] = t0
             t0 = 1
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            .L86:
+            .L88:
         .ret:
         end
         ret
     end
 
-// @hydro-local solve_toast_rect runner const*RunnerState user/milotic/runner_core.hydro 1467 1 0 0 8 7
-// @hydro-local solve_toast_rect fonts *font.Service user/milotic/runner_core.hydro 1467 1 1 0 8 7
-// @hydro-local solve_toast_rect out_rect *mtypes.Rect user/milotic/runner_core.hydro 1467 1 2 0 8 7
-// @loc user/milotic/runner_core.hydro:1467
+// @hydro-local solve_toast_rect runner const*RunnerState runner_core.hydro 1477 1 0 0 8 7
+// @hydro-local solve_toast_rect fonts *font.Service runner_core.hydro 1477 1 1 0 8 7
+// @hydro-local solve_toast_rect out_rect *mtypes.Rect runner_core.hydro 1477 1 2 0 8 7
+// @loc runner_core.hydro:1477
 align 4
 solve_toast_rect:
     do
@@ -7678,7 +7744,7 @@ solve_toast_rect:
             r_s0 := a0
             r_s1 := a1
             r_s2 := a2
-        // @loc user/milotic/runner_core.hydro:1468
+        // @loc runner_core.hydro:1478
             t0 := r_s0
             t1 = 16736
             t0 += t1
@@ -7691,9 +7757,9 @@ solve_toast_rect:
         ret
     end
 
-// @hydro-local paint_toast_fallback runner const*RunnerState user/milotic/runner_core.hydro 1471 1 0 0 8 7
-// @hydro-local paint_toast_fallback ctx const*mtypes.PaintContext user/milotic/runner_core.hydro 1471 1 1 0 8 7
-// @loc user/milotic/runner_core.hydro:1471
+// @hydro-local paint_toast_fallback runner const*RunnerState runner_core.hydro 1481 1 0 0 8 7
+// @hydro-local paint_toast_fallback ctx const*mtypes.PaintContext runner_core.hydro 1481 1 1 0 8 7
+// @loc runner_core.hydro:1481
 align 4
 paint_toast_fallback:
     do
@@ -7704,7 +7770,7 @@ paint_toast_fallback:
         frame save abi.lr, abi.s0, abi.s1, align 16
             r_s0 := a0
             r_s1 := a1
-        // @loc user/milotic/runner_core.hydro:1472
+        // @loc runner_core.hydro:1482
             t0 := r_s0
             t1 = 16736
             t0 += t1
@@ -7716,9 +7782,9 @@ paint_toast_fallback:
         ret
     end
 
-// @hydro-local is_valid_lua_ident ptr const*u8 user/milotic/runner_core.hydro 1475 1 0 0 8 7
-// @hydro-local is_valid_lua_ident len u64 user/milotic/runner_core.hydro 1475 1 1 0 8 7
-// @loc user/milotic/runner_core.hydro:1475
+// @hydro-local is_valid_lua_ident ptr const*u8 runner_core.hydro 1485 1 0 0 8 7
+// @hydro-local is_valid_lua_ident len u64 runner_core.hydro 1485 1 1 0 8 7
+// @loc runner_core.hydro:1485
 align 4
 is_valid_lua_ident:
     do
@@ -7729,7 +7795,7 @@ is_valid_lua_ident:
         frame save abi.lr, abi.s0, abi.s1, align 16
             r_s0 := a0
             r_s1 := a1
-        // @loc user/milotic/runner_core.hydro:1476
+        // @loc runner_core.hydro:1486
             a0 := r_s0
             a1 := r_s1
             invoke mbridge.is_valid_lua_ident
@@ -7738,12 +7804,12 @@ is_valid_lua_ident:
         ret
     end
 
-// @hydro-local buf_append_lua_escaped dst *u8 user/milotic/runner_core.hydro 1479 1 0 0 8 7
-// @hydro-local buf_append_lua_escaped pos u64 user/milotic/runner_core.hydro 1479 1 1 0 8 7
-// @hydro-local buf_append_lua_escaped cap u64 user/milotic/runner_core.hydro 1479 1 2 0 8 7
-// @hydro-local buf_append_lua_escaped src const*u8 user/milotic/runner_core.hydro 1479 1 3 0 8 7
-// @hydro-local buf_append_lua_escaped len u64 user/milotic/runner_core.hydro 1479 1 4 0 8 7
-// @loc user/milotic/runner_core.hydro:1479
+// @hydro-local buf_append_lua_escaped dst *u8 runner_core.hydro 1489 1 0 0 8 7
+// @hydro-local buf_append_lua_escaped pos u64 runner_core.hydro 1489 1 1 0 8 7
+// @hydro-local buf_append_lua_escaped cap u64 runner_core.hydro 1489 1 2 0 8 7
+// @hydro-local buf_append_lua_escaped src const*u8 runner_core.hydro 1489 1 3 0 8 7
+// @hydro-local buf_append_lua_escaped len u64 runner_core.hydro 1489 1 4 0 8 7
+// @loc runner_core.hydro:1489
 align 4
 buf_append_lua_escaped:
     do
@@ -7764,7 +7830,7 @@ buf_append_lua_escaped:
             r_s1 := a1
             r_s2 := a2
             r_s3 := a3
-        // @loc user/milotic/runner_core.hydro:1480
+        // @loc runner_core.hydro:1490
             a0 := r_s0
             a1 := r_s1
             a2 := r_s2
@@ -7783,11 +7849,11 @@ buf_append_lua_escaped:
         ret
     end
 
-// @hydro-local store_clipboard_data runner *RunnerState user/milotic/runner_core.hydro 1483 1 0 0 8 7
-// @hydro-local store_clipboard_data ptr const*u8 user/milotic/runner_core.hydro 1483 1 2 0 8 7
-// @hydro-local store_clipboard_data len u64 user/milotic/runner_core.hydro 1483 1 3 0 8 7
-// @hydro-local store_clipboard_data c u64 user/milotic/runner_core.hydro 1485 1 1 0 8 6
-// @loc user/milotic/runner_core.hydro:1483
+// @hydro-local store_clipboard_data runner *RunnerState runner_core.hydro 1493 1 0 0 8 7
+// @hydro-local store_clipboard_data ptr const*u8 runner_core.hydro 1493 1 2 0 8 7
+// @hydro-local store_clipboard_data len u64 runner_core.hydro 1493 1 3 0 8 7
+// @hydro-local store_clipboard_data c u64 runner_core.hydro 1495 1 1 0 8 6
+// @loc runner_core.hydro:1493
 align 4
 store_clipboard_data:
     do
@@ -7799,7 +7865,7 @@ store_clipboard_data:
             r_s0 := a0
             r_s2 := a1
             r_s3 := a2
-        // @loc user/milotic/runner_core.hydro:1484
+        // @loc runner_core.hydro:1494
             t0 := r_s0
             t1 = 16736
             t0 += t1
@@ -7807,13 +7873,13 @@ store_clipboard_data:
             a1 := r_s2
             a2 := r_s3
             invoke mbridge.store_clipboard_data
-        // @loc user/milotic/runner_core.hydro:1485
+        // @loc runner_core.hydro:1495
             t0 := r_s0
             t1 = 16736
             t0 += t1
             t0 = mem32[t0 + 352]
             r_s1 := t0
-        // @loc user/milotic/runner_core.hydro:1486
+        // @loc runner_core.hydro:1496
             if r_s1 >u 0 then
             t0 := r_s0
             t1 = 13888
@@ -7835,7 +7901,7 @@ store_clipboard_data:
             a2 := r_s1
             invoke copy_bytes
             end
-        // @loc user/milotic/runner_core.hydro:1487
+        // @loc runner_core.hydro:1497
             t0 := r_s0
             t1 = 16736
             t0 += t1
@@ -7846,10 +7912,10 @@ store_clipboard_data:
         ret
     end
 
-// @hydro-local format_clipboard_callback runner const*RunnerState user/milotic/runner_core.hydro 1490 1 0 0 8 7
-// @hydro-local format_clipboard_callback out_buf *u8 user/milotic/runner_core.hydro 1490 1 1 0 8 7
-// @hydro-local format_clipboard_callback out_cap u64 user/milotic/runner_core.hydro 1490 1 2 0 8 7
-// @loc user/milotic/runner_core.hydro:1490
+// @hydro-local format_clipboard_callback runner const*RunnerState runner_core.hydro 1500 1 0 0 8 7
+// @hydro-local format_clipboard_callback out_buf *u8 runner_core.hydro 1500 1 1 0 8 7
+// @hydro-local format_clipboard_callback out_cap u64 runner_core.hydro 1500 1 2 0 8 7
+// @loc runner_core.hydro:1500
 align 4
 format_clipboard_callback:
     do
@@ -7861,7 +7927,7 @@ format_clipboard_callback:
             r_s0 := a0
             r_s1 := a1
             r_s2 := a2
-        // @loc user/milotic/runner_core.hydro:1491
+        // @loc runner_core.hydro:1501
             t0 := r_s0
             t1 = 16736
             t0 += t1
@@ -7874,10 +7940,10 @@ format_clipboard_callback:
         ret
     end
 
-// @hydro-local format_appearance_callback runner const*RunnerState user/milotic/runner_core.hydro 1494 1 0 0 8 7
-// @hydro-local format_appearance_callback out_buf *u8 user/milotic/runner_core.hydro 1494 1 1 0 8 7
-// @hydro-local format_appearance_callback out_cap u64 user/milotic/runner_core.hydro 1494 1 2 0 8 7
-// @loc user/milotic/runner_core.hydro:1494
+// @hydro-local format_appearance_callback runner const*RunnerState runner_core.hydro 1504 1 0 0 8 7
+// @hydro-local format_appearance_callback out_buf *u8 runner_core.hydro 1504 1 1 0 8 7
+// @hydro-local format_appearance_callback out_cap u64 runner_core.hydro 1504 1 2 0 8 7
+// @loc runner_core.hydro:1504
 align 4
 format_appearance_callback:
     do
@@ -7889,7 +7955,7 @@ format_appearance_callback:
             r_s0 := a0
             r_s1 := a1
             r_s2 := a2
-        // @loc user/milotic/runner_core.hydro:1495
+        // @loc runner_core.hydro:1505
             t0 = mem32[r_s0 + 12648]
             a0 := t0
             t0 = mem32[r_s0 + 12652]
@@ -7911,10 +7977,10 @@ format_appearance_callback:
         ret
     end
 
-// @hydro-local format_resize_callback runner const*RunnerState user/milotic/runner_core.hydro 1498 1 0 0 8 7
-// @hydro-local format_resize_callback out_buf *u8 user/milotic/runner_core.hydro 1498 1 1 0 8 7
-// @hydro-local format_resize_callback out_cap u64 user/milotic/runner_core.hydro 1498 1 2 0 8 7
-// @loc user/milotic/runner_core.hydro:1498
+// @hydro-local format_resize_callback runner const*RunnerState runner_core.hydro 1508 1 0 0 8 7
+// @hydro-local format_resize_callback out_buf *u8 runner_core.hydro 1508 1 1 0 8 7
+// @hydro-local format_resize_callback out_cap u64 runner_core.hydro 1508 1 2 0 8 7
+// @loc runner_core.hydro:1508
 align 4
 format_resize_callback:
     do
@@ -7926,7 +7992,7 @@ format_resize_callback:
             r_s0 := a0
             r_s1 := a1
             r_s2 := a2
-        // @loc user/milotic/runner_core.hydro:1499
+        // @loc runner_core.hydro:1509
             t0 = smem32[r_s0 + 12660]
             a0 := t0
             t0 = smem32[r_s0 + 12664]
@@ -7939,11 +8005,11 @@ format_resize_callback:
         ret
     end
 
-// @hydro-local format_prefs_callback runner const*RunnerState user/milotic/runner_core.hydro 1502 1 3 0 8 7
-// @hydro-local format_prefs_callback out_buf *u8 user/milotic/runner_core.hydro 1502 1 2 0 8 7
-// @hydro-local format_prefs_callback out_cap u64 user/milotic/runner_core.hydro 1502 1 1 0 8 7
-// @hydro-local format_prefs_callback p u64 user/milotic/runner_core.hydro 1503 1 0 0 8 6
-// @loc user/milotic/runner_core.hydro:1502
+// @hydro-local format_prefs_callback runner const*RunnerState runner_core.hydro 1512 1 3 0 8 7
+// @hydro-local format_prefs_callback out_buf *u8 runner_core.hydro 1512 1 2 0 8 7
+// @hydro-local format_prefs_callback out_cap u64 runner_core.hydro 1512 1 1 0 8 7
+// @hydro-local format_prefs_callback p u64 runner_core.hydro 1513 1 0 0 8 6
+// @loc runner_core.hydro:1512
 align 4
 format_prefs_callback:
     do
@@ -7955,13 +8021,13 @@ format_prefs_callback:
             r_s3 := a0
             r_s2 := a1
             r_s1 := a2
-        // @loc user/milotic/runner_core.hydro:1503
+        // @loc runner_core.hydro:1513
             r_s0 = 0
-        // @loc user/milotic/runner_core.hydro:1504
+        // @loc runner_core.hydro:1514
             a0 := r_s2
             a1 := r_s0
             a2 := r_s1
-            addr.near @t0, _hstr_6233
+            addr.near @t0, _hstr_6291
             a3 := t0
             t0 = 62
             if_abi win64_x64
@@ -7974,7 +8040,7 @@ format_prefs_callback:
             invoke buf_append
             t0 := r0
             r_s0 := t0
-        // @loc user/milotic/runner_core.hydro:1505
+        // @loc runner_core.hydro:1515
             a0 := r_s2
             a1 := r_s0
             a2 := r_s1
@@ -7983,7 +8049,7 @@ format_prefs_callback:
             invoke buf_append_i64
             t0 := r0
             r_s0 := t0
-        // @loc user/milotic/runner_core.hydro:1506
+        // @loc runner_core.hydro:1516
             a0 := r_s2
             a1 := r_s0
             a2 := r_s1
@@ -7991,7 +8057,7 @@ format_prefs_callback:
             invoke buf_append_byte
             t0 := r0
             r_s0 := t0
-        // @loc user/milotic/runner_core.hydro:1507
+        // @loc runner_core.hydro:1517
             a0 := r_s2
             a1 := r_s0
             a2 := r_s1
@@ -8000,7 +8066,7 @@ format_prefs_callback:
             invoke buf_append_i64
             t0 := r0
             r_s0 := t0
-        // @loc user/milotic/runner_core.hydro:1508
+        // @loc runner_core.hydro:1518
             a0 := r_s2
             a1 := r_s0
             a2 := r_s1
@@ -8008,7 +8074,7 @@ format_prefs_callback:
             invoke buf_append_byte
             t0 := r0
             r_s0 := t0
-        // @loc user/milotic/runner_core.hydro:1509
+        // @loc runner_core.hydro:1519
             a0 := r_s2
             a1 := r_s0
             a2 := r_s1
@@ -8017,7 +8083,7 @@ format_prefs_callback:
             invoke buf_append_i64
             t0 := r0
             r_s0 := t0
-        // @loc user/milotic/runner_core.hydro:1510
+        // @loc runner_core.hydro:1520
             a0 := r_s2
             a1 := r_s0
             a2 := r_s1
@@ -8025,7 +8091,7 @@ format_prefs_callback:
             invoke buf_append_byte
             t0 := r0
             r_s0 := t0
-        // @loc user/milotic/runner_core.hydro:1511
+        // @loc runner_core.hydro:1521
             a0 := r_s2
             a1 := r_s0
             a2 := r_s1
@@ -8034,7 +8100,7 @@ format_prefs_callback:
             invoke buf_append_i64
             t0 := r0
             r_s0 := t0
-        // @loc user/milotic/runner_core.hydro:1512
+        // @loc runner_core.hydro:1522
             a0 := r_s2
             a1 := r_s0
             a2 := r_s1
@@ -8042,7 +8108,7 @@ format_prefs_callback:
             invoke buf_append_byte
             t0 := r0
             r_s0 := t0
-        // @loc user/milotic/runner_core.hydro:1513
+        // @loc runner_core.hydro:1523
             a0 := r_s2
             a1 := r_s0
             a2 := r_s1
@@ -8051,7 +8117,7 @@ format_prefs_callback:
             invoke buf_append_i64
             t0 := r0
             r_s0 := t0
-        // @loc user/milotic/runner_core.hydro:1514
+        // @loc runner_core.hydro:1524
             a0 := r_s2
             a1 := r_s0
             a2 := r_s1
@@ -8059,7 +8125,7 @@ format_prefs_callback:
             invoke buf_append_byte
             t0 := r0
             r_s0 := t0
-        // @loc user/milotic/runner_core.hydro:1515
+        // @loc runner_core.hydro:1525
             a0 := r_s2
             a1 := r_s0
             a2 := r_s1
@@ -8068,7 +8134,7 @@ format_prefs_callback:
             invoke buf_append_i64
             t0 := r0
             r_s0 := t0
-        // @loc user/milotic/runner_core.hydro:1516
+        // @loc runner_core.hydro:1526
             a0 := r_s2
             a1 := r_s0
             a2 := r_s1
@@ -8076,7 +8142,7 @@ format_prefs_callback:
             invoke buf_append_byte
             t0 := r0
             r_s0 := t0
-        // @loc user/milotic/runner_core.hydro:1517
+        // @loc runner_core.hydro:1527
             a0 := r_s2
             a1 := r_s0
             a2 := r_s1
@@ -8085,7 +8151,7 @@ format_prefs_callback:
             invoke buf_append_i64
             t0 := r0
             r_s0 := t0
-        // @loc user/milotic/runner_core.hydro:1518
+        // @loc runner_core.hydro:1528
             a0 := r_s2
             a1 := r_s0
             a2 := r_s1
@@ -8093,7 +8159,7 @@ format_prefs_callback:
             invoke buf_append_byte
             t0 := r0
             r_s0 := t0
-        // @loc user/milotic/runner_core.hydro:1519
+        // @loc runner_core.hydro:1529
             a0 := r_s2
             a1 := r_s0
             a2 := r_s1
@@ -8102,7 +8168,7 @@ format_prefs_callback:
             invoke buf_append_i64
             t0 := r0
             r_s0 := t0
-        // @loc user/milotic/runner_core.hydro:1520
+        // @loc runner_core.hydro:1530
             a0 := r_s2
             a1 := r_s0
             a2 := r_s1
@@ -8110,7 +8176,7 @@ format_prefs_callback:
             invoke buf_append_byte
             t0 := r0
             r_s0 := t0
-        // @loc user/milotic/runner_core.hydro:1521
+        // @loc runner_core.hydro:1531
             a0 := r_s2
             a1 := r_s0
             a2 := r_s1
@@ -8119,7 +8185,7 @@ format_prefs_callback:
             invoke buf_append_i64
             t0 := r0
             r_s0 := t0
-        // @loc user/milotic/runner_core.hydro:1522
+        // @loc runner_core.hydro:1532
             a0 := r_s2
             a1 := r_s0
             a2 := r_s1
@@ -8127,7 +8193,7 @@ format_prefs_callback:
             invoke buf_append_byte
             t0 := r0
             r_s0 := t0
-        // @loc user/milotic/runner_core.hydro:1523
+        // @loc runner_core.hydro:1533
             a0 := r_s2
             a1 := r_s0
             a2 := r_s1
@@ -8136,11 +8202,11 @@ format_prefs_callback:
             invoke buf_append_i64
             t0 := r0
             r_s0 := t0
-        // @loc user/milotic/runner_core.hydro:1524
+        // @loc runner_core.hydro:1534
             a0 := r_s2
             a1 := r_s0
             a2 := r_s1
-            addr.near @t0, _hstr_6424
+            addr.near @t0, _hstr_6482
             a3 := t0
             t0 = 5
             if_abi win64_x64
@@ -8153,13 +8219,13 @@ format_prefs_callback:
             invoke buf_append
             t0 := r0
             r_s0 := t0
-        // @loc user/milotic/runner_core.hydro:1525
+        // @loc runner_core.hydro:1535
             if r_s0 >=u r_s1 then
             t0 = 0
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:1526
+        // @loc runner_core.hydro:1536
             t0 := r_s0
             r0 := t0
         .ret:
@@ -8167,8 +8233,8 @@ format_prefs_callback:
         ret
     end
 
-// @hydro-local mark_font_dirty runner *RunnerState user/milotic/runner_core.hydro 1529 1 0 0 8 7
-// @loc user/milotic/runner_core.hydro:1529
+// @hydro-local mark_font_dirty runner *RunnerState runner_core.hydro 1539 1 0 0 8 7
+// @loc runner_core.hydro:1539
 align 4
 mark_font_dirty:
     do
@@ -8178,23 +8244,23 @@ mark_font_dirty:
         let r_s0 @ abi.s0
         frame save abi.s0, locals(e0: u64), align 16
             r_s0 := a0
-        // @loc user/milotic/runner_core.hydro:1530
+        // @loc runner_core.hydro:1540
             t0 = 1
             mem32[r_s0 + 12672] = t0
-        // @loc user/milotic/runner_core.hydro:1531
+        // @loc runner_core.hydro:1541
             t0 = 1
             mem32[r_s0 + 12676] = t0
-        // @loc user/milotic/runner_core.hydro:1532
+        // @loc runner_core.hydro:1542
             t0 = 1
             mem32[r_s0 + 12680] = t0
-        // @loc user/milotic/runner_core.hydro:1533
+        // @loc runner_core.hydro:1543
             t0 := r_s0
             t0 += 129
             mem64[stack + frame.e0] = t0
             t0 = 1
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc user/milotic/runner_core.hydro:1534
+        // @loc runner_core.hydro:1544
             t0 := r_s0
             t0 += 200
             mem64[stack + frame.e0] = t0
@@ -8206,9 +8272,9 @@ mark_font_dirty:
         ret
     end
 
-// @hydro-local format_font_changed_callback out_buf *u8 user/milotic/runner_core.hydro 1537 1 0 0 8 7
-// @hydro-local format_font_changed_callback out_cap u64 user/milotic/runner_core.hydro 1537 1 1 0 8 7
-// @loc user/milotic/runner_core.hydro:1537
+// @hydro-local format_font_changed_callback out_buf *u8 runner_core.hydro 1547 1 0 0 8 7
+// @hydro-local format_font_changed_callback out_cap u64 runner_core.hydro 1547 1 1 0 8 7
+// @loc runner_core.hydro:1547
 align 4
 format_font_changed_callback:
     do
@@ -8219,7 +8285,7 @@ format_font_changed_callback:
         frame save abi.lr, abi.s0, abi.s1, align 16
             r_s0 := a0
             r_s1 := a1
-        // @loc user/milotic/runner_core.hydro:1538
+        // @loc runner_core.hydro:1548
             a0 := r_s0
             a1 := r_s1
             invoke mbridge.format_font_changed_callback
@@ -8228,10 +8294,10 @@ format_font_changed_callback:
         ret
     end
 
-// @hydro-local format_interval_callback runner const*RunnerState user/milotic/runner_core.hydro 1541 1 0 0 8 7
-// @hydro-local format_interval_callback out_buf *u8 user/milotic/runner_core.hydro 1541 1 1 0 8 7
-// @hydro-local format_interval_callback out_cap u64 user/milotic/runner_core.hydro 1541 1 2 0 8 7
-// @loc user/milotic/runner_core.hydro:1541
+// @hydro-local format_interval_callback runner const*RunnerState runner_core.hydro 1551 1 0 0 8 7
+// @hydro-local format_interval_callback out_buf *u8 runner_core.hydro 1551 1 1 0 8 7
+// @hydro-local format_interval_callback out_cap u64 runner_core.hydro 1551 1 2 0 8 7
+// @loc runner_core.hydro:1551
 align 4
 format_interval_callback:
     do
@@ -8243,7 +8309,7 @@ format_interval_callback:
             r_s0 := a0
             r_s1 := a1
             r_s2 := a2
-        // @loc user/milotic/runner_core.hydro:1542
+        // @loc runner_core.hydro:1552
             t0 := r_s0
             t1 = 16736
             t0 += t1
@@ -8256,10 +8322,10 @@ format_interval_callback:
         ret
     end
 
-// @hydro-local format_event_callback runner const*RunnerState user/milotic/runner_core.hydro 1545 1 0 0 8 7
-// @hydro-local format_event_callback out_buf *u8 user/milotic/runner_core.hydro 1545 1 1 0 8 7
-// @hydro-local format_event_callback out_cap u64 user/milotic/runner_core.hydro 1545 1 2 0 8 7
-// @loc user/milotic/runner_core.hydro:1545
+// @hydro-local format_event_callback runner const*RunnerState runner_core.hydro 1555 1 0 0 8 7
+// @hydro-local format_event_callback out_buf *u8 runner_core.hydro 1555 1 1 0 8 7
+// @hydro-local format_event_callback out_cap u64 runner_core.hydro 1555 1 2 0 8 7
+// @loc runner_core.hydro:1555
 align 4
 format_event_callback:
     do
@@ -8271,7 +8337,7 @@ format_event_callback:
             r_s0 := a0
             r_s1 := a1
             r_s2 := a2
-        // @loc user/milotic/runner_core.hydro:1546
+        // @loc runner_core.hydro:1556
             t0 := r_s0
             a0 := t0
             a1 := r_s1
@@ -8282,11 +8348,11 @@ format_event_callback:
         ret
     end
 
-// @hydro-local arg_slot vm *VmView user/milotic/runner_core.hydro 1553 1 0 0 8 7
-// @hydro-local arg_slot nargs u32 user/milotic/runner_core.hydro 1553 1 1 0 4 7
-// @hydro-local arg_slot idx u32 user/milotic/runner_core.hydro 1553 1 2 0 4 7
-// @hydro-local arg_slot base u32 user/milotic/runner_core.hydro 1554 1 3 0 4 6
-// @loc user/milotic/runner_core.hydro:1553
+// @hydro-local arg_slot vm *VmView runner_core.hydro 1563 1 0 0 8 7
+// @hydro-local arg_slot nargs u32 runner_core.hydro 1563 1 1 0 4 7
+// @hydro-local arg_slot idx u32 runner_core.hydro 1563 1 2 0 4 7
+// @hydro-local arg_slot base u32 runner_core.hydro 1564 1 3 0 4 6
+// @loc runner_core.hydro:1563
 align 4
 arg_slot:
     do
@@ -8300,12 +8366,12 @@ arg_slot:
             r_s1:32 := r_s1:32
             r_s2 := a2
             r_s2:32 := r_s2:32
-        // @loc user/milotic/runner_core.hydro:1554
+        // @loc runner_core.hydro:1564
             t0 = mem32[r_s0 + 136]
             t0 -= r_s1
             t0:32 := t0:32
             r_s3 := t0
-        // @loc user/milotic/runner_core.hydro:1555
+        // @loc runner_core.hydro:1565
             t0 = mem64[r_s0 + 56]
             mem64[stack + frame.e0] = t0
             t0 := r_s3
@@ -8321,9 +8387,9 @@ arg_slot:
         ret
     end
 
-// @hydro-local extract_str v const*KValView user/milotic/runner_core.hydro 1559 1 0 0 8 7
-// @hydro-local extract_str ks const*KStrView user/milotic/runner_core.hydro 1563 1 1 0 8 6
-// @loc user/milotic/runner_core.hydro:1559
+// @hydro-local extract_str v const*KValView runner_core.hydro 1569 1 0 0 8 7
+// @hydro-local extract_str ks const*KStrView runner_core.hydro 1573 1 1 0 8 6
+// @loc runner_core.hydro:1569
 align 4
 extract_str:
     do
@@ -8333,28 +8399,28 @@ extract_str:
         let r_s0 @ abi.s0, r_s1 @ abi.s1
         frame save abi.s0, abi.s1, locals(e0: u64), align 16
             r_s0 := a0
-        // @loc user/milotic/runner_core.hydro:1560
+        // @loc runner_core.hydro:1570
             t0 = mem32[r_s0]
             if t0 ~= 4 then
-                goto .L89
+                goto .L91
             end
             t0 = mem64[r_s0 + 8]
             if t0 ~= 0 then
-                goto .L88
+                goto .L90
             end
-            .L89:
-        // @loc user/milotic/runner_core.hydro:1561
+            .L91:
+        // @loc runner_core.hydro:1571
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e0]
             goto .ret
-            .L88:
-        // @loc user/milotic/runner_core.hydro:1563
+            .L90:
+        // @loc runner_core.hydro:1573
             t0 = mem64[r_s0 + 8]
             r_s1 := t0
-        // @loc user/milotic/runner_core.hydro:1564
+        // @loc runner_core.hydro:1574
             t0 = mem64[r_s1 + 24]
             mem64[stack + frame.e0] = t0
             t0 = mem32[r_s1 + 16]
@@ -8365,8 +8431,8 @@ extract_str:
         ret
     end
 
-// @hydro-local extract_int v const*KValView user/milotic/runner_core.hydro 1567 1 0 0 8 7
-// @loc user/milotic/runner_core.hydro:1567
+// @hydro-local extract_int v const*KValView runner_core.hydro 1577 1 0 0 8 7
+// @loc runner_core.hydro:1577
 align 4
 extract_int:
     do
@@ -8376,10 +8442,10 @@ extract_int:
         let r_s0 @ abi.s0
         frame save abi.lr, abi.s0, locals(e0: u64), align 16
             r_s0 := a0
-        // @loc user/milotic/runner_core.hydro:1568
+        // @loc runner_core.hydro:1578
             t0 = mem32[r_s0]
             if t0 == 2 then
-        // @loc user/milotic/runner_core.hydro:1569
+        // @loc runner_core.hydro:1579
             t0 = mem64[r_s0 + 8]
             mem64[stack + frame.e0] = t0
             t0 = 1
@@ -8387,10 +8453,10 @@ extract_int:
             r0 = mem64[stack + frame.e0]
             goto .ret
             else
-        // @loc user/milotic/runner_core.hydro:1570
+        // @loc runner_core.hydro:1580
             t0 = mem32[r_s0]
             if t0 == 3 then
-        // @loc user/milotic/runner_core.hydro:1571
+        // @loc runner_core.hydro:1581
             t0 = mem64[r_s0 + 8]
             a0 := t0
             invoke krt.rt_f64_to_i64
@@ -8402,7 +8468,7 @@ extract_int:
             goto .ret
             end
             end
-        // @loc user/milotic/runner_core.hydro:1573
+        // @loc runner_core.hydro:1583
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -8413,8 +8479,8 @@ extract_int:
         ret
     end
 
-// @hydro-local extract_bool v const*KValView user/milotic/runner_core.hydro 1576 1 0 0 8 7
-// @loc user/milotic/runner_core.hydro:1576
+// @hydro-local extract_bool v const*KValView runner_core.hydro 1586 1 0 0 8 7
+// @loc runner_core.hydro:1586
 align 4
 extract_bool:
     do
@@ -8424,42 +8490,42 @@ extract_bool:
         let r_s0 @ abi.s0
         frame save abi.s0, align 16
             r_s0 := a0
-        // @loc user/milotic/runner_core.hydro:1577
+        // @loc runner_core.hydro:1587
             t0 = mem32[r_s0]
             if t0 ~= 1 then
-                goto .L90
+                goto .L92
             end
             t0 = mem32[r_s0 + 4]
             if t0 ~= 0 then
-                goto .L91
+                goto .L93
             end
             t0 = mem64[r_s0 + 8]
             if t0 == 0 then
-                goto .L90
+                goto .L92
             end
-            .L91:
-        // @loc user/milotic/runner_core.hydro:1578
+            .L93:
+        // @loc runner_core.hydro:1588
             t0 = 1
             r0 := t0
             goto .ret
-            goto .L92
-            .L90:
-        // @loc user/milotic/runner_core.hydro:1579
+            goto .L94
+            .L92:
+        // @loc runner_core.hydro:1589
             t0 = mem32[r_s0]
             if t0 ~= 2 then
-                goto .L93
+                goto .L95
             end
             t0 = mem64[r_s0 + 8]
             if t0 == 0 then
-                goto .L93
+                goto .L95
             end
-        // @loc user/milotic/runner_core.hydro:1580
+        // @loc runner_core.hydro:1590
             t0 = 1
             r0 := t0
             goto .ret
-            .L93:
-            .L92:
-        // @loc user/milotic/runner_core.hydro:1582
+            .L95:
+            .L94:
+        // @loc runner_core.hydro:1592
             t0 = 0
             r0 := t0
         .ret:
@@ -8467,10 +8533,10 @@ extract_bool:
         ret
     end
 
-// @hydro-local extract_pref_u32 v const*KValView user/milotic/runner_core.hydro 1585 1 0 0 8 7
-// @hydro-local extract_pref_u32 iv i64 user/milotic/runner_core.hydro 1592 1 1 0 8 6
-// @hydro-local extract_pref_u32 iv i64 user/milotic/runner_core.hydro 1596 1 2 0 8 6
-// @loc user/milotic/runner_core.hydro:1585
+// @hydro-local extract_pref_u32 v const*KValView runner_core.hydro 1595 1 0 0 8 7
+// @hydro-local extract_pref_u32 iv i64 runner_core.hydro 1602 1 1 0 8 6
+// @hydro-local extract_pref_u32 iv i64 runner_core.hydro 1606 1 2 0 8 6
+// @loc runner_core.hydro:1595
 align 4
 extract_pref_u32:
     do
@@ -8480,70 +8546,70 @@ extract_pref_u32:
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
         frame save abi.lr, abi.s0, abi.s1, abi.s2, align 16
             r_s0 := a0
-        // @loc user/milotic/runner_core.hydro:1586
+        // @loc runner_core.hydro:1596
             t0 = mem32[r_s0]
             if t0 == 0 then
-        // @loc user/milotic/runner_core.hydro:1587
+        // @loc runner_core.hydro:1597
             movi @t0, 4294967295
             r0 := t0
             goto .ret
             else
-        // @loc user/milotic/runner_core.hydro:1588
+        // @loc runner_core.hydro:1598
             t0 = mem32[r_s0]
             if t0 == 1 then
-        // @loc user/milotic/runner_core.hydro:1589
+        // @loc runner_core.hydro:1599
             t0 = mem32[r_s0 + 4]
             if t0 ~= 0 then
-                goto .L95
+                goto .L97
             end
             t0 = mem64[r_s0 + 8]
             if t0 == 0 then
-                goto .L94
+                goto .L96
             end
-            .L95:
+            .L97:
             t0 = 1
             r0 := t0
             goto .ret
-            .L94:
-        // @loc user/milotic/runner_core.hydro:1590
+            .L96:
+        // @loc runner_core.hydro:1600
             t0 = 0
             r0 := t0
             goto .ret
             else
-        // @loc user/milotic/runner_core.hydro:1591
+        // @loc runner_core.hydro:1601
             t0 = mem32[r_s0]
             if t0 == 2 then
-        // @loc user/milotic/runner_core.hydro:1592
+        // @loc runner_core.hydro:1602
             t0 = mem64[r_s0 + 8]
             r_s1 := t0
-        // @loc user/milotic/runner_core.hydro:1593
+        // @loc runner_core.hydro:1603
             if r_s1 <s 0 then
             movi @t0, 4294967295
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:1594
+        // @loc runner_core.hydro:1604
             t0 := r_s1
             t0:32 := t0:32
             r0 := t0
             goto .ret
             else
-        // @loc user/milotic/runner_core.hydro:1595
+        // @loc runner_core.hydro:1605
             t0 = mem32[r_s0]
             if t0 == 3 then
-        // @loc user/milotic/runner_core.hydro:1596
+        // @loc runner_core.hydro:1606
             t0 = mem64[r_s0 + 8]
             a0 := t0
             invoke krt.rt_f64_to_i64
             t0 := r0
             r_s2 := t0
-        // @loc user/milotic/runner_core.hydro:1597
+        // @loc runner_core.hydro:1607
             if r_s2 <s 0 then
             movi @t0, 4294967295
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:1598
+        // @loc runner_core.hydro:1608
             t0 := r_s2
             t0:32 := t0:32
             r0 := t0
@@ -8552,7 +8618,7 @@ extract_pref_u32:
             end
             end
             end
-        // @loc user/milotic/runner_core.hydro:1600
+        // @loc runner_core.hydro:1610
             movi @t0, 4294967295
             r0 := t0
         .ret:
@@ -8560,12 +8626,12 @@ extract_pref_u32:
         ret
     end
 
-// @hydro-local resolve_node_arg tree const*mtypes.Tree user/milotic/runner_core.hydro 1604 1 2 0 8 7
-// @hydro-local resolve_node_arg v const*KValView user/milotic/runner_core.hydro 1604 1 0 0 8 7
-// @hydro-local resolve_node_arg id_p const*u8 user/milotic/runner_core.hydro 1606 1 3 0 8 6
-// @hydro-local resolve_node_arg id_l u64 user/milotic/runner_core.hydro 1606 1 4 0 8 6
-// @hydro-local resolve_node_arg id i64 user/milotic/runner_core.hydro 1610 1 1 0 8 6
-// @loc user/milotic/runner_core.hydro:1604
+// @hydro-local resolve_node_arg tree const*mtypes.Tree runner_core.hydro 1614 1 2 0 8 7
+// @hydro-local resolve_node_arg v const*KValView runner_core.hydro 1614 1 0 0 8 7
+// @hydro-local resolve_node_arg id_p const*u8 runner_core.hydro 1616 1 3 0 8 6
+// @hydro-local resolve_node_arg id_l u64 runner_core.hydro 1616 1 4 0 8 6
+// @hydro-local resolve_node_arg id i64 runner_core.hydro 1620 1 1 0 8 6
+// @loc runner_core.hydro:1614
 align 4
 resolve_node_arg:
     do
@@ -8576,15 +8642,15 @@ resolve_node_arg:
         frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64), align 16
             r_s2 := a0
             r_s0 := a1
-        // @loc user/milotic/runner_core.hydro:1605
+        // @loc runner_core.hydro:1615
             t0 = mem32[r_s0]
             if t0 == 4 then
-        // @loc user/milotic/runner_core.hydro:1606
+        // @loc runner_core.hydro:1616
             a0 := r_s0
             invoke extract_str
             r_s3 := r0
             r_s4 := r1
-        // @loc user/milotic/runner_core.hydro:1607
+        // @loc runner_core.hydro:1617
             t0 := r_s3
             if t0 == 0 then
             t0 = 1
@@ -8593,22 +8659,22 @@ resolve_node_arg:
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:1608
+        // @loc runner_core.hydro:1618
             a0 := r_s2
             a1 := r_s3
             a2 := r_s4
             invoke milotic.find_by_id
             goto .ret
             else
-        // @loc user/milotic/runner_core.hydro:1609
+        // @loc runner_core.hydro:1619
             t0 = mem32[r_s0]
             if t0 == 2 then
-        // @loc user/milotic/runner_core.hydro:1610
+        // @loc runner_core.hydro:1620
             t0 = mem64[r_s0 + 8]
             r_s1 := t0
-        // @loc user/milotic/runner_core.hydro:1611
+        // @loc runner_core.hydro:1621
             if r_s1 <s 0 then
-                goto .L96
+                goto .L98
             end
             t0 := r_s1
             mem64[stack + frame.e0] = t0
@@ -8616,9 +8682,9 @@ resolve_node_arg:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
-                goto .L96
+                goto .L98
             end
-        // @loc user/milotic/runner_core.hydro:1612
+        // @loc runner_core.hydro:1622
             a0 := r_s2
             t0 := r_s1
             t0 = sext32(t0)
@@ -8627,16 +8693,16 @@ resolve_node_arg:
             t0 := r0
             t0 = mem8[t0 + 24]
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:1613
+        // @loc runner_core.hydro:1623
             t0 := r_s1
             t0 = sext32(t0)
             r0 := t0
             goto .ret
             end
-            .L96:
+            .L98:
             end
             end
-        // @loc user/milotic/runner_core.hydro:1617
+        // @loc runner_core.hydro:1627
             t0 = 1
             t0 = -t0
             t0 = sext32(t0)
@@ -8646,13 +8712,13 @@ resolve_node_arg:
         ret
     end
 
-// @hydro-local table_get_field vm_ptr *u8 user/milotic/runner_core.hydro 1620 1 1 0 8 7
-// @hydro-local table_get_field tbl *u8 user/milotic/runner_core.hydro 1620 1 3 0 8 7
-// @hydro-local table_get_field k_ptr const*u8 user/milotic/runner_core.hydro 1620 1 4 0 8 7
-// @hydro-local table_get_field k_len u64 user/milotic/runner_core.hydro 1620 0 0 0 8 3
-// @hydro-local table_get_field out_v *KValView user/milotic/runner_core.hydro 1620 1 0 0 8 7
-// @hydro-local table_get_field ks *u8 user/milotic/runner_core.hydro 1624 1 2 0 8 6
-// @loc user/milotic/runner_core.hydro:1620
+// @hydro-local table_get_field vm_ptr *u8 runner_core.hydro 1630 1 1 0 8 7
+// @hydro-local table_get_field tbl *u8 runner_core.hydro 1630 1 3 0 8 7
+// @hydro-local table_get_field k_ptr const*u8 runner_core.hydro 1630 1 4 0 8 7
+// @hydro-local table_get_field k_len u64 runner_core.hydro 1630 0 0 0 8 3
+// @hydro-local table_get_field out_v *KValView runner_core.hydro 1630 1 0 0 8 7
+// @hydro-local table_get_field ks *u8 runner_core.hydro 1634 1 2 0 8 6
+// @loc runner_core.hydro:1630
 align 4
 table_get_field:
     do
@@ -8673,38 +8739,38 @@ table_get_field:
             r_s3 := a1
             r_s4 := a2
             mem64[stack + frame.l3] = a3
-        // @loc user/milotic/runner_core.hydro:1621
+        // @loc runner_core.hydro:1631
             t0 = 0
             mem32[r_s0] = t0
-        // @loc user/milotic/runner_core.hydro:1622
+        // @loc runner_core.hydro:1632
             t0 = 0
             mem32[r_s0 + 4] = t0
-        // @loc user/milotic/runner_core.hydro:1623
+        // @loc runner_core.hydro:1633
             t0 = 0
             mem64[r_s0 + 8] = t0
-        // @loc user/milotic/runner_core.hydro:1624
+        // @loc runner_core.hydro:1634
             a0 := r_s1
             a1 := r_s4
             a2 = mem64[stack + frame.l3]
             invoke kcore.kstr_new
             t0 := r0
             r_s2 := t0
-        // @loc user/milotic/runner_core.hydro:1625
+        // @loc runner_core.hydro:1635
             t0 := r_s2
             if t0 == 0 then
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:1626
+        // @loc runner_core.hydro:1636
             a0 := r_s1
             a1 := r_s2
             invoke kcore.gc_push_root
-        // @loc user/milotic/runner_core.hydro:1627
+        // @loc runner_core.hydro:1637
             a0 := r_s3
             a1 := r_s2
             t0 := r_s0
             a2 := t0
             invoke kcore.ktable_get_str
-        // @loc user/milotic/runner_core.hydro:1628
+        // @loc runner_core.hydro:1638
             a0 := r_s1
             a1 = 1
             invoke kcore.gc_pop_roots
@@ -8713,13 +8779,13 @@ table_get_field:
         ret
     end
 
-// @hydro-local set_table_str_field vm_ptr *u8 user/milotic/runner_core.hydro 1631 1 0 0 8 7
-// @hydro-local set_table_str_field tbl *u8 user/milotic/runner_core.hydro 1631 1 1 0 8 7
-// @hydro-local set_table_str_field k_ptr const*u8 user/milotic/runner_core.hydro 1631 1 2 0 8 7
-// @hydro-local set_table_str_field k_len u64 user/milotic/runner_core.hydro 1631 1 3 0 8 7
-// @hydro-local set_table_str_field v_ptr const*u8 user/milotic/runner_core.hydro 1631 1 4 0 8 7
-// @hydro-local set_table_str_field v_len u64 user/milotic/runner_core.hydro 1631 0 0 0 8 3
-// @loc user/milotic/runner_core.hydro:1631
+// @hydro-local set_table_str_field vm_ptr *u8 runner_core.hydro 1641 1 0 0 8 7
+// @hydro-local set_table_str_field tbl *u8 runner_core.hydro 1641 1 1 0 8 7
+// @hydro-local set_table_str_field k_ptr const*u8 runner_core.hydro 1641 1 2 0 8 7
+// @hydro-local set_table_str_field k_len u64 runner_core.hydro 1641 1 3 0 8 7
+// @hydro-local set_table_str_field v_ptr const*u8 runner_core.hydro 1641 1 4 0 8 7
+// @hydro-local set_table_str_field v_len u64 runner_core.hydro 1641 0 0 0 8 3
+// @loc runner_core.hydro:1641
 align 4
 set_table_str_field:
     do
@@ -8745,7 +8811,7 @@ set_table_str_field:
             r_s1 := a1
             r_s2 := a2
             r_s3 := a3
-        // @loc user/milotic/runner_core.hydro:1632
+        // @loc runner_core.hydro:1642
             a0 := r_s0
             a1 := r_s1
             a2 := r_s2
@@ -8772,12 +8838,12 @@ set_table_str_field:
         ret
     end
 
-// @hydro-local set_table_int_field vm_ptr *u8 user/milotic/runner_core.hydro 1635 1 0 0 8 7
-// @hydro-local set_table_int_field tbl *u8 user/milotic/runner_core.hydro 1635 1 1 0 8 7
-// @hydro-local set_table_int_field k_ptr const*u8 user/milotic/runner_core.hydro 1635 1 2 0 8 7
-// @hydro-local set_table_int_field k_len u64 user/milotic/runner_core.hydro 1635 1 3 0 8 7
-// @hydro-local set_table_int_field val i64 user/milotic/runner_core.hydro 1635 1 4 0 8 7
-// @loc user/milotic/runner_core.hydro:1635
+// @hydro-local set_table_int_field vm_ptr *u8 runner_core.hydro 1645 1 0 0 8 7
+// @hydro-local set_table_int_field tbl *u8 runner_core.hydro 1645 1 1 0 8 7
+// @hydro-local set_table_int_field k_ptr const*u8 runner_core.hydro 1645 1 2 0 8 7
+// @hydro-local set_table_int_field k_len u64 runner_core.hydro 1645 1 3 0 8 7
+// @hydro-local set_table_int_field val i64 runner_core.hydro 1645 1 4 0 8 7
+// @loc runner_core.hydro:1645
 align 4
 set_table_int_field:
     do
@@ -8798,7 +8864,7 @@ set_table_int_field:
             r_s1 := a1
             r_s2 := a2
             r_s3 := a3
-        // @loc user/milotic/runner_core.hydro:1636
+        // @loc runner_core.hydro:1646
             a0 := r_s0
             a1 := r_s1
             a2 := r_s2
@@ -8817,12 +8883,12 @@ set_table_int_field:
         ret
     end
 
-// @hydro-local set_table_bool_field vm_ptr *u8 user/milotic/runner_core.hydro 1639 1 0 0 8 7
-// @hydro-local set_table_bool_field tbl *u8 user/milotic/runner_core.hydro 1639 1 1 0 8 7
-// @hydro-local set_table_bool_field k_ptr const*u8 user/milotic/runner_core.hydro 1639 1 2 0 8 7
-// @hydro-local set_table_bool_field k_len u64 user/milotic/runner_core.hydro 1639 1 3 0 8 7
-// @hydro-local set_table_bool_field val u32 user/milotic/runner_core.hydro 1639 1 4 0 4 7
-// @loc user/milotic/runner_core.hydro:1639
+// @hydro-local set_table_bool_field vm_ptr *u8 runner_core.hydro 1649 1 0 0 8 7
+// @hydro-local set_table_bool_field tbl *u8 runner_core.hydro 1649 1 1 0 8 7
+// @hydro-local set_table_bool_field k_ptr const*u8 runner_core.hydro 1649 1 2 0 8 7
+// @hydro-local set_table_bool_field k_len u64 runner_core.hydro 1649 1 3 0 8 7
+// @hydro-local set_table_bool_field val u32 runner_core.hydro 1649 1 4 0 4 7
+// @loc runner_core.hydro:1649
 align 4
 set_table_bool_field:
     do
@@ -8844,7 +8910,7 @@ set_table_bool_field:
             r_s1 := a1
             r_s2 := a2
             r_s3 := a3
-        // @loc user/milotic/runner_core.hydro:1640
+        // @loc runner_core.hydro:1650
             a0 := r_s0
             a1 := r_s1
             a2 := r_s2
@@ -8863,8 +8929,8 @@ set_table_bool_field:
         ret
     end
 
-// @hydro-local register_kahlua_globals vm_ptr *u8 user/milotic/runner_core.hydro 1643 1 0 0 8 7
-// @loc user/milotic/runner_core.hydro:1643
+// @hydro-local register_kahlua_globals vm_ptr *u8 runner_core.hydro 1653 1 0 0 8 7
+// @loc runner_core.hydro:1653
 align 4
 register_kahlua_globals:
     do
@@ -8874,7 +8940,7 @@ register_kahlua_globals:
         let r_s0 @ abi.s0
         frame save abi.lr, abi.s0, align 16
             r_s0 := a0
-        // @loc user/milotic/runner_core.hydro:1644
+        // @loc runner_core.hydro:1654
             a0 := r_s0
             invoke mbridge.register_ui_globals
         .ret:
@@ -8882,8 +8948,8 @@ register_kahlua_globals:
         ret
     end
 
-// @hydro-local extract_flag_u8 v const*KValView user/milotic/runner_core.hydro 1647 1 0 0 8 7
-// @loc user/milotic/runner_core.hydro:1647
+// @hydro-local extract_flag_u8 v const*KValView runner_core.hydro 1657 1 0 0 8 7
+// @loc runner_core.hydro:1657
 align 4
 extract_flag_u8:
     do
@@ -8893,27 +8959,27 @@ extract_flag_u8:
         let r_s0 @ abi.s0
         frame save abi.lr, abi.s0, locals(e0: u64), align 16
             r_s0 := a0
-        // @loc user/milotic/runner_core.hydro:1648
+        // @loc runner_core.hydro:1658
             t0 = mem32[r_s0]
             if t0 == 1 then
-        // @loc user/milotic/runner_core.hydro:1649
+        // @loc runner_core.hydro:1659
             t0 = mem32[r_s0 + 4]
             if t0 ~= 0 then
-                goto .L98
+                goto .L100
             end
             t0 = mem64[r_s0 + 8]
             if t0 == 0 then
-                goto .L97
+                goto .L99
             end
-            .L98:
+            .L100:
             t0 = 1
             mem64[stack + frame.e0] = t0
             t0 = 1
             r1 := t0
             r0 = mem64[stack + frame.e0]
             goto .ret
-            .L97:
-        // @loc user/milotic/runner_core.hydro:1650
+            .L99:
+        // @loc runner_core.hydro:1660
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 1
@@ -8921,10 +8987,10 @@ extract_flag_u8:
             r0 = mem64[stack + frame.e0]
             goto .ret
             else
-        // @loc user/milotic/runner_core.hydro:1651
+        // @loc runner_core.hydro:1661
             t0 = mem32[r_s0]
             if t0 == 2 then
-        // @loc user/milotic/runner_core.hydro:1652
+        // @loc runner_core.hydro:1662
             t0 = mem64[r_s0 + 8]
             if t0 ~= 0 then
             t0 = 1
@@ -8934,7 +9000,7 @@ extract_flag_u8:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:1653
+        // @loc runner_core.hydro:1663
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 1
@@ -8942,10 +9008,10 @@ extract_flag_u8:
             r0 = mem64[stack + frame.e0]
             goto .ret
             else
-        // @loc user/milotic/runner_core.hydro:1654
+        // @loc runner_core.hydro:1664
             t0 = mem32[r_s0]
             if t0 == 3 then
-        // @loc user/milotic/runner_core.hydro:1655
+        // @loc runner_core.hydro:1665
             t0 = mem64[r_s0 + 8]
             a0 := t0
             invoke krt.rt_f64_to_i64
@@ -8958,7 +9024,7 @@ extract_flag_u8:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:1656
+        // @loc runner_core.hydro:1666
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 1
@@ -8968,7 +9034,7 @@ extract_flag_u8:
             end
             end
             end
-        // @loc user/milotic/runner_core.hydro:1658
+        // @loc runner_core.hydro:1668
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -8979,10 +9045,10 @@ extract_flag_u8:
         ret
     end
 
-// @hydro-local clamp_i64 v i64 user/milotic/runner_core.hydro 1661 1 0 0 8 7
-// @hydro-local clamp_i64 lo i64 user/milotic/runner_core.hydro 1661 1 1 0 8 7
-// @hydro-local clamp_i64 hi i64 user/milotic/runner_core.hydro 1661 1 2 0 8 7
-// @loc user/milotic/runner_core.hydro:1661
+// @hydro-local clamp_i64 v i64 runner_core.hydro 1671 1 0 0 8 7
+// @hydro-local clamp_i64 lo i64 runner_core.hydro 1671 1 1 0 8 7
+// @hydro-local clamp_i64 hi i64 runner_core.hydro 1671 1 2 0 8 7
+// @loc runner_core.hydro:1671
 align 4
 clamp_i64:
     do
@@ -8994,19 +9060,19 @@ clamp_i64:
             r_s0 := a0
             r_s1 := a1
             r_s2 := a2
-        // @loc user/milotic/runner_core.hydro:1662
+        // @loc runner_core.hydro:1672
             if r_s0 <s r_s1 then
             t0 := r_s1
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:1663
+        // @loc runner_core.hydro:1673
             if r_s0 >s r_s2 then
             t0 := r_s2
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:1664
+        // @loc runner_core.hydro:1674
             t0 := r_s0
             r0 := t0
         .ret:
@@ -9014,15 +9080,15 @@ clamp_i64:
         ret
     end
 
-// @hydro-local read_flag_field vm_ptr *u8 user/milotic/runner_core.hydro 1667 1 0 0 8 7
-// @hydro-local read_flag_field tbl *u8 user/milotic/runner_core.hydro 1667 1 1 0 8 7
-// @hydro-local read_flag_field k_ptr const*u8 user/milotic/runner_core.hydro 1667 1 2 0 8 7
-// @hydro-local read_flag_field k_len u64 user/milotic/runner_core.hydro 1667 1 3 0 8 7
-// @hydro-local read_flag_field dst *u8 user/milotic/runner_core.hydro 1667 1 4 0 8 7
-// @hydro-local read_flag_field fv KValView user/milotic/runner_core.hydro 1668 0 0 0 16 2
-// @hydro-local read_flag_field fl u8 user/milotic/runner_core.hydro 1670 0 0 16 1 2
-// @hydro-local read_flag_field ok bool user/milotic/runner_core.hydro 1670 0 0 24 1 2
-// @loc user/milotic/runner_core.hydro:1667
+// @hydro-local read_flag_field vm_ptr *u8 runner_core.hydro 1677 1 0 0 8 7
+// @hydro-local read_flag_field tbl *u8 runner_core.hydro 1677 1 1 0 8 7
+// @hydro-local read_flag_field k_ptr const*u8 runner_core.hydro 1677 1 2 0 8 7
+// @hydro-local read_flag_field k_len u64 runner_core.hydro 1677 1 3 0 8 7
+// @hydro-local read_flag_field dst *u8 runner_core.hydro 1677 1 4 0 8 7
+// @hydro-local read_flag_field fv KValView runner_core.hydro 1678 0 0 0 16 2
+// @hydro-local read_flag_field fl u8 runner_core.hydro 1680 0 0 16 1 2
+// @hydro-local read_flag_field ok bool runner_core.hydro 1680 0 0 24 1 2
+// @loc runner_core.hydro:1677
 align 4
 read_flag_field:
     do
@@ -9043,8 +9109,8 @@ read_flag_field:
             r_s1 := a1
             r_s2 := a2
             r_s3 := a3
-        // @loc user/milotic/runner_core.hydro:1668
-        // @loc user/milotic/runner_core.hydro:1669
+        // @loc runner_core.hydro:1678
+        // @loc runner_core.hydro:1679
             a0 := r_s0
             a1 := r_s1
             a2 := r_s2
@@ -9058,7 +9124,7 @@ read_flag_field:
                 mov x4, @t0
             end
             invoke table_get_field
-        // @loc user/milotic/runner_core.hydro:1670
+        // @loc runner_core.hydro:1680
             addr_stack @t0, frame.l5
             a0 := t0
             invoke extract_flag_u8
@@ -9066,7 +9132,7 @@ read_flag_field:
             t0 = zext8(t0)
             mem64[stack + frame.l6] = t0
             mem64[stack + frame.l7] = r1
-        // @loc user/milotic/runner_core.hydro:1671
+        // @loc runner_core.hydro:1681
             t0 = mem64[stack + frame.l7]
             if t0 ~= 0 then
             t0 = mem64[stack + frame.l6]
@@ -9077,18 +9143,18 @@ read_flag_field:
         ret
     end
 
-// @hydro-local read_u8_clamped_field vm_ptr *u8 user/milotic/runner_core.hydro 1674 1 1 0 8 7
-// @hydro-local read_u8_clamped_field tbl *u8 user/milotic/runner_core.hydro 1674 1 2 0 8 7
-// @hydro-local read_u8_clamped_field k_ptr const*u8 user/milotic/runner_core.hydro 1674 1 3 0 8 7
-// @hydro-local read_u8_clamped_field k_len u64 user/milotic/runner_core.hydro 1674 1 4 0 8 7
-// @hydro-local read_u8_clamped_field lo_hi u32 user/milotic/runner_core.hydro 1674 1 0 0 4 7
-// @hydro-local read_u8_clamped_field dst *u8 user/milotic/runner_core.hydro 1674 0 0 0 8 3
-// @hydro-local read_u8_clamped_field fv KValView user/milotic/runner_core.hydro 1675 0 0 8 16 2
-// @hydro-local read_u8_clamped_field iv i64 user/milotic/runner_core.hydro 1677 0 0 24 8 2
-// @hydro-local read_u8_clamped_field ok bool user/milotic/runner_core.hydro 1677 0 0 32 1 2
-// @hydro-local read_u8_clamped_field lo i64 user/milotic/runner_core.hydro 1679 0 0 40 8 2
-// @hydro-local read_u8_clamped_field hi i64 user/milotic/runner_core.hydro 1680 0 0 48 8 2
-// @loc user/milotic/runner_core.hydro:1674
+// @hydro-local read_u8_clamped_field vm_ptr *u8 runner_core.hydro 1684 1 1 0 8 7
+// @hydro-local read_u8_clamped_field tbl *u8 runner_core.hydro 1684 1 2 0 8 7
+// @hydro-local read_u8_clamped_field k_ptr const*u8 runner_core.hydro 1684 1 3 0 8 7
+// @hydro-local read_u8_clamped_field k_len u64 runner_core.hydro 1684 1 4 0 8 7
+// @hydro-local read_u8_clamped_field lo_hi u32 runner_core.hydro 1684 1 0 0 4 7
+// @hydro-local read_u8_clamped_field dst *u8 runner_core.hydro 1684 0 0 0 8 3
+// @hydro-local read_u8_clamped_field fv KValView runner_core.hydro 1685 0 0 8 16 2
+// @hydro-local read_u8_clamped_field iv i64 runner_core.hydro 1687 0 0 24 8 2
+// @hydro-local read_u8_clamped_field ok bool runner_core.hydro 1687 0 0 32 1 2
+// @hydro-local read_u8_clamped_field lo i64 runner_core.hydro 1689 0 0 40 8 2
+// @hydro-local read_u8_clamped_field hi i64 runner_core.hydro 1690 0 0 48 8 2
+// @loc runner_core.hydro:1684
 align 4
 read_u8_clamped_field:
     do
@@ -9115,8 +9181,8 @@ read_u8_clamped_field:
             r_s2 := a1
             r_s3 := a2
             r_s4 := a3
-        // @loc user/milotic/runner_core.hydro:1675
-        // @loc user/milotic/runner_core.hydro:1676
+        // @loc runner_core.hydro:1685
+        // @loc runner_core.hydro:1686
             a0 := r_s1
             a1 := r_s2
             a2 := r_s3
@@ -9130,27 +9196,27 @@ read_u8_clamped_field:
                 mov x4, @t0
             end
             invoke table_get_field
-        // @loc user/milotic/runner_core.hydro:1677
+        // @loc runner_core.hydro:1687
             addr_stack @t0, frame.l6
             a0 := t0
             invoke extract_int
             mem64[stack + frame.l7] = r0
             mem64[stack + frame.l8] = r1
-        // @loc user/milotic/runner_core.hydro:1678
+        // @loc runner_core.hydro:1688
             t0 = mem64[stack + frame.l8]
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:1679
+        // @loc runner_core.hydro:1689
             t0 := r_s0
             t0 >>= 16
             t1 = 65535
             t0 &= t1
             mem64[stack + frame.l9] = t0
-        // @loc user/milotic/runner_core.hydro:1680
+        // @loc runner_core.hydro:1690
             t0 := r_s0
             t1 = 65535
             t0 &= t1
             mem64[stack + frame.l10] = t0
-        // @loc user/milotic/runner_core.hydro:1681
+        // @loc runner_core.hydro:1691
             t0 = mem64[stack + frame.l5]
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -9171,12 +9237,12 @@ read_u8_clamped_field:
         ret
     end
 
-// @hydro-local extract_win_ctrl_side v const*KValView user/milotic/runner_core.hydro 1685 1 0 0 8 7
-// @hydro-local extract_win_ctrl_side sp const*u8 user/milotic/runner_core.hydro 1687 1 1 0 8 6
-// @hydro-local extract_win_ctrl_side sl u64 user/milotic/runner_core.hydro 1687 1 2 0 8 6
-// @hydro-local extract_win_ctrl_side iv i64 user/milotic/runner_core.hydro 1697 1 3 0 8 6
-// @hydro-local extract_win_ctrl_side ok bool user/milotic/runner_core.hydro 1697 1 4 0 1 6
-// @loc user/milotic/runner_core.hydro:1685
+// @hydro-local extract_win_ctrl_side v const*KValView runner_core.hydro 1695 1 0 0 8 7
+// @hydro-local extract_win_ctrl_side sp const*u8 runner_core.hydro 1697 1 1 0 8 6
+// @hydro-local extract_win_ctrl_side sl u64 runner_core.hydro 1697 1 2 0 8 6
+// @hydro-local extract_win_ctrl_side iv i64 runner_core.hydro 1707 1 3 0 8 6
+// @hydro-local extract_win_ctrl_side ok bool runner_core.hydro 1707 1 4 0 1 6
+// @loc runner_core.hydro:1695
 align 4
 extract_win_ctrl_side:
     do
@@ -9186,27 +9252,27 @@ extract_win_ctrl_side:
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
         frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64), align 16
             r_s0 := a0
-        // @loc user/milotic/runner_core.hydro:1686
+        // @loc runner_core.hydro:1696
             t0 = mem32[r_s0]
             if t0 == 4 then
-        // @loc user/milotic/runner_core.hydro:1687
+        // @loc runner_core.hydro:1697
             a0 := r_s0
             invoke extract_str
             r_s1 := r0
             r_s2 := r1
-        // @loc user/milotic/runner_core.hydro:1688
+        // @loc runner_core.hydro:1698
             t0 := r_s1
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:1689
+        // @loc runner_core.hydro:1699
             a0 := r_s1
             a1 := r_s2
-            addr.near @t0, _hstr_7217
+            addr.near @t0, _hstr_7275
             a2 := t0
             a3 = 5
             invoke mtypes.bytes_equal
             t0 := r0
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:1690
+        // @loc runner_core.hydro:1700
             t0 = 1
             mem64[stack + frame.e0] = t0
             t0 = 1
@@ -9214,16 +9280,16 @@ extract_win_ctrl_side:
             r0 = mem64[stack + frame.e0]
             goto .ret
             else
-        // @loc user/milotic/runner_core.hydro:1691
+        // @loc runner_core.hydro:1701
             a0 := r_s1
             a1 := r_s2
-            addr.near @t0, _hstr_7228
+            addr.near @t0, _hstr_7286
             a2 := t0
             a3 = 4
             invoke mtypes.bytes_equal
             t0 := r0
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:1692
+        // @loc runner_core.hydro:1702
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 1
@@ -9233,7 +9299,7 @@ extract_win_ctrl_side:
             end
             end
             end
-        // @loc user/milotic/runner_core.hydro:1695
+        // @loc runner_core.hydro:1705
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -9241,14 +9307,14 @@ extract_win_ctrl_side:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:1697
+        // @loc runner_core.hydro:1707
             a0 := r_s0
             invoke extract_int
             r_s3 := r0
             r_s4 := r1
-        // @loc user/milotic/runner_core.hydro:1698
+        // @loc runner_core.hydro:1708
             if r_s4 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:1699
+        // @loc runner_core.hydro:1709
             if r_s3 ~= 0 then
             t0 = 1
             mem64[stack + frame.e0] = t0
@@ -9257,7 +9323,7 @@ extract_win_ctrl_side:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:1700
+        // @loc runner_core.hydro:1710
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 1
@@ -9265,7 +9331,7 @@ extract_win_ctrl_side:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:1702
+        // @loc runner_core.hydro:1712
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -9276,47 +9342,47 @@ extract_win_ctrl_side:
         ret
     end
 
-// @hydro-local handle_set_preview runner *RunnerState user/milotic/runner_core.hydro 1705 1 4 0 8 7
-// @hydro-local handle_set_preview vm_ptr *u8 user/milotic/runner_core.hydro 1705 1 1 0 8 7
-// @hydro-local handle_set_preview nargs u32 user/milotic/runner_core.hydro 1705 1 3 0 4 7
-// @hydro-local handle_set_preview vm *VmView user/milotic/runner_core.hydro 1706 0 0 0 8 2
-// @hydro-local handle_set_preview nid i32 user/milotic/runner_core.hydro 1710 0 0 8 4 2
-// @hydro-local handle_set_preview opts_v const*KValView user/milotic/runner_core.hydro 1714 0 0 16 8 2
-// @hydro-local handle_set_preview tbl *u8 user/milotic/runner_core.hydro 1718 1 2 0 8 6
-// @hydro-local handle_set_preview was_new bool user/milotic/runner_core.hydro 1720 0 0 24 1 2
-// @hydro-local handle_set_preview pv *mtypes.PreviewSpec user/milotic/runner_core.hydro 1721 1 0 0 8 6
-// @hydro-local handle_set_preview fv KValView user/milotic/runner_core.hydro 1730 0 0 32 16 2
-// @hydro-local handle_set_preview sp const*u8 user/milotic/runner_core.hydro 1735 0 0 48 8 2
-// @hydro-local handle_set_preview sl u64 user/milotic/runner_core.hydro 1735 0 0 56 8 2
-// @hydro-local handle_set_preview iv i64 user/milotic/runner_core.hydro 1752 0 0 64 8 2
-// @hydro-local handle_set_preview ok bool user/milotic/runner_core.hydro 1752 0 0 72 1 2
-// @hydro-local handle_set_preview sp const*u8 user/milotic/runner_core.hydro 1766 0 0 80 8 2
-// @hydro-local handle_set_preview sl u64 user/milotic/runner_core.hydro 1766 0 0 88 8 2
-// @hydro-local handle_set_preview iv i64 user/milotic/runner_core.hydro 1777 0 0 96 8 2
-// @hydro-local handle_set_preview ok bool user/milotic/runner_core.hydro 1777 0 0 104 1 2
-// @hydro-local handle_set_preview sp const*u8 user/milotic/runner_core.hydro 1786 0 0 112 8 2
-// @hydro-local handle_set_preview sl u64 user/milotic/runner_core.hydro 1786 0 0 120 8 2
-// @hydro-local handle_set_preview iv i64 user/milotic/runner_core.hydro 1791 0 0 128 8 2
-// @hydro-local handle_set_preview ok bool user/milotic/runner_core.hydro 1791 0 0 136 1 2
-// @hydro-local handle_set_preview sp const*u8 user/milotic/runner_core.hydro 1800 0 0 144 8 2
-// @hydro-local handle_set_preview sl u64 user/milotic/runner_core.hydro 1800 0 0 152 8 2
-// @hydro-local handle_set_preview iv i64 user/milotic/runner_core.hydro 1809 0 0 160 8 2
-// @hydro-local handle_set_preview ok bool user/milotic/runner_core.hydro 1809 0 0 168 1 2
-// @hydro-local handle_set_preview solid_iv i64 user/milotic/runner_core.hydro 1817 0 0 176 8 2
-// @hydro-local handle_set_preview solid_ok bool user/milotic/runner_core.hydro 1817 0 0 184 1 2
-// @hydro-local handle_set_preview sp const*u8 user/milotic/runner_core.hydro 1823 0 0 192 8 2
-// @hydro-local handle_set_preview sl u64 user/milotic/runner_core.hydro 1823 0 0 200 8 2
-// @hydro-local handle_set_preview iv i64 user/milotic/runner_core.hydro 1834 0 0 208 8 2
-// @hydro-local handle_set_preview ok bool user/milotic/runner_core.hydro 1834 0 0 216 1 2
-// @hydro-local handle_set_preview sc_iv i64 user/milotic/runner_core.hydro 1847 0 0 224 8 2
-// @hydro-local handle_set_preview sc_ok bool user/milotic/runner_core.hydro 1847 0 0 232 1 2
-// @hydro-local handle_set_preview sp const*u8 user/milotic/runner_core.hydro 1860 0 0 240 8 2
-// @hydro-local handle_set_preview sl u64 user/milotic/runner_core.hydro 1860 0 0 248 8 2
-// @hydro-local handle_set_preview iv i64 user/milotic/runner_core.hydro 1873 0 0 256 8 2
-// @hydro-local handle_set_preview ok bool user/milotic/runner_core.hydro 1873 0 0 264 1 2
-// @hydro-local handle_set_preview wbs u8 user/milotic/runner_core.hydro 1884 0 0 272 1 2
-// @hydro-local handle_set_preview wbs_ok bool user/milotic/runner_core.hydro 1884 0 0 280 1 2
-// @loc user/milotic/runner_core.hydro:1705
+// @hydro-local handle_set_preview runner *RunnerState runner_core.hydro 1715 1 4 0 8 7
+// @hydro-local handle_set_preview vm_ptr *u8 runner_core.hydro 1715 1 1 0 8 7
+// @hydro-local handle_set_preview nargs u32 runner_core.hydro 1715 1 3 0 4 7
+// @hydro-local handle_set_preview vm *VmView runner_core.hydro 1716 0 0 0 8 2
+// @hydro-local handle_set_preview nid i32 runner_core.hydro 1720 0 0 8 4 2
+// @hydro-local handle_set_preview opts_v const*KValView runner_core.hydro 1724 0 0 16 8 2
+// @hydro-local handle_set_preview tbl *u8 runner_core.hydro 1728 1 2 0 8 6
+// @hydro-local handle_set_preview was_new bool runner_core.hydro 1730 0 0 24 1 2
+// @hydro-local handle_set_preview pv *mtypes.PreviewSpec runner_core.hydro 1731 1 0 0 8 6
+// @hydro-local handle_set_preview fv KValView runner_core.hydro 1740 0 0 32 16 2
+// @hydro-local handle_set_preview sp const*u8 runner_core.hydro 1745 0 0 48 8 2
+// @hydro-local handle_set_preview sl u64 runner_core.hydro 1745 0 0 56 8 2
+// @hydro-local handle_set_preview iv i64 runner_core.hydro 1762 0 0 64 8 2
+// @hydro-local handle_set_preview ok bool runner_core.hydro 1762 0 0 72 1 2
+// @hydro-local handle_set_preview sp const*u8 runner_core.hydro 1776 0 0 80 8 2
+// @hydro-local handle_set_preview sl u64 runner_core.hydro 1776 0 0 88 8 2
+// @hydro-local handle_set_preview iv i64 runner_core.hydro 1787 0 0 96 8 2
+// @hydro-local handle_set_preview ok bool runner_core.hydro 1787 0 0 104 1 2
+// @hydro-local handle_set_preview sp const*u8 runner_core.hydro 1796 0 0 112 8 2
+// @hydro-local handle_set_preview sl u64 runner_core.hydro 1796 0 0 120 8 2
+// @hydro-local handle_set_preview iv i64 runner_core.hydro 1801 0 0 128 8 2
+// @hydro-local handle_set_preview ok bool runner_core.hydro 1801 0 0 136 1 2
+// @hydro-local handle_set_preview sp const*u8 runner_core.hydro 1810 0 0 144 8 2
+// @hydro-local handle_set_preview sl u64 runner_core.hydro 1810 0 0 152 8 2
+// @hydro-local handle_set_preview iv i64 runner_core.hydro 1819 0 0 160 8 2
+// @hydro-local handle_set_preview ok bool runner_core.hydro 1819 0 0 168 1 2
+// @hydro-local handle_set_preview solid_iv i64 runner_core.hydro 1827 0 0 176 8 2
+// @hydro-local handle_set_preview solid_ok bool runner_core.hydro 1827 0 0 184 1 2
+// @hydro-local handle_set_preview sp const*u8 runner_core.hydro 1833 0 0 192 8 2
+// @hydro-local handle_set_preview sl u64 runner_core.hydro 1833 0 0 200 8 2
+// @hydro-local handle_set_preview iv i64 runner_core.hydro 1844 0 0 208 8 2
+// @hydro-local handle_set_preview ok bool runner_core.hydro 1844 0 0 216 1 2
+// @hydro-local handle_set_preview sc_iv i64 runner_core.hydro 1857 0 0 224 8 2
+// @hydro-local handle_set_preview sc_ok bool runner_core.hydro 1857 0 0 232 1 2
+// @hydro-local handle_set_preview sp const*u8 runner_core.hydro 1870 0 0 240 8 2
+// @hydro-local handle_set_preview sl u64 runner_core.hydro 1870 0 0 248 8 2
+// @hydro-local handle_set_preview iv i64 runner_core.hydro 1883 0 0 256 8 2
+// @hydro-local handle_set_preview ok bool runner_core.hydro 1883 0 0 264 1 2
+// @hydro-local handle_set_preview wbs u8 runner_core.hydro 1894 0 0 272 1 2
+// @hydro-local handle_set_preview wbs_ok bool runner_core.hydro 1894 0 0 280 1 2
+// @loc runner_core.hydro:1715
 align 4
 handle_set_preview:
     do
@@ -9329,19 +9395,19 @@ handle_set_preview:
             r_s1 := a1
             r_s3 := a2
             r_s3:32 := r_s3:32
-        // @loc user/milotic/runner_core.hydro:1706
+        // @loc runner_core.hydro:1716
             t0 := r_s1
             mem64[stack + frame.l3] = t0
-        // @loc user/milotic/runner_core.hydro:1707
+        // @loc runner_core.hydro:1717
             if r_s3 <u 2 then
-        // @loc user/milotic/runner_core.hydro:1708
+        // @loc runner_core.hydro:1718
             a0 := r_s1
             a1 := r_s3
             a2 = 0
             invoke push_bool_result
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:1710
+        // @loc runner_core.hydro:1720
             t0 := r_s4
             mem64[stack + frame.e0] = t0
             a0 = mem64[stack + frame.l3]
@@ -9355,47 +9421,47 @@ handle_set_preview:
             t0 := r0
             t0 = sext32(t0)
             mem64[stack + frame.l4] = t0
-        // @loc user/milotic/runner_core.hydro:1711
+        // @loc runner_core.hydro:1721
             t0 = mem64[stack + frame.l4]
             if t0 <s 0 then
-        // @loc user/milotic/runner_core.hydro:1712
+        // @loc runner_core.hydro:1722
             a0 := r_s1
             a1 := r_s3
             a2 = 0
             invoke push_bool_result
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:1714
+        // @loc runner_core.hydro:1724
             a0 = mem64[stack + frame.l3]
             a1 := r_s3
             a2 = 1
             invoke arg_slot
             t0 := r0
             mem64[stack + frame.l5] = t0
-        // @loc user/milotic/runner_core.hydro:1715
+        // @loc runner_core.hydro:1725
             t0 = mem64[stack + frame.l5]
             t0 = mem32[t0]
             if t0 ~= 5 then
-                goto .L100
+                goto .L102
             end
             t0 = mem64[stack + frame.l5]
             t0 = mem64[t0 + 8]
             if t0 ~= 0 then
-                goto .L99
+                goto .L101
             end
-            .L100:
-        // @loc user/milotic/runner_core.hydro:1716
+            .L102:
+        // @loc runner_core.hydro:1726
             a0 := r_s1
             a1 := r_s3
             a2 = 0
             invoke push_bool_result
             goto .ret
-            .L99:
-        // @loc user/milotic/runner_core.hydro:1718
+            .L101:
+        // @loc runner_core.hydro:1728
             t0 = mem64[stack + frame.l5]
             t0 = mem64[t0 + 8]
             r_s2 := t0
-        // @loc user/milotic/runner_core.hydro:1720
+        // @loc runner_core.hydro:1730
             t0 := r_s4
             a0 := t0
             a1 = mem64[stack + frame.l4]
@@ -9408,44 +9474,44 @@ handle_set_preview:
                 t0 = 0
             end
             mem64[stack + frame.l7] = t0
-        // @loc user/milotic/runner_core.hydro:1721
+        // @loc runner_core.hydro:1731
             t0 := r_s4
             a0 := t0
             a1 = mem64[stack + frame.l4]
             invoke milotic.preview_acquire
             t0 := r0
             r_s0 := t0
-        // @loc user/milotic/runner_core.hydro:1722
+        // @loc runner_core.hydro:1732
             t0 := r_s0
             if t0 == 0 then
-        // @loc user/milotic/runner_core.hydro:1723
+        // @loc runner_core.hydro:1733
             a0 := r_s1
             a1 := r_s3
             a2 = 0
             invoke push_bool_result
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:1725
+        // @loc runner_core.hydro:1735
             t0 = mem64[stack + frame.l7]
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:1726
+        // @loc runner_core.hydro:1736
             t0 := r_s4
             t1 = 15348
             t0 += t1
             t0 = mem8[t0]
             mem8[r_s0 + 23] = t0
-        // @loc user/milotic/runner_core.hydro:1727
+        // @loc runner_core.hydro:1737
             t0 := r_s4
             t1 = 15349
             t0 += t1
             t0 = mem8[t0]
             mem8[r_s0 + 69] = t0
             end
-        // @loc user/milotic/runner_core.hydro:1730
-        // @loc user/milotic/runner_core.hydro:1733
+        // @loc runner_core.hydro:1740
+        // @loc runner_core.hydro:1743
             a0 := r_s1
             a1 := r_s2
-            addr.near @t0, _hstr_7404
+            addr.near @t0, _hstr_7462
             a2 := t0
             a3 = 5
             addr_stack @t0, frame.l9
@@ -9457,94 +9523,94 @@ handle_set_preview:
                 mov x4, @t0
             end
             invoke table_get_field
-        // @loc user/milotic/runner_core.hydro:1734
+        // @loc runner_core.hydro:1744
             addr_stack @t0, frame.l9
             t0 = mem32[t0]
             if t0 == 4 then
-        // @loc user/milotic/runner_core.hydro:1735
+        // @loc runner_core.hydro:1745
             addr_stack @t0, frame.l9
             a0 := t0
             invoke extract_str
             mem64[stack + frame.l10] = r0
             mem64[stack + frame.l11] = r1
-        // @loc user/milotic/runner_core.hydro:1736
+        // @loc runner_core.hydro:1746
             t0 = mem64[stack + frame.l10]
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:1737
+        // @loc runner_core.hydro:1747
             a0 = mem64[stack + frame.l10]
             a1 = mem64[stack + frame.l11]
-            addr.near @t0, _hstr_7431
+            addr.near @t0, _hstr_7489
             a2 := t0
             a3 = 5
             invoke mtypes.bytes_equal
             t0 := r0
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:1738
+        // @loc runner_core.hydro:1748
             t0 = 0
             mem8[r_s0 + 4] = t0
             else
-        // @loc user/milotic/runner_core.hydro:1739
+        // @loc runner_core.hydro:1749
             a0 = mem64[stack + frame.l10]
             a1 = mem64[stack + frame.l11]
-            addr.near @t0, _hstr_7444
+            addr.near @t0, _hstr_7502
             a2 := t0
             a3 = 9
             invoke mtypes.bytes_equal
             t0 := r0
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:1740
+        // @loc runner_core.hydro:1750
             t0 = 1
             mem8[r_s0 + 4] = t0
             else
-        // @loc user/milotic/runner_core.hydro:1741
+        // @loc runner_core.hydro:1751
             a0 = mem64[stack + frame.l10]
             a1 = mem64[stack + frame.l11]
-            addr.near @t0, _hstr_7457
+            addr.near @t0, _hstr_7515
             a2 := t0
             a3 = 4
             invoke mtypes.bytes_equal
             t0 := r0
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:1742
+        // @loc runner_core.hydro:1752
             t0 = 2
             mem8[r_s0 + 4] = t0
             else
-        // @loc user/milotic/runner_core.hydro:1743
+        // @loc runner_core.hydro:1753
             a0 = mem64[stack + frame.l10]
             a1 = mem64[stack + frame.l11]
-            addr.near @t0, _hstr_7470
+            addr.near @t0, _hstr_7528
             a2 := t0
             a3 = 11
             invoke mtypes.bytes_equal
             t0 := r0
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:1744
+        // @loc runner_core.hydro:1754
             t0 = 3
             mem8[r_s0 + 4] = t0
             else
-        // @loc user/milotic/runner_core.hydro:1745
+        // @loc runner_core.hydro:1755
             a0 = mem64[stack + frame.l10]
             a1 = mem64[stack + frame.l11]
-            addr.near @t0, _hstr_7483
+            addr.near @t0, _hstr_7541
             a2 := t0
             a3 = 5
             invoke mtypes.bytes_equal
             t0 := r0
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:1746
+        // @loc runner_core.hydro:1756
             t0 = 4
             mem8[r_s0 + 4] = t0
             else
-        // @loc user/milotic/runner_core.hydro:1747
+        // @loc runner_core.hydro:1757
             a0 = mem64[stack + frame.l10]
             a1 = mem64[stack + frame.l11]
-            addr.near @t0, _hstr_7496
+            addr.near @t0, _hstr_7554
             a2 := t0
             a3 = 11
             invoke mtypes.bytes_equal
             t0 := r0
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:1748
+        // @loc runner_core.hydro:1758
             t0 = 5
             mem8[r_s0 + 4] = t0
             end
@@ -9555,50 +9621,50 @@ handle_set_preview:
             end
             end
             else
-        // @loc user/milotic/runner_core.hydro:1752
+        // @loc runner_core.hydro:1762
             addr_stack @t0, frame.l9
             a0 := t0
             invoke extract_int
             mem64[stack + frame.l12] = r0
             mem64[stack + frame.l13] = r1
-        // @loc user/milotic/runner_core.hydro:1753
+        // @loc runner_core.hydro:1763
             t0 = mem64[stack + frame.l13]
             if t0 == 0 then
-                goto .L101
+                goto .L103
             end
             t0 = mem64[stack + frame.l12]
             if t0 <s 0 then
-                goto .L101
+                goto .L103
             end
             t0 = mem64[stack + frame.l12]
             if t0 >s 5 then
-                goto .L101
+                goto .L103
             end
-        // @loc user/milotic/runner_core.hydro:1754
+        // @loc runner_core.hydro:1764
             t0 = mem64[stack + frame.l12]
             t0 = zext8(t0)
             mem8[r_s0 + 4] = t0
-            .L101:
+            .L103:
             end
-        // @loc user/milotic/runner_core.hydro:1757
+        // @loc runner_core.hydro:1767
             t0 = mem8[r_s0 + 4]
             if t0 == 5 then
-        // @loc user/milotic/runner_core.hydro:1758
+        // @loc runner_core.hydro:1768
             t0 = 3800
             mem32[r_s0 + 48] = t0
             else
-        // @loc user/milotic/runner_core.hydro:1759
+        // @loc runner_core.hydro:1769
             t0 = mem8[r_s0 + 4]
             if t0 == 2 then
-        // @loc user/milotic/runner_core.hydro:1760
+        // @loc runner_core.hydro:1770
             t0 = 4400
             mem32[r_s0 + 48] = t0
             end
             end
-        // @loc user/milotic/runner_core.hydro:1764
+        // @loc runner_core.hydro:1774
             a0 := r_s1
             a1 := r_s2
-            addr.near @t0, _hstr_7562
+            addr.near @t0, _hstr_7620
             a2 := t0
             a3 = 5
             addr_stack @t0, frame.l9
@@ -9610,55 +9676,55 @@ handle_set_preview:
                 mov x4, @t0
             end
             invoke table_get_field
-        // @loc user/milotic/runner_core.hydro:1765
+        // @loc runner_core.hydro:1775
             addr_stack @t0, frame.l9
             t0 = mem32[t0]
             if t0 == 4 then
-        // @loc user/milotic/runner_core.hydro:1766
+        // @loc runner_core.hydro:1776
             addr_stack @t0, frame.l9
             a0 := t0
             invoke extract_str
             mem64[stack + frame.l14] = r0
             mem64[stack + frame.l15] = r1
-        // @loc user/milotic/runner_core.hydro:1767
+        // @loc runner_core.hydro:1777
             t0 = mem64[stack + frame.l14]
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:1768
+        // @loc runner_core.hydro:1778
             a0 = mem64[stack + frame.l14]
             a1 = mem64[stack + frame.l15]
-            addr.near @t0, _hstr_7589
+            addr.near @t0, _hstr_7647
             a2 := t0
             a3 = 5
             invoke mtypes.bytes_equal
             t0 := r0
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:1769
+        // @loc runner_core.hydro:1779
             t0 = 0
             mem8[r_s0 + 5] = t0
             else
-        // @loc user/milotic/runner_core.hydro:1770
+        // @loc runner_core.hydro:1780
             a0 = mem64[stack + frame.l14]
             a1 = mem64[stack + frame.l15]
-            addr.near @t0, _hstr_7601
+            addr.near @t0, _hstr_7659
             a2 := t0
             a3 = 4
             invoke mtypes.bytes_equal
             t0 := r0
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:1771
+        // @loc runner_core.hydro:1781
             t0 = 1
             mem8[r_s0 + 5] = t0
             else
-        // @loc user/milotic/runner_core.hydro:1772
+        // @loc runner_core.hydro:1782
             a0 = mem64[stack + frame.l14]
             a1 = mem64[stack + frame.l15]
-            addr.near @t0, _hstr_7613
+            addr.near @t0, _hstr_7671
             a2 := t0
             a3 = 4
             invoke mtypes.bytes_equal
             t0 := r0
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:1773
+        // @loc runner_core.hydro:1783
             t0 = 2
             mem8[r_s0 + 5] = t0
             end
@@ -9666,35 +9732,35 @@ handle_set_preview:
             end
             end
             else
-        // @loc user/milotic/runner_core.hydro:1777
+        // @loc runner_core.hydro:1787
             addr_stack @t0, frame.l9
             a0 := t0
             invoke extract_int
             mem64[stack + frame.l16] = r0
             mem64[stack + frame.l17] = r1
-        // @loc user/milotic/runner_core.hydro:1778
+        // @loc runner_core.hydro:1788
             t0 = mem64[stack + frame.l17]
             if t0 == 0 then
-                goto .L102
+                goto .L104
             end
             t0 = mem64[stack + frame.l16]
             if t0 <s 0 then
-                goto .L102
+                goto .L104
             end
             t0 = mem64[stack + frame.l16]
             if t0 >s 2 then
-                goto .L102
+                goto .L104
             end
-        // @loc user/milotic/runner_core.hydro:1779
+        // @loc runner_core.hydro:1789
             t0 = mem64[stack + frame.l16]
             t0 = zext8(t0)
             mem8[r_s0 + 5] = t0
-            .L102:
+            .L104:
             end
-        // @loc user/milotic/runner_core.hydro:1784
+        // @loc runner_core.hydro:1794
             a0 := r_s1
             a1 := r_s2
-            addr.near @t0, _hstr_7653
+            addr.near @t0, _hstr_7711
             a2 := t0
             a3 = 6
             addr_stack @t0, frame.l9
@@ -9706,71 +9772,71 @@ handle_set_preview:
                 mov x4, @t0
             end
             invoke table_get_field
-        // @loc user/milotic/runner_core.hydro:1785
+        // @loc runner_core.hydro:1795
             addr_stack @t0, frame.l9
             t0 = mem32[t0]
             if t0 == 4 then
-        // @loc user/milotic/runner_core.hydro:1786
+        // @loc runner_core.hydro:1796
             addr_stack @t0, frame.l9
             a0 := t0
             invoke extract_str
             mem64[stack + frame.l18] = r0
             mem64[stack + frame.l19] = r1
-        // @loc user/milotic/runner_core.hydro:1787
+        // @loc runner_core.hydro:1797
             t0 = mem64[stack + frame.l18]
             if t0 == 0 then
-                goto .L103
+                goto .L105
             end
             a0 = mem64[stack + frame.l18]
             a1 = mem64[stack + frame.l19]
-            addr.near @t0, _hstr_7679
+            addr.near @t0, _hstr_7737
             a2 := t0
             a3 = 4
             invoke mtypes.bytes_equal
             t0 := r0
             if t0 == 0 then
-                goto .L103
+                goto .L105
             end
-        // @loc user/milotic/runner_core.hydro:1788
+        // @loc runner_core.hydro:1798
             t0 = 255
             mem8[r_s0 + 6] = t0
-            .L103:
+            .L105:
             else
-        // @loc user/milotic/runner_core.hydro:1791
+        // @loc runner_core.hydro:1801
             addr_stack @t0, frame.l9
             a0 := t0
             invoke extract_int
             mem64[stack + frame.l20] = r0
             mem64[stack + frame.l21] = r1
-        // @loc user/milotic/runner_core.hydro:1792
+        // @loc runner_core.hydro:1802
             t0 = mem64[stack + frame.l21]
             if t0 == 0 then
-                goto .L104
-            end
-            t0 = mem64[stack + frame.l20]
-            if t0 <s 0 then
                 goto .L106
             end
             t0 = mem64[stack + frame.l20]
-            if t0 <=s 7 then
-                goto .L105
+            if t0 <s 0 then
+                goto .L108
             end
-            .L106:
+            t0 = mem64[stack + frame.l20]
+            if t0 <=s 7 then
+                goto .L107
+            end
+            .L108:
             t0 = mem64[stack + frame.l20]
             if t0 ~= 255 then
-                goto .L104
+                goto .L106
             end
-            .L105:
-        // @loc user/milotic/runner_core.hydro:1793
+            .L107:
+        // @loc runner_core.hydro:1803
             t0 = mem64[stack + frame.l20]
             t0 = zext8(t0)
             mem8[r_s0 + 6] = t0
-            .L104:
+            .L106:
             end
-        // @loc user/milotic/runner_core.hydro:1798
+        // @loc runner_core.hydro:1808
             a0 := r_s1
             a1 := r_s2
-            addr.near @t0, _hstr_7721
+            addr.near @t0, _hstr_7779
             a2 := t0
             a3 = 14
             addr_stack @t0, frame.l9
@@ -9782,90 +9848,90 @@ handle_set_preview:
                 mov x4, @t0
             end
             invoke table_get_field
-        // @loc user/milotic/runner_core.hydro:1799
+        // @loc runner_core.hydro:1809
             addr_stack @t0, frame.l9
             t0 = mem32[t0]
             if t0 == 4 then
-        // @loc user/milotic/runner_core.hydro:1800
+        // @loc runner_core.hydro:1810
             addr_stack @t0, frame.l9
             a0 := t0
             invoke extract_str
             mem64[stack + frame.l22] = r0
             mem64[stack + frame.l23] = r1
-        // @loc user/milotic/runner_core.hydro:1801
+        // @loc runner_core.hydro:1811
             t0 = mem64[stack + frame.l22]
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:1802
+        // @loc runner_core.hydro:1812
             a0 = mem64[stack + frame.l22]
             a1 = mem64[stack + frame.l23]
-            addr.near @t0, _hstr_7748
+            addr.near @t0, _hstr_7806
             a2 := t0
             a3 = 5
             invoke mtypes.bytes_equal
             t0 := r0
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:1803
+        // @loc runner_core.hydro:1813
             t0 = 1
             mem8[r_s0 + 7] = t0
             else
-        // @loc user/milotic/runner_core.hydro:1804
+        // @loc runner_core.hydro:1814
             a0 = mem64[stack + frame.l22]
             a1 = mem64[stack + frame.l23]
-            addr.near @t0, _hstr_7760
+            addr.near @t0, _hstr_7818
             a2 := t0
             a3 = 5
             invoke mtypes.bytes_equal
             t0 := r0
             if t0 ~= 0 then
-                goto .L108
+                goto .L110
             end
             a0 = mem64[stack + frame.l22]
             a1 = mem64[stack + frame.l23]
-            addr.near @t0, _hstr_7767
+            addr.near @t0, _hstr_7825
             a2 := t0
             a3 = 4
             invoke mtypes.bytes_equal
             t0 := r0
             if t0 == 0 then
-                goto .L107
+                goto .L109
             end
-            .L108:
-        // @loc user/milotic/runner_core.hydro:1805
+            .L110:
+        // @loc runner_core.hydro:1815
             t0 = 0
             mem8[r_s0 + 7] = t0
-            .L107:
+            .L109:
             end
             end
             else
-        // @loc user/milotic/runner_core.hydro:1809
+        // @loc runner_core.hydro:1819
             addr_stack @t0, frame.l9
             a0 := t0
             invoke extract_int
             mem64[stack + frame.l24] = r0
             mem64[stack + frame.l25] = r1
-        // @loc user/milotic/runner_core.hydro:1810
+        // @loc runner_core.hydro:1820
             t0 = mem64[stack + frame.l25]
             if t0 == 0 then
-                goto .L109
+                goto .L111
             end
             t0 = mem64[stack + frame.l24]
             if t0 <s 0 then
-                goto .L109
+                goto .L111
             end
             t0 = mem64[stack + frame.l24]
             if t0 >s 1 then
-                goto .L109
+                goto .L111
             end
-        // @loc user/milotic/runner_core.hydro:1811
+        // @loc runner_core.hydro:1821
             t0 = mem64[stack + frame.l24]
             t0 = zext8(t0)
             mem8[r_s0 + 7] = t0
-            .L109:
+            .L111:
             end
-        // @loc user/milotic/runner_core.hydro:1816
+        // @loc runner_core.hydro:1826
             a0 := r_s1
             a1 := r_s2
-            addr.near @t0, _hstr_7807
+            addr.near @t0, _hstr_7865
             a2 := t0
             a3 = 10
             addr_stack @t0, frame.l9
@@ -9877,23 +9943,23 @@ handle_set_preview:
                 mov x4, @t0
             end
             invoke table_get_field
-        // @loc user/milotic/runner_core.hydro:1817
+        // @loc runner_core.hydro:1827
             addr_stack @t0, frame.l9
             a0 := t0
             invoke extract_int
             mem64[stack + frame.l26] = r0
             mem64[stack + frame.l27] = r1
-        // @loc user/milotic/runner_core.hydro:1818
+        // @loc runner_core.hydro:1828
             t0 = mem64[stack + frame.l27]
             if t0 ~= 0 then
             t0 = mem64[stack + frame.l26]
             t0:32 := t0:32
             mem32[r_s0 + 28] = t0
             end
-        // @loc user/milotic/runner_core.hydro:1821
+        // @loc runner_core.hydro:1831
             a0 := r_s1
             a1 := r_s2
-            addr.near @t0, _hstr_7831
+            addr.near @t0, _hstr_7889
             a2 := t0
             a3 = 13
             addr_stack @t0, frame.l9
@@ -9905,104 +9971,104 @@ handle_set_preview:
                 mov x4, @t0
             end
             invoke table_get_field
-        // @loc user/milotic/runner_core.hydro:1822
+        // @loc runner_core.hydro:1832
             addr_stack @t0, frame.l9
             t0 = mem32[t0]
             if t0 == 4 then
-        // @loc user/milotic/runner_core.hydro:1823
+        // @loc runner_core.hydro:1833
             addr_stack @t0, frame.l9
             a0 := t0
             invoke extract_str
             mem64[stack + frame.l28] = r0
             mem64[stack + frame.l29] = r1
-        // @loc user/milotic/runner_core.hydro:1824
+        // @loc runner_core.hydro:1834
             t0 = mem64[stack + frame.l28]
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:1825
+        // @loc runner_core.hydro:1835
             a0 = mem64[stack + frame.l28]
             a1 = mem64[stack + frame.l29]
-            addr.near @t0, _hstr_7858
+            addr.near @t0, _hstr_7916
             a2 := t0
             a3 = 8
             invoke mtypes.bytes_equal
             t0 := r0
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:1826
+        // @loc runner_core.hydro:1836
             t0 = 1
             mem8[r_s0 + 8] = t0
             else
-        // @loc user/milotic/runner_core.hydro:1827
+        // @loc runner_core.hydro:1837
             a0 = mem64[stack + frame.l28]
             a1 = mem64[stack + frame.l29]
-            addr.near @t0, _hstr_7870
+            addr.near @t0, _hstr_7928
             a2 := t0
             a3 = 7
             invoke mtypes.bytes_equal
             t0 := r0
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:1828
+        // @loc runner_core.hydro:1838
             t0 = 2
             mem8[r_s0 + 8] = t0
             else
-        // @loc user/milotic/runner_core.hydro:1829
+        // @loc runner_core.hydro:1839
             a0 = mem64[stack + frame.l28]
             a1 = mem64[stack + frame.l29]
-            addr.near @t0, _hstr_7882
+            addr.near @t0, _hstr_7940
             a2 := t0
             a3 = 4
             invoke mtypes.bytes_equal
             t0 := r0
             if t0 ~= 0 then
-                goto .L111
+                goto .L113
             end
             a0 = mem64[stack + frame.l28]
             a1 = mem64[stack + frame.l29]
-            addr.near @t0, _hstr_7889
+            addr.near @t0, _hstr_7947
             a2 := t0
             a3 = 5
             invoke mtypes.bytes_equal
             t0 := r0
             if t0 == 0 then
-                goto .L110
+                goto .L112
             end
-            .L111:
-        // @loc user/milotic/runner_core.hydro:1830
+            .L113:
+        // @loc runner_core.hydro:1840
             t0 = 0
             mem8[r_s0 + 8] = t0
-            .L110:
+            .L112:
             end
             end
             end
             else
-        // @loc user/milotic/runner_core.hydro:1834
+        // @loc runner_core.hydro:1844
             addr_stack @t0, frame.l9
             a0 := t0
             invoke extract_int
             mem64[stack + frame.l30] = r0
             mem64[stack + frame.l31] = r1
-        // @loc user/milotic/runner_core.hydro:1835
+        // @loc runner_core.hydro:1845
             t0 = mem64[stack + frame.l31]
             if t0 == 0 then
-                goto .L112
+                goto .L114
             end
             t0 = mem64[stack + frame.l30]
             if t0 <s 0 then
-                goto .L112
+                goto .L114
             end
             t0 = mem64[stack + frame.l30]
             if t0 >s 2 then
-                goto .L112
+                goto .L114
             end
-        // @loc user/milotic/runner_core.hydro:1836
+        // @loc runner_core.hydro:1846
             t0 = mem64[stack + frame.l30]
             t0 = zext8(t0)
             mem8[r_s0 + 8] = t0
-            .L112:
+            .L114:
             end
-        // @loc user/milotic/runner_core.hydro:1840
+        // @loc runner_core.hydro:1850
             a0 := r_s1
             a1 := r_s2
-            addr.near @t0, _hstr_7930
+            addr.near @t0, _hstr_7988
             a2 := t0
             a3 = 13
             t0 := r_s0
@@ -10015,10 +10081,10 @@ handle_set_preview:
                 mov x4, @t0
             end
             invoke read_flag_field
-        // @loc user/milotic/runner_core.hydro:1841
+        // @loc runner_core.hydro:1851
             a0 := r_s1
             a1 := r_s2
-            addr.near @t0, _hstr_7940
+            addr.near @t0, _hstr_7998
             a2 := t0
             a3 = 17
             t0 := r_s0
@@ -10031,10 +10097,10 @@ handle_set_preview:
                 mov x4, @t0
             end
             invoke read_flag_field
-        // @loc user/milotic/runner_core.hydro:1842
+        // @loc runner_core.hydro:1852
             a0 := r_s1
             a1 := r_s2
-            addr.near @t0, _hstr_7950
+            addr.near @t0, _hstr_8008
             a2 := t0
             a3 = 16
             t0 := r_s0
@@ -10047,12 +10113,12 @@ handle_set_preview:
                 mov x4, @t0
             end
             invoke read_flag_field
-        // @loc user/milotic/runner_core.hydro:1843
+        // @loc runner_core.hydro:1853
             t0 := r_s1
             mem64[stack + frame.e0] = t0
             t0 := r_s2
             mem64[stack + frame.e1] = t0
-            addr.near @t0, _hstr_7960
+            addr.near @t0, _hstr_8018
             mem64[stack + frame.e2] = t0
             t0 = 14
             mem64[stack + frame.e3] = t0
@@ -10084,10 +10150,10 @@ handle_set_preview:
                 mov x4, @t0
             end
             invoke read_u8_clamped_field
-        // @loc user/milotic/runner_core.hydro:1844
+        // @loc runner_core.hydro:1854
             a0 := r_s1
             a1 := r_s2
-            addr.near @t0, _hstr_7975
+            addr.near @t0, _hstr_8033
             a2 := t0
             a3 = 12
             t0 := r_s0
@@ -10100,10 +10166,10 @@ handle_set_preview:
                 mov x4, @t0
             end
             invoke read_flag_field
-        // @loc user/milotic/runner_core.hydro:1846
+        // @loc runner_core.hydro:1856
             a0 := r_s1
             a1 := r_s2
-            addr.near @t0, _hstr_7985
+            addr.near @t0, _hstr_8043
             a2 := t0
             a3 = 13
             addr_stack @t0, frame.l9
@@ -10115,13 +10181,13 @@ handle_set_preview:
                 mov x4, @t0
             end
             invoke table_get_field
-        // @loc user/milotic/runner_core.hydro:1847
+        // @loc runner_core.hydro:1857
             addr_stack @t0, frame.l9
             a0 := t0
             invoke extract_int
             mem64[stack + frame.l32] = r0
             mem64[stack + frame.l33] = r1
-        // @loc user/milotic/runner_core.hydro:1848
+        // @loc runner_core.hydro:1858
             t0 = mem64[stack + frame.l33]
             if t0 ~= 0 then
             a0 = mem64[stack + frame.l32]
@@ -10132,10 +10198,10 @@ handle_set_preview:
             t0 = zext16(t0)
             mem16[r_s0 + 24] = t0
             end
-        // @loc user/milotic/runner_core.hydro:1850
+        // @loc runner_core.hydro:1860
             a0 := r_s1
             a1 := r_s2
-            addr.near @t0, _hstr_8013
+            addr.near @t0, _hstr_8071
             a2 := t0
             a3 = 17
             t0 = 100
@@ -10156,10 +10222,10 @@ handle_set_preview:
                 mov x5, @t0
             end
             invoke read_u8_clamped_field
-        // @loc user/milotic/runner_core.hydro:1851
+        // @loc runner_core.hydro:1861
             a0 := r_s1
             a1 := r_s2
-            addr.near @t0, _hstr_8024
+            addr.near @t0, _hstr_8082
             a2 := t0
             a3 = 19
             t0 := r_s0
@@ -10172,10 +10238,10 @@ handle_set_preview:
                 mov x4, @t0
             end
             invoke read_flag_field
-        // @loc user/milotic/runner_core.hydro:1852
+        // @loc runner_core.hydro:1862
             a0 := r_s1
             a1 := r_s2
-            addr.near @t0, _hstr_8034
+            addr.near @t0, _hstr_8092
             a2 := t0
             a3 = 5
             t0 = 3
@@ -10196,10 +10262,10 @@ handle_set_preview:
                 mov x5, @t0
             end
             invoke read_u8_clamped_field
-        // @loc user/milotic/runner_core.hydro:1853
+        // @loc runner_core.hydro:1863
             a0 := r_s1
             a1 := r_s2
-            addr.near @t0, _hstr_8045
+            addr.near @t0, _hstr_8103
             a2 := t0
             a3 = 5
             t0 = 3
@@ -10220,10 +10286,10 @@ handle_set_preview:
                 mov x5, @t0
             end
             invoke read_u8_clamped_field
-        // @loc user/milotic/runner_core.hydro:1854
+        // @loc runner_core.hydro:1864
             a0 := r_s1
             a1 := r_s2
-            addr.near @t0, _hstr_8056
+            addr.near @t0, _hstr_8114
             a2 := t0
             a3 = 5
             t0 = 3
@@ -10244,10 +10310,10 @@ handle_set_preview:
                 mov x5, @t0
             end
             invoke read_u8_clamped_field
-        // @loc user/milotic/runner_core.hydro:1855
+        // @loc runner_core.hydro:1865
             a0 := r_s1
             a1 := r_s2
-            addr.near @t0, _hstr_8067
+            addr.near @t0, _hstr_8125
             a2 := t0
             a3 = 5
             t0 = 3
@@ -10268,10 +10334,10 @@ handle_set_preview:
                 mov x5, @t0
             end
             invoke read_u8_clamped_field
-        // @loc user/milotic/runner_core.hydro:1858
+        // @loc runner_core.hydro:1868
             a0 := r_s1
             a1 := r_s2
-            addr.near @t0, _hstr_8078
+            addr.near @t0, _hstr_8136
             a2 := t0
             a3 = 14
             addr_stack @t0, frame.l9
@@ -10283,68 +10349,68 @@ handle_set_preview:
                 mov x4, @t0
             end
             invoke table_get_field
-        // @loc user/milotic/runner_core.hydro:1859
+        // @loc runner_core.hydro:1869
             addr_stack @t0, frame.l9
             t0 = mem32[t0]
             if t0 == 4 then
-        // @loc user/milotic/runner_core.hydro:1860
+        // @loc runner_core.hydro:1870
             addr_stack @t0, frame.l9
             a0 := t0
             invoke extract_str
             mem64[stack + frame.l34] = r0
             mem64[stack + frame.l35] = r1
-        // @loc user/milotic/runner_core.hydro:1861
+        // @loc runner_core.hydro:1871
             t0 = mem64[stack + frame.l34]
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:1862
+        // @loc runner_core.hydro:1872
             a0 = mem64[stack + frame.l34]
             a1 = mem64[stack + frame.l35]
-            addr.near @t0, _hstr_8105
+            addr.near @t0, _hstr_8163
             a2 := t0
             a3 = 2
             invoke mtypes.bytes_equal
             t0 := r0
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:1863
+        // @loc runner_core.hydro:1873
             t0 = 0
             mem8[r_s0 + 20] = t0
             else
-        // @loc user/milotic/runner_core.hydro:1864
+        // @loc runner_core.hydro:1874
             a0 = mem64[stack + frame.l34]
             a1 = mem64[stack + frame.l35]
-            addr.near @t0, _hstr_8117
+            addr.near @t0, _hstr_8175
             a2 := t0
             a3 = 2
             invoke mtypes.bytes_equal
             t0 := r0
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:1865
+        // @loc runner_core.hydro:1875
             t0 = 1
             mem8[r_s0 + 20] = t0
             else
-        // @loc user/milotic/runner_core.hydro:1866
+        // @loc runner_core.hydro:1876
             a0 = mem64[stack + frame.l34]
             a1 = mem64[stack + frame.l35]
-            addr.near @t0, _hstr_8129
+            addr.near @t0, _hstr_8187
             a2 := t0
             a3 = 2
             invoke mtypes.bytes_equal
             t0 := r0
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:1867
+        // @loc runner_core.hydro:1877
             t0 = 2
             mem8[r_s0 + 20] = t0
             else
-        // @loc user/milotic/runner_core.hydro:1868
+        // @loc runner_core.hydro:1878
             a0 = mem64[stack + frame.l34]
             a1 = mem64[stack + frame.l35]
-            addr.near @t0, _hstr_8141
+            addr.near @t0, _hstr_8199
             a2 := t0
             a3 = 2
             invoke mtypes.bytes_equal
             t0 := r0
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:1869
+        // @loc runner_core.hydro:1879
             t0 = 3
             mem8[r_s0 + 20] = t0
             end
@@ -10353,35 +10419,35 @@ handle_set_preview:
             end
             end
             else
-        // @loc user/milotic/runner_core.hydro:1873
+        // @loc runner_core.hydro:1883
             addr_stack @t0, frame.l9
             a0 := t0
             invoke extract_int
             mem64[stack + frame.l36] = r0
             mem64[stack + frame.l37] = r1
-        // @loc user/milotic/runner_core.hydro:1874
+        // @loc runner_core.hydro:1884
             t0 = mem64[stack + frame.l37]
             if t0 == 0 then
-                goto .L113
+                goto .L115
             end
             t0 = mem64[stack + frame.l36]
             if t0 <s 0 then
-                goto .L113
+                goto .L115
             end
             t0 = mem64[stack + frame.l36]
             if t0 >s 3 then
-                goto .L113
+                goto .L115
             end
-        // @loc user/milotic/runner_core.hydro:1875
+        // @loc runner_core.hydro:1885
             t0 = mem64[stack + frame.l36]
             t0 = zext8(t0)
             mem8[r_s0 + 20] = t0
-            .L113:
+            .L115:
             end
-        // @loc user/milotic/runner_core.hydro:1879
+        // @loc runner_core.hydro:1889
             a0 := r_s1
             a1 := r_s2
-            addr.near @t0, _hstr_8182
+            addr.near @t0, _hstr_8240
             a2 := t0
             a3 = 7
             t0 := r_s0
@@ -10394,10 +10460,10 @@ handle_set_preview:
                 mov x4, @t0
             end
             invoke read_flag_field
-        // @loc user/milotic/runner_core.hydro:1880
+        // @loc runner_core.hydro:1890
             a0 := r_s1
             a1 := r_s2
-            addr.near @t0, _hstr_8192
+            addr.near @t0, _hstr_8250
             a2 := t0
             a3 = 10
             t0 := r_s0
@@ -10410,10 +10476,10 @@ handle_set_preview:
                 mov x4, @t0
             end
             invoke read_flag_field
-        // @loc user/milotic/runner_core.hydro:1883
+        // @loc runner_core.hydro:1893
             a0 := r_s1
             a1 := r_s2
-            addr.near @t0, _hstr_8202
+            addr.near @t0, _hstr_8260
             a2 := t0
             a3 = 12
             addr_stack @t0, frame.l9
@@ -10425,7 +10491,7 @@ handle_set_preview:
                 mov x4, @t0
             end
             invoke table_get_field
-        // @loc user/milotic/runner_core.hydro:1884
+        // @loc runner_core.hydro:1894
             addr_stack @t0, frame.l9
             a0 := t0
             invoke extract_win_ctrl_side
@@ -10433,16 +10499,16 @@ handle_set_preview:
             t0 = zext8(t0)
             mem64[stack + frame.l38] = t0
             mem64[stack + frame.l39] = r1
-        // @loc user/milotic/runner_core.hydro:1885
+        // @loc runner_core.hydro:1895
             t0 = mem64[stack + frame.l39]
             if t0 ~= 0 then
             t0 = mem64[stack + frame.l38]
             mem8[r_s0 + 23] = t0
             end
-        // @loc user/milotic/runner_core.hydro:1888
+        // @loc runner_core.hydro:1898
             a0 := r_s1
             a1 := r_s2
-            addr.near @t0, _hstr_8224
+            addr.near @t0, _hstr_8282
             a2 := t0
             a3 = 13
             t0 = 5
@@ -10463,27 +10529,27 @@ handle_set_preview:
                 mov x5, @t0
             end
             invoke read_u8_clamped_field
-        // @loc user/milotic/runner_core.hydro:1890
+        // @loc runner_core.hydro:1900
             t0 = mem64[stack + frame.l7]
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:1891
+        // @loc runner_core.hydro:1901
             t0 = mem16[r_s0 + 24]
             t0 <<= 8
             t0 = zext16(t0)
             mem16[r_s0 + 26] = t0
-        // @loc user/milotic/runner_core.hydro:1892
+        // @loc runner_core.hydro:1902
             t0 = mem8[r_s0 + 14]
             t0 = zext16(t0)
             t0 <<= 8
             t0 = zext16(t0)
             mem16[r_s0 + 56] = t0
-        // @loc user/milotic/runner_core.hydro:1893
+        // @loc runner_core.hydro:1903
             t0 = mem8[r_s0 + 12]
             t0 = zext16(t0)
             t0 <<= 8
             t0 = zext16(t0)
             mem16[r_s0 + 58] = t0
-        // @loc user/milotic/runner_core.hydro:1894
+        // @loc runner_core.hydro:1904
             t0 = mem8[r_s0 + 13]
             if t0 ~= 0 then
             movi @t0, 65536
@@ -10492,7 +10558,7 @@ handle_set_preview:
             t0 = 0
             mem32[r_s0 + 60] = t0
             end
-        // @loc user/milotic/runner_core.hydro:1895
+        // @loc runner_core.hydro:1905
             t0 = mem8[r_s0 + 10]
             if t0 ~= 0 then
             movi @t0, 65536
@@ -10501,23 +10567,23 @@ handle_set_preview:
             t0 = 0
             mem32[r_s0 + 64] = t0
             end
-        // @loc user/milotic/runner_core.hydro:1896
+        // @loc runner_core.hydro:1906
             t0 = 0
             mem8[r_s0 + 68] = t0
             else
-        // @loc user/milotic/runner_core.hydro:1898
+        // @loc runner_core.hydro:1908
             t0 = 1
             mem8[r_s0 + 68] = t0
             end
-        // @loc user/milotic/runner_core.hydro:1901
+        // @loc runner_core.hydro:1911
             t0 := r_s4
             a0 := t0
             a1 = mem64[stack + frame.l4]
             invoke mtypes.mark_dirty
-        // @loc user/milotic/runner_core.hydro:1902
+        // @loc runner_core.hydro:1912
             t0 = 1
             mem32[r_s4 + 12680] = t0
-        // @loc user/milotic/runner_core.hydro:1903
+        // @loc runner_core.hydro:1913
             a0 := r_s1
             a1 := r_s3
             a2 = 1
@@ -10527,54 +10593,54 @@ handle_set_preview:
         ret
     end
 
-// @hydro-local handle_native runner *RunnerState user/milotic/runner_core.hydro 1909 1 0 0 8 7
-// @hydro-local handle_native vm_ptr *u8 user/milotic/runner_core.hydro 1909 1 1 0 8 7
-// @hydro-local handle_native nat_id u32 user/milotic/runner_core.hydro 1909 0 0 0 4 3
-// @hydro-local handle_native nargs u32 user/milotic/runner_core.hydro 1909 1 2 0 4 7
-// @hydro-local handle_native nret i64 user/milotic/runner_core.hydro 1911 0 0 8 8 2
-// @hydro-local handle_native handled bool user/milotic/runner_core.hydro 1911 0 0 16 1 2
-// @hydro-local handle_native vm *VmView user/milotic/runner_core.hydro 1917 1 4 0 8 6
-// @hydro-local handle_native cores i64 user/milotic/runner_core.hydro 1920 0 0 24 8 2
-// @hydro-local handle_native ram_mib i64 user/milotic/runner_core.hydro 1921 0 0 32 8 2
-// @hydro-local handle_native arch_id u32 user/milotic/runner_core.hydro 1922 0 0 40 4 2
-// @hydro-local handle_native sp const*spage.RubySysPage user/milotic/runner_core.hydro 1924 0 0 48 8 2
-// @hydro-local handle_native arch_p const*u8 user/milotic/runner_core.hydro 1933 0 0 56 8 2
-// @hydro-local handle_native arch_l u64 user/milotic/runner_core.hydro 1934 0 0 64 8 2
-// @hydro-local handle_native sum [128]u8 user/milotic/runner_core.hydro 1940 0 0 72 128 2
-// @hydro-local handle_native sp_len u64 user/milotic/runner_core.hydro 1941 0 0 200 8 2
-// @hydro-local handle_native tbl *u8 user/milotic/runner_core.hydro 1954 1 3 0 8 6
-// @hydro-local handle_native acc_p const*u8 user/milotic/runner_core.hydro 1967 0 0 208 8 2
-// @hydro-local handle_native acc_l u64 user/milotic/runner_core.hydro 1968 0 0 216 8 2
-// @hydro-local handle_native scale_pct i64 user/milotic/runner_core.hydro 1983 0 0 224 8 2
-// @hydro-local handle_native pp const*u8 user/milotic/runner_core.hydro 2015 0 0 232 8 2
-// @hydro-local handle_native pl u64 user/milotic/runner_core.hydro 2015 0 0 240 8 2
-// @hydro-local handle_native n u64 user/milotic/runner_core.hydro 2017 0 0 248 8 2
-// @hydro-local handle_native ap const*u8 user/milotic/runner_core.hydro 2023 0 0 256 8 2
-// @hydro-local handle_native al u64 user/milotic/runner_core.hydro 2023 0 0 264 8 2
-// @hydro-local handle_native na u64 user/milotic/runner_core.hydro 2025 0 0 272 8 2
-// @hydro-local handle_native s *u8 user/milotic/runner_core.hydro 2036 0 0 280 8 2
-// @hydro-local handle_native tp const*u8 user/milotic/runner_core.hydro 2047 0 0 288 8 2
-// @hydro-local handle_native tl u64 user/milotic/runner_core.hydro 2047 0 0 296 8 2
-// @hydro-local handle_native nt u64 user/milotic/runner_core.hydro 2049 0 0 304 8 2
-// @hydro-local handle_native bp const*u8 user/milotic/runner_core.hydro 2056 0 0 312 8 2
-// @hydro-local handle_native bl u64 user/milotic/runner_core.hydro 2056 0 0 320 8 2
-// @hydro-local handle_native nb u64 user/milotic/runner_core.hydro 2058 0 0 328 8 2
-// @hydro-local handle_native ip const*u8 user/milotic/runner_core.hydro 2065 0 0 336 8 2
-// @hydro-local handle_native il u64 user/milotic/runner_core.hydro 2065 0 0 344 8 2
-// @hydro-local handle_native ni u64 user/milotic/runner_core.hydro 2067 0 0 352 8 2
-// @hydro-local handle_native ptbl *u8 user/milotic/runner_core.hydro 2089 0 0 360 8 2
-// @hydro-local handle_native fv KValView user/milotic/runner_core.hydro 2091 0 0 368 16 2
-// @hydro-local handle_native dw u32 user/milotic/runner_core.hydro 2117 0 0 384 4 2
-// @hydro-local handle_native wc_side u8 user/milotic/runner_core.hydro 2124 0 0 392 1 2
-// @hydro-local handle_native wc_order u8 user/milotic/runner_core.hydro 2125 0 0 400 1 2
-// @hydro-local handle_native wc_valid u32 user/milotic/runner_core.hydro 2126 0 0 408 4 2
-// @hydro-local handle_native side_v u8 user/milotic/runner_core.hydro 2128 0 0 416 1 2
-// @hydro-local handle_native side_ok bool user/milotic/runner_core.hydro 2128 0 0 424 1 2
-// @hydro-local handle_native ord_iv i64 user/milotic/runner_core.hydro 2134 0 0 432 8 2
-// @hydro-local handle_native ord_ok bool user/milotic/runner_core.hydro 2134 0 0 440 1 2
-// @hydro-local handle_native dw u32 user/milotic/runner_core.hydro 2165 0 0 448 4 2
-// @hydro-local handle_native km_id u32 user/milotic/runner_core.hydro 2179 0 0 456 4 2
-// @loc user/milotic/runner_core.hydro:1909
+// @hydro-local handle_native runner *RunnerState runner_core.hydro 1919 1 0 0 8 7
+// @hydro-local handle_native vm_ptr *u8 runner_core.hydro 1919 1 1 0 8 7
+// @hydro-local handle_native nat_id u32 runner_core.hydro 1919 0 0 0 4 3
+// @hydro-local handle_native nargs u32 runner_core.hydro 1919 1 2 0 4 7
+// @hydro-local handle_native nret i64 runner_core.hydro 1921 0 0 8 8 2
+// @hydro-local handle_native handled bool runner_core.hydro 1921 0 0 16 1 2
+// @hydro-local handle_native vm *VmView runner_core.hydro 1927 1 4 0 8 6
+// @hydro-local handle_native cores i64 runner_core.hydro 1930 0 0 24 8 2
+// @hydro-local handle_native ram_mib i64 runner_core.hydro 1931 0 0 32 8 2
+// @hydro-local handle_native arch_id u32 runner_core.hydro 1932 0 0 40 4 2
+// @hydro-local handle_native sp const*spage.RubySysPage runner_core.hydro 1934 0 0 48 8 2
+// @hydro-local handle_native arch_p const*u8 runner_core.hydro 1943 0 0 56 8 2
+// @hydro-local handle_native arch_l u64 runner_core.hydro 1944 0 0 64 8 2
+// @hydro-local handle_native sum [128]u8 runner_core.hydro 1950 0 0 72 128 2
+// @hydro-local handle_native sp_len u64 runner_core.hydro 1951 0 0 200 8 2
+// @hydro-local handle_native tbl *u8 runner_core.hydro 1964 1 3 0 8 6
+// @hydro-local handle_native acc_p const*u8 runner_core.hydro 1977 0 0 208 8 2
+// @hydro-local handle_native acc_l u64 runner_core.hydro 1978 0 0 216 8 2
+// @hydro-local handle_native scale_pct i64 runner_core.hydro 1993 0 0 224 8 2
+// @hydro-local handle_native pp const*u8 runner_core.hydro 2025 0 0 232 8 2
+// @hydro-local handle_native pl u64 runner_core.hydro 2025 0 0 240 8 2
+// @hydro-local handle_native n u64 runner_core.hydro 2027 0 0 248 8 2
+// @hydro-local handle_native ap const*u8 runner_core.hydro 2033 0 0 256 8 2
+// @hydro-local handle_native al u64 runner_core.hydro 2033 0 0 264 8 2
+// @hydro-local handle_native na u64 runner_core.hydro 2035 0 0 272 8 2
+// @hydro-local handle_native s *u8 runner_core.hydro 2046 0 0 280 8 2
+// @hydro-local handle_native tp const*u8 runner_core.hydro 2057 0 0 288 8 2
+// @hydro-local handle_native tl u64 runner_core.hydro 2057 0 0 296 8 2
+// @hydro-local handle_native nt u64 runner_core.hydro 2059 0 0 304 8 2
+// @hydro-local handle_native bp const*u8 runner_core.hydro 2066 0 0 312 8 2
+// @hydro-local handle_native bl u64 runner_core.hydro 2066 0 0 320 8 2
+// @hydro-local handle_native nb u64 runner_core.hydro 2068 0 0 328 8 2
+// @hydro-local handle_native ip const*u8 runner_core.hydro 2075 0 0 336 8 2
+// @hydro-local handle_native il u64 runner_core.hydro 2075 0 0 344 8 2
+// @hydro-local handle_native ni u64 runner_core.hydro 2077 0 0 352 8 2
+// @hydro-local handle_native ptbl *u8 runner_core.hydro 2099 0 0 360 8 2
+// @hydro-local handle_native fv KValView runner_core.hydro 2101 0 0 368 16 2
+// @hydro-local handle_native dw u32 runner_core.hydro 2127 0 0 384 4 2
+// @hydro-local handle_native wc_side u8 runner_core.hydro 2134 0 0 392 1 2
+// @hydro-local handle_native wc_order u8 runner_core.hydro 2135 0 0 400 1 2
+// @hydro-local handle_native wc_valid u32 runner_core.hydro 2136 0 0 408 4 2
+// @hydro-local handle_native side_v u8 runner_core.hydro 2138 0 0 416 1 2
+// @hydro-local handle_native side_ok bool runner_core.hydro 2138 0 0 424 1 2
+// @hydro-local handle_native ord_iv i64 runner_core.hydro 2144 0 0 432 8 2
+// @hydro-local handle_native ord_ok bool runner_core.hydro 2144 0 0 440 1 2
+// @hydro-local handle_native dw u32 runner_core.hydro 2175 0 0 448 4 2
+// @hydro-local handle_native km_id u32 runner_core.hydro 2189 0 0 456 4 2
+// @loc runner_core.hydro:1919
 align 4
 handle_native:
     do
@@ -10590,10 +10656,10 @@ handle_native:
             mem64[stack + frame.l2] = t0
             r_s2 := a3
             r_s2:32 := r_s2:32
-        // @loc user/milotic/runner_core.hydro:1910
+        // @loc runner_core.hydro:1920
             a0 := r_s0
             invoke sync_to_bridge
-        // @loc user/milotic/runner_core.hydro:1911
+        // @loc runner_core.hydro:1921
             t0 := r_s0
             t1 = 16736
             t0 += t1
@@ -10613,51 +10679,51 @@ handle_native:
             invoke mbridge.handle_ui_native
             mem64[stack + frame.l4] = r0
             mem64[stack + frame.l5] = r1
-        // @loc user/milotic/runner_core.hydro:1912
+        // @loc runner_core.hydro:1922
             t0 = mem64[stack + frame.l5]
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:1913
+        // @loc runner_core.hydro:1923
             a0 := r_s0
             invoke sync_from_bridge
-        // @loc user/milotic/runner_core.hydro:1914
+        // @loc runner_core.hydro:1924
             t0 = mem64[stack + frame.l4]
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:1917
+        // @loc runner_core.hydro:1927
             t0 := r_s1
             r_s4 := t0
-        // @loc user/milotic/runner_core.hydro:1918
+        // @loc runner_core.hydro:1928
             t0 = mem64[stack + frame.l2]
             match t0
-            when 108 goto .L114
-            when 120 goto .L115
-            when 146 goto .L116
-            when 121 goto .L117
-            when 122 goto .L118
-            when 161 goto .L119
-            when 162 goto .L120
-            when 167 goto .L121
-            else goto .L122
+            when 108 goto .L116
+            when 120 goto .L117
+            when 146 goto .L118
+            when 121 goto .L119
+            when 122 goto .L120
+            when 161 goto .L121
+            when 162 goto .L122
+            when 167 goto .L123
+            else goto .L124
             end
-            .L114:
-        // @loc user/milotic/runner_core.hydro:1920
+            .L116:
+        // @loc runner_core.hydro:1930
             t0 = 1
             mem64[stack + frame.l7] = t0
-        // @loc user/milotic/runner_core.hydro:1921
+        // @loc runner_core.hydro:1931
             t0 = 256
             mem64[stack + frame.l8] = t0
-        // @loc user/milotic/runner_core.hydro:1922
+        // @loc runner_core.hydro:1932
             t0 = 1
             t0:32 := t0:32
             mem64[stack + frame.l9] = t0
-        // @loc user/milotic/runner_core.hydro:1923
+        // @loc runner_core.hydro:1933
             t0 = mem64[r_s0 + 12576]
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:1924
+        // @loc runner_core.hydro:1934
             t0 = mem64[r_s0 + 12576]
             mem64[stack + frame.l10] = t0
-        // @loc user/milotic/runner_core.hydro:1925
+        // @loc runner_core.hydro:1935
             t0 = mem64[stack + frame.l10]
             t0 = mem64[t0]
             mem64[stack + frame.e0] = t0
@@ -10665,34 +10731,34 @@ handle_native:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
-        // @loc user/milotic/runner_core.hydro:1926
+        // @loc runner_core.hydro:1936
             t0 = mem64[stack + frame.l10]
             t0 = mem32[t0 + 24]
             mem64[stack + frame.l7] = t0
-        // @loc user/milotic/runner_core.hydro:1927
+        // @loc runner_core.hydro:1937
             t0 = mem64[stack + frame.l7]
             if t0 <s 1 then
             t0 = 1
             mem64[stack + frame.l7] = t0
             end
-        // @loc user/milotic/runner_core.hydro:1928
+        // @loc runner_core.hydro:1938
             t0 = mem64[stack + frame.l10]
             t0 = mem64[t0 + 40]
             t0 >>= 20
             mem64[stack + frame.l8] = t0
-        // @loc user/milotic/runner_core.hydro:1929
+        // @loc runner_core.hydro:1939
             t0 = mem64[stack + frame.l10]
             t0 = mem32[t0 + 12]
             mem64[stack + frame.l9] = t0
             end
             end
-        // @loc user/milotic/runner_core.hydro:1933
-            addr.near @t0, _hstr_8434
+        // @loc runner_core.hydro:1943
+            addr.near @t0, _hstr_8492
             mem64[stack + frame.l11] = t0
-        // @loc user/milotic/runner_core.hydro:1934
+        // @loc runner_core.hydro:1944
             t0 = 6
             mem64[stack + frame.l12] = t0
-        // @loc user/milotic/runner_core.hydro:1935
+        // @loc runner_core.hydro:1945
             t0 = mem64[stack + frame.l9]
             mem64[stack + frame.e0] = t0
             t0 = 2
@@ -10700,18 +10766,18 @@ handle_native:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
-        // @loc user/milotic/runner_core.hydro:1936
-            addr.near @t0, _hstr_8447
+        // @loc runner_core.hydro:1946
+            addr.near @t0, _hstr_8505
             mem64[stack + frame.l11] = t0
-        // @loc user/milotic/runner_core.hydro:1937
+        // @loc runner_core.hydro:1947
             t0 = 7
             mem64[stack + frame.l12] = t0
             end
-        // @loc user/milotic/runner_core.hydro:1940
-        // @loc user/milotic/runner_core.hydro:1941
+        // @loc runner_core.hydro:1950
+        // @loc runner_core.hydro:1951
             t0 = 0
             mem64[stack + frame.l14] = t0
-        // @loc user/milotic/runner_core.hydro:1942
+        // @loc runner_core.hydro:1952
             addr_stack @t0, frame.l13
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -10720,7 +10786,7 @@ handle_native:
             a0 := t0
             a1 = mem64[stack + frame.l14]
             a2 = 128
-            addr.near @t0, _hstr_8468
+            addr.near @t0, _hstr_8526
             a3 := t0
             t0 = 15
             if_abi win64_x64
@@ -10733,7 +10799,7 @@ handle_native:
             invoke buf_append
             t0 := r0
             mem64[stack + frame.l14] = t0
-        // @loc user/milotic/runner_core.hydro:1943
+        // @loc runner_core.hydro:1953
             addr_stack @t0, frame.l13
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -10754,7 +10820,7 @@ handle_native:
             invoke buf_append
             t0 := r0
             mem64[stack + frame.l14] = t0
-        // @loc user/milotic/runner_core.hydro:1944
+        // @loc runner_core.hydro:1954
             addr_stack @t0, frame.l13
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -10763,7 +10829,7 @@ handle_native:
             a0 := t0
             a1 = mem64[stack + frame.l14]
             a2 = 128
-            addr.near @t0, _hstr_8492
+            addr.near @t0, _hstr_8550
             a3 := t0
             t0 = 4
             if_abi win64_x64
@@ -10776,7 +10842,7 @@ handle_native:
             invoke buf_append
             t0 := r0
             mem64[stack + frame.l14] = t0
-        // @loc user/milotic/runner_core.hydro:1945
+        // @loc runner_core.hydro:1955
             addr_stack @t0, frame.l13
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -10789,10 +10855,10 @@ handle_native:
             invoke buf_append_i64
             t0 := r0
             mem64[stack + frame.l14] = t0
-        // @loc user/milotic/runner_core.hydro:1946
+        // @loc runner_core.hydro:1956
             t0 = mem64[stack + frame.l7]
             if t0 == 1 then
-        // @loc user/milotic/runner_core.hydro:1947
+        // @loc runner_core.hydro:1957
             addr_stack @t0, frame.l13
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -10801,7 +10867,7 @@ handle_native:
             a0 := t0
             a1 = mem64[stack + frame.l14]
             a2 = 128
-            addr.near @t0, _hstr_8519
+            addr.near @t0, _hstr_8577
             a3 := t0
             t0 = 11
             if_abi win64_x64
@@ -10815,7 +10881,7 @@ handle_native:
             t0 := r0
             mem64[stack + frame.l14] = t0
             else
-        // @loc user/milotic/runner_core.hydro:1949
+        // @loc runner_core.hydro:1959
             addr_stack @t0, frame.l13
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -10824,7 +10890,7 @@ handle_native:
             a0 := t0
             a1 = mem64[stack + frame.l14]
             a2 = 128
-            addr.near @t0, _hstr_8532
+            addr.near @t0, _hstr_8590
             a3 := t0
             t0 = 12
             if_abi win64_x64
@@ -10838,7 +10904,7 @@ handle_native:
             t0 := r0
             mem64[stack + frame.l14] = t0
             end
-        // @loc user/milotic/runner_core.hydro:1951
+        // @loc runner_core.hydro:1961
             addr_stack @t0, frame.l13
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -10851,7 +10917,7 @@ handle_native:
             invoke buf_append_i64
             t0 := r0
             mem64[stack + frame.l14] = t0
-        // @loc user/milotic/runner_core.hydro:1952
+        // @loc runner_core.hydro:1962
             addr_stack @t0, frame.l13
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -10860,7 +10926,7 @@ handle_native:
             a0 := t0
             a1 = mem64[stack + frame.l14]
             a2 = 128
-            addr.near @t0, _hstr_8556
+            addr.near @t0, _hstr_8614
             a3 := t0
             t0 = 8
             if_abi win64_x64
@@ -10873,17 +10939,17 @@ handle_native:
             invoke buf_append
             t0 := r0
             mem64[stack + frame.l14] = t0
-        // @loc user/milotic/runner_core.hydro:1954
+        // @loc runner_core.hydro:1964
             a0 := r_s1
             a1 = 0
             a2 = 32
             invoke kcore.ktable_new
             t0 := r0
             r_s3 := t0
-        // @loc user/milotic/runner_core.hydro:1955
+        // @loc runner_core.hydro:1965
             t0 := r_s3
             if t0 == 0 then
-        // @loc user/milotic/runner_core.hydro:1956
+        // @loc runner_core.hydro:1966
             a0 := r_s4
             a1 := r_s2
             a2 = 0
@@ -10891,19 +10957,19 @@ handle_native:
             t0 := r0
             a0 := t0
             invoke kcore.kval_set_nil
-        // @loc user/milotic/runner_core.hydro:1957
+        // @loc runner_core.hydro:1967
             t0 = 1
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:1959
+        // @loc runner_core.hydro:1969
             a0 := r_s1
             a1 := r_s3
             invoke kcore.gc_push_root
-        // @loc user/milotic/runner_core.hydro:1960
+        // @loc runner_core.hydro:1970
             a0 := r_s1
             a1 := r_s3
-            addr.near @t0, _hstr_8599
+            addr.near @t0, _hstr_8657
             a2 := t0
             a3 = 5
             t0 = mem64[stack + frame.l7]
@@ -10915,10 +10981,10 @@ handle_native:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:1961
+        // @loc runner_core.hydro:1971
             a0 := r_s1
             a1 := r_s3
-            addr.near @t0, _hstr_8607
+            addr.near @t0, _hstr_8665
             a2 := t0
             a3 = 7
             t0 = mem64[stack + frame.l8]
@@ -10930,10 +10996,10 @@ handle_native:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:1962
+        // @loc runner_core.hydro:1972
             a0 := r_s1
             a1 := r_s3
-            addr.near @t0, _hstr_8615
+            addr.near @t0, _hstr_8673
             a2 := t0
             a3 = 4
             t0 = mem64[stack + frame.l11]
@@ -10953,13 +11019,13 @@ handle_native:
                 mov x5, @t0
             end
             invoke set_table_str_field
-        // @loc user/milotic/runner_core.hydro:1963
+        // @loc runner_core.hydro:1973
             a0 := r_s1
             a1 := r_s3
-            addr.near @t0, _hstr_8624
+            addr.near @t0, _hstr_8682
             a2 := t0
             a3 = 7
-            addr.near @t0, _hstr_8626
+            addr.near @t0, _hstr_8684
             if_abi win64_x64
                 mov [rsp + 32], @t0
             elseif_arch x86_64
@@ -10976,10 +11042,10 @@ handle_native:
                 mov x5, @t0
             end
             invoke set_table_str_field
-        // @loc user/milotic/runner_core.hydro:1964
+        // @loc runner_core.hydro:1974
             a0 := r_s1
             a1 := r_s3
-            addr.near @t0, _hstr_8633
+            addr.near @t0, _hstr_8691
             a2 := t0
             a3 = 7
             addr_stack @t0, frame.l13
@@ -11003,10 +11069,10 @@ handle_native:
                 mov x5, @t0
             end
             invoke set_table_str_field
-        // @loc user/milotic/runner_core.hydro:1965
+        // @loc runner_core.hydro:1975
             a0 := r_s1
             a1 := r_s3
-            addr.near @t0, _hstr_8645
+            addr.near @t0, _hstr_8703
             a2 := t0
             a3 = 5
             t0 := r_s0
@@ -11019,10 +11085,10 @@ handle_native:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:1966
+        // @loc runner_core.hydro:1976
             a0 := r_s1
             a1 := r_s3
-            addr.near @t0, _hstr_8657
+            addr.near @t0, _hstr_8715
             a2 := t0
             a3 = 6
             t0 := r_s0
@@ -11035,86 +11101,86 @@ handle_native:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:1967
-            addr.near @t0, _hstr_8668
+        // @loc runner_core.hydro:1977
+            addr.near @t0, _hstr_8726
             mem64[stack + frame.l16] = t0
-        // @loc user/milotic/runner_core.hydro:1968
+        // @loc runner_core.hydro:1978
             t0 = 4
             mem64[stack + frame.l17] = t0
-        // @loc user/milotic/runner_core.hydro:1969
+        // @loc runner_core.hydro:1979
             t0 := r_s0
             t0 = mem32[t0 + 100]
             match t0
-            when 1 goto .L123
-            when 2 goto .L124
-            when 3 goto .L125
-            when 4 goto .L126
-            when 5 goto .L127
-            when 6 goto .L128
-            when 7 goto .L129
-            else goto .L131
+            when 1 goto .L125
+            when 2 goto .L126
+            when 3 goto .L127
+            when 4 goto .L128
+            when 5 goto .L129
+            when 6 goto .L130
+            when 7 goto .L131
+            else goto .L133
             end
-            .L123:
-        // @loc user/milotic/runner_core.hydro:1970
-            addr.near @t0, _hstr_8679
+            .L125:
+        // @loc runner_core.hydro:1980
+            addr.near @t0, _hstr_8737
             mem64[stack + frame.l16] = t0
             t0 = 6
             mem64[stack + frame.l17] = t0
-            goto .L130
-            .L124:
-        // @loc user/milotic/runner_core.hydro:1971
-            addr.near @t0, _hstr_8688
+            goto .L132
+            .L126:
+        // @loc runner_core.hydro:1981
+            addr.near @t0, _hstr_8746
             mem64[stack + frame.l16] = t0
             t0 = 4
             mem64[stack + frame.l17] = t0
-            goto .L130
-            .L125:
-        // @loc user/milotic/runner_core.hydro:1972
-            addr.near @t0, _hstr_8697
+            goto .L132
+            .L127:
+        // @loc runner_core.hydro:1982
+            addr.near @t0, _hstr_8755
             mem64[stack + frame.l16] = t0
             t0 = 3
             mem64[stack + frame.l17] = t0
-            goto .L130
-            .L126:
-        // @loc user/milotic/runner_core.hydro:1973
-            addr.near @t0, _hstr_8706
-            mem64[stack + frame.l16] = t0
-            t0 = 6
-            mem64[stack + frame.l17] = t0
-            goto .L130
-            .L127:
-        // @loc user/milotic/runner_core.hydro:1974
-            addr.near @t0, _hstr_8715
-            mem64[stack + frame.l16] = t0
-            t0 = 6
-            mem64[stack + frame.l17] = t0
-            goto .L130
+            goto .L132
             .L128:
-        // @loc user/milotic/runner_core.hydro:1975
-            addr.near @t0, _hstr_8724
+        // @loc runner_core.hydro:1983
+            addr.near @t0, _hstr_8764
+            mem64[stack + frame.l16] = t0
+            t0 = 6
+            mem64[stack + frame.l17] = t0
+            goto .L132
+            .L129:
+        // @loc runner_core.hydro:1984
+            addr.near @t0, _hstr_8773
+            mem64[stack + frame.l16] = t0
+            t0 = 6
+            mem64[stack + frame.l17] = t0
+            goto .L132
+            .L130:
+        // @loc runner_core.hydro:1985
+            addr.near @t0, _hstr_8782
             mem64[stack + frame.l16] = t0
             t0 = 5
             mem64[stack + frame.l17] = t0
-            goto .L130
-            .L129:
-        // @loc user/milotic/runner_core.hydro:1976
-            addr.near @t0, _hstr_8733
+            goto .L132
+            .L131:
+        // @loc runner_core.hydro:1986
+            addr.near @t0, _hstr_8791
             mem64[stack + frame.l16] = t0
             t0 = 8
             mem64[stack + frame.l17] = t0
-            goto .L130
-            .L131:
-        // @loc user/milotic/runner_core.hydro:1978
-            addr.near @t0, _hstr_8741
+            goto .L132
+            .L133:
+        // @loc runner_core.hydro:1988
+            addr.near @t0, _hstr_8799
             mem64[stack + frame.l16] = t0
-        // @loc user/milotic/runner_core.hydro:1979
+        // @loc runner_core.hydro:1989
             t0 = 4
             mem64[stack + frame.l17] = t0
-            .L130:
-        // @loc user/milotic/runner_core.hydro:1981
+            .L132:
+        // @loc runner_core.hydro:1991
             a0 := r_s1
             a1 := r_s3
-            addr.near @t0, _hstr_8750
+            addr.near @t0, _hstr_8808
             a2 := t0
             a3 = 11
             t0 = mem64[stack + frame.l16]
@@ -11134,10 +11200,10 @@ handle_native:
                 mov x5, @t0
             end
             invoke set_table_str_field
-        // @loc user/milotic/runner_core.hydro:1982
+        // @loc runner_core.hydro:1992
             a0 := r_s1
             a1 := r_s3
-            addr.near @t0, _hstr_8759
+            addr.near @t0, _hstr_8817
             a2 := t0
             a3 = 9
             t0 := r_s0
@@ -11150,7 +11216,7 @@ handle_native:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:1983
+        // @loc runner_core.hydro:1993
             t0 := r_s0
             t0 = mem32[t0 + 104]
             t1 = 100
@@ -11159,10 +11225,10 @@ handle_native:
             t0 += t1
             t0 >>>= 16
             mem64[stack + frame.l18] = t0
-        // @loc user/milotic/runner_core.hydro:1984
+        // @loc runner_core.hydro:1994
             a0 := r_s1
             a1 := r_s3
-            addr.near @t0, _hstr_8784
+            addr.near @t0, _hstr_8842
             a2 := t0
             a3 = 9
             t0 = mem64[stack + frame.l18]
@@ -11174,10 +11240,10 @@ handle_native:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:1985
+        // @loc runner_core.hydro:1995
             a0 := r_s1
             a1 := r_s3
-            addr.near @t0, _hstr_8792
+            addr.near @t0, _hstr_8850
             a2 := t0
             a3 = 14
             t0 = mem32[r_s0 + 15336]
@@ -11189,10 +11255,10 @@ handle_native:
                 mov x4, @t0
             end
             invoke set_table_bool_field
-        // @loc user/milotic/runner_core.hydro:1986
+        // @loc runner_core.hydro:1996
             a0 := r_s1
             a1 := r_s3
-            addr.near @t0, _hstr_8801
+            addr.near @t0, _hstr_8859
             a2 := t0
             a3 = 13
             t0 = mem32[r_s0 + 15340]
@@ -11204,10 +11270,10 @@ handle_native:
                 mov x4, @t0
             end
             invoke set_table_bool_field
-        // @loc user/milotic/runner_core.hydro:1987
+        // @loc runner_core.hydro:1997
             a0 := r_s1
             a1 := r_s3
-            addr.near @t0, _hstr_8810
+            addr.near @t0, _hstr_8868
             a2 := t0
             a3 = 13
             t0 = mem32[r_s0 + 15344]
@@ -11219,10 +11285,10 @@ handle_native:
                 mov x4, @t0
             end
             invoke set_table_bool_field
-        // @loc user/milotic/runner_core.hydro:1988
+        // @loc runner_core.hydro:1998
             a0 := r_s1
             a1 := r_s3
-            addr.near @t0, _hstr_8819
+            addr.near @t0, _hstr_8877
             a2 := t0
             a3 = 13
             t0 := r_s0
@@ -11237,10 +11303,10 @@ handle_native:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:1989
+        // @loc runner_core.hydro:1999
             a0 := r_s1
             a1 := r_s3
-            addr.near @t0, _hstr_8830
+            addr.near @t0, _hstr_8888
             a2 := t0
             a3 = 14
             t0 := r_s0
@@ -11255,10 +11321,10 @@ handle_native:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:1990
+        // @loc runner_core.hydro:2000
             a0 := r_s1
             a1 := r_s3
-            addr.near @t0, _hstr_8841
+            addr.near @t0, _hstr_8899
             a2 := t0
             a3 = 11
             t0 = mem32[r_s0 + 15304]
@@ -11270,10 +11336,10 @@ handle_native:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:1991
+        // @loc runner_core.hydro:2001
             a0 := r_s1
             a1 := r_s3
-            addr.near @t0, _hstr_8852
+            addr.near @t0, _hstr_8910
             a2 := t0
             a3 = 11
             t0 = mem32[r_s0 + 15308]
@@ -11285,10 +11351,10 @@ handle_native:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:1992
+        // @loc runner_core.hydro:2002
             a0 := r_s1
             a1 := r_s3
-            addr.near @t0, _hstr_8863
+            addr.near @t0, _hstr_8921
             a2 := t0
             a3 = 16
             t0 = mem32[r_s0 + 15312]
@@ -11300,10 +11366,10 @@ handle_native:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:1993
+        // @loc runner_core.hydro:2003
             a0 := r_s1
             a1 := r_s3
-            addr.near @t0, _hstr_8874
+            addr.near @t0, _hstr_8932
             a2 := t0
             a3 = 9
             t0 = mem32[r_s0 + 15320]
@@ -11315,10 +11381,10 @@ handle_native:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:1994
+        // @loc runner_core.hydro:2004
             a0 := r_s1
             a1 := r_s3
-            addr.near @t0, _hstr_8885
+            addr.near @t0, _hstr_8943
             a2 := t0
             a3 = 11
             t0 = mem32[r_s0 + 15324]
@@ -11330,10 +11396,10 @@ handle_native:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:1995
+        // @loc runner_core.hydro:2005
             a0 := r_s1
             a1 := r_s3
-            addr.near @t0, _hstr_8896
+            addr.near @t0, _hstr_8954
             a2 := t0
             a3 = 14
             t0 = mem32[r_s0 + 15328]
@@ -11345,10 +11411,10 @@ handle_native:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:1996
+        // @loc runner_core.hydro:2006
             a0 := r_s1
             a1 := r_s3
-            addr.near @t0, _hstr_8907
+            addr.near @t0, _hstr_8965
             a2 := t0
             a3 = 10
             t0 = mem32[r_s0 + 15332]
@@ -11360,10 +11426,10 @@ handle_native:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:1997
+        // @loc runner_core.hydro:2007
             a0 := r_s1
             a1 := r_s3
-            addr.near @t0, _hstr_8918
+            addr.near @t0, _hstr_8976
             a2 := t0
             a3 = 9
             t0 = mem32[r_s0 + 15384]
@@ -11375,10 +11441,10 @@ handle_native:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:1998
+        // @loc runner_core.hydro:2008
             a0 := r_s1
             a1 := r_s3
-            addr.near @t0, _hstr_8929
+            addr.near @t0, _hstr_8987
             a2 := t0
             a3 = 9
             t0 = mem32[r_s0 + 15388]
@@ -11390,10 +11456,10 @@ handle_native:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:1999
+        // @loc runner_core.hydro:2009
             a0 := r_s1
             a1 := r_s3
-            addr.near @t0, _hstr_8940
+            addr.near @t0, _hstr_8998
             a2 := t0
             a3 = 10
             t0 = mem32[r_s0 + 15392]
@@ -11405,10 +11471,10 @@ handle_native:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:2000
+        // @loc runner_core.hydro:2010
             a0 := r_s1
             a1 := r_s3
-            addr.near @t0, _hstr_8951
+            addr.near @t0, _hstr_9009
             a2 := t0
             a3 = 12
             t0 = mem32[r_s0 + 15396]
@@ -11420,10 +11486,10 @@ handle_native:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:2001
+        // @loc runner_core.hydro:2011
             a0 := r_s1
             a1 := r_s3
-            addr.near @t0, _hstr_8962
+            addr.near @t0, _hstr_9020
             a2 := t0
             a3 = 12
             t0 = mem32[r_s0 + 15400]
@@ -11435,10 +11501,10 @@ handle_native:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:2002
+        // @loc runner_core.hydro:2012
             a0 := r_s1
             a1 := r_s3
-            addr.near @t0, _hstr_8973
+            addr.near @t0, _hstr_9031
             a2 := t0
             a3 = 11
             t0 = mem32[r_s0 + 15404]
@@ -11450,10 +11516,10 @@ handle_native:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:2003
+        // @loc runner_core.hydro:2013
             a0 := r_s1
             a1 := r_s3
-            addr.near @t0, _hstr_8984
+            addr.near @t0, _hstr_9042
             a2 := t0
             a3 = 16
             t0 = mem32[r_s0 + 15408]
@@ -11465,13 +11531,13 @@ handle_native:
                 mov x4, @t0
             end
             invoke set_table_bool_field
-        // @loc user/milotic/runner_core.hydro:2004
+        // @loc runner_core.hydro:2014
             t0 = mem32[r_s0 + 15412]
             if t0 >u 0 then
-        // @loc user/milotic/runner_core.hydro:2005
+        // @loc runner_core.hydro:2015
             a0 := r_s1
             a1 := r_s3
-            addr.near @t0, _hstr_8998
+            addr.near @t0, _hstr_9056
             a2 := t0
             a3 = 12
             t0 := r_s0
@@ -11498,13 +11564,13 @@ handle_native:
             end
             invoke set_table_str_field
             else
-        // @loc user/milotic/runner_core.hydro:2007
+        // @loc runner_core.hydro:2017
             a0 := r_s1
             a1 := r_s3
-            addr.near @t0, _hstr_9015
+            addr.near @t0, _hstr_9073
             a2 := t0
             a3 = 12
-            addr.near @t0, _hstr_9017
+            addr.near @t0, _hstr_9075
             if_abi win64_x64
                 mov [rsp + 32], @t0
             elseif_arch x86_64
@@ -11522,7 +11588,7 @@ handle_native:
             end
             invoke set_table_str_field
             end
-        // @loc user/milotic/runner_core.hydro:2009
+        // @loc runner_core.hydro:2019
             a0 := r_s4
             a1 := r_s2
             a2 = 0
@@ -11533,23 +11599,23 @@ handle_native:
             a1 := t0
             a0 = mem64[stack + frame.e0]
             invoke kcore.kval_set_table
-        // @loc user/milotic/runner_core.hydro:2010
+        // @loc runner_core.hydro:2020
             a0 := r_s1
             a1 = 1
             invoke kcore.gc_pop_roots
-        // @loc user/milotic/runner_core.hydro:2011
+        // @loc runner_core.hydro:2021
             t0 = 1
             r0 := t0
             goto .ret
-            goto .L122
-            .L115:
-        // @loc user/milotic/runner_core.hydro:2014
+            goto .L124
+            .L117:
+        // @loc runner_core.hydro:2024
             if r_s2 <u 1 then
             t0 = 0
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:2015
+        // @loc runner_core.hydro:2025
             a0 := r_s4
             a1 := r_s2
             a2 = 0
@@ -11559,30 +11625,30 @@ handle_native:
             invoke extract_str
             mem64[stack + frame.l19] = r0
             mem64[stack + frame.l20] = r1
-        // @loc user/milotic/runner_core.hydro:2016
+        // @loc runner_core.hydro:2026
             t0 = mem64[stack + frame.l19]
             if t0 == 0 then
-                goto .L133
+                goto .L135
             end
             t0 = mem64[stack + frame.l20]
             if t0 ~= 0 then
-                goto .L132
+                goto .L134
             end
-            .L133:
+            .L135:
             t0 = 0
             r0 := t0
             goto .ret
-            .L132:
-        // @loc user/milotic/runner_core.hydro:2017
+            .L134:
+        // @loc runner_core.hydro:2027
             t0 = mem64[stack + frame.l20]
             mem64[stack + frame.l21] = t0
-        // @loc user/milotic/runner_core.hydro:2018
+        // @loc runner_core.hydro:2028
             t0 = mem64[stack + frame.l21]
             if t0 >u 63 then
             t0 = 63
             mem64[stack + frame.l21] = t0
             end
-        // @loc user/milotic/runner_core.hydro:2019
+        // @loc runner_core.hydro:2029
             t0 := r_s0
             t1 = 14920
             t0 += t1
@@ -11594,16 +11660,16 @@ handle_native:
             a1 = mem64[stack + frame.l19]
             a2 = mem64[stack + frame.l21]
             invoke copy_bytes
-        // @loc user/milotic/runner_core.hydro:2020
+        // @loc runner_core.hydro:2030
             t0 = mem64[stack + frame.l21]
             t0:32 := t0:32
             mem32[r_s0 + 14916] = t0
-        // @loc user/milotic/runner_core.hydro:2021
+        // @loc runner_core.hydro:2031
             t0 = 0
             mem32[r_s0 + 15604] = t0
-        // @loc user/milotic/runner_core.hydro:2022
+        // @loc runner_core.hydro:2032
             if r_s2 >=u 2 then
-        // @loc user/milotic/runner_core.hydro:2023
+        // @loc runner_core.hydro:2033
             a0 := r_s4
             a1 := r_s2
             a2 = 1
@@ -11613,25 +11679,25 @@ handle_native:
             invoke extract_str
             mem64[stack + frame.l22] = r0
             mem64[stack + frame.l23] = r1
-        // @loc user/milotic/runner_core.hydro:2024
+        // @loc runner_core.hydro:2034
             t0 = mem64[stack + frame.l22]
             if t0 == 0 then
-                goto .L134
+                goto .L136
             end
             t0 = mem64[stack + frame.l23]
             if t0 <=u 0 then
-                goto .L134
+                goto .L136
             end
-        // @loc user/milotic/runner_core.hydro:2025
+        // @loc runner_core.hydro:2035
             t0 = mem64[stack + frame.l23]
             mem64[stack + frame.l24] = t0
-        // @loc user/milotic/runner_core.hydro:2026
+        // @loc runner_core.hydro:2036
             t0 = mem64[stack + frame.l24]
             if t0 >u 255 then
             t0 = 255
             mem64[stack + frame.l24] = t0
             end
-        // @loc user/milotic/runner_core.hydro:2027
+        // @loc runner_core.hydro:2037
             t0 := r_s0
             t1 = 15952
             t0 += t1
@@ -11643,25 +11709,25 @@ handle_native:
             a1 = mem64[stack + frame.l22]
             a2 = mem64[stack + frame.l24]
             invoke copy_bytes
-        // @loc user/milotic/runner_core.hydro:2028
+        // @loc runner_core.hydro:2038
             t0 = mem64[stack + frame.l24]
             t0:32 := t0:32
             mem32[r_s0 + 15604] = t0
-            .L134:
+            .L136:
             end
-        // @loc user/milotic/runner_core.hydro:2031
+        // @loc runner_core.hydro:2041
             t0 = 1
             mem32[r_s0 + 14912] = t0
-        // @loc user/milotic/runner_core.hydro:2032
+        // @loc runner_core.hydro:2042
             t0 = 0
             r0 := t0
             goto .ret
-            goto .L122
-            .L116:
-        // @loc user/milotic/runner_core.hydro:2035
+            goto .L124
+            .L118:
+        // @loc runner_core.hydro:2045
             t0 = mem32[r_s0 + 15600]
             if t0 >u 0 then
-        // @loc user/milotic/runner_core.hydro:2036
+        // @loc runner_core.hydro:2046
             a0 := r_s1
             t0 := r_s0
             t1 = 15696
@@ -11676,10 +11742,10 @@ handle_native:
             invoke kcore.kstr_new
             t0 := r0
             mem64[stack + frame.l25] = t0
-        // @loc user/milotic/runner_core.hydro:2037
+        // @loc runner_core.hydro:2047
             t0 = mem64[stack + frame.l25]
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:2038
+        // @loc runner_core.hydro:2048
             a0 := r_s4
             a1 := r_s2
             a2 = 0
@@ -11690,13 +11756,13 @@ handle_native:
             a1 := t0
             a0 = mem64[stack + frame.e0]
             invoke kcore.kval_set_str
-        // @loc user/milotic/runner_core.hydro:2039
+        // @loc runner_core.hydro:2049
             t0 = 1
             r0 := t0
             goto .ret
             end
             end
-        // @loc user/milotic/runner_core.hydro:2042
+        // @loc runner_core.hydro:2052
             a0 := r_s4
             a1 := r_s2
             a2 = 0
@@ -11704,19 +11770,19 @@ handle_native:
             t0 := r0
             a0 := t0
             invoke kcore.kval_set_nil
-        // @loc user/milotic/runner_core.hydro:2043
+        // @loc runner_core.hydro:2053
             t0 = 1
             r0 := t0
             goto .ret
-            goto .L122
-            .L117:
-        // @loc user/milotic/runner_core.hydro:2046
+            goto .L124
+            .L119:
+        // @loc runner_core.hydro:2056
             if r_s2 <u 1 then
             t0 = 0
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:2047
+        // @loc runner_core.hydro:2057
             a0 := r_s4
             a1 := r_s2
             a2 = 0
@@ -11726,23 +11792,23 @@ handle_native:
             invoke extract_str
             mem64[stack + frame.l26] = r0
             mem64[stack + frame.l27] = r1
-        // @loc user/milotic/runner_core.hydro:2048
+        // @loc runner_core.hydro:2058
             t0 = mem64[stack + frame.l26]
             if t0 == 0 then
             t0 = 0
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:2049
+        // @loc runner_core.hydro:2059
             t0 = mem64[stack + frame.l27]
             mem64[stack + frame.l28] = t0
-        // @loc user/milotic/runner_core.hydro:2050
+        // @loc runner_core.hydro:2060
             t0 = mem64[stack + frame.l28]
             if t0 >u 47 then
             t0 = 47
             mem64[stack + frame.l28] = t0
             end
-        // @loc user/milotic/runner_core.hydro:2051
+        // @loc runner_core.hydro:2061
             t0 := r_s0
             t1 = 15000
             t0 += t1
@@ -11754,19 +11820,19 @@ handle_native:
             a1 = mem64[stack + frame.l26]
             a2 = mem64[stack + frame.l28]
             invoke copy_bytes
-        // @loc user/milotic/runner_core.hydro:2052
+        // @loc runner_core.hydro:2062
             t0 = mem64[stack + frame.l28]
             t0:32 := t0:32
             mem32[r_s0 + 14988] = t0
-        // @loc user/milotic/runner_core.hydro:2053
+        // @loc runner_core.hydro:2063
             t0 = 0
             mem32[r_s0 + 14992] = t0
-        // @loc user/milotic/runner_core.hydro:2054
+        // @loc runner_core.hydro:2064
             t0 = 0
             mem32[r_s0 + 14996] = t0
-        // @loc user/milotic/runner_core.hydro:2055
+        // @loc runner_core.hydro:2065
             if r_s2 >=u 2 then
-        // @loc user/milotic/runner_core.hydro:2056
+        // @loc runner_core.hydro:2066
             a0 := r_s4
             a1 := r_s2
             a2 = 1
@@ -11776,19 +11842,19 @@ handle_native:
             invoke extract_str
             mem64[stack + frame.l29] = r0
             mem64[stack + frame.l30] = r1
-        // @loc user/milotic/runner_core.hydro:2057
+        // @loc runner_core.hydro:2067
             t0 = mem64[stack + frame.l29]
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:2058
+        // @loc runner_core.hydro:2068
             t0 = mem64[stack + frame.l30]
             mem64[stack + frame.l31] = t0
-        // @loc user/milotic/runner_core.hydro:2059
+        // @loc runner_core.hydro:2069
             t0 = mem64[stack + frame.l31]
             if t0 >u 95 then
             t0 = 95
             mem64[stack + frame.l31] = t0
             end
-        // @loc user/milotic/runner_core.hydro:2060
+        // @loc runner_core.hydro:2070
             t0 := r_s0
             t1 = 15048
             t0 += t1
@@ -11800,15 +11866,15 @@ handle_native:
             a1 = mem64[stack + frame.l29]
             a2 = mem64[stack + frame.l31]
             invoke copy_bytes
-        // @loc user/milotic/runner_core.hydro:2061
+        // @loc runner_core.hydro:2071
             t0 = mem64[stack + frame.l31]
             t0:32 := t0:32
             mem32[r_s0 + 14992] = t0
             end
             end
-        // @loc user/milotic/runner_core.hydro:2064
+        // @loc runner_core.hydro:2074
             if r_s2 >=u 3 then
-        // @loc user/milotic/runner_core.hydro:2065
+        // @loc runner_core.hydro:2075
             a0 := r_s4
             a1 := r_s2
             a2 = 2
@@ -11818,19 +11884,19 @@ handle_native:
             invoke extract_str
             mem64[stack + frame.l32] = r0
             mem64[stack + frame.l33] = r1
-        // @loc user/milotic/runner_core.hydro:2066
+        // @loc runner_core.hydro:2076
             t0 = mem64[stack + frame.l32]
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:2067
+        // @loc runner_core.hydro:2077
             t0 = mem64[stack + frame.l33]
             mem64[stack + frame.l34] = t0
-        // @loc user/milotic/runner_core.hydro:2068
+        // @loc runner_core.hydro:2078
             t0 = mem64[stack + frame.l34]
             if t0 >u 47 then
             t0 = 47
             mem64[stack + frame.l34] = t0
             end
-        // @loc user/milotic/runner_core.hydro:2069
+        // @loc runner_core.hydro:2079
             t0 := r_s0
             t1 = 15144
             t0 += t1
@@ -11842,57 +11908,57 @@ handle_native:
             a1 = mem64[stack + frame.l32]
             a2 = mem64[stack + frame.l34]
             invoke copy_bytes
-        // @loc user/milotic/runner_core.hydro:2070
+        // @loc runner_core.hydro:2080
             t0 = mem64[stack + frame.l34]
             t0:32 := t0:32
             mem32[r_s0 + 14996] = t0
             end
             end
-        // @loc user/milotic/runner_core.hydro:2073
+        // @loc runner_core.hydro:2083
             t0 = 1
             mem32[r_s0 + 14984] = t0
-        // @loc user/milotic/runner_core.hydro:2074
+        // @loc runner_core.hydro:2084
             t0 = 0
             r0 := t0
             goto .ret
-            goto .L122
-            .L118:
-        // @loc user/milotic/runner_core.hydro:2077
+            goto .L124
+            .L120:
+        // @loc runner_core.hydro:2087
             movi @t0, 4294967295
             mem32[r_s0 + 15196] = t0
-        // @loc user/milotic/runner_core.hydro:2078
+        // @loc runner_core.hydro:2088
             movi @t0, 4294967295
             mem32[r_s0 + 15200] = t0
-        // @loc user/milotic/runner_core.hydro:2079
+        // @loc runner_core.hydro:2089
             movi @t0, 4294967295
             mem32[r_s0 + 15204] = t0
-        // @loc user/milotic/runner_core.hydro:2080
+        // @loc runner_core.hydro:2090
             movi @t0, 4294967295
             mem32[r_s0 + 15208] = t0
-        // @loc user/milotic/runner_core.hydro:2081
+        // @loc runner_core.hydro:2091
             movi @t0, 4294967295
             mem32[r_s0 + 15212] = t0
-        // @loc user/milotic/runner_core.hydro:2082
+        // @loc runner_core.hydro:2092
             movi @t0, 4294967295
             mem32[r_s0 + 15216] = t0
-        // @loc user/milotic/runner_core.hydro:2083
+        // @loc runner_core.hydro:2093
             movi @t0, 4294967295
             mem32[r_s0 + 15220] = t0
-        // @loc user/milotic/runner_core.hydro:2084
+        // @loc runner_core.hydro:2094
             movi @t0, 4294967295
             mem32[r_s0 + 15224] = t0
-        // @loc user/milotic/runner_core.hydro:2085
+        // @loc runner_core.hydro:2095
             movi @t0, 4294967295
             mem32[r_s0 + 15228] = t0
-        // @loc user/milotic/runner_core.hydro:2086
+        // @loc runner_core.hydro:2096
             movi @t0, 4294967295
             mem32[r_s0 + 15232] = t0
-        // @loc user/milotic/runner_core.hydro:2087
+        // @loc runner_core.hydro:2097
             t0 = 0
             mem32[r_s0 + 15236] = t0
-        // @loc user/milotic/runner_core.hydro:2088
+        // @loc runner_core.hydro:2098
             if r_s2 <u 1 then
-                goto .L135
+                goto .L137
             end
             a0 := r_s4
             a1 := r_s2
@@ -11901,9 +11967,9 @@ handle_native:
             t0 := r0
             t0 = mem32[t0]
             if t0 ~= 5 then
-                goto .L135
+                goto .L137
             end
-        // @loc user/milotic/runner_core.hydro:2089
+        // @loc runner_core.hydro:2099
             a0 := r_s4
             a1 := r_s2
             a2 = 0
@@ -11911,14 +11977,14 @@ handle_native:
             t0 := r0
             t0 = mem64[t0 + 8]
             mem64[stack + frame.l35] = t0
-        // @loc user/milotic/runner_core.hydro:2090
+        // @loc runner_core.hydro:2100
             t0 = mem64[stack + frame.l35]
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:2091
-        // @loc user/milotic/runner_core.hydro:2092
+        // @loc runner_core.hydro:2101
+        // @loc runner_core.hydro:2102
             a0 := r_s1
             a1 = mem64[stack + frame.l35]
-            addr.near @t0, _hstr_9473
+            addr.near @t0, _hstr_9531
             a2 := t0
             a3 = 11
             addr_stack @t0, frame.l36
@@ -11930,17 +11996,17 @@ handle_native:
                 mov x4, @t0
             end
             invoke table_get_field
-        // @loc user/milotic/runner_core.hydro:2093
+        // @loc runner_core.hydro:2103
             addr_stack @t0, frame.l36
             a0 := t0
             invoke extract_pref_u32
             t0 := r0
             t0:32 := t0:32
             mem32[r_s0 + 15196] = t0
-        // @loc user/milotic/runner_core.hydro:2094
+        // @loc runner_core.hydro:2104
             a0 := r_s1
             a1 = mem64[stack + frame.l35]
-            addr.near @t0, _hstr_9489
+            addr.near @t0, _hstr_9547
             a2 := t0
             a3 = 11
             addr_stack @t0, frame.l36
@@ -11952,17 +12018,17 @@ handle_native:
                 mov x4, @t0
             end
             invoke table_get_field
-        // @loc user/milotic/runner_core.hydro:2095
+        // @loc runner_core.hydro:2105
             addr_stack @t0, frame.l36
             a0 := t0
             invoke extract_pref_u32
             t0 := r0
             t0:32 := t0:32
             mem32[r_s0 + 15200] = t0
-        // @loc user/milotic/runner_core.hydro:2096
+        // @loc runner_core.hydro:2106
             a0 := r_s1
             a1 = mem64[stack + frame.l35]
-            addr.near @t0, _hstr_9505
+            addr.near @t0, _hstr_9563
             a2 := t0
             a3 = 16
             addr_stack @t0, frame.l36
@@ -11974,17 +12040,17 @@ handle_native:
                 mov x4, @t0
             end
             invoke table_get_field
-        // @loc user/milotic/runner_core.hydro:2097
+        // @loc runner_core.hydro:2107
             addr_stack @t0, frame.l36
             a0 := t0
             invoke extract_pref_u32
             t0 := r0
             t0:32 := t0:32
             mem32[r_s0 + 15204] = t0
-        // @loc user/milotic/runner_core.hydro:2098
+        // @loc runner_core.hydro:2108
             a0 := r_s1
             a1 = mem64[stack + frame.l35]
-            addr.near @t0, _hstr_9521
+            addr.near @t0, _hstr_9579
             a2 := t0
             a3 = 15
             addr_stack @t0, frame.l36
@@ -11996,17 +12062,17 @@ handle_native:
                 mov x4, @t0
             end
             invoke table_get_field
-        // @loc user/milotic/runner_core.hydro:2099
+        // @loc runner_core.hydro:2109
             addr_stack @t0, frame.l36
             a0 := t0
             invoke extract_pref_u32
             t0 := r0
             t0:32 := t0:32
             mem32[r_s0 + 15208] = t0
-        // @loc user/milotic/runner_core.hydro:2100
+        // @loc runner_core.hydro:2110
             a0 := r_s1
             a1 = mem64[stack + frame.l35]
-            addr.near @t0, _hstr_9537
+            addr.near @t0, _hstr_9595
             a2 := t0
             a3 = 9
             addr_stack @t0, frame.l36
@@ -12018,17 +12084,17 @@ handle_native:
                 mov x4, @t0
             end
             invoke table_get_field
-        // @loc user/milotic/runner_core.hydro:2101
+        // @loc runner_core.hydro:2111
             addr_stack @t0, frame.l36
             a0 := t0
             invoke extract_pref_u32
             t0 := r0
             t0:32 := t0:32
             mem32[r_s0 + 15212] = t0
-        // @loc user/milotic/runner_core.hydro:2102
+        // @loc runner_core.hydro:2112
             a0 := r_s1
             a1 = mem64[stack + frame.l35]
-            addr.near @t0, _hstr_9553
+            addr.near @t0, _hstr_9611
             a2 := t0
             a3 = 11
             addr_stack @t0, frame.l36
@@ -12040,21 +12106,21 @@ handle_native:
                 mov x4, @t0
             end
             invoke table_get_field
-        // @loc user/milotic/runner_core.hydro:2103
+        // @loc runner_core.hydro:2113
             addr_stack @t0, frame.l36
             a0 := t0
             invoke extract_pref_u32
             t0 := r0
             t0:32 := t0:32
             mem32[r_s0 + 15216] = t0
-        // @loc user/milotic/runner_core.hydro:2104
+        // @loc runner_core.hydro:2114
             t0 = mem32[r_s0 + 15216]
             movi @t1, 4294967295
             if t0 == t1 then
-        // @loc user/milotic/runner_core.hydro:2105
+        // @loc runner_core.hydro:2115
             a0 := r_s1
             a1 = mem64[stack + frame.l35]
-            addr.near @t0, _hstr_9574
+            addr.near @t0, _hstr_9632
             a2 := t0
             a3 = 3
             addr_stack @t0, frame.l36
@@ -12066,7 +12132,7 @@ handle_native:
                 mov x4, @t0
             end
             invoke table_get_field
-        // @loc user/milotic/runner_core.hydro:2106
+        // @loc runner_core.hydro:2116
             addr_stack @t0, frame.l36
             a0 := t0
             invoke extract_pref_u32
@@ -12074,10 +12140,10 @@ handle_native:
             t0:32 := t0:32
             mem32[r_s0 + 15216] = t0
             end
-        // @loc user/milotic/runner_core.hydro:2108
+        // @loc runner_core.hydro:2118
             a0 := r_s1
             a1 = mem64[stack + frame.l35]
-            addr.near @t0, _hstr_9591
+            addr.near @t0, _hstr_9649
             a2 := t0
             a3 = 14
             addr_stack @t0, frame.l36
@@ -12089,17 +12155,17 @@ handle_native:
                 mov x4, @t0
             end
             invoke table_get_field
-        // @loc user/milotic/runner_core.hydro:2109
+        // @loc runner_core.hydro:2119
             addr_stack @t0, frame.l36
             a0 := t0
             invoke extract_pref_u32
             t0 := r0
             t0:32 := t0:32
             mem32[r_s0 + 15220] = t0
-        // @loc user/milotic/runner_core.hydro:2110
+        // @loc runner_core.hydro:2120
             a0 := r_s1
             a1 = mem64[stack + frame.l35]
-            addr.near @t0, _hstr_9607
+            addr.near @t0, _hstr_9665
             a2 := t0
             a3 = 10
             addr_stack @t0, frame.l36
@@ -12111,17 +12177,17 @@ handle_native:
                 mov x4, @t0
             end
             invoke table_get_field
-        // @loc user/milotic/runner_core.hydro:2111
+        // @loc runner_core.hydro:2121
             addr_stack @t0, frame.l36
             a0 := t0
             invoke extract_pref_u32
             t0 := r0
             t0:32 := t0:32
             mem32[r_s0 + 15224] = t0
-        // @loc user/milotic/runner_core.hydro:2112
+        // @loc runner_core.hydro:2122
             a0 := r_s1
             a1 = mem64[stack + frame.l35]
-            addr.near @t0, _hstr_9623
+            addr.near @t0, _hstr_9681
             a2 := t0
             a3 = 14
             addr_stack @t0, frame.l36
@@ -12133,17 +12199,17 @@ handle_native:
                 mov x4, @t0
             end
             invoke table_get_field
-        // @loc user/milotic/runner_core.hydro:2113
+        // @loc runner_core.hydro:2123
             addr_stack @t0, frame.l36
             a0 := t0
             invoke extract_pref_u32
             t0 := r0
             t0:32 := t0:32
             mem32[r_s0 + 15228] = t0
-        // @loc user/milotic/runner_core.hydro:2114
+        // @loc runner_core.hydro:2124
             a0 := r_s1
             a1 = mem64[stack + frame.l35]
-            addr.near @t0, _hstr_9639
+            addr.near @t0, _hstr_9697
             a2 := t0
             a3 = 13
             addr_stack @t0, frame.l36
@@ -12155,17 +12221,17 @@ handle_native:
                 mov x4, @t0
             end
             invoke table_get_field
-        // @loc user/milotic/runner_core.hydro:2115
+        // @loc runner_core.hydro:2125
             addr_stack @t0, frame.l36
             a0 := t0
             invoke extract_pref_u32
             t0 := r0
             t0:32 := t0:32
             mem32[r_s0 + 15232] = t0
-        // @loc user/milotic/runner_core.hydro:2116
+        // @loc runner_core.hydro:2126
             a0 := r_s1
             a1 = mem64[stack + frame.l35]
-            addr.near @t0, _hstr_9655
+            addr.near @t0, _hstr_9713
             a2 := t0
             a3 = 13
             addr_stack @t0, frame.l36
@@ -12177,18 +12243,18 @@ handle_native:
                 mov x4, @t0
             end
             invoke table_get_field
-        // @loc user/milotic/runner_core.hydro:2117
+        // @loc runner_core.hydro:2127
             addr_stack @t0, frame.l36
             a0 := t0
             invoke extract_pref_u32
             t0 := r0
             t0:32 := t0:32
             mem64[stack + frame.l37] = t0
-        // @loc user/milotic/runner_core.hydro:2118
+        // @loc runner_core.hydro:2128
             t0 = mem64[stack + frame.l37]
             movi @t1, 4294967295
             if t0 ~= t1 then
-        // @loc user/milotic/runner_core.hydro:2119
+        // @loc runner_core.hydro:2129
             t0 := r_s0
             t1 = 15236
             t0 += t1
@@ -12202,10 +12268,10 @@ handle_native:
             t0 |= t1
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc user/milotic/runner_core.hydro:2120
+        // @loc runner_core.hydro:2130
             t0 = mem64[stack + frame.l37]
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:2121
+        // @loc runner_core.hydro:2131
             t0 := r_s0
             t1 = 15236
             t0 += t1
@@ -12221,25 +12287,25 @@ handle_native:
             mem32[t1] = t0
             end
             end
-        // @loc user/milotic/runner_core.hydro:2124
+        // @loc runner_core.hydro:2134
             t0 := r_s0
             t1 = 15348
             t0 += t1
             t0 = mem8[t0]
             mem64[stack + frame.l38] = t0
-        // @loc user/milotic/runner_core.hydro:2125
+        // @loc runner_core.hydro:2135
             t0 := r_s0
             t1 = 15349
             t0 += t1
             t0 = mem8[t0]
             mem64[stack + frame.l39] = t0
-        // @loc user/milotic/runner_core.hydro:2126
+        // @loc runner_core.hydro:2136
             t0 = 0
             mem64[stack + frame.l40] = t0
-        // @loc user/milotic/runner_core.hydro:2127
+        // @loc runner_core.hydro:2137
             a0 := r_s1
             a1 = mem64[stack + frame.l35]
-            addr.near @t0, _hstr_9705
+            addr.near @t0, _hstr_9763
             a2 := t0
             a3 = 13
             addr_stack @t0, frame.l36
@@ -12251,7 +12317,7 @@ handle_native:
                 mov x4, @t0
             end
             invoke table_get_field
-        // @loc user/milotic/runner_core.hydro:2128
+        // @loc runner_core.hydro:2138
             addr_stack @t0, frame.l36
             a0 := t0
             invoke extract_win_ctrl_side
@@ -12259,20 +12325,20 @@ handle_native:
             t0 = zext8(t0)
             mem64[stack + frame.l41] = t0
             mem64[stack + frame.l42] = r1
-        // @loc user/milotic/runner_core.hydro:2129
+        // @loc runner_core.hydro:2139
             t0 = mem64[stack + frame.l42]
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:2130
+        // @loc runner_core.hydro:2140
             t0 = mem64[stack + frame.l41]
             mem64[stack + frame.l38] = t0
-        // @loc user/milotic/runner_core.hydro:2131
+        // @loc runner_core.hydro:2141
             t0 = 1
             mem64[stack + frame.l40] = t0
             end
-        // @loc user/milotic/runner_core.hydro:2133
+        // @loc runner_core.hydro:2143
             a0 := r_s1
             a1 = mem64[stack + frame.l35]
-            addr.near @t0, _hstr_9729
+            addr.near @t0, _hstr_9787
             a2 := t0
             a3 = 14
             addr_stack @t0, frame.l36
@@ -12284,54 +12350,54 @@ handle_native:
                 mov x4, @t0
             end
             invoke table_get_field
-        // @loc user/milotic/runner_core.hydro:2134
+        // @loc runner_core.hydro:2144
             addr_stack @t0, frame.l36
             a0 := t0
             invoke extract_int
             mem64[stack + frame.l43] = r0
             mem64[stack + frame.l44] = r1
-        // @loc user/milotic/runner_core.hydro:2135
+        // @loc runner_core.hydro:2145
             t0 = mem64[stack + frame.l44]
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:2136
+        // @loc runner_core.hydro:2146
             t0 = mem64[stack + frame.l43]
             if t0 <s 0 then
-                goto .L136
+                goto .L138
             end
             t0 = mem64[stack + frame.l43]
             if t0 >s 5 then
-                goto .L136
+                goto .L138
             end
-        // @loc user/milotic/runner_core.hydro:2137
+        // @loc runner_core.hydro:2147
             t0 = mem64[stack + frame.l43]
             t0 = zext8(t0)
             mem64[stack + frame.l39] = t0
-            goto .L137
-            .L136:
-        // @loc user/milotic/runner_core.hydro:2139
+            goto .L139
+            .L138:
+        // @loc runner_core.hydro:2149
             t0 = 0
             mem64[stack + frame.l39] = t0
-            .L137:
-        // @loc user/milotic/runner_core.hydro:2141
+            .L139:
+        // @loc runner_core.hydro:2151
             t0 = 1
             mem64[stack + frame.l40] = t0
             end
-        // @loc user/milotic/runner_core.hydro:2143
+        // @loc runner_core.hydro:2153
             t0 = mem64[stack + frame.l40]
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:2144
+        // @loc runner_core.hydro:2154
             t0 = mem64[stack + frame.l38]
             if t0 ~= 0 then
             t0 = 1
             mem64[stack + frame.l38] = t0
             end
-        // @loc user/milotic/runner_core.hydro:2145
+        // @loc runner_core.hydro:2155
             t0 = mem64[stack + frame.l39]
             if t0 >u 5 then
             t0 = 0
             mem64[stack + frame.l39] = t0
             end
-        // @loc user/milotic/runner_core.hydro:2146
+        // @loc runner_core.hydro:2156
             t0 := r_s0
             t1 = 15236
             t0 += t1
@@ -12345,10 +12411,10 @@ handle_native:
             t0 |= t1
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc user/milotic/runner_core.hydro:2147
+        // @loc runner_core.hydro:2157
             t0 = mem64[stack + frame.l38]
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:2148
+        // @loc runner_core.hydro:2158
             t0 := r_s0
             t1 = 15236
             t0 += t1
@@ -12363,7 +12429,7 @@ handle_native:
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             end
-        // @loc user/milotic/runner_core.hydro:2150
+        // @loc runner_core.hydro:2160
             t0 := r_s0
             t1 = 15236
             t0 += t1
@@ -12407,9 +12473,9 @@ handle_native:
             mem32[t1] = t0
             end
             end
-            goto .L138
-            .L135:
-        // @loc user/milotic/runner_core.hydro:2154
+            goto .L140
+            .L137:
+        // @loc runner_core.hydro:2164
             if r_s2 >=u 1 then
             a0 := r_s4
             a1 := r_s2
@@ -12422,7 +12488,7 @@ handle_native:
             t0:32 := t0:32
             mem32[r_s0 + 15196] = t0
             end
-        // @loc user/milotic/runner_core.hydro:2155
+        // @loc runner_core.hydro:2165
             if r_s2 >=u 2 then
             a0 := r_s4
             a1 := r_s2
@@ -12435,7 +12501,7 @@ handle_native:
             t0:32 := t0:32
             mem32[r_s0 + 15200] = t0
             end
-        // @loc user/milotic/runner_core.hydro:2156
+        // @loc runner_core.hydro:2166
             if r_s2 >=u 3 then
             a0 := r_s4
             a1 := r_s2
@@ -12448,7 +12514,7 @@ handle_native:
             t0:32 := t0:32
             mem32[r_s0 + 15204] = t0
             end
-        // @loc user/milotic/runner_core.hydro:2157
+        // @loc runner_core.hydro:2167
             if r_s2 >=u 4 then
             a0 := r_s4
             a1 := r_s2
@@ -12461,7 +12527,7 @@ handle_native:
             t0:32 := t0:32
             mem32[r_s0 + 15208] = t0
             end
-        // @loc user/milotic/runner_core.hydro:2158
+        // @loc runner_core.hydro:2168
             if r_s2 >=u 5 then
             a0 := r_s4
             a1 := r_s2
@@ -12474,7 +12540,7 @@ handle_native:
             t0:32 := t0:32
             mem32[r_s0 + 15212] = t0
             end
-        // @loc user/milotic/runner_core.hydro:2159
+        // @loc runner_core.hydro:2169
             if r_s2 >=u 6 then
             a0 := r_s4
             a1 := r_s2
@@ -12487,7 +12553,7 @@ handle_native:
             t0:32 := t0:32
             mem32[r_s0 + 15216] = t0
             end
-        // @loc user/milotic/runner_core.hydro:2160
+        // @loc runner_core.hydro:2170
             if r_s2 >=u 7 then
             a0 := r_s4
             a1 := r_s2
@@ -12500,7 +12566,7 @@ handle_native:
             t0:32 := t0:32
             mem32[r_s0 + 15220] = t0
             end
-        // @loc user/milotic/runner_core.hydro:2161
+        // @loc runner_core.hydro:2171
             if r_s2 >=u 8 then
             a0 := r_s4
             a1 := r_s2
@@ -12513,7 +12579,7 @@ handle_native:
             t0:32 := t0:32
             mem32[r_s0 + 15224] = t0
             end
-        // @loc user/milotic/runner_core.hydro:2162
+        // @loc runner_core.hydro:2172
             if r_s2 >=u 9 then
             a0 := r_s4
             a1 := r_s2
@@ -12526,7 +12592,7 @@ handle_native:
             t0:32 := t0:32
             mem32[r_s0 + 15228] = t0
             end
-        // @loc user/milotic/runner_core.hydro:2163
+        // @loc runner_core.hydro:2173
             if r_s2 >=u 10 then
             a0 := r_s4
             a1 := r_s2
@@ -12539,9 +12605,9 @@ handle_native:
             t0:32 := t0:32
             mem32[r_s0 + 15232] = t0
             end
-        // @loc user/milotic/runner_core.hydro:2164
+        // @loc runner_core.hydro:2174
             if r_s2 >=u 11 then
-        // @loc user/milotic/runner_core.hydro:2165
+        // @loc runner_core.hydro:2175
             a0 := r_s4
             a1 := r_s2
             a2 = 10
@@ -12552,18 +12618,18 @@ handle_native:
             t0 := r0
             t0:32 := t0:32
             mem64[stack + frame.l45] = t0
-        // @loc user/milotic/runner_core.hydro:2166
+        // @loc runner_core.hydro:2176
             t0 = mem64[stack + frame.l45]
             movi @t1, 4294967295
             if t0 ~= t1 then
-        // @loc user/milotic/runner_core.hydro:2167
+        // @loc runner_core.hydro:2177
             t0 = 2
             t0:32 := t0:32
             mem32[r_s0 + 15236] = t0
-        // @loc user/milotic/runner_core.hydro:2168
+        // @loc runner_core.hydro:2178
             t0 = mem64[stack + frame.l45]
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:2169
+        // @loc runner_core.hydro:2179
             t0 := r_s0
             t1 = 15236
             t0 += t1
@@ -12580,19 +12646,19 @@ handle_native:
             end
             end
             end
-            .L138:
-        // @loc user/milotic/runner_core.hydro:2174
+            .L140:
+        // @loc runner_core.hydro:2184
             t0 = 1
             mem32[r_s0 + 15192] = t0
-        // @loc user/milotic/runner_core.hydro:2175
+        // @loc runner_core.hydro:2185
             t0 = 0
             r0 := t0
             goto .ret
-            goto .L122
-            .L119:
-        // @loc user/milotic/runner_core.hydro:2178
+            goto .L124
+            .L121:
+        // @loc runner_core.hydro:2188
             if r_s2 >=u 1 then
-        // @loc user/milotic/runner_core.hydro:2179
+        // @loc runner_core.hydro:2189
             a0 := r_s4
             a1 := r_s2
             a2 = 0
@@ -12603,7 +12669,7 @@ handle_native:
             t0 := r0
             t0:32 := t0:32
             mem64[stack + frame.l46] = t0
-        // @loc user/milotic/runner_core.hydro:2180
+        // @loc runner_core.hydro:2190
             t0 = mem64[stack + frame.l46]
             mem64[stack + frame.e0] = t0
             t0 = 7
@@ -12611,7 +12677,7 @@ handle_native:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 <u t1 then
-                goto .L140
+                goto .L142
             end
             t0 = mem64[stack + frame.l46]
             mem64[stack + frame.e0] = t0
@@ -12620,16 +12686,16 @@ handle_native:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 ~= t1 then
-                goto .L139
+                goto .L141
             end
-            .L140:
-        // @loc user/milotic/runner_core.hydro:2181
+            .L142:
+        // @loc runner_core.hydro:2191
             t0 = mem64[stack + frame.l46]
             mem32[r_s0 + 15244] = t0
-        // @loc user/milotic/runner_core.hydro:2182
+        // @loc runner_core.hydro:2192
             t0 = 1
             mem32[r_s0 + 15240] = t0
-        // @loc user/milotic/runner_core.hydro:2183
+        // @loc runner_core.hydro:2193
             t0 = mem64[stack + frame.l46]
             mem64[stack + frame.e0] = t0
             t0 = 7
@@ -12637,19 +12703,19 @@ handle_native:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 <u t1 then
-        // @loc user/milotic/runner_core.hydro:2184
+        // @loc runner_core.hydro:2194
             t0 = mem64[stack + frame.l46]
             mem32[r_s0 + 15248] = t0
             end
-            .L139:
+            .L141:
             end
-        // @loc user/milotic/runner_core.hydro:2188
+        // @loc runner_core.hydro:2198
             t0 = 0
             r0 := t0
             goto .ret
-            goto .L122
-            .L120:
-        // @loc user/milotic/runner_core.hydro:2191
+            goto .L124
+            .L122:
+        // @loc runner_core.hydro:2201
             a0 := r_s4
             a1 := r_s2
             a2 = 0
@@ -12660,21 +12726,21 @@ handle_native:
             a1 := t0
             a0 = mem64[stack + frame.e0]
             invoke kcore.kval_set_int
-        // @loc user/milotic/runner_core.hydro:2192
+        // @loc runner_core.hydro:2202
             t0 = 1
             r0 := t0
             goto .ret
-            goto .L122
-            .L121:
-        // @loc user/milotic/runner_core.hydro:2195
+            goto .L124
+            .L123:
+        // @loc runner_core.hydro:2205
             a0 := r_s0
             a1 := r_s1
             a2 := r_s2
             invoke handle_set_preview
             goto .ret
-            goto .L122
-            .L122:
-        // @loc user/milotic/runner_core.hydro:2198
+            goto .L124
+            .L124:
+        // @loc runner_core.hydro:2208
             t0 = 0
             r0 := t0
         .ret:
@@ -12682,16 +12748,16 @@ handle_native:
         ret
     end
 
-// @hydro-local extract_str_arg vm_ptr *u8 user/milotic/runner_core.hydro 2202 0 0 0 8 3
-// @hydro-local extract_str_arg nargs u32 user/milotic/runner_core.hydro 2202 1 2 0 4 7
-// @hydro-local extract_str_arg arg_idx u32 user/milotic/runner_core.hydro 2202 1 3 0 4 7
-// @hydro-local extract_str_arg out_buf *u8 user/milotic/runner_core.hydro 2202 0 0 8 8 3
-// @hydro-local extract_str_arg out_cap u64 user/milotic/runner_core.hydro 2202 1 1 0 8 7
-// @hydro-local extract_str_arg vm *VmView user/milotic/runner_core.hydro 2206 0 0 16 8 2
-// @hydro-local extract_str_arg sp const*u8 user/milotic/runner_core.hydro 2207 1 4 0 8 6
-// @hydro-local extract_str_arg sl u64 user/milotic/runner_core.hydro 2207 0 0 24 8 2
-// @hydro-local extract_str_arg c u64 user/milotic/runner_core.hydro 2211 1 0 0 8 6
-// @loc user/milotic/runner_core.hydro:2202
+// @hydro-local extract_str_arg vm_ptr *u8 runner_core.hydro 2212 0 0 0 8 3
+// @hydro-local extract_str_arg nargs u32 runner_core.hydro 2212 1 2 0 4 7
+// @hydro-local extract_str_arg arg_idx u32 runner_core.hydro 2212 1 3 0 4 7
+// @hydro-local extract_str_arg out_buf *u8 runner_core.hydro 2212 0 0 8 8 3
+// @hydro-local extract_str_arg out_cap u64 runner_core.hydro 2212 1 1 0 8 7
+// @hydro-local extract_str_arg vm *VmView runner_core.hydro 2216 0 0 16 8 2
+// @hydro-local extract_str_arg sp const*u8 runner_core.hydro 2217 1 4 0 8 6
+// @hydro-local extract_str_arg sl u64 runner_core.hydro 2217 0 0 24 8 2
+// @hydro-local extract_str_arg c u64 runner_core.hydro 2221 1 0 0 8 6
+// @loc runner_core.hydro:2212
 align 4
 extract_str_arg:
     do
@@ -12714,23 +12780,23 @@ extract_str_arg:
             r_s3 := a2
             r_s3:32 := r_s3:32
             mem64[stack + frame.l3] = a3
-        // @loc user/milotic/runner_core.hydro:2203
+        // @loc runner_core.hydro:2213
             if r_s3 >=u r_s2 then
-                goto .L142
+                goto .L144
             end
             if r_s1 ~= 0 then
-                goto .L141
+                goto .L143
             end
-            .L142:
-        // @loc user/milotic/runner_core.hydro:2204
+            .L144:
+        // @loc runner_core.hydro:2214
             t0 = 0
             r0 := t0
             goto .ret
-            .L141:
-        // @loc user/milotic/runner_core.hydro:2206
+            .L143:
+        // @loc runner_core.hydro:2216
             t0 = mem64[stack + frame.l0]
             mem64[stack + frame.l5] = t0
-        // @loc user/milotic/runner_core.hydro:2207
+        // @loc runner_core.hydro:2217
             a0 = mem64[stack + frame.l5]
             a1 := r_s2
             a2 := r_s3
@@ -12740,33 +12806,33 @@ extract_str_arg:
             invoke extract_str
             r_s4 := r0
             mem64[stack + frame.l7] = r1
-        // @loc user/milotic/runner_core.hydro:2208
+        // @loc runner_core.hydro:2218
             t0 := r_s4
             if t0 == 0 then
-                goto .L144
+                goto .L146
             end
             t0 = mem64[stack + frame.l7]
             if t0 ~= 0 then
-                goto .L143
+                goto .L145
             end
-            .L144:
-        // @loc user/milotic/runner_core.hydro:2209
+            .L146:
+        // @loc runner_core.hydro:2219
             t0 = 0
             r0 := t0
             goto .ret
-            .L143:
-        // @loc user/milotic/runner_core.hydro:2211
+            .L145:
+        // @loc runner_core.hydro:2221
             r_s0 = mem64[stack + frame.l7]
-        // @loc user/milotic/runner_core.hydro:2212
+        // @loc runner_core.hydro:2222
             if r_s0 >u r_s1 then
             r_s0 := r_s1
             end
-        // @loc user/milotic/runner_core.hydro:2213
+        // @loc runner_core.hydro:2223
             a0 = mem64[stack + frame.l3]
             a1 := r_s4
             a2 := r_s0
             invoke copy_bytes
-        // @loc user/milotic/runner_core.hydro:2214
+        // @loc runner_core.hydro:2224
             t0 := r_s0
             r0 := t0
         .ret:
@@ -12774,11 +12840,11 @@ extract_str_arg:
         ret
     end
 
-// @hydro-local extract_dir_path vm_ptr *u8 user/milotic/runner_core.hydro 2218 1 0 0 8 7
-// @hydro-local extract_dir_path nargs u32 user/milotic/runner_core.hydro 2218 1 1 0 4 7
-// @hydro-local extract_dir_path out_buf *u8 user/milotic/runner_core.hydro 2218 1 2 0 8 7
-// @hydro-local extract_dir_path out_cap u64 user/milotic/runner_core.hydro 2218 1 3 0 8 7
-// @loc user/milotic/runner_core.hydro:2218
+// @hydro-local extract_dir_path vm_ptr *u8 runner_core.hydro 2228 1 0 0 8 7
+// @hydro-local extract_dir_path nargs u32 runner_core.hydro 2228 1 1 0 4 7
+// @hydro-local extract_dir_path out_buf *u8 runner_core.hydro 2228 1 2 0 8 7
+// @hydro-local extract_dir_path out_cap u64 runner_core.hydro 2228 1 3 0 8 7
+// @loc runner_core.hydro:2228
 align 4
 extract_dir_path:
     do
@@ -12792,7 +12858,7 @@ extract_dir_path:
             r_s1:32 := r_s1:32
             r_s2 := a2
             r_s3 := a3
-        // @loc user/milotic/runner_core.hydro:2219
+        // @loc runner_core.hydro:2229
             a0 := r_s0
             a1 := r_s1
             a2 = 0
@@ -12811,15 +12877,15 @@ extract_dir_path:
         ret
     end
 
-// @hydro-local extract_font_path_arg vm_ptr *u8 user/milotic/runner_core.hydro 2225 0 0 0 8 3
-// @hydro-local extract_font_path_arg nargs u32 user/milotic/runner_core.hydro 2225 1 3 0 4 7
-// @hydro-local extract_font_path_arg out_buf *u8 user/milotic/runner_core.hydro 2225 1 4 0 8 7
-// @hydro-local extract_font_path_arg out_cap u64 user/milotic/runner_core.hydro 2225 0 0 8 8 3
-// @hydro-local extract_font_path_arg vm *VmView user/milotic/runner_core.hydro 2229 0 0 16 8 2
-// @hydro-local extract_font_path_arg v const*KValView user/milotic/runner_core.hydro 2230 1 1 0 8 6
-// @hydro-local extract_font_path_arg ks const*KStrView user/milotic/runner_core.hydro 2234 1 2 0 8 6
-// @hydro-local extract_font_path_arg sl u64 user/milotic/runner_core.hydro 2235 1 0 0 8 6
-// @loc user/milotic/runner_core.hydro:2225
+// @hydro-local extract_font_path_arg vm_ptr *u8 runner_core.hydro 2235 0 0 0 8 3
+// @hydro-local extract_font_path_arg nargs u32 runner_core.hydro 2235 1 3 0 4 7
+// @hydro-local extract_font_path_arg out_buf *u8 runner_core.hydro 2235 1 4 0 8 7
+// @hydro-local extract_font_path_arg out_cap u64 runner_core.hydro 2235 0 0 8 8 3
+// @hydro-local extract_font_path_arg vm *VmView runner_core.hydro 2239 0 0 16 8 2
+// @hydro-local extract_font_path_arg v const*KValView runner_core.hydro 2240 1 1 0 8 6
+// @hydro-local extract_font_path_arg ks const*KStrView runner_core.hydro 2244 1 2 0 8 6
+// @hydro-local extract_font_path_arg sl u64 runner_core.hydro 2245 1 0 0 8 6
+// @loc runner_core.hydro:2235
 align 4
 extract_font_path_arg:
     do
@@ -12833,85 +12899,85 @@ extract_font_path_arg:
             r_s3:32 := r_s3:32
             r_s4 := a2
             mem64[stack + frame.l3] = a3
-        // @loc user/milotic/runner_core.hydro:2226
+        // @loc runner_core.hydro:2236
             if r_s3 <u 1 then
-                goto .L146
+                goto .L148
             end
             t0 := r_s4
             if t0 == 0 then
-                goto .L146
+                goto .L148
             end
             t0 = mem64[stack + frame.l3]
             if t0 ~= 0 then
-                goto .L145
+                goto .L147
             end
-            .L146:
-        // @loc user/milotic/runner_core.hydro:2227
+            .L148:
+        // @loc runner_core.hydro:2237
             t0 = 1
             t0 = -t0
             r0 := t0
             goto .ret
-            .L145:
-        // @loc user/milotic/runner_core.hydro:2229
+            .L147:
+        // @loc runner_core.hydro:2239
             t0 = mem64[stack + frame.l0]
             mem64[stack + frame.l4] = t0
-        // @loc user/milotic/runner_core.hydro:2230
+        // @loc runner_core.hydro:2240
             a0 = mem64[stack + frame.l4]
             a1 := r_s3
             a2 = 0
             invoke arg_slot
             t0 := r0
             r_s1 := t0
-        // @loc user/milotic/runner_core.hydro:2231
+        // @loc runner_core.hydro:2241
             t0 = mem32[r_s1]
             if t0 ~= 4 then
-                goto .L148
+                goto .L150
             end
             t0 = mem64[r_s1 + 8]
             if t0 ~= 0 then
-                goto .L147
+                goto .L149
             end
-            .L148:
-        // @loc user/milotic/runner_core.hydro:2232
+            .L150:
+        // @loc runner_core.hydro:2242
             t0 = 1
             t0 = -t0
             r0 := t0
             goto .ret
-            .L147:
-        // @loc user/milotic/runner_core.hydro:2234
+            .L149:
+        // @loc runner_core.hydro:2244
             t0 = mem64[r_s1 + 8]
             r_s2 := t0
-        // @loc user/milotic/runner_core.hydro:2235
+        // @loc runner_core.hydro:2245
             t0 = mem32[r_s2 + 16]
             r_s0 := t0
-        // @loc user/milotic/runner_core.hydro:2236
+        // @loc runner_core.hydro:2246
             t0 = mem64[stack + frame.l3]
             if r_s0 >u t0 then
-        // @loc user/milotic/runner_core.hydro:2237
+        // @loc runner_core.hydro:2247
             t0 = 1
             t0 = -t0
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:2239
+        // @loc runner_core.hydro:2249
             if r_s0 >u 0 then
-        // @loc user/milotic/runner_core.hydro:2240
+        // @loc runner_core.hydro:2250
             t0 = mem64[r_s2 + 24]
             if t0 == 0 then
-        // @loc user/milotic/runner_core.hydro:2241
+        // @loc runner_core.hydro:2251
             t0 = 1
             t0 = -t0
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:2243
+        // @loc runner_core.hydro:2253
             a0 := r_s4
             t0 = mem64[r_s2 + 24]
             a1 := t0
             a2 := r_s0
             invoke copy_bytes
             end
-        // @loc user/milotic/runner_core.hydro:2245
+        // @loc runner_core.hydro:2255
             t0 := r_s0
             r0 := t0
         .ret:
@@ -12919,16 +12985,16 @@ extract_font_path_arg:
         ret
     end
 
-// @hydro-local validate_font_path path_ptr const*u8 user/milotic/runner_core.hydro 2253 1 4 0 8 7
-// @hydro-local validate_font_path path_len u64 user/milotic/runner_core.hydro 2253 0 0 0 8 3
-// @hydro-local validate_font_path def_s const*u8 user/milotic/runner_core.hydro 2265 0 0 8 8 2
-// @hydro-local validate_font_path is_def bool user/milotic/runner_core.hydro 2266 0 0 16 1 2
-// @hydro-local validate_font_path i u64 user/milotic/runner_core.hydro 2267 1 3 0 8 4
-// @hydro-local validate_font_path c u8 user/milotic/runner_core.hydro 2268 1 1 0 1 6
-// @hydro-local validate_font_path has_non_slash bool user/milotic/runner_core.hydro 2281 0 0 24 1 2
-// @hydro-local validate_font_path i u64 user/milotic/runner_core.hydro 2282 1 2 0 8 4
-// @hydro-local validate_font_path c u8 user/milotic/runner_core.hydro 2283 1 0 0 1 6
-// @loc user/milotic/runner_core.hydro:2253
+// @hydro-local validate_font_path path_ptr const*u8 runner_core.hydro 2263 1 4 0 8 7
+// @hydro-local validate_font_path path_len u64 runner_core.hydro 2263 0 0 0 8 3
+// @hydro-local validate_font_path def_s const*u8 runner_core.hydro 2275 0 0 8 8 2
+// @hydro-local validate_font_path is_def bool runner_core.hydro 2276 0 0 16 1 2
+// @hydro-local validate_font_path i u64 runner_core.hydro 2277 1 3 0 8 4
+// @hydro-local validate_font_path c u8 runner_core.hydro 2278 1 1 0 1 6
+// @hydro-local validate_font_path has_non_slash bool runner_core.hydro 2291 0 0 24 1 2
+// @hydro-local validate_font_path i u64 runner_core.hydro 2292 1 2 0 8 4
+// @hydro-local validate_font_path c u8 runner_core.hydro 2293 1 0 0 1 6
+// @loc runner_core.hydro:2263
 align 4
 validate_font_path:
     do
@@ -12939,170 +13005,170 @@ validate_font_path:
         frame save abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l1: u64, l2: u64, l3: u64, l6: u64, e0: u64, e1: u64), align 16
             r_s4 := a0
             mem64[stack + frame.l1] = a1
-        // @loc user/milotic/runner_core.hydro:2254
+        // @loc runner_core.hydro:2264
             t0 = mem64[stack + frame.l1]
             if t0 >u 127 then
-        // @loc user/milotic/runner_core.hydro:2255
+        // @loc runner_core.hydro:2265
             t0 = 1
             t0 = -t0
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:2257
+        // @loc runner_core.hydro:2267
             t0 = mem64[stack + frame.l1]
             if t0 == 0 then
-        // @loc user/milotic/runner_core.hydro:2258
+        // @loc runner_core.hydro:2268
             t0 = 0
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:2260
+        // @loc runner_core.hydro:2270
             t0 := r_s4
             if t0 == 0 then
-        // @loc user/milotic/runner_core.hydro:2261
+        // @loc runner_core.hydro:2271
             t0 = 1
             t0 = -t0
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:2264
+        // @loc runner_core.hydro:2274
             t0 = mem64[stack + frame.l1]
             if t0 == 7 then
-        // @loc user/milotic/runner_core.hydro:2265
-            addr.near @t0, _hstr_10346
+        // @loc runner_core.hydro:2275
+            addr.near @t0, _hstr_10404
             mem64[stack + frame.l2] = t0
-        // @loc user/milotic/runner_core.hydro:2266
+        // @loc runner_core.hydro:2276
             t0 = 1
             mem64[stack + frame.l3] = t0
-        // @loc user/milotic/runner_core.hydro:2267
+        // @loc runner_core.hydro:2277
             t0 = 0
             r_s3 := t0
             t0 = 7
             mem64[stack + frame.e0] = t0
-            .L149:
+            .L151:
             t1 = mem64[stack + frame.e0]
             if r_s3 >=u t1 then
-                goto .L151
+                goto .L153
             end
-        // @loc user/milotic/runner_core.hydro:2268
+        // @loc runner_core.hydro:2278
             t0 = mem8[r_s4 + r_s3]
             r_s1 := t0
-        // @loc user/milotic/runner_core.hydro:2269
+        // @loc runner_core.hydro:2279
             if r_s1 <u 65 then
-                goto .L152
+                goto .L154
             end
             if r_s1 >u 90 then
-                goto .L152
+                goto .L154
             end
-        // @loc user/milotic/runner_core.hydro:2270
+        // @loc runner_core.hydro:2280
             t0 := r_s1
             t0 += 32
             t0 = zext8(t0)
             r_s1 := t0
-            .L152:
-        // @loc user/milotic/runner_core.hydro:2272
+            .L154:
+        // @loc runner_core.hydro:2282
             t1 = mem64[stack + frame.l2]
             t0 = mem8[t1 + r_s3]
             if r_s1 ~= t0 then
-        // @loc user/milotic/runner_core.hydro:2273
+        // @loc runner_core.hydro:2283
             t0 = 0
             mem64[stack + frame.l3] = t0
-        // @loc user/milotic/runner_core.hydro:2274
-            goto .L151
+        // @loc runner_core.hydro:2284
+            goto .L153
             end
-            .L150:
+            .L152:
             r_s3 += 1
-            goto .L149
-            .L151:
-        // @loc user/milotic/runner_core.hydro:2277
+            goto .L151
+            .L153:
+        // @loc runner_core.hydro:2287
             t0 = mem64[stack + frame.l3]
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:2278
+        // @loc runner_core.hydro:2288
             t0 = 0
             r0 := t0
             goto .ret
             end
             end
-        // @loc user/milotic/runner_core.hydro:2281
+        // @loc runner_core.hydro:2291
             t0 = 0
             mem64[stack + frame.l6] = t0
-        // @loc user/milotic/runner_core.hydro:2282
+        // @loc runner_core.hydro:2292
             t0 = 0
             r_s2 := t0
             t0 = mem64[stack + frame.l1]
             mem64[stack + frame.e0] = t0
-            .L153:
+            .L155:
             t1 = mem64[stack + frame.e0]
             if r_s2 >=u t1 then
-                goto .L155
+                goto .L157
             end
-        // @loc user/milotic/runner_core.hydro:2283
+        // @loc runner_core.hydro:2293
             t0 = mem8[r_s4 + r_s2]
             r_s0 := t0
-        // @loc user/milotic/runner_core.hydro:2284
+        // @loc runner_core.hydro:2294
             if r_s0 <u 32 then
-                goto .L157
+                goto .L159
             end
             if r_s0 == 34 then
-                goto .L157
+                goto .L159
             end
             if r_s0 == 92 then
-                goto .L157
+                goto .L159
             end
             if r_s0 ~= 127 then
-                goto .L156
-            end
-            .L157:
-        // @loc user/milotic/runner_core.hydro:2285
-            t0 = 1
-            t0 = -t0
-            r0 := t0
-            goto .ret
-            .L156:
-        // @loc user/milotic/runner_core.hydro:2287
-            if r_s0 ~= 46 then
                 goto .L158
             end
-            t0 := r_s2
-            t0 += 1
-            t1 = mem64[stack + frame.l1]
-            if t0 >=u t1 then
-                goto .L158
-            end
-            t0 := r_s2
-            t0 += 1
-            t0 = mem8[r_s4 + t0]
-            if t0 ~= 46 then
-                goto .L158
-            end
-        // @loc user/milotic/runner_core.hydro:2288
+            .L159:
+        // @loc runner_core.hydro:2295
             t0 = 1
             t0 = -t0
             r0 := t0
             goto .ret
             .L158:
-        // @loc user/milotic/runner_core.hydro:2290
-            if r_s0 ~= 47 then
-        // @loc user/milotic/runner_core.hydro:2291
-            t0 = 1
-            mem64[stack + frame.l6] = t0
+        // @loc runner_core.hydro:2297
+            if r_s0 ~= 46 then
+                goto .L160
             end
-            .L154:
-            r_s2 += 1
-            goto .L153
-            .L155:
-        // @loc user/milotic/runner_core.hydro:2294
-            t0 = mem64[stack + frame.l6]
-            if t0 ~= 0 then
-                goto .L159
+            t0 := r_s2
+            t0 += 1
+            t1 = mem64[stack + frame.l1]
+            if t0 >=u t1 then
+                goto .L160
             end
-        // @loc user/milotic/runner_core.hydro:2295
+            t0 := r_s2
+            t0 += 1
+            t0 = mem8[r_s4 + t0]
+            if t0 ~= 46 then
+                goto .L160
+            end
+        // @loc runner_core.hydro:2298
             t0 = 1
             t0 = -t0
             r0 := t0
             goto .ret
-            .L159:
-        // @loc user/milotic/runner_core.hydro:2297
+            .L160:
+        // @loc runner_core.hydro:2300
+            if r_s0 ~= 47 then
+        // @loc runner_core.hydro:2301
+            t0 = 1
+            mem64[stack + frame.l6] = t0
+            end
+            .L156:
+            r_s2 += 1
+            goto .L155
+            .L157:
+        // @loc runner_core.hydro:2304
+            t0 = mem64[stack + frame.l6]
+            if t0 ~= 0 then
+                goto .L161
+            end
+        // @loc runner_core.hydro:2305
+            t0 = 1
+            t0 = -t0
+            r0 := t0
+            goto .ret
+            .L161:
+        // @loc runner_core.hydro:2307
             t0 = mem64[stack + frame.l1]
             r0 := t0
         .ret:
@@ -13110,14 +13176,14 @@ validate_font_path:
         ret
     end
 
-// @hydro-local extract_int_arg vm_ptr *u8 user/milotic/runner_core.hydro 2301 1 3 0 8 7
-// @hydro-local extract_int_arg nargs u32 user/milotic/runner_core.hydro 2301 1 0 0 4 7
-// @hydro-local extract_int_arg arg_idx u32 user/milotic/runner_core.hydro 2301 1 1 0 4 7
-// @hydro-local extract_int_arg default_val i64 user/milotic/runner_core.hydro 2301 1 2 0 8 7
-// @hydro-local extract_int_arg vm *VmView user/milotic/runner_core.hydro 2305 1 4 0 8 6
-// @hydro-local extract_int_arg iv i64 user/milotic/runner_core.hydro 2306 0 0 0 8 2
-// @hydro-local extract_int_arg ok bool user/milotic/runner_core.hydro 2306 0 0 8 1 2
-// @loc user/milotic/runner_core.hydro:2301
+// @hydro-local extract_int_arg vm_ptr *u8 runner_core.hydro 2311 1 3 0 8 7
+// @hydro-local extract_int_arg nargs u32 runner_core.hydro 2311 1 0 0 4 7
+// @hydro-local extract_int_arg arg_idx u32 runner_core.hydro 2311 1 1 0 4 7
+// @hydro-local extract_int_arg default_val i64 runner_core.hydro 2311 1 2 0 8 7
+// @hydro-local extract_int_arg vm *VmView runner_core.hydro 2315 1 4 0 8 6
+// @hydro-local extract_int_arg iv i64 runner_core.hydro 2316 0 0 0 8 2
+// @hydro-local extract_int_arg ok bool runner_core.hydro 2316 0 0 8 1 2
+// @loc runner_core.hydro:2311
 align 4
 extract_int_arg:
     do
@@ -13132,17 +13198,17 @@ extract_int_arg:
             r_s1 := a2
             r_s1:32 := r_s1:32
             r_s2 := a3
-        // @loc user/milotic/runner_core.hydro:2302
+        // @loc runner_core.hydro:2312
             if r_s1 >=u r_s0 then
-        // @loc user/milotic/runner_core.hydro:2303
+        // @loc runner_core.hydro:2313
             t0 := r_s2
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:2305
+        // @loc runner_core.hydro:2315
             t0 := r_s3
             r_s4 := t0
-        // @loc user/milotic/runner_core.hydro:2306
+        // @loc runner_core.hydro:2316
             a0 := r_s4
             a1 := r_s0
             a2 := r_s1
@@ -13152,15 +13218,15 @@ extract_int_arg:
             invoke extract_int
             mem64[stack + frame.l5] = r0
             mem64[stack + frame.l6] = r1
-        // @loc user/milotic/runner_core.hydro:2307
+        // @loc runner_core.hydro:2317
             t0 = mem64[stack + frame.l6]
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:2308
+        // @loc runner_core.hydro:2318
             t0 = mem64[stack + frame.l5]
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:2310
+        // @loc runner_core.hydro:2320
             t0 := r_s2
             r0 := t0
         .ret:
@@ -13168,10 +13234,10 @@ extract_int_arg:
         ret
     end
 
-// @hydro-local push_font_info_result vm_ptr *u8 user/milotic/runner_core.hydro 2313 1 0 0 8 7
-// @hydro-local push_font_info_result nargs u32 user/milotic/runner_core.hydro 2313 1 1 0 4 7
-// @hydro-local push_font_info_result svc const*font.Service user/milotic/runner_core.hydro 2313 1 2 0 8 7
-// @loc user/milotic/runner_core.hydro:2313
+// @hydro-local push_font_info_result vm_ptr *u8 runner_core.hydro 2323 1 0 0 8 7
+// @hydro-local push_font_info_result nargs u32 runner_core.hydro 2323 1 1 0 4 7
+// @hydro-local push_font_info_result svc const*font.Service runner_core.hydro 2323 1 2 0 8 7
+// @loc runner_core.hydro:2323
 align 4
 push_font_info_result:
     do
@@ -13184,7 +13250,7 @@ push_font_info_result:
             r_s1 := a1
             r_s1:32 := r_s1:32
             r_s2 := a2
-        // @loc user/milotic/runner_core.hydro:2314
+        // @loc runner_core.hydro:2324
             a0 := r_s0
             a1 := r_s1
             a2 := r_s2
@@ -13194,11 +13260,11 @@ push_font_info_result:
         ret
     end
 
-// @hydro-local push_bool_result vm_ptr *u8 user/milotic/runner_core.hydro 2317 1 0 0 8 7
-// @hydro-local push_bool_result nargs u32 user/milotic/runner_core.hydro 2317 1 1 0 4 7
-// @hydro-local push_bool_result ok u32 user/milotic/runner_core.hydro 2317 1 2 0 4 7
-// @hydro-local push_bool_result vm *VmView user/milotic/runner_core.hydro 2318 1 3 0 8 6
-// @loc user/milotic/runner_core.hydro:2317
+// @hydro-local push_bool_result vm_ptr *u8 runner_core.hydro 2327 1 0 0 8 7
+// @hydro-local push_bool_result nargs u32 runner_core.hydro 2327 1 1 0 4 7
+// @hydro-local push_bool_result ok u32 runner_core.hydro 2327 1 2 0 4 7
+// @hydro-local push_bool_result vm *VmView runner_core.hydro 2328 1 3 0 8 6
+// @loc runner_core.hydro:2327
 align 4
 push_bool_result:
     do
@@ -13212,10 +13278,10 @@ push_bool_result:
             r_s1:32 := r_s1:32
             r_s2 := a2
             r_s2:32 := r_s2:32
-        // @loc user/milotic/runner_core.hydro:2318
+        // @loc runner_core.hydro:2328
             t0 := r_s0
             r_s3 := t0
-        // @loc user/milotic/runner_core.hydro:2319
+        // @loc runner_core.hydro:2329
             a0 := r_s3
             a1 := r_s1
             a2 = 0
@@ -13226,7 +13292,7 @@ push_bool_result:
             a1 := t0
             a0 = mem64[stack + frame.e0]
             invoke kcore.kval_set_bool
-        // @loc user/milotic/runner_core.hydro:2320
+        // @loc runner_core.hydro:2330
             t0 = 1
             r0 := t0
         .ret:
@@ -13234,19 +13300,19 @@ push_bool_result:
         ret
     end
 
-// @hydro-local push_volume_info_result vm_ptr *u8 user/milotic/runner_core.hydro 2323 1 0 0 8 7
-// @hydro-local push_volume_info_result nargs u32 user/milotic/runner_core.hydro 2323 0 0 0 4 3
-// @hydro-local push_volume_info_result info const*StorageVolumeSummary user/milotic/runner_core.hydro 2323 1 2 0 8 7
-// @hydro-local push_volume_info_result vm *VmView user/milotic/runner_core.hydro 2324 0 0 8 8 2
-// @hydro-local push_volume_info_result tbl *u8 user/milotic/runner_core.hydro 2325 1 1 0 8 6
-// @hydro-local push_volume_info_result blk u64 user/milotic/runner_core.hydro 2331 1 3 0 8 6
-// @hydro-local push_volume_info_result total_b u64 user/milotic/runner_core.hydro 2332 0 0 16 8 2
-// @hydro-local push_volume_info_result free_b u64 user/milotic/runner_core.hydro 2333 0 0 24 8 2
-// @hydro-local push_volume_info_result used_b u64 user/milotic/runner_core.hydro 2334 1 4 0 8 6
-// @hydro-local push_volume_info_result files_n u64 user/milotic/runner_core.hydro 2335 0 0 32 8 2
-// @hydro-local push_volume_info_result dirs_n u64 user/milotic/runner_core.hydro 2336 0 0 40 8 2
-// @hydro-local push_volume_info_result used_blocks u64 user/milotic/runner_core.hydro 2347 0 0 48 8 2
-// @loc user/milotic/runner_core.hydro:2323
+// @hydro-local push_volume_info_result vm_ptr *u8 runner_core.hydro 2333 1 0 0 8 7
+// @hydro-local push_volume_info_result nargs u32 runner_core.hydro 2333 0 0 0 4 3
+// @hydro-local push_volume_info_result info const*StorageVolumeSummary runner_core.hydro 2333 1 2 0 8 7
+// @hydro-local push_volume_info_result vm *VmView runner_core.hydro 2334 0 0 8 8 2
+// @hydro-local push_volume_info_result tbl *u8 runner_core.hydro 2335 1 1 0 8 6
+// @hydro-local push_volume_info_result blk u64 runner_core.hydro 2341 1 3 0 8 6
+// @hydro-local push_volume_info_result total_b u64 runner_core.hydro 2342 0 0 16 8 2
+// @hydro-local push_volume_info_result free_b u64 runner_core.hydro 2343 0 0 24 8 2
+// @hydro-local push_volume_info_result used_b u64 runner_core.hydro 2344 1 4 0 8 6
+// @hydro-local push_volume_info_result files_n u64 runner_core.hydro 2345 0 0 32 8 2
+// @hydro-local push_volume_info_result dirs_n u64 runner_core.hydro 2346 0 0 40 8 2
+// @hydro-local push_volume_info_result used_blocks u64 runner_core.hydro 2357 0 0 48 8 2
+// @loc runner_core.hydro:2333
 align 4
 push_volume_info_result:
     do
@@ -13260,20 +13326,20 @@ push_volume_info_result:
             t0:32 := t0:32
             mem64[stack + frame.l1] = t0
             r_s2 := a2
-        // @loc user/milotic/runner_core.hydro:2324
+        // @loc runner_core.hydro:2334
             t0 := r_s0
             mem64[stack + frame.l3] = t0
-        // @loc user/milotic/runner_core.hydro:2325
+        // @loc runner_core.hydro:2335
             a0 := r_s0
             a1 = 0
             a2 = 8
             invoke kcore.ktable_new
             t0 := r0
             r_s1 := t0
-        // @loc user/milotic/runner_core.hydro:2326
+        // @loc runner_core.hydro:2336
             t0 := r_s1
             if t0 == 0 then
-        // @loc user/milotic/runner_core.hydro:2327
+        // @loc runner_core.hydro:2337
             a0 = mem64[stack + frame.l3]
             a1 = mem64[stack + frame.l1]
             a2 = 0
@@ -13281,72 +13347,72 @@ push_volume_info_result:
             t0 := r0
             a0 := t0
             invoke kcore.kval_set_nil
-        // @loc user/milotic/runner_core.hydro:2328
+        // @loc runner_core.hydro:2338
             t0 = 1
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:2330
+        // @loc runner_core.hydro:2340
             a0 := r_s0
             a1 := r_s1
             invoke kcore.gc_push_root
-        // @loc user/milotic/runner_core.hydro:2331
+        // @loc runner_core.hydro:2341
             r_s3 = 4096
-        // @loc user/milotic/runner_core.hydro:2332
+        // @loc runner_core.hydro:2342
             t0 = 0
             mem64[stack + frame.l6] = t0
-        // @loc user/milotic/runner_core.hydro:2333
+        // @loc runner_core.hydro:2343
             t0 = 0
             mem64[stack + frame.l7] = t0
-        // @loc user/milotic/runner_core.hydro:2334
+        // @loc runner_core.hydro:2344
             r_s4 = 0
-        // @loc user/milotic/runner_core.hydro:2335
+        // @loc runner_core.hydro:2345
             t0 = 0
             mem64[stack + frame.l9] = t0
-        // @loc user/milotic/runner_core.hydro:2336
+        // @loc runner_core.hydro:2346
             t0 = 0
             mem64[stack + frame.l10] = t0
-        // @loc user/milotic/runner_core.hydro:2337
+        // @loc runner_core.hydro:2347
             t0 := r_s2
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:2338
+        // @loc runner_core.hydro:2348
             t0 = mem64[r_s2]
             mem64[stack + frame.l6] = t0
-        // @loc user/milotic/runner_core.hydro:2339
+        // @loc runner_core.hydro:2349
             t0 = mem64[r_s2 + 8]
             mem64[stack + frame.l7] = t0
-        // @loc user/milotic/runner_core.hydro:2340
+        // @loc runner_core.hydro:2350
             t0 = mem64[r_s2 + 16]
             r_s4 := t0
-        // @loc user/milotic/runner_core.hydro:2341
+        // @loc runner_core.hydro:2351
             t0 = mem64[r_s2 + 24]
             if t0 >u 0 then
-        // @loc user/milotic/runner_core.hydro:2342
+        // @loc runner_core.hydro:2352
             t0 = mem64[r_s2 + 24]
             r_s3 := t0
             end
-        // @loc user/milotic/runner_core.hydro:2344
+        // @loc runner_core.hydro:2354
             t0 = mem64[r_s2 + 32]
             mem64[stack + frame.l9] = t0
-        // @loc user/milotic/runner_core.hydro:2345
+        // @loc runner_core.hydro:2355
             t0 = mem64[r_s2 + 40]
             mem64[stack + frame.l10] = t0
             end
-        // @loc user/milotic/runner_core.hydro:2347
+        // @loc runner_core.hydro:2357
             t0 = 0
             mem64[stack + frame.l11] = t0
-        // @loc user/milotic/runner_core.hydro:2348
+        // @loc runner_core.hydro:2358
             if r_s4 >u 0 then
-        // @loc user/milotic/runner_core.hydro:2349
+        // @loc runner_core.hydro:2359
             t0 := r_s4
             t0 += r_s3
             t0 -= 1
             mem64[stack + frame.l11] = t0
             end
-        // @loc user/milotic/runner_core.hydro:2351
+        // @loc runner_core.hydro:2361
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_10684
+            addr.near @t0, _hstr_10742
             a2 := t0
             a3 = 11
             t0 = mem64[stack + frame.l6]
@@ -13358,10 +13424,10 @@ push_volume_info_result:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:2352
+        // @loc runner_core.hydro:2362
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_10694
+            addr.near @t0, _hstr_10752
             a2 := t0
             a3 = 10
             t0 = mem64[stack + frame.l7]
@@ -13373,10 +13439,10 @@ push_volume_info_result:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:2353
+        // @loc runner_core.hydro:2363
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_10704
+            addr.near @t0, _hstr_10762
             a2 := t0
             a3 = 10
             t0 := r_s4
@@ -13388,10 +13454,10 @@ push_volume_info_result:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:2354
+        // @loc runner_core.hydro:2364
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_10714
+            addr.near @t0, _hstr_10772
             a2 := t0
             a3 = 11
             t0 = mem64[stack + frame.l11]
@@ -13403,10 +13469,10 @@ push_volume_info_result:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:2355
+        // @loc runner_core.hydro:2365
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_10724
+            addr.near @t0, _hstr_10782
             a2 := t0
             a3 = 11
             t0 := r_s3
@@ -13418,10 +13484,10 @@ push_volume_info_result:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:2356
+        // @loc runner_core.hydro:2366
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_10734
+            addr.near @t0, _hstr_10792
             a2 := t0
             a3 = 21
             t0 := r_s3
@@ -13433,10 +13499,10 @@ push_volume_info_result:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:2357
+        // @loc runner_core.hydro:2367
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_10744
+            addr.near @t0, _hstr_10802
             a2 := t0
             a3 = 5
             t0 = mem64[stack + frame.l9]
@@ -13448,10 +13514,10 @@ push_volume_info_result:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:2358
+        // @loc runner_core.hydro:2368
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_10754
+            addr.near @t0, _hstr_10812
             a2 := t0
             a3 = 4
             t0 = mem64[stack + frame.l10]
@@ -13463,7 +13529,7 @@ push_volume_info_result:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:2359
+        // @loc runner_core.hydro:2369
             a0 = mem64[stack + frame.l3]
             a1 = mem64[stack + frame.l1]
             a2 = 0
@@ -13474,11 +13540,11 @@ push_volume_info_result:
             a1 := t0
             a0 = mem64[stack + frame.e0]
             invoke kcore.kval_set_table
-        // @loc user/milotic/runner_core.hydro:2360
+        // @loc runner_core.hydro:2370
             a0 := r_s0
             a1 = 1
             invoke kcore.gc_pop_roots
-        // @loc user/milotic/runner_core.hydro:2361
+        // @loc runner_core.hydro:2371
             t0 = 1
             r0 := t0
         .ret:
@@ -13486,9 +13552,9 @@ push_volume_info_result:
         ret
     end
 
-// @hydro-local dir_list_begin vm_ptr *u8 user/milotic/runner_core.hydro 2366 1 1 0 8 7
-// @hydro-local dir_list_begin arr *u8 user/milotic/runner_core.hydro 2367 1 0 0 8 6
-// @loc user/milotic/runner_core.hydro:2366
+// @hydro-local dir_list_begin vm_ptr *u8 runner_core.hydro 2376 1 1 0 8 7
+// @hydro-local dir_list_begin arr *u8 runner_core.hydro 2377 1 0 0 8 6
+// @loc runner_core.hydro:2376
 align 4
 dir_list_begin:
     do
@@ -13498,22 +13564,22 @@ dir_list_begin:
         let r_s0 @ abi.s0, r_s1 @ abi.s1
         frame save abi.lr, abi.s0, abi.s1, align 16
             r_s1 := a0
-        // @loc user/milotic/runner_core.hydro:2367
+        // @loc runner_core.hydro:2377
             a0 := r_s1
             a1 = 16
             a2 = 0
             invoke kcore.ktable_new
             t0 := r0
             r_s0 := t0
-        // @loc user/milotic/runner_core.hydro:2368
+        // @loc runner_core.hydro:2378
             t0 := r_s0
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:2369
+        // @loc runner_core.hydro:2379
             a0 := r_s1
             a1 := r_s0
             invoke kcore.gc_push_root
             end
-        // @loc user/milotic/runner_core.hydro:2371
+        // @loc runner_core.hydro:2381
             t0 := r_s0
             r0 := t0
         .ret:
@@ -13521,16 +13587,16 @@ dir_list_begin:
         ret
     end
 
-// @hydro-local dir_list_append vm_ptr *u8 user/milotic/runner_core.hydro 2374 1 0 0 8 7
-// @hydro-local dir_list_append arr *u8 user/milotic/runner_core.hydro 2374 0 0 0 8 3
-// @hydro-local dir_list_append item const*StorageListItem user/milotic/runner_core.hydro 2374 1 2 0 8 7
-// @hydro-local dir_list_append index_1based u64 user/milotic/runner_core.hydro 2374 0 0 8 8 3
-// @hydro-local dir_list_append nptr const*u8 user/milotic/runner_core.hydro 2378 1 3 0 8 6
-// @hydro-local dir_list_append nlen u64 user/milotic/runner_core.hydro 2379 1 4 0 8 6
-// @hydro-local dir_list_append is_app u32 user/milotic/runner_core.hydro 2380 0 0 16 4 2
-// @hydro-local dir_list_append row *u8 user/milotic/runner_core.hydro 2387 1 1 0 8 6
-// @hydro-local dir_list_append rv KValView user/milotic/runner_core.hydro 2396 0 0 24 16 2
-// @loc user/milotic/runner_core.hydro:2374
+// @hydro-local dir_list_append vm_ptr *u8 runner_core.hydro 2384 1 0 0 8 7
+// @hydro-local dir_list_append arr *u8 runner_core.hydro 2384 0 0 0 8 3
+// @hydro-local dir_list_append item const*StorageListItem runner_core.hydro 2384 1 2 0 8 7
+// @hydro-local dir_list_append index_1based u64 runner_core.hydro 2384 0 0 8 8 3
+// @hydro-local dir_list_append nptr const*u8 runner_core.hydro 2388 1 3 0 8 6
+// @hydro-local dir_list_append nlen u64 runner_core.hydro 2389 1 4 0 8 6
+// @hydro-local dir_list_append is_app u32 runner_core.hydro 2390 0 0 16 4 2
+// @hydro-local dir_list_append row *u8 runner_core.hydro 2397 1 1 0 8 6
+// @hydro-local dir_list_append rv KValView runner_core.hydro 2406 0 0 24 16 2
+// @loc runner_core.hydro:2384
 align 4
 dir_list_append:
     do
@@ -13543,84 +13609,84 @@ dir_list_append:
             mem64[stack + frame.l1] = a1
             r_s2 := a2
             mem64[stack + frame.l3] = a3
-        // @loc user/milotic/runner_core.hydro:2375
+        // @loc runner_core.hydro:2385
             t0 = mem64[stack + frame.l1]
             if t0 == 0 then
-                goto .L161
+                goto .L163
             end
             t0 := r_s2
             if t0 ~= 0 then
-                goto .L160
+                goto .L162
             end
-            .L161:
-        // @loc user/milotic/runner_core.hydro:2376
+            .L163:
+        // @loc runner_core.hydro:2386
             goto .ret
-            .L160:
-        // @loc user/milotic/runner_core.hydro:2378
+            .L162:
+        // @loc runner_core.hydro:2388
             t0 = mem64[r_s2]
             r_s3 := t0
-        // @loc user/milotic/runner_core.hydro:2379
+        // @loc runner_core.hydro:2389
             t0 = mem64[r_s2 + 8]
             r_s4 := t0
-        // @loc user/milotic/runner_core.hydro:2380
+        // @loc runner_core.hydro:2390
             t0 = 0
             mem64[stack + frame.l6] = t0
-        // @loc user/milotic/runner_core.hydro:2381
+        // @loc runner_core.hydro:2391
             t0 := r_s3
             if t0 == 0 then
-                goto .L162
+                goto .L164
             end
             if r_s4 <u 4 then
-                goto .L162
+                goto .L164
             end
-        // @loc user/milotic/runner_core.hydro:2382
+        // @loc runner_core.hydro:2392
             t0 := r_s4
             t0 -= 4
             t0 = mem8[r_s3 + t0]
             if t0 ~= 46 then
-                goto .L163
+                goto .L165
             end
             t0 := r_s4
             t0 -= 3
             t0 = mem8[r_s3 + t0]
             if t0 ~= 97 then
-                goto .L163
+                goto .L165
             end
             t0 := r_s4
             t0 -= 2
             t0 = mem8[r_s3 + t0]
             if t0 ~= 112 then
-                goto .L163
+                goto .L165
             end
             t0 := r_s4
             t0 -= 1
             t0 = mem8[r_s3 + t0]
             if t0 ~= 112 then
-                goto .L163
+                goto .L165
             end
-        // @loc user/milotic/runner_core.hydro:2383
+        // @loc runner_core.hydro:2393
             t0 = 1
             mem64[stack + frame.l6] = t0
-            .L163:
-            .L162:
-        // @loc user/milotic/runner_core.hydro:2387
+            .L165:
+            .L164:
+        // @loc runner_core.hydro:2397
             a0 := r_s0
             a1 = 0
             a2 = 6
             invoke kcore.ktable_new
             t0 := r0
             r_s1 := t0
-        // @loc user/milotic/runner_core.hydro:2388
+        // @loc runner_core.hydro:2398
             t0 := r_s1
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:2389
+        // @loc runner_core.hydro:2399
             a0 := r_s0
             a1 := r_s1
             invoke kcore.gc_push_root
-        // @loc user/milotic/runner_core.hydro:2390
+        // @loc runner_core.hydro:2400
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_10923
+            addr.near @t0, _hstr_10981
             a2 := t0
             a3 = 4
             t0 := r_s3
@@ -13640,10 +13706,10 @@ dir_list_append:
                 mov x5, @t0
             end
             invoke set_table_str_field
-        // @loc user/milotic/runner_core.hydro:2391
+        // @loc runner_core.hydro:2401
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_10932
+            addr.near @t0, _hstr_10990
             a2 := t0
             a3 = 6
             t0 = mem32[r_s2 + 32]
@@ -13655,10 +13721,10 @@ dir_list_append:
                 mov x4, @t0
             end
             invoke set_table_bool_field
-        // @loc user/milotic/runner_core.hydro:2392
+        // @loc runner_core.hydro:2402
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_10941
+            addr.near @t0, _hstr_10999
             a2 := t0
             a3 = 4
             t0 = mem64[r_s2 + 16]
@@ -13670,10 +13736,10 @@ dir_list_append:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:2393
+        // @loc runner_core.hydro:2403
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_10952
+            addr.near @t0, _hstr_11010
             a2 := t0
             a3 = 6
             t0 = mem64[stack + frame.l6]
@@ -13685,10 +13751,10 @@ dir_list_append:
                 mov x4, @t0
             end
             invoke set_table_bool_field
-        // @loc user/milotic/runner_core.hydro:2394
+        // @loc runner_core.hydro:2404
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_10960
+            addr.near @t0, _hstr_11018
             a2 := t0
             a3 = 11
             t0 = mem64[r_s2 + 24]
@@ -13700,13 +13766,13 @@ dir_list_append:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:2396
-        // @loc user/milotic/runner_core.hydro:2397
+        // @loc runner_core.hydro:2406
+        // @loc runner_core.hydro:2407
             addr_stack @t0, frame.l8
             a0 := t0
             a1 := r_s1
             invoke kcore.kval_set_table
-        // @loc user/milotic/runner_core.hydro:2398
+        // @loc runner_core.hydro:2408
             a0 := r_s0
             a1 = mem64[stack + frame.l1]
             t0 = mem64[stack + frame.l3]
@@ -13716,7 +13782,7 @@ dir_list_append:
             invoke kcore.ktable_set_int
             t0 := r0
             t0 = sext32(t0)
-        // @loc user/milotic/runner_core.hydro:2399
+        // @loc runner_core.hydro:2409
             a0 := r_s0
             a1 = 1
             invoke kcore.gc_pop_roots
@@ -13726,11 +13792,11 @@ dir_list_append:
         ret
     end
 
-// @hydro-local dir_list_finish vm_ptr *u8 user/milotic/runner_core.hydro 2403 1 0 0 8 7
-// @hydro-local dir_list_finish nargs u32 user/milotic/runner_core.hydro 2403 1 1 0 4 7
-// @hydro-local dir_list_finish arr *u8 user/milotic/runner_core.hydro 2403 1 2 0 8 7
-// @hydro-local dir_list_finish vm *VmView user/milotic/runner_core.hydro 2404 1 3 0 8 6
-// @loc user/milotic/runner_core.hydro:2403
+// @hydro-local dir_list_finish vm_ptr *u8 runner_core.hydro 2413 1 0 0 8 7
+// @hydro-local dir_list_finish nargs u32 runner_core.hydro 2413 1 1 0 4 7
+// @hydro-local dir_list_finish arr *u8 runner_core.hydro 2413 1 2 0 8 7
+// @hydro-local dir_list_finish vm *VmView runner_core.hydro 2414 1 3 0 8 6
+// @loc runner_core.hydro:2413
 align 4
 dir_list_finish:
     do
@@ -13743,13 +13809,13 @@ dir_list_finish:
             r_s1 := a1
             r_s1:32 := r_s1:32
             r_s2 := a2
-        // @loc user/milotic/runner_core.hydro:2404
+        // @loc runner_core.hydro:2414
             t0 := r_s0
             r_s3 := t0
-        // @loc user/milotic/runner_core.hydro:2405
+        // @loc runner_core.hydro:2415
             t0 := r_s2
             if t0 == 0 then
-        // @loc user/milotic/runner_core.hydro:2406
+        // @loc runner_core.hydro:2416
             a0 := r_s3
             a1 := r_s1
             a2 = 0
@@ -13757,12 +13823,12 @@ dir_list_finish:
             t0 := r0
             a0 := t0
             invoke kcore.kval_set_nil
-        // @loc user/milotic/runner_core.hydro:2407
+        // @loc runner_core.hydro:2417
             t0 = 1
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:2409
+        // @loc runner_core.hydro:2419
             a0 := r_s3
             a1 := r_s1
             a2 = 0
@@ -13773,11 +13839,11 @@ dir_list_finish:
             a1 := t0
             a0 = mem64[stack + frame.e0]
             invoke kcore.kval_set_table
-        // @loc user/milotic/runner_core.hydro:2410
+        // @loc runner_core.hydro:2420
             a0 := r_s0
             a1 = 1
             invoke kcore.gc_pop_roots
-        // @loc user/milotic/runner_core.hydro:2411
+        // @loc runner_core.hydro:2421
             t0 = 1
             r0 := t0
         .ret:
@@ -13785,11 +13851,11 @@ dir_list_finish:
         ret
     end
 
-// @hydro-local open_file_chooser_from_lua runner *RunnerState user/milotic/runner_core.hydro 2415 1 0 0 8 7
-// @hydro-local open_file_chooser_from_lua vm_ptr *u8 user/milotic/runner_core.hydro 2415 1 1 0 8 7
-// @hydro-local open_file_chooser_from_lua nargs u32 user/milotic/runner_core.hydro 2415 1 2 0 4 7
-// @hydro-local open_file_chooser_from_lua r u32 user/milotic/runner_core.hydro 2417 1 3 0 4 6
-// @loc user/milotic/runner_core.hydro:2415
+// @hydro-local open_file_chooser_from_lua runner *RunnerState runner_core.hydro 2425 1 0 0 8 7
+// @hydro-local open_file_chooser_from_lua vm_ptr *u8 runner_core.hydro 2425 1 1 0 8 7
+// @hydro-local open_file_chooser_from_lua nargs u32 runner_core.hydro 2425 1 2 0 4 7
+// @hydro-local open_file_chooser_from_lua r u32 runner_core.hydro 2427 1 3 0 4 6
+// @loc runner_core.hydro:2425
 align 4
 open_file_chooser_from_lua:
     do
@@ -13802,10 +13868,10 @@ open_file_chooser_from_lua:
             r_s1 := a1
             r_s2 := a2
             r_s2:32 := r_s2:32
-        // @loc user/milotic/runner_core.hydro:2416
+        // @loc runner_core.hydro:2426
             a0 := r_s0
             invoke sync_to_bridge
-        // @loc user/milotic/runner_core.hydro:2417
+        // @loc runner_core.hydro:2427
             t0 := r_s0
             t1 = 16736
             t0 += t1
@@ -13816,10 +13882,10 @@ open_file_chooser_from_lua:
             t0 := r0
             t0:32 := t0:32
             r_s3 := t0
-        // @loc user/milotic/runner_core.hydro:2418
+        // @loc runner_core.hydro:2428
             a0 := r_s0
             invoke sync_from_bridge
-        // @loc user/milotic/runner_core.hydro:2419
+        // @loc runner_core.hydro:2429
             t0 := r_s3
             r0 := t0
         .ret:
@@ -13827,8 +13893,8 @@ open_file_chooser_from_lua:
         ret
     end
 
-// @hydro-local chooser_list_begin runner *RunnerState user/milotic/runner_core.hydro 2423 1 0 0 8 7
-// @loc user/milotic/runner_core.hydro:2423
+// @hydro-local chooser_list_begin runner *RunnerState runner_core.hydro 2433 1 0 0 8 7
+// @loc runner_core.hydro:2433
 align 4
 chooser_list_begin:
     do
@@ -13838,7 +13904,7 @@ chooser_list_begin:
         let r_s0 @ abi.s0
         frame save abi.lr, abi.s0, align 16
             r_s0 := a0
-        // @loc user/milotic/runner_core.hydro:2424
+        // @loc runner_core.hydro:2434
             t0 := r_s0
             a0 := t0
             invoke milotic.file_chooser_clear_entries
@@ -13847,11 +13913,11 @@ chooser_list_begin:
         ret
     end
 
-// @hydro-local chooser_list_append runner *RunnerState user/milotic/runner_core.hydro 2427 1 0 0 8 7
-// @hydro-local chooser_list_append name_ptr const*u8 user/milotic/runner_core.hydro 2427 1 1 0 8 7
-// @hydro-local chooser_list_append name_len u64 user/milotic/runner_core.hydro 2427 1 2 0 8 7
-// @hydro-local chooser_list_append is_dir u32 user/milotic/runner_core.hydro 2427 1 3 0 4 7
-// @loc user/milotic/runner_core.hydro:2427
+// @hydro-local chooser_list_append runner *RunnerState runner_core.hydro 2437 1 0 0 8 7
+// @hydro-local chooser_list_append name_ptr const*u8 runner_core.hydro 2437 1 1 0 8 7
+// @hydro-local chooser_list_append name_len u64 runner_core.hydro 2437 1 2 0 8 7
+// @hydro-local chooser_list_append is_dir u32 runner_core.hydro 2437 1 3 0 4 7
+// @loc runner_core.hydro:2437
 align 4
 chooser_list_append:
     do
@@ -13865,7 +13931,7 @@ chooser_list_append:
             r_s2 := a2
             r_s3 := a3
             r_s3:32 := r_s3:32
-        // @loc user/milotic/runner_core.hydro:2428
+        // @loc runner_core.hydro:2438
             t0 := r_s0
             a0 := t0
             a1 := r_s1
@@ -13878,8 +13944,8 @@ chooser_list_append:
         ret
     end
 
-// @hydro-local chooser_list_finish runner *RunnerState user/milotic/runner_core.hydro 2431 1 0 0 8 7
-// @loc user/milotic/runner_core.hydro:2431
+// @hydro-local chooser_list_finish runner *RunnerState runner_core.hydro 2441 1 0 0 8 7
+// @loc runner_core.hydro:2441
 align 4
 chooser_list_finish:
     do
@@ -13889,14 +13955,14 @@ chooser_list_finish:
         let r_s0 @ abi.s0
         frame save abi.s0, locals(e0: u64), align 16
             r_s0 := a0
-        // @loc user/milotic/runner_core.hydro:2432
+        // @loc runner_core.hydro:2442
             t0 := r_s0
             t0 += 200
             mem64[stack + frame.e0] = t0
             t0 = 1
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc user/milotic/runner_core.hydro:2433
+        // @loc runner_core.hydro:2443
             t0 = 1
             mem32[r_s0 + 12680] = t0
         .ret:
@@ -13904,21 +13970,21 @@ chooser_list_finish:
         ret
     end
 
-// @hydro-local probe_vex_dims ptr const*u8 user/milotic/runner_core.hydro 2440 1 0 0 8 7
-// @hydro-local probe_vex_dims len u64 user/milotic/runner_core.hydro 2440 0 0 0 8 3
-// @hydro-local probe_vex_dims limit u64 user/milotic/runner_core.hydro 2442 1 3 0 8 6
-// @hydro-local probe_vex_dims i u64 user/milotic/runner_core.hydro 2444 0 0 8 8 2
-// @hydro-local probe_vex_dims at_start bool user/milotic/runner_core.hydro 2446 0 0 16 1 2
-// @hydro-local probe_vex_dims pb u8 user/milotic/runner_core.hydro 2448 0 0 24 1 2
-// @hydro-local probe_vex_dims p u64 user/milotic/runner_core.hydro 2452 1 2 0 8 6
-// @hydro-local probe_vex_dims vals [2]u32 user/milotic/runner_core.hydro 2453 0 0 32 8 2
-// @hydro-local probe_vex_dims vc u32 user/milotic/runner_core.hydro 2454 0 0 40 4 2
-// @hydro-local probe_vex_dims v u32 user/milotic/runner_core.hydro 2460 1 4 0 4 6
-// @hydro-local probe_vex_dims p u64 user/milotic/runner_core.hydro 2475 1 1 0 8 6
-// @hydro-local probe_vex_dims vals [4]u32 user/milotic/runner_core.hydro 2477 0 0 48 16 2
-// @hydro-local probe_vex_dims vc u32 user/milotic/runner_core.hydro 2478 0 0 64 4 2
-// @hydro-local probe_vex_dims v u32 user/milotic/runner_core.hydro 2484 0 0 72 4 2
-// @loc user/milotic/runner_core.hydro:2440
+// @hydro-local probe_vex_dims ptr const*u8 runner_core.hydro 2450 1 0 0 8 7
+// @hydro-local probe_vex_dims len u64 runner_core.hydro 2450 0 0 0 8 3
+// @hydro-local probe_vex_dims limit u64 runner_core.hydro 2452 1 3 0 8 6
+// @hydro-local probe_vex_dims i u64 runner_core.hydro 2454 0 0 8 8 2
+// @hydro-local probe_vex_dims at_start bool runner_core.hydro 2456 0 0 16 1 2
+// @hydro-local probe_vex_dims pb u8 runner_core.hydro 2458 0 0 24 1 2
+// @hydro-local probe_vex_dims p u64 runner_core.hydro 2462 1 2 0 8 6
+// @hydro-local probe_vex_dims vals [2]u32 runner_core.hydro 2463 0 0 32 8 2
+// @hydro-local probe_vex_dims vc u32 runner_core.hydro 2464 0 0 40 4 2
+// @hydro-local probe_vex_dims v u32 runner_core.hydro 2470 1 4 0 4 6
+// @hydro-local probe_vex_dims p u64 runner_core.hydro 2485 1 1 0 8 6
+// @hydro-local probe_vex_dims vals [4]u32 runner_core.hydro 2487 0 0 48 16 2
+// @hydro-local probe_vex_dims vc u32 runner_core.hydro 2488 0 0 64 4 2
+// @hydro-local probe_vex_dims v u32 runner_core.hydro 2494 0 0 72 4 2
+// @loc runner_core.hydro:2450
 align 4
 probe_vex_dims:
     do
@@ -13929,23 +13995,23 @@ probe_vex_dims:
         frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l1: u64, l3: u64, l4: u64, l5: u64, l7: u64, l8: u64, l11: u8[16], l12: u64, l13: u64, e0: u64), align 16
             r_s0 := a0
             mem64[stack + frame.l1] = a1
-        // @loc user/milotic/runner_core.hydro:2442
+        // @loc runner_core.hydro:2452
             r_s3 = mem64[stack + frame.l1]
-        // @loc user/milotic/runner_core.hydro:2443
+        // @loc runner_core.hydro:2453
             if r_s3 >u 256 then
             r_s3 = 256
             end
-        // @loc user/milotic/runner_core.hydro:2444
+        // @loc runner_core.hydro:2454
             t0 = 0
             mem64[stack + frame.l3] = t0
-        // @loc user/milotic/runner_core.hydro:2445
-            .L164:
+        // @loc runner_core.hydro:2455
+            .L166:
             t0 = mem64[stack + frame.l3]
             t0 += 7
             if t0 >=u r_s3 then
-                goto .L165
+                goto .L167
             end
-        // @loc user/milotic/runner_core.hydro:2446
+        // @loc runner_core.hydro:2456
             t0 = mem64[stack + frame.l3]
             t1 = 0
             if t0 == t1 then
@@ -13954,17 +14020,17 @@ probe_vex_dims:
                 t0 = 0
             end
             mem64[stack + frame.l4] = t0
-        // @loc user/milotic/runner_core.hydro:2447
+        // @loc runner_core.hydro:2457
             t0 = mem64[stack + frame.l4]
             if t0 ~= 0 then
-                goto .L166
+                goto .L168
             end
-        // @loc user/milotic/runner_core.hydro:2448
+        // @loc runner_core.hydro:2458
             t0 = mem64[stack + frame.l3]
             t0 -= 1
             t0 = mem8[r_s0 + t0]
             mem64[stack + frame.l5] = t0
-        // @loc user/milotic/runner_core.hydro:2449
+        // @loc runner_core.hydro:2459
             t0 = mem64[stack + frame.l5]
             t1 = 10
             if t0 == t1 then
@@ -13973,7 +14039,7 @@ probe_vex_dims:
                 t0 = 0
             end
             if t0 ~= 0 then
-                goto .L169
+                goto .L171
             end
             t0 = mem64[stack + frame.l5]
             t1 = 13
@@ -13982,9 +14048,9 @@ probe_vex_dims:
             else
                 t0 = 0
             end
-            .L169:
+            .L171:
             if t0 ~= 0 then
-                goto .L168
+                goto .L170
             end
             t0 = mem64[stack + frame.l5]
             t1 = 32
@@ -13993,9 +14059,9 @@ probe_vex_dims:
             else
                 t0 = 0
             end
-            .L168:
+            .L170:
             if t0 ~= 0 then
-                goto .L167
+                goto .L169
             end
             t0 = mem64[stack + frame.l5]
             t1 = 9
@@ -14004,13 +14070,13 @@ probe_vex_dims:
             else
                 t0 = 0
             end
-            .L167:
+            .L169:
             mem64[stack + frame.l4] = t0
-            .L166:
-        // @loc user/milotic/runner_core.hydro:2451
+            .L168:
+        // @loc runner_core.hydro:2461
             t0 = mem64[stack + frame.l4]
             if t0 == 0 then
-                goto .L170
+                goto .L172
             end
             t0 := r_s0
             mem64[stack + frame.e0] = t0
@@ -14019,81 +14085,63 @@ probe_vex_dims:
             t0 += t1
             a0 := t0
             a1 = 6
-            addr.near @t0, _hstr_11208
+            addr.near @t0, _hstr_11266
             a2 := t0
             a3 = 6
             invoke mtypes.bytes_equal
             t0 := r0
             if t0 == 0 then
-                goto .L170
+                goto .L172
             end
             t0 = mem64[stack + frame.l3]
             t0 += 6
             t0 = mem8[r_s0 + t0]
             if t0 == 32 then
-                goto .L171
+                goto .L173
             end
             t0 = mem64[stack + frame.l3]
             t0 += 6
             t0 = mem8[r_s0 + t0]
             if t0 ~= 9 then
-                goto .L170
+                goto .L172
             end
-            .L171:
-        // @loc user/milotic/runner_core.hydro:2452
+            .L173:
+        // @loc runner_core.hydro:2462
             t0 = mem64[stack + frame.l3]
             t0 += 6
             r_s2 := t0
-        // @loc user/milotic/runner_core.hydro:2453
-        // @loc user/milotic/runner_core.hydro:2454
+        // @loc runner_core.hydro:2463
+        // @loc runner_core.hydro:2464
             t0 = 0
             mem64[stack + frame.l8] = t0
-        // @loc user/milotic/runner_core.hydro:2455
-            .L172:
-            if r_s2 >=u r_s3 then
-                goto .L173
-            end
-            t0 = mem64[stack + frame.l8]
-            if t0 >=u 2 then
-                goto .L173
-            end
-        // @loc user/milotic/runner_core.hydro:2456
+        // @loc runner_core.hydro:2465
             .L174:
             if r_s2 >=u r_s3 then
                 goto .L175
             end
+            t0 = mem64[stack + frame.l8]
+            if t0 >=u 2 then
+                goto .L175
+            end
+        // @loc runner_core.hydro:2466
+            .L176:
+            if r_s2 >=u r_s3 then
+                goto .L177
+            end
             t0 = mem8[r_s0 + r_s2]
             if t0 == 32 then
-                goto .L176
+                goto .L178
             end
             t0 = mem8[r_s0 + r_s2]
             if t0 ~= 9 then
-                goto .L175
-            end
-            .L176:
-        // @loc user/milotic/runner_core.hydro:2457
-            r_s2 += 1
-            goto .L174
-            .L175:
-        // @loc user/milotic/runner_core.hydro:2459
-            if r_s2 >=u r_s3 then
-                goto .L178
-            end
-            t0 = mem8[r_s0 + r_s2]
-            if t0 <u 48 then
-                goto .L178
-            end
-            t0 = mem8[r_s0 + r_s2]
-            if t0 <=u 57 then
                 goto .L177
             end
             .L178:
-            goto .L173
+        // @loc runner_core.hydro:2467
+            r_s2 += 1
+            goto .L176
             .L177:
-        // @loc user/milotic/runner_core.hydro:2460
-            r_s4 = 0
-        // @loc user/milotic/runner_core.hydro:2461
-            .L179:
+        // @loc runner_core.hydro:2469
             if r_s2 >=u r_s3 then
                 goto .L180
             end
@@ -14102,10 +14150,28 @@ probe_vex_dims:
                 goto .L180
             end
             t0 = mem8[r_s0 + r_s2]
-            if t0 >u 57 then
-                goto .L180
+            if t0 <=u 57 then
+                goto .L179
             end
-        // @loc user/milotic/runner_core.hydro:2462
+            .L180:
+            goto .L175
+            .L179:
+        // @loc runner_core.hydro:2470
+            r_s4 = 0
+        // @loc runner_core.hydro:2471
+            .L181:
+            if r_s2 >=u r_s3 then
+                goto .L182
+            end
+            t0 = mem8[r_s0 + r_s2]
+            if t0 <u 48 then
+                goto .L182
+            end
+            t0 = mem8[r_s0 + r_s2]
+            if t0 >u 57 then
+                goto .L182
+            end
+        // @loc runner_core.hydro:2472
             t0 := r_s4
             t1 = 10
             t0 *= t1
@@ -14120,36 +14186,36 @@ probe_vex_dims:
             t0 += t1
             t0:32 := t0:32
             r_s4 := t0
-        // @loc user/milotic/runner_core.hydro:2463
-            r_s2 += 1
-            goto .L179
-            .L180:
-        // @loc user/milotic/runner_core.hydro:2465
-            .L181:
-            if r_s2 >=u r_s3 then
-                goto .L182
-            end
-            t0 = mem8[r_s0 + r_s2]
-            if t0 == 32 then
-                goto .L182
-            end
-            t0 = mem8[r_s0 + r_s2]
-            if t0 == 9 then
-                goto .L182
-            end
-            t0 = mem8[r_s0 + r_s2]
-            if t0 == 10 then
-                goto .L182
-            end
-            t0 = mem8[r_s0 + r_s2]
-            if t0 == 13 then
-                goto .L182
-            end
-        // @loc user/milotic/runner_core.hydro:2466
+        // @loc runner_core.hydro:2473
             r_s2 += 1
             goto .L181
             .L182:
-        // @loc user/milotic/runner_core.hydro:2468
+        // @loc runner_core.hydro:2475
+            .L183:
+            if r_s2 >=u r_s3 then
+                goto .L184
+            end
+            t0 = mem8[r_s0 + r_s2]
+            if t0 == 32 then
+                goto .L184
+            end
+            t0 = mem8[r_s0 + r_s2]
+            if t0 == 9 then
+                goto .L184
+            end
+            t0 = mem8[r_s0 + r_s2]
+            if t0 == 10 then
+                goto .L184
+            end
+            t0 = mem8[r_s0 + r_s2]
+            if t0 == 13 then
+                goto .L184
+            end
+        // @loc runner_core.hydro:2476
+            r_s2 += 1
+            goto .L183
+            .L184:
+        // @loc runner_core.hydro:2478
             addr_stack @t0, frame.l7
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l8]
@@ -14160,29 +14226,29 @@ probe_vex_dims:
             t0 := r_s4
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc user/milotic/runner_core.hydro:2469
+        // @loc runner_core.hydro:2479
             t0 = mem64[stack + frame.l8]
             t0 += 1
             t0:32 := t0:32
             mem64[stack + frame.l8] = t0
-            goto .L172
-            .L173:
-        // @loc user/milotic/runner_core.hydro:2471
+            goto .L174
+            .L175:
+        // @loc runner_core.hydro:2481
             t0 = mem64[stack + frame.l8]
             if t0 ~= 2 then
-                goto .L183
+                goto .L185
             end
             addr_stack @t0, frame.l7
             t0 = mem32[t0]
             if t0 <=u 0 then
-                goto .L183
+                goto .L185
             end
             addr_stack @t0, frame.l7
             t0 = mem32[t0 + 4]
             if t0 <=u 0 then
-                goto .L183
+                goto .L185
             end
-        // @loc user/milotic/runner_core.hydro:2472
+        // @loc runner_core.hydro:2482
             addr_stack @t0, frame.l7
             t0 = mem32[t0]
             mem64[stack + frame.e0] = t0
@@ -14191,13 +14257,13 @@ probe_vex_dims:
             r1 := t0
             r0 = mem64[stack + frame.e0]
             goto .ret
-            .L183:
-            goto .L184
-            .L170:
-        // @loc user/milotic/runner_core.hydro:2474
+            .L185:
+            goto .L186
+            .L172:
+        // @loc runner_core.hydro:2484
             t0 = mem64[stack + frame.l4]
             if t0 == 0 then
-                goto .L185
+                goto .L187
             end
             t0 := r_s0
             mem64[stack + frame.e0] = t0
@@ -14206,77 +14272,58 @@ probe_vex_dims:
             t0 += t1
             a0 := t0
             a1 = 7
-            addr.near @t0, _hstr_11398
+            addr.near @t0, _hstr_11456
             a2 := t0
             a3 = 7
             invoke mtypes.bytes_equal
             t0 := r0
             if t0 == 0 then
-                goto .L185
+                goto .L187
             end
-        // @loc user/milotic/runner_core.hydro:2475
+        // @loc runner_core.hydro:2485
             t0 = mem64[stack + frame.l3]
             t0 += 7
             r_s1 := t0
-        // @loc user/milotic/runner_core.hydro:2477
-        // @loc user/milotic/runner_core.hydro:2478
+        // @loc runner_core.hydro:2487
+        // @loc runner_core.hydro:2488
             t0 = 0
             mem64[stack + frame.l12] = t0
-        // @loc user/milotic/runner_core.hydro:2479
-            .L186:
-            if r_s1 >=u r_s3 then
-                goto .L187
-            end
-            t0 = mem64[stack + frame.l12]
-            if t0 >=u 4 then
-                goto .L187
-            end
-        // @loc user/milotic/runner_core.hydro:2480
+        // @loc runner_core.hydro:2489
             .L188:
             if r_s1 >=u r_s3 then
                 goto .L189
             end
+            t0 = mem64[stack + frame.l12]
+            if t0 >=u 4 then
+                goto .L189
+            end
+        // @loc runner_core.hydro:2490
+            .L190:
+            if r_s1 >=u r_s3 then
+                goto .L191
+            end
             t0 = mem8[r_s0 + r_s1]
             if t0 == 32 then
-                goto .L190
+                goto .L192
             end
             t0 = mem8[r_s0 + r_s1]
             if t0 == 9 then
-                goto .L190
+                goto .L192
             end
             t0 = mem8[r_s0 + r_s1]
             if t0 == 45 then
-                goto .L190
+                goto .L192
             end
             t0 = mem8[r_s0 + r_s1]
             if t0 ~= 46 then
-                goto .L189
-            end
-            .L190:
-        // @loc user/milotic/runner_core.hydro:2481
-            r_s1 += 1
-            goto .L188
-            .L189:
-        // @loc user/milotic/runner_core.hydro:2483
-            if r_s1 >=u r_s3 then
-                goto .L192
-            end
-            t0 = mem8[r_s0 + r_s1]
-            if t0 <u 48 then
-                goto .L192
-            end
-            t0 = mem8[r_s0 + r_s1]
-            if t0 <=u 57 then
                 goto .L191
             end
             .L192:
-            goto .L187
+        // @loc runner_core.hydro:2491
+            r_s1 += 1
+            goto .L190
             .L191:
-        // @loc user/milotic/runner_core.hydro:2484
-            t0 = 0
-            mem64[stack + frame.l13] = t0
-        // @loc user/milotic/runner_core.hydro:2485
-            .L193:
+        // @loc runner_core.hydro:2493
             if r_s1 >=u r_s3 then
                 goto .L194
             end
@@ -14285,10 +14332,29 @@ probe_vex_dims:
                 goto .L194
             end
             t0 = mem8[r_s0 + r_s1]
-            if t0 >u 57 then
-                goto .L194
+            if t0 <=u 57 then
+                goto .L193
             end
-        // @loc user/milotic/runner_core.hydro:2486
+            .L194:
+            goto .L189
+            .L193:
+        // @loc runner_core.hydro:2494
+            t0 = 0
+            mem64[stack + frame.l13] = t0
+        // @loc runner_core.hydro:2495
+            .L195:
+            if r_s1 >=u r_s3 then
+                goto .L196
+            end
+            t0 = mem8[r_s0 + r_s1]
+            if t0 <u 48 then
+                goto .L196
+            end
+            t0 = mem8[r_s0 + r_s1]
+            if t0 >u 57 then
+                goto .L196
+            end
+        // @loc runner_core.hydro:2496
             t0 = mem64[stack + frame.l13]
             t1 = 10
             t0 *= t1
@@ -14303,36 +14369,36 @@ probe_vex_dims:
             t0 += t1
             t0:32 := t0:32
             mem64[stack + frame.l13] = t0
-        // @loc user/milotic/runner_core.hydro:2487
-            r_s1 += 1
-            goto .L193
-            .L194:
-        // @loc user/milotic/runner_core.hydro:2489
-            .L195:
-            if r_s1 >=u r_s3 then
-                goto .L196
-            end
-            t0 = mem8[r_s0 + r_s1]
-            if t0 == 32 then
-                goto .L196
-            end
-            t0 = mem8[r_s0 + r_s1]
-            if t0 == 9 then
-                goto .L196
-            end
-            t0 = mem8[r_s0 + r_s1]
-            if t0 == 10 then
-                goto .L196
-            end
-            t0 = mem8[r_s0 + r_s1]
-            if t0 == 13 then
-                goto .L196
-            end
-        // @loc user/milotic/runner_core.hydro:2490
+        // @loc runner_core.hydro:2497
             r_s1 += 1
             goto .L195
             .L196:
-        // @loc user/milotic/runner_core.hydro:2492
+        // @loc runner_core.hydro:2499
+            .L197:
+            if r_s1 >=u r_s3 then
+                goto .L198
+            end
+            t0 = mem8[r_s0 + r_s1]
+            if t0 == 32 then
+                goto .L198
+            end
+            t0 = mem8[r_s0 + r_s1]
+            if t0 == 9 then
+                goto .L198
+            end
+            t0 = mem8[r_s0 + r_s1]
+            if t0 == 10 then
+                goto .L198
+            end
+            t0 = mem8[r_s0 + r_s1]
+            if t0 == 13 then
+                goto .L198
+            end
+        // @loc runner_core.hydro:2500
+            r_s1 += 1
+            goto .L197
+            .L198:
+        // @loc runner_core.hydro:2502
             addr_stack @t0, frame.l11
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l12]
@@ -14343,29 +14409,29 @@ probe_vex_dims:
             t0 = mem64[stack + frame.l13]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc user/milotic/runner_core.hydro:2493
+        // @loc runner_core.hydro:2503
             t0 = mem64[stack + frame.l12]
             t0 += 1
             t0:32 := t0:32
             mem64[stack + frame.l12] = t0
-            goto .L186
-            .L187:
-        // @loc user/milotic/runner_core.hydro:2495
+            goto .L188
+            .L189:
+        // @loc runner_core.hydro:2505
             t0 = mem64[stack + frame.l12]
             if t0 ~= 4 then
-                goto .L197
+                goto .L199
             end
             addr_stack @t0, frame.l11
             t0 = mem32[t0 + 8]
             if t0 <=u 0 then
-                goto .L197
+                goto .L199
             end
             addr_stack @t0, frame.l11
             t0 = mem32[t0 + 12]
             if t0 <=u 0 then
-                goto .L197
+                goto .L199
             end
-        // @loc user/milotic/runner_core.hydro:2496
+        // @loc runner_core.hydro:2506
             addr_stack @t0, frame.l11
             t0 = mem32[t0 + 8]
             mem64[stack + frame.e0] = t0
@@ -14374,16 +14440,16 @@ probe_vex_dims:
             r1 := t0
             r0 = mem64[stack + frame.e0]
             goto .ret
-            .L197:
-            .L185:
-            .L184:
-        // @loc user/milotic/runner_core.hydro:2499
+            .L199:
+            .L187:
+            .L186:
+        // @loc runner_core.hydro:2509
             t0 = mem64[stack + frame.l3]
             t0 += 1
             mem64[stack + frame.l3] = t0
-            goto .L164
-            .L165:
-        // @loc user/milotic/runner_core.hydro:2501
+            goto .L166
+            .L167:
+        // @loc runner_core.hydro:2511
             t0 = 64
             mem64[stack + frame.e0] = t0
             t0 = 64
@@ -14394,12 +14460,12 @@ probe_vex_dims:
         ret
     end
 
-// @hydro-local parse_media_fit_val v const*KValView user/milotic/runner_core.hydro 2504 1 1 0 8 7
-// @hydro-local parse_media_fit_val sp const*u8 user/milotic/runner_core.hydro 2506 1 0 0 8 6
-// @hydro-local parse_media_fit_val sl u64 user/milotic/runner_core.hydro 2506 1 2 0 8 6
-// @hydro-local parse_media_fit_val iv i64 user/milotic/runner_core.hydro 2520 1 3 0 8 6
-// @hydro-local parse_media_fit_val iv i64 user/milotic/runner_core.hydro 2524 1 4 0 8 6
-// @loc user/milotic/runner_core.hydro:2504
+// @hydro-local parse_media_fit_val v const*KValView runner_core.hydro 2514 1 1 0 8 7
+// @hydro-local parse_media_fit_val sp const*u8 runner_core.hydro 2516 1 0 0 8 6
+// @hydro-local parse_media_fit_val sl u64 runner_core.hydro 2516 1 2 0 8 6
+// @hydro-local parse_media_fit_val iv i64 runner_core.hydro 2530 1 3 0 8 6
+// @hydro-local parse_media_fit_val iv i64 runner_core.hydro 2534 1 4 0 8 6
+// @loc runner_core.hydro:2514
 align 4
 parse_media_fit_val:
     do
@@ -14409,58 +14475,58 @@ parse_media_fit_val:
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
         frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, align 16
             r_s1 := a0
-        // @loc user/milotic/runner_core.hydro:2505
+        // @loc runner_core.hydro:2515
             t0 = mem32[r_s1]
             if t0 == 4 then
-        // @loc user/milotic/runner_core.hydro:2506
+        // @loc runner_core.hydro:2516
             a0 := r_s1
             invoke extract_str
             r_s0 := r0
             r_s2 := r1
-        // @loc user/milotic/runner_core.hydro:2507
+        // @loc runner_core.hydro:2517
             t0 := r_s0
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:2508
+        // @loc runner_core.hydro:2518
             a0 := r_s0
             a1 := r_s2
-            addr.near @t0, _hstr_11611
+            addr.near @t0, _hstr_11669
             a2 := t0
             a3 = 14
             invoke mtypes.bytes_equal
             t0 := r0
             if t0 ~= 0 then
-                goto .L199
+                goto .L201
             end
             a0 := r_s0
             a1 := r_s2
-            addr.near @t0, _hstr_11618
+            addr.near @t0, _hstr_11676
             a2 := t0
             a3 = 6
             invoke mtypes.bytes_equal
             t0 := r0
             if t0 == 0 then
-                goto .L198
+                goto .L200
             end
-            .L199:
-        // @loc user/milotic/runner_core.hydro:2509
+            .L201:
+        // @loc runner_core.hydro:2519
             t0 = 0
             t1 = 128
             t0 |= t1
             t0:32 := t0:32
             r0 := t0
             goto .ret
-            goto .L200
-            .L198:
-        // @loc user/milotic/runner_core.hydro:2510
+            goto .L202
+            .L200:
+        // @loc runner_core.hydro:2520
             a0 := r_s0
             a1 := r_s2
-            addr.near @t0, _hstr_11635
+            addr.near @t0, _hstr_11693
             a2 := t0
             a3 = 12
             invoke mtypes.bytes_equal
             t0 := r0
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:2511
+        // @loc runner_core.hydro:2521
             t0 = 1
             t1 = 128
             t0 |= t1
@@ -14468,74 +14534,74 @@ parse_media_fit_val:
             r0 := t0
             goto .ret
             else
-        // @loc user/milotic/runner_core.hydro:2512
+        // @loc runner_core.hydro:2522
             a0 := r_s0
             a1 := r_s2
-            addr.near @t0, _hstr_11651
+            addr.near @t0, _hstr_11709
             a2 := t0
             a3 = 5
             invoke mtypes.bytes_equal
             t0 := r0
             if t0 ~= 0 then
-                goto .L202
+                goto .L204
             end
             a0 := r_s0
             a1 := r_s2
-            addr.near @t0, _hstr_11658
+            addr.near @t0, _hstr_11716
             a2 := t0
             a3 = 4
             invoke mtypes.bytes_equal
             t0 := r0
             if t0 == 0 then
-                goto .L201
+                goto .L203
             end
-            .L202:
-        // @loc user/milotic/runner_core.hydro:2513
+            .L204:
+        // @loc runner_core.hydro:2523
             t0 = 1
             t0:32 := t0:32
             r0 := t0
             goto .ret
-            goto .L203
-            .L201:
-        // @loc user/milotic/runner_core.hydro:2514
+            goto .L205
+            .L203:
+        // @loc runner_core.hydro:2524
             a0 := r_s0
             a1 := r_s2
-            addr.near @t0, _hstr_11672
+            addr.near @t0, _hstr_11730
             a2 := t0
             a3 = 8
             invoke mtypes.bytes_equal
             t0 := r0
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:2515
+        // @loc runner_core.hydro:2525
             t0 = 2
             t0:32 := t0:32
             r0 := t0
             goto .ret
             end
-            .L203:
+            .L205:
             end
-            .L200:
+            .L202:
             end
-        // @loc user/milotic/runner_core.hydro:2518
+        // @loc runner_core.hydro:2528
             t0 = 0
             t0:32 := t0:32
             r0 := t0
             goto .ret
             else
-        // @loc user/milotic/runner_core.hydro:2519
+        // @loc runner_core.hydro:2529
             t0 = mem32[r_s1]
             if t0 == 2 then
-        // @loc user/milotic/runner_core.hydro:2520
+        // @loc runner_core.hydro:2530
             t0 = mem64[r_s1 + 8]
             r_s3 := t0
-        // @loc user/milotic/runner_core.hydro:2521
+        // @loc runner_core.hydro:2531
             if r_s3 == 1 then
             t0 = 1
             t0:32 := t0:32
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:2522
+        // @loc runner_core.hydro:2532
             if r_s3 == 2 then
             t0 = 2
             t0:32 := t0:32
@@ -14543,23 +14609,23 @@ parse_media_fit_val:
             goto .ret
             end
             else
-        // @loc user/milotic/runner_core.hydro:2523
+        // @loc runner_core.hydro:2533
             t0 = mem32[r_s1]
             if t0 == 3 then
-        // @loc user/milotic/runner_core.hydro:2524
+        // @loc runner_core.hydro:2534
             t0 = mem64[r_s1 + 8]
             a0 := t0
             invoke krt.rt_f64_to_i64
             t0 := r0
             r_s4 := t0
-        // @loc user/milotic/runner_core.hydro:2525
+        // @loc runner_core.hydro:2535
             if r_s4 == 1 then
             t0 = 1
             t0:32 := t0:32
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:2526
+        // @loc runner_core.hydro:2536
             if r_s4 == 2 then
             t0 = 2
             t0:32 := t0:32
@@ -14569,7 +14635,7 @@ parse_media_fit_val:
             end
             end
             end
-        // @loc user/milotic/runner_core.hydro:2528
+        // @loc runner_core.hydro:2538
             t0 = 0
             t0:32 := t0:32
             r0 := t0
@@ -14578,9 +14644,9 @@ parse_media_fit_val:
         ret
     end
 
-// @hydro-local extract_opt_dim v const*KValView user/milotic/runner_core.hydro 2531 1 1 0 8 7
-// @hydro-local extract_opt_dim iv i64 user/milotic/runner_core.hydro 2532 1 0 0 8 6
-// @loc user/milotic/runner_core.hydro:2531
+// @hydro-local extract_opt_dim v const*KValView runner_core.hydro 2541 1 1 0 8 7
+// @hydro-local extract_opt_dim iv i64 runner_core.hydro 2542 1 0 0 8 6
+// @loc runner_core.hydro:2541
 align 4
 extract_opt_dim:
     do
@@ -14590,43 +14656,43 @@ extract_opt_dim:
         let r_s0 @ abi.s0, r_s1 @ abi.s1
         frame save abi.lr, abi.s0, abi.s1, align 16
             r_s1 := a0
-        // @loc user/milotic/runner_core.hydro:2532
+        // @loc runner_core.hydro:2542
             r_s0 = 0
-        // @loc user/milotic/runner_core.hydro:2533
+        // @loc runner_core.hydro:2543
             t0 = mem32[r_s1]
             if t0 == 2 then
-        // @loc user/milotic/runner_core.hydro:2534
+        // @loc runner_core.hydro:2544
             t0 = mem64[r_s1 + 8]
             r_s0 := t0
             else
-        // @loc user/milotic/runner_core.hydro:2535
+        // @loc runner_core.hydro:2545
             t0 = mem32[r_s1]
             if t0 == 3 then
-        // @loc user/milotic/runner_core.hydro:2536
+        // @loc runner_core.hydro:2546
             t0 = mem64[r_s1 + 8]
             a0 := t0
             invoke krt.rt_f64_to_i64
             t0 := r0
             r_s0 := t0
             else
-        // @loc user/milotic/runner_core.hydro:2538
+        // @loc runner_core.hydro:2548
             t0 = 0
             r0 := t0
             goto .ret
             end
             end
-        // @loc user/milotic/runner_core.hydro:2540
+        // @loc runner_core.hydro:2550
             if r_s0 <=s 0 then
             t0 = 0
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:2541
+        // @loc runner_core.hydro:2551
             t0 = 4096
             if r_s0 >s t0 then
             r_s0 = 4096
             end
-        // @loc user/milotic/runner_core.hydro:2542
+        // @loc runner_core.hydro:2552
             t0 := r_s0
             t0:32 := t0:32
             r0 := t0
@@ -14635,9 +14701,9 @@ extract_opt_dim:
         ret
     end
 
-// @hydro-local extract_opt_tilt v const*KValView user/milotic/runner_core.hydro 2545 1 1 0 8 7
-// @hydro-local extract_opt_tilt iv i64 user/milotic/runner_core.hydro 2546 1 0 0 8 6
-// @loc user/milotic/runner_core.hydro:2545
+// @hydro-local extract_opt_tilt v const*KValView runner_core.hydro 2555 1 1 0 8 7
+// @hydro-local extract_opt_tilt iv i64 runner_core.hydro 2556 1 0 0 8 6
+// @loc runner_core.hydro:2555
 align 4
 extract_opt_tilt:
     do
@@ -14647,32 +14713,32 @@ extract_opt_tilt:
         let r_s0 @ abi.s0, r_s1 @ abi.s1
         frame save abi.lr, abi.s0, abi.s1, locals(e0: u64), align 16
             r_s1 := a0
-        // @loc user/milotic/runner_core.hydro:2546
+        // @loc runner_core.hydro:2556
             r_s0 = 0
-        // @loc user/milotic/runner_core.hydro:2547
+        // @loc runner_core.hydro:2557
             t0 = mem32[r_s1]
             if t0 == 2 then
-        // @loc user/milotic/runner_core.hydro:2548
+        // @loc runner_core.hydro:2558
             t0 = mem64[r_s1 + 8]
             r_s0 := t0
             else
-        // @loc user/milotic/runner_core.hydro:2549
+        // @loc runner_core.hydro:2559
             t0 = mem32[r_s1]
             if t0 == 3 then
-        // @loc user/milotic/runner_core.hydro:2550
+        // @loc runner_core.hydro:2560
             t0 = mem64[r_s1 + 8]
             a0 := t0
             invoke krt.rt_f64_to_i64
             t0 := r0
             r_s0 := t0
             else
-        // @loc user/milotic/runner_core.hydro:2552
+        // @loc runner_core.hydro:2562
             t0 = 0
             r0 := t0
             goto .ret
             end
             end
-        // @loc user/milotic/runner_core.hydro:2554
+        // @loc runner_core.hydro:2564
             t0 = 450
             t0 = -t0
             if r_s0 <s t0 then
@@ -14680,11 +14746,11 @@ extract_opt_tilt:
             t0 = -t0
             r_s0 := t0
             end
-        // @loc user/milotic/runner_core.hydro:2555
+        // @loc runner_core.hydro:2565
             if r_s0 >s 450 then
             r_s0 = 450
             end
-        // @loc user/milotic/runner_core.hydro:2556
+        // @loc runner_core.hydro:2566
             t0 := r_s0
             t0 = sext32(t0)
             r0 := t0
@@ -14693,15 +14759,15 @@ extract_opt_tilt:
         ret
     end
 
-// @hydro-local extract_media_load_args runner const*RunnerState user/milotic/runner_core.hydro 2560 0 0 0 8 3
-// @hydro-local extract_media_load_args vm_ptr *u8 user/milotic/runner_core.hydro 2560 1 3 0 8 7
-// @hydro-local extract_media_load_args nargs u32 user/milotic/runner_core.hydro 2560 1 1 0 4 7
-// @hydro-local extract_media_load_args path_buf *u8 user/milotic/runner_core.hydro 2560 0 0 8 8 3
-// @hydro-local extract_media_load_args path_cap u64 user/milotic/runner_core.hydro 2560 0 0 16 8 3
-// @hydro-local extract_media_load_args out_args *MediaLoadArgs user/milotic/runner_core.hydro 2560 1 0 0 8 7
-// @hydro-local extract_media_load_args vm *VmView user/milotic/runner_core.hydro 2571 1 2 0 8 6
-// @hydro-local extract_media_load_args nid i32 user/milotic/runner_core.hydro 2572 1 4 0 4 6
-// @loc user/milotic/runner_core.hydro:2560
+// @hydro-local extract_media_load_args runner const*RunnerState runner_core.hydro 2570 0 0 0 8 3
+// @hydro-local extract_media_load_args vm_ptr *u8 runner_core.hydro 2570 1 3 0 8 7
+// @hydro-local extract_media_load_args nargs u32 runner_core.hydro 2570 1 1 0 4 7
+// @hydro-local extract_media_load_args path_buf *u8 runner_core.hydro 2570 0 0 8 8 3
+// @hydro-local extract_media_load_args path_cap u64 runner_core.hydro 2570 0 0 16 8 3
+// @hydro-local extract_media_load_args out_args *MediaLoadArgs runner_core.hydro 2570 1 0 0 8 7
+// @hydro-local extract_media_load_args vm *VmView runner_core.hydro 2581 1 2 0 8 6
+// @hydro-local extract_media_load_args nid i32 runner_core.hydro 2582 1 4 0 4 6
+// @loc runner_core.hydro:2570
 align 4
 extract_media_load_args:
     do
@@ -14728,41 +14794,41 @@ extract_media_load_args:
             r_s1 := a2
             r_s1:32 := r_s1:32
             mem64[stack + frame.l3] = a3
-        // @loc user/milotic/runner_core.hydro:2561
+        // @loc runner_core.hydro:2571
             t0 = 1
             t0 = -t0
             t0 = sext32(t0)
             mem32[r_s0] = t0
-        // @loc user/milotic/runner_core.hydro:2562
+        // @loc runner_core.hydro:2572
             t0 = 0
             mem32[r_s0 + 4] = t0
-        // @loc user/milotic/runner_core.hydro:2563
+        // @loc runner_core.hydro:2573
             t0 = 0
             mem32[r_s0 + 8] = t0
-        // @loc user/milotic/runner_core.hydro:2564
+        // @loc runner_core.hydro:2574
             t0 = 0
             t0:32 := t0:32
             mem32[r_s0 + 12] = t0
-        // @loc user/milotic/runner_core.hydro:2565
+        // @loc runner_core.hydro:2575
             t0 = 0
             mem64[r_s0 + 16] = t0
-        // @loc user/milotic/runner_core.hydro:2566
+        // @loc runner_core.hydro:2576
             t0 = 0
             mem32[r_s0 + 24] = t0
-        // @loc user/milotic/runner_core.hydro:2567
+        // @loc runner_core.hydro:2577
             t0 = 0
             mem32[r_s0 + 28] = t0
-        // @loc user/milotic/runner_core.hydro:2568
+        // @loc runner_core.hydro:2578
             if r_s1 <u 2 then
-        // @loc user/milotic/runner_core.hydro:2569
+        // @loc runner_core.hydro:2579
             t0 = 0
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:2571
+        // @loc runner_core.hydro:2581
             t0 := r_s3
             r_s2 := t0
-        // @loc user/milotic/runner_core.hydro:2572
+        // @loc runner_core.hydro:2582
             t0 = mem64[stack + frame.l0]
             mem64[stack + frame.e0] = t0
             a0 := r_s2
@@ -14776,17 +14842,17 @@ extract_media_load_args:
             t0 := r0
             t0 = sext32(t0)
             r_s4 := t0
-        // @loc user/milotic/runner_core.hydro:2573
+        // @loc runner_core.hydro:2583
             if r_s4 <s 0 then
-        // @loc user/milotic/runner_core.hydro:2574
+        // @loc runner_core.hydro:2584
             t0 = 0
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:2576
+        // @loc runner_core.hydro:2586
             t0 := r_s4
             mem32[r_s0] = t0
-        // @loc user/milotic/runner_core.hydro:2577
+        // @loc runner_core.hydro:2587
             a0 := r_s3
             a1 := r_s1
             a2 = 1
@@ -14802,9 +14868,9 @@ extract_media_load_args:
             invoke extract_str_arg
             t0 := r0
             mem64[r_s0 + 16] = t0
-        // @loc user/milotic/runner_core.hydro:2578
+        // @loc runner_core.hydro:2588
             if r_s1 >=u 3 then
-        // @loc user/milotic/runner_core.hydro:2579
+        // @loc runner_core.hydro:2589
             a0 := r_s2
             a1 := r_s1
             a2 = 2
@@ -14816,9 +14882,9 @@ extract_media_load_args:
             t0:32 := t0:32
             mem32[r_s0 + 4] = t0
             end
-        // @loc user/milotic/runner_core.hydro:2581
+        // @loc runner_core.hydro:2591
             if r_s1 >=u 4 then
-        // @loc user/milotic/runner_core.hydro:2582
+        // @loc runner_core.hydro:2592
             a0 := r_s2
             a1 := r_s1
             a2 = 3
@@ -14830,9 +14896,9 @@ extract_media_load_args:
             t0:32 := t0:32
             mem32[r_s0 + 8] = t0
             end
-        // @loc user/milotic/runner_core.hydro:2584
+        // @loc runner_core.hydro:2594
             if r_s1 >=u 5 then
-        // @loc user/milotic/runner_core.hydro:2585
+        // @loc runner_core.hydro:2595
             a0 := r_s2
             a1 := r_s1
             a2 = 4
@@ -14844,9 +14910,9 @@ extract_media_load_args:
             t0:32 := t0:32
             mem32[r_s0 + 12] = t0
             end
-        // @loc user/milotic/runner_core.hydro:2587
+        // @loc runner_core.hydro:2597
             if r_s1 >=u 6 then
-        // @loc user/milotic/runner_core.hydro:2588
+        // @loc runner_core.hydro:2598
             a0 := r_s2
             a1 := r_s1
             a2 = 5
@@ -14858,7 +14924,7 @@ extract_media_load_args:
             t0 = sext32(t0)
             mem32[r_s0 + 24] = t0
             end
-        // @loc user/milotic/runner_core.hydro:2590
+        // @loc runner_core.hydro:2600
             t0 = 1
             r0 := t0
         .ret:
@@ -14866,12 +14932,12 @@ extract_media_load_args:
         ret
     end
 
-// @hydro-local extract_media_fit_args runner const*RunnerState user/milotic/runner_core.hydro 2594 1 3 0 8 7
-// @hydro-local extract_media_fit_args vm_ptr *u8 user/milotic/runner_core.hydro 2594 1 4 0 8 7
-// @hydro-local extract_media_fit_args nargs u32 user/milotic/runner_core.hydro 2594 1 0 0 4 7
-// @hydro-local extract_media_fit_args vm *VmView user/milotic/runner_core.hydro 2598 1 1 0 8 6
-// @hydro-local extract_media_fit_args nid i32 user/milotic/runner_core.hydro 2599 1 2 0 4 6
-// @loc user/milotic/runner_core.hydro:2594
+// @hydro-local extract_media_fit_args runner const*RunnerState runner_core.hydro 2604 1 3 0 8 7
+// @hydro-local extract_media_fit_args vm_ptr *u8 runner_core.hydro 2604 1 4 0 8 7
+// @hydro-local extract_media_fit_args nargs u32 runner_core.hydro 2604 1 0 0 4 7
+// @hydro-local extract_media_fit_args vm *VmView runner_core.hydro 2608 1 1 0 8 6
+// @hydro-local extract_media_fit_args nid i32 runner_core.hydro 2609 1 2 0 4 6
+// @loc runner_core.hydro:2604
 align 4
 extract_media_fit_args:
     do
@@ -14884,9 +14950,9 @@ extract_media_fit_args:
             r_s4 := a1
             r_s0 := a2
             r_s0:32 := r_s0:32
-        // @loc user/milotic/runner_core.hydro:2595
+        // @loc runner_core.hydro:2605
             if r_s0 <u 2 then
-        // @loc user/milotic/runner_core.hydro:2596
+        // @loc runner_core.hydro:2606
             t0 = 1
             t0 = -t0
             t0 = sext32(t0)
@@ -14897,10 +14963,10 @@ extract_media_fit_args:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:2598
+        // @loc runner_core.hydro:2608
             t0 := r_s4
             r_s1 := t0
-        // @loc user/milotic/runner_core.hydro:2599
+        // @loc runner_core.hydro:2609
             t0 := r_s3
             mem64[stack + frame.e0] = t0
             a0 := r_s1
@@ -14914,9 +14980,9 @@ extract_media_fit_args:
             t0 := r0
             t0 = sext32(t0)
             r_s2 := t0
-        // @loc user/milotic/runner_core.hydro:2600
+        // @loc runner_core.hydro:2610
             if r_s2 <s 0 then
-        // @loc user/milotic/runner_core.hydro:2601
+        // @loc runner_core.hydro:2611
             t0 = 1
             t0 = -t0
             t0 = sext32(t0)
@@ -14927,7 +14993,7 @@ extract_media_fit_args:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:2603
+        // @loc runner_core.hydro:2613
             t0 := r_s2
             mem64[stack + frame.e0] = t0
             a0 := r_s1
@@ -14946,14 +15012,14 @@ extract_media_fit_args:
         ret
     end
 
-// @hydro-local extract_media_tilt_args runner const*RunnerState user/milotic/runner_core.hydro 2607 0 0 0 8 3
-// @hydro-local extract_media_tilt_args vm_ptr *u8 user/milotic/runner_core.hydro 2607 0 0 8 8 3
-// @hydro-local extract_media_tilt_args nargs u32 user/milotic/runner_core.hydro 2607 1 0 0 4 7
-// @hydro-local extract_media_tilt_args out_node_id *i32 user/milotic/runner_core.hydro 2607 1 1 0 8 7
-// @hydro-local extract_media_tilt_args out_tilt *i32 user/milotic/runner_core.hydro 2607 1 2 0 8 7
-// @hydro-local extract_media_tilt_args vm *VmView user/milotic/runner_core.hydro 2616 1 3 0 8 6
-// @hydro-local extract_media_tilt_args nid i32 user/milotic/runner_core.hydro 2617 1 4 0 4 6
-// @loc user/milotic/runner_core.hydro:2607
+// @hydro-local extract_media_tilt_args runner const*RunnerState runner_core.hydro 2617 0 0 0 8 3
+// @hydro-local extract_media_tilt_args vm_ptr *u8 runner_core.hydro 2617 0 0 8 8 3
+// @hydro-local extract_media_tilt_args nargs u32 runner_core.hydro 2617 1 0 0 4 7
+// @hydro-local extract_media_tilt_args out_node_id *i32 runner_core.hydro 2617 1 1 0 8 7
+// @hydro-local extract_media_tilt_args out_tilt *i32 runner_core.hydro 2617 1 2 0 8 7
+// @hydro-local extract_media_tilt_args vm *VmView runner_core.hydro 2626 1 3 0 8 6
+// @hydro-local extract_media_tilt_args nid i32 runner_core.hydro 2627 1 4 0 4 6
+// @loc runner_core.hydro:2617
 align 4
 extract_media_tilt_args:
     do
@@ -14975,40 +15041,40 @@ extract_media_tilt_args:
             r_s0 := a2
             r_s0:32 := r_s0:32
             r_s1 := a3
-        // @loc user/milotic/runner_core.hydro:2608
+        // @loc runner_core.hydro:2618
             t0 := r_s1
             if t0 == 0 then
-                goto .L205
+                goto .L207
             end
             t0 := r_s2
             if t0 ~= 0 then
-                goto .L204
+                goto .L206
             end
-            .L205:
-        // @loc user/milotic/runner_core.hydro:2609
+            .L207:
+        // @loc runner_core.hydro:2619
             t0 = 0
             r0 := t0
             goto .ret
-            .L204:
-        // @loc user/milotic/runner_core.hydro:2611
+            .L206:
+        // @loc runner_core.hydro:2621
             t0 = 1
             t0 = -t0
             t0 = sext32(t0)
             mem32[r_s1] = t0
-        // @loc user/milotic/runner_core.hydro:2612
+        // @loc runner_core.hydro:2622
             t0 = 0
             mem32[r_s2] = t0
-        // @loc user/milotic/runner_core.hydro:2613
+        // @loc runner_core.hydro:2623
             if r_s0 <u 2 then
-        // @loc user/milotic/runner_core.hydro:2614
+        // @loc runner_core.hydro:2624
             t0 = 0
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:2616
+        // @loc runner_core.hydro:2626
             t0 = mem64[stack + frame.l1]
             r_s3 := t0
-        // @loc user/milotic/runner_core.hydro:2617
+        // @loc runner_core.hydro:2627
             t0 = mem64[stack + frame.l0]
             mem64[stack + frame.e0] = t0
             a0 := r_s3
@@ -15022,17 +15088,17 @@ extract_media_tilt_args:
             t0 := r0
             t0 = sext32(t0)
             r_s4 := t0
-        // @loc user/milotic/runner_core.hydro:2618
+        // @loc runner_core.hydro:2628
             if r_s4 <s 0 then
-        // @loc user/milotic/runner_core.hydro:2619
+        // @loc runner_core.hydro:2629
             t0 = 0
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:2621
+        // @loc runner_core.hydro:2631
             t0 := r_s4
             mem32[r_s1] = t0
-        // @loc user/milotic/runner_core.hydro:2622
+        // @loc runner_core.hydro:2632
             a0 := r_s3
             a1 := r_s0
             a2 = 1
@@ -15043,7 +15109,7 @@ extract_media_tilt_args:
             t0 := r0
             t0 = sext32(t0)
             mem32[r_s2] = t0
-        // @loc user/milotic/runner_core.hydro:2623
+        // @loc runner_core.hydro:2633
             t0 = 1
             r0 := t0
         .ret:
@@ -15051,23 +15117,23 @@ extract_media_tilt_args:
         ret
     end
 
-// @hydro-local extract_folder_peek_args runner const*RunnerState user/milotic/runner_core.hydro 2627 0 0 0 8 3
-// @hydro-local extract_folder_peek_args vm_ptr *u8 user/milotic/runner_core.hydro 2627 0 0 8 8 3
-// @hydro-local extract_folder_peek_args nargs u32 user/milotic/runner_core.hydro 2627 1 1 0 4 7
-// @hydro-local extract_folder_peek_args out_args *FolderPeekArgs user/milotic/runner_core.hydro 2627 1 0 0 8 7
-// @hydro-local extract_folder_peek_args vm *VmView user/milotic/runner_core.hydro 2640 1 3 0 8 6
-// @hydro-local extract_folder_peek_args nid i32 user/milotic/runner_core.hydro 2641 0 0 16 4 2
-// @hydro-local extract_folder_peek_args p1_ptr const*u8 user/milotic/runner_core.hydro 2645 0 0 24 8 2
-// @hydro-local extract_folder_peek_args p1_len u64 user/milotic/runner_core.hydro 2645 0 0 32 8 2
-// @hydro-local extract_folder_peek_args sz i64 user/milotic/runner_core.hydro 2653 1 2 0 8 6
-// @hydro-local extract_folder_peek_args v2 const*KValView user/milotic/runner_core.hydro 2655 1 4 0 8 6
-// @hydro-local extract_folder_peek_args p2_ptr const*u8 user/milotic/runner_core.hydro 2657 0 0 40 8 2
-// @hydro-local extract_folder_peek_args p2_len u64 user/milotic/runner_core.hydro 2657 0 0 48 8 2
-// @hydro-local extract_folder_peek_args sv i64 user/milotic/runner_core.hydro 2663 0 0 56 8 2
-// @hydro-local extract_folder_peek_args ok_s bool user/milotic/runner_core.hydro 2663 0 0 64 1 2
-// @hydro-local extract_folder_peek_args sv i64 user/milotic/runner_core.hydro 2670 0 0 72 8 2
-// @hydro-local extract_folder_peek_args ok_s bool user/milotic/runner_core.hydro 2670 0 0 80 1 2
-// @loc user/milotic/runner_core.hydro:2627
+// @hydro-local extract_folder_peek_args runner const*RunnerState runner_core.hydro 2637 0 0 0 8 3
+// @hydro-local extract_folder_peek_args vm_ptr *u8 runner_core.hydro 2637 0 0 8 8 3
+// @hydro-local extract_folder_peek_args nargs u32 runner_core.hydro 2637 1 1 0 4 7
+// @hydro-local extract_folder_peek_args out_args *FolderPeekArgs runner_core.hydro 2637 1 0 0 8 7
+// @hydro-local extract_folder_peek_args vm *VmView runner_core.hydro 2650 1 3 0 8 6
+// @hydro-local extract_folder_peek_args nid i32 runner_core.hydro 2651 0 0 16 4 2
+// @hydro-local extract_folder_peek_args p1_ptr const*u8 runner_core.hydro 2655 0 0 24 8 2
+// @hydro-local extract_folder_peek_args p1_len u64 runner_core.hydro 2655 0 0 32 8 2
+// @hydro-local extract_folder_peek_args sz i64 runner_core.hydro 2663 1 2 0 8 6
+// @hydro-local extract_folder_peek_args v2 const*KValView runner_core.hydro 2665 1 4 0 8 6
+// @hydro-local extract_folder_peek_args p2_ptr const*u8 runner_core.hydro 2667 0 0 40 8 2
+// @hydro-local extract_folder_peek_args p2_len u64 runner_core.hydro 2667 0 0 48 8 2
+// @hydro-local extract_folder_peek_args sv i64 runner_core.hydro 2673 0 0 56 8 2
+// @hydro-local extract_folder_peek_args ok_s bool runner_core.hydro 2673 0 0 64 1 2
+// @hydro-local extract_folder_peek_args sv i64 runner_core.hydro 2680 0 0 72 8 2
+// @hydro-local extract_folder_peek_args ok_s bool runner_core.hydro 2680 0 0 80 1 2
+// @loc runner_core.hydro:2637
 align 4
 extract_folder_peek_args:
     do
@@ -15081,45 +15147,45 @@ extract_folder_peek_args:
             r_s1 := a2
             r_s1:32 := r_s1:32
             r_s0 := a3
-        // @loc user/milotic/runner_core.hydro:2628
+        // @loc runner_core.hydro:2638
             t0 := r_s0
             if t0 == 0 then
-        // @loc user/milotic/runner_core.hydro:2629
+        // @loc runner_core.hydro:2639
             t0 = 0
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:2631
+        // @loc runner_core.hydro:2641
             t0 = 1
             t0 = -t0
             t0 = sext32(t0)
             mem32[r_s0] = t0
-        // @loc user/milotic/runner_core.hydro:2632
+        // @loc runner_core.hydro:2642
             t0 = 128
             mem32[r_s0 + 4] = t0
-        // @loc user/milotic/runner_core.hydro:2633
+        // @loc runner_core.hydro:2643
             t0 = 0
             mem64[r_s0 + 8] = t0
-        // @loc user/milotic/runner_core.hydro:2634
+        // @loc runner_core.hydro:2644
             t0 = 0
             mem64[r_s0 + 16] = t0
-        // @loc user/milotic/runner_core.hydro:2635
+        // @loc runner_core.hydro:2645
             t0 = 0
             mem64[r_s0 + 24] = t0
-        // @loc user/milotic/runner_core.hydro:2636
+        // @loc runner_core.hydro:2646
             t0 = 0
             mem64[r_s0 + 32] = t0
-        // @loc user/milotic/runner_core.hydro:2637
+        // @loc runner_core.hydro:2647
             if r_s1 <u 2 then
-        // @loc user/milotic/runner_core.hydro:2638
+        // @loc runner_core.hydro:2648
             t0 = 0
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:2640
+        // @loc runner_core.hydro:2650
             t0 = mem64[stack + frame.l1]
             r_s3 := t0
-        // @loc user/milotic/runner_core.hydro:2641
+        // @loc runner_core.hydro:2651
             t0 = mem64[stack + frame.l0]
             mem64[stack + frame.e0] = t0
             a0 := r_s3
@@ -15133,15 +15199,15 @@ extract_folder_peek_args:
             t0 := r0
             t0 = sext32(t0)
             mem64[stack + frame.l5] = t0
-        // @loc user/milotic/runner_core.hydro:2642
+        // @loc runner_core.hydro:2652
             t0 = mem64[stack + frame.l5]
             if t0 <s 0 then
-        // @loc user/milotic/runner_core.hydro:2643
+        // @loc runner_core.hydro:2653
             t0 = 0
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:2645
+        // @loc runner_core.hydro:2655
             a0 := r_s3
             a1 := r_s1
             a2 = 1
@@ -15151,85 +15217,85 @@ extract_folder_peek_args:
             invoke extract_str
             mem64[stack + frame.l6] = r0
             mem64[stack + frame.l7] = r1
-        // @loc user/milotic/runner_core.hydro:2646
+        // @loc runner_core.hydro:2656
             t0 = mem64[stack + frame.l6]
             if t0 == 0 then
-                goto .L207
+                goto .L209
             end
             t0 = mem64[stack + frame.l7]
             if t0 ~= 0 then
-                goto .L206
+                goto .L208
             end
-            .L207:
-        // @loc user/milotic/runner_core.hydro:2647
+            .L209:
+        // @loc runner_core.hydro:2657
             t0 = 0
             r0 := t0
             goto .ret
-            .L206:
-        // @loc user/milotic/runner_core.hydro:2649
+            .L208:
+        // @loc runner_core.hydro:2659
             t0 = mem64[stack + frame.l5]
             mem32[r_s0] = t0
-        // @loc user/milotic/runner_core.hydro:2650
+        // @loc runner_core.hydro:2660
             t0 = mem64[stack + frame.l6]
             mem64[r_s0 + 8] = t0
-        // @loc user/milotic/runner_core.hydro:2651
+        // @loc runner_core.hydro:2661
             t0 = mem64[stack + frame.l7]
             mem64[r_s0 + 16] = t0
-        // @loc user/milotic/runner_core.hydro:2653
+        // @loc runner_core.hydro:2663
             r_s2 = 128
-        // @loc user/milotic/runner_core.hydro:2654
+        // @loc runner_core.hydro:2664
             if r_s1 >=u 3 then
-        // @loc user/milotic/runner_core.hydro:2655
+        // @loc runner_core.hydro:2665
             a0 := r_s3
             a1 := r_s1
             a2 = 2
             invoke arg_slot
             t0 := r0
             r_s4 := t0
-        // @loc user/milotic/runner_core.hydro:2656
+        // @loc runner_core.hydro:2666
             t0 = mem32[r_s4]
             if t0 == 4 then
-        // @loc user/milotic/runner_core.hydro:2657
+        // @loc runner_core.hydro:2667
             a0 := r_s4
             invoke extract_str
             mem64[stack + frame.l10] = r0
             mem64[stack + frame.l11] = r1
-        // @loc user/milotic/runner_core.hydro:2658
+        // @loc runner_core.hydro:2668
             t0 = mem64[stack + frame.l10]
             if t0 == 0 then
-                goto .L208
+                goto .L210
             end
             t0 = mem64[stack + frame.l11]
             if t0 <=u 0 then
-                goto .L208
+                goto .L210
             end
-        // @loc user/milotic/runner_core.hydro:2659
+        // @loc runner_core.hydro:2669
             t0 = mem64[stack + frame.l10]
             mem64[r_s0 + 24] = t0
-        // @loc user/milotic/runner_core.hydro:2660
+        // @loc runner_core.hydro:2670
             t0 = mem64[stack + frame.l11]
             mem64[r_s0 + 32] = t0
-            .L208:
+            .L210:
             else
-        // @loc user/milotic/runner_core.hydro:2662
+        // @loc runner_core.hydro:2672
             if r_s1 == 3 then
-        // @loc user/milotic/runner_core.hydro:2663
+        // @loc runner_core.hydro:2673
             a0 := r_s4
             invoke extract_int
             mem64[stack + frame.l12] = r0
             mem64[stack + frame.l13] = r1
-        // @loc user/milotic/runner_core.hydro:2664
+        // @loc runner_core.hydro:2674
             t0 = mem64[stack + frame.l13]
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:2665
+        // @loc runner_core.hydro:2675
             r_s2 = mem64[stack + frame.l12]
             end
             end
             end
             end
-        // @loc user/milotic/runner_core.hydro:2669
+        // @loc runner_core.hydro:2679
             if r_s1 >=u 4 then
-        // @loc user/milotic/runner_core.hydro:2670
+        // @loc runner_core.hydro:2680
             a0 := r_s3
             a1 := r_s1
             a2 = 3
@@ -15239,26 +15305,26 @@ extract_folder_peek_args:
             invoke extract_int
             mem64[stack + frame.l14] = r0
             mem64[stack + frame.l15] = r1
-        // @loc user/milotic/runner_core.hydro:2671
+        // @loc runner_core.hydro:2681
             t0 = mem64[stack + frame.l15]
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:2672
+        // @loc runner_core.hydro:2682
             r_s2 = mem64[stack + frame.l14]
             end
             end
-        // @loc user/milotic/runner_core.hydro:2675
+        // @loc runner_core.hydro:2685
             if r_s2 <s 48 then
             r_s2 = 48
             end
-        // @loc user/milotic/runner_core.hydro:2676
+        // @loc runner_core.hydro:2686
             if r_s2 >s 256 then
             r_s2 = 256
             end
-        // @loc user/milotic/runner_core.hydro:2677
+        // @loc runner_core.hydro:2687
             t0 := r_s2
             t0:32 := t0:32
             mem32[r_s0 + 4] = t0
-        // @loc user/milotic/runner_core.hydro:2678
+        // @loc runner_core.hydro:2688
             t0 = 1
             r0 := t0
         .ret:
@@ -15266,16 +15332,16 @@ extract_folder_peek_args:
         ret
     end
 
-// @hydro-local extract_wallpaper_fit_arg vm_ptr *u8 user/milotic/runner_core.hydro 2682 0 0 0 8 3
-// @hydro-local extract_wallpaper_fit_arg nargs u32 user/milotic/runner_core.hydro 2682 1 2 0 4 7
-// @hydro-local extract_wallpaper_fit_arg arg_idx u32 user/milotic/runner_core.hydro 2682 1 3 0 4 7
-// @hydro-local extract_wallpaper_fit_arg vm *VmView user/milotic/runner_core.hydro 2686 0 0 8 8 2
-// @hydro-local extract_wallpaper_fit_arg v const*KValView user/milotic/runner_core.hydro 2687 1 0 0 8 6
-// @hydro-local extract_wallpaper_fit_arg sp const*u8 user/milotic/runner_core.hydro 2689 1 1 0 8 6
-// @hydro-local extract_wallpaper_fit_arg sl u64 user/milotic/runner_core.hydro 2689 1 4 0 8 6
-// @hydro-local extract_wallpaper_fit_arg iv i64 user/milotic/runner_core.hydro 2699 0 0 16 8 2
-// @hydro-local extract_wallpaper_fit_arg iv i64 user/milotic/runner_core.hydro 2703 0 0 24 8 2
-// @loc user/milotic/runner_core.hydro:2682
+// @hydro-local extract_wallpaper_fit_arg vm_ptr *u8 runner_core.hydro 2692 0 0 0 8 3
+// @hydro-local extract_wallpaper_fit_arg nargs u32 runner_core.hydro 2692 1 2 0 4 7
+// @hydro-local extract_wallpaper_fit_arg arg_idx u32 runner_core.hydro 2692 1 3 0 4 7
+// @hydro-local extract_wallpaper_fit_arg vm *VmView runner_core.hydro 2696 0 0 8 8 2
+// @hydro-local extract_wallpaper_fit_arg v const*KValView runner_core.hydro 2697 1 0 0 8 6
+// @hydro-local extract_wallpaper_fit_arg sp const*u8 runner_core.hydro 2699 1 1 0 8 6
+// @hydro-local extract_wallpaper_fit_arg sl u64 runner_core.hydro 2699 1 4 0 8 6
+// @hydro-local extract_wallpaper_fit_arg iv i64 runner_core.hydro 2709 0 0 16 8 2
+// @hydro-local extract_wallpaper_fit_arg iv i64 runner_core.hydro 2713 0 0 24 8 2
+// @loc runner_core.hydro:2692
 align 4
 extract_wallpaper_fit_arg:
     do
@@ -15289,60 +15355,60 @@ extract_wallpaper_fit_arg:
             r_s2:32 := r_s2:32
             r_s3 := a2
             r_s3:32 := r_s3:32
-        // @loc user/milotic/runner_core.hydro:2683
+        // @loc runner_core.hydro:2693
             if r_s3 >=u r_s2 then
-        // @loc user/milotic/runner_core.hydro:2684
+        // @loc runner_core.hydro:2694
             t0 = 0
             t0:32 := t0:32
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:2686
+        // @loc runner_core.hydro:2696
             t0 = mem64[stack + frame.l0]
             mem64[stack + frame.l3] = t0
-        // @loc user/milotic/runner_core.hydro:2687
+        // @loc runner_core.hydro:2697
             a0 = mem64[stack + frame.l3]
             a1 := r_s2
             a2 := r_s3
             invoke arg_slot
             t0 := r0
             r_s0 := t0
-        // @loc user/milotic/runner_core.hydro:2688
+        // @loc runner_core.hydro:2698
             t0 = mem32[r_s0]
             if t0 == 4 then
-        // @loc user/milotic/runner_core.hydro:2689
+        // @loc runner_core.hydro:2699
             a0 := r_s0
             invoke extract_str
             r_s1 := r0
             r_s4 := r1
-        // @loc user/milotic/runner_core.hydro:2690
+        // @loc runner_core.hydro:2700
             t0 := r_s1
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:2691
+        // @loc runner_core.hydro:2701
             a0 := r_s1
             a1 := r_s4
-            addr.near @t0, _hstr_12477
+            addr.near @t0, _hstr_12535
             a2 := t0
             a3 = 8
             invoke mtypes.bytes_equal
             t0 := r0
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:2692
+        // @loc runner_core.hydro:2702
             t0 = 1
             t0:32 := t0:32
             r0 := t0
             goto .ret
             else
-        // @loc user/milotic/runner_core.hydro:2693
+        // @loc runner_core.hydro:2703
             a0 := r_s1
             a1 := r_s4
-            addr.near @t0, _hstr_12490
+            addr.near @t0, _hstr_12548
             a2 := t0
             a3 = 7
             invoke mtypes.bytes_equal
             t0 := r0
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:2694
+        // @loc runner_core.hydro:2704
             t0 = 2
             t0:32 := t0:32
             r0 := t0
@@ -15350,19 +15416,19 @@ extract_wallpaper_fit_arg:
             end
             end
             end
-        // @loc user/milotic/runner_core.hydro:2697
+        // @loc runner_core.hydro:2707
             t0 = 0
             t0:32 := t0:32
             r0 := t0
             goto .ret
             else
-        // @loc user/milotic/runner_core.hydro:2698
+        // @loc runner_core.hydro:2708
             t0 = mem32[r_s0]
             if t0 == 2 then
-        // @loc user/milotic/runner_core.hydro:2699
+        // @loc runner_core.hydro:2709
             t0 = mem64[r_s0 + 8]
             mem64[stack + frame.l7] = t0
-        // @loc user/milotic/runner_core.hydro:2700
+        // @loc runner_core.hydro:2710
             t0 = mem64[stack + frame.l7]
             if t0 == 1 then
             t0 = 1
@@ -15370,7 +15436,7 @@ extract_wallpaper_fit_arg:
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:2701
+        // @loc runner_core.hydro:2711
             t0 = mem64[stack + frame.l7]
             if t0 == 2 then
             t0 = 2
@@ -15379,16 +15445,16 @@ extract_wallpaper_fit_arg:
             goto .ret
             end
             else
-        // @loc user/milotic/runner_core.hydro:2702
+        // @loc runner_core.hydro:2712
             t0 = mem32[r_s0]
             if t0 == 3 then
-        // @loc user/milotic/runner_core.hydro:2703
+        // @loc runner_core.hydro:2713
             t0 = mem64[r_s0 + 8]
             a0 := t0
             invoke krt.rt_f64_to_i64
             t0 := r0
             mem64[stack + frame.l8] = t0
-        // @loc user/milotic/runner_core.hydro:2704
+        // @loc runner_core.hydro:2714
             t0 = mem64[stack + frame.l8]
             if t0 == 1 then
             t0 = 1
@@ -15396,7 +15462,7 @@ extract_wallpaper_fit_arg:
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:2705
+        // @loc runner_core.hydro:2715
             t0 = mem64[stack + frame.l8]
             if t0 == 2 then
             t0 = 2
@@ -15407,7 +15473,7 @@ extract_wallpaper_fit_arg:
             end
             end
             end
-        // @loc user/milotic/runner_core.hydro:2707
+        // @loc runner_core.hydro:2717
             t0 = 0
             t0:32 := t0:32
             r0 := t0
@@ -15416,8 +15482,8 @@ extract_wallpaper_fit_arg:
         ret
     end
 
-// @hydro-local parse_hex_nibble c u8 user/milotic/runner_core.hydro 2710 1 0 0 1 7
-// @loc user/milotic/runner_core.hydro:2710
+// @hydro-local parse_hex_nibble c u8 runner_core.hydro 2720 1 0 0 1 7
+// @loc runner_core.hydro:2720
 align 4
 parse_hex_nibble:
     do
@@ -15428,12 +15494,12 @@ parse_hex_nibble:
         frame save abi.s0, align 16
             r_s0 := a0
             r_s0 = zext8(r_s0)
-        // @loc user/milotic/runner_core.hydro:2711
+        // @loc runner_core.hydro:2721
             if r_s0 <u 48 then
-                goto .L209
+                goto .L211
             end
             if r_s0 >u 57 then
-                goto .L209
+                goto .L211
             end
             t0 := r_s0
             t0 -= 48
@@ -15441,13 +15507,13 @@ parse_hex_nibble:
             t0 = sext32(t0)
             r0 := t0
             goto .ret
-            .L209:
-        // @loc user/milotic/runner_core.hydro:2712
+            .L211:
+        // @loc runner_core.hydro:2722
             if r_s0 <u 97 then
-                goto .L210
+                goto .L212
             end
             if r_s0 >u 102 then
-                goto .L210
+                goto .L212
             end
             t0 := r_s0
             t0 -= 97
@@ -15457,13 +15523,13 @@ parse_hex_nibble:
             t0 = sext32(t0)
             r0 := t0
             goto .ret
-            .L210:
-        // @loc user/milotic/runner_core.hydro:2713
+            .L212:
+        // @loc runner_core.hydro:2723
             if r_s0 <u 65 then
-                goto .L211
+                goto .L213
             end
             if r_s0 >u 70 then
-                goto .L211
+                goto .L213
             end
             t0 := r_s0
             t0 -= 65
@@ -15473,8 +15539,8 @@ parse_hex_nibble:
             t0 = sext32(t0)
             r0 := t0
             goto .ret
-            .L211:
-        // @loc user/milotic/runner_core.hydro:2714
+            .L213:
+        // @loc runner_core.hydro:2724
             t0 = 1
             t0 = -t0
             t0 = sext32(t0)
@@ -15484,17 +15550,17 @@ parse_hex_nibble:
         ret
     end
 
-// @hydro-local classify_wallpaper_target target_ptr const*u8 user/milotic/runner_core.hydro 2718 1 1 0 8 7
-// @hydro-local classify_wallpaper_target target_len u64 user/milotic/runner_core.hydro 2718 1 4 0 8 7
-// @hydro-local classify_wallpaper_target fit_mode u32 user/milotic/runner_core.hydro 2718 0 0 0 4 3
-// @hydro-local classify_wallpaper_target out_info *WallpaperTargetInfo user/milotic/runner_core.hydro 2718 1 0 0 8 7
-// @hydro-local classify_wallpaper_target fit u32 user/milotic/runner_core.hydro 2726 0 0 8 4 2
-// @hydro-local classify_wallpaper_target slen u64 user/milotic/runner_core.hydro 2728 0 0 16 8 2
-// @hydro-local classify_wallpaper_target rgb u32 user/milotic/runner_core.hydro 2774 0 0 24 4 2
-// @hydro-local classify_wallpaper_target valid bool user/milotic/runner_core.hydro 2775 0 0 32 1 2
-// @hydro-local classify_wallpaper_target i u64 user/milotic/runner_core.hydro 2776 1 2 0 8 4
-// @hydro-local classify_wallpaper_target nib i32 user/milotic/runner_core.hydro 2777 1 3 0 4 6
-// @loc user/milotic/runner_core.hydro:2718
+// @hydro-local classify_wallpaper_target target_ptr const*u8 runner_core.hydro 2728 1 1 0 8 7
+// @hydro-local classify_wallpaper_target target_len u64 runner_core.hydro 2728 1 4 0 8 7
+// @hydro-local classify_wallpaper_target fit_mode u32 runner_core.hydro 2728 0 0 0 4 3
+// @hydro-local classify_wallpaper_target out_info *WallpaperTargetInfo runner_core.hydro 2728 1 0 0 8 7
+// @hydro-local classify_wallpaper_target fit u32 runner_core.hydro 2736 0 0 8 4 2
+// @hydro-local classify_wallpaper_target slen u64 runner_core.hydro 2738 0 0 16 8 2
+// @hydro-local classify_wallpaper_target rgb u32 runner_core.hydro 2784 0 0 24 4 2
+// @hydro-local classify_wallpaper_target valid bool runner_core.hydro 2785 0 0 32 1 2
+// @hydro-local classify_wallpaper_target i u64 runner_core.hydro 2786 1 2 0 8 4
+// @hydro-local classify_wallpaper_target nib i32 runner_core.hydro 2787 1 3 0 4 6
+// @loc runner_core.hydro:2728
 align 4
 classify_wallpaper_target:
     do
@@ -15509,263 +15575,263 @@ classify_wallpaper_target:
             t0:32 := t0:32
             mem64[stack + frame.l2] = t0
             r_s0 := a3
-        // @loc user/milotic/runner_core.hydro:2719
+        // @loc runner_core.hydro:2729
             t0 = 0
             mem32[r_s0] = t0
-        // @loc user/milotic/runner_core.hydro:2720
+        // @loc runner_core.hydro:2730
             t0 = 0
             mem32[r_s0 + 4] = t0
-        // @loc user/milotic/runner_core.hydro:2721
+        // @loc runner_core.hydro:2731
             t0 = 0
             mem32[r_s0 + 8] = t0
-        // @loc user/milotic/runner_core.hydro:2722
+        // @loc runner_core.hydro:2732
             t0 = 0
             mem32[r_s0 + 12] = t0
-        // @loc user/milotic/runner_core.hydro:2723
+        // @loc runner_core.hydro:2733
             t0 := r_s1
             if t0 == 0 then
-                goto .L213
+                goto .L215
             end
             if r_s4 ~= 0 then
-                goto .L212
+                goto .L214
             end
-            .L213:
-        // @loc user/milotic/runner_core.hydro:2724
+            .L215:
+        // @loc runner_core.hydro:2734
             goto .ret
-            .L212:
-        // @loc user/milotic/runner_core.hydro:2726
+            .L214:
+        // @loc runner_core.hydro:2736
             t0 = mem64[stack + frame.l2]
             t1 = 3
             t0 &= t1
             mem64[stack + frame.l4] = t0
-        // @loc user/milotic/runner_core.hydro:2727
+        // @loc runner_core.hydro:2737
             t0 = mem64[stack + frame.l4]
             if t0 >u 2 then
             t0 = 0
             mem64[stack + frame.l4] = t0
             end
-        // @loc user/milotic/runner_core.hydro:2728
+        // @loc runner_core.hydro:2738
             t0 := r_s4
             mem64[stack + frame.l5] = t0
-        // @loc user/milotic/runner_core.hydro:2729
+        // @loc runner_core.hydro:2739
             t0 = mem64[stack + frame.l5]
             if t0 >u 128 then
             t0 = 128
             mem64[stack + frame.l5] = t0
             end
-        // @loc user/milotic/runner_core.hydro:2731
+        // @loc runner_core.hydro:2741
             a0 := r_s1
             a1 := r_s4
-            addr.near @t0, _hstr_12703
+            addr.near @t0, _hstr_12761
             a2 := t0
             a3 = 12
             invoke mtypes.bytes_equal
             t0 := r0
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:2732
+        // @loc runner_core.hydro:2742
             t0 = 1
             mem32[r_s0] = t0
-        // @loc user/milotic/runner_core.hydro:2733
+        // @loc runner_core.hydro:2743
             t0 = 0
             t0:32 := t0:32
             mem32[r_s0 + 4] = t0
-        // @loc user/milotic/runner_core.hydro:2734
+        // @loc runner_core.hydro:2744
             t0 = mem64[stack + frame.l4]
             mem32[r_s0 + 8] = t0
-        // @loc user/milotic/runner_core.hydro:2735
+        // @loc runner_core.hydro:2745
             t0 = mem64[stack + frame.l5]
             t0:32 := t0:32
             mem32[r_s0 + 12] = t0
-        // @loc user/milotic/runner_core.hydro:2736
+        // @loc runner_core.hydro:2746
             goto .ret
             else
-        // @loc user/milotic/runner_core.hydro:2737
+        // @loc runner_core.hydro:2747
             a0 := r_s1
             a1 := r_s4
-            addr.near @t0, _hstr_12733
+            addr.near @t0, _hstr_12791
             a2 := t0
             a3 = 11
             invoke mtypes.bytes_equal
             t0 := r0
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:2738
+        // @loc runner_core.hydro:2748
             t0 = 1
             mem32[r_s0] = t0
-        // @loc user/milotic/runner_core.hydro:2739
+        // @loc runner_core.hydro:2749
             t0 = 1
             t0:32 := t0:32
             mem32[r_s0 + 4] = t0
-        // @loc user/milotic/runner_core.hydro:2740
+        // @loc runner_core.hydro:2750
             t0 = mem64[stack + frame.l4]
             mem32[r_s0 + 8] = t0
-        // @loc user/milotic/runner_core.hydro:2741
+        // @loc runner_core.hydro:2751
             t0 = mem64[stack + frame.l5]
             t0:32 := t0:32
             mem32[r_s0 + 12] = t0
-        // @loc user/milotic/runner_core.hydro:2742
+        // @loc runner_core.hydro:2752
             goto .ret
             else
-        // @loc user/milotic/runner_core.hydro:2743
+        // @loc runner_core.hydro:2753
             a0 := r_s1
             a1 := r_s4
-            addr.near @t0, _hstr_12763
+            addr.near @t0, _hstr_12821
             a2 := t0
             a3 = 13
             invoke mtypes.bytes_equal
             t0 := r0
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:2744
+        // @loc runner_core.hydro:2754
             t0 = 1
             mem32[r_s0] = t0
-        // @loc user/milotic/runner_core.hydro:2745
+        // @loc runner_core.hydro:2755
             t0 = 2
             t0:32 := t0:32
             mem32[r_s0 + 4] = t0
-        // @loc user/milotic/runner_core.hydro:2746
+        // @loc runner_core.hydro:2756
             t0 = mem64[stack + frame.l4]
             mem32[r_s0 + 8] = t0
-        // @loc user/milotic/runner_core.hydro:2747
+        // @loc runner_core.hydro:2757
             t0 = mem64[stack + frame.l5]
             t0:32 := t0:32
             mem32[r_s0 + 12] = t0
-        // @loc user/milotic/runner_core.hydro:2748
+        // @loc runner_core.hydro:2758
             goto .ret
             else
-        // @loc user/milotic/runner_core.hydro:2749
+        // @loc runner_core.hydro:2759
             a0 := r_s1
             a1 := r_s4
-            addr.near @t0, _hstr_12793
+            addr.near @t0, _hstr_12851
             a2 := t0
             a3 = 13
             invoke mtypes.bytes_equal
             t0 := r0
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:2750
+        // @loc runner_core.hydro:2760
             t0 = 1
             mem32[r_s0] = t0
-        // @loc user/milotic/runner_core.hydro:2751
+        // @loc runner_core.hydro:2761
             t0 = 3
             t0:32 := t0:32
             mem32[r_s0 + 4] = t0
-        // @loc user/milotic/runner_core.hydro:2752
+        // @loc runner_core.hydro:2762
             t0 = mem64[stack + frame.l4]
             mem32[r_s0 + 8] = t0
-        // @loc user/milotic/runner_core.hydro:2753
+        // @loc runner_core.hydro:2763
             t0 = mem64[stack + frame.l5]
             t0:32 := t0:32
             mem32[r_s0 + 12] = t0
-        // @loc user/milotic/runner_core.hydro:2754
+        // @loc runner_core.hydro:2764
             goto .ret
             else
-        // @loc user/milotic/runner_core.hydro:2755
+        // @loc runner_core.hydro:2765
             a0 := r_s1
             a1 := r_s4
-            addr.near @t0, _hstr_12823
+            addr.near @t0, _hstr_12881
             a2 := t0
             a3 = 8
             invoke mtypes.bytes_equal
             t0 := r0
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:2756
+        // @loc runner_core.hydro:2766
             t0 = 1
             mem32[r_s0] = t0
-        // @loc user/milotic/runner_core.hydro:2757
+        // @loc runner_core.hydro:2767
             movi @t0, 4261412864
             t0:32 := t0:32
             mem32[r_s0 + 4] = t0
-        // @loc user/milotic/runner_core.hydro:2758
+        // @loc runner_core.hydro:2768
             t0 = 0
             t0:32 := t0:32
             mem32[r_s0 + 8] = t0
-        // @loc user/milotic/runner_core.hydro:2759
+        // @loc runner_core.hydro:2769
             t0 = 0
             mem32[r_s0 + 12] = t0
-        // @loc user/milotic/runner_core.hydro:2760
+        // @loc runner_core.hydro:2770
             goto .ret
             else
-        // @loc user/milotic/runner_core.hydro:2761
+        // @loc runner_core.hydro:2771
             a0 := r_s1
             a1 := r_s4
-            addr.near @t0, _hstr_12854
+            addr.near @t0, _hstr_12912
             a2 := t0
             a3 = 12
             invoke mtypes.bytes_equal
             t0 := r0
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:2762
+        // @loc runner_core.hydro:2772
             t0 = 1
             mem32[r_s0] = t0
-        // @loc user/milotic/runner_core.hydro:2763
+        // @loc runner_core.hydro:2773
             movi @t0, 4261412864
             t0:32 := t0:32
             mem32[r_s0 + 4] = t0
-        // @loc user/milotic/runner_core.hydro:2764
+        // @loc runner_core.hydro:2774
             t0 = 1
             t0:32 := t0:32
             mem32[r_s0 + 8] = t0
-        // @loc user/milotic/runner_core.hydro:2765
+        // @loc runner_core.hydro:2775
             t0 = 0
             mem32[r_s0 + 12] = t0
-        // @loc user/milotic/runner_core.hydro:2766
+        // @loc runner_core.hydro:2776
             goto .ret
             else
-        // @loc user/milotic/runner_core.hydro:2767
+        // @loc runner_core.hydro:2777
             a0 := r_s1
             a1 := r_s4
-            addr.near @t0, _hstr_12885
+            addr.near @t0, _hstr_12943
             a2 := t0
             a3 = 11
             invoke mtypes.bytes_equal
             t0 := r0
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:2768
+        // @loc runner_core.hydro:2778
             t0 = 1
             mem32[r_s0] = t0
-        // @loc user/milotic/runner_core.hydro:2769
+        // @loc runner_core.hydro:2779
             movi @t0, 4261412864
             t0:32 := t0:32
             mem32[r_s0 + 4] = t0
-        // @loc user/milotic/runner_core.hydro:2770
+        // @loc runner_core.hydro:2780
             t0 = 2
             t0:32 := t0:32
             mem32[r_s0 + 8] = t0
-        // @loc user/milotic/runner_core.hydro:2771
+        // @loc runner_core.hydro:2781
             t0 = 0
             mem32[r_s0 + 12] = t0
-        // @loc user/milotic/runner_core.hydro:2772
+        // @loc runner_core.hydro:2782
             goto .ret
             else
-        // @loc user/milotic/runner_core.hydro:2773
+        // @loc runner_core.hydro:2783
             if r_s4 ~= 13 then
-                goto .L214
+                goto .L216
             end
             a0 := r_s1
             a1 = 7
-            addr.near @t0, _hstr_12919
+            addr.near @t0, _hstr_12977
             a2 := t0
             a3 = 7
             invoke mtypes.bytes_equal
             t0 := r0
             if t0 == 0 then
-                goto .L214
+                goto .L216
             end
-        // @loc user/milotic/runner_core.hydro:2774
+        // @loc runner_core.hydro:2784
             t0 = 0
             mem64[stack + frame.l6] = t0
-        // @loc user/milotic/runner_core.hydro:2775
+        // @loc runner_core.hydro:2785
             t0 = 1
             mem64[stack + frame.l7] = t0
-        // @loc user/milotic/runner_core.hydro:2776
+        // @loc runner_core.hydro:2786
             t0 = 0
             r_s2 := t0
             t0 = 6
             mem64[stack + frame.e0] = t0
-            .L215:
+            .L217:
             t1 = mem64[stack + frame.e0]
             if r_s2 >=u t1 then
-                goto .L217
+                goto .L219
             end
-        // @loc user/milotic/runner_core.hydro:2777
+        // @loc runner_core.hydro:2787
             t0 = 7
             t0 += r_s2
             t0 = mem8[r_s1 + t0]
@@ -15774,15 +15840,15 @@ classify_wallpaper_target:
             t0 := r0
             t0 = sext32(t0)
             r_s3 := t0
-        // @loc user/milotic/runner_core.hydro:2778
+        // @loc runner_core.hydro:2788
             if r_s3 <s 0 then
-        // @loc user/milotic/runner_core.hydro:2779
+        // @loc runner_core.hydro:2789
             t0 = 0
             mem64[stack + frame.l7] = t0
-        // @loc user/milotic/runner_core.hydro:2780
-            goto .L217
+        // @loc runner_core.hydro:2790
+            goto .L219
             end
-        // @loc user/milotic/runner_core.hydro:2782
+        // @loc runner_core.hydro:2792
             t0 = mem64[stack + frame.l6]
             t0 <<= 4
             t0:32 := t0:32
@@ -15793,32 +15859,32 @@ classify_wallpaper_target:
             t0 = mem64[stack + frame.e1]
             t0 |= t1
             mem64[stack + frame.l6] = t0
-            .L216:
+            .L218:
             r_s2 += 1
-            goto .L215
-            .L217:
-        // @loc user/milotic/runner_core.hydro:2784
+            goto .L217
+            .L219:
+        // @loc runner_core.hydro:2794
             t0 = mem64[stack + frame.l7]
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:2785
+        // @loc runner_core.hydro:2795
             t0 = 1
             mem32[r_s0] = t0
-        // @loc user/milotic/runner_core.hydro:2786
+        // @loc runner_core.hydro:2796
             movi @t0, 4278190080
             t0:32 := t0:32
             t1 = mem64[stack + frame.l6]
             t0 |= t1
             mem32[r_s0 + 4] = t0
-        // @loc user/milotic/runner_core.hydro:2787
+        // @loc runner_core.hydro:2797
             t0 = mem64[stack + frame.l4]
             mem32[r_s0 + 8] = t0
-        // @loc user/milotic/runner_core.hydro:2788
+        // @loc runner_core.hydro:2798
             t0 = 13
             mem32[r_s0 + 12] = t0
-        // @loc user/milotic/runner_core.hydro:2789
+        // @loc runner_core.hydro:2799
             goto .ret
             end
-            .L214:
+            .L216:
             end
             end
             end
@@ -15826,16 +15892,16 @@ classify_wallpaper_target:
             end
             end
             end
-        // @loc user/milotic/runner_core.hydro:2793
+        // @loc runner_core.hydro:2803
             t0 = 2
             mem32[r_s0] = t0
-        // @loc user/milotic/runner_core.hydro:2794
+        // @loc runner_core.hydro:2804
             t0 = 0
             mem32[r_s0 + 4] = t0
-        // @loc user/milotic/runner_core.hydro:2795
+        // @loc runner_core.hydro:2805
             t0 = mem64[stack + frame.l4]
             mem32[r_s0 + 8] = t0
-        // @loc user/milotic/runner_core.hydro:2796
+        // @loc runner_core.hydro:2806
             t0 = mem64[stack + frame.l5]
             t0:32 := t0:32
             mem32[r_s0 + 12] = t0
@@ -15844,36 +15910,36 @@ classify_wallpaper_target:
         ret
     end
 
-// @hydro-local probe_media_alloc src_ptr const*u8 user/milotic/runner_core.hydro 2802 1 0 0 8 7
-// @hydro-local probe_media_alloc src_len u64 user/milotic/runner_core.hydro 2802 0 0 0 8 3
-// @hydro-local probe_media_alloc max_w u32 user/milotic/runner_core.hydro 2802 0 0 8 4 3
-// @hydro-local probe_media_alloc max_h u32 user/milotic/runner_core.hydro 2802 0 0 16 4 3
-// @hydro-local probe_media_alloc out_pixels_bytes *u64 user/milotic/runner_core.hydro 2802 0 0 24 8 3
-// @hydro-local probe_media_alloc out_scratch_bytes *u64 user/milotic/runner_core.hydro 2802 0 0 32 8 3
-// @hydro-local probe_media_alloc w u32 user/milotic/runner_core.hydro 2817 0 0 40 4 2
-// @hydro-local probe_media_alloc h u32 user/milotic/runner_core.hydro 2818 0 0 48 4 2
-// @hydro-local probe_media_alloc bit_depth u8 user/milotic/runner_core.hydro 2819 0 0 56 1 2
-// @hydro-local probe_media_alloc color_type u8 user/milotic/runner_core.hydro 2820 0 0 64 1 2
-// @hydro-local probe_media_alloc pix u64 user/milotic/runner_core.hydro 2824 0 0 72 8 2
-// @hydro-local probe_media_alloc channels u64 user/milotic/runner_core.hydro 2828 0 0 80 8 2
-// @hydro-local probe_media_alloc bpp u64 user/milotic/runner_core.hydro 2837 0 0 88 8 2
-// @hydro-local probe_media_alloc scr u64 user/milotic/runner_core.hydro 2841 0 0 96 8 2
-// @hydro-local probe_media_alloc jinfo jpeg.JpegInfo user/milotic/runner_core.hydro 2852 0 0 104 40 2
-// @hydro-local probe_media_alloc min_shift u32 user/milotic/runner_core.hydro 2856 0 0 144 4 2
-// @hydro-local probe_media_alloc s u32 user/milotic/runner_core.hydro 2864 1 1 0 4 4
-// @hydro-local probe_media_alloc round_add u32 user/milotic/runner_core.hydro 2865 0 0 152 4 2
-// @hydro-local probe_media_alloc ow u32 user/milotic/runner_core.hydro 2866 1 2 0 4 6
-// @hydro-local probe_media_alloc oh u32 user/milotic/runner_core.hydro 2867 1 3 0 4 6
-// @hydro-local probe_media_alloc pix u64 user/milotic/runner_core.hydro 2869 0 0 160 8 2
-// @hydro-local probe_media_alloc scr u64 user/milotic/runner_core.hydro 2873 1 4 0 8 6
-// @hydro-local probe_media_alloc qinfo qoi.QoiInfo user/milotic/runner_core.hydro 2890 0 0 168 12 2
-// @hydro-local probe_media_alloc pix u64 user/milotic/runner_core.hydro 2897 0 0 184 8 2
-// @hydro-local probe_media_alloc vex_len u64 user/milotic/runner_core.hydro 2907 0 0 192 8 2
-// @hydro-local probe_media_alloc grd_data u64 user/milotic/runner_core.hydro 2908 0 0 200 8 2
-// @hydro-local probe_media_alloc grd_len u64 user/milotic/runner_core.hydro 2909 0 0 208 8 2
-// @hydro-local probe_media_alloc ip u64 user/milotic/runner_core.hydro 2911 0 0 216 8 2
-// @hydro-local probe_media_alloc il u64 user/milotic/runner_core.hydro 2912 0 0 224 8 2
-// @loc user/milotic/runner_core.hydro:2802
+// @hydro-local probe_media_alloc src_ptr const*u8 runner_core.hydro 2812 1 0 0 8 7
+// @hydro-local probe_media_alloc src_len u64 runner_core.hydro 2812 0 0 0 8 3
+// @hydro-local probe_media_alloc max_w u32 runner_core.hydro 2812 0 0 8 4 3
+// @hydro-local probe_media_alloc max_h u32 runner_core.hydro 2812 0 0 16 4 3
+// @hydro-local probe_media_alloc out_pixels_bytes *u64 runner_core.hydro 2812 0 0 24 8 3
+// @hydro-local probe_media_alloc out_scratch_bytes *u64 runner_core.hydro 2812 0 0 32 8 3
+// @hydro-local probe_media_alloc w u32 runner_core.hydro 2827 0 0 40 4 2
+// @hydro-local probe_media_alloc h u32 runner_core.hydro 2828 0 0 48 4 2
+// @hydro-local probe_media_alloc bit_depth u8 runner_core.hydro 2829 0 0 56 1 2
+// @hydro-local probe_media_alloc color_type u8 runner_core.hydro 2830 0 0 64 1 2
+// @hydro-local probe_media_alloc pix u64 runner_core.hydro 2834 0 0 72 8 2
+// @hydro-local probe_media_alloc channels u64 runner_core.hydro 2838 0 0 80 8 2
+// @hydro-local probe_media_alloc bpp u64 runner_core.hydro 2847 0 0 88 8 2
+// @hydro-local probe_media_alloc scr u64 runner_core.hydro 2851 0 0 96 8 2
+// @hydro-local probe_media_alloc jinfo jpeg.JpegInfo runner_core.hydro 2862 0 0 104 40 2
+// @hydro-local probe_media_alloc min_shift u32 runner_core.hydro 2866 0 0 144 4 2
+// @hydro-local probe_media_alloc s u32 runner_core.hydro 2874 1 1 0 4 4
+// @hydro-local probe_media_alloc round_add u32 runner_core.hydro 2875 0 0 152 4 2
+// @hydro-local probe_media_alloc ow u32 runner_core.hydro 2876 1 2 0 4 6
+// @hydro-local probe_media_alloc oh u32 runner_core.hydro 2877 1 3 0 4 6
+// @hydro-local probe_media_alloc pix u64 runner_core.hydro 2879 0 0 160 8 2
+// @hydro-local probe_media_alloc scr u64 runner_core.hydro 2883 1 4 0 8 6
+// @hydro-local probe_media_alloc qinfo qoi.QoiInfo runner_core.hydro 2900 0 0 168 12 2
+// @hydro-local probe_media_alloc pix u64 runner_core.hydro 2907 0 0 184 8 2
+// @hydro-local probe_media_alloc vex_len u64 runner_core.hydro 2917 0 0 192 8 2
+// @hydro-local probe_media_alloc grd_data u64 runner_core.hydro 2918 0 0 200 8 2
+// @hydro-local probe_media_alloc grd_len u64 runner_core.hydro 2919 0 0 208 8 2
+// @hydro-local probe_media_alloc ip u64 runner_core.hydro 2921 0 0 216 8 2
+// @hydro-local probe_media_alloc il u64 runner_core.hydro 2922 0 0 224 8 2
+// @loc runner_core.hydro:2812
 align 4
 probe_media_alloc:
     do
@@ -15903,157 +15969,157 @@ probe_media_alloc:
             t0 := a3
             t0:32 := t0:32
             mem64[stack + frame.l3] = t0
-        // @loc user/milotic/runner_core.hydro:2803
+        // @loc runner_core.hydro:2813
             t0 = mem64[stack + frame.l4]
-            if t0 == 0 then
-                goto .L219
-            end
-            t0 = mem64[stack + frame.l5]
-            if t0 ~= 0 then
-                goto .L218
-            end
-            .L219:
-        // @loc user/milotic/runner_core.hydro:2804
-            t0 = 0
-            r0 := t0
-            goto .ret
-            .L218:
-        // @loc user/milotic/runner_core.hydro:2806
-            t0 = mem64[stack + frame.l4]
-            mem64[stack + frame.e0] = t0
-            t0 = 0
-            t0 <<= 3
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            mem64[stack + frame.e0] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e0]
-            mem64[t1] = t0
-        // @loc user/milotic/runner_core.hydro:2807
-            t0 = mem64[stack + frame.l5]
-            mem64[stack + frame.e0] = t0
-            t0 = 0
-            t0 <<= 3
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            mem64[stack + frame.e0] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e0]
-            mem64[t1] = t0
-        // @loc user/milotic/runner_core.hydro:2808
-            t0 := r_s0
             if t0 == 0 then
                 goto .L221
             end
-            t0 = mem64[stack + frame.l1]
-            if t0 >=u 6 then
+            t0 = mem64[stack + frame.l5]
+            if t0 ~= 0 then
                 goto .L220
             end
             .L221:
-        // @loc user/milotic/runner_core.hydro:2809
+        // @loc runner_core.hydro:2814
             t0 = 0
             r0 := t0
             goto .ret
             .L220:
-        // @loc user/milotic/runner_core.hydro:2813
+        // @loc runner_core.hydro:2816
+            t0 = mem64[stack + frame.l4]
+            mem64[stack + frame.e0] = t0
+            t0 = 0
+            t0 <<= 3
+            t1 = mem64[stack + frame.e0]
+            t0 += t1
+            mem64[stack + frame.e0] = t0
+            t0 = 0
+            t1 = mem64[stack + frame.e0]
+            mem64[t1] = t0
+        // @loc runner_core.hydro:2817
+            t0 = mem64[stack + frame.l5]
+            mem64[stack + frame.e0] = t0
+            t0 = 0
+            t0 <<= 3
+            t1 = mem64[stack + frame.e0]
+            t0 += t1
+            mem64[stack + frame.e0] = t0
+            t0 = 0
+            t1 = mem64[stack + frame.e0]
+            mem64[t1] = t0
+        // @loc runner_core.hydro:2818
+            t0 := r_s0
+            if t0 == 0 then
+                goto .L223
+            end
+            t0 = mem64[stack + frame.l1]
+            if t0 >=u 6 then
+                goto .L222
+            end
+            .L223:
+        // @loc runner_core.hydro:2819
+            t0 = 0
+            r0 := t0
+            goto .ret
+            .L222:
+        // @loc runner_core.hydro:2823
             t0 = mem64[stack + frame.l1]
             if t0 <u 29 then
-                goto .L222
+                goto .L224
             end
             t0 = mem8[r_s0]
             if t0 ~= 137 then
-                goto .L222
+                goto .L224
             end
             t0 = mem8[r_s0 + 1]
             if t0 ~= 80 then
-                goto .L222
+                goto .L224
             end
             t0 = mem8[r_s0 + 2]
             if t0 ~= 78 then
-                goto .L222
+                goto .L224
             end
             t0 = mem8[r_s0 + 3]
             if t0 ~= 71 then
-                goto .L222
+                goto .L224
             end
             t0 = mem8[r_s0 + 4]
             if t0 ~= 13 then
-                goto .L222
+                goto .L224
             end
             t0 = mem8[r_s0 + 5]
             if t0 ~= 10 then
-                goto .L222
+                goto .L224
             end
             t0 = mem8[r_s0 + 6]
             if t0 ~= 26 then
-                goto .L222
+                goto .L224
             end
             t0 = mem8[r_s0 + 7]
             if t0 ~= 10 then
-                goto .L222
+                goto .L224
             end
             t0 = mem8[r_s0 + 12]
             if t0 ~= 73 then
-                goto .L222
+                goto .L224
             end
             t0 = mem8[r_s0 + 13]
             if t0 ~= 72 then
-                goto .L222
+                goto .L224
             end
             t0 = mem8[r_s0 + 14]
             if t0 ~= 68 then
-                goto .L222
+                goto .L224
             end
             t0 = mem8[r_s0 + 15]
             if t0 ~= 82 then
-                goto .L222
+                goto .L224
             end
-        // @loc user/milotic/runner_core.hydro:2817
+        // @loc runner_core.hydro:2827
             a0 := r_s0
             a1 = 16
             invoke read_u32_be
             t0 := r0
             t0:32 := t0:32
             mem64[stack + frame.l6] = t0
-        // @loc user/milotic/runner_core.hydro:2818
+        // @loc runner_core.hydro:2828
             a0 := r_s0
             a1 = 20
             invoke read_u32_be
             t0 := r0
             t0:32 := t0:32
             mem64[stack + frame.l7] = t0
-        // @loc user/milotic/runner_core.hydro:2819
+        // @loc runner_core.hydro:2829
             t0 = mem8[r_s0 + 24]
             mem64[stack + frame.l8] = t0
-        // @loc user/milotic/runner_core.hydro:2820
+        // @loc runner_core.hydro:2830
             t0 = mem8[r_s0 + 25]
             mem64[stack + frame.l9] = t0
-        // @loc user/milotic/runner_core.hydro:2821
+        // @loc runner_core.hydro:2831
             t0 = mem64[stack + frame.l6]
             if t0 == 0 then
-                goto .L224
+                goto .L226
             end
             t0 = mem64[stack + frame.l7]
             if t0 == 0 then
-                goto .L224
+                goto .L226
             end
             t0 = mem64[stack + frame.l6]
             t1 = 4096
             if t0 >u t1 then
-                goto .L224
+                goto .L226
             end
             t0 = mem64[stack + frame.l7]
             t1 = 4096
             if t0 <=u t1 then
-                goto .L223
+                goto .L225
             end
-            .L224:
-        // @loc user/milotic/runner_core.hydro:2822
+            .L226:
+        // @loc runner_core.hydro:2832
             t0 = 0
             r0 := t0
             goto .ret
-            .L223:
-        // @loc user/milotic/runner_core.hydro:2824
+            .L225:
+        // @loc runner_core.hydro:2834
             t0 = mem64[stack + frame.l6]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l7]
@@ -16062,70 +16128,70 @@ probe_media_alloc:
             t0 *= t1
             t0 <<= 2
             mem64[stack + frame.l10] = t0
-        // @loc user/milotic/runner_core.hydro:2825
+        // @loc runner_core.hydro:2835
             t0 = mem64[stack + frame.l10]
             movi @t1, 25165824
             if t0 >u t1 then
-        // @loc user/milotic/runner_core.hydro:2826
+        // @loc runner_core.hydro:2836
             t0 = 0
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:2828
+        // @loc runner_core.hydro:2838
             t0 = 4
             mem64[stack + frame.l11] = t0
-        // @loc user/milotic/runner_core.hydro:2829
+        // @loc runner_core.hydro:2839
             t0 = mem64[stack + frame.l9]
             match t0
-            when 0 goto .L225
-            when 2 goto .L226
-            when 3 goto .L227
-            when 4 goto .L228
-            when 6 goto .L229
-            else goto .L231
+            when 0 goto .L227
+            when 2 goto .L228
+            when 3 goto .L229
+            when 4 goto .L230
+            when 6 goto .L231
+            else goto .L233
             end
-            .L225:
-        // @loc user/milotic/runner_core.hydro:2830
+            .L227:
+        // @loc runner_core.hydro:2840
             t0 = 1
             mem64[stack + frame.l11] = t0
-            goto .L230
-            .L226:
-        // @loc user/milotic/runner_core.hydro:2831
+            goto .L232
+            .L228:
+        // @loc runner_core.hydro:2841
             t0 = 3
             mem64[stack + frame.l11] = t0
-            goto .L230
-            .L227:
-        // @loc user/milotic/runner_core.hydro:2832
+            goto .L232
+            .L229:
+        // @loc runner_core.hydro:2842
             t0 = 1
             mem64[stack + frame.l11] = t0
-            goto .L230
-            .L228:
-        // @loc user/milotic/runner_core.hydro:2833
+            goto .L232
+            .L230:
+        // @loc runner_core.hydro:2843
             t0 = 2
             mem64[stack + frame.l11] = t0
-            goto .L230
-            .L229:
-        // @loc user/milotic/runner_core.hydro:2834
-            t0 = 4
-            mem64[stack + frame.l11] = t0
-            goto .L230
+            goto .L232
             .L231:
-        // @loc user/milotic/runner_core.hydro:2835
+        // @loc runner_core.hydro:2844
             t0 = 4
             mem64[stack + frame.l11] = t0
-            .L230:
-        // @loc user/milotic/runner_core.hydro:2837
+            goto .L232
+            .L233:
+        // @loc runner_core.hydro:2845
+            t0 = 4
+            mem64[stack + frame.l11] = t0
+            .L232:
+        // @loc runner_core.hydro:2847
             t0 = mem64[stack + frame.l11]
             mem64[stack + frame.l12] = t0
-        // @loc user/milotic/runner_core.hydro:2838
+        // @loc runner_core.hydro:2848
             t0 = mem64[stack + frame.l8]
             if t0 == 16 then
-        // @loc user/milotic/runner_core.hydro:2839
+        // @loc runner_core.hydro:2849
             t0 = mem64[stack + frame.l11]
             t0 <<= 1
             mem64[stack + frame.l12] = t0
             end
-        // @loc user/milotic/runner_core.hydro:2841
+        // @loc runner_core.hydro:2851
             movi @t0, 75776
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l7]
@@ -16153,15 +16219,15 @@ probe_media_alloc:
             t1 = mem64[stack + frame.l1]
             t0 += t1
             mem64[stack + frame.l13] = t0
-        // @loc user/milotic/runner_core.hydro:2842
+        // @loc runner_core.hydro:2852
             t0 = mem64[stack + frame.l13]
             movi @t1, 25165824
             if t0 >u t1 then
-        // @loc user/milotic/runner_core.hydro:2843
+        // @loc runner_core.hydro:2853
             movi @t0, 25165824
             mem64[stack + frame.l13] = t0
             end
-        // @loc user/milotic/runner_core.hydro:2845
+        // @loc runner_core.hydro:2855
             t0 = mem64[stack + frame.l4]
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -16179,7 +16245,7 @@ probe_media_alloc:
             t0 &= t1
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
-        // @loc user/milotic/runner_core.hydro:2846
+        // @loc runner_core.hydro:2856
             t0 = mem64[stack + frame.l5]
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -16197,30 +16263,30 @@ probe_media_alloc:
             t0 &= t1
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
-        // @loc user/milotic/runner_core.hydro:2847
+        // @loc runner_core.hydro:2857
             t0 = 1
             r0 := t0
             goto .ret
-            .L222:
-        // @loc user/milotic/runner_core.hydro:2851
+            .L224:
+        // @loc runner_core.hydro:2861
             t0 = mem64[stack + frame.l1]
             if t0 <u 16 then
-                goto .L232
+                goto .L234
             end
             t0 = mem8[r_s0]
             if t0 ~= 255 then
-                goto .L232
+                goto .L234
             end
             t0 = mem8[r_s0 + 1]
             if t0 ~= 216 then
-                goto .L232
+                goto .L234
             end
             t0 = mem8[r_s0 + 2]
             if t0 ~= 255 then
-                goto .L232
+                goto .L234
             end
-        // @loc user/milotic/runner_core.hydro:2852
-        // @loc user/milotic/runner_core.hydro:2853
+        // @loc runner_core.hydro:2862
+        // @loc runner_core.hydro:2863
             a0 := r_s0
             a1 = mem64[stack + frame.l1]
             addr_stack @t0, frame.l14
@@ -16228,76 +16294,76 @@ probe_media_alloc:
             invoke jpeg.probe
             t0 := r0
             if t0 == 0 then
-        // @loc user/milotic/runner_core.hydro:2854
+        // @loc runner_core.hydro:2864
             t0 = 0
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:2856
+        // @loc runner_core.hydro:2866
             t0 = 0
             mem64[stack + frame.l15] = t0
-        // @loc user/milotic/runner_core.hydro:2857
+        // @loc runner_core.hydro:2867
             t0 = mem64[stack + frame.l2]
             if t0 <=u 0 then
-                goto .L233
+                goto .L235
             end
             t0 = mem64[stack + frame.l3]
             if t0 <=u 0 then
-                goto .L233
+                goto .L235
             end
-        // @loc user/milotic/runner_core.hydro:2858
+        // @loc runner_core.hydro:2868
             addr_stack @t0, frame.l14
             t0 = mem32[t0]
             t0 >>= 2
             t1 = mem64[stack + frame.l2]
             if t0 <u t1 then
-                goto .L234
+                goto .L236
             end
             addr_stack @t0, frame.l14
             t0 = mem32[t0 + 4]
             t0 >>= 2
             t1 = mem64[stack + frame.l3]
             if t0 <u t1 then
-                goto .L234
+                goto .L236
             end
-        // @loc user/milotic/runner_core.hydro:2859
+        // @loc runner_core.hydro:2869
             t0 = 2
             mem64[stack + frame.l15] = t0
-            goto .L235
-            .L234:
-        // @loc user/milotic/runner_core.hydro:2860
+            goto .L237
+            .L236:
+        // @loc runner_core.hydro:2870
             addr_stack @t0, frame.l14
             t0 = mem32[t0]
             t0 >>= 1
             t1 = mem64[stack + frame.l2]
             if t0 <u t1 then
-                goto .L236
+                goto .L238
             end
             addr_stack @t0, frame.l14
             t0 = mem32[t0 + 4]
             t0 >>= 1
             t1 = mem64[stack + frame.l3]
             if t0 <u t1 then
-                goto .L236
+                goto .L238
             end
-        // @loc user/milotic/runner_core.hydro:2861
+        // @loc runner_core.hydro:2871
             t0 = 1
             mem64[stack + frame.l15] = t0
-            .L236:
+            .L238:
+            .L237:
             .L235:
-            .L233:
-        // @loc user/milotic/runner_core.hydro:2864
+        // @loc runner_core.hydro:2874
             t0 = mem64[stack + frame.l15]
             r_s1 := t0
             t0 = 3
             t0:32 := t0:32
             mem64[stack + frame.e0] = t0
-            .L237:
+            .L239:
             t1 = mem64[stack + frame.e0]
             if r_s1 >=u t1 then
-                goto .L239
+                goto .L241
             end
-        // @loc user/milotic/runner_core.hydro:2865
+        // @loc runner_core.hydro:2875
             t0 = 1
             t0:32 := t0:32
             t1 := r_s1
@@ -16325,7 +16391,7 @@ probe_media_alloc:
             t0 -= 1
             t0:32 := t0:32
             mem64[stack + frame.l17] = t0
-        // @loc user/milotic/runner_core.hydro:2866
+        // @loc runner_core.hydro:2876
             addr_stack @t0, frame.l14
             t0 = mem32[t0]
             t1 = mem64[stack + frame.l17]
@@ -16354,7 +16420,7 @@ probe_media_alloc:
                 t0 >>= 1
             end
             r_s2 := t0
-        // @loc user/milotic/runner_core.hydro:2867
+        // @loc runner_core.hydro:2877
             addr_stack @t0, frame.l14
             t0 = mem32[t0 + 4]
             t1 = mem64[stack + frame.l17]
@@ -16383,22 +16449,22 @@ probe_media_alloc:
                 t0 >>= 1
             end
             r_s3 := t0
-        // @loc user/milotic/runner_core.hydro:2868
+        // @loc runner_core.hydro:2878
             if r_s2 <=u 0 then
-                goto .L240
+                goto .L242
             end
             if r_s3 <=u 0 then
-                goto .L240
+                goto .L242
             end
             t0 = 4096
             if r_s2 >u t0 then
-                goto .L240
+                goto .L242
             end
             t0 = 4096
             if r_s3 >u t0 then
-                goto .L240
+                goto .L242
             end
-        // @loc user/milotic/runner_core.hydro:2869
+        // @loc runner_core.hydro:2879
             t0 := r_s2
             mem64[stack + frame.e1] = t0
             t0 := r_s3
@@ -16407,11 +16473,11 @@ probe_media_alloc:
             t0 *= t1
             t0 <<= 2
             mem64[stack + frame.l20] = t0
-        // @loc user/milotic/runner_core.hydro:2870
+        // @loc runner_core.hydro:2880
             t0 = mem64[stack + frame.l20]
             movi @t1, 25165824
             if t0 <=u t1 then
-        // @loc user/milotic/runner_core.hydro:2871
+        // @loc runner_core.hydro:2881
             t0 = mem64[stack + frame.l4]
             mem64[stack + frame.e1] = t0
             t0 = 0
@@ -16429,21 +16495,21 @@ probe_media_alloc:
             t0 &= t1
             t1 = mem64[stack + frame.e1]
             mem64[t1] = t0
-        // @loc user/milotic/runner_core.hydro:2872
+        // @loc runner_core.hydro:2882
             addr_stack @t0, frame.l14
             t0 = mem64[t0 + 32]
             if t0 >u 0 then
-        // @loc user/milotic/runner_core.hydro:2873
+        // @loc runner_core.hydro:2883
             addr_stack @t0, frame.l14
             t0 = mem64[t0 + 32]
             r_s4 := t0
-        // @loc user/milotic/runner_core.hydro:2874
+        // @loc runner_core.hydro:2884
             movi @t0, 25165824
             if r_s4 >u t0 then
-        // @loc user/milotic/runner_core.hydro:2875
+        // @loc runner_core.hydro:2885
             movi @r_s4, 25165824
             end
-        // @loc user/milotic/runner_core.hydro:2877
+        // @loc runner_core.hydro:2887
             t0 = mem64[stack + frame.l5]
             mem64[stack + frame.e1] = t0
             t0 = 0
@@ -16462,7 +16528,7 @@ probe_media_alloc:
             t1 = mem64[stack + frame.e1]
             mem64[t1] = t0
             else
-        // @loc user/milotic/runner_core.hydro:2879
+        // @loc runner_core.hydro:2889
             t0 = mem64[stack + frame.l5]
             mem64[stack + frame.e1] = t0
             t0 = 0
@@ -16474,45 +16540,45 @@ probe_media_alloc:
             t1 = mem64[stack + frame.e1]
             mem64[t1] = t0
             end
-        // @loc user/milotic/runner_core.hydro:2881
+        // @loc runner_core.hydro:2891
             t0 = 1
             r0 := t0
             goto .ret
             end
+            .L242:
             .L240:
-            .L238:
             r_s1 += 1
             r_s1:32 := r_s1:32
-            goto .L237
-            .L239:
-        // @loc user/milotic/runner_core.hydro:2885
+            goto .L239
+            .L241:
+        // @loc runner_core.hydro:2895
             t0 = 0
             r0 := t0
             goto .ret
-            .L232:
-        // @loc user/milotic/runner_core.hydro:2889
+            .L234:
+        // @loc runner_core.hydro:2899
             t0 = mem64[stack + frame.l1]
             if t0 <u 14 then
-                goto .L241
+                goto .L243
             end
             t0 = mem8[r_s0]
             if t0 ~= 113 then
-                goto .L241
+                goto .L243
             end
             t0 = mem8[r_s0 + 1]
             if t0 ~= 111 then
-                goto .L241
+                goto .L243
             end
             t0 = mem8[r_s0 + 2]
             if t0 ~= 105 then
-                goto .L241
+                goto .L243
             end
             t0 = mem8[r_s0 + 3]
             if t0 ~= 102 then
-                goto .L241
+                goto .L243
             end
-        // @loc user/milotic/runner_core.hydro:2890
-        // @loc user/milotic/runner_core.hydro:2891
+        // @loc runner_core.hydro:2900
+        // @loc runner_core.hydro:2901
             a0 := r_s0
             t0 = mem64[stack + frame.l1]
             a1 := t0
@@ -16521,43 +16587,43 @@ probe_media_alloc:
             invoke qoi.decode_header
             t0 := r0
             if t0 ~= 0 then
-                goto .L242
+                goto .L244
             end
-        // @loc user/milotic/runner_core.hydro:2892
+        // @loc runner_core.hydro:2902
             t0 = 0
             r0 := t0
             goto .ret
-            .L242:
-        // @loc user/milotic/runner_core.hydro:2894
+            .L244:
+        // @loc runner_core.hydro:2904
             addr_stack @t0, frame.l22
             t0 = mem32[t0]
             if t0 == 0 then
-                goto .L244
+                goto .L246
             end
             addr_stack @t0, frame.l22
             t0 = mem32[t0 + 4]
             if t0 == 0 then
-                goto .L244
+                goto .L246
             end
             addr_stack @t0, frame.l22
             t0 = mem32[t0]
             t1 = 4096
             if t0 >u t1 then
-                goto .L244
+                goto .L246
             end
             addr_stack @t0, frame.l22
             t0 = mem32[t0 + 4]
             t1 = 4096
             if t0 <=u t1 then
-                goto .L243
+                goto .L245
             end
-            .L244:
-        // @loc user/milotic/runner_core.hydro:2895
+            .L246:
+        // @loc runner_core.hydro:2905
             t0 = 0
             r0 := t0
             goto .ret
-            .L243:
-        // @loc user/milotic/runner_core.hydro:2897
+            .L245:
+        // @loc runner_core.hydro:2907
             addr_stack @t0, frame.l22
             t0 = mem32[t0]
             mem64[stack + frame.e0] = t0
@@ -16568,16 +16634,16 @@ probe_media_alloc:
             t0 *= t1
             t0 <<= 2
             mem64[stack + frame.l23] = t0
-        // @loc user/milotic/runner_core.hydro:2898
+        // @loc runner_core.hydro:2908
             t0 = mem64[stack + frame.l23]
             movi @t1, 25165824
             if t0 >u t1 then
-        // @loc user/milotic/runner_core.hydro:2899
+        // @loc runner_core.hydro:2909
             t0 = 0
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:2901
+        // @loc runner_core.hydro:2911
             t0 = mem64[stack + frame.l4]
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -16595,7 +16661,7 @@ probe_media_alloc:
             t0 &= t1
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
-        // @loc user/milotic/runner_core.hydro:2902
+        // @loc runner_core.hydro:2912
             t0 = mem64[stack + frame.l5]
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -16606,21 +16672,21 @@ probe_media_alloc:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
-        // @loc user/milotic/runner_core.hydro:2903
+        // @loc runner_core.hydro:2913
             t0 = 1
             r0 := t0
             goto .ret
-            .L241:
-        // @loc user/milotic/runner_core.hydro:2907
+            .L243:
+        // @loc runner_core.hydro:2917
             t0 = 0
             mem64[stack + frame.l24] = t0
-        // @loc user/milotic/runner_core.hydro:2908
+        // @loc runner_core.hydro:2918
             t0 = 0
             mem64[stack + frame.l25] = t0
-        // @loc user/milotic/runner_core.hydro:2909
+        // @loc runner_core.hydro:2919
             t0 = 0
             mem64[stack + frame.l26] = t0
-        // @loc user/milotic/runner_core.hydro:2910
+        // @loc runner_core.hydro:2920
             a0 := r_s0
             a1 = mem64[stack + frame.l1]
             addr_stack @t0, frame.l25
@@ -16630,17 +16696,17 @@ probe_media_alloc:
             invoke grd1.probe
             t0 := r0
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:2911
+        // @loc runner_core.hydro:2921
             t0 = 0
             mem64[stack + frame.l27] = t0
-        // @loc user/milotic/runner_core.hydro:2912
+        // @loc runner_core.hydro:2922
             t0 = 0
             mem64[stack + frame.l28] = t0
-        // @loc user/milotic/runner_core.hydro:2913
+        // @loc runner_core.hydro:2923
             t0 = mem64[stack + frame.l25]
             a0 := t0
             a1 = mem64[stack + frame.l26]
-            addr.near @t0, _hstr_13637
+            addr.near @t0, _hstr_13695
             a2 := t0
             a3 = 8
             addr_stack @t0, frame.l27
@@ -16662,37 +16728,37 @@ probe_media_alloc:
             invoke grd1.find
             t0 := r0
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:2914
+        // @loc runner_core.hydro:2924
             t0 = mem64[stack + frame.l28]
             mem64[stack + frame.l24] = t0
             end
             else
-        // @loc user/milotic/runner_core.hydro:2916
+        // @loc runner_core.hydro:2926
             t0 = mem8[r_s0]
             if t0 ~= 118 then
-                goto .L247
+                goto .L249
             end
             t0 = mem8[r_s0 + 1]
             if t0 ~= 101 then
-                goto .L247
+                goto .L249
             end
             t0 = mem8[r_s0 + 2]
             if t0 ~= 120 then
-                goto .L247
+                goto .L249
             end
             t0 = mem8[r_s0 + 3]
             if t0 == 32 then
-                goto .L246
+                goto .L248
             end
             t0 = mem8[r_s0 + 3]
             if t0 == 9 then
-                goto .L246
+                goto .L248
             end
             t0 = mem8[r_s0 + 3]
             if t0 == 10 then
-                goto .L246
+                goto .L248
             end
-            .L247:
+            .L249:
             a0 := r_s0
             a1 = 0
             invoke read_u32_le
@@ -16700,7 +16766,7 @@ probe_media_alloc:
             t0:32 := t0:32
             movi @t1, 1113081174
             if t0 == t1 then
-                goto .L246
+                goto .L248
             end
             a0 := r_s0
             a1 = 0
@@ -16709,30 +16775,30 @@ probe_media_alloc:
             t0:32 := t0:32
             movi @t1, 827868502
             if t0 ~= t1 then
-                goto .L245
+                goto .L247
             end
-            .L246:
-        // @loc user/milotic/runner_core.hydro:2919
+            .L248:
+        // @loc runner_core.hydro:2929
             t0 = mem64[stack + frame.l1]
             mem64[stack + frame.l24] = t0
-            .L245:
+            .L247:
             end
-        // @loc user/milotic/runner_core.hydro:2921
+        // @loc runner_core.hydro:2931
             t0 = mem64[stack + frame.l24]
             if t0 <=u 0 then
-                goto .L248
+                goto .L250
             end
             t0 = mem64[stack + frame.l24]
             movi @t1, 65536
             if t0 >u t1 then
-                goto .L248
+                goto .L250
             end
             t0 = mem64[stack + frame.l24]
             movi @t1, 25165824
             if t0 >u t1 then
-                goto .L248
+                goto .L250
             end
-        // @loc user/milotic/runner_core.hydro:2922
+        // @loc runner_core.hydro:2932
             t0 = mem64[stack + frame.l4]
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -16750,7 +16816,7 @@ probe_media_alloc:
             t0 &= t1
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
-        // @loc user/milotic/runner_core.hydro:2923
+        // @loc runner_core.hydro:2933
             t0 = mem64[stack + frame.l5]
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -16761,12 +16827,12 @@ probe_media_alloc:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
-        // @loc user/milotic/runner_core.hydro:2924
+        // @loc runner_core.hydro:2934
             t0 = 1
             r0 := t0
             goto .ret
-            .L248:
-        // @loc user/milotic/runner_core.hydro:2927
+            .L250:
+        // @loc runner_core.hydro:2937
             t0 = 0
             r0 := t0
         .ret:
@@ -16774,23 +16840,23 @@ probe_media_alloc:
         ret
     end
 
-// @hydro-local compute_downsample_plan dec_w u32 user/milotic/runner_core.hydro 2931 1 1 0 4 7
-// @hydro-local compute_downsample_plan dec_h u32 user/milotic/runner_core.hydro 2931 1 2 0 4 7
-// @hydro-local compute_downsample_plan max_w u32 user/milotic/runner_core.hydro 2931 0 0 0 4 3
-// @hydro-local compute_downsample_plan max_h u32 user/milotic/runner_core.hydro 2931 0 0 8 4 3
-// @hydro-local compute_downsample_plan fit_mode u32 user/milotic/runner_core.hydro 2931 0 0 16 4 3
-// @hydro-local compute_downsample_plan out_plan *DownsamplePlan user/milotic/runner_core.hydro 2931 1 0 0 8 7
-// @hydro-local compute_downsample_plan dw u32 user/milotic/runner_core.hydro 2949 1 3 0 4 6
-// @hydro-local compute_downsample_plan dh u32 user/milotic/runner_core.hydro 2950 1 4 0 4 6
-// @hydro-local compute_downsample_plan sx u32 user/milotic/runner_core.hydro 2951 0 0 24 4 2
-// @hydro-local compute_downsample_plan sy u32 user/milotic/runner_core.hydro 2952 0 0 32 4 2
-// @hydro-local compute_downsample_plan sw u32 user/milotic/runner_core.hydro 2953 0 0 40 4 2
-// @hydro-local compute_downsample_plan sh u32 user/milotic/runner_core.hydro 2954 0 0 48 4 2
-// @hydro-local compute_downsample_plan cw i64 user/milotic/runner_core.hydro 2963 0 0 56 8 2
-// @hydro-local compute_downsample_plan ch i64 user/milotic/runner_core.hydro 2971 0 0 64 8 2
-// @hydro-local compute_downsample_plan nh i64 user/milotic/runner_core.hydro 2981 0 0 72 8 2
-// @hydro-local compute_downsample_plan nw i64 user/milotic/runner_core.hydro 2987 0 0 80 8 2
-// @loc user/milotic/runner_core.hydro:2931
+// @hydro-local compute_downsample_plan dec_w u32 runner_core.hydro 2941 1 1 0 4 7
+// @hydro-local compute_downsample_plan dec_h u32 runner_core.hydro 2941 1 2 0 4 7
+// @hydro-local compute_downsample_plan max_w u32 runner_core.hydro 2941 0 0 0 4 3
+// @hydro-local compute_downsample_plan max_h u32 runner_core.hydro 2941 0 0 8 4 3
+// @hydro-local compute_downsample_plan fit_mode u32 runner_core.hydro 2941 0 0 16 4 3
+// @hydro-local compute_downsample_plan out_plan *DownsamplePlan runner_core.hydro 2941 1 0 0 8 7
+// @hydro-local compute_downsample_plan dw u32 runner_core.hydro 2959 1 3 0 4 6
+// @hydro-local compute_downsample_plan dh u32 runner_core.hydro 2960 1 4 0 4 6
+// @hydro-local compute_downsample_plan sx u32 runner_core.hydro 2961 0 0 24 4 2
+// @hydro-local compute_downsample_plan sy u32 runner_core.hydro 2962 0 0 32 4 2
+// @hydro-local compute_downsample_plan sw u32 runner_core.hydro 2963 0 0 40 4 2
+// @hydro-local compute_downsample_plan sh u32 runner_core.hydro 2964 0 0 48 4 2
+// @hydro-local compute_downsample_plan cw i64 runner_core.hydro 2973 0 0 56 8 2
+// @hydro-local compute_downsample_plan ch i64 runner_core.hydro 2981 0 0 64 8 2
+// @hydro-local compute_downsample_plan nh i64 runner_core.hydro 2991 0 0 72 8 2
+// @hydro-local compute_downsample_plan nw i64 runner_core.hydro 2997 0 0 80 8 2
+// @loc runner_core.hydro:2941
 align 4
 compute_downsample_plan:
     do
@@ -16823,81 +16889,81 @@ compute_downsample_plan:
             t0 := a3
             t0:32 := t0:32
             mem64[stack + frame.l3] = t0
-        // @loc user/milotic/runner_core.hydro:2932
+        // @loc runner_core.hydro:2942
             t0 = 0
             mem32[r_s0] = t0
-        // @loc user/milotic/runner_core.hydro:2933
+        // @loc runner_core.hydro:2943
             t0 := r_s1
             mem32[r_s0 + 4] = t0
-        // @loc user/milotic/runner_core.hydro:2934
+        // @loc runner_core.hydro:2944
             t0 := r_s2
             mem32[r_s0 + 8] = t0
-        // @loc user/milotic/runner_core.hydro:2935
+        // @loc runner_core.hydro:2945
             t0 = 0
             mem32[r_s0 + 12] = t0
-        // @loc user/milotic/runner_core.hydro:2936
+        // @loc runner_core.hydro:2946
             t0 = 0
             mem32[r_s0 + 16] = t0
-        // @loc user/milotic/runner_core.hydro:2937
+        // @loc runner_core.hydro:2947
             t0 := r_s1
             mem32[r_s0 + 20] = t0
-        // @loc user/milotic/runner_core.hydro:2938
+        // @loc runner_core.hydro:2948
             t0 := r_s2
             mem32[r_s0 + 24] = t0
-        // @loc user/milotic/runner_core.hydro:2939
+        // @loc runner_core.hydro:2949
             t0 = 0
             mem32[r_s0 + 28] = t0
-        // @loc user/milotic/runner_core.hydro:2940
+        // @loc runner_core.hydro:2950
             t0 = 0
             mem64[r_s0 + 32] = t0
-        // @loc user/milotic/runner_core.hydro:2942
+        // @loc runner_core.hydro:2952
             if r_s1 == 0 then
-                goto .L250
+                goto .L252
             end
             if r_s2 == 0 then
-                goto .L250
+                goto .L252
             end
             t0 = mem64[stack + frame.l2]
             if t0 == 0 then
-                goto .L250
+                goto .L252
             end
             t0 = mem64[stack + frame.l3]
             if t0 ~= 0 then
-                goto .L249
+                goto .L251
             end
-            .L250:
-        // @loc user/milotic/runner_core.hydro:2943
+            .L252:
+        // @loc runner_core.hydro:2953
             goto .ret
-            .L249:
-        // @loc user/milotic/runner_core.hydro:2945
+            .L251:
+        // @loc runner_core.hydro:2955
             t0 = mem64[stack + frame.l2]
             if r_s1 >u t0 then
-                goto .L251
+                goto .L253
             end
             t0 = mem64[stack + frame.l3]
             if r_s2 >u t0 then
-                goto .L251
+                goto .L253
             end
-        // @loc user/milotic/runner_core.hydro:2946
+        // @loc runner_core.hydro:2956
             goto .ret
-            .L251:
-        // @loc user/milotic/runner_core.hydro:2949
+            .L253:
+        // @loc runner_core.hydro:2959
             r_s3 := r_s1
-        // @loc user/milotic/runner_core.hydro:2950
+        // @loc runner_core.hydro:2960
             r_s4 := r_s2
-        // @loc user/milotic/runner_core.hydro:2951
+        // @loc runner_core.hydro:2961
             t0 = 0
             mem64[stack + frame.l8] = t0
-        // @loc user/milotic/runner_core.hydro:2952
+        // @loc runner_core.hydro:2962
             t0 = 0
             mem64[stack + frame.l9] = t0
-        // @loc user/milotic/runner_core.hydro:2953
+        // @loc runner_core.hydro:2963
             t0 := r_s1
             mem64[stack + frame.l10] = t0
-        // @loc user/milotic/runner_core.hydro:2954
+        // @loc runner_core.hydro:2964
             t0 := r_s2
             mem64[stack + frame.l11] = t0
-        // @loc user/milotic/runner_core.hydro:2956
+        // @loc runner_core.hydro:2966
             t0 = mem64[stack + frame.l4]
             mem64[stack + frame.e0] = t0
             t0 = 15
@@ -16911,25 +16977,25 @@ compute_downsample_plan:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
-        // @loc user/milotic/runner_core.hydro:2957
+        // @loc runner_core.hydro:2967
             t0 = mem64[stack + frame.l2]
             if r_s3 >u t0 then
             r_s3 = mem64[stack + frame.l2]
             end
-        // @loc user/milotic/runner_core.hydro:2958
+        // @loc runner_core.hydro:2968
             t0 = mem64[stack + frame.l3]
             if r_s4 >u t0 then
             r_s4 = mem64[stack + frame.l3]
             end
-        // @loc user/milotic/runner_core.hydro:2959
+        // @loc runner_core.hydro:2969
             if r_s3 <u 1 then
             r_s3 = 1
             end
-        // @loc user/milotic/runner_core.hydro:2960
+        // @loc runner_core.hydro:2970
             if r_s4 <u 1 then
             r_s4 = 1
             end
-        // @loc user/milotic/runner_core.hydro:2961
+        // @loc runner_core.hydro:2971
             t0 := r_s1
             mem64[stack + frame.e0] = t0
             t0 := r_s4
@@ -16946,10 +17012,10 @@ compute_downsample_plan:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >s t1 then
-        // @loc user/milotic/runner_core.hydro:2962
+        // @loc runner_core.hydro:2972
             t0 := r_s2
             mem64[stack + frame.l11] = t0
-        // @loc user/milotic/runner_core.hydro:2963
+        // @loc runner_core.hydro:2973
             t0 := r_s2
             mem64[stack + frame.e0] = t0
             t0 := r_s3
@@ -16962,13 +17028,13 @@ compute_downsample_plan:
             invoke math.divide_signed_64
             t0 := r0
             mem64[stack + frame.l12] = t0
-        // @loc user/milotic/runner_core.hydro:2964
+        // @loc runner_core.hydro:2974
             t0 = mem64[stack + frame.l12]
             if t0 <s 1 then
             t0 = 1
             mem64[stack + frame.l12] = t0
             end
-        // @loc user/milotic/runner_core.hydro:2965
+        // @loc runner_core.hydro:2975
             t0 = mem64[stack + frame.l12]
             mem64[stack + frame.e0] = t0
             t0 := r_s1
@@ -16978,25 +17044,25 @@ compute_downsample_plan:
             t0 := r_s1
             mem64[stack + frame.l12] = t0
             end
-        // @loc user/milotic/runner_core.hydro:2966
+        // @loc runner_core.hydro:2976
             t0 = mem64[stack + frame.l12]
             t0:32 := t0:32
             mem64[stack + frame.l10] = t0
-        // @loc user/milotic/runner_core.hydro:2967
+        // @loc runner_core.hydro:2977
             t0 := r_s1
             t1 = mem64[stack + frame.l10]
             t0 -= t1
             t0:32 := t0:32
             t0 >>= 1
             mem64[stack + frame.l8] = t0
-        // @loc user/milotic/runner_core.hydro:2968
+        // @loc runner_core.hydro:2978
             t0 = 0
             mem64[stack + frame.l9] = t0
             else
-        // @loc user/milotic/runner_core.hydro:2970
+        // @loc runner_core.hydro:2980
             t0 := r_s1
             mem64[stack + frame.l10] = t0
-        // @loc user/milotic/runner_core.hydro:2971
+        // @loc runner_core.hydro:2981
             t0 := r_s1
             mem64[stack + frame.e0] = t0
             t0 := r_s4
@@ -17009,13 +17075,13 @@ compute_downsample_plan:
             invoke math.divide_signed_64
             t0 := r0
             mem64[stack + frame.l13] = t0
-        // @loc user/milotic/runner_core.hydro:2972
+        // @loc runner_core.hydro:2982
             t0 = mem64[stack + frame.l13]
             if t0 <s 1 then
             t0 = 1
             mem64[stack + frame.l13] = t0
             end
-        // @loc user/milotic/runner_core.hydro:2973
+        // @loc runner_core.hydro:2983
             t0 = mem64[stack + frame.l13]
             mem64[stack + frame.e0] = t0
             t0 := r_s2
@@ -17025,14 +17091,14 @@ compute_downsample_plan:
             t0 := r_s2
             mem64[stack + frame.l13] = t0
             end
-        // @loc user/milotic/runner_core.hydro:2974
+        // @loc runner_core.hydro:2984
             t0 = mem64[stack + frame.l13]
             t0:32 := t0:32
             mem64[stack + frame.l11] = t0
-        // @loc user/milotic/runner_core.hydro:2975
+        // @loc runner_core.hydro:2985
             t0 = 0
             mem64[stack + frame.l8] = t0
-        // @loc user/milotic/runner_core.hydro:2976
+        // @loc runner_core.hydro:2986
             t0 := r_s2
             t1 = mem64[stack + frame.l11]
             t0 -= t1
@@ -17041,7 +17107,7 @@ compute_downsample_plan:
             mem64[stack + frame.l9] = t0
             end
             else
-        // @loc user/milotic/runner_core.hydro:2979
+        // @loc runner_core.hydro:2989
             t0 := r_s1
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l3]
@@ -17058,9 +17124,9 @@ compute_downsample_plan:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >s t1 then
-        // @loc user/milotic/runner_core.hydro:2980
+        // @loc runner_core.hydro:2990
             r_s3 = mem64[stack + frame.l2]
-        // @loc user/milotic/runner_core.hydro:2981
+        // @loc runner_core.hydro:2991
             t0 := r_s2
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l2]
@@ -17073,13 +17139,13 @@ compute_downsample_plan:
             invoke math.divide_signed_64
             t0 := r0
             mem64[stack + frame.l14] = t0
-        // @loc user/milotic/runner_core.hydro:2982
+        // @loc runner_core.hydro:2992
             t0 = mem64[stack + frame.l14]
             if t0 <s 1 then
             t0 = 1
             mem64[stack + frame.l14] = t0
             end
-        // @loc user/milotic/runner_core.hydro:2983
+        // @loc runner_core.hydro:2993
             t0 = mem64[stack + frame.l14]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l3]
@@ -17089,14 +17155,14 @@ compute_downsample_plan:
             t0 = mem64[stack + frame.l3]
             mem64[stack + frame.l14] = t0
             end
-        // @loc user/milotic/runner_core.hydro:2984
+        // @loc runner_core.hydro:2994
             t0 = mem64[stack + frame.l14]
             t0:32 := t0:32
             r_s4 := t0
             else
-        // @loc user/milotic/runner_core.hydro:2986
+        // @loc runner_core.hydro:2996
             r_s4 = mem64[stack + frame.l3]
-        // @loc user/milotic/runner_core.hydro:2987
+        // @loc runner_core.hydro:2997
             t0 := r_s1
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l3]
@@ -17109,13 +17175,13 @@ compute_downsample_plan:
             invoke math.divide_signed_64
             t0 := r0
             mem64[stack + frame.l15] = t0
-        // @loc user/milotic/runner_core.hydro:2988
+        // @loc runner_core.hydro:2998
             t0 = mem64[stack + frame.l15]
             if t0 <s 1 then
             t0 = 1
             mem64[stack + frame.l15] = t0
             end
-        // @loc user/milotic/runner_core.hydro:2989
+        // @loc runner_core.hydro:2999
             t0 = mem64[stack + frame.l15]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l2]
@@ -17125,34 +17191,34 @@ compute_downsample_plan:
             t0 = mem64[stack + frame.l2]
             mem64[stack + frame.l15] = t0
             end
-        // @loc user/milotic/runner_core.hydro:2990
+        // @loc runner_core.hydro:3000
             t0 = mem64[stack + frame.l15]
             t0:32 := t0:32
             r_s3 := t0
             end
             end
-        // @loc user/milotic/runner_core.hydro:2994
+        // @loc runner_core.hydro:3004
             t0 = 1
             mem32[r_s0] = t0
-        // @loc user/milotic/runner_core.hydro:2995
+        // @loc runner_core.hydro:3005
             t0 := r_s3
             mem32[r_s0 + 4] = t0
-        // @loc user/milotic/runner_core.hydro:2996
+        // @loc runner_core.hydro:3006
             t0 := r_s4
             mem32[r_s0 + 8] = t0
-        // @loc user/milotic/runner_core.hydro:2997
+        // @loc runner_core.hydro:3007
             t0 = mem64[stack + frame.l8]
             mem32[r_s0 + 12] = t0
-        // @loc user/milotic/runner_core.hydro:2998
+        // @loc runner_core.hydro:3008
             t0 = mem64[stack + frame.l9]
             mem32[r_s0 + 16] = t0
-        // @loc user/milotic/runner_core.hydro:2999
+        // @loc runner_core.hydro:3009
             t0 = mem64[stack + frame.l10]
             mem32[r_s0 + 20] = t0
-        // @loc user/milotic/runner_core.hydro:3000
+        // @loc runner_core.hydro:3010
             t0 = mem64[stack + frame.l11]
             mem32[r_s0 + 24] = t0
-        // @loc user/milotic/runner_core.hydro:3001
+        // @loc runner_core.hydro:3011
             t0 := r_s3
             mem64[stack + frame.e0] = t0
             t0 := r_s4
@@ -17175,14 +17241,14 @@ compute_downsample_plan:
         ret
     end
 
-// @hydro-local downsample_rgba_pixels src_va const*u8 user/milotic/runner_core.hydro 3005 1 1 0 8 7
-// @hydro-local downsample_rgba_pixels src_stride_px u32 user/milotic/runner_core.hydro 3005 1 2 0 4 7
-// @hydro-local downsample_rgba_pixels dst_va *u8 user/milotic/runner_core.hydro 3005 1 3 0 8 7
-// @hydro-local downsample_rgba_pixels plan const*DownsamplePlan user/milotic/runner_core.hydro 3005 1 0 0 8 7
-// @hydro-local downsample_rgba_pixels bsurf blit.BlitSurface user/milotic/runner_core.hydro 3009 0 0 0 40 2
-// @hydro-local downsample_rgba_pixels src_off u64 user/milotic/runner_core.hydro 3011 1 4 0 8 6
-// @hydro-local downsample_rgba_pixels bspec surf.RetinaBlitSpec user/milotic/runner_core.hydro 3012 0 0 40 48 2
-// @loc user/milotic/runner_core.hydro:3005
+// @hydro-local downsample_rgba_pixels src_va const*u8 runner_core.hydro 3015 1 1 0 8 7
+// @hydro-local downsample_rgba_pixels src_stride_px u32 runner_core.hydro 3015 1 2 0 4 7
+// @hydro-local downsample_rgba_pixels dst_va *u8 runner_core.hydro 3015 1 3 0 8 7
+// @hydro-local downsample_rgba_pixels plan const*DownsamplePlan runner_core.hydro 3015 1 0 0 8 7
+// @hydro-local downsample_rgba_pixels bsurf blit.BlitSurface runner_core.hydro 3019 0 0 0 40 2
+// @hydro-local downsample_rgba_pixels src_off u64 runner_core.hydro 3021 1 4 0 8 6
+// @hydro-local downsample_rgba_pixels bspec surf.RetinaBlitSpec runner_core.hydro 3022 0 0 40 48 2
+// @loc runner_core.hydro:3015
 align 4
 downsample_rgba_pixels:
     do
@@ -17196,29 +17262,29 @@ downsample_rgba_pixels:
             r_s2:32 := r_s2:32
             r_s3 := a2
             r_s0 := a3
-        // @loc user/milotic/runner_core.hydro:3006
+        // @loc runner_core.hydro:3016
             t0 := r_s1
             if t0 == 0 then
-                goto .L253
+                goto .L255
             end
             t0 := r_s3
             if t0 == 0 then
-                goto .L253
+                goto .L255
             end
             t0 = mem32[r_s0 + 4]
             if t0 == 0 then
-                goto .L253
+                goto .L255
             end
             t0 = mem32[r_s0 + 8]
             if t0 ~= 0 then
-                goto .L252
+                goto .L254
             end
-            .L253:
-        // @loc user/milotic/runner_core.hydro:3007
+            .L255:
+        // @loc runner_core.hydro:3017
             goto .ret
-            .L252:
-        // @loc user/milotic/runner_core.hydro:3009
-        // @loc user/milotic/runner_core.hydro:3010
+            .L254:
+        // @loc runner_core.hydro:3019
+        // @loc runner_core.hydro:3020
             addr_stack @t0, frame.l4
             a0 := t0
             t0 := r_s3
@@ -17237,7 +17303,7 @@ downsample_rgba_pixels:
             end
             invoke blit.surface_init
             t0 := r0
-        // @loc user/milotic/runner_core.hydro:3011
+        // @loc runner_core.hydro:3021
             t0 = mem32[r_s0 + 16]
             mem64[stack + frame.e0] = t0
             t0 := r_s2
@@ -17251,7 +17317,7 @@ downsample_rgba_pixels:
             t0 += t1
             t0 <<= 2
             r_s4 := t0
-        // @loc user/milotic/runner_core.hydro:3012
+        // @loc runner_core.hydro:3022
             addr_stack @t0, frame.l6
             mem64[stack + frame.e0] = t0
             t0 := r_s1
@@ -17307,7 +17373,7 @@ downsample_rgba_pixels:
             t1 = mem64[stack + frame.e0]
             t1 += 44
             mem32[t1] = t0
-        // @loc user/milotic/runner_core.hydro:3025
+        // @loc runner_core.hydro:3035
             addr_stack @t0, frame.l4
             a0 := t0
             addr_stack @t0, frame.l6
@@ -17318,38 +17384,38 @@ downsample_rgba_pixels:
         ret
     end
 
-// @hydro-local compute_avg_rgb_premul pixels const*u32 user/milotic/runner_core.hydro 3032 0 0 0 8 3
-// @hydro-local compute_avg_rgb_premul w u32 user/milotic/runner_core.hydro 3032 0 0 8 4 3
-// @hydro-local compute_avg_rgb_premul h u32 user/milotic/runner_core.hydro 3032 0 0 16 4 3
-// @hydro-local compute_avg_rgb_premul out_r *i32 user/milotic/runner_core.hydro 3032 0 0 24 8 3
-// @hydro-local compute_avg_rgb_premul out_g *i32 user/milotic/runner_core.hydro 3032 0 0 32 8 3
-// @hydro-local compute_avg_rgb_premul out_b *i32 user/milotic/runner_core.hydro 3032 0 0 40 8 3
-// @hydro-local compute_avg_rgb_premul step u32 user/milotic/runner_core.hydro 3043 0 0 48 4 2
-// @hydro-local compute_avg_rgb_premul cx0 u32 user/milotic/runner_core.hydro 3047 0 0 56 4 2
-// @hydro-local compute_avg_rgb_premul cx1 u32 user/milotic/runner_core.hydro 3048 0 0 64 4 2
-// @hydro-local compute_avg_rgb_premul cy0 u32 user/milotic/runner_core.hydro 3049 0 0 72 4 2
-// @hydro-local compute_avg_rgb_premul cy1 u32 user/milotic/runner_core.hydro 3050 0 0 80 4 2
-// @hydro-local compute_avg_rgb_premul sum_r u64 user/milotic/runner_core.hydro 3052 0 0 88 8 2
-// @hydro-local compute_avg_rgb_premul sum_g u64 user/milotic/runner_core.hydro 3053 0 0 96 8 2
-// @hydro-local compute_avg_rgb_premul sum_b u64 user/milotic/runner_core.hydro 3054 0 0 104 8 2
-// @hydro-local compute_avg_rgb_premul tot_w u64 user/milotic/runner_core.hydro 3055 0 0 112 8 2
-// @hydro-local compute_avg_rgb_premul y u32 user/milotic/runner_core.hydro 3057 0 0 120 4 2
-// @hydro-local compute_avg_rgb_premul row_off u64 user/milotic/runner_core.hydro 3059 0 0 128 8 2
-// @hydro-local compute_avg_rgb_premul in_cy bool user/milotic/runner_core.hydro 3060 0 0 136 1 2
-// @hydro-local compute_avg_rgb_premul x u32 user/milotic/runner_core.hydro 3061 1 0 0 4 6
-// @hydro-local compute_avg_rgb_premul px u32 user/milotic/runner_core.hydro 3063 1 3 0 4 6
-// @hydro-local compute_avg_rgb_premul a u32 user/milotic/runner_core.hydro 3064 1 1 0 4 6
-// @hydro-local compute_avg_rgb_premul pr u32 user/milotic/runner_core.hydro 3066 0 0 144 4 2
-// @hydro-local compute_avg_rgb_premul pg u32 user/milotic/runner_core.hydro 3067 0 0 152 4 2
-// @hydro-local compute_avg_rgb_premul pb u32 user/milotic/runner_core.hydro 3068 0 0 160 4 2
-// @hydro-local compute_avg_rgb_premul r u32 user/milotic/runner_core.hydro 3069 1 4 0 4 6
-// @hydro-local compute_avg_rgb_premul g u32 user/milotic/runner_core.hydro 3070 0 0 168 4 2
-// @hydro-local compute_avg_rgb_premul b u32 user/milotic/runner_core.hydro 3071 0 0 176 4 2
-// @hydro-local compute_avg_rgb_premul wt u64 user/milotic/runner_core.hydro 3080 1 2 0 8 6
-// @hydro-local compute_avg_rgb_premul ar u64 user/milotic/runner_core.hydro 3097 0 0 184 8 2
-// @hydro-local compute_avg_rgb_premul ag u64 user/milotic/runner_core.hydro 3098 0 0 192 8 2
-// @hydro-local compute_avg_rgb_premul ab u64 user/milotic/runner_core.hydro 3099 0 0 200 8 2
-// @loc user/milotic/runner_core.hydro:3032
+// @hydro-local compute_avg_rgb_premul pixels const*u32 runner_core.hydro 3042 0 0 0 8 3
+// @hydro-local compute_avg_rgb_premul w u32 runner_core.hydro 3042 0 0 8 4 3
+// @hydro-local compute_avg_rgb_premul h u32 runner_core.hydro 3042 0 0 16 4 3
+// @hydro-local compute_avg_rgb_premul out_r *i32 runner_core.hydro 3042 0 0 24 8 3
+// @hydro-local compute_avg_rgb_premul out_g *i32 runner_core.hydro 3042 0 0 32 8 3
+// @hydro-local compute_avg_rgb_premul out_b *i32 runner_core.hydro 3042 0 0 40 8 3
+// @hydro-local compute_avg_rgb_premul step u32 runner_core.hydro 3053 0 0 48 4 2
+// @hydro-local compute_avg_rgb_premul cx0 u32 runner_core.hydro 3057 0 0 56 4 2
+// @hydro-local compute_avg_rgb_premul cx1 u32 runner_core.hydro 3058 0 0 64 4 2
+// @hydro-local compute_avg_rgb_premul cy0 u32 runner_core.hydro 3059 0 0 72 4 2
+// @hydro-local compute_avg_rgb_premul cy1 u32 runner_core.hydro 3060 0 0 80 4 2
+// @hydro-local compute_avg_rgb_premul sum_r u64 runner_core.hydro 3062 0 0 88 8 2
+// @hydro-local compute_avg_rgb_premul sum_g u64 runner_core.hydro 3063 0 0 96 8 2
+// @hydro-local compute_avg_rgb_premul sum_b u64 runner_core.hydro 3064 0 0 104 8 2
+// @hydro-local compute_avg_rgb_premul tot_w u64 runner_core.hydro 3065 0 0 112 8 2
+// @hydro-local compute_avg_rgb_premul y u32 runner_core.hydro 3067 0 0 120 4 2
+// @hydro-local compute_avg_rgb_premul row_off u64 runner_core.hydro 3069 0 0 128 8 2
+// @hydro-local compute_avg_rgb_premul in_cy bool runner_core.hydro 3070 0 0 136 1 2
+// @hydro-local compute_avg_rgb_premul x u32 runner_core.hydro 3071 1 0 0 4 6
+// @hydro-local compute_avg_rgb_premul px u32 runner_core.hydro 3073 1 3 0 4 6
+// @hydro-local compute_avg_rgb_premul a u32 runner_core.hydro 3074 1 1 0 4 6
+// @hydro-local compute_avg_rgb_premul pr u32 runner_core.hydro 3076 0 0 144 4 2
+// @hydro-local compute_avg_rgb_premul pg u32 runner_core.hydro 3077 0 0 152 4 2
+// @hydro-local compute_avg_rgb_premul pb u32 runner_core.hydro 3078 0 0 160 4 2
+// @hydro-local compute_avg_rgb_premul r u32 runner_core.hydro 3079 1 4 0 4 6
+// @hydro-local compute_avg_rgb_premul g u32 runner_core.hydro 3080 0 0 168 4 2
+// @hydro-local compute_avg_rgb_premul b u32 runner_core.hydro 3081 0 0 176 4 2
+// @hydro-local compute_avg_rgb_premul wt u64 runner_core.hydro 3090 1 2 0 8 6
+// @hydro-local compute_avg_rgb_premul ar u64 runner_core.hydro 3107 0 0 184 8 2
+// @hydro-local compute_avg_rgb_premul ag u64 runner_core.hydro 3108 0 0 192 8 2
+// @hydro-local compute_avg_rgb_premul ab u64 runner_core.hydro 3109 0 0 200 8 2
+// @loc runner_core.hydro:3042
 align 4
 compute_avg_rgb_premul:
     do
@@ -17379,134 +17445,134 @@ compute_avg_rgb_premul:
             t0:32 := t0:32
             mem64[stack + frame.l2] = t0
             mem64[stack + frame.l3] = a3
-        // @loc user/milotic/runner_core.hydro:3033
+        // @loc runner_core.hydro:3043
             t0 = mem64[stack + frame.l3]
-            if t0 == 0 then
-                goto .L255
-            end
-            t0 = mem64[stack + frame.l4]
-            if t0 == 0 then
-                goto .L255
-            end
-            t0 = mem64[stack + frame.l5]
-            if t0 ~= 0 then
-                goto .L254
-            end
-            .L255:
-        // @loc user/milotic/runner_core.hydro:3034
-            goto .ret
-            .L254:
-        // @loc user/milotic/runner_core.hydro:3036
-            t0 = mem64[stack + frame.l3]
-            mem64[stack + frame.e0] = t0
-            t0 = 0
-            t0 <<= 2
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            t0 = -t0
-            t0 = sext32(t0)
-            t1 = mem64[stack + frame.e0]
-            mem32[t1] = t0
-        // @loc user/milotic/runner_core.hydro:3037
-            t0 = mem64[stack + frame.l4]
-            mem64[stack + frame.e0] = t0
-            t0 = 0
-            t0 <<= 2
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            t0 = -t0
-            t0 = sext32(t0)
-            t1 = mem64[stack + frame.e0]
-            mem32[t1] = t0
-        // @loc user/milotic/runner_core.hydro:3038
-            t0 = mem64[stack + frame.l5]
-            mem64[stack + frame.e0] = t0
-            t0 = 0
-            t0 <<= 2
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            t0 = -t0
-            t0 = sext32(t0)
-            t1 = mem64[stack + frame.e0]
-            mem32[t1] = t0
-        // @loc user/milotic/runner_core.hydro:3039
-            t0 = mem64[stack + frame.l0]
             if t0 == 0 then
                 goto .L257
             end
-            t0 = mem64[stack + frame.l1]
+            t0 = mem64[stack + frame.l4]
             if t0 == 0 then
                 goto .L257
             end
-            t0 = mem64[stack + frame.l2]
+            t0 = mem64[stack + frame.l5]
             if t0 ~= 0 then
                 goto .L256
             end
             .L257:
-        // @loc user/milotic/runner_core.hydro:3040
+        // @loc runner_core.hydro:3044
             goto .ret
             .L256:
-        // @loc user/milotic/runner_core.hydro:3043
+        // @loc runner_core.hydro:3046
+            t0 = mem64[stack + frame.l3]
+            mem64[stack + frame.e0] = t0
+            t0 = 0
+            t0 <<= 2
+            t1 = mem64[stack + frame.e0]
+            t0 += t1
+            mem64[stack + frame.e0] = t0
+            t0 = 1
+            t0 = -t0
+            t0 = sext32(t0)
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+        // @loc runner_core.hydro:3047
+            t0 = mem64[stack + frame.l4]
+            mem64[stack + frame.e0] = t0
+            t0 = 0
+            t0 <<= 2
+            t1 = mem64[stack + frame.e0]
+            t0 += t1
+            mem64[stack + frame.e0] = t0
+            t0 = 1
+            t0 = -t0
+            t0 = sext32(t0)
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+        // @loc runner_core.hydro:3048
+            t0 = mem64[stack + frame.l5]
+            mem64[stack + frame.e0] = t0
+            t0 = 0
+            t0 <<= 2
+            t1 = mem64[stack + frame.e0]
+            t0 += t1
+            mem64[stack + frame.e0] = t0
+            t0 = 1
+            t0 = -t0
+            t0 = sext32(t0)
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+        // @loc runner_core.hydro:3049
+            t0 = mem64[stack + frame.l0]
+            if t0 == 0 then
+                goto .L259
+            end
+            t0 = mem64[stack + frame.l1]
+            if t0 == 0 then
+                goto .L259
+            end
+            t0 = mem64[stack + frame.l2]
+            if t0 ~= 0 then
+                goto .L258
+            end
+            .L259:
+        // @loc runner_core.hydro:3050
+            goto .ret
+            .L258:
+        // @loc runner_core.hydro:3053
             t0 = 1
             mem64[stack + frame.l6] = t0
-        // @loc user/milotic/runner_core.hydro:3044
+        // @loc runner_core.hydro:3054
             t0 = mem64[stack + frame.l1]
             if t0 >u 64 then
-        // @loc user/milotic/runner_core.hydro:3045
+        // @loc runner_core.hydro:3055
             t0 = 2
             mem64[stack + frame.l6] = t0
             end
-        // @loc user/milotic/runner_core.hydro:3047
+        // @loc runner_core.hydro:3057
             t0 = mem64[stack + frame.l1]
             t0 >>= 2
             mem64[stack + frame.l7] = t0
-        // @loc user/milotic/runner_core.hydro:3048
+        // @loc runner_core.hydro:3058
             t0 = mem64[stack + frame.l1]
             t1 = 3
             t0 *= t1
             t0:32 := t0:32
             t0 >>= 2
             mem64[stack + frame.l8] = t0
-        // @loc user/milotic/runner_core.hydro:3049
+        // @loc runner_core.hydro:3059
             t0 = mem64[stack + frame.l2]
             t0 >>= 2
             mem64[stack + frame.l9] = t0
-        // @loc user/milotic/runner_core.hydro:3050
+        // @loc runner_core.hydro:3060
             t0 = mem64[stack + frame.l2]
             t1 = 3
             t0 *= t1
             t0:32 := t0:32
             t0 >>= 2
             mem64[stack + frame.l10] = t0
-        // @loc user/milotic/runner_core.hydro:3052
+        // @loc runner_core.hydro:3062
             t0 = 0
             mem64[stack + frame.l11] = t0
-        // @loc user/milotic/runner_core.hydro:3053
+        // @loc runner_core.hydro:3063
             t0 = 0
             mem64[stack + frame.l12] = t0
-        // @loc user/milotic/runner_core.hydro:3054
+        // @loc runner_core.hydro:3064
             t0 = 0
             mem64[stack + frame.l13] = t0
-        // @loc user/milotic/runner_core.hydro:3055
+        // @loc runner_core.hydro:3065
             t0 = 0
             mem64[stack + frame.l14] = t0
-        // @loc user/milotic/runner_core.hydro:3057
+        // @loc runner_core.hydro:3067
             t0 = 0
             mem64[stack + frame.l15] = t0
-        // @loc user/milotic/runner_core.hydro:3058
-            .L258:
+        // @loc runner_core.hydro:3068
+            .L260:
             t0 = mem64[stack + frame.l15]
             t1 = mem64[stack + frame.l2]
             if t0 >=u t1 then
-                goto .L259
+                goto .L261
             end
-        // @loc user/milotic/runner_core.hydro:3059
+        // @loc runner_core.hydro:3069
             t0 = mem64[stack + frame.l15]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l1]
@@ -17514,7 +17580,7 @@ compute_avg_rgb_premul:
             t0 = mem64[stack + frame.e0]
             t0 *= t1
             mem64[stack + frame.l16] = t0
-        // @loc user/milotic/runner_core.hydro:3060
+        // @loc runner_core.hydro:3070
             t0 = mem64[stack + frame.l15]
             t1 = mem64[stack + frame.l9]
             if t0 >=u t1 then
@@ -17523,7 +17589,7 @@ compute_avg_rgb_premul:
                 t0 = 0
             end
             if t0 == 0 then
-                goto .L260
+                goto .L262
             end
             t0 = mem64[stack + frame.l15]
             t1 = mem64[stack + frame.l10]
@@ -17532,17 +17598,17 @@ compute_avg_rgb_premul:
             else
                 t0 = 0
             end
-            .L260:
+            .L262:
             mem64[stack + frame.l17] = t0
-        // @loc user/milotic/runner_core.hydro:3061
+        // @loc runner_core.hydro:3071
             r_s0 = 0
-        // @loc user/milotic/runner_core.hydro:3062
-            .L261:
+        // @loc runner_core.hydro:3072
+            .L263:
             t0 = mem64[stack + frame.l1]
             if r_s0 >=u t0 then
-                goto .L262
+                goto .L264
             end
-        // @loc user/milotic/runner_core.hydro:3063
+        // @loc runner_core.hydro:3073
             t0 = mem64[stack + frame.l16]
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -17552,42 +17618,42 @@ compute_avg_rgb_premul:
             t1 = mem64[stack + frame.l0]
             t0 = mem32[t1 + t0 * 4]
             r_s3 := t0
-        // @loc user/milotic/runner_core.hydro:3064
+        // @loc runner_core.hydro:3074
             t0 := r_s3
             t0 >>= 24
             t1 = 255
             t0 &= t1
             r_s1 := t0
-        // @loc user/milotic/runner_core.hydro:3065
+        // @loc runner_core.hydro:3075
             if r_s1 >=u 16 then
-        // @loc user/milotic/runner_core.hydro:3066
+        // @loc runner_core.hydro:3076
             t0 := r_s3
             t0 >>= 16
             t1 = 255
             t0 &= t1
             mem64[stack + frame.l21] = t0
-        // @loc user/milotic/runner_core.hydro:3067
+        // @loc runner_core.hydro:3077
             t0 := r_s3
             t0 >>= 8
             t1 = 255
             t0 &= t1
             mem64[stack + frame.l22] = t0
-        // @loc user/milotic/runner_core.hydro:3068
+        // @loc runner_core.hydro:3078
             t0 := r_s3
             t1 = 255
             t0 &= t1
             mem64[stack + frame.l23] = t0
-        // @loc user/milotic/runner_core.hydro:3069
+        // @loc runner_core.hydro:3079
             r_s4 = mem64[stack + frame.l21]
-        // @loc user/milotic/runner_core.hydro:3070
+        // @loc runner_core.hydro:3080
             t0 = mem64[stack + frame.l22]
             mem64[stack + frame.l25] = t0
-        // @loc user/milotic/runner_core.hydro:3071
+        // @loc runner_core.hydro:3081
             t0 = mem64[stack + frame.l23]
             mem64[stack + frame.l26] = t0
-        // @loc user/milotic/runner_core.hydro:3072
+        // @loc runner_core.hydro:3082
             if r_s1 <u 255 then
-        // @loc user/milotic/runner_core.hydro:3073
+        // @loc runner_core.hydro:3083
             t0 = mem64[stack + frame.l21]
             t1 = 255
             t0 *= t1
@@ -17598,7 +17664,7 @@ compute_avg_rgb_premul:
             t0 := r0
             t0:32 := t0:32
             r_s4 := t0
-        // @loc user/milotic/runner_core.hydro:3074
+        // @loc runner_core.hydro:3084
             t0 = mem64[stack + frame.l22]
             t1 = 255
             t0 *= t1
@@ -17609,7 +17675,7 @@ compute_avg_rgb_premul:
             t0 := r0
             t0:32 := t0:32
             mem64[stack + frame.l25] = t0
-        // @loc user/milotic/runner_core.hydro:3075
+        // @loc runner_core.hydro:3085
             t0 = mem64[stack + frame.l23]
             t1 = 255
             t0 *= t1
@@ -17620,89 +17686,89 @@ compute_avg_rgb_premul:
             t0 := r0
             t0:32 := t0:32
             mem64[stack + frame.l26] = t0
-        // @loc user/milotic/runner_core.hydro:3076
+        // @loc runner_core.hydro:3086
             if r_s4 >u 255 then
             r_s4 = 255
             end
-        // @loc user/milotic/runner_core.hydro:3077
+        // @loc runner_core.hydro:3087
             t0 = mem64[stack + frame.l25]
             if t0 >u 255 then
             t0 = 255
             mem64[stack + frame.l25] = t0
             end
-        // @loc user/milotic/runner_core.hydro:3078
+        // @loc runner_core.hydro:3088
             t0 = mem64[stack + frame.l26]
             if t0 >u 255 then
             t0 = 255
             mem64[stack + frame.l26] = t0
             end
             end
-        // @loc user/milotic/runner_core.hydro:3080
+        // @loc runner_core.hydro:3090
             r_s2 = 1
-        // @loc user/milotic/runner_core.hydro:3081
+        // @loc runner_core.hydro:3091
             t0 = mem64[stack + frame.l17]
             if t0 == 0 then
-                goto .L263
+                goto .L265
             end
             t0 = mem64[stack + frame.l7]
             if r_s0 <u t0 then
-                goto .L263
+                goto .L265
             end
             t0 = mem64[stack + frame.l8]
             if r_s0 >=u t0 then
-                goto .L263
+                goto .L265
             end
-        // @loc user/milotic/runner_core.hydro:3082
+        // @loc runner_core.hydro:3092
             r_s2 = 2
-            .L263:
-        // @loc user/milotic/runner_core.hydro:3084
+            .L265:
+        // @loc runner_core.hydro:3094
             t0 := r_s4
             t0 *= r_s2
             t1 := t0
             t0 = mem64[stack + frame.l11]
             t0 += t1
             mem64[stack + frame.l11] = t0
-        // @loc user/milotic/runner_core.hydro:3085
+        // @loc runner_core.hydro:3095
             t0 = mem64[stack + frame.l25]
             t0 *= r_s2
             t1 := t0
             t0 = mem64[stack + frame.l12]
             t0 += t1
             mem64[stack + frame.l12] = t0
-        // @loc user/milotic/runner_core.hydro:3086
+        // @loc runner_core.hydro:3096
             t0 = mem64[stack + frame.l26]
             t0 *= r_s2
             t1 := t0
             t0 = mem64[stack + frame.l13]
             t0 += t1
             mem64[stack + frame.l13] = t0
-        // @loc user/milotic/runner_core.hydro:3087
+        // @loc runner_core.hydro:3097
             t0 = mem64[stack + frame.l14]
             t1 := r_s2
             t0 += t1
             mem64[stack + frame.l14] = t0
             end
-        // @loc user/milotic/runner_core.hydro:3089
+        // @loc runner_core.hydro:3099
             t0 = mem64[stack + frame.l6]
             r_s0 += t0
             r_s0:32 := r_s0:32
-            goto .L261
-            .L262:
-        // @loc user/milotic/runner_core.hydro:3091
+            goto .L263
+            .L264:
+        // @loc runner_core.hydro:3101
             t0 = mem64[stack + frame.l15]
             t1 = mem64[stack + frame.l6]
             t0 += t1
             t0:32 := t0:32
             mem64[stack + frame.l15] = t0
-            goto .L258
-            .L259:
-        // @loc user/milotic/runner_core.hydro:3094
+            goto .L260
+            .L261:
+        // @loc runner_core.hydro:3104
             t0 = mem64[stack + frame.l14]
             if t0 == 0 then
-        // @loc user/milotic/runner_core.hydro:3095
+        // @loc runner_core.hydro:3105
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:3097
+        // @loc runner_core.hydro:3107
             t0 = mem64[stack + frame.l11]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l14]
@@ -17717,7 +17783,7 @@ compute_avg_rgb_premul:
             invoke math.divide_unsigned_64
             t0 := r0
             mem64[stack + frame.l28] = t0
-        // @loc user/milotic/runner_core.hydro:3098
+        // @loc runner_core.hydro:3108
             t0 = mem64[stack + frame.l12]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l14]
@@ -17732,7 +17798,7 @@ compute_avg_rgb_premul:
             invoke math.divide_unsigned_64
             t0 := r0
             mem64[stack + frame.l29] = t0
-        // @loc user/milotic/runner_core.hydro:3099
+        // @loc runner_core.hydro:3109
             t0 = mem64[stack + frame.l13]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l14]
@@ -17747,25 +17813,25 @@ compute_avg_rgb_premul:
             invoke math.divide_unsigned_64
             t0 := r0
             mem64[stack + frame.l30] = t0
-        // @loc user/milotic/runner_core.hydro:3100
+        // @loc runner_core.hydro:3110
             t0 = mem64[stack + frame.l28]
             if t0 >u 255 then
             t0 = 255
             mem64[stack + frame.l28] = t0
             end
-        // @loc user/milotic/runner_core.hydro:3101
+        // @loc runner_core.hydro:3111
             t0 = mem64[stack + frame.l29]
             if t0 >u 255 then
             t0 = 255
             mem64[stack + frame.l29] = t0
             end
-        // @loc user/milotic/runner_core.hydro:3102
+        // @loc runner_core.hydro:3112
             t0 = mem64[stack + frame.l30]
             if t0 >u 255 then
             t0 = 255
             mem64[stack + frame.l30] = t0
             end
-        // @loc user/milotic/runner_core.hydro:3103
+        // @loc runner_core.hydro:3113
             t0 = mem64[stack + frame.l3]
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -17777,7 +17843,7 @@ compute_avg_rgb_premul:
             t0 = sext32(t0)
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc user/milotic/runner_core.hydro:3104
+        // @loc runner_core.hydro:3114
             t0 = mem64[stack + frame.l4]
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -17789,7 +17855,7 @@ compute_avg_rgb_premul:
             t0 = sext32(t0)
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc user/milotic/runner_core.hydro:3105
+        // @loc runner_core.hydro:3115
             t0 = mem64[stack + frame.l5]
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -17806,17 +17872,17 @@ compute_avg_rgb_premul:
         ret
     end
 
-// @hydro-local media_vex_scratch_needed runner const*RunnerState user/milotic/runner_core.hydro 3110 0 0 0 8 3
-// @hydro-local media_vex_scratch_needed slots const*mtypes.MediaSlot user/milotic/runner_core.hydro 3110 0 0 8 8 3
-// @hydro-local media_vex_scratch_needed slot_count u32 user/milotic/runner_core.hydro 3110 0 0 16 4 3
-// @hydro-local media_vex_scratch_needed max_need u64 user/milotic/runner_core.hydro 3114 0 0 24 8 2
-// @hydro-local media_vex_scratch_needed i u64 user/milotic/runner_core.hydro 3115 1 4 0 8 4
-// @hydro-local media_vex_scratch_needed sl const*mtypes.MediaSlot user/milotic/runner_core.hydro 3116 1 0 0 8 6
-// @hydro-local media_vex_scratch_needed node const*mtypes.Node user/milotic/runner_core.hydro 3119 0 0 32 8 2
-// @hydro-local media_vex_scratch_needed w i32 user/milotic/runner_core.hydro 3120 1 1 0 4 6
-// @hydro-local media_vex_scratch_needed h i32 user/milotic/runner_core.hydro 3121 1 2 0 4 6
-// @hydro-local media_vex_scratch_needed need u64 user/milotic/runner_core.hydro 3125 1 3 0 8 6
-// @loc user/milotic/runner_core.hydro:3110
+// @hydro-local media_vex_scratch_needed runner const*RunnerState runner_core.hydro 3120 0 0 0 8 3
+// @hydro-local media_vex_scratch_needed slots const*mtypes.MediaSlot runner_core.hydro 3120 0 0 8 8 3
+// @hydro-local media_vex_scratch_needed slot_count u32 runner_core.hydro 3120 0 0 16 4 3
+// @hydro-local media_vex_scratch_needed max_need u64 runner_core.hydro 3124 0 0 24 8 2
+// @hydro-local media_vex_scratch_needed i u64 runner_core.hydro 3125 1 4 0 8 4
+// @hydro-local media_vex_scratch_needed sl const*mtypes.MediaSlot runner_core.hydro 3126 1 0 0 8 6
+// @hydro-local media_vex_scratch_needed node const*mtypes.Node runner_core.hydro 3129 0 0 32 8 2
+// @hydro-local media_vex_scratch_needed w i32 runner_core.hydro 3130 1 1 0 4 6
+// @hydro-local media_vex_scratch_needed h i32 runner_core.hydro 3131 1 2 0 4 6
+// @hydro-local media_vex_scratch_needed need u64 runner_core.hydro 3135 1 3 0 8 6
+// @loc runner_core.hydro:3120
 align 4
 media_vex_scratch_needed:
     do
@@ -17830,35 +17896,35 @@ media_vex_scratch_needed:
             t0 := a2
             t0:32 := t0:32
             mem64[stack + frame.l2] = t0
-        // @loc user/milotic/runner_core.hydro:3111
+        // @loc runner_core.hydro:3121
             t0 = mem64[stack + frame.l1]
             if t0 == 0 then
-                goto .L265
+                goto .L267
             end
             t0 = mem64[stack + frame.l2]
             if t0 ~= 0 then
-                goto .L264
+                goto .L266
             end
-            .L265:
-        // @loc user/milotic/runner_core.hydro:3112
+            .L267:
+        // @loc runner_core.hydro:3122
             t0 = 0
             r0 := t0
             goto .ret
-            .L264:
-        // @loc user/milotic/runner_core.hydro:3114
+            .L266:
+        // @loc runner_core.hydro:3124
             t0 = 0
             mem64[stack + frame.l3] = t0
-        // @loc user/milotic/runner_core.hydro:3115
+        // @loc runner_core.hydro:3125
             t0 = 0
             r_s4 := t0
             t0 = mem64[stack + frame.l2]
             mem64[stack + frame.e0] = t0
-            .L266:
+            .L268:
             t1 = mem64[stack + frame.e0]
             if r_s4 >=u t1 then
-                goto .L268
+                goto .L270
             end
-        // @loc user/milotic/runner_core.hydro:3116
+        // @loc runner_core.hydro:3126
             t0 = mem64[stack + frame.l1]
             mem64[stack + frame.e1] = t0
             t0 := r_s4
@@ -17867,20 +17933,20 @@ media_vex_scratch_needed:
             t1 = mem64[stack + frame.e1]
             t0 += t1
             r_s0 := t0
-        // @loc user/milotic/runner_core.hydro:3117
+        // @loc runner_core.hydro:3127
             t0 = mem8[r_s0 + 4]
             if t0 ~= 2 then
-                goto .L269
+                goto .L271
             end
             t0 = mem64[r_s0 + 16]
             if t0 == 0 then
-                goto .L269
+                goto .L271
             end
             t0 = smem32[r_s0]
             if t0 <s 0 then
-                goto .L269
+                goto .L271
             end
-        // @loc user/milotic/runner_core.hydro:3118
+        // @loc runner_core.hydro:3128
             t0 = smem32[r_s0]
             t0:32 := t0:32
             mem64[stack + frame.e1] = t0
@@ -17889,7 +17955,7 @@ media_vex_scratch_needed:
             t1 := t0
             t0 = mem64[stack + frame.e1]
             if t0 <u t1 then
-        // @loc user/milotic/runner_core.hydro:3119
+        // @loc runner_core.hydro:3129
             t0 = mem64[stack + frame.l0]
             a0 := t0
             t0 = smem32[r_s0]
@@ -17897,34 +17963,34 @@ media_vex_scratch_needed:
             invoke mtypes.node_const
             t0 := r0
             mem64[stack + frame.l6] = t0
-        // @loc user/milotic/runner_core.hydro:3120
+        // @loc runner_core.hydro:3130
             t0 = mem64[stack + frame.l6]
             t0 += 256
             t0 = smem32[t0 + 8]
             r_s1 := t0
-        // @loc user/milotic/runner_core.hydro:3121
+        // @loc runner_core.hydro:3131
             t0 = mem64[stack + frame.l6]
             t0 += 256
             t0 = smem32[t0 + 12]
             r_s2 := t0
-        // @loc user/milotic/runner_core.hydro:3122
+        // @loc runner_core.hydro:3132
             if r_s1 <=s 0 then
-                goto .L270
+                goto .L272
             end
             if r_s2 <=s 0 then
-                goto .L270
+                goto .L272
             end
-        // @loc user/milotic/runner_core.hydro:3123
+        // @loc runner_core.hydro:3133
             t0 = 4096
             if r_s1 >s t0 then
             r_s1 = 4096
             end
-        // @loc user/milotic/runner_core.hydro:3124
+        // @loc runner_core.hydro:3134
             t0 = 4096
             if r_s2 >s t0 then
             r_s2 = 4096
             end
-        // @loc user/milotic/runner_core.hydro:3125
+        // @loc runner_core.hydro:3135
             movi @t0, 262144
             mem64[stack + frame.e1] = t0
             t0 := r_s1
@@ -17948,27 +18014,27 @@ media_vex_scratch_needed:
             t0 = mem64[stack + frame.e2]
             t0 &= t1
             r_s3 := t0
-        // @loc user/milotic/runner_core.hydro:3126
+        // @loc runner_core.hydro:3136
             movi @t0, 8388608
             if r_s3 >u t0 then
-        // @loc user/milotic/runner_core.hydro:3127
+        // @loc runner_core.hydro:3137
             movi @r_s3, 8388608
             end
-        // @loc user/milotic/runner_core.hydro:3129
+        // @loc runner_core.hydro:3139
             t0 = mem64[stack + frame.l3]
             if r_s3 >u t0 then
-        // @loc user/milotic/runner_core.hydro:3130
+        // @loc runner_core.hydro:3140
             t0 := r_s3
             mem64[stack + frame.l3] = t0
             end
-            .L270:
+            .L272:
             end
+            .L271:
             .L269:
-            .L267:
             r_s4 += 1
-            goto .L266
-            .L268:
-        // @loc user/milotic/runner_core.hydro:3136
+            goto .L268
+            .L270:
+        // @loc runner_core.hydro:3146
             t0 = mem64[stack + frame.l3]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l0]
@@ -17976,12 +18042,12 @@ media_vex_scratch_needed:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 <=u t1 then
-        // @loc user/milotic/runner_core.hydro:3137
+        // @loc runner_core.hydro:3147
             t0 = 0
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:3139
+        // @loc runner_core.hydro:3149
             t0 = mem64[stack + frame.l3]
             r0 := t0
         .ret:
@@ -17989,38 +18055,38 @@ media_vex_scratch_needed:
         ret
     end
 
-// @hydro-local decode_loaded_media runner *RunnerState user/milotic/runner_core.hydro 3143 0 0 0 8 3
-// @hydro-local decode_loaded_media spec const*MediaDecodeSpec user/milotic/runner_core.hydro 3143 1 2 0 8 7
-// @hydro-local decode_loaded_media src const*u8 user/milotic/runner_core.hydro 3147 1 0 0 8 6
-// @hydro-local decode_loaded_media slen u64 user/milotic/runner_core.hydro 3148 0 0 8 8 2
-// @hydro-local decode_loaded_media raster_w u32 user/milotic/runner_core.hydro 3151 0 0 16 4 2
-// @hydro-local decode_loaded_media raster_h u32 user/milotic/runner_core.hydro 3152 0 0 24 4 2
-// @hydro-local decode_loaded_media pinfo png.PngInfo user/milotic/runner_core.hydro 3154 0 0 32 12 2
-// @hydro-local decode_loaded_media pscr png.PngScratch user/milotic/runner_core.hydro 3155 0 0 48 16 2
-// @hydro-local decode_loaded_media jinfo jpeg.JpegInfo user/milotic/runner_core.hydro 3164 0 0 64 40 2
-// @hydro-local decode_loaded_media jscr jpeg.JpegScratch user/milotic/runner_core.hydro 3165 0 0 104 16 2
-// @hydro-local decode_loaded_media qinfo qoi.QoiInfo user/milotic/runner_core.hydro 3174 0 0 120 12 2
-// @hydro-local decode_loaded_media npix u64 user/milotic/runner_core.hydro 3184 0 0 136 8 2
-// @hydro-local decode_loaded_media pix_u32 *u32 user/milotic/runner_core.hydro 3185 0 0 144 8 2
-// @hydro-local decode_loaded_media pix_u8 *u8 user/milotic/runner_core.hydro 3186 0 0 152 8 2
-// @hydro-local decode_loaded_media i u64 user/milotic/runner_core.hydro 3187 1 3 0 8 4
-// @hydro-local decode_loaded_media off u64 user/milotic/runner_core.hydro 3188 1 4 0 8 6
-// @hydro-local decode_loaded_media r u32 user/milotic/runner_core.hydro 3189 0 0 160 4 2
-// @hydro-local decode_loaded_media g u32 user/milotic/runner_core.hydro 3190 0 0 168 4 2
-// @hydro-local decode_loaded_media b u32 user/milotic/runner_core.hydro 3191 0 0 176 4 2
-// @hydro-local decode_loaded_media a u32 user/milotic/runner_core.hydro 3192 1 1 0 4 6
-// @hydro-local decode_loaded_media pr u32 user/milotic/runner_core.hydro 3198 0 0 184 4 2
-// @hydro-local decode_loaded_media pg u32 user/milotic/runner_core.hydro 3199 0 0 192 4 2
-// @hydro-local decode_loaded_media pb u32 user/milotic/runner_core.hydro 3200 0 0 200 4 2
-// @hydro-local decode_loaded_media vex_ptr const*u8 user/milotic/runner_core.hydro 3216 0 0 208 8 2
-// @hydro-local decode_loaded_media vex_len u64 user/milotic/runner_core.hydro 3217 0 0 216 8 2
-// @hydro-local decode_loaded_media grd_data u64 user/milotic/runner_core.hydro 3218 0 0 224 8 2
-// @hydro-local decode_loaded_media grd_len u64 user/milotic/runner_core.hydro 3219 0 0 232 8 2
-// @hydro-local decode_loaded_media ip u64 user/milotic/runner_core.hydro 3221 0 0 240 8 2
-// @hydro-local decode_loaded_media il u64 user/milotic/runner_core.hydro 3222 0 0 248 8 2
-// @hydro-local decode_loaded_media vw u32 user/milotic/runner_core.hydro 3235 0 0 256 4 2
-// @hydro-local decode_loaded_media vh u32 user/milotic/runner_core.hydro 3235 0 0 264 4 2
-// @loc user/milotic/runner_core.hydro:3143
+// @hydro-local decode_loaded_media runner *RunnerState runner_core.hydro 3153 0 0 0 8 3
+// @hydro-local decode_loaded_media spec const*MediaDecodeSpec runner_core.hydro 3153 1 2 0 8 7
+// @hydro-local decode_loaded_media src const*u8 runner_core.hydro 3157 1 0 0 8 6
+// @hydro-local decode_loaded_media slen u64 runner_core.hydro 3158 0 0 8 8 2
+// @hydro-local decode_loaded_media raster_w u32 runner_core.hydro 3161 0 0 16 4 2
+// @hydro-local decode_loaded_media raster_h u32 runner_core.hydro 3162 0 0 24 4 2
+// @hydro-local decode_loaded_media pinfo png.PngInfo runner_core.hydro 3164 0 0 32 12 2
+// @hydro-local decode_loaded_media pscr png.PngScratch runner_core.hydro 3165 0 0 48 16 2
+// @hydro-local decode_loaded_media jinfo jpeg.JpegInfo runner_core.hydro 3174 0 0 64 40 2
+// @hydro-local decode_loaded_media jscr jpeg.JpegScratch runner_core.hydro 3175 0 0 104 16 2
+// @hydro-local decode_loaded_media qinfo qoi.QoiInfo runner_core.hydro 3184 0 0 120 12 2
+// @hydro-local decode_loaded_media npix u64 runner_core.hydro 3194 0 0 136 8 2
+// @hydro-local decode_loaded_media pix_u32 *u32 runner_core.hydro 3195 0 0 144 8 2
+// @hydro-local decode_loaded_media pix_u8 *u8 runner_core.hydro 3196 0 0 152 8 2
+// @hydro-local decode_loaded_media i u64 runner_core.hydro 3197 1 3 0 8 4
+// @hydro-local decode_loaded_media off u64 runner_core.hydro 3198 1 4 0 8 6
+// @hydro-local decode_loaded_media r u32 runner_core.hydro 3199 0 0 160 4 2
+// @hydro-local decode_loaded_media g u32 runner_core.hydro 3200 0 0 168 4 2
+// @hydro-local decode_loaded_media b u32 runner_core.hydro 3201 0 0 176 4 2
+// @hydro-local decode_loaded_media a u32 runner_core.hydro 3202 1 1 0 4 6
+// @hydro-local decode_loaded_media pr u32 runner_core.hydro 3208 0 0 184 4 2
+// @hydro-local decode_loaded_media pg u32 runner_core.hydro 3209 0 0 192 4 2
+// @hydro-local decode_loaded_media pb u32 runner_core.hydro 3210 0 0 200 4 2
+// @hydro-local decode_loaded_media vex_ptr const*u8 runner_core.hydro 3226 0 0 208 8 2
+// @hydro-local decode_loaded_media vex_len u64 runner_core.hydro 3227 0 0 216 8 2
+// @hydro-local decode_loaded_media grd_data u64 runner_core.hydro 3228 0 0 224 8 2
+// @hydro-local decode_loaded_media grd_len u64 runner_core.hydro 3229 0 0 232 8 2
+// @hydro-local decode_loaded_media ip u64 runner_core.hydro 3231 0 0 240 8 2
+// @hydro-local decode_loaded_media il u64 runner_core.hydro 3232 0 0 248 8 2
+// @hydro-local decode_loaded_media vw u32 runner_core.hydro 3245 0 0 256 4 2
+// @hydro-local decode_loaded_media vh u32 runner_core.hydro 3245 0 0 264 4 2
+// @loc runner_core.hydro:3153
 align 4
 decode_loaded_media:
     do
@@ -18031,90 +18097,90 @@ decode_loaded_media:
         frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l0: u64, l3: u64, l4: u64, l5: u64, l6: u8[16], l7: u8[16], l8: u8[40], l9: u8[16], l10: u8[16], l11: u64, l12: u64, l13: u64, l16: u64, l17: u64, l18: u64, l20: u64, l21: u64, l22: u64, l23: u64, l24: u64, l25: u64, l26: u64, l27: u64, l28: u64, l29: u64, l30: u64, e0: u64, e1: u64), outargs 48, align 16
             mem64[stack + frame.l0] = a0
             r_s2 := a1
-        // @loc user/milotic/runner_core.hydro:3144
+        // @loc runner_core.hydro:3154
             t0 = mem64[r_s2 + 8]
             if t0 == 0 then
-                goto .L272
+                goto .L274
             end
             t0 = mem64[r_s2 + 16]
             if t0 <u 6 then
-                goto .L272
+                goto .L274
             end
             t0 = mem64[r_s2 + 24]
             if t0 ~= 0 then
-                goto .L271
+                goto .L273
             end
-            .L272:
-        // @loc user/milotic/runner_core.hydro:3145
+            .L274:
+        // @loc runner_core.hydro:3155
             t0 = 0
             r0 := t0
             goto .ret
-            .L271:
-        // @loc user/milotic/runner_core.hydro:3147
+            .L273:
+        // @loc runner_core.hydro:3157
             t0 = mem64[r_s2 + 8]
             r_s0 := t0
-        // @loc user/milotic/runner_core.hydro:3148
+        // @loc runner_core.hydro:3158
             t0 = mem64[r_s2 + 16]
             mem64[stack + frame.l3] = t0
-        // @loc user/milotic/runner_core.hydro:3151
+        // @loc runner_core.hydro:3161
             t0 = 0
             mem64[stack + frame.l4] = t0
-        // @loc user/milotic/runner_core.hydro:3152
+        // @loc runner_core.hydro:3162
             t0 = 0
             mem64[stack + frame.l5] = t0
-        // @loc user/milotic/runner_core.hydro:3153
+        // @loc runner_core.hydro:3163
             t0 = mem64[stack + frame.l3]
             if t0 <u 8 then
-                goto .L273
+                goto .L275
             end
             t0 = mem8[r_s0]
             if t0 ~= 137 then
-                goto .L273
+                goto .L275
             end
             t0 = mem8[r_s0 + 1]
             if t0 ~= 80 then
-                goto .L273
+                goto .L275
             end
             t0 = mem8[r_s0 + 2]
             if t0 ~= 78 then
-                goto .L273
+                goto .L275
             end
             t0 = mem8[r_s0 + 3]
             if t0 ~= 71 then
-                goto .L273
+                goto .L275
             end
             t0 = mem8[r_s0 + 4]
             if t0 ~= 13 then
-                goto .L273
+                goto .L275
             end
             t0 = mem8[r_s0 + 5]
             if t0 ~= 10 then
-                goto .L273
+                goto .L275
             end
             t0 = mem8[r_s0 + 6]
             if t0 ~= 26 then
-                goto .L273
+                goto .L275
             end
             t0 = mem8[r_s0 + 7]
             if t0 ~= 10 then
-                goto .L273
+                goto .L275
             end
-        // @loc user/milotic/runner_core.hydro:3154
-        // @loc user/milotic/runner_core.hydro:3155
-        // @loc user/milotic/runner_core.hydro:3156
+        // @loc runner_core.hydro:3164
+        // @loc runner_core.hydro:3165
+        // @loc runner_core.hydro:3166
             addr_stack @t0, frame.l7
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s2 + 40]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
-        // @loc user/milotic/runner_core.hydro:3157
+        // @loc runner_core.hydro:3167
             addr_stack @t0, frame.l7
             t0 += 8
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s2 + 48]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
-        // @loc user/milotic/runner_core.hydro:3158
+        // @loc runner_core.hydro:3168
             a0 := r_s0
             t0 = mem64[stack + frame.l3]
             a1 := t0
@@ -18141,56 +18207,56 @@ decode_loaded_media:
             invoke png.decode
             t0 := r0
             if t0 ~= 0 then
-                goto .L274
+                goto .L276
             end
-        // @loc user/milotic/runner_core.hydro:3159
+        // @loc runner_core.hydro:3169
             t0 = 0
             r0 := t0
             goto .ret
-            .L274:
-        // @loc user/milotic/runner_core.hydro:3161
+            .L276:
+        // @loc runner_core.hydro:3171
             addr_stack @t0, frame.l6
             t0 = mem32[t0]
             mem64[stack + frame.l4] = t0
-        // @loc user/milotic/runner_core.hydro:3162
+        // @loc runner_core.hydro:3172
             addr_stack @t0, frame.l6
             t0 = mem32[t0 + 4]
             mem64[stack + frame.l5] = t0
-            goto .L275
-            .L273:
-        // @loc user/milotic/runner_core.hydro:3163
+            goto .L277
+            .L275:
+        // @loc runner_core.hydro:3173
             t0 = mem64[stack + frame.l3]
             if t0 <u 16 then
-                goto .L276
+                goto .L278
             end
             t0 = mem8[r_s0]
             if t0 ~= 255 then
-                goto .L276
+                goto .L278
             end
             t0 = mem8[r_s0 + 1]
             if t0 ~= 216 then
-                goto .L276
+                goto .L278
             end
             t0 = mem8[r_s0 + 2]
             if t0 ~= 255 then
-                goto .L276
+                goto .L278
             end
-        // @loc user/milotic/runner_core.hydro:3164
-        // @loc user/milotic/runner_core.hydro:3165
-        // @loc user/milotic/runner_core.hydro:3166
+        // @loc runner_core.hydro:3174
+        // @loc runner_core.hydro:3175
+        // @loc runner_core.hydro:3176
             addr_stack @t0, frame.l9
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s2 + 40]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
-        // @loc user/milotic/runner_core.hydro:3167
+        // @loc runner_core.hydro:3177
             addr_stack @t0, frame.l9
             t0 += 8
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s2 + 48]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
-        // @loc user/milotic/runner_core.hydro:3168
+        // @loc runner_core.hydro:3178
             a0 := r_s0
             a1 = mem64[stack + frame.l3]
             t0 = mem64[r_s2 + 24]
@@ -18216,44 +18282,44 @@ decode_loaded_media:
             invoke jpeg.decode_rgba8
             t0 := r0
             if t0 == 0 then
-        // @loc user/milotic/runner_core.hydro:3169
+        // @loc runner_core.hydro:3179
             t0 = 0
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:3171
+        // @loc runner_core.hydro:3181
             addr_stack @t0, frame.l8
             t0 = mem32[t0]
             mem64[stack + frame.l4] = t0
-        // @loc user/milotic/runner_core.hydro:3172
+        // @loc runner_core.hydro:3182
             addr_stack @t0, frame.l8
             t0 = mem32[t0 + 4]
             mem64[stack + frame.l5] = t0
-            goto .L277
-            .L276:
-        // @loc user/milotic/runner_core.hydro:3173
+            goto .L279
+            .L278:
+        // @loc runner_core.hydro:3183
             t0 = mem64[stack + frame.l3]
             if t0 <u 22 then
-                goto .L278
+                goto .L280
             end
             t0 = mem8[r_s0]
             if t0 ~= 113 then
-                goto .L278
+                goto .L280
             end
             t0 = mem8[r_s0 + 1]
             if t0 ~= 111 then
-                goto .L278
+                goto .L280
             end
             t0 = mem8[r_s0 + 2]
             if t0 ~= 105 then
-                goto .L278
+                goto .L280
             end
             t0 = mem8[r_s0 + 3]
             if t0 ~= 102 then
-                goto .L278
+                goto .L280
             end
-        // @loc user/milotic/runner_core.hydro:3174
-        // @loc user/milotic/runner_core.hydro:3175
+        // @loc runner_core.hydro:3184
+        // @loc runner_core.hydro:3185
             a0 := r_s0
             t0 = mem64[stack + frame.l3]
             a1 := t0
@@ -18272,34 +18338,34 @@ decode_loaded_media:
             invoke qoi.decode_rgba8
             t0 := r0
             if t0 ~= 0 then
-                goto .L279
+                goto .L281
             end
-        // @loc user/milotic/runner_core.hydro:3176
+        // @loc runner_core.hydro:3186
             t0 = 0
             r0 := t0
             goto .ret
-            .L279:
-        // @loc user/milotic/runner_core.hydro:3178
+            .L281:
+        // @loc runner_core.hydro:3188
             addr_stack @t0, frame.l10
             t0 = mem32[t0]
             mem64[stack + frame.l4] = t0
-        // @loc user/milotic/runner_core.hydro:3179
+        // @loc runner_core.hydro:3189
             addr_stack @t0, frame.l10
             t0 = mem32[t0 + 4]
             mem64[stack + frame.l5] = t0
-            .L278:
+            .L280:
+            .L279:
             .L277:
-            .L275:
-        // @loc user/milotic/runner_core.hydro:3182
+        // @loc runner_core.hydro:3192
             t0 = mem64[stack + frame.l4]
             if t0 <=u 0 then
-                goto .L280
+                goto .L282
             end
             t0 = mem64[stack + frame.l5]
             if t0 <=u 0 then
-                goto .L280
+                goto .L282
             end
-        // @loc user/milotic/runner_core.hydro:3184
+        // @loc runner_core.hydro:3194
             t0 = mem64[stack + frame.l4]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l5]
@@ -18307,55 +18373,55 @@ decode_loaded_media:
             t0 = mem64[stack + frame.e0]
             t0 *= t1
             mem64[stack + frame.l11] = t0
-        // @loc user/milotic/runner_core.hydro:3185
+        // @loc runner_core.hydro:3195
             t0 = mem64[r_s2 + 24]
             mem64[stack + frame.l12] = t0
-        // @loc user/milotic/runner_core.hydro:3186
+        // @loc runner_core.hydro:3196
             t0 = mem64[r_s2 + 24]
             mem64[stack + frame.l13] = t0
-        // @loc user/milotic/runner_core.hydro:3187
+        // @loc runner_core.hydro:3197
             t0 = 0
             r_s3 := t0
             t0 = mem64[stack + frame.l11]
             mem64[stack + frame.e0] = t0
-            .L281:
+            .L283:
             t1 = mem64[stack + frame.e0]
             if r_s3 >=u t1 then
-                goto .L283
+                goto .L285
             end
-        // @loc user/milotic/runner_core.hydro:3188
+        // @loc runner_core.hydro:3198
             t0 := r_s3
             t0 <<= 2
             r_s4 := t0
-        // @loc user/milotic/runner_core.hydro:3189
+        // @loc runner_core.hydro:3199
             t1 = mem64[stack + frame.l13]
             t0 = mem8[t1 + r_s4]
             t0:32 := t0:32
             mem64[stack + frame.l16] = t0
-        // @loc user/milotic/runner_core.hydro:3190
+        // @loc runner_core.hydro:3200
             t0 := r_s4
             t0 += 1
             t1 = mem64[stack + frame.l13]
             t0 = mem8[t1 + t0]
             t0:32 := t0:32
             mem64[stack + frame.l17] = t0
-        // @loc user/milotic/runner_core.hydro:3191
+        // @loc runner_core.hydro:3201
             t0 := r_s4
             t0 += 2
             t1 = mem64[stack + frame.l13]
             t0 = mem8[t1 + t0]
             t0:32 := t0:32
             mem64[stack + frame.l18] = t0
-        // @loc user/milotic/runner_core.hydro:3192
+        // @loc runner_core.hydro:3202
             t0 := r_s4
             t0 += 3
             t1 = mem64[stack + frame.l13]
             t0 = mem8[t1 + t0]
             t0:32 := t0:32
             r_s1 := t0
-        // @loc user/milotic/runner_core.hydro:3193
+        // @loc runner_core.hydro:3203
             if r_s1 == 255 then
-        // @loc user/milotic/runner_core.hydro:3194
+        // @loc runner_core.hydro:3204
             movi @t0, 4278190080
             mem64[stack + frame.e1] = t0
             t0 = mem64[stack + frame.l16]
@@ -18376,35 +18442,35 @@ decode_loaded_media:
             t1 = mem64[stack + frame.l12]
             mem32[t1 + r_s3 * 4] = t0
             else
-        // @loc user/milotic/runner_core.hydro:3195
+        // @loc runner_core.hydro:3205
             if r_s1 == 0 then
-        // @loc user/milotic/runner_core.hydro:3196
+        // @loc runner_core.hydro:3206
             t0 = 0
             t1 = mem64[stack + frame.l12]
             mem32[t1 + r_s3 * 4] = t0
             else
-        // @loc user/milotic/runner_core.hydro:3198
+        // @loc runner_core.hydro:3208
             a0 = mem64[stack + frame.l16]
             a1 := r_s1
             invoke blit.mul255
             t0 := r0
             t0:32 := t0:32
             mem64[stack + frame.l20] = t0
-        // @loc user/milotic/runner_core.hydro:3199
+        // @loc runner_core.hydro:3209
             a0 = mem64[stack + frame.l17]
             a1 := r_s1
             invoke blit.mul255
             t0 := r0
             t0:32 := t0:32
             mem64[stack + frame.l21] = t0
-        // @loc user/milotic/runner_core.hydro:3200
+        // @loc runner_core.hydro:3210
             a0 = mem64[stack + frame.l18]
             a1 := r_s1
             invoke blit.mul255
             t0 := r0
             t0:32 := t0:32
             mem64[stack + frame.l22] = t0
-        // @loc user/milotic/runner_core.hydro:3201
+        // @loc runner_core.hydro:3211
             t0 := r_s1
             t0 <<= 24
             t0:32 := t0:32
@@ -18428,11 +18494,11 @@ decode_loaded_media:
             mem32[t1 + r_s3 * 4] = t0
             end
             end
-            .L282:
+            .L284:
             r_s3 += 1
-            goto .L281
-            .L283:
-        // @loc user/milotic/runner_core.hydro:3204
+            goto .L283
+            .L285:
+        // @loc runner_core.hydro:3214
             t0 = mem64[stack + frame.l0]
             t1 = 15252
             t0 += t1
@@ -18440,7 +18506,7 @@ decode_loaded_media:
             t0 = 2
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc user/milotic/runner_core.hydro:3205
+        // @loc runner_core.hydro:3215
             t0 = mem64[stack + frame.l0]
             t1 = 15256
             t0 += t1
@@ -18448,7 +18514,7 @@ decode_loaded_media:
             t0 = smem32[r_s2]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc user/milotic/runner_core.hydro:3206
+        // @loc runner_core.hydro:3216
             t0 = mem64[stack + frame.l0]
             t1 = 15260
             t0 += t1
@@ -18456,7 +18522,7 @@ decode_loaded_media:
             t0 = mem64[stack + frame.l4]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc user/milotic/runner_core.hydro:3207
+        // @loc runner_core.hydro:3217
             t0 = mem64[stack + frame.l0]
             t1 = 15264
             t0 += t1
@@ -18464,7 +18530,7 @@ decode_loaded_media:
             t0 = mem64[stack + frame.l5]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc user/milotic/runner_core.hydro:3208
+        // @loc runner_core.hydro:3218
             t0 = mem64[stack + frame.l0]
             t1 = 15272
             t0 += t1
@@ -18472,7 +18538,7 @@ decode_loaded_media:
             t0 = mem64[r_s2 + 24]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
-        // @loc user/milotic/runner_core.hydro:3209
+        // @loc runner_core.hydro:3219
             t0 = mem64[stack + frame.l0]
             t1 = 15280
             t0 += t1
@@ -18480,14 +18546,14 @@ decode_loaded_media:
             t0 = mem64[stack + frame.l3]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
-        // @loc user/milotic/runner_core.hydro:3210
+        // @loc runner_core.hydro:3220
             t0 = mem64[stack + frame.l0]
             t0 += 200
             mem64[stack + frame.e0] = t0
             t0 = 1
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc user/milotic/runner_core.hydro:3211
+        // @loc runner_core.hydro:3221
             t0 = mem64[stack + frame.l0]
             t1 = 12680
             t0 += t1
@@ -18495,24 +18561,24 @@ decode_loaded_media:
             t0 = 1
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc user/milotic/runner_core.hydro:3212
+        // @loc runner_core.hydro:3222
             t0 = 1
             r0 := t0
             goto .ret
-            .L280:
-        // @loc user/milotic/runner_core.hydro:3216
+            .L282:
+        // @loc runner_core.hydro:3226
             t0 = 0
             mem64[stack + frame.l23] = t0
-        // @loc user/milotic/runner_core.hydro:3217
+        // @loc runner_core.hydro:3227
             t0 = 0
             mem64[stack + frame.l24] = t0
-        // @loc user/milotic/runner_core.hydro:3218
+        // @loc runner_core.hydro:3228
             t0 = 0
             mem64[stack + frame.l25] = t0
-        // @loc user/milotic/runner_core.hydro:3219
+        // @loc runner_core.hydro:3229
             t0 = 0
             mem64[stack + frame.l26] = t0
-        // @loc user/milotic/runner_core.hydro:3220
+        // @loc runner_core.hydro:3230
             a0 := r_s0
             a1 = mem64[stack + frame.l3]
             addr_stack @t0, frame.l25
@@ -18522,17 +18588,17 @@ decode_loaded_media:
             invoke grd1.probe
             t0 := r0
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:3221
+        // @loc runner_core.hydro:3231
             t0 = 0
             mem64[stack + frame.l27] = t0
-        // @loc user/milotic/runner_core.hydro:3222
+        // @loc runner_core.hydro:3232
             t0 = 0
             mem64[stack + frame.l28] = t0
-        // @loc user/milotic/runner_core.hydro:3223
+        // @loc runner_core.hydro:3233
             t0 = mem64[stack + frame.l25]
             a0 := t0
             a1 = mem64[stack + frame.l26]
-            addr.near @t0, _hstr_15338
+            addr.near @t0, _hstr_15396
             a2 := t0
             a3 = 8
             addr_stack @t0, frame.l27
@@ -18554,40 +18620,40 @@ decode_loaded_media:
             invoke grd1.find
             t0 := r0
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:3224
+        // @loc runner_core.hydro:3234
             t0 = mem64[stack + frame.l27]
             mem64[stack + frame.l23] = t0
-        // @loc user/milotic/runner_core.hydro:3225
+        // @loc runner_core.hydro:3235
             t0 = mem64[stack + frame.l28]
             mem64[stack + frame.l24] = t0
             end
             else
-        // @loc user/milotic/runner_core.hydro:3227
+        // @loc runner_core.hydro:3237
             t0 = mem8[r_s0]
             if t0 ~= 118 then
-                goto .L286
+                goto .L288
             end
             t0 = mem8[r_s0 + 1]
             if t0 ~= 101 then
-                goto .L286
+                goto .L288
             end
             t0 = mem8[r_s0 + 2]
             if t0 ~= 120 then
-                goto .L286
+                goto .L288
             end
             t0 = mem8[r_s0 + 3]
             if t0 == 32 then
-                goto .L285
+                goto .L287
             end
             t0 = mem8[r_s0 + 3]
             if t0 == 9 then
-                goto .L285
+                goto .L287
             end
             t0 = mem8[r_s0 + 3]
             if t0 == 10 then
-                goto .L285
+                goto .L287
             end
-            .L286:
+            .L288:
             a0 := r_s0
             a1 = 0
             invoke read_u32_le
@@ -18595,7 +18661,7 @@ decode_loaded_media:
             t0:32 := t0:32
             movi @t1, 1113081174
             if t0 == t1 then
-                goto .L285
+                goto .L287
             end
             a0 := r_s0
             a1 = 0
@@ -18604,30 +18670,30 @@ decode_loaded_media:
             t0:32 := t0:32
             movi @t1, 827868502
             if t0 ~= t1 then
-                goto .L284
+                goto .L286
             end
-            .L285:
-        // @loc user/milotic/runner_core.hydro:3229
+            .L287:
+        // @loc runner_core.hydro:3239
             t0 := r_s0
             mem64[stack + frame.l23] = t0
-        // @loc user/milotic/runner_core.hydro:3230
+        // @loc runner_core.hydro:3240
             t0 = mem64[stack + frame.l3]
             mem64[stack + frame.l24] = t0
-            .L284:
+            .L286:
             end
-        // @loc user/milotic/runner_core.hydro:3233
+        // @loc runner_core.hydro:3243
             t0 = mem64[stack + frame.l23]
             if t0 == 0 then
-                goto .L287
+                goto .L289
             end
             t0 = mem64[stack + frame.l24]
             if t0 <=u 0 then
-                goto .L287
+                goto .L289
             end
             t0 = mem64[stack + frame.l24]
             movi @t1, 65536
             if t0 >u t1 then
-                goto .L287
+                goto .L289
             end
             t0 = mem64[stack + frame.l24]
             mem64[stack + frame.e0] = t0
@@ -18635,15 +18701,15 @@ decode_loaded_media:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >u t1 then
-                goto .L287
+                goto .L289
             end
-        // @loc user/milotic/runner_core.hydro:3234
+        // @loc runner_core.hydro:3244
             t0 = mem64[r_s2 + 24]
             a0 := t0
             a1 = mem64[stack + frame.l23]
             a2 = mem64[stack + frame.l24]
             invoke copy_bytes
-        // @loc user/milotic/runner_core.hydro:3235
+        // @loc runner_core.hydro:3245
             t0 = mem64[r_s2 + 24]
             a0 := t0
             a1 = mem64[stack + frame.l24]
@@ -18654,7 +18720,7 @@ decode_loaded_media:
             t0 := r1
             t0:32 := t0:32
             mem64[stack + frame.l30] = t0
-        // @loc user/milotic/runner_core.hydro:3236
+        // @loc runner_core.hydro:3246
             t0 = mem64[stack + frame.l0]
             t1 = 15252
             t0 += t1
@@ -18662,7 +18728,7 @@ decode_loaded_media:
             t0 = 1
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc user/milotic/runner_core.hydro:3237
+        // @loc runner_core.hydro:3247
             t0 = mem64[stack + frame.l0]
             t1 = 15256
             t0 += t1
@@ -18670,7 +18736,7 @@ decode_loaded_media:
             t0 = smem32[r_s2]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc user/milotic/runner_core.hydro:3238
+        // @loc runner_core.hydro:3248
             t0 = mem64[stack + frame.l0]
             t1 = 15260
             t0 += t1
@@ -18678,7 +18744,7 @@ decode_loaded_media:
             t0 = mem64[stack + frame.l29]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc user/milotic/runner_core.hydro:3239
+        // @loc runner_core.hydro:3249
             t0 = mem64[stack + frame.l0]
             t1 = 15264
             t0 += t1
@@ -18686,7 +18752,7 @@ decode_loaded_media:
             t0 = mem64[stack + frame.l30]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc user/milotic/runner_core.hydro:3240
+        // @loc runner_core.hydro:3250
             t0 = mem64[stack + frame.l0]
             t1 = 15272
             t0 += t1
@@ -18694,7 +18760,7 @@ decode_loaded_media:
             t0 = mem64[r_s2 + 24]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
-        // @loc user/milotic/runner_core.hydro:3241
+        // @loc runner_core.hydro:3251
             t0 = mem64[stack + frame.l0]
             t1 = 15280
             t0 += t1
@@ -18702,14 +18768,14 @@ decode_loaded_media:
             t0 = mem64[stack + frame.l24]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
-        // @loc user/milotic/runner_core.hydro:3242
+        // @loc runner_core.hydro:3252
             t0 = mem64[stack + frame.l0]
             t0 += 200
             mem64[stack + frame.e0] = t0
             t0 = 1
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc user/milotic/runner_core.hydro:3243
+        // @loc runner_core.hydro:3253
             t0 = mem64[stack + frame.l0]
             t1 = 12680
             t0 += t1
@@ -18717,12 +18783,12 @@ decode_loaded_media:
             t0 = 1
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc user/milotic/runner_core.hydro:3244
+        // @loc runner_core.hydro:3254
             t0 = 1
             r0 := t0
             goto .ret
-            .L287:
-        // @loc user/milotic/runner_core.hydro:3247
+            .L289:
+        // @loc runner_core.hydro:3257
             t0 = 0
             r0 := t0
         .ret:
@@ -18730,13 +18796,13 @@ decode_loaded_media:
         ret
     end
 
-// @hydro-local push_media_result runner const*RunnerState user/milotic/runner_core.hydro 3251 1 2 0 8 7
-// @hydro-local push_media_result vm_ptr *u8 user/milotic/runner_core.hydro 3251 1 0 0 8 7
-// @hydro-local push_media_result nargs u32 user/milotic/runner_core.hydro 3251 1 3 0 4 7
-// @hydro-local push_media_result ok u32 user/milotic/runner_core.hydro 3251 0 0 0 4 3
-// @hydro-local push_media_result vm *VmView user/milotic/runner_core.hydro 3252 1 4 0 8 6
-// @hydro-local push_media_result tbl *u8 user/milotic/runner_core.hydro 3253 1 1 0 8 6
-// @loc user/milotic/runner_core.hydro:3251
+// @hydro-local push_media_result runner const*RunnerState runner_core.hydro 3261 1 2 0 8 7
+// @hydro-local push_media_result vm_ptr *u8 runner_core.hydro 3261 1 0 0 8 7
+// @hydro-local push_media_result nargs u32 runner_core.hydro 3261 1 3 0 4 7
+// @hydro-local push_media_result ok u32 runner_core.hydro 3261 0 0 0 4 3
+// @hydro-local push_media_result vm *VmView runner_core.hydro 3262 1 4 0 8 6
+// @hydro-local push_media_result tbl *u8 runner_core.hydro 3263 1 1 0 8 6
+// @loc runner_core.hydro:3261
 align 4
 push_media_result:
     do
@@ -18752,20 +18818,20 @@ push_media_result:
             t0 := a3
             t0:32 := t0:32
             mem64[stack + frame.l3] = t0
-        // @loc user/milotic/runner_core.hydro:3252
+        // @loc runner_core.hydro:3262
             t0 := r_s0
             r_s4 := t0
-        // @loc user/milotic/runner_core.hydro:3253
+        // @loc runner_core.hydro:3263
             a0 := r_s0
             a1 = 0
             a2 = 16
             invoke kcore.ktable_new
             t0 := r0
             r_s1 := t0
-        // @loc user/milotic/runner_core.hydro:3254
+        // @loc runner_core.hydro:3264
             t0 := r_s1
             if t0 == 0 then
-        // @loc user/milotic/runner_core.hydro:3255
+        // @loc runner_core.hydro:3265
             a0 := r_s4
             a1 := r_s3
             a2 = 0
@@ -18773,22 +18839,22 @@ push_media_result:
             t0 := r0
             a0 := t0
             invoke kcore.kval_set_nil
-        // @loc user/milotic/runner_core.hydro:3256
+        // @loc runner_core.hydro:3266
             t0 = 1
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:3258
+        // @loc runner_core.hydro:3268
             a0 := r_s0
             a1 := r_s1
             invoke kcore.gc_push_root
-        // @loc user/milotic/runner_core.hydro:3259
+        // @loc runner_core.hydro:3269
             t0 = mem64[stack + frame.l3]
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:3260
+        // @loc runner_core.hydro:3270
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_15558
+            addr.near @t0, _hstr_15616
             a2 := t0
             a3 = 2
             t0 = 1
@@ -18800,16 +18866,16 @@ push_media_result:
                 mov x4, @t0
             end
             invoke set_table_bool_field
-        // @loc user/milotic/runner_core.hydro:3261
+        // @loc runner_core.hydro:3271
             t0 = mem32[r_s2 + 15252]
             if t0 == 2 then
-        // @loc user/milotic/runner_core.hydro:3262
+        // @loc runner_core.hydro:3272
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_15572
+            addr.near @t0, _hstr_15630
             a2 := t0
             a3 = 4
-            addr.near @t0, _hstr_15574
+            addr.near @t0, _hstr_15632
             if_abi win64_x64
                 mov [rsp + 32], @t0
             elseif_arch x86_64
@@ -18827,13 +18893,13 @@ push_media_result:
             end
             invoke set_table_str_field
             else
-        // @loc user/milotic/runner_core.hydro:3264
+        // @loc runner_core.hydro:3274
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_15582
+            addr.near @t0, _hstr_15640
             a2 := t0
             a3 = 4
-            addr.near @t0, _hstr_15584
+            addr.near @t0, _hstr_15642
             if_abi win64_x64
                 mov [rsp + 32], @t0
             elseif_arch x86_64
@@ -18851,10 +18917,10 @@ push_media_result:
             end
             invoke set_table_str_field
             end
-        // @loc user/milotic/runner_core.hydro:3266
+        // @loc runner_core.hydro:3276
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_15592
+            addr.near @t0, _hstr_15650
             a2 := t0
             a3 = 5
             t0 = mem32[r_s2 + 15260]
@@ -18866,10 +18932,10 @@ push_media_result:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:3267
+        // @loc runner_core.hydro:3277
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_15603
+            addr.near @t0, _hstr_15661
             a2 := t0
             a3 = 6
             t0 = mem32[r_s2 + 15264]
@@ -18881,10 +18947,10 @@ push_media_result:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:3268
+        // @loc runner_core.hydro:3278
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_15614
+            addr.near @t0, _hstr_15672
             a2 := t0
             a3 = 5
             t0 = mem64[r_s2 + 15280]
@@ -18896,10 +18962,10 @@ push_media_result:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:3269
+        // @loc runner_core.hydro:3279
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_15625
+            addr.near @t0, _hstr_15683
             a2 := t0
             a3 = 5
             t0 = smem32[r_s2 + 15288]
@@ -18911,10 +18977,10 @@ push_media_result:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:3270
+        // @loc runner_core.hydro:3280
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_15636
+            addr.near @t0, _hstr_15694
             a2 := t0
             a3 = 5
             t0 = smem32[r_s2 + 15292]
@@ -18926,10 +18992,10 @@ push_media_result:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:3271
+        // @loc runner_core.hydro:3281
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_15647
+            addr.near @t0, _hstr_15705
             a2 := t0
             a3 = 5
             t0 = smem32[r_s2 + 15296]
@@ -18942,10 +19008,10 @@ push_media_result:
             end
             invoke set_table_int_field
             else
-        // @loc user/milotic/runner_core.hydro:3273
+        // @loc runner_core.hydro:3283
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_15659
+            addr.near @t0, _hstr_15717
             a2 := t0
             a3 = 2
             t0 = 0
@@ -18958,7 +19024,7 @@ push_media_result:
             end
             invoke set_table_bool_field
             end
-        // @loc user/milotic/runner_core.hydro:3275
+        // @loc runner_core.hydro:3285
             a0 := r_s4
             a1 := r_s3
             a2 = 0
@@ -18969,11 +19035,11 @@ push_media_result:
             a1 := t0
             a0 = mem64[stack + frame.e0]
             invoke kcore.kval_set_table
-        // @loc user/milotic/runner_core.hydro:3276
+        // @loc runner_core.hydro:3286
             a0 := r_s0
             a1 = 1
             invoke kcore.gc_pop_roots
-        // @loc user/milotic/runner_core.hydro:3277
+        // @loc runner_core.hydro:3287
             t0 = 1
             r0 := t0
         .ret:
@@ -18981,28 +19047,28 @@ push_media_result:
         ret
     end
 
-// @hydro-local push_sys_telemetry_result vm_ptr *u8 user/milotic/runner_core.hydro 3284 1 0 0 8 7
-// @hydro-local push_sys_telemetry_result nargs u32 user/milotic/runner_core.hydro 3284 0 0 0 4 3
-// @hydro-local push_sys_telemetry_result sys_p const*devt.SysTelemetry user/milotic/runner_core.hydro 3284 1 2 0 8 7
-// @hydro-local push_sys_telemetry_result cpus_p const*devt.CpuTelemetry user/milotic/runner_core.hydro 3284 0 0 8 8 3
-// @hydro-local push_sys_telemetry_result cpu_n u64 user/milotic/runner_core.hydro 3284 0 0 16 8 3
-// @hydro-local push_sys_telemetry_result vm *VmView user/milotic/runner_core.hydro 3285 0 0 24 8 2
-// @hydro-local push_sys_telemetry_result tbl *u8 user/milotic/runner_core.hydro 3290 1 1 0 8 6
-// @hydro-local push_sys_telemetry_result mem_tot_b u64 user/milotic/runner_core.hydro 3297 0 0 32 8 2
-// @hydro-local push_sys_telemetry_result mem_free_b u64 user/milotic/runner_core.hydro 3298 0 0 40 8 2
-// @hydro-local push_sys_telemetry_result mem_used_p u64 user/milotic/runner_core.hydro 3299 0 0 48 8 2
-// @hydro-local push_sys_telemetry_result mem_used_b u64 user/milotic/runner_core.hydro 3303 0 0 56 8 2
-// @hydro-local push_sys_telemetry_result mem_admiss_b u64 user/milotic/runner_core.hydro 3304 0 0 64 8 2
-// @hydro-local push_sys_telemetry_result ncpus u64 user/milotic/runner_core.hydro 3335 0 0 72 8 2
-// @hydro-local push_sys_telemetry_result arr_cap u32 user/milotic/runner_core.hydro 3342 0 0 80 4 2
-// @hydro-local push_sys_telemetry_result cpus_arr *u8 user/milotic/runner_core.hydro 3344 0 0 88 8 2
-// @hydro-local push_sys_telemetry_result i u64 user/milotic/runner_core.hydro 3347 0 0 96 8 0
-// @hydro-local push_sys_telemetry_result c const*devt.CpuTelemetry user/milotic/runner_core.hydro 3348 1 4 0 8 6
-// @hydro-local push_sys_telemetry_result ctbl *u8 user/milotic/runner_core.hydro 3349 1 3 0 8 6
-// @hydro-local push_sys_telemetry_result cv KValView user/milotic/runner_core.hydro 3356 0 0 104 16 2
-// @hydro-local push_sys_telemetry_result ks *u8 user/milotic/runner_core.hydro 3362 0 0 120 8 2
-// @hydro-local push_sys_telemetry_result av KValView user/milotic/runner_core.hydro 3365 0 0 128 16 2
-// @loc user/milotic/runner_core.hydro:3284
+// @hydro-local push_sys_telemetry_result vm_ptr *u8 runner_core.hydro 3294 1 0 0 8 7
+// @hydro-local push_sys_telemetry_result nargs u32 runner_core.hydro 3294 0 0 0 4 3
+// @hydro-local push_sys_telemetry_result sys_p const*devt.SysTelemetry runner_core.hydro 3294 1 2 0 8 7
+// @hydro-local push_sys_telemetry_result cpus_p const*devt.CpuTelemetry runner_core.hydro 3294 0 0 8 8 3
+// @hydro-local push_sys_telemetry_result cpu_n u64 runner_core.hydro 3294 0 0 16 8 3
+// @hydro-local push_sys_telemetry_result vm *VmView runner_core.hydro 3295 0 0 24 8 2
+// @hydro-local push_sys_telemetry_result tbl *u8 runner_core.hydro 3300 1 1 0 8 6
+// @hydro-local push_sys_telemetry_result mem_tot_b u64 runner_core.hydro 3307 0 0 32 8 2
+// @hydro-local push_sys_telemetry_result mem_free_b u64 runner_core.hydro 3308 0 0 40 8 2
+// @hydro-local push_sys_telemetry_result mem_used_p u64 runner_core.hydro 3309 0 0 48 8 2
+// @hydro-local push_sys_telemetry_result mem_used_b u64 runner_core.hydro 3313 0 0 56 8 2
+// @hydro-local push_sys_telemetry_result mem_admiss_b u64 runner_core.hydro 3314 0 0 64 8 2
+// @hydro-local push_sys_telemetry_result ncpus u64 runner_core.hydro 3345 0 0 72 8 2
+// @hydro-local push_sys_telemetry_result arr_cap u32 runner_core.hydro 3352 0 0 80 4 2
+// @hydro-local push_sys_telemetry_result cpus_arr *u8 runner_core.hydro 3354 0 0 88 8 2
+// @hydro-local push_sys_telemetry_result i u64 runner_core.hydro 3357 0 0 96 8 0
+// @hydro-local push_sys_telemetry_result c const*devt.CpuTelemetry runner_core.hydro 3358 1 4 0 8 6
+// @hydro-local push_sys_telemetry_result ctbl *u8 runner_core.hydro 3359 1 3 0 8 6
+// @hydro-local push_sys_telemetry_result cv KValView runner_core.hydro 3366 0 0 104 16 2
+// @hydro-local push_sys_telemetry_result ks *u8 runner_core.hydro 3372 0 0 120 8 2
+// @hydro-local push_sys_telemetry_result av KValView runner_core.hydro 3375 0 0 128 16 2
+// @loc runner_core.hydro:3294
 align 4
 push_sys_telemetry_result:
     do
@@ -19025,13 +19091,13 @@ push_sys_telemetry_result:
             mem64[stack + frame.l1] = t0
             r_s2 := a2
             mem64[stack + frame.l3] = a3
-        // @loc user/milotic/runner_core.hydro:3285
+        // @loc runner_core.hydro:3295
             t0 := r_s0
             mem64[stack + frame.l5] = t0
-        // @loc user/milotic/runner_core.hydro:3286
+        // @loc runner_core.hydro:3296
             t0 := r_s2
             if t0 == 0 then
-        // @loc user/milotic/runner_core.hydro:3287
+        // @loc runner_core.hydro:3297
             a0 = mem64[stack + frame.l5]
             a1 = mem64[stack + frame.l1]
             a2 = 0
@@ -19039,22 +19105,22 @@ push_sys_telemetry_result:
             t0 := r0
             a0 := t0
             invoke kcore.kval_set_nil
-        // @loc user/milotic/runner_core.hydro:3288
+        // @loc runner_core.hydro:3298
             t0 = 1
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:3290
+        // @loc runner_core.hydro:3300
             a0 := r_s0
             a1 = 0
             a2 = 32
             invoke kcore.ktable_new
             t0 := r0
             r_s1 := t0
-        // @loc user/milotic/runner_core.hydro:3291
+        // @loc runner_core.hydro:3301
             t0 := r_s1
             if t0 == 0 then
-        // @loc user/milotic/runner_core.hydro:3292
+        // @loc runner_core.hydro:3302
             a0 = mem64[stack + frame.l5]
             a1 = mem64[stack + frame.l1]
             a2 = 0
@@ -19062,34 +19128,34 @@ push_sys_telemetry_result:
             t0 := r0
             a0 := t0
             invoke kcore.kval_set_nil
-        // @loc user/milotic/runner_core.hydro:3293
+        // @loc runner_core.hydro:3303
             t0 = 1
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:3295
+        // @loc runner_core.hydro:3305
             a0 := r_s0
             a1 := r_s1
             invoke kcore.gc_push_root
-        // @loc user/milotic/runner_core.hydro:3297
+        // @loc runner_core.hydro:3307
             t0 = mem64[r_s2 + 16]
             t0 <<= 12
             mem64[stack + frame.l7] = t0
-        // @loc user/milotic/runner_core.hydro:3298
+        // @loc runner_core.hydro:3308
             t0 = mem64[r_s2 + 24]
             t0 <<= 12
             mem64[stack + frame.l8] = t0
-        // @loc user/milotic/runner_core.hydro:3299
+        // @loc runner_core.hydro:3309
             t0 = 0
             mem64[stack + frame.l9] = t0
-        // @loc user/milotic/runner_core.hydro:3300
+        // @loc runner_core.hydro:3310
             t0 = mem64[r_s2 + 16]
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s2 + 24]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
-        // @loc user/milotic/runner_core.hydro:3301
+        // @loc runner_core.hydro:3311
             t0 = mem64[r_s2 + 16]
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s2 + 24]
@@ -19098,18 +19164,18 @@ push_sys_telemetry_result:
             t0 -= t1
             mem64[stack + frame.l9] = t0
             end
-        // @loc user/milotic/runner_core.hydro:3303
+        // @loc runner_core.hydro:3313
             t0 = mem64[stack + frame.l9]
             t0 <<= 12
             mem64[stack + frame.l10] = t0
-        // @loc user/milotic/runner_core.hydro:3304
+        // @loc runner_core.hydro:3314
             t0 = mem64[r_s2 + 32]
             t0 <<= 12
             mem64[stack + frame.l11] = t0
-        // @loc user/milotic/runner_core.hydro:3306
+        // @loc runner_core.hydro:3316
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_15811
+            addr.near @t0, _hstr_15869
             a2 := t0
             a3 = 2
             t0 = 1
@@ -19121,10 +19187,10 @@ push_sys_telemetry_result:
                 mov x4, @t0
             end
             invoke set_table_bool_field
-        // @loc user/milotic/runner_core.hydro:3307
+        // @loc runner_core.hydro:3317
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_15819
+            addr.near @t0, _hstr_15877
             a2 := t0
             a3 = 9
             t0 = mem64[r_s2]
@@ -19136,10 +19202,10 @@ push_sys_telemetry_result:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:3308
+        // @loc runner_core.hydro:3318
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_15830
+            addr.near @t0, _hstr_15888
             a2 := t0
             a3 = 9
             t0 = mem32[r_s2 + 8]
@@ -19151,10 +19217,10 @@ push_sys_telemetry_result:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:3309
+        // @loc runner_core.hydro:3319
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_15841
+            addr.near @t0, _hstr_15899
             a2 := t0
             a3 = 7
             t0 = mem32[r_s2 + 12]
@@ -19166,10 +19232,10 @@ push_sys_telemetry_result:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:3310
+        // @loc runner_core.hydro:3320
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_15852
+            addr.near @t0, _hstr_15910
             a2 := t0
             a3 = 15
             t0 = mem64[stack + frame.l7]
@@ -19181,10 +19247,10 @@ push_sys_telemetry_result:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:3311
+        // @loc runner_core.hydro:3321
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_15862
+            addr.near @t0, _hstr_15920
             a2 := t0
             a3 = 14
             t0 = mem64[stack + frame.l8]
@@ -19196,10 +19262,10 @@ push_sys_telemetry_result:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:3312
+        // @loc runner_core.hydro:3322
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_15872
+            addr.near @t0, _hstr_15930
             a2 := t0
             a3 = 14
             t0 = mem64[stack + frame.l10]
@@ -19211,10 +19277,10 @@ push_sys_telemetry_result:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:3313
+        // @loc runner_core.hydro:3323
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_15882
+            addr.near @t0, _hstr_15940
             a2 := t0
             a3 = 20
             t0 = mem64[stack + frame.l11]
@@ -19226,10 +19292,10 @@ push_sys_telemetry_result:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:3314
+        // @loc runner_core.hydro:3324
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_15892
+            addr.near @t0, _hstr_15950
             a2 := t0
             a3 = 14
             t0 = mem64[r_s2 + 40]
@@ -19241,10 +19307,10 @@ push_sys_telemetry_result:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:3315
+        // @loc runner_core.hydro:3325
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_15903
+            addr.near @t0, _hstr_15961
             a2 := t0
             a3 = 13
             t0 = mem64[r_s2 + 48]
@@ -19256,10 +19322,10 @@ push_sys_telemetry_result:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:3316
+        // @loc runner_core.hydro:3326
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_15914
+            addr.near @t0, _hstr_15972
             a2 := t0
             a3 = 10
             t0 = mem32[r_s2 + 56]
@@ -19271,10 +19337,10 @@ push_sys_telemetry_result:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:3317
+        // @loc runner_core.hydro:3327
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_15925
+            addr.near @t0, _hstr_15983
             a2 := t0
             a3 = 12
             t0 = mem32[r_s2 + 60]
@@ -19286,10 +19352,10 @@ push_sys_telemetry_result:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:3318
+        // @loc runner_core.hydro:3328
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_15936
+            addr.near @t0, _hstr_15994
             a2 := t0
             a3 = 16
             t0 = mem32[r_s2 + 64]
@@ -19301,10 +19367,10 @@ push_sys_telemetry_result:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:3319
+        // @loc runner_core.hydro:3329
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_15947
+            addr.near @t0, _hstr_16005
             a2 := t0
             a3 = 15
             t0 = mem32[r_s2 + 68]
@@ -19316,10 +19382,10 @@ push_sys_telemetry_result:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:3320
+        // @loc runner_core.hydro:3330
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_15958
+            addr.near @t0, _hstr_16016
             a2 := t0
             a3 = 9
             t0 = mem32[r_s2 + 72]
@@ -19331,10 +19397,10 @@ push_sys_telemetry_result:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:3321
+        // @loc runner_core.hydro:3331
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_15969
+            addr.near @t0, _hstr_16027
             a2 := t0
             a3 = 9
             t0 = mem32[r_s2 + 76]
@@ -19346,10 +19412,10 @@ push_sys_telemetry_result:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:3322
+        // @loc runner_core.hydro:3332
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_15980
+            addr.near @t0, _hstr_16038
             a2 := t0
             a3 = 12
             t0 = mem32[r_s2 + 80]
@@ -19361,10 +19427,10 @@ push_sys_telemetry_result:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:3323
+        // @loc runner_core.hydro:3333
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_15991
+            addr.near @t0, _hstr_16049
             a2 := t0
             a3 = 11
             t0 = mem32[r_s2 + 84]
@@ -19376,10 +19442,10 @@ push_sys_telemetry_result:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:3324
+        // @loc runner_core.hydro:3334
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_16002
+            addr.near @t0, _hstr_16060
             a2 := t0
             a3 = 12
             t0 = mem64[r_s2 + 88]
@@ -19391,10 +19457,10 @@ push_sys_telemetry_result:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:3325
+        // @loc runner_core.hydro:3335
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_16013
+            addr.near @t0, _hstr_16071
             a2 := t0
             a3 = 14
             t0 = mem64[r_s2 + 96]
@@ -19406,10 +19472,10 @@ push_sys_telemetry_result:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:3326
+        // @loc runner_core.hydro:3336
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_16024
+            addr.near @t0, _hstr_16082
             a2 := t0
             a3 = 10
             t0 = mem64[r_s2 + 104]
@@ -19421,10 +19487,10 @@ push_sys_telemetry_result:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:3327
+        // @loc runner_core.hydro:3337
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_16035
+            addr.near @t0, _hstr_16093
             a2 := t0
             a3 = 14
             t0 = mem64[r_s2 + 112]
@@ -19436,10 +19502,10 @@ push_sys_telemetry_result:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:3328
+        // @loc runner_core.hydro:3338
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_16046
+            addr.near @t0, _hstr_16104
             a2 := t0
             a3 = 15
             t0 = mem64[r_s2 + 120]
@@ -19451,10 +19517,10 @@ push_sys_telemetry_result:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:3329
+        // @loc runner_core.hydro:3339
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_16057
+            addr.near @t0, _hstr_16115
             a2 := t0
             a3 = 7
             t0 = mem64[r_s2 + 128]
@@ -19466,10 +19532,10 @@ push_sys_telemetry_result:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:3330
+        // @loc runner_core.hydro:3340
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_16068
+            addr.near @t0, _hstr_16126
             a2 := t0
             a3 = 12
             t0 = mem64[r_s2 + 136]
@@ -19481,10 +19547,10 @@ push_sys_telemetry_result:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:3331
+        // @loc runner_core.hydro:3341
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_16079
+            addr.near @t0, _hstr_16137
             a2 := t0
             a3 = 12
             t0 = mem64[r_s2 + 144]
@@ -19496,10 +19562,10 @@ push_sys_telemetry_result:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:3332
+        // @loc runner_core.hydro:3342
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_16090
+            addr.near @t0, _hstr_16148
             a2 := t0
             a3 = 11
             t0 = mem64[r_s2 + 152]
@@ -19511,10 +19577,10 @@ push_sys_telemetry_result:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:3333
+        // @loc runner_core.hydro:3343
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_16101
+            addr.near @t0, _hstr_16159
             a2 := t0
             a3 = 11
             t0 = mem64[r_s2 + 160]
@@ -19526,59 +19592,59 @@ push_sys_telemetry_result:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:3335
+        // @loc runner_core.hydro:3345
             t0 = 0
             mem64[stack + frame.l12] = t0
-        // @loc user/milotic/runner_core.hydro:3336
+        // @loc runner_core.hydro:3346
             t0 = mem64[stack + frame.l3]
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:3337
+        // @loc runner_core.hydro:3347
             t0 = mem64[stack + frame.l4]
             mem64[stack + frame.l12] = t0
-        // @loc user/milotic/runner_core.hydro:3338
+        // @loc runner_core.hydro:3348
             t0 = mem64[stack + frame.l12]
             if t0 >u 128 then
-        // @loc user/milotic/runner_core.hydro:3339
+        // @loc runner_core.hydro:3349
             t0 = 128
             mem64[stack + frame.l12] = t0
             end
             end
-        // @loc user/milotic/runner_core.hydro:3342
+        // @loc runner_core.hydro:3352
             t0 = mem64[stack + frame.l12]
             t0:32 := t0:32
             mem64[stack + frame.l13] = t0
-        // @loc user/milotic/runner_core.hydro:3343
+        // @loc runner_core.hydro:3353
             t0 = mem64[stack + frame.l13]
             if t0 <u 4 then
             t0 = 4
             mem64[stack + frame.l13] = t0
             end
-        // @loc user/milotic/runner_core.hydro:3344
+        // @loc runner_core.hydro:3354
             a0 := r_s0
             a1 = mem64[stack + frame.l13]
             a2 = 0
             invoke kcore.ktable_new
             t0 := r0
             mem64[stack + frame.l14] = t0
-        // @loc user/milotic/runner_core.hydro:3345
+        // @loc runner_core.hydro:3355
             t0 = mem64[stack + frame.l14]
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:3346
+        // @loc runner_core.hydro:3356
             a0 := r_s0
             a1 = mem64[stack + frame.l14]
             invoke kcore.gc_push_root
-        // @loc user/milotic/runner_core.hydro:3347
+        // @loc runner_core.hydro:3357
             t0 = 0
             mem64[stack + frame.l15] = t0
             t0 = mem64[stack + frame.l12]
             mem64[stack + frame.e0] = t0
-            .L288:
+            .L290:
             t1 = mem64[stack + frame.e0]
             t0 = mem64[stack + frame.l15]
             if t0 >=u t1 then
-                goto .L290
+                goto .L292
             end
-        // @loc user/milotic/runner_core.hydro:3348
+        // @loc runner_core.hydro:3358
             t0 = mem64[stack + frame.l3]
             mem64[stack + frame.e1] = t0
             t0 = mem64[stack + frame.l15]
@@ -19587,24 +19653,24 @@ push_sys_telemetry_result:
             t1 = mem64[stack + frame.e1]
             t0 += t1
             r_s4 := t0
-        // @loc user/milotic/runner_core.hydro:3349
+        // @loc runner_core.hydro:3359
             a0 := r_s0
             a1 = 0
             a2 = 4
             invoke kcore.ktable_new
             t0 := r0
             r_s3 := t0
-        // @loc user/milotic/runner_core.hydro:3350
+        // @loc runner_core.hydro:3360
             t0 := r_s3
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:3351
+        // @loc runner_core.hydro:3361
             a0 := r_s0
             a1 := r_s3
             invoke kcore.gc_push_root
-        // @loc user/milotic/runner_core.hydro:3352
+        // @loc runner_core.hydro:3362
             a0 := r_s0
             a1 := r_s3
-            addr.near @t0, _hstr_16199
+            addr.near @t0, _hstr_16257
             a2 := t0
             a3 = 7
             t0 = mem64[r_s4]
@@ -19616,10 +19682,10 @@ push_sys_telemetry_result:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:3353
+        // @loc runner_core.hydro:3363
             a0 := r_s0
             a1 := r_s3
-            addr.near @t0, _hstr_16210
+            addr.near @t0, _hstr_16268
             a2 := t0
             a3 = 8
             t0 = mem64[r_s4 + 8]
@@ -19631,10 +19697,10 @@ push_sys_telemetry_result:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:3354
+        // @loc runner_core.hydro:3364
             a0 := r_s0
             a1 := r_s3
-            addr.near @t0, _hstr_16221
+            addr.near @t0, _hstr_16279
             a2 := t0
             a3 = 8
             t0 = mem64[r_s4 + 16]
@@ -19646,10 +19712,10 @@ push_sys_telemetry_result:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:3355
+        // @loc runner_core.hydro:3365
             a0 := r_s0
             a1 := r_s3
-            addr.near @t0, _hstr_16232
+            addr.near @t0, _hstr_16290
             a2 := t0
             a3 = 4
             t0 = mem64[r_s4 + 24]
@@ -19661,13 +19727,13 @@ push_sys_telemetry_result:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:3356
-        // @loc user/milotic/runner_core.hydro:3357
+        // @loc runner_core.hydro:3366
+        // @loc runner_core.hydro:3367
             addr_stack @t0, frame.l18
             a0 := t0
             a1 := r_s3
             invoke kcore.kval_set_table
-        // @loc user/milotic/runner_core.hydro:3358
+        // @loc runner_core.hydro:3368
             a0 := r_s0
             a1 = mem64[stack + frame.l14]
             t0 = mem64[stack + frame.l15]
@@ -19678,39 +19744,39 @@ push_sys_telemetry_result:
             invoke kcore.ktable_set_int
             t0 := r0
             t0 = sext32(t0)
-        // @loc user/milotic/runner_core.hydro:3359
+        // @loc runner_core.hydro:3369
             a0 := r_s0
             a1 = 1
             invoke kcore.gc_pop_roots
             end
-            .L289:
+            .L291:
             t0 = mem64[stack + frame.l15]
             t0 += 1
             mem64[stack + frame.l15] = t0
-            goto .L288
-            .L290:
-        // @loc user/milotic/runner_core.hydro:3362
+            goto .L290
+            .L292:
+        // @loc runner_core.hydro:3372
             a0 := r_s0
-            addr.near @t0, _hstr_16281
+            addr.near @t0, _hstr_16339
             a1 := t0
             a2 = 4
             invoke kcore.kstr_new
             t0 := r0
             mem64[stack + frame.l19] = t0
-        // @loc user/milotic/runner_core.hydro:3363
+        // @loc runner_core.hydro:3373
             t0 = mem64[stack + frame.l19]
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:3364
+        // @loc runner_core.hydro:3374
             a0 := r_s0
             a1 = mem64[stack + frame.l19]
             invoke kcore.gc_push_root
-        // @loc user/milotic/runner_core.hydro:3365
-        // @loc user/milotic/runner_core.hydro:3366
+        // @loc runner_core.hydro:3375
+        // @loc runner_core.hydro:3376
             addr_stack @t0, frame.l20
             a0 := t0
             a1 = mem64[stack + frame.l14]
             invoke kcore.kval_set_table
-        // @loc user/milotic/runner_core.hydro:3367
+        // @loc runner_core.hydro:3377
             a0 := r_s0
             a1 := r_s1
             a2 = mem64[stack + frame.l19]
@@ -19719,17 +19785,17 @@ push_sys_telemetry_result:
             invoke kcore.ktable_set_str
             t0 := r0
             t0 = sext32(t0)
-        // @loc user/milotic/runner_core.hydro:3368
+        // @loc runner_core.hydro:3378
             a0 := r_s0
             a1 = 1
             invoke kcore.gc_pop_roots
             end
-        // @loc user/milotic/runner_core.hydro:3370
+        // @loc runner_core.hydro:3380
             a0 := r_s0
             a1 = 1
             invoke kcore.gc_pop_roots
             end
-        // @loc user/milotic/runner_core.hydro:3373
+        // @loc runner_core.hydro:3383
             a0 = mem64[stack + frame.l5]
             a1 = mem64[stack + frame.l1]
             a2 = 0
@@ -19740,11 +19806,11 @@ push_sys_telemetry_result:
             a1 := t0
             a0 = mem64[stack + frame.e0]
             invoke kcore.kval_set_table
-        // @loc user/milotic/runner_core.hydro:3374
+        // @loc runner_core.hydro:3384
             a0 := r_s0
             a1 = 1
             invoke kcore.gc_pop_roots
-        // @loc user/milotic/runner_core.hydro:3375
+        // @loc runner_core.hydro:3385
             t0 = 1
             r0 := t0
         .ret:
@@ -19752,22 +19818,22 @@ push_sys_telemetry_result:
         ret
     end
 
-// @hydro-local push_proc_list_result vm_ptr *u8 user/milotic/runner_core.hydro 3378 1 1 0 8 7
-// @hydro-local push_proc_list_result nargs u32 user/milotic/runner_core.hydro 3378 0 0 0 4 3
-// @hydro-local push_proc_list_result procs_p const*devt.ProcTelemetry user/milotic/runner_core.hydro 3378 0 0 8 8 3
-// @hydro-local push_proc_list_result count u64 user/milotic/runner_core.hydro 3378 0 0 16 8 3
-// @hydro-local push_proc_list_result vm *VmView user/milotic/runner_core.hydro 3379 0 0 24 8 2
-// @hydro-local push_proc_list_result cnt u64 user/milotic/runner_core.hydro 3384 0 0 32 8 2
-// @hydro-local push_proc_list_result arr_cap u32 user/milotic/runner_core.hydro 3388 0 0 40 4 2
-// @hydro-local push_proc_list_result arr *u8 user/milotic/runner_core.hydro 3390 0 0 48 8 2
-// @hydro-local push_proc_list_result i u64 user/milotic/runner_core.hydro 3397 1 4 0 8 4
-// @hydro-local push_proc_list_result p const*devt.ProcTelemetry user/milotic/runner_core.hydro 3398 1 2 0 8 6
-// @hydro-local push_proc_list_result nlen u64 user/milotic/runner_core.hydro 3399 1 0 0 8 6
-// @hydro-local push_proc_list_result running u32 user/milotic/runner_core.hydro 3403 0 0 56 4 2
-// @hydro-local push_proc_list_result st_val i64 user/milotic/runner_core.hydro 3407 0 0 64 8 2
-// @hydro-local push_proc_list_result row *u8 user/milotic/runner_core.hydro 3409 1 3 0 8 6
-// @hydro-local push_proc_list_result rv KValView user/milotic/runner_core.hydro 3424 0 0 72 16 2
-// @loc user/milotic/runner_core.hydro:3378
+// @hydro-local push_proc_list_result vm_ptr *u8 runner_core.hydro 3388 1 1 0 8 7
+// @hydro-local push_proc_list_result nargs u32 runner_core.hydro 3388 0 0 0 4 3
+// @hydro-local push_proc_list_result procs_p const*devt.ProcTelemetry runner_core.hydro 3388 0 0 8 8 3
+// @hydro-local push_proc_list_result count u64 runner_core.hydro 3388 0 0 16 8 3
+// @hydro-local push_proc_list_result vm *VmView runner_core.hydro 3389 0 0 24 8 2
+// @hydro-local push_proc_list_result cnt u64 runner_core.hydro 3394 0 0 32 8 2
+// @hydro-local push_proc_list_result arr_cap u32 runner_core.hydro 3398 0 0 40 4 2
+// @hydro-local push_proc_list_result arr *u8 runner_core.hydro 3400 0 0 48 8 2
+// @hydro-local push_proc_list_result i u64 runner_core.hydro 3407 1 4 0 8 4
+// @hydro-local push_proc_list_result p const*devt.ProcTelemetry runner_core.hydro 3408 1 2 0 8 6
+// @hydro-local push_proc_list_result nlen u64 runner_core.hydro 3409 1 0 0 8 6
+// @hydro-local push_proc_list_result running u32 runner_core.hydro 3413 0 0 56 4 2
+// @hydro-local push_proc_list_result st_val i64 runner_core.hydro 3417 0 0 64 8 2
+// @hydro-local push_proc_list_result row *u8 runner_core.hydro 3419 1 3 0 8 6
+// @hydro-local push_proc_list_result rv KValView runner_core.hydro 3434 0 0 72 16 2
+// @loc runner_core.hydro:3388
 align 4
 push_proc_list_result:
     do
@@ -19782,13 +19848,13 @@ push_proc_list_result:
             mem64[stack + frame.l1] = t0
             mem64[stack + frame.l2] = a2
             mem64[stack + frame.l3] = a3
-        // @loc user/milotic/runner_core.hydro:3379
+        // @loc runner_core.hydro:3389
             t0 := r_s1
             mem64[stack + frame.l4] = t0
-        // @loc user/milotic/runner_core.hydro:3380
+        // @loc runner_core.hydro:3390
             t0 = mem64[stack + frame.l2]
             if t0 == 0 then
-        // @loc user/milotic/runner_core.hydro:3381
+        // @loc runner_core.hydro:3391
             a0 = mem64[stack + frame.l4]
             a1 = mem64[stack + frame.l1]
             a2 = 0
@@ -19796,46 +19862,46 @@ push_proc_list_result:
             t0 := r0
             a0 := t0
             invoke kcore.kval_set_nil
-        // @loc user/milotic/runner_core.hydro:3382
+        // @loc runner_core.hydro:3392
             t0 = 1
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:3384
+        // @loc runner_core.hydro:3394
             t0 = mem64[stack + frame.l3]
             mem64[stack + frame.l5] = t0
-        // @loc user/milotic/runner_core.hydro:3385
+        // @loc runner_core.hydro:3395
             t0 = mem64[stack + frame.l5]
             mem64[stack + frame.e0] = t0
             t0 = 64
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >u t1 then
-        // @loc user/milotic/runner_core.hydro:3386
+        // @loc runner_core.hydro:3396
             t0 = 64
             mem64[stack + frame.l5] = t0
             end
-        // @loc user/milotic/runner_core.hydro:3388
+        // @loc runner_core.hydro:3398
             t0 = mem64[stack + frame.l5]
             t0:32 := t0:32
             mem64[stack + frame.l6] = t0
-        // @loc user/milotic/runner_core.hydro:3389
+        // @loc runner_core.hydro:3399
             t0 = mem64[stack + frame.l6]
             if t0 <u 4 then
             t0 = 4
             mem64[stack + frame.l6] = t0
             end
-        // @loc user/milotic/runner_core.hydro:3390
+        // @loc runner_core.hydro:3400
             a0 := r_s1
             a1 = mem64[stack + frame.l6]
             a2 = 0
             invoke kcore.ktable_new
             t0 := r0
             mem64[stack + frame.l7] = t0
-        // @loc user/milotic/runner_core.hydro:3391
+        // @loc runner_core.hydro:3401
             t0 = mem64[stack + frame.l7]
             if t0 == 0 then
-        // @loc user/milotic/runner_core.hydro:3392
+        // @loc runner_core.hydro:3402
             a0 = mem64[stack + frame.l4]
             a1 = mem64[stack + frame.l1]
             a2 = 0
@@ -19843,26 +19909,26 @@ push_proc_list_result:
             t0 := r0
             a0 := t0
             invoke kcore.kval_set_nil
-        // @loc user/milotic/runner_core.hydro:3393
+        // @loc runner_core.hydro:3403
             t0 = 1
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:3395
+        // @loc runner_core.hydro:3405
             a0 := r_s1
             a1 = mem64[stack + frame.l7]
             invoke kcore.gc_push_root
-        // @loc user/milotic/runner_core.hydro:3397
+        // @loc runner_core.hydro:3407
             t0 = 0
             r_s4 := t0
             t0 = mem64[stack + frame.l5]
             mem64[stack + frame.e0] = t0
-            .L291:
+            .L293:
             t1 = mem64[stack + frame.e0]
             if r_s4 >=u t1 then
-                goto .L293
+                goto .L295
             end
-        // @loc user/milotic/runner_core.hydro:3398
+        // @loc runner_core.hydro:3408
             t0 = mem64[stack + frame.l2]
             mem64[stack + frame.e1] = t0
             t0 := r_s4
@@ -19871,12 +19937,12 @@ push_proc_list_result:
             t1 = mem64[stack + frame.e1]
             t0 += t1
             r_s2 := t0
-        // @loc user/milotic/runner_core.hydro:3399
+        // @loc runner_core.hydro:3409
             r_s0 = 0
-        // @loc user/milotic/runner_core.hydro:3400
-            .L294:
+        // @loc runner_core.hydro:3410
+            .L296:
             if r_s0 >=u 32 then
-                goto .L295
+                goto .L297
             end
             t0 := r_s2
             t0 += 56
@@ -19886,16 +19952,16 @@ push_proc_list_result:
             t0 += t1
             t0 = mem8[t0]
             if t0 == 0 then
-                goto .L295
+                goto .L297
             end
-        // @loc user/milotic/runner_core.hydro:3401
+        // @loc runner_core.hydro:3411
             r_s0 += 1
-            goto .L294
-            .L295:
-        // @loc user/milotic/runner_core.hydro:3403
+            goto .L296
+            .L297:
+        // @loc runner_core.hydro:3413
             t0 = 0
             mem64[stack + frame.l11] = t0
-        // @loc user/milotic/runner_core.hydro:3404
+        // @loc runner_core.hydro:3414
             t0 = mem32[r_s2 + 52]
             mem64[stack + frame.e1] = t0
             t0 = 1
@@ -19904,34 +19970,34 @@ push_proc_list_result:
             t0 = mem64[stack + frame.e1]
             t0 &= t1
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:3405
+        // @loc runner_core.hydro:3415
             t0 = 1
             mem64[stack + frame.l11] = t0
             end
-        // @loc user/milotic/runner_core.hydro:3407
+        // @loc runner_core.hydro:3417
             t0 = mem32[r_s2 + 52]
             t0 >>= 8
             t1 = 255
             t0 &= t1
             mem64[stack + frame.l12] = t0
-        // @loc user/milotic/runner_core.hydro:3409
+        // @loc runner_core.hydro:3419
             a0 := r_s1
             a1 = 0
             a2 = 12
             invoke kcore.ktable_new
             t0 := r0
             r_s3 := t0
-        // @loc user/milotic/runner_core.hydro:3410
+        // @loc runner_core.hydro:3420
             t0 := r_s3
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:3411
+        // @loc runner_core.hydro:3421
             a0 := r_s1
             a1 := r_s3
             invoke kcore.gc_push_root
-        // @loc user/milotic/runner_core.hydro:3412
+        // @loc runner_core.hydro:3422
             a0 := r_s1
             a1 := r_s3
-            addr.near @t0, _hstr_16544
+            addr.near @t0, _hstr_16602
             a2 := t0
             a3 = 3
             t0 = mem64[r_s2]
@@ -19943,10 +20009,10 @@ push_proc_list_result:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:3413
+        // @loc runner_core.hydro:3423
             a0 := r_s1
             a1 := r_s3
-            addr.near @t0, _hstr_16555
+            addr.near @t0, _hstr_16613
             a2 := t0
             a3 = 6
             t0 = mem64[r_s2 + 8]
@@ -19958,10 +20024,10 @@ push_proc_list_result:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:3414
+        // @loc runner_core.hydro:3424
             a0 := r_s1
             a1 := r_s3
-            addr.near @t0, _hstr_16566
+            addr.near @t0, _hstr_16624
             a2 := t0
             a3 = 6
             t0 = mem64[r_s2 + 16]
@@ -19973,10 +20039,10 @@ push_proc_list_result:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:3415
+        // @loc runner_core.hydro:3425
             a0 := r_s1
             a1 := r_s3
-            addr.near @t0, _hstr_16577
+            addr.near @t0, _hstr_16635
             a2 := t0
             a3 = 9
             t0 = mem64[r_s2 + 24]
@@ -19988,10 +20054,10 @@ push_proc_list_result:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:3416
+        // @loc runner_core.hydro:3426
             a0 := r_s1
             a1 := r_s3
-            addr.near @t0, _hstr_16588
+            addr.near @t0, _hstr_16646
             a2 := t0
             a3 = 13
             t0 = mem64[r_s2 + 32]
@@ -20003,10 +20069,10 @@ push_proc_list_result:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:3417
+        // @loc runner_core.hydro:3427
             a0 := r_s1
             a1 := r_s3
-            addr.near @t0, _hstr_16599
+            addr.near @t0, _hstr_16657
             a2 := t0
             a3 = 9
             t0 = mem32[r_s2 + 40]
@@ -20018,10 +20084,10 @@ push_proc_list_result:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:3418
+        // @loc runner_core.hydro:3428
             a0 := r_s1
             a1 := r_s3
-            addr.near @t0, _hstr_16610
+            addr.near @t0, _hstr_16668
             a2 := t0
             a3 = 7
             t0 = mem32[r_s2 + 44]
@@ -20033,10 +20099,10 @@ push_proc_list_result:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:3419
+        // @loc runner_core.hydro:3429
             a0 := r_s1
             a1 := r_s3
-            addr.near @t0, _hstr_16621
+            addr.near @t0, _hstr_16679
             a2 := t0
             a3 = 7
             t0 = mem32[r_s2 + 48]
@@ -20048,10 +20114,10 @@ push_proc_list_result:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:3420
+        // @loc runner_core.hydro:3430
             a0 := r_s1
             a1 := r_s3
-            addr.near @t0, _hstr_16632
+            addr.near @t0, _hstr_16690
             a2 := t0
             a3 = 7
             t0 = mem64[stack + frame.l11]
@@ -20063,10 +20129,10 @@ push_proc_list_result:
                 mov x4, @t0
             end
             invoke set_table_bool_field
-        // @loc user/milotic/runner_core.hydro:3421
+        // @loc runner_core.hydro:3431
             a0 := r_s1
             a1 := r_s3
-            addr.near @t0, _hstr_16640
+            addr.near @t0, _hstr_16698
             a2 := t0
             a3 = 5
             t0 = mem64[stack + frame.l12]
@@ -20078,10 +20144,10 @@ push_proc_list_result:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:3422
+        // @loc runner_core.hydro:3432
             a0 := r_s1
             a1 := r_s3
-            addr.near @t0, _hstr_16648
+            addr.near @t0, _hstr_16706
             a2 := t0
             a3 = 4
             t0 := r_s2
@@ -20106,13 +20172,13 @@ push_proc_list_result:
                 mov x5, @t0
             end
             invoke set_table_str_field
-        // @loc user/milotic/runner_core.hydro:3424
-        // @loc user/milotic/runner_core.hydro:3425
+        // @loc runner_core.hydro:3434
+        // @loc runner_core.hydro:3435
             addr_stack @t0, frame.l14
             a0 := t0
             a1 := r_s3
             invoke kcore.kval_set_table
-        // @loc user/milotic/runner_core.hydro:3426
+        // @loc runner_core.hydro:3436
             a0 := r_s1
             a1 = mem64[stack + frame.l7]
             t0 := r_s4
@@ -20123,16 +20189,16 @@ push_proc_list_result:
             invoke kcore.ktable_set_int
             t0 := r0
             t0 = sext32(t0)
-        // @loc user/milotic/runner_core.hydro:3427
+        // @loc runner_core.hydro:3437
             a0 := r_s1
             a1 = 1
             invoke kcore.gc_pop_roots
             end
-            .L292:
+            .L294:
             r_s4 += 1
-            goto .L291
-            .L293:
-        // @loc user/milotic/runner_core.hydro:3431
+            goto .L293
+            .L295:
+        // @loc runner_core.hydro:3441
             a0 = mem64[stack + frame.l4]
             a1 = mem64[stack + frame.l1]
             a2 = 0
@@ -20143,11 +20209,11 @@ push_proc_list_result:
             a1 := t0
             a0 = mem64[stack + frame.e0]
             invoke kcore.kval_set_table
-        // @loc user/milotic/runner_core.hydro:3432
+        // @loc runner_core.hydro:3442
             a0 := r_s1
             a1 = 1
             invoke kcore.gc_pop_roots
-        // @loc user/milotic/runner_core.hydro:3433
+        // @loc runner_core.hydro:3443
             t0 = 1
             r0 := t0
         .ret:
@@ -20155,12 +20221,12 @@ push_proc_list_result:
         ret
     end
 
-// @hydro-local on_pointer_down_track runner *RunnerState user/milotic/runner_core.hydro 3440 1 0 0 8 7
-// @hydro-local on_pointer_down_track x_pt i32 user/milotic/runner_core.hydro 3440 1 1 0 4 7
-// @hydro-local on_pointer_down_track y_pt i32 user/milotic/runner_core.hydro 3440 1 2 0 4 7
-// @hydro-local on_pointer_down_track button u32 user/milotic/runner_core.hydro 3440 1 3 0 4 7
-// @hydro-local on_pointer_down_track press_serial u32 user/milotic/runner_core.hydro 3440 1 4 0 4 7
-// @loc user/milotic/runner_core.hydro:3440
+// @hydro-local on_pointer_down_track runner *RunnerState runner_core.hydro 3450 1 0 0 8 7
+// @hydro-local on_pointer_down_track x_pt i32 runner_core.hydro 3450 1 1 0 4 7
+// @hydro-local on_pointer_down_track y_pt i32 runner_core.hydro 3450 1 2 0 4 7
+// @hydro-local on_pointer_down_track button u32 runner_core.hydro 3450 1 3 0 4 7
+// @hydro-local on_pointer_down_track press_serial u32 runner_core.hydro 3450 1 4 0 4 7
+// @loc runner_core.hydro:3450
 align 4
 on_pointer_down_track:
     do
@@ -20185,24 +20251,24 @@ on_pointer_down_track:
             r_s2 = sext32(r_s2)
             r_s3 := a3
             r_s3:32 := r_s3:32
-        // @loc user/milotic/runner_core.hydro:3441
+        // @loc runner_core.hydro:3451
             if r_s3 == 1 then
-        // @loc user/milotic/runner_core.hydro:3442
+        // @loc runner_core.hydro:3452
             t0 = 1
             mem32[r_s0 + 15612] = t0
-        // @loc user/milotic/runner_core.hydro:3443
+        // @loc runner_core.hydro:3453
             t0 = 0
             mem32[r_s0 + 15616] = t0
-        // @loc user/milotic/runner_core.hydro:3444
+        // @loc runner_core.hydro:3454
             t0 := r_s4
             mem32[r_s0 + 15624] = t0
-        // @loc user/milotic/runner_core.hydro:3445
+        // @loc runner_core.hydro:3455
             t0 := r_s1
             mem32[r_s0 + 15628] = t0
-        // @loc user/milotic/runner_core.hydro:3446
+        // @loc runner_core.hydro:3456
             t0 := r_s2
             mem32[r_s0 + 15632] = t0
-        // @loc user/milotic/runner_core.hydro:3447
+        // @loc runner_core.hydro:3457
             t0 := r_s0
             a0 := t0
             a1 := r_s1
@@ -20217,8 +20283,8 @@ on_pointer_down_track:
         ret
     end
 
-// @hydro-local on_pointer_up_clear runner *RunnerState user/milotic/runner_core.hydro 3451 1 0 0 8 7
-// @loc user/milotic/runner_core.hydro:3451
+// @hydro-local on_pointer_up_clear runner *RunnerState runner_core.hydro 3461 1 0 0 8 7
+// @loc runner_core.hydro:3461
 align 4
 on_pointer_up_clear:
     do
@@ -20228,13 +20294,13 @@ on_pointer_up_clear:
         let r_s0 @ abi.s0
         frame save abi.s0, locals(e0: u64), align 16
             r_s0 := a0
-        // @loc user/milotic/runner_core.hydro:3452
+        // @loc runner_core.hydro:3462
             t0 = 0
             mem32[r_s0 + 15612] = t0
-        // @loc user/milotic/runner_core.hydro:3453
+        // @loc runner_core.hydro:3463
             t0 = 0
             mem32[r_s0 + 15616] = t0
-        // @loc user/milotic/runner_core.hydro:3454
+        // @loc runner_core.hydro:3464
             t0 = 1
             t0 = -t0
             t0 = sext32(t0)
@@ -20244,8 +20310,8 @@ on_pointer_up_clear:
         ret
     end
 
-// @hydro-local cancel_tree_pressed runner *RunnerState user/milotic/runner_core.hydro 3457 1 0 0 8 7
-// @loc user/milotic/runner_core.hydro:3457
+// @hydro-local cancel_tree_pressed runner *RunnerState runner_core.hydro 3467 1 0 0 8 7
+// @loc runner_core.hydro:3467
 align 4
 cancel_tree_pressed:
     do
@@ -20255,25 +20321,25 @@ cancel_tree_pressed:
         let r_s0 @ abi.s0
         frame save abi.lr, abi.s0, locals(e0: u64), align 16
             r_s0 := a0
-        // @loc user/milotic/runner_core.hydro:3458
+        // @loc runner_core.hydro:3468
             t0 = 0
             mem32[r_s0 + 15612] = t0
-        // @loc user/milotic/runner_core.hydro:3459
+        // @loc runner_core.hydro:3469
             t0 = 0
             mem32[r_s0 + 15616] = t0
-        // @loc user/milotic/runner_core.hydro:3460
+        // @loc runner_core.hydro:3470
             t0 = 1
             t0 = -t0
             t0 = sext32(t0)
             mem32[r_s0 + 15636] = t0
-        // @loc user/milotic/runner_core.hydro:3461
+        // @loc runner_core.hydro:3471
             t0 := r_s0
             a0 := t0
             invoke milotic.cancel_active_interaction
-        // @loc user/milotic/runner_core.hydro:3462
+        // @loc runner_core.hydro:3472
             t0 = 1
             mem32[r_s0 + 12672] = t0
-        // @loc user/milotic/runner_core.hydro:3463
+        // @loc runner_core.hydro:3473
             t0 = 1
             mem32[r_s0 + 12680] = t0
         .ret:
@@ -20281,20 +20347,20 @@ cancel_tree_pressed:
         ret
     end
 
-// @hydro-local check_drag_hysteresis runner *RunnerState user/milotic/runner_core.hydro 3466 1 1 0 8 7
-// @hydro-local check_drag_hysteresis x_pt i32 user/milotic/runner_core.hydro 3466 0 0 0 4 3
-// @hydro-local check_drag_hysteresis y_pt i32 user/milotic/runner_core.hydro 3466 0 0 8 4 3
-// @hydro-local check_drag_hysteresis out_buf *u8 user/milotic/runner_core.hydro 3466 0 0 16 8 3
-// @hydro-local check_drag_hysteresis out_cap u64 user/milotic/runner_core.hydro 3466 0 0 24 8 3
-// @hydro-local check_drag_hysteresis dx i32 user/milotic/runner_core.hydro 3470 0 0 32 4 2
-// @hydro-local check_drag_hysteresis dy i32 user/milotic/runner_core.hydro 3472 0 0 40 4 2
-// @hydro-local check_drag_hysteresis id_ptr const*u8 user/milotic/runner_core.hydro 3479 0 0 48 8 2
-// @hydro-local check_drag_hysteresis id_len u64 user/milotic/runner_core.hydro 3480 0 0 56 8 2
-// @hydro-local check_drag_hysteresis cur i32 user/milotic/runner_core.hydro 3481 1 2 0 4 6
-// @hydro-local check_drag_hysteresis steps u32 user/milotic/runner_core.hydro 3482 1 4 0 4 6
-// @hydro-local check_drag_hysteresis n const*mtypes.Node user/milotic/runner_core.hydro 3484 1 0 0 8 6
-// @hydro-local check_drag_hysteresis p u64 user/milotic/runner_core.hydro 3494 1 3 0 8 6
-// @loc user/milotic/runner_core.hydro:3466
+// @hydro-local check_drag_hysteresis runner *RunnerState runner_core.hydro 3476 1 1 0 8 7
+// @hydro-local check_drag_hysteresis x_pt i32 runner_core.hydro 3476 0 0 0 4 3
+// @hydro-local check_drag_hysteresis y_pt i32 runner_core.hydro 3476 0 0 8 4 3
+// @hydro-local check_drag_hysteresis out_buf *u8 runner_core.hydro 3476 0 0 16 8 3
+// @hydro-local check_drag_hysteresis out_cap u64 runner_core.hydro 3476 0 0 24 8 3
+// @hydro-local check_drag_hysteresis dx i32 runner_core.hydro 3480 0 0 32 4 2
+// @hydro-local check_drag_hysteresis dy i32 runner_core.hydro 3482 0 0 40 4 2
+// @hydro-local check_drag_hysteresis id_ptr const*u8 runner_core.hydro 3489 0 0 48 8 2
+// @hydro-local check_drag_hysteresis id_len u64 runner_core.hydro 3490 0 0 56 8 2
+// @hydro-local check_drag_hysteresis cur i32 runner_core.hydro 3491 1 2 0 4 6
+// @hydro-local check_drag_hysteresis steps u32 runner_core.hydro 3492 1 4 0 4 6
+// @hydro-local check_drag_hysteresis n const*mtypes.Node runner_core.hydro 3494 1 0 0 8 6
+// @hydro-local check_drag_hysteresis p u64 runner_core.hydro 3504 1 3 0 8 6
+// @loc runner_core.hydro:3476
 align 4
 check_drag_hysteresis:
     do
@@ -20319,22 +20385,22 @@ check_drag_hysteresis:
             t0 = sext32(t0)
             mem64[stack + frame.l2] = t0
             mem64[stack + frame.l3] = a3
-        // @loc user/milotic/runner_core.hydro:3467
+        // @loc runner_core.hydro:3477
             t0 = mem32[r_s1 + 15612]
             if t0 == 0 then
-                goto .L297
+                goto .L299
             end
             t0 = mem32[r_s1 + 15616]
             if t0 == 0 then
-                goto .L296
+                goto .L298
             end
-            .L297:
-        // @loc user/milotic/runner_core.hydro:3468
+            .L299:
+        // @loc runner_core.hydro:3478
             t0 = 0
             r0 := t0
             goto .ret
-            .L296:
-        // @loc user/milotic/runner_core.hydro:3470
+            .L298:
+        // @loc runner_core.hydro:3480
             t0 = mem64[stack + frame.l1]
             mem64[stack + frame.e0] = t0
             t0 = smem32[r_s1 + 15628]
@@ -20343,7 +20409,7 @@ check_drag_hysteresis:
             t0 -= t1
             t0 = sext32(t0)
             mem64[stack + frame.l5] = t0
-        // @loc user/milotic/runner_core.hydro:3471
+        // @loc runner_core.hydro:3481
             t0 = mem64[stack + frame.l5]
             if t0 <s 0 then
             t0 = mem64[stack + frame.l5]
@@ -20351,7 +20417,7 @@ check_drag_hysteresis:
             t0 = sext32(t0)
             mem64[stack + frame.l5] = t0
             end
-        // @loc user/milotic/runner_core.hydro:3472
+        // @loc runner_core.hydro:3482
             t0 = mem64[stack + frame.l2]
             mem64[stack + frame.e0] = t0
             t0 = smem32[r_s1 + 15632]
@@ -20360,7 +20426,7 @@ check_drag_hysteresis:
             t0 -= t1
             t0 = sext32(t0)
             mem64[stack + frame.l6] = t0
-        // @loc user/milotic/runner_core.hydro:3473
+        // @loc runner_core.hydro:3483
             t0 = mem64[stack + frame.l6]
             if t0 <s 0 then
             t0 = mem64[stack + frame.l6]
@@ -20368,38 +20434,38 @@ check_drag_hysteresis:
             t0 = sext32(t0)
             mem64[stack + frame.l6] = t0
             end
-        // @loc user/milotic/runner_core.hydro:3474
+        // @loc runner_core.hydro:3484
             t0 = mem64[stack + frame.l5]
             if t0 >=s 6 then
-                goto .L298
+                goto .L300
             end
             t0 = mem64[stack + frame.l6]
             if t0 >=s 6 then
-                goto .L298
+                goto .L300
             end
-        // @loc user/milotic/runner_core.hydro:3475
+        // @loc runner_core.hydro:3485
             t0 = 0
             r0 := t0
             goto .ret
-            .L298:
-        // @loc user/milotic/runner_core.hydro:3477
+            .L300:
+        // @loc runner_core.hydro:3487
             t0 = 1
             mem32[r_s1 + 15616] = t0
-        // @loc user/milotic/runner_core.hydro:3479
-            addr.near @t0, _hstr_16890
+        // @loc runner_core.hydro:3489
+            addr.near @t0, _hstr_16948
             mem64[stack + frame.l7] = t0
-        // @loc user/milotic/runner_core.hydro:3480
+        // @loc runner_core.hydro:3490
             t0 = 0
             mem64[stack + frame.l8] = t0
-        // @loc user/milotic/runner_core.hydro:3481
+        // @loc runner_core.hydro:3491
             t0 = smem32[r_s1 + 15636]
             r_s2 := t0
-        // @loc user/milotic/runner_core.hydro:3482
+        // @loc runner_core.hydro:3492
             r_s4 = 0
-        // @loc user/milotic/runner_core.hydro:3483
-            .L299:
+        // @loc runner_core.hydro:3493
+            .L301:
             if r_s2 <s 0 then
-                goto .L300
+                goto .L302
             end
             t0 := r_s2
             t0:32 := t0:32
@@ -20409,24 +20475,24 @@ check_drag_hysteresis:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
-                goto .L300
+                goto .L302
             end
             if r_s4 >=u 64 then
-                goto .L300
+                goto .L302
             end
-        // @loc user/milotic/runner_core.hydro:3484
+        // @loc runner_core.hydro:3494
             t0 := r_s1
             a0 := t0
             a1 := r_s2
             invoke mtypes.node_const
             t0 := r0
             r_s0 := t0
-        // @loc user/milotic/runner_core.hydro:3485
+        // @loc runner_core.hydro:3495
             t0 := r_s0
             t0 += 64
             t0 = mem32[t0 + 4]
             if t0 >u 0 then
-        // @loc user/milotic/runner_core.hydro:3486
+        // @loc runner_core.hydro:3496
             t0 := r_s1
             a0 := t0
             t0 := r_s0
@@ -20435,29 +20501,29 @@ check_drag_hysteresis:
             invoke mtypes.span_ptr
             t0 := r0
             mem64[stack + frame.l7] = t0
-        // @loc user/milotic/runner_core.hydro:3487
+        // @loc runner_core.hydro:3497
             t0 := r_s0
             t0 += 64
             t0 = mem32[t0 + 4]
             mem64[stack + frame.l8] = t0
-        // @loc user/milotic/runner_core.hydro:3488
-            goto .L300
+        // @loc runner_core.hydro:3498
+            goto .L302
             end
-        // @loc user/milotic/runner_core.hydro:3490
+        // @loc runner_core.hydro:3500
             t0 = smem32[r_s0]
             r_s2 := t0
-        // @loc user/milotic/runner_core.hydro:3491
+        // @loc runner_core.hydro:3501
             r_s4 += 1
             r_s4:32 := r_s4:32
-            goto .L299
-            .L300:
-        // @loc user/milotic/runner_core.hydro:3494
+            goto .L301
+            .L302:
+        // @loc runner_core.hydro:3504
             r_s3 = 0
-        // @loc user/milotic/runner_core.hydro:3495
+        // @loc runner_core.hydro:3505
             a0 = mem64[stack + frame.l3]
             a1 := r_s3
             a2 = mem64[stack + frame.l4]
-            addr.near @t0, _hstr_16971
+            addr.near @t0, _hstr_17029
             a3 := t0
             t0 = 57
             if_abi win64_x64
@@ -20470,7 +20536,7 @@ check_drag_hysteresis:
             invoke buf_append
             t0 := r0
             r_s3 := t0
-        // @loc user/milotic/runner_core.hydro:3496
+        // @loc runner_core.hydro:3506
             a0 = mem64[stack + frame.l3]
             a1 := r_s3
             a2 = mem64[stack + frame.l4]
@@ -20486,11 +20552,11 @@ check_drag_hysteresis:
             invoke buf_append_lua_escaped
             t0 := r0
             r_s3 := t0
-        // @loc user/milotic/runner_core.hydro:3497
+        // @loc runner_core.hydro:3507
             a0 = mem64[stack + frame.l3]
             a1 := r_s3
             a2 = mem64[stack + frame.l4]
-            addr.near @t0, _hstr_16989
+            addr.near @t0, _hstr_17047
             a3 := t0
             t0 = 3
             if_abi win64_x64
@@ -20503,7 +20569,7 @@ check_drag_hysteresis:
             invoke buf_append
             t0 := r0
             r_s3 := t0
-        // @loc user/milotic/runner_core.hydro:3498
+        // @loc runner_core.hydro:3508
             a0 = mem64[stack + frame.l3]
             a1 := r_s3
             a2 = mem64[stack + frame.l4]
@@ -20512,11 +20578,11 @@ check_drag_hysteresis:
             invoke buf_append_i64
             t0 := r0
             r_s3 := t0
-        // @loc user/milotic/runner_core.hydro:3499
+        // @loc runner_core.hydro:3509
             a0 = mem64[stack + frame.l3]
             a1 := r_s3
             a2 = mem64[stack + frame.l4]
-            addr.near @t0, _hstr_17008
+            addr.near @t0, _hstr_17066
             a3 := t0
             t0 = 2
             if_abi win64_x64
@@ -20529,7 +20595,7 @@ check_drag_hysteresis:
             invoke buf_append
             t0 := r0
             r_s3 := t0
-        // @loc user/milotic/runner_core.hydro:3500
+        // @loc runner_core.hydro:3510
             a0 = mem64[stack + frame.l3]
             a1 := r_s3
             a2 = mem64[stack + frame.l4]
@@ -20538,11 +20604,11 @@ check_drag_hysteresis:
             invoke buf_append_i64
             t0 := r0
             r_s3 := t0
-        // @loc user/milotic/runner_core.hydro:3501
+        // @loc runner_core.hydro:3511
             a0 = mem64[stack + frame.l3]
             a1 := r_s3
             a2 = mem64[stack + frame.l4]
-            addr.near @t0, _hstr_17027
+            addr.near @t0, _hstr_17085
             a3 := t0
             t0 = 5
             if_abi win64_x64
@@ -20555,14 +20621,14 @@ check_drag_hysteresis:
             invoke buf_append
             t0 := r0
             r_s3 := t0
-        // @loc user/milotic/runner_core.hydro:3502
+        // @loc runner_core.hydro:3512
             t0 = mem64[stack + frame.l4]
             if r_s3 >=u t0 then
             t0 = 0
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:3503
+        // @loc runner_core.hydro:3513
             t0 := r_s3
             r0 := t0
         .ret:
@@ -20570,18 +20636,18 @@ check_drag_hysteresis:
         ret
     end
 
-// @hydro-local format_drag_motion_callback runner *RunnerState user/milotic/runner_core.hydro 3506 1 3 0 8 7
-// @hydro-local format_drag_motion_callback x_pt i32 user/milotic/runner_core.hydro 3506 0 0 0 4 3
-// @hydro-local format_drag_motion_callback y_pt i32 user/milotic/runner_core.hydro 3506 0 0 8 4 3
-// @hydro-local format_drag_motion_callback out_buf *u8 user/milotic/runner_core.hydro 3506 0 0 16 8 3
-// @hydro-local format_drag_motion_callback out_cap u64 user/milotic/runner_core.hydro 3506 0 0 24 8 3
-// @hydro-local format_drag_motion_callback id_ptr const*u8 user/milotic/runner_core.hydro 3507 0 0 32 8 2
-// @hydro-local format_drag_motion_callback id_len u64 user/milotic/runner_core.hydro 3508 0 0 40 8 2
-// @hydro-local format_drag_motion_callback cur i32 user/milotic/runner_core.hydro 3509 1 1 0 4 6
-// @hydro-local format_drag_motion_callback steps u32 user/milotic/runner_core.hydro 3510 1 4 0 4 6
-// @hydro-local format_drag_motion_callback n const*mtypes.Node user/milotic/runner_core.hydro 3512 1 0 0 8 6
-// @hydro-local format_drag_motion_callback p u64 user/milotic/runner_core.hydro 3523 1 2 0 8 6
-// @loc user/milotic/runner_core.hydro:3506
+// @hydro-local format_drag_motion_callback runner *RunnerState runner_core.hydro 3516 1 3 0 8 7
+// @hydro-local format_drag_motion_callback x_pt i32 runner_core.hydro 3516 0 0 0 4 3
+// @hydro-local format_drag_motion_callback y_pt i32 runner_core.hydro 3516 0 0 8 4 3
+// @hydro-local format_drag_motion_callback out_buf *u8 runner_core.hydro 3516 0 0 16 8 3
+// @hydro-local format_drag_motion_callback out_cap u64 runner_core.hydro 3516 0 0 24 8 3
+// @hydro-local format_drag_motion_callback id_ptr const*u8 runner_core.hydro 3517 0 0 32 8 2
+// @hydro-local format_drag_motion_callback id_len u64 runner_core.hydro 3518 0 0 40 8 2
+// @hydro-local format_drag_motion_callback cur i32 runner_core.hydro 3519 1 1 0 4 6
+// @hydro-local format_drag_motion_callback steps u32 runner_core.hydro 3520 1 4 0 4 6
+// @hydro-local format_drag_motion_callback n const*mtypes.Node runner_core.hydro 3522 1 0 0 8 6
+// @hydro-local format_drag_motion_callback p u64 runner_core.hydro 3533 1 2 0 8 6
+// @loc runner_core.hydro:3516
 align 4
 format_drag_motion_callback:
     do
@@ -20606,13 +20672,13 @@ format_drag_motion_callback:
             t0 = sext32(t0)
             mem64[stack + frame.l2] = t0
             mem64[stack + frame.l3] = a3
-        // @loc user/milotic/runner_core.hydro:3507
-            addr.near @t0, _hstr_17057
+        // @loc runner_core.hydro:3517
+            addr.near @t0, _hstr_17115
             mem64[stack + frame.l5] = t0
-        // @loc user/milotic/runner_core.hydro:3508
+        // @loc runner_core.hydro:3518
             t0 = 0
             mem64[stack + frame.l6] = t0
-        // @loc user/milotic/runner_core.hydro:3509
+        // @loc runner_core.hydro:3519
             t0 := r_s3
             a0 := t0
             a1 = mem64[stack + frame.l1]
@@ -20621,12 +20687,12 @@ format_drag_motion_callback:
             t0 := r0
             t0 = sext32(t0)
             r_s1 := t0
-        // @loc user/milotic/runner_core.hydro:3510
+        // @loc runner_core.hydro:3520
             r_s4 = 0
-        // @loc user/milotic/runner_core.hydro:3511
-            .L301:
+        // @loc runner_core.hydro:3521
+            .L303:
             if r_s1 <s 0 then
-                goto .L302
+                goto .L304
             end
             t0 := r_s1
             t0:32 := t0:32
@@ -20636,24 +20702,24 @@ format_drag_motion_callback:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
-                goto .L302
+                goto .L304
             end
             if r_s4 >=u 64 then
-                goto .L302
+                goto .L304
             end
-        // @loc user/milotic/runner_core.hydro:3512
+        // @loc runner_core.hydro:3522
             t0 := r_s3
             a0 := t0
             a1 := r_s1
             invoke mtypes.node_const
             t0 := r0
             r_s0 := t0
-        // @loc user/milotic/runner_core.hydro:3513
+        // @loc runner_core.hydro:3523
             t0 := r_s0
             t0 += 64
             t0 = mem32[t0 + 4]
             if t0 >u 0 then
-        // @loc user/milotic/runner_core.hydro:3514
+        // @loc runner_core.hydro:3524
             t0 := r_s3
             a0 := t0
             t0 := r_s0
@@ -20662,32 +20728,32 @@ format_drag_motion_callback:
             invoke mtypes.span_ptr
             t0 := r0
             mem64[stack + frame.l5] = t0
-        // @loc user/milotic/runner_core.hydro:3515
+        // @loc runner_core.hydro:3525
             t0 := r_s0
             t0 += 64
             t0 = mem32[t0 + 4]
             mem64[stack + frame.l6] = t0
-        // @loc user/milotic/runner_core.hydro:3516
-            goto .L302
+        // @loc runner_core.hydro:3526
+            goto .L304
             end
-        // @loc user/milotic/runner_core.hydro:3518
+        // @loc runner_core.hydro:3528
             t0 = smem32[r_s0]
             r_s1 := t0
-        // @loc user/milotic/runner_core.hydro:3519
+        // @loc runner_core.hydro:3529
             r_s4 += 1
             r_s4:32 := r_s4:32
-            goto .L301
-            .L302:
-        // @loc user/milotic/runner_core.hydro:3521
+            goto .L303
+            .L304:
+        // @loc runner_core.hydro:3531
             t0 = 1
             mem32[r_s3 + 15620] = t0
-        // @loc user/milotic/runner_core.hydro:3523
+        // @loc runner_core.hydro:3533
             r_s2 = 0
-        // @loc user/milotic/runner_core.hydro:3524
+        // @loc runner_core.hydro:3534
             a0 = mem64[stack + frame.l3]
             a1 := r_s2
             a2 = mem64[stack + frame.l4]
-            addr.near @t0, _hstr_17148
+            addr.near @t0, _hstr_17206
             a3 := t0
             t0 = 57
             if_abi win64_x64
@@ -20700,7 +20766,7 @@ format_drag_motion_callback:
             invoke buf_append
             t0 := r0
             r_s2 := t0
-        // @loc user/milotic/runner_core.hydro:3525
+        // @loc runner_core.hydro:3535
             a0 = mem64[stack + frame.l3]
             a1 := r_s2
             a2 = mem64[stack + frame.l4]
@@ -20716,11 +20782,11 @@ format_drag_motion_callback:
             invoke buf_append_lua_escaped
             t0 := r0
             r_s2 := t0
-        // @loc user/milotic/runner_core.hydro:3526
+        // @loc runner_core.hydro:3536
             a0 = mem64[stack + frame.l3]
             a1 := r_s2
             a2 = mem64[stack + frame.l4]
-            addr.near @t0, _hstr_17166
+            addr.near @t0, _hstr_17224
             a3 := t0
             t0 = 2
             if_abi win64_x64
@@ -20733,7 +20799,7 @@ format_drag_motion_callback:
             invoke buf_append
             t0 := r0
             r_s2 := t0
-        // @loc user/milotic/runner_core.hydro:3527
+        // @loc runner_core.hydro:3537
             a0 = mem64[stack + frame.l3]
             a1 := r_s2
             a2 = mem64[stack + frame.l4]
@@ -20742,11 +20808,11 @@ format_drag_motion_callback:
             invoke buf_append_i64
             t0 := r0
             r_s2 := t0
-        // @loc user/milotic/runner_core.hydro:3528
+        // @loc runner_core.hydro:3538
             a0 = mem64[stack + frame.l3]
             a1 := r_s2
             a2 = mem64[stack + frame.l4]
-            addr.near @t0, _hstr_17185
+            addr.near @t0, _hstr_17243
             a3 := t0
             t0 = 1
             if_abi win64_x64
@@ -20759,7 +20825,7 @@ format_drag_motion_callback:
             invoke buf_append
             t0 := r0
             r_s2 := t0
-        // @loc user/milotic/runner_core.hydro:3529
+        // @loc runner_core.hydro:3539
             a0 = mem64[stack + frame.l3]
             a1 := r_s2
             a2 = mem64[stack + frame.l4]
@@ -20768,11 +20834,11 @@ format_drag_motion_callback:
             invoke buf_append_i64
             t0 := r0
             r_s2 := t0
-        // @loc user/milotic/runner_core.hydro:3530
+        // @loc runner_core.hydro:3540
             a0 = mem64[stack + frame.l3]
             a1 := r_s2
             a2 = mem64[stack + frame.l4]
-            addr.near @t0, _hstr_17204
+            addr.near @t0, _hstr_17262
             a3 := t0
             t0 = 5
             if_abi win64_x64
@@ -20785,14 +20851,14 @@ format_drag_motion_callback:
             invoke buf_append
             t0 := r0
             r_s2 := t0
-        // @loc user/milotic/runner_core.hydro:3531
+        // @loc runner_core.hydro:3541
             t0 = mem64[stack + frame.l4]
             if r_s2 >=u t0 then
             t0 = 0
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:3532
+        // @loc runner_core.hydro:3542
             t0 := r_s2
             r0 := t0
         .ret:
@@ -20800,11 +20866,11 @@ format_drag_motion_callback:
         ret
     end
 
-// @hydro-local format_drag_leave_callback runner *RunnerState user/milotic/runner_core.hydro 3535 1 1 0 8 7
-// @hydro-local format_drag_leave_callback out_buf *u8 user/milotic/runner_core.hydro 3535 1 3 0 8 7
-// @hydro-local format_drag_leave_callback out_cap u64 user/milotic/runner_core.hydro 3535 1 2 0 8 7
-// @hydro-local format_drag_leave_callback p u64 user/milotic/runner_core.hydro 3540 1 0 0 8 6
-// @loc user/milotic/runner_core.hydro:3535
+// @hydro-local format_drag_leave_callback runner *RunnerState runner_core.hydro 3545 1 1 0 8 7
+// @hydro-local format_drag_leave_callback out_buf *u8 runner_core.hydro 3545 1 3 0 8 7
+// @hydro-local format_drag_leave_callback out_cap u64 runner_core.hydro 3545 1 2 0 8 7
+// @hydro-local format_drag_leave_callback p u64 runner_core.hydro 3550 1 0 0 8 6
+// @loc runner_core.hydro:3545
 align 4
 format_drag_leave_callback:
     do
@@ -20816,24 +20882,24 @@ format_drag_leave_callback:
             r_s1 := a0
             r_s3 := a1
             r_s2 := a2
-        // @loc user/milotic/runner_core.hydro:3536
+        // @loc runner_core.hydro:3546
             t0 = mem32[r_s1 + 15620]
             if t0 == 0 then
-        // @loc user/milotic/runner_core.hydro:3537
+        // @loc runner_core.hydro:3547
             t0 = 0
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:3539
+        // @loc runner_core.hydro:3549
             t0 = 0
             mem32[r_s1 + 15620] = t0
-        // @loc user/milotic/runner_core.hydro:3540
+        // @loc runner_core.hydro:3550
             r_s0 = 0
-        // @loc user/milotic/runner_core.hydro:3541
+        // @loc runner_core.hydro:3551
             a0 := r_s3
             a1 := r_s0
             a2 := r_s2
-            addr.near @t0, _hstr_17248
+            addr.near @t0, _hstr_17306
             a3 := t0
             t0 = 59
             if_abi win64_x64
@@ -20846,13 +20912,13 @@ format_drag_leave_callback:
             invoke buf_append
             t0 := r0
             r_s0 := t0
-        // @loc user/milotic/runner_core.hydro:3542
+        // @loc runner_core.hydro:3552
             if r_s0 >=u r_s2 then
             t0 = 0
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:3543
+        // @loc runner_core.hydro:3553
             t0 := r_s0
             r0 := t0
         .ret:
@@ -20860,32 +20926,32 @@ format_drag_leave_callback:
         ret
     end
 
-// @hydro-local build_data_offer_request runner *RunnerState user/milotic/runner_core.hydro 3546 0 0 0 8 3
-// @hydro-local build_data_offer_request vm_ptr *u8 user/milotic/runner_core.hydro 3546 0 0 8 8 3
-// @hydro-local build_data_offer_request nargs u32 user/milotic/runner_core.hydro 3546 0 0 16 4 3
-// @hydro-local build_data_offer_request out_req *proto.DataOfferRequest user/milotic/runner_core.hydro 3546 0 0 24 8 3
-// @hydro-local build_data_offer_request vm *VmView user/milotic/runner_core.hydro 3550 0 0 32 8 2
-// @hydro-local build_data_offer_request kind_i i64 user/milotic/runner_core.hydro 3551 0 0 40 8 2
-// @hydro-local build_data_offer_request ok_k bool user/milotic/runner_core.hydro 3551 0 0 48 1 2
-// @hydro-local build_data_offer_request csv_p const*u8 user/milotic/runner_core.hydro 3555 1 2 0 8 6
-// @hydro-local build_data_offer_request csv_l u64 user/milotic/runner_core.hydro 3555 1 3 0 8 6
-// @hydro-local build_data_offer_request raw *u8 user/milotic/runner_core.hydro 3560 0 0 56 8 2
-// @hydro-local build_data_offer_request i usize user/milotic/runner_core.hydro 3561 0 0 64 8 0
-// @hydro-local build_data_offer_request tcnt u32 user/milotic/runner_core.hydro 3565 0 0 72 4 2
-// @hydro-local build_data_offer_request pos u64 user/milotic/runner_core.hydro 3566 1 0 0 8 6
-// @hydro-local build_data_offer_request start u64 user/milotic/runner_core.hydro 3571 1 4 0 8 6
-// @hydro-local build_data_offer_request end_i u64 user/milotic/runner_core.hydro 3575 1 1 0 8 6
-// @hydro-local build_data_offer_request mlen u64 user/milotic/runner_core.hydro 3579 0 0 80 8 2
-// @hydro-local build_data_offer_request slot_off u64 user/milotic/runner_core.hydro 3582 0 0 88 8 2
-// @hydro-local build_data_offer_request ip const*u8 user/milotic/runner_core.hydro 3592 0 0 96 8 2
-// @hydro-local build_data_offer_request il u64 user/milotic/runner_core.hydro 3592 0 0 104 8 2
-// @hydro-local build_data_offer_request c u64 user/milotic/runner_core.hydro 3594 0 0 112 8 2
-// @hydro-local build_data_offer_request lp const*u8 user/milotic/runner_core.hydro 3600 0 0 120 8 2
-// @hydro-local build_data_offer_request ll u64 user/milotic/runner_core.hydro 3600 0 0 128 8 2
-// @hydro-local build_data_offer_request c u64 user/milotic/runner_core.hydro 3602 0 0 136 8 2
-// @hydro-local build_data_offer_request cnt_i i64 user/milotic/runner_core.hydro 3615 0 0 144 8 2
-// @hydro-local build_data_offer_request ok_c bool user/milotic/runner_core.hydro 3615 0 0 152 1 2
-// @loc user/milotic/runner_core.hydro:3546
+// @hydro-local build_data_offer_request runner *RunnerState runner_core.hydro 3556 0 0 0 8 3
+// @hydro-local build_data_offer_request vm_ptr *u8 runner_core.hydro 3556 0 0 8 8 3
+// @hydro-local build_data_offer_request nargs u32 runner_core.hydro 3556 0 0 16 4 3
+// @hydro-local build_data_offer_request out_req *proto.DataOfferRequest runner_core.hydro 3556 0 0 24 8 3
+// @hydro-local build_data_offer_request vm *VmView runner_core.hydro 3560 0 0 32 8 2
+// @hydro-local build_data_offer_request kind_i i64 runner_core.hydro 3561 0 0 40 8 2
+// @hydro-local build_data_offer_request ok_k bool runner_core.hydro 3561 0 0 48 1 2
+// @hydro-local build_data_offer_request csv_p const*u8 runner_core.hydro 3565 1 2 0 8 6
+// @hydro-local build_data_offer_request csv_l u64 runner_core.hydro 3565 1 3 0 8 6
+// @hydro-local build_data_offer_request raw *u8 runner_core.hydro 3570 0 0 56 8 2
+// @hydro-local build_data_offer_request i usize runner_core.hydro 3571 0 0 64 8 0
+// @hydro-local build_data_offer_request tcnt u32 runner_core.hydro 3575 0 0 72 4 2
+// @hydro-local build_data_offer_request pos u64 runner_core.hydro 3576 1 0 0 8 6
+// @hydro-local build_data_offer_request start u64 runner_core.hydro 3581 1 4 0 8 6
+// @hydro-local build_data_offer_request end_i u64 runner_core.hydro 3585 1 1 0 8 6
+// @hydro-local build_data_offer_request mlen u64 runner_core.hydro 3589 0 0 80 8 2
+// @hydro-local build_data_offer_request slot_off u64 runner_core.hydro 3592 0 0 88 8 2
+// @hydro-local build_data_offer_request ip const*u8 runner_core.hydro 3602 0 0 96 8 2
+// @hydro-local build_data_offer_request il u64 runner_core.hydro 3602 0 0 104 8 2
+// @hydro-local build_data_offer_request c u64 runner_core.hydro 3604 0 0 112 8 2
+// @hydro-local build_data_offer_request lp const*u8 runner_core.hydro 3610 0 0 120 8 2
+// @hydro-local build_data_offer_request ll u64 runner_core.hydro 3610 0 0 128 8 2
+// @hydro-local build_data_offer_request c u64 runner_core.hydro 3612 0 0 136 8 2
+// @hydro-local build_data_offer_request cnt_i i64 runner_core.hydro 3625 0 0 144 8 2
+// @hydro-local build_data_offer_request ok_c bool runner_core.hydro 3625 0 0 152 1 2
+// @loc runner_core.hydro:3556
 align 4
 build_data_offer_request:
     do
@@ -20900,25 +20966,25 @@ build_data_offer_request:
             t0:32 := t0:32
             mem64[stack + frame.l2] = t0
             mem64[stack + frame.l3] = a3
-        // @loc user/milotic/runner_core.hydro:3547
+        // @loc runner_core.hydro:3557
             t0 = mem64[stack + frame.l2]
             if t0 <u 2 then
-                goto .L304
+                goto .L306
             end
             t0 = mem64[stack + frame.l3]
             if t0 ~= 0 then
-                goto .L303
+                goto .L305
             end
-            .L304:
-        // @loc user/milotic/runner_core.hydro:3548
+            .L306:
+        // @loc runner_core.hydro:3558
             t0 = 0
             r0 := t0
             goto .ret
-            .L303:
-        // @loc user/milotic/runner_core.hydro:3550
+            .L305:
+        // @loc runner_core.hydro:3560
             t0 = mem64[stack + frame.l1]
             mem64[stack + frame.l4] = t0
-        // @loc user/milotic/runner_core.hydro:3551
+        // @loc runner_core.hydro:3561
             a0 = mem64[stack + frame.l4]
             a1 = mem64[stack + frame.l2]
             a2 = 0
@@ -20928,10 +20994,10 @@ build_data_offer_request:
             invoke extract_int
             mem64[stack + frame.l5] = r0
             mem64[stack + frame.l6] = r1
-        // @loc user/milotic/runner_core.hydro:3552
+        // @loc runner_core.hydro:3562
             t0 = mem64[stack + frame.l6]
             if t0 == 0 then
-                goto .L306
+                goto .L308
             end
             t0 = mem64[stack + frame.l5]
             mem64[stack + frame.e0] = t0
@@ -20939,7 +21005,7 @@ build_data_offer_request:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
-                goto .L305
+                goto .L307
             end
             t0 = mem64[stack + frame.l5]
             mem64[stack + frame.e0] = t0
@@ -20947,15 +21013,15 @@ build_data_offer_request:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
-                goto .L305
+                goto .L307
             end
-            .L306:
-        // @loc user/milotic/runner_core.hydro:3553
+            .L308:
+        // @loc runner_core.hydro:3563
             t0 = 0
             r0 := t0
             goto .ret
-            .L305:
-        // @loc user/milotic/runner_core.hydro:3555
+            .L307:
+        // @loc runner_core.hydro:3565
             a0 = mem64[stack + frame.l4]
             a1 = mem64[stack + frame.l2]
             a2 = 1
@@ -20965,35 +21031,35 @@ build_data_offer_request:
             invoke extract_str
             r_s2 := r0
             r_s3 := r1
-        // @loc user/milotic/runner_core.hydro:3556
+        // @loc runner_core.hydro:3566
             t0 := r_s2
             if t0 == 0 then
-                goto .L308
+                goto .L310
             end
             if r_s3 ~= 0 then
-                goto .L307
+                goto .L309
             end
-            .L308:
-        // @loc user/milotic/runner_core.hydro:3557
+            .L310:
+        // @loc runner_core.hydro:3567
             t0 = 0
             r0 := t0
             goto .ret
-            .L307:
-        // @loc user/milotic/runner_core.hydro:3560
+            .L309:
+        // @loc runner_core.hydro:3570
             t0 = mem64[stack + frame.l3]
             mem64[stack + frame.l9] = t0
-        // @loc user/milotic/runner_core.hydro:3561
+        // @loc runner_core.hydro:3571
             t0 = 0
             mem64[stack + frame.l10] = t0
             t0 = 376
             mem64[stack + frame.e0] = t0
-            .L309:
+            .L311:
             t1 = mem64[stack + frame.e0]
             t0 = mem64[stack + frame.l10]
             if t0 >=u t1 then
-                goto .L311
+                goto .L313
             end
-        // @loc user/milotic/runner_core.hydro:3562
+        // @loc runner_core.hydro:3572
             t0 = mem64[stack + frame.l9]
             mem64[stack + frame.e1] = t0
             t0 = mem64[stack + frame.l10]
@@ -21003,21 +21069,21 @@ build_data_offer_request:
             t0 = 0
             t1 = mem64[stack + frame.e1]
             mem8[t1] = t0
-            .L310:
+            .L312:
             t0 = mem64[stack + frame.l10]
             t0 += 1
             mem64[stack + frame.l10] = t0
-            goto .L309
-            .L311:
-        // @loc user/milotic/runner_core.hydro:3565
+            goto .L311
+            .L313:
+        // @loc runner_core.hydro:3575
             t0 = 0
             mem64[stack + frame.l11] = t0
-        // @loc user/milotic/runner_core.hydro:3566
+        // @loc runner_core.hydro:3576
             r_s0 = 0
-        // @loc user/milotic/runner_core.hydro:3567
-            .L312:
+        // @loc runner_core.hydro:3577
+            .L314:
             if r_s0 >=u r_s3 then
-                goto .L313
+                goto .L315
             end
             t0 = mem64[stack + frame.l11]
             mem64[stack + frame.e0] = t0
@@ -21026,76 +21092,76 @@ build_data_offer_request:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
-                goto .L313
-            end
-        // @loc user/milotic/runner_core.hydro:3568
-            .L314:
-            if r_s0 >=u r_s3 then
                 goto .L315
+            end
+        // @loc runner_core.hydro:3578
+            .L316:
+            if r_s0 >=u r_s3 then
+                goto .L317
             end
             t0 = mem8[r_s2 + r_s0]
             if t0 == 44 then
-                goto .L316
+                goto .L318
             end
             t0 = mem8[r_s2 + r_s0]
             if t0 ~= 32 then
-                goto .L315
+                goto .L317
             end
-            .L316:
-        // @loc user/milotic/runner_core.hydro:3569
+            .L318:
+        // @loc runner_core.hydro:3579
             r_s0 += 1
-            goto .L314
-            .L315:
-        // @loc user/milotic/runner_core.hydro:3571
-            r_s4 := r_s0
-        // @loc user/milotic/runner_core.hydro:3572
+            goto .L316
             .L317:
+        // @loc runner_core.hydro:3581
+            r_s4 := r_s0
+        // @loc runner_core.hydro:3582
+            .L319:
             if r_s0 >=u r_s3 then
-                goto .L318
+                goto .L320
             end
             t0 = mem8[r_s2 + r_s0]
             if t0 == 44 then
-                goto .L318
-            end
-        // @loc user/milotic/runner_core.hydro:3573
-            r_s0 += 1
-            goto .L317
-            .L318:
-        // @loc user/milotic/runner_core.hydro:3575
-            r_s1 := r_s0
-        // @loc user/milotic/runner_core.hydro:3576
-            .L319:
-            if r_s1 <=u r_s4 then
                 goto .L320
+            end
+        // @loc runner_core.hydro:3583
+            r_s0 += 1
+            goto .L319
+            .L320:
+        // @loc runner_core.hydro:3585
+            r_s1 := r_s0
+        // @loc runner_core.hydro:3586
+            .L321:
+            if r_s1 <=u r_s4 then
+                goto .L322
             end
             t0 := r_s1
             t0 -= 1
             t0 = mem8[r_s2 + t0]
             if t0 ~= 32 then
-                goto .L320
+                goto .L322
             end
-        // @loc user/milotic/runner_core.hydro:3577
+        // @loc runner_core.hydro:3587
             r_s1 -= 1
-            goto .L319
-            .L320:
-        // @loc user/milotic/runner_core.hydro:3579
+            goto .L321
+            .L322:
+        // @loc runner_core.hydro:3589
             t0 := r_s1
             t0 -= r_s4
             mem64[stack + frame.l15] = t0
-        // @loc user/milotic/runner_core.hydro:3580
+        // @loc runner_core.hydro:3590
             t0 = mem64[stack + frame.l15]
             if t0 >u 0 then
-        // @loc user/milotic/runner_core.hydro:3581
+        // @loc runner_core.hydro:3591
             t0 = mem64[stack + frame.l15]
             if t0 >u 31 then
             t0 = 31
             mem64[stack + frame.l15] = t0
             end
-        // @loc user/milotic/runner_core.hydro:3582
+        // @loc runner_core.hydro:3592
             t0 = mem64[stack + frame.l11]
             t0 <<= 5
             mem64[stack + frame.l16] = t0
-        // @loc user/milotic/runner_core.hydro:3583
+        // @loc runner_core.hydro:3593
             t0 = mem64[stack + frame.l3]
             t0 += 24
             mem64[stack + frame.e0] = t0
@@ -21111,26 +21177,26 @@ build_data_offer_request:
             a1 := t0
             a2 = mem64[stack + frame.l15]
             invoke copy_bytes
-        // @loc user/milotic/runner_core.hydro:3584
+        // @loc runner_core.hydro:3594
             t0 = mem64[stack + frame.l11]
             t0 += 1
             t0:32 := t0:32
             mem64[stack + frame.l11] = t0
             end
-            goto .L312
-            .L313:
-        // @loc user/milotic/runner_core.hydro:3587
+            goto .L314
+            .L315:
+        // @loc runner_core.hydro:3597
             t0 = mem64[stack + frame.l11]
             if t0 == 0 then
-        // @loc user/milotic/runner_core.hydro:3588
+        // @loc runner_core.hydro:3598
             t0 = 0
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:3591
+        // @loc runner_core.hydro:3601
             t0 = mem64[stack + frame.l2]
             if t0 >=u 3 then
-        // @loc user/milotic/runner_core.hydro:3592
+        // @loc runner_core.hydro:3602
             a0 = mem64[stack + frame.l4]
             a1 = mem64[stack + frame.l2]
             a2 = 2
@@ -21140,25 +21206,25 @@ build_data_offer_request:
             invoke extract_str
             mem64[stack + frame.l17] = r0
             mem64[stack + frame.l18] = r1
-        // @loc user/milotic/runner_core.hydro:3593
+        // @loc runner_core.hydro:3603
             t0 = mem64[stack + frame.l17]
             if t0 == 0 then
-                goto .L321
+                goto .L323
             end
             t0 = mem64[stack + frame.l18]
             if t0 <=u 0 then
-                goto .L321
+                goto .L323
             end
-        // @loc user/milotic/runner_core.hydro:3594
+        // @loc runner_core.hydro:3604
             t0 = mem64[stack + frame.l18]
             mem64[stack + frame.l19] = t0
-        // @loc user/milotic/runner_core.hydro:3595
+        // @loc runner_core.hydro:3605
             t0 = mem64[stack + frame.l19]
             if t0 >u 31 then
             t0 = 31
             mem64[stack + frame.l19] = t0
             end
-        // @loc user/milotic/runner_core.hydro:3596
+        // @loc runner_core.hydro:3606
             t0 = mem64[stack + frame.l3]
             t0 += 280
             mem64[stack + frame.e0] = t0
@@ -21169,12 +21235,12 @@ build_data_offer_request:
             a1 = mem64[stack + frame.l17]
             a2 = mem64[stack + frame.l19]
             invoke copy_bytes
-            .L321:
+            .L323:
             end
-        // @loc user/milotic/runner_core.hydro:3599
+        // @loc runner_core.hydro:3609
             t0 = mem64[stack + frame.l2]
             if t0 >=u 4 then
-        // @loc user/milotic/runner_core.hydro:3600
+        // @loc runner_core.hydro:3610
             a0 = mem64[stack + frame.l4]
             a1 = mem64[stack + frame.l2]
             a2 = 3
@@ -21184,25 +21250,25 @@ build_data_offer_request:
             invoke extract_str
             mem64[stack + frame.l20] = r0
             mem64[stack + frame.l21] = r1
-        // @loc user/milotic/runner_core.hydro:3601
+        // @loc runner_core.hydro:3611
             t0 = mem64[stack + frame.l20]
             if t0 == 0 then
-                goto .L322
+                goto .L324
             end
             t0 = mem64[stack + frame.l21]
             if t0 <=u 0 then
-                goto .L322
+                goto .L324
             end
-        // @loc user/milotic/runner_core.hydro:3602
+        // @loc runner_core.hydro:3612
             t0 = mem64[stack + frame.l21]
             mem64[stack + frame.l22] = t0
-        // @loc user/milotic/runner_core.hydro:3603
+        // @loc runner_core.hydro:3613
             t0 = mem64[stack + frame.l22]
             if t0 >u 63 then
             t0 = 63
             mem64[stack + frame.l22] = t0
             end
-        // @loc user/milotic/runner_core.hydro:3604
+        // @loc runner_core.hydro:3614
             t0 = mem64[stack + frame.l3]
             t0 += 312
             mem64[stack + frame.e0] = t0
@@ -21213,23 +21279,23 @@ build_data_offer_request:
             a1 = mem64[stack + frame.l20]
             a2 = mem64[stack + frame.l22]
             invoke copy_bytes
-            .L322:
+            .L324:
             end
-        // @loc user/milotic/runner_core.hydro:3608
+        // @loc runner_core.hydro:3618
             t0 = mem64[stack + frame.l3]
             mem64[stack + frame.e0] = t0
             t0 = 16
             t0 = zext16(t0)
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-        // @loc user/milotic/runner_core.hydro:3609
+        // @loc runner_core.hydro:3619
             t0 = mem64[stack + frame.l3]
             t0 += 2
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-        // @loc user/milotic/runner_core.hydro:3610
+        // @loc runner_core.hydro:3620
             t0 = mem64[stack + frame.l3]
             t0 += 4
             mem64[stack + frame.e0] = t0
@@ -21237,7 +21303,7 @@ build_data_offer_request:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc user/milotic/runner_core.hydro:3611
+        // @loc runner_core.hydro:3621
             t0 = mem64[stack + frame.l3]
             t0 += 12
             mem64[stack + frame.e0] = t0
@@ -21245,34 +21311,34 @@ build_data_offer_request:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc user/milotic/runner_core.hydro:3612
+        // @loc runner_core.hydro:3622
             t0 = mem64[stack + frame.l3]
             t0 += 16
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l11]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc user/milotic/runner_core.hydro:3613
+        // @loc runner_core.hydro:3623
             t0 = mem64[stack + frame.l3]
             t0 += 20
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc user/milotic/runner_core.hydro:3614
+        // @loc runner_core.hydro:3624
             t0 = mem64[stack + frame.l5]
             mem64[stack + frame.e0] = t0
             t0 = 2
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 ~= t1 then
-                goto .L323
+                goto .L325
             end
             t0 = mem64[stack + frame.l2]
             if t0 <u 5 then
-                goto .L323
+                goto .L325
             end
-        // @loc user/milotic/runner_core.hydro:3615
+        // @loc runner_core.hydro:3625
             a0 = mem64[stack + frame.l4]
             a1 = mem64[stack + frame.l2]
             a2 = 4
@@ -21282,23 +21348,23 @@ build_data_offer_request:
             invoke extract_int
             mem64[stack + frame.l23] = r0
             mem64[stack + frame.l24] = r1
-        // @loc user/milotic/runner_core.hydro:3616
+        // @loc runner_core.hydro:3626
             t0 = mem64[stack + frame.l24]
             if t0 == 0 then
-                goto .L324
+                goto .L326
             end
             t0 = mem64[stack + frame.l23]
             if t0 <s 1 then
-                goto .L324
+                goto .L326
             end
-        // @loc user/milotic/runner_core.hydro:3617
+        // @loc runner_core.hydro:3627
             t0 = mem64[stack + frame.l23]
             t1 = 9999
             if t0 >s t1 then
             t0 = 9999
             mem64[stack + frame.l23] = t0
             end
-        // @loc user/milotic/runner_core.hydro:3618
+        // @loc runner_core.hydro:3628
             t0 = mem64[stack + frame.l3]
             t0 += 20
             mem64[stack + frame.e0] = t0
@@ -21306,16 +21372,16 @@ build_data_offer_request:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            .L324:
-            .L323:
-        // @loc user/milotic/runner_core.hydro:3622
+            .L326:
+            .L325:
+        // @loc runner_core.hydro:3632
             t0 = mem64[stack + frame.l5]
             mem64[stack + frame.e0] = t0
             t0 = 2
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
-        // @loc user/milotic/runner_core.hydro:3623
+        // @loc runner_core.hydro:3633
             t0 = mem64[stack + frame.l3]
             t0 += 8
             mem64[stack + frame.e0] = t0
@@ -21323,7 +21389,7 @@ build_data_offer_request:
             t0 = mem32[t0 + 15624]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc user/milotic/runner_core.hydro:3624
+        // @loc runner_core.hydro:3634
             t0 = mem64[stack + frame.l0]
             t1 = 15644
             t0 += t1
@@ -21331,18 +21397,18 @@ build_data_offer_request:
             t0 = 1
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc user/milotic/runner_core.hydro:3625
+        // @loc runner_core.hydro:3635
             a0 = mem64[stack + frame.l0]
             invoke cancel_tree_pressed
             else
-        // @loc user/milotic/runner_core.hydro:3627
+        // @loc runner_core.hydro:3637
             t0 = mem64[stack + frame.l3]
             t0 += 8
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc user/milotic/runner_core.hydro:3628
+        // @loc runner_core.hydro:3638
             t0 = mem64[stack + frame.l0]
             t1 = 15640
             t0 += t1
@@ -21351,7 +21417,7 @@ build_data_offer_request:
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             end
-        // @loc user/milotic/runner_core.hydro:3630
+        // @loc runner_core.hydro:3640
             t0 = 1
             r0 := t0
         .ret:
@@ -21359,21 +21425,21 @@ build_data_offer_request:
         ret
     end
 
-// @hydro-local store_data_offer_event runner *RunnerState user/milotic/runner_core.hydro 3633 0 0 0 8 3
-// @hydro-local store_data_offer_event ev const*proto.DataOfferEvent user/milotic/runner_core.hydro 3633 1 2 0 8 7
-// @hydro-local store_data_offer_event out_buf *u8 user/milotic/runner_core.hydro 3633 0 0 8 8 3
-// @hydro-local store_data_offer_event out_cap u64 user/milotic/runner_core.hydro 3633 0 0 16 8 3
-// @hydro-local store_data_offer_event csv [264]u8 user/milotic/runner_core.hydro 3634 0 0 24 264 2
-// @hydro-local store_data_offer_event csv_len u64 user/milotic/runner_core.hydro 3635 1 3 0 8 6
-// @hydro-local store_data_offer_event tcnt u32 user/milotic/runner_core.hydro 3636 0 0 288 4 2
-// @hydro-local store_data_offer_event i u32 user/milotic/runner_core.hydro 3640 0 0 296 4 0
-// @hydro-local store_data_offer_event off u64 user/milotic/runner_core.hydro 3641 1 4 0 8 6
-// @hydro-local store_data_offer_event mlen u64 user/milotic/runner_core.hydro 3642 1 0 0 8 6
-// @hydro-local store_data_offer_event is_local bool user/milotic/runner_core.hydro 3655 0 0 304 1 2
-// @hydro-local store_data_offer_event p u64 user/milotic/runner_core.hydro 3656 1 1 0 8 6
-// @hydro-local store_data_offer_event x_pt i32 user/milotic/runner_core.hydro 3659 0 0 312 4 2
-// @hydro-local store_data_offer_event y_pt i32 user/milotic/runner_core.hydro 3660 0 0 320 4 2
-// @loc user/milotic/runner_core.hydro:3633
+// @hydro-local store_data_offer_event runner *RunnerState runner_core.hydro 3643 0 0 0 8 3
+// @hydro-local store_data_offer_event ev const*proto.DataOfferEvent runner_core.hydro 3643 1 2 0 8 7
+// @hydro-local store_data_offer_event out_buf *u8 runner_core.hydro 3643 0 0 8 8 3
+// @hydro-local store_data_offer_event out_cap u64 runner_core.hydro 3643 0 0 16 8 3
+// @hydro-local store_data_offer_event csv [264]u8 runner_core.hydro 3644 0 0 24 264 2
+// @hydro-local store_data_offer_event csv_len u64 runner_core.hydro 3645 1 3 0 8 6
+// @hydro-local store_data_offer_event tcnt u32 runner_core.hydro 3646 0 0 288 4 2
+// @hydro-local store_data_offer_event i u32 runner_core.hydro 3650 0 0 296 4 0
+// @hydro-local store_data_offer_event off u64 runner_core.hydro 3651 1 4 0 8 6
+// @hydro-local store_data_offer_event mlen u64 runner_core.hydro 3652 1 0 0 8 6
+// @hydro-local store_data_offer_event is_local bool runner_core.hydro 3665 0 0 304 1 2
+// @hydro-local store_data_offer_event p u64 runner_core.hydro 3666 1 1 0 8 6
+// @hydro-local store_data_offer_event x_pt i32 runner_core.hydro 3669 0 0 312 4 2
+// @hydro-local store_data_offer_event y_pt i32 runner_core.hydro 3670 0 0 320 4 2
+// @loc runner_core.hydro:3643
 align 4
 store_data_offer_event:
     do
@@ -21386,13 +21452,13 @@ store_data_offer_event:
             r_s2 := a1
             mem64[stack + frame.l2] = a2
             mem64[stack + frame.l3] = a3
-        // @loc user/milotic/runner_core.hydro:3634
-        // @loc user/milotic/runner_core.hydro:3635
+        // @loc runner_core.hydro:3644
+        // @loc runner_core.hydro:3645
             r_s3 = 0
-        // @loc user/milotic/runner_core.hydro:3636
+        // @loc runner_core.hydro:3646
             t0 = mem32[r_s2 + 32]
             mem64[stack + frame.l6] = t0
-        // @loc user/milotic/runner_core.hydro:3637
+        // @loc runner_core.hydro:3647
             t0 = mem64[stack + frame.l6]
             mem64[stack + frame.e0] = t0
             t0 = 8
@@ -21400,32 +21466,32 @@ store_data_offer_event:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >u t1 then
-        // @loc user/milotic/runner_core.hydro:3638
+        // @loc runner_core.hydro:3648
             t0 = 8
             t0:32 := t0:32
             mem64[stack + frame.l6] = t0
             end
-        // @loc user/milotic/runner_core.hydro:3640
+        // @loc runner_core.hydro:3650
             t0 = 0
             mem64[stack + frame.l7] = t0
             t0 = mem64[stack + frame.l6]
             mem64[stack + frame.e0] = t0
-            .L325:
+            .L327:
             t1 = mem64[stack + frame.e0]
             t0 = mem64[stack + frame.l7]
             if t0 >=u t1 then
-                goto .L327
+                goto .L329
             end
-        // @loc user/milotic/runner_core.hydro:3641
+        // @loc runner_core.hydro:3651
             t0 = mem64[stack + frame.l7]
             t0 <<= 5
             r_s4 := t0
-        // @loc user/milotic/runner_core.hydro:3642
+        // @loc runner_core.hydro:3652
             r_s0 = 0
-        // @loc user/milotic/runner_core.hydro:3643
-            .L328:
+        // @loc runner_core.hydro:3653
+            .L330:
             if r_s0 >=u 31 then
-                goto .L329
+                goto .L331
             end
             t0 := r_s2
             t0 += 40
@@ -21436,17 +21502,17 @@ store_data_offer_event:
             t0 += t1
             t0 = mem8[t0]
             if t0 == 0 then
-                goto .L329
+                goto .L331
             end
-        // @loc user/milotic/runner_core.hydro:3644
+        // @loc runner_core.hydro:3654
             r_s0 += 1
-            goto .L328
-            .L329:
-        // @loc user/milotic/runner_core.hydro:3646
+            goto .L330
+            .L331:
+        // @loc runner_core.hydro:3656
             if r_s0 >u 0 then
-        // @loc user/milotic/runner_core.hydro:3647
+        // @loc runner_core.hydro:3657
             if r_s3 >u 0 then
-        // @loc user/milotic/runner_core.hydro:3648
+        // @loc runner_core.hydro:3658
             addr_stack @t0, frame.l4
             mem64[stack + frame.e1] = t0
             t0 = 0
@@ -21460,7 +21526,7 @@ store_data_offer_event:
             t0 := r0
             r_s3 := t0
             end
-        // @loc user/milotic/runner_core.hydro:3650
+        // @loc runner_core.hydro:3660
             addr_stack @t0, frame.l4
             mem64[stack + frame.e1] = t0
             t0 = 0
@@ -21488,18 +21554,18 @@ store_data_offer_event:
             t0 := r0
             r_s3 := t0
             end
-            .L326:
+            .L328:
             t0 = mem64[stack + frame.l7]
             t0 += 1
             t0:32 := t0:32
             mem64[stack + frame.l7] = t0
-            goto .L325
-            .L327:
-        // @loc user/milotic/runner_core.hydro:3653
+            goto .L327
+            .L329:
+        // @loc runner_core.hydro:3663
             t0 = 0
             addr_stack @t1, frame.l4
             mem8[t1 + r_s3] = t0
-        // @loc user/milotic/runner_core.hydro:3655
+        // @loc runner_core.hydro:3665
             t0 = mem32[r_s2 + 36]
             t1 = 0
             if t0 ~= t1 then
@@ -21508,7 +21574,7 @@ store_data_offer_event:
                 t0 = 0
             end
             if t0 == 0 then
-                goto .L330
+                goto .L332
             end
             t0 = mem32[r_s2 + 36]
             mem64[stack + frame.e0] = t0
@@ -21521,11 +21587,11 @@ store_data_offer_event:
             else
                 t0 = 0
             end
-            .L330:
+            .L332:
             mem64[stack + frame.l10] = t0
-        // @loc user/milotic/runner_core.hydro:3656
+        // @loc runner_core.hydro:3666
             r_s1 = 0
-        // @loc user/milotic/runner_core.hydro:3658
+        // @loc runner_core.hydro:3668
             t0 := r_s2
             t0 = mem32[t0 + 12]
             mem64[stack + frame.e0] = t0
@@ -21534,15 +21600,15 @@ store_data_offer_event:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
-        // @loc user/milotic/runner_core.hydro:3659
+        // @loc runner_core.hydro:3669
             t0 = smem32[r_s2 + 24]
             t0 >>>= 8
             mem64[stack + frame.l12] = t0
-        // @loc user/milotic/runner_core.hydro:3660
+        // @loc runner_core.hydro:3670
             t0 = smem32[r_s2 + 28]
             t0 >>>= 8
             mem64[stack + frame.l13] = t0
-        // @loc user/milotic/runner_core.hydro:3661
+        // @loc runner_core.hydro:3671
             t0 = mem64[stack + frame.l0]
             t1 = 15688
             t0 += t1
@@ -21550,7 +21616,7 @@ store_data_offer_event:
             t0 = mem64[r_s2 + 16]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
-        // @loc user/milotic/runner_core.hydro:3662
+        // @loc runner_core.hydro:3672
             t0 = mem64[stack + frame.l0]
             t1 = 15656
             t0 += t1
@@ -21558,7 +21624,7 @@ store_data_offer_event:
             t0 = mem32[r_s2 + 36]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc user/milotic/runner_core.hydro:3663
+        // @loc runner_core.hydro:3673
             t0 = mem64[stack + frame.l0]
             t1 = 15660
             t0 += t1
@@ -21566,7 +21632,7 @@ store_data_offer_event:
             t0 = mem64[stack + frame.l12]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc user/milotic/runner_core.hydro:3664
+        // @loc runner_core.hydro:3674
             t0 = mem64[stack + frame.l0]
             t1 = 15664
             t0 += t1
@@ -21574,7 +21640,7 @@ store_data_offer_event:
             t0 = mem64[stack + frame.l13]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc user/milotic/runner_core.hydro:3665
+        // @loc runner_core.hydro:3675
             t0 = mem64[stack + frame.l0]
             t1 = 16472
             t0 += t1
@@ -21591,7 +21657,7 @@ store_data_offer_event:
             a1 := t0
             a2 := r_s3
             invoke copy_bytes
-        // @loc user/milotic/runner_core.hydro:3666
+        // @loc runner_core.hydro:3676
             t0 = mem64[stack + frame.l0]
             t1 = 16472
             t0 += t1
@@ -21603,7 +21669,7 @@ store_data_offer_event:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc user/milotic/runner_core.hydro:3667
+        // @loc runner_core.hydro:3677
             t0 = mem64[stack + frame.l0]
             t1 = 15668
             t0 += t1
@@ -21612,11 +21678,11 @@ store_data_offer_event:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc user/milotic/runner_core.hydro:3669
+        // @loc runner_core.hydro:3679
             a0 = mem64[stack + frame.l2]
             a1 := r_s1
             a2 = mem64[stack + frame.l3]
-            addr.near @t0, _hstr_17889
+            addr.near @t0, _hstr_17947
             a3 := t0
             t0 = 68
             if_abi win64_x64
@@ -21629,7 +21695,7 @@ store_data_offer_event:
             invoke buf_append
             t0 := r0
             r_s1 := t0
-        // @loc user/milotic/runner_core.hydro:3670
+        // @loc runner_core.hydro:3680
             a0 = mem64[stack + frame.l2]
             a1 := r_s1
             a2 = mem64[stack + frame.l3]
@@ -21638,11 +21704,11 @@ store_data_offer_event:
             invoke buf_append_i64
             t0 := r0
             r_s1 := t0
-        // @loc user/milotic/runner_core.hydro:3671
+        // @loc runner_core.hydro:3681
             a0 = mem64[stack + frame.l2]
             a1 := r_s1
             a2 = mem64[stack + frame.l3]
-            addr.near @t0, _hstr_17909
+            addr.near @t0, _hstr_17967
             a3 := t0
             t0 = 3
             if_abi win64_x64
@@ -21655,7 +21721,7 @@ store_data_offer_event:
             invoke buf_append
             t0 := r0
             r_s1 := t0
-        // @loc user/milotic/runner_core.hydro:3672
+        // @loc runner_core.hydro:3682
             a0 = mem64[stack + frame.l2]
             a1 := r_s1
             a2 = mem64[stack + frame.l3]
@@ -21676,11 +21742,11 @@ store_data_offer_event:
             invoke buf_append_lua_escaped
             t0 := r0
             r_s1 := t0
-        // @loc user/milotic/runner_core.hydro:3673
+        // @loc runner_core.hydro:3683
             a0 = mem64[stack + frame.l2]
             a1 := r_s1
             a2 = mem64[stack + frame.l3]
-            addr.near @t0, _hstr_17930
+            addr.near @t0, _hstr_17988
             a3 := t0
             t0 = 3
             if_abi win64_x64
@@ -21693,7 +21759,7 @@ store_data_offer_event:
             invoke buf_append
             t0 := r0
             r_s1 := t0
-        // @loc user/milotic/runner_core.hydro:3674
+        // @loc runner_core.hydro:3684
             a0 = mem64[stack + frame.l2]
             a1 := r_s1
             a2 = mem64[stack + frame.l3]
@@ -21702,11 +21768,11 @@ store_data_offer_event:
             invoke buf_append_i64
             t0 := r0
             r_s1 := t0
-        // @loc user/milotic/runner_core.hydro:3675
+        // @loc runner_core.hydro:3685
             a0 = mem64[stack + frame.l2]
             a1 := r_s1
             a2 = mem64[stack + frame.l3]
-            addr.near @t0, _hstr_17949
+            addr.near @t0, _hstr_18007
             a3 := t0
             t0 = 2
             if_abi win64_x64
@@ -21719,7 +21785,7 @@ store_data_offer_event:
             invoke buf_append
             t0 := r0
             r_s1 := t0
-        // @loc user/milotic/runner_core.hydro:3676
+        // @loc runner_core.hydro:3686
             a0 = mem64[stack + frame.l2]
             a1 := r_s1
             a2 = mem64[stack + frame.l3]
@@ -21728,14 +21794,14 @@ store_data_offer_event:
             invoke buf_append_i64
             t0 := r0
             r_s1 := t0
-        // @loc user/milotic/runner_core.hydro:3677
+        // @loc runner_core.hydro:3687
             t0 = mem64[stack + frame.l10]
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:3678
+        // @loc runner_core.hydro:3688
             a0 = mem64[stack + frame.l2]
             a1 := r_s1
             a2 = mem64[stack + frame.l3]
-            addr.near @t0, _hstr_17970
+            addr.near @t0, _hstr_18028
             a3 := t0
             t0 = 11
             if_abi win64_x64
@@ -21749,11 +21815,11 @@ store_data_offer_event:
             t0 := r0
             r_s1 := t0
             else
-        // @loc user/milotic/runner_core.hydro:3680
+        // @loc runner_core.hydro:3690
             a0 = mem64[stack + frame.l2]
             a1 := r_s1
             a2 = mem64[stack + frame.l3]
-            addr.near @t0, _hstr_17980
+            addr.near @t0, _hstr_18038
             a3 := t0
             t0 = 12
             if_abi win64_x64
@@ -21768,7 +21834,7 @@ store_data_offer_event:
             r_s1 := t0
             end
             else
-        // @loc user/milotic/runner_core.hydro:3682
+        // @loc runner_core.hydro:3692
             t0 := r_s2
             t0 = mem32[t0 + 12]
             mem64[stack + frame.e0] = t0
@@ -21777,7 +21843,7 @@ store_data_offer_event:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
-        // @loc user/milotic/runner_core.hydro:3683
+        // @loc runner_core.hydro:3693
             t0 = mem64[stack + frame.l0]
             t1 = 15680
             t0 += t1
@@ -21785,7 +21851,7 @@ store_data_offer_event:
             t0 = mem64[r_s2 + 16]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
-        // @loc user/milotic/runner_core.hydro:3684
+        // @loc runner_core.hydro:3694
             t0 = mem64[stack + frame.l0]
             t1 = 15648
             t0 += t1
@@ -21793,7 +21859,7 @@ store_data_offer_event:
             t0 = mem32[r_s2 + 36]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc user/milotic/runner_core.hydro:3685
+        // @loc runner_core.hydro:3695
             t0 = mem64[stack + frame.l0]
             t1 = 16208
             t0 += t1
@@ -21810,7 +21876,7 @@ store_data_offer_event:
             a1 := t0
             a2 := r_s3
             invoke copy_bytes
-        // @loc user/milotic/runner_core.hydro:3686
+        // @loc runner_core.hydro:3696
             t0 = mem64[stack + frame.l0]
             t1 = 16208
             t0 += t1
@@ -21822,7 +21888,7 @@ store_data_offer_event:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc user/milotic/runner_core.hydro:3687
+        // @loc runner_core.hydro:3697
             t0 = mem64[stack + frame.l0]
             t1 = 15652
             t0 += t1
@@ -21831,11 +21897,11 @@ store_data_offer_event:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc user/milotic/runner_core.hydro:3689
+        // @loc runner_core.hydro:3699
             a0 = mem64[stack + frame.l2]
             a1 := r_s1
             a2 = mem64[stack + frame.l3]
-            addr.near @t0, _hstr_18034
+            addr.near @t0, _hstr_18092
             a3 := t0
             t0 = 68
             if_abi win64_x64
@@ -21848,7 +21914,7 @@ store_data_offer_event:
             invoke buf_append
             t0 := r0
             r_s1 := t0
-        // @loc user/milotic/runner_core.hydro:3690
+        // @loc runner_core.hydro:3700
             a0 = mem64[stack + frame.l2]
             a1 := r_s1
             a2 = mem64[stack + frame.l3]
@@ -21857,11 +21923,11 @@ store_data_offer_event:
             invoke buf_append_i64
             t0 := r0
             r_s1 := t0
-        // @loc user/milotic/runner_core.hydro:3691
+        // @loc runner_core.hydro:3701
             a0 = mem64[stack + frame.l2]
             a1 := r_s1
             a2 = mem64[stack + frame.l3]
-            addr.near @t0, _hstr_18054
+            addr.near @t0, _hstr_18112
             a3 := t0
             t0 = 3
             if_abi win64_x64
@@ -21874,7 +21940,7 @@ store_data_offer_event:
             invoke buf_append
             t0 := r0
             r_s1 := t0
-        // @loc user/milotic/runner_core.hydro:3692
+        // @loc runner_core.hydro:3702
             a0 = mem64[stack + frame.l2]
             a1 := r_s1
             a2 = mem64[stack + frame.l3]
@@ -21895,14 +21961,14 @@ store_data_offer_event:
             invoke buf_append_lua_escaped
             t0 := r0
             r_s1 := t0
-        // @loc user/milotic/runner_core.hydro:3693
+        // @loc runner_core.hydro:3703
             t0 = mem64[stack + frame.l10]
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:3694
+        // @loc runner_core.hydro:3704
             a0 = mem64[stack + frame.l2]
             a1 := r_s1
             a2 = mem64[stack + frame.l3]
-            addr.near @t0, _hstr_18077
+            addr.near @t0, _hstr_18135
             a3 := t0
             t0 = 12
             if_abi win64_x64
@@ -21916,11 +21982,11 @@ store_data_offer_event:
             t0 := r0
             r_s1 := t0
             else
-        // @loc user/milotic/runner_core.hydro:3696
+        // @loc runner_core.hydro:3706
             a0 = mem64[stack + frame.l2]
             a1 := r_s1
             a2 = mem64[stack + frame.l3]
-            addr.near @t0, _hstr_18087
+            addr.near @t0, _hstr_18145
             a3 := t0
             t0 = 13
             if_abi win64_x64
@@ -21935,20 +22001,20 @@ store_data_offer_event:
             r_s1 := t0
             end
             else
-        // @loc user/milotic/runner_core.hydro:3699
+        // @loc runner_core.hydro:3709
             t0 = 0
             r0 := t0
             goto .ret
             end
             end
-        // @loc user/milotic/runner_core.hydro:3701
+        // @loc runner_core.hydro:3711
             t0 = mem64[stack + frame.l3]
             if r_s1 >=u t0 then
             t0 = 0
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:3702
+        // @loc runner_core.hydro:3712
             t0 := r_s1
             r0 := t0
         .ret:
@@ -21956,15 +22022,15 @@ store_data_offer_event:
         ret
     end
 
-// @hydro-local format_legacy_drop_callback ev const*proto.DropEvent user/milotic/runner_core.hydro 3705 1 3 0 8 7
-// @hydro-local format_legacy_drop_callback payload_ptr const*u8 user/milotic/runner_core.hydro 3705 1 4 0 8 7
-// @hydro-local format_legacy_drop_callback payload_len u64 user/milotic/runner_core.hydro 3705 0 0 0 8 3
-// @hydro-local format_legacy_drop_callback out_buf *u8 user/milotic/runner_core.hydro 3705 1 2 0 8 7
-// @hydro-local format_legacy_drop_callback out_cap u64 user/milotic/runner_core.hydro 3705 1 1 0 8 7
-// @hydro-local format_legacy_drop_callback x_pt i32 user/milotic/runner_core.hydro 3706 0 0 8 4 2
-// @hydro-local format_legacy_drop_callback y_pt i32 user/milotic/runner_core.hydro 3707 0 0 16 4 2
-// @hydro-local format_legacy_drop_callback p u64 user/milotic/runner_core.hydro 3708 1 0 0 8 6
-// @loc user/milotic/runner_core.hydro:3705
+// @hydro-local format_legacy_drop_callback ev const*proto.DropEvent runner_core.hydro 3715 1 3 0 8 7
+// @hydro-local format_legacy_drop_callback payload_ptr const*u8 runner_core.hydro 3715 1 4 0 8 7
+// @hydro-local format_legacy_drop_callback payload_len u64 runner_core.hydro 3715 0 0 0 8 3
+// @hydro-local format_legacy_drop_callback out_buf *u8 runner_core.hydro 3715 1 2 0 8 7
+// @hydro-local format_legacy_drop_callback out_cap u64 runner_core.hydro 3715 1 1 0 8 7
+// @hydro-local format_legacy_drop_callback x_pt i32 runner_core.hydro 3716 0 0 8 4 2
+// @hydro-local format_legacy_drop_callback y_pt i32 runner_core.hydro 3717 0 0 16 4 2
+// @hydro-local format_legacy_drop_callback p u64 runner_core.hydro 3718 1 0 0 8 6
+// @loc runner_core.hydro:3715
 align 4
 format_legacy_drop_callback:
     do
@@ -21985,21 +22051,21 @@ format_legacy_drop_callback:
             r_s4 := a1
             mem64[stack + frame.l2] = a2
             r_s2 := a3
-        // @loc user/milotic/runner_core.hydro:3706
+        // @loc runner_core.hydro:3716
             t0 = smem32[r_s3 + 16]
             t0 >>>= 8
             mem64[stack + frame.l5] = t0
-        // @loc user/milotic/runner_core.hydro:3707
+        // @loc runner_core.hydro:3717
             t0 = smem32[r_s3 + 20]
             t0 >>>= 8
             mem64[stack + frame.l6] = t0
-        // @loc user/milotic/runner_core.hydro:3708
+        // @loc runner_core.hydro:3718
             r_s0 = 0
-        // @loc user/milotic/runner_core.hydro:3709
+        // @loc runner_core.hydro:3719
             a0 := r_s2
             a1 := r_s0
             a2 := r_s1
-            addr.near @t0, _hstr_18143
+            addr.near @t0, _hstr_18201
             a3 := t0
             t0 = 70
             if_abi win64_x64
@@ -22012,7 +22078,7 @@ format_legacy_drop_callback:
             invoke buf_append
             t0 := r0
             r_s0 := t0
-        // @loc user/milotic/runner_core.hydro:3710
+        // @loc runner_core.hydro:3720
             a0 := r_s2
             a1 := r_s0
             a2 := r_s1
@@ -22021,11 +22087,11 @@ format_legacy_drop_callback:
             invoke buf_append_i64
             t0 := r0
             r_s0 := t0
-        // @loc user/milotic/runner_core.hydro:3711
+        // @loc runner_core.hydro:3721
             a0 := r_s2
             a1 := r_s0
             a2 := r_s1
-            addr.near @t0, _hstr_18163
+            addr.near @t0, _hstr_18221
             a3 := t0
             t0 = 3
             if_abi win64_x64
@@ -22038,16 +22104,16 @@ format_legacy_drop_callback:
             invoke buf_append
             t0 := r0
             r_s0 := t0
-        // @loc user/milotic/runner_core.hydro:3712
+        // @loc runner_core.hydro:3722
             t0 := r_s4
             if t0 == 0 then
-                goto .L331
+                goto .L333
             end
             t0 = mem64[stack + frame.l2]
             if t0 <=u 0 then
-                goto .L331
+                goto .L333
             end
-        // @loc user/milotic/runner_core.hydro:3713
+        // @loc runner_core.hydro:3723
             a0 := r_s2
             a1 := r_s0
             a2 := r_s1
@@ -22063,12 +22129,12 @@ format_legacy_drop_callback:
             invoke buf_append_lua_escaped
             t0 := r0
             r_s0 := t0
-            .L331:
-        // @loc user/milotic/runner_core.hydro:3715
+            .L333:
+        // @loc runner_core.hydro:3725
             a0 := r_s2
             a1 := r_s0
             a2 := r_s1
-            addr.near @t0, _hstr_18192
+            addr.near @t0, _hstr_18250
             a3 := t0
             t0 = 3
             if_abi win64_x64
@@ -22081,7 +22147,7 @@ format_legacy_drop_callback:
             invoke buf_append
             t0 := r0
             r_s0 := t0
-        // @loc user/milotic/runner_core.hydro:3716
+        // @loc runner_core.hydro:3726
             a0 := r_s2
             a1 := r_s0
             a2 := r_s1
@@ -22090,11 +22156,11 @@ format_legacy_drop_callback:
             invoke buf_append_i64
             t0 := r0
             r_s0 := t0
-        // @loc user/milotic/runner_core.hydro:3717
+        // @loc runner_core.hydro:3727
             a0 := r_s2
             a1 := r_s0
             a2 := r_s1
-            addr.near @t0, _hstr_18211
+            addr.near @t0, _hstr_18269
             a3 := t0
             t0 = 2
             if_abi win64_x64
@@ -22107,7 +22173,7 @@ format_legacy_drop_callback:
             invoke buf_append
             t0 := r0
             r_s0 := t0
-        // @loc user/milotic/runner_core.hydro:3718
+        // @loc runner_core.hydro:3728
             a0 := r_s2
             a1 := r_s0
             a2 := r_s1
@@ -22116,11 +22182,11 @@ format_legacy_drop_callback:
             invoke buf_append_i64
             t0 := r0
             r_s0 := t0
-        // @loc user/milotic/runner_core.hydro:3719
+        // @loc runner_core.hydro:3729
             a0 := r_s2
             a1 := r_s0
             a2 := r_s1
-            addr.near @t0, _hstr_18230
+            addr.near @t0, _hstr_18288
             a3 := t0
             t0 = 5
             if_abi win64_x64
@@ -22133,13 +22199,13 @@ format_legacy_drop_callback:
             invoke buf_append
             t0 := r0
             r_s0 := t0
-        // @loc user/milotic/runner_core.hydro:3720
+        // @loc runner_core.hydro:3730
             if r_s0 >=u r_s1 then
             t0 = 0
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:3721
+        // @loc runner_core.hydro:3731
             t0 := r_s0
             r0 := t0
         .ret:
@@ -22147,12 +22213,12 @@ format_legacy_drop_callback:
         ret
     end
 
-// @hydro-local format_data_send_callback ev const*proto.DataSendEvent user/milotic/runner_core.hydro 3724 1 2 0 8 7
-// @hydro-local format_data_send_callback out_buf *u8 user/milotic/runner_core.hydro 3724 1 4 0 8 7
-// @hydro-local format_data_send_callback out_cap u64 user/milotic/runner_core.hydro 3724 1 3 0 8 7
-// @hydro-local format_data_send_callback mlen u64 user/milotic/runner_core.hydro 3725 1 0 0 8 6
-// @hydro-local format_data_send_callback p u64 user/milotic/runner_core.hydro 3732 1 1 0 8 6
-// @loc user/milotic/runner_core.hydro:3724
+// @hydro-local format_data_send_callback ev const*proto.DataSendEvent runner_core.hydro 3734 1 2 0 8 7
+// @hydro-local format_data_send_callback out_buf *u8 runner_core.hydro 3734 1 4 0 8 7
+// @hydro-local format_data_send_callback out_cap u64 runner_core.hydro 3734 1 3 0 8 7
+// @hydro-local format_data_send_callback mlen u64 runner_core.hydro 3735 1 0 0 8 6
+// @hydro-local format_data_send_callback p u64 runner_core.hydro 3742 1 1 0 8 6
+// @loc runner_core.hydro:3734
 align 4
 format_data_send_callback:
     do
@@ -22164,12 +22230,12 @@ format_data_send_callback:
             r_s2 := a0
             r_s4 := a1
             r_s3 := a2
-        // @loc user/milotic/runner_core.hydro:3725
+        // @loc runner_core.hydro:3735
             r_s0 = 0
-        // @loc user/milotic/runner_core.hydro:3726
-            .L332:
+        // @loc runner_core.hydro:3736
+            .L334:
             if r_s0 >=u 31 then
-                goto .L333
+                goto .L335
             end
             t0 := r_s2
             t0 += 24
@@ -22179,26 +22245,26 @@ format_data_send_callback:
             t0 += t1
             t0 = mem8[t0]
             if t0 == 0 then
-                goto .L333
+                goto .L335
             end
-        // @loc user/milotic/runner_core.hydro:3727
+        // @loc runner_core.hydro:3737
             r_s0 += 1
-            goto .L332
-            .L333:
-        // @loc user/milotic/runner_core.hydro:3729
+            goto .L334
+            .L335:
+        // @loc runner_core.hydro:3739
             if r_s0 == 0 then
-        // @loc user/milotic/runner_core.hydro:3730
+        // @loc runner_core.hydro:3740
             t0 = 0
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:3732
+        // @loc runner_core.hydro:3742
             r_s1 = 0
-        // @loc user/milotic/runner_core.hydro:3733
+        // @loc runner_core.hydro:3743
             a0 := r_s4
             a1 := r_s1
             a2 := r_s3
-            addr.near @t0, _hstr_18288
+            addr.near @t0, _hstr_18346
             a3 := t0
             t0 = 68
             if_abi win64_x64
@@ -22211,7 +22277,7 @@ format_data_send_callback:
             invoke buf_append
             t0 := r0
             r_s1 := t0
-        // @loc user/milotic/runner_core.hydro:3734
+        // @loc runner_core.hydro:3744
             a0 := r_s4
             a1 := r_s1
             a2 := r_s3
@@ -22220,11 +22286,11 @@ format_data_send_callback:
             invoke buf_append_i64
             t0 := r0
             r_s1 := t0
-        // @loc user/milotic/runner_core.hydro:3735
+        // @loc runner_core.hydro:3745
             a0 := r_s4
             a1 := r_s1
             a2 := r_s3
-            addr.near @t0, _hstr_18308
+            addr.near @t0, _hstr_18366
             a3 := t0
             t0 = 3
             if_abi win64_x64
@@ -22237,7 +22303,7 @@ format_data_send_callback:
             invoke buf_append
             t0 := r0
             r_s1 := t0
-        // @loc user/milotic/runner_core.hydro:3736
+        // @loc runner_core.hydro:3746
             a0 := r_s4
             a1 := r_s1
             a2 := r_s3
@@ -22259,11 +22325,11 @@ format_data_send_callback:
             invoke buf_append_lua_escaped
             t0 := r0
             r_s1 := t0
-        // @loc user/milotic/runner_core.hydro:3737
+        // @loc runner_core.hydro:3747
             a0 := r_s4
             a1 := r_s1
             a2 := r_s3
-            addr.near @t0, _hstr_18330
+            addr.near @t0, _hstr_18388
             a3 := t0
             t0 = 6
             if_abi win64_x64
@@ -22276,13 +22342,13 @@ format_data_send_callback:
             invoke buf_append
             t0 := r0
             r_s1 := t0
-        // @loc user/milotic/runner_core.hydro:3738
+        // @loc runner_core.hydro:3748
             if r_s1 >=u r_s3 then
             t0 = 0
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:3739
+        // @loc runner_core.hydro:3749
             t0 := r_s1
             r0 := t0
         .ret:
@@ -22290,14 +22356,14 @@ format_data_send_callback:
         ret
     end
 
-// @hydro-local format_transfer_done_callback req_tag u64 user/milotic/runner_core.hydro 3743 0 0 0 8 3
-// @hydro-local format_transfer_done_callback mode_kind u32 user/milotic/runner_core.hydro 3743 1 3 0 4 7
-// @hydro-local format_transfer_done_callback val1 i64 user/milotic/runner_core.hydro 3743 1 4 0 8 7
-// @hydro-local format_transfer_done_callback val2 i64 user/milotic/runner_core.hydro 3743 0 0 8 8 3
-// @hydro-local format_transfer_done_callback out_buf *u8 user/milotic/runner_core.hydro 3743 1 2 0 8 7
-// @hydro-local format_transfer_done_callback out_cap u64 user/milotic/runner_core.hydro 3743 1 1 0 8 7
-// @hydro-local format_transfer_done_callback p u64 user/milotic/runner_core.hydro 3744 1 0 0 8 6
-// @loc user/milotic/runner_core.hydro:3743
+// @hydro-local format_transfer_done_callback req_tag u64 runner_core.hydro 3753 0 0 0 8 3
+// @hydro-local format_transfer_done_callback mode_kind u32 runner_core.hydro 3753 1 3 0 4 7
+// @hydro-local format_transfer_done_callback val1 i64 runner_core.hydro 3753 1 4 0 8 7
+// @hydro-local format_transfer_done_callback val2 i64 runner_core.hydro 3753 0 0 8 8 3
+// @hydro-local format_transfer_done_callback out_buf *u8 runner_core.hydro 3753 1 2 0 8 7
+// @hydro-local format_transfer_done_callback out_cap u64 runner_core.hydro 3753 1 1 0 8 7
+// @hydro-local format_transfer_done_callback p u64 runner_core.hydro 3754 1 0 0 8 6
+// @loc runner_core.hydro:3753
 align 4
 format_transfer_done_callback:
     do
@@ -22324,13 +22390,13 @@ format_transfer_done_callback:
             r_s3:32 := r_s3:32
             r_s4 := a2
             mem64[stack + frame.l3] = a3
-        // @loc user/milotic/runner_core.hydro:3744
+        // @loc runner_core.hydro:3754
             r_s0 = 0
-        // @loc user/milotic/runner_core.hydro:3745
+        // @loc runner_core.hydro:3755
             a0 := r_s2
             a1 := r_s0
             a2 := r_s1
-            addr.near @t0, _hstr_18367
+            addr.near @t0, _hstr_18425
             a3 := t0
             t0 = 74
             if_abi win64_x64
@@ -22343,7 +22409,7 @@ format_transfer_done_callback:
             invoke buf_append
             t0 := r0
             r_s0 := t0
-        // @loc user/milotic/runner_core.hydro:3746
+        // @loc runner_core.hydro:3756
             a0 := r_s2
             a1 := r_s0
             a2 := r_s1
@@ -22352,13 +22418,13 @@ format_transfer_done_callback:
             invoke buf_append_i64
             t0 := r0
             r_s0 := t0
-        // @loc user/milotic/runner_core.hydro:3747
+        // @loc runner_core.hydro:3757
             if r_s3 == 1 then
-        // @loc user/milotic/runner_core.hydro:3748
+        // @loc runner_core.hydro:3758
             a0 := r_s2
             a1 := r_s0
             a2 := r_s1
-            addr.near @t0, _hstr_18390
+            addr.near @t0, _hstr_18448
             a3 := t0
             t0 = 60
             if_abi win64_x64
@@ -22372,13 +22438,13 @@ format_transfer_done_callback:
             t0 := r0
             r_s0 := t0
             else
-        // @loc user/milotic/runner_core.hydro:3749
+        // @loc runner_core.hydro:3759
             if r_s3 == 2 then
-        // @loc user/milotic/runner_core.hydro:3750
+        // @loc runner_core.hydro:3760
             a0 := r_s2
             a1 := r_s0
             a2 := r_s1
-            addr.near @t0, _hstr_18403
+            addr.near @t0, _hstr_18461
             a3 := t0
             t0 = 10
             if_abi win64_x64
@@ -22391,7 +22457,7 @@ format_transfer_done_callback:
             invoke buf_append
             t0 := r0
             r_s0 := t0
-        // @loc user/milotic/runner_core.hydro:3751
+        // @loc runner_core.hydro:3761
             a0 := r_s2
             a1 := r_s0
             a2 := r_s1
@@ -22399,11 +22465,11 @@ format_transfer_done_callback:
             invoke buf_append_i64
             t0 := r0
             r_s0 := t0
-        // @loc user/milotic/runner_core.hydro:3752
+        // @loc runner_core.hydro:3762
             a0 := r_s2
             a1 := r_s0
             a2 := r_s1
-            addr.near @t0, _hstr_18420
+            addr.near @t0, _hstr_18478
             a3 := t0
             t0 = 2
             if_abi win64_x64
@@ -22416,7 +22482,7 @@ format_transfer_done_callback:
             invoke buf_append
             t0 := r0
             r_s0 := t0
-        // @loc user/milotic/runner_core.hydro:3753
+        // @loc runner_core.hydro:3763
             a0 := r_s2
             a1 := r_s0
             a2 := r_s1
@@ -22424,11 +22490,11 @@ format_transfer_done_callback:
             invoke buf_append_i64
             t0 := r0
             r_s0 := t0
-        // @loc user/milotic/runner_core.hydro:3754
+        // @loc runner_core.hydro:3764
             a0 := r_s2
             a1 := r_s0
             a2 := r_s1
-            addr.near @t0, _hstr_18437
+            addr.near @t0, _hstr_18495
             a3 := t0
             t0 = 5
             if_abi win64_x64
@@ -22442,13 +22508,13 @@ format_transfer_done_callback:
             t0 := r0
             r_s0 := t0
             else
-        // @loc user/milotic/runner_core.hydro:3755
+        // @loc runner_core.hydro:3765
             if r_s3 == 3 then
-        // @loc user/milotic/runner_core.hydro:3756
+        // @loc runner_core.hydro:3766
             a0 := r_s2
             a1 := r_s0
             a2 := r_s1
-            addr.near @t0, _hstr_18450
+            addr.near @t0, _hstr_18508
             a3 := t0
             t0 = 9
             if_abi win64_x64
@@ -22461,7 +22527,7 @@ format_transfer_done_callback:
             invoke buf_append
             t0 := r0
             r_s0 := t0
-        // @loc user/milotic/runner_core.hydro:3757
+        // @loc runner_core.hydro:3767
             a0 := r_s2
             a1 := r_s0
             a2 := r_s1
@@ -22469,11 +22535,11 @@ format_transfer_done_callback:
             invoke buf_append_i64
             t0 := r0
             r_s0 := t0
-        // @loc user/milotic/runner_core.hydro:3758
+        // @loc runner_core.hydro:3768
             a0 := r_s2
             a1 := r_s0
             a2 := r_s1
-            addr.near @t0, _hstr_18467
+            addr.near @t0, _hstr_18525
             a3 := t0
             t0 = 2
             if_abi win64_x64
@@ -22486,7 +22552,7 @@ format_transfer_done_callback:
             invoke buf_append
             t0 := r0
             r_s0 := t0
-        // @loc user/milotic/runner_core.hydro:3759
+        // @loc runner_core.hydro:3769
             a0 := r_s2
             a1 := r_s0
             a2 := r_s1
@@ -22494,11 +22560,11 @@ format_transfer_done_callback:
             invoke buf_append_i64
             t0 := r0
             r_s0 := t0
-        // @loc user/milotic/runner_core.hydro:3760
+        // @loc runner_core.hydro:3770
             a0 := r_s2
             a1 := r_s0
             a2 := r_s1
-            addr.near @t0, _hstr_18484
+            addr.near @t0, _hstr_18542
             a3 := t0
             t0 = 5
             if_abi win64_x64
@@ -22512,11 +22578,11 @@ format_transfer_done_callback:
             t0 := r0
             r_s0 := t0
             else
-        // @loc user/milotic/runner_core.hydro:3762
+        // @loc runner_core.hydro:3772
             a0 := r_s2
             a1 := r_s0
             a2 := r_s1
-            addr.near @t0, _hstr_18494
+            addr.near @t0, _hstr_18552
             a3 := t0
             t0 = 40
             if_abi win64_x64
@@ -22532,13 +22598,13 @@ format_transfer_done_callback:
             end
             end
             end
-        // @loc user/milotic/runner_core.hydro:3764
+        // @loc runner_core.hydro:3774
             if r_s0 >=u r_s1 then
             t0 = 0
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:3765
+        // @loc runner_core.hydro:3775
             t0 := r_s0
             r0 := t0
         .ret:
@@ -22546,13 +22612,13 @@ format_transfer_done_callback:
         ret
     end
 
-// @hydro-local set_vm_global_bytes vm_ptr *u8 user/milotic/runner_core.hydro 3768 1 0 0 8 7
-// @hydro-local set_vm_global_bytes name_ptr const*u8 user/milotic/runner_core.hydro 3768 1 2 0 8 7
-// @hydro-local set_vm_global_bytes name_len u64 user/milotic/runner_core.hydro 3768 1 3 0 8 7
-// @hydro-local set_vm_global_bytes data_ptr const*u8 user/milotic/runner_core.hydro 3768 1 4 0 8 7
-// @hydro-local set_vm_global_bytes data_len u64 user/milotic/runner_core.hydro 3768 0 0 0 8 3
-// @hydro-local set_vm_global_bytes vm *VmView user/milotic/runner_core.hydro 3770 1 1 0 8 6
-// @loc user/milotic/runner_core.hydro:3768
+// @hydro-local set_vm_global_bytes vm_ptr *u8 runner_core.hydro 3778 1 0 0 8 7
+// @hydro-local set_vm_global_bytes name_ptr const*u8 runner_core.hydro 3778 1 2 0 8 7
+// @hydro-local set_vm_global_bytes name_len u64 runner_core.hydro 3778 1 3 0 8 7
+// @hydro-local set_vm_global_bytes data_ptr const*u8 runner_core.hydro 3778 1 4 0 8 7
+// @hydro-local set_vm_global_bytes data_len u64 runner_core.hydro 3778 0 0 0 8 3
+// @hydro-local set_vm_global_bytes vm *VmView runner_core.hydro 3780 1 1 0 8 6
+// @loc runner_core.hydro:3778
 align 4
 set_vm_global_bytes:
     do
@@ -22573,24 +22639,24 @@ set_vm_global_bytes:
             r_s2 := a1
             r_s3 := a2
             r_s4 := a3
-        // @loc user/milotic/runner_core.hydro:3769
+        // @loc runner_core.hydro:3779
             t0 := r_s0
             if t0 == 0 then
             t0 = 0
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:3770
+        // @loc runner_core.hydro:3780
             t0 := r_s0
             r_s1 := t0
-        // @loc user/milotic/runner_core.hydro:3771
+        // @loc runner_core.hydro:3781
             t0 = mem64[r_s1 + 80]
             if t0 == 0 then
             t0 = 0
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:3772
+        // @loc runner_core.hydro:3782
             a0 := r_s0
             t0 = mem64[r_s1 + 80]
             a1 := t0
@@ -22613,7 +22679,7 @@ set_vm_global_bytes:
                 mov x5, @t0
             end
             invoke set_table_str_field
-        // @loc user/milotic/runner_core.hydro:3773
+        // @loc runner_core.hydro:3783
             t0 = 1
             r0 := t0
         .ret:
@@ -22621,12 +22687,12 @@ set_vm_global_bytes:
         ret
     end
 
-// @hydro-local set_vm_global_int vm_ptr *u8 user/milotic/runner_core.hydro 3776 1 0 0 8 7
-// @hydro-local set_vm_global_int name_ptr const*u8 user/milotic/runner_core.hydro 3776 1 2 0 8 7
-// @hydro-local set_vm_global_int name_len u64 user/milotic/runner_core.hydro 3776 1 3 0 8 7
-// @hydro-local set_vm_global_int val i64 user/milotic/runner_core.hydro 3776 1 4 0 8 7
-// @hydro-local set_vm_global_int vm *VmView user/milotic/runner_core.hydro 3778 1 1 0 8 6
-// @loc user/milotic/runner_core.hydro:3776
+// @hydro-local set_vm_global_int vm_ptr *u8 runner_core.hydro 3786 1 0 0 8 7
+// @hydro-local set_vm_global_int name_ptr const*u8 runner_core.hydro 3786 1 2 0 8 7
+// @hydro-local set_vm_global_int name_len u64 runner_core.hydro 3786 1 3 0 8 7
+// @hydro-local set_vm_global_int val i64 runner_core.hydro 3786 1 4 0 8 7
+// @hydro-local set_vm_global_int vm *VmView runner_core.hydro 3788 1 1 0 8 6
+// @loc runner_core.hydro:3786
 align 4
 set_vm_global_int:
     do
@@ -22639,24 +22705,24 @@ set_vm_global_int:
             r_s2 := a1
             r_s3 := a2
             r_s4 := a3
-        // @loc user/milotic/runner_core.hydro:3777
+        // @loc runner_core.hydro:3787
             t0 := r_s0
             if t0 == 0 then
             t0 = 0
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:3778
+        // @loc runner_core.hydro:3788
             t0 := r_s0
             r_s1 := t0
-        // @loc user/milotic/runner_core.hydro:3779
+        // @loc runner_core.hydro:3789
             t0 = mem64[r_s1 + 80]
             if t0 == 0 then
             t0 = 0
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:3780
+        // @loc runner_core.hydro:3790
             a0 := r_s0
             t0 = mem64[r_s1 + 80]
             a1 := t0
@@ -22671,7 +22737,7 @@ set_vm_global_int:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:3781
+        // @loc runner_core.hydro:3791
             t0 = 1
             r0 := t0
         .ret:
@@ -22679,17 +22745,17 @@ set_vm_global_int:
         ret
     end
 
-// @hydro-local copy_vm_global_bytes vm_ptr *u8 user/milotic/runner_core.hydro 3786 1 4 0 8 7
-// @hydro-local copy_vm_global_bytes name_ptr const*u8 user/milotic/runner_core.hydro 3786 0 0 0 8 3
-// @hydro-local copy_vm_global_bytes name_len u64 user/milotic/runner_core.hydro 3786 0 0 8 8 3
-// @hydro-local copy_vm_global_bytes out_buf *u8 user/milotic/runner_core.hydro 3786 1 2 0 8 7
-// @hydro-local copy_vm_global_bytes out_cap u64 user/milotic/runner_core.hydro 3786 0 0 16 8 3
-// @hydro-local copy_vm_global_bytes vm *VmView user/milotic/runner_core.hydro 3788 0 0 24 8 2
-// @hydro-local copy_vm_global_bytes v KValView user/milotic/runner_core.hydro 3790 0 0 32 16 2
-// @hydro-local copy_vm_global_bytes sp const*u8 user/milotic/runner_core.hydro 3795 1 3 0 8 6
-// @hydro-local copy_vm_global_bytes sl u64 user/milotic/runner_core.hydro 3795 1 1 0 8 6
-// @hydro-local copy_vm_global_bytes i u64 user/milotic/runner_core.hydro 3800 1 0 0 8 6
-// @loc user/milotic/runner_core.hydro:3786
+// @hydro-local copy_vm_global_bytes vm_ptr *u8 runner_core.hydro 3796 1 4 0 8 7
+// @hydro-local copy_vm_global_bytes name_ptr const*u8 runner_core.hydro 3796 0 0 0 8 3
+// @hydro-local copy_vm_global_bytes name_len u64 runner_core.hydro 3796 0 0 8 8 3
+// @hydro-local copy_vm_global_bytes out_buf *u8 runner_core.hydro 3796 1 2 0 8 7
+// @hydro-local copy_vm_global_bytes out_cap u64 runner_core.hydro 3796 0 0 16 8 3
+// @hydro-local copy_vm_global_bytes vm *VmView runner_core.hydro 3798 0 0 24 8 2
+// @hydro-local copy_vm_global_bytes v KValView runner_core.hydro 3800 0 0 32 16 2
+// @hydro-local copy_vm_global_bytes sp const*u8 runner_core.hydro 3805 1 3 0 8 6
+// @hydro-local copy_vm_global_bytes sl u64 runner_core.hydro 3805 1 1 0 8 6
+// @hydro-local copy_vm_global_bytes i u64 runner_core.hydro 3810 1 0 0 8 6
+// @loc runner_core.hydro:3796
 align 4
 copy_vm_global_bytes:
     do
@@ -22710,7 +22776,7 @@ copy_vm_global_bytes:
             mem64[stack + frame.l1] = a1
             mem64[stack + frame.l2] = a2
             r_s2 := a3
-        // @loc user/milotic/runner_core.hydro:3787
+        // @loc runner_core.hydro:3797
             t0 := r_s4
             if t0 == 0 then
             t0 = 0
@@ -22720,10 +22786,10 @@ copy_vm_global_bytes:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:3788
+        // @loc runner_core.hydro:3798
             t0 := r_s4
             mem64[stack + frame.l5] = t0
-        // @loc user/milotic/runner_core.hydro:3789
+        // @loc runner_core.hydro:3799
             t0 = mem64[stack + frame.l5]
             t0 = mem64[t0 + 80]
             if t0 == 0 then
@@ -22734,8 +22800,8 @@ copy_vm_global_bytes:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:3790
-        // @loc user/milotic/runner_core.hydro:3791
+        // @loc runner_core.hydro:3800
+        // @loc runner_core.hydro:3801
             a0 := r_s4
             t0 = mem64[stack + frame.l5]
             t0 = mem64[t0 + 80]
@@ -22751,11 +22817,11 @@ copy_vm_global_bytes:
                 mov x4, @t0
             end
             invoke table_get_field
-        // @loc user/milotic/runner_core.hydro:3792
+        // @loc runner_core.hydro:3802
             addr_stack @t0, frame.l6
             t0 = mem32[t0]
             if t0 ~= 4 then
-        // @loc user/milotic/runner_core.hydro:3793
+        // @loc runner_core.hydro:3803
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -22763,16 +22829,16 @@ copy_vm_global_bytes:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:3795
+        // @loc runner_core.hydro:3805
             addr_stack @t0, frame.l6
             a0 := t0
             invoke extract_str
             r_s3 := r0
             r_s1 := r1
-        // @loc user/milotic/runner_core.hydro:3796
+        // @loc runner_core.hydro:3806
             t0 = mem64[stack + frame.l4]
             if r_s1 >u t0 then
-        // @loc user/milotic/runner_core.hydro:3797
+        // @loc runner_core.hydro:3807
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 2
@@ -22780,34 +22846,34 @@ copy_vm_global_bytes:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:3799
+        // @loc runner_core.hydro:3809
             if r_s1 <=u 0 then
-                goto .L334
+                goto .L336
             end
             t0 := r_s3
             if t0 == 0 then
-                goto .L334
+                goto .L336
             end
             t0 := r_s2
             if t0 == 0 then
-                goto .L334
-            end
-        // @loc user/milotic/runner_core.hydro:3800
-            r_s0 = 0
-        // @loc user/milotic/runner_core.hydro:3801
-            .L335:
-            if r_s0 >=u r_s1 then
                 goto .L336
             end
-        // @loc user/milotic/runner_core.hydro:3802
+        // @loc runner_core.hydro:3810
+            r_s0 = 0
+        // @loc runner_core.hydro:3811
+            .L337:
+            if r_s0 >=u r_s1 then
+                goto .L338
+            end
+        // @loc runner_core.hydro:3812
             t0 = mem8[r_s3 + r_s0]
             mem8[r_s2 + r_s0] = t0
-        // @loc user/milotic/runner_core.hydro:3803
+        // @loc runner_core.hydro:3813
             r_s0 += 1
-            goto .L335
+            goto .L337
+            .L338:
             .L336:
-            .L334:
-        // @loc user/milotic/runner_core.hydro:3806
+        // @loc runner_core.hydro:3816
             t0 := r_s1
             mem64[stack + frame.e0] = t0
             t0 = 1
@@ -22818,11 +22884,11 @@ copy_vm_global_bytes:
         ret
     end
 
-// @hydro-local push_int_result vm_ptr *u8 user/milotic/runner_core.hydro 3809 1 0 0 8 7
-// @hydro-local push_int_result nargs u32 user/milotic/runner_core.hydro 3809 1 1 0 4 7
-// @hydro-local push_int_result val i64 user/milotic/runner_core.hydro 3809 1 2 0 8 7
-// @hydro-local push_int_result vm *VmView user/milotic/runner_core.hydro 3810 1 3 0 8 6
-// @loc user/milotic/runner_core.hydro:3809
+// @hydro-local push_int_result vm_ptr *u8 runner_core.hydro 3819 1 0 0 8 7
+// @hydro-local push_int_result nargs u32 runner_core.hydro 3819 1 1 0 4 7
+// @hydro-local push_int_result val i64 runner_core.hydro 3819 1 2 0 8 7
+// @hydro-local push_int_result vm *VmView runner_core.hydro 3820 1 3 0 8 6
+// @loc runner_core.hydro:3819
 align 4
 push_int_result:
     do
@@ -22835,10 +22901,10 @@ push_int_result:
             r_s1 := a1
             r_s1:32 := r_s1:32
             r_s2 := a2
-        // @loc user/milotic/runner_core.hydro:3810
+        // @loc runner_core.hydro:3820
             t0 := r_s0
             r_s3 := t0
-        // @loc user/milotic/runner_core.hydro:3811
+        // @loc runner_core.hydro:3821
             a0 := r_s3
             a1 := r_s1
             a2 = 0
@@ -22849,7 +22915,7 @@ push_int_result:
             a1 := t0
             a0 = mem64[stack + frame.e0]
             invoke kcore.kval_set_int
-        // @loc user/milotic/runner_core.hydro:3812
+        // @loc runner_core.hydro:3822
             t0 = 1
             r0 := t0
         .ret:
@@ -22857,13 +22923,13 @@ push_int_result:
         ret
     end
 
-// @hydro-local push_str_result vm_ptr *u8 user/milotic/runner_core.hydro 3815 1 2 0 8 7
-// @hydro-local push_str_result nargs u32 user/milotic/runner_core.hydro 3815 1 0 0 4 7
-// @hydro-local push_str_result ptr const*u8 user/milotic/runner_core.hydro 3815 1 3 0 8 7
-// @hydro-local push_str_result len u64 user/milotic/runner_core.hydro 3815 0 0 0 8 3
-// @hydro-local push_str_result vm *VmView user/milotic/runner_core.hydro 3816 1 1 0 8 6
-// @hydro-local push_str_result s *u8 user/milotic/runner_core.hydro 3821 1 4 0 8 6
-// @loc user/milotic/runner_core.hydro:3815
+// @hydro-local push_str_result vm_ptr *u8 runner_core.hydro 3825 1 2 0 8 7
+// @hydro-local push_str_result nargs u32 runner_core.hydro 3825 1 0 0 4 7
+// @hydro-local push_str_result ptr const*u8 runner_core.hydro 3825 1 3 0 8 7
+// @hydro-local push_str_result len u64 runner_core.hydro 3825 0 0 0 8 3
+// @hydro-local push_str_result vm *VmView runner_core.hydro 3826 1 1 0 8 6
+// @hydro-local push_str_result s *u8 runner_core.hydro 3831 1 4 0 8 6
+// @loc runner_core.hydro:3825
 align 4
 push_str_result:
     do
@@ -22877,13 +22943,13 @@ push_str_result:
             r_s0:32 := r_s0:32
             r_s3 := a2
             mem64[stack + frame.l3] = a3
-        // @loc user/milotic/runner_core.hydro:3816
+        // @loc runner_core.hydro:3826
             t0 := r_s2
             r_s1 := t0
-        // @loc user/milotic/runner_core.hydro:3817
+        // @loc runner_core.hydro:3827
             t0 := r_s3
             if t0 == 0 then
-        // @loc user/milotic/runner_core.hydro:3818
+        // @loc runner_core.hydro:3828
             a0 := r_s1
             a1 := r_s0
             a2 = 0
@@ -22891,22 +22957,22 @@ push_str_result:
             t0 := r0
             a0 := t0
             invoke kcore.kval_set_nil
-        // @loc user/milotic/runner_core.hydro:3819
+        // @loc runner_core.hydro:3829
             t0 = 1
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:3821
+        // @loc runner_core.hydro:3831
             a0 := r_s2
             a1 := r_s3
             a2 = mem64[stack + frame.l3]
             invoke kcore.kstr_new
             t0 := r0
             r_s4 := t0
-        // @loc user/milotic/runner_core.hydro:3822
+        // @loc runner_core.hydro:3832
             t0 := r_s4
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:3823
+        // @loc runner_core.hydro:3833
             a0 := r_s1
             a1 := r_s0
             a2 = 0
@@ -22918,7 +22984,7 @@ push_str_result:
             a0 = mem64[stack + frame.e0]
             invoke kcore.kval_set_str
             else
-        // @loc user/milotic/runner_core.hydro:3825
+        // @loc runner_core.hydro:3835
             a0 := r_s1
             a1 := r_s0
             a2 = 0
@@ -22927,7 +22993,7 @@ push_str_result:
             a0 := t0
             invoke kcore.kval_set_nil
             end
-        // @loc user/milotic/runner_core.hydro:3827
+        // @loc runner_core.hydro:3837
             t0 = 1
             r0 := t0
         .ret:
@@ -22935,15 +23001,15 @@ push_str_result:
         ret
     end
 
-// @hydro-local push_stat_result vm_ptr *u8 user/milotic/runner_core.hydro 3830 1 0 0 8 7
-// @hydro-local push_stat_result nargs u32 user/milotic/runner_core.hydro 3830 1 2 0 4 7
-// @hydro-local push_stat_result ok u32 user/milotic/runner_core.hydro 3830 0 0 0 4 3
-// @hydro-local push_stat_result is_dir u32 user/milotic/runner_core.hydro 3830 1 4 0 4 7
-// @hydro-local push_stat_result size_bytes u64 user/milotic/runner_core.hydro 3830 0 0 8 8 3
-// @hydro-local push_stat_result modified_ns i64 user/milotic/runner_core.hydro 3830 0 0 16 8 3
-// @hydro-local push_stat_result vm *VmView user/milotic/runner_core.hydro 3831 1 3 0 8 6
-// @hydro-local push_stat_result tbl *u8 user/milotic/runner_core.hydro 3836 1 1 0 8 6
-// @loc user/milotic/runner_core.hydro:3830
+// @hydro-local push_stat_result vm_ptr *u8 runner_core.hydro 3840 1 0 0 8 7
+// @hydro-local push_stat_result nargs u32 runner_core.hydro 3840 1 2 0 4 7
+// @hydro-local push_stat_result ok u32 runner_core.hydro 3840 0 0 0 4 3
+// @hydro-local push_stat_result is_dir u32 runner_core.hydro 3840 1 4 0 4 7
+// @hydro-local push_stat_result size_bytes u64 runner_core.hydro 3840 0 0 8 8 3
+// @hydro-local push_stat_result modified_ns i64 runner_core.hydro 3840 0 0 16 8 3
+// @hydro-local push_stat_result vm *VmView runner_core.hydro 3841 1 3 0 8 6
+// @hydro-local push_stat_result tbl *u8 runner_core.hydro 3846 1 1 0 8 6
+// @loc runner_core.hydro:3840
 align 4
 push_stat_result:
     do
@@ -22973,13 +23039,13 @@ push_stat_result:
             mem64[stack + frame.l2] = t0
             r_s4 := a3
             r_s4:32 := r_s4:32
-        // @loc user/milotic/runner_core.hydro:3831
+        // @loc runner_core.hydro:3841
             t0 := r_s0
             r_s3 := t0
-        // @loc user/milotic/runner_core.hydro:3832
+        // @loc runner_core.hydro:3842
             t0 = mem64[stack + frame.l2]
             if t0 == 0 then
-        // @loc user/milotic/runner_core.hydro:3833
+        // @loc runner_core.hydro:3843
             a0 := r_s3
             a1 := r_s2
             a2 = 0
@@ -22987,22 +23053,22 @@ push_stat_result:
             t0 := r0
             a0 := t0
             invoke kcore.kval_set_nil
-        // @loc user/milotic/runner_core.hydro:3834
+        // @loc runner_core.hydro:3844
             t0 = 1
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:3836
+        // @loc runner_core.hydro:3846
             a0 := r_s0
             a1 = 0
             a2 = 6
             invoke kcore.ktable_new
             t0 := r0
             r_s1 := t0
-        // @loc user/milotic/runner_core.hydro:3837
+        // @loc runner_core.hydro:3847
             t0 := r_s1
             if t0 == 0 then
-        // @loc user/milotic/runner_core.hydro:3838
+        // @loc runner_core.hydro:3848
             a0 := r_s3
             a1 := r_s2
             a2 = 0
@@ -23010,19 +23076,19 @@ push_stat_result:
             t0 := r0
             a0 := t0
             invoke kcore.kval_set_nil
-        // @loc user/milotic/runner_core.hydro:3839
+        // @loc runner_core.hydro:3849
             t0 = 1
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:3841
+        // @loc runner_core.hydro:3851
             a0 := r_s0
             a1 := r_s1
             invoke kcore.gc_push_root
-        // @loc user/milotic/runner_core.hydro:3842
+        // @loc runner_core.hydro:3852
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_18930
+            addr.near @t0, _hstr_18988
             a2 := t0
             a3 = 6
             t0 := r_s4
@@ -23034,10 +23100,10 @@ push_stat_result:
                 mov x4, @t0
             end
             invoke set_table_bool_field
-        // @loc user/milotic/runner_core.hydro:3843
+        // @loc runner_core.hydro:3853
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_18938
+            addr.near @t0, _hstr_18996
             a2 := t0
             a3 = 4
             t0 = mem64[stack + frame.l4]
@@ -23049,10 +23115,10 @@ push_stat_result:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:3844
+        // @loc runner_core.hydro:3854
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_18948
+            addr.near @t0, _hstr_19006
             a2 := t0
             a3 = 11
             t0 = mem64[stack + frame.l5]
@@ -23064,15 +23130,15 @@ push_stat_result:
                 mov x4, @t0
             end
             invoke set_table_int_field
-        // @loc user/milotic/runner_core.hydro:3845
+        // @loc runner_core.hydro:3855
             if r_s4 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:3846
+        // @loc runner_core.hydro:3856
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_18960
+            addr.near @t0, _hstr_19018
             a2 := t0
             a3 = 4
-            addr.near @t0, _hstr_18962
+            addr.near @t0, _hstr_19020
             if_abi win64_x64
                 mov [rsp + 32], @t0
             elseif_arch x86_64
@@ -23090,13 +23156,13 @@ push_stat_result:
             end
             invoke set_table_str_field
             else
-        // @loc user/milotic/runner_core.hydro:3848
+        // @loc runner_core.hydro:3858
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_18970
+            addr.near @t0, _hstr_19028
             a2 := t0
             a3 = 4
-            addr.near @t0, _hstr_18972
+            addr.near @t0, _hstr_19030
             if_abi win64_x64
                 mov [rsp + 32], @t0
             elseif_arch x86_64
@@ -23114,7 +23180,7 @@ push_stat_result:
             end
             invoke set_table_str_field
             end
-        // @loc user/milotic/runner_core.hydro:3850
+        // @loc runner_core.hydro:3860
             a0 := r_s3
             a1 := r_s2
             a2 = 0
@@ -23125,11 +23191,11 @@ push_stat_result:
             a1 := t0
             a0 = mem64[stack + frame.e0]
             invoke kcore.kval_set_table
-        // @loc user/milotic/runner_core.hydro:3851
+        // @loc runner_core.hydro:3861
             a0 := r_s0
             a1 = 1
             invoke kcore.gc_pop_roots
-        // @loc user/milotic/runner_core.hydro:3852
+        // @loc runner_core.hydro:3862
             t0 = 1
             r0 := t0
         .ret:
@@ -23137,13 +23203,13 @@ push_stat_result:
         ret
     end
 
-// @hydro-local extract_str_span vm_ptr *u8 user/milotic/runner_core.hydro 3855 1 2 0 8 7
-// @hydro-local extract_str_span nargs u32 user/milotic/runner_core.hydro 3855 1 0 0 4 7
-// @hydro-local extract_str_span arg_idx u32 user/milotic/runner_core.hydro 3855 1 1 0 4 7
-// @hydro-local extract_str_span vm *VmView user/milotic/runner_core.hydro 3859 1 3 0 8 6
-// @hydro-local extract_str_span sp const*u8 user/milotic/runner_core.hydro 3860 1 4 0 8 6
-// @hydro-local extract_str_span sl u64 user/milotic/runner_core.hydro 3860 0 0 0 8 2
-// @loc user/milotic/runner_core.hydro:3855
+// @hydro-local extract_str_span vm_ptr *u8 runner_core.hydro 3865 1 2 0 8 7
+// @hydro-local extract_str_span nargs u32 runner_core.hydro 3865 1 0 0 4 7
+// @hydro-local extract_str_span arg_idx u32 runner_core.hydro 3865 1 1 0 4 7
+// @hydro-local extract_str_span vm *VmView runner_core.hydro 3869 1 3 0 8 6
+// @hydro-local extract_str_span sp const*u8 runner_core.hydro 3870 1 4 0 8 6
+// @hydro-local extract_str_span sl u64 runner_core.hydro 3870 0 0 0 8 2
+// @loc runner_core.hydro:3865
 align 4
 extract_str_span:
     do
@@ -23157,9 +23223,9 @@ extract_str_span:
             r_s0:32 := r_s0:32
             r_s1 := a2
             r_s1:32 := r_s1:32
-        // @loc user/milotic/runner_core.hydro:3856
+        // @loc runner_core.hydro:3866
             if r_s1 >=u r_s0 then
-        // @loc user/milotic/runner_core.hydro:3857
+        // @loc runner_core.hydro:3867
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -23167,10 +23233,10 @@ extract_str_span:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:3859
+        // @loc runner_core.hydro:3869
             t0 := r_s2
             r_s3 := t0
-        // @loc user/milotic/runner_core.hydro:3860
+        // @loc runner_core.hydro:3870
             a0 := r_s3
             a1 := r_s0
             a2 := r_s1
@@ -23180,7 +23246,7 @@ extract_str_span:
             invoke extract_str
             r_s4 := r0
             mem64[stack + frame.l5] = r1
-        // @loc user/milotic/runner_core.hydro:3861
+        // @loc runner_core.hydro:3871
             t0 := r_s4
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l5]
@@ -23191,12 +23257,12 @@ extract_str_span:
         ret
     end
 
-// @hydro-local extract_media_node_arg runner const*RunnerState user/milotic/runner_core.hydro 3864 1 2 0 8 7
-// @hydro-local extract_media_node_arg vm_ptr *u8 user/milotic/runner_core.hydro 3864 1 3 0 8 7
-// @hydro-local extract_media_node_arg nargs u32 user/milotic/runner_core.hydro 3864 1 0 0 4 7
-// @hydro-local extract_media_node_arg arg_idx u32 user/milotic/runner_core.hydro 3864 1 1 0 4 7
-// @hydro-local extract_media_node_arg vm *VmView user/milotic/runner_core.hydro 3868 1 4 0 8 6
-// @loc user/milotic/runner_core.hydro:3864
+// @hydro-local extract_media_node_arg runner const*RunnerState runner_core.hydro 3874 1 2 0 8 7
+// @hydro-local extract_media_node_arg vm_ptr *u8 runner_core.hydro 3874 1 3 0 8 7
+// @hydro-local extract_media_node_arg nargs u32 runner_core.hydro 3874 1 0 0 4 7
+// @hydro-local extract_media_node_arg arg_idx u32 runner_core.hydro 3874 1 1 0 4 7
+// @hydro-local extract_media_node_arg vm *VmView runner_core.hydro 3878 1 4 0 8 6
+// @loc runner_core.hydro:3874
 align 4
 extract_media_node_arg:
     do
@@ -23211,19 +23277,19 @@ extract_media_node_arg:
             r_s0:32 := r_s0:32
             r_s1 := a3
             r_s1:32 := r_s1:32
-        // @loc user/milotic/runner_core.hydro:3865
+        // @loc runner_core.hydro:3875
             if r_s1 >=u r_s0 then
-        // @loc user/milotic/runner_core.hydro:3866
+        // @loc runner_core.hydro:3876
             t0 = 1
             t0 = -t0
             t0 = sext32(t0)
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:3868
+        // @loc runner_core.hydro:3878
             t0 := r_s3
             r_s4 := t0
-        // @loc user/milotic/runner_core.hydro:3869
+        // @loc runner_core.hydro:3879
             t0 := r_s2
             mem64[stack + frame.e0] = t0
             a0 := r_s4
@@ -23239,14 +23305,14 @@ extract_media_node_arg:
         ret
     end
 
-// @hydro-local push_user_op_result vm_ptr *u8 user/milotic/runner_core.hydro 3872 1 2 0 8 7
-// @hydro-local push_user_op_result nargs u32 user/milotic/runner_core.hydro 3872 1 0 0 4 7
-// @hydro-local push_user_op_result status i64 user/milotic/runner_core.hydro 3872 0 0 0 8 3
-// @hydro-local push_user_op_result ptr const*u8 user/milotic/runner_core.hydro 3872 1 3 0 8 7
-// @hydro-local push_user_op_result len u64 user/milotic/runner_core.hydro 3872 1 4 0 8 7
-// @hydro-local push_user_op_result vm *VmView user/milotic/runner_core.hydro 3873 1 1 0 8 6
-// @hydro-local push_user_op_result s *u8 user/milotic/runner_core.hydro 3876 0 0 8 8 2
-// @loc user/milotic/runner_core.hydro:3872
+// @hydro-local push_user_op_result vm_ptr *u8 runner_core.hydro 3882 1 2 0 8 7
+// @hydro-local push_user_op_result nargs u32 runner_core.hydro 3882 1 0 0 4 7
+// @hydro-local push_user_op_result status i64 runner_core.hydro 3882 0 0 0 8 3
+// @hydro-local push_user_op_result ptr const*u8 runner_core.hydro 3882 1 3 0 8 7
+// @hydro-local push_user_op_result len u64 runner_core.hydro 3882 1 4 0 8 7
+// @hydro-local push_user_op_result vm *VmView runner_core.hydro 3883 1 1 0 8 6
+// @hydro-local push_user_op_result s *u8 runner_core.hydro 3886 0 0 8 8 2
+// @loc runner_core.hydro:3882
 align 4
 push_user_op_result:
     do
@@ -23268,10 +23334,10 @@ push_user_op_result:
             r_s0:32 := r_s0:32
             mem64[stack + frame.l2] = a2
             r_s3 := a3
-        // @loc user/milotic/runner_core.hydro:3873
+        // @loc runner_core.hydro:3883
             t0 := r_s2
             r_s1 := t0
-        // @loc user/milotic/runner_core.hydro:3874
+        // @loc runner_core.hydro:3884
             a0 := r_s1
             a1 := r_s0
             a2 = 0
@@ -23282,25 +23348,25 @@ push_user_op_result:
             a1 := t0
             a0 = mem64[stack + frame.e0]
             invoke kcore.kval_set_int
-        // @loc user/milotic/runner_core.hydro:3875
+        // @loc runner_core.hydro:3885
             t0 := r_s3
             if t0 == 0 then
-                goto .L337
+                goto .L339
             end
             if r_s4 <=u 0 then
-                goto .L337
+                goto .L339
             end
-        // @loc user/milotic/runner_core.hydro:3876
+        // @loc runner_core.hydro:3886
             a0 := r_s2
             a1 := r_s3
             a2 := r_s4
             invoke kcore.kstr_new
             t0 := r0
             mem64[stack + frame.l6] = t0
-        // @loc user/milotic/runner_core.hydro:3877
+        // @loc runner_core.hydro:3887
             t0 = mem64[stack + frame.l6]
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:3878
+        // @loc runner_core.hydro:3888
             a0 := r_s1
             a1 := r_s0
             a2 = 1
@@ -23311,13 +23377,13 @@ push_user_op_result:
             a1 := t0
             a0 = mem64[stack + frame.e0]
             invoke kcore.kval_set_str
-        // @loc user/milotic/runner_core.hydro:3879
+        // @loc runner_core.hydro:3889
             t0 = 2
             r0 := t0
             goto .ret
             end
-            .L337:
-        // @loc user/milotic/runner_core.hydro:3882
+            .L339:
+        // @loc runner_core.hydro:3892
             a0 := r_s1
             a1 := r_s0
             a2 = 1
@@ -23325,7 +23391,7 @@ push_user_op_result:
             t0 := r0
             a0 := t0
             invoke kcore.kval_set_nil
-        // @loc user/milotic/runner_core.hydro:3883
+        // @loc runner_core.hydro:3893
             t0 = 2
             r0 := t0
         .ret:
@@ -23333,17 +23399,17 @@ push_user_op_result:
         ret
     end
 
-// @hydro-local load_document_custom runner *RunnerState user/milotic/runner_core.hydro 3890 1 0 0 8 7
-// @hydro-local load_document_custom files const*BundleFiles user/milotic/runner_core.hydro 3890 1 1 0 8 7
-// @hydro-local load_document_custom uiml_ptr const*u8 user/milotic/runner_core.hydro 3890 0 0 0 8 3
-// @hydro-local load_document_custom uiml_len u64 user/milotic/runner_core.hydro 3890 0 0 8 8 3
-// @hydro-local load_document_custom sys_css_ptr const*u8 user/milotic/runner_core.hydro 3890 0 0 16 8 3
-// @hydro-local load_document_custom sys_css_len u64 user/milotic/runner_core.hydro 3890 0 0 24 8 3
-// @hydro-local load_document_custom rc u32 user/milotic/runner_core.hydro 3891 1 2 0 4 6
-// @hydro-local load_document_custom ov_id i32 user/milotic/runner_core.hydro 3910 0 0 32 4 2
-// @hydro-local load_document_custom tbox i32 user/milotic/runner_core.hydro 3912 1 3 0 4 6
-// @hydro-local load_document_custom tlbl i32 user/milotic/runner_core.hydro 3916 1 4 0 4 6
-// @loc user/milotic/runner_core.hydro:3890
+// @hydro-local load_document_custom runner *RunnerState runner_core.hydro 3900 1 0 0 8 7
+// @hydro-local load_document_custom files const*BundleFiles runner_core.hydro 3900 1 1 0 8 7
+// @hydro-local load_document_custom uiml_ptr const*u8 runner_core.hydro 3900 0 0 0 8 3
+// @hydro-local load_document_custom uiml_len u64 runner_core.hydro 3900 0 0 8 8 3
+// @hydro-local load_document_custom sys_css_ptr const*u8 runner_core.hydro 3900 0 0 16 8 3
+// @hydro-local load_document_custom sys_css_len u64 runner_core.hydro 3900 0 0 24 8 3
+// @hydro-local load_document_custom rc u32 runner_core.hydro 3901 1 2 0 4 6
+// @hydro-local load_document_custom ov_id i32 runner_core.hydro 3920 0 0 32 4 2
+// @hydro-local load_document_custom tbox i32 runner_core.hydro 3922 1 3 0 4 6
+// @hydro-local load_document_custom tlbl i32 runner_core.hydro 3926 1 4 0 4 6
+// @loc runner_core.hydro:3900
 align 4
 load_document_custom:
     do
@@ -23369,7 +23435,7 @@ load_document_custom:
             r_s1 := a1
             mem64[stack + frame.l2] = a2
             mem64[stack + frame.l3] = a3
-        // @loc user/milotic/runner_core.hydro:3891
+        // @loc runner_core.hydro:3901
             t0 := r_s0
             a0 := t0
             a1 = mem64[stack + frame.l2]
@@ -23382,14 +23448,14 @@ load_document_custom:
             t0 := r0
             t0:32 := t0:32
             r_s2 := t0
-        // @loc user/milotic/runner_core.hydro:3892
+        // @loc runner_core.hydro:3902
             if r_s2 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:3893
+        // @loc runner_core.hydro:3903
             t0 := r_s2
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:3895
+        // @loc runner_core.hydro:3905
             t0 := r_s0
             t1 = 10448
             t0 += t1
@@ -23404,27 +23470,27 @@ load_document_custom:
             t0 := r0
             t0:32 := t0:32
             r_s2 := t0
-        // @loc user/milotic/runner_core.hydro:3896
+        // @loc runner_core.hydro:3906
             if r_s2 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:3897
+        // @loc runner_core.hydro:3907
             t0 := r_s2
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:3899
+        // @loc runner_core.hydro:3909
             t0 := r_s1
             if t0 == 0 then
-                goto .L338
+                goto .L340
             end
             t0 = mem64[r_s1 + 32]
             if t0 == 0 then
-                goto .L338
+                goto .L340
             end
             t0 = mem64[r_s1 + 40]
             if t0 <=u 0 then
-                goto .L338
+                goto .L340
             end
-        // @loc user/milotic/runner_core.hydro:3900
+        // @loc runner_core.hydro:3910
             t0 := r_s0
             t1 = 10448
             t0 += t1
@@ -23441,20 +23507,20 @@ load_document_custom:
             t0 := r0
             t0:32 := t0:32
             r_s2 := t0
-        // @loc user/milotic/runner_core.hydro:3901
+        // @loc runner_core.hydro:3911
             if r_s2 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:3902
+        // @loc runner_core.hydro:3912
             t0 := r_s2
             r0 := t0
             goto .ret
             end
-            .L338:
-        // @loc user/milotic/runner_core.hydro:3905
+            .L340:
+        // @loc runner_core.hydro:3915
             t0 := r_s0
             t1 = 10448
             t0 += t1
             a0 := t0
-            addr.near @t0, _hstr_19277
+            addr.near @t0, _hstr_19335
             a1 := t0
             a2 = 27
             t0 := r_s0
@@ -23464,27 +23530,27 @@ load_document_custom:
             invoke milotic.append_css
             t0 := r0
             t0:32 := t0:32
-        // @loc user/milotic/runner_core.hydro:3906
+        // @loc runner_core.hydro:3916
             t0 := r_s1
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:3907
+        // @loc runner_core.hydro:3917
             t0 = mem64[r_s1 + 64]
             mem64[r_s0 + 12616] = t0
-        // @loc user/milotic/runner_core.hydro:3908
+        // @loc runner_core.hydro:3918
             t0 = mem64[r_s1 + 72]
             mem64[r_s0 + 12624] = t0
             end
-        // @loc user/milotic/runner_core.hydro:3910
+        // @loc runner_core.hydro:3920
             t0 := r_s0
             a0 := t0
             invoke find_first_overlay
             t0 := r0
             t0 = sext32(t0)
             mem64[stack + frame.l7] = t0
-        // @loc user/milotic/runner_core.hydro:3911
+        // @loc runner_core.hydro:3921
             t0 = mem64[stack + frame.l7]
             if t0 >=s 0 then
-        // @loc user/milotic/runner_core.hydro:3912
+        // @loc runner_core.hydro:3922
             t0 := r_s0
             a0 := t0
             a1 = mem64[stack + frame.l7]
@@ -23493,29 +23559,29 @@ load_document_custom:
             t0 := r0
             t0 = sext32(t0)
             r_s3 := t0
-        // @loc user/milotic/runner_core.hydro:3913
+        // @loc runner_core.hydro:3923
             if r_s3 >=s 0 then
-        // @loc user/milotic/runner_core.hydro:3914
+        // @loc runner_core.hydro:3924
             t0 := r_s0
             a0 := t0
             a1 := r_s3
-            addr.near @t0, _hstr_19334
+            addr.near @t0, _hstr_19392
             a2 := t0
             a3 = 5
             invoke milotic.add_class
             t0 := r0
             t0:32 := t0:32
-        // @loc user/milotic/runner_core.hydro:3915
+        // @loc runner_core.hydro:3925
             t0 := r_s0
             a0 := t0
             a1 := r_s3
-            addr.near @t0, _hstr_19344
+            addr.near @t0, _hstr_19402
             a2 := t0
             a3 = 6
             invoke milotic.add_class
             t0 := r0
             t0:32 := t0:32
-        // @loc user/milotic/runner_core.hydro:3916
+        // @loc runner_core.hydro:3926
             t0 := r_s0
             a0 := t0
             a1 := r_s3
@@ -23524,25 +23590,25 @@ load_document_custom:
             t0 := r0
             t0 = sext32(t0)
             r_s4 := t0
-        // @loc user/milotic/runner_core.hydro:3917
+        // @loc runner_core.hydro:3927
             if r_s4 >=s 0 then
-        // @loc user/milotic/runner_core.hydro:3918
+        // @loc runner_core.hydro:3928
             t0 := r_s0
             a0 := t0
             a1 := r_s4
-            addr.near @t0, _hstr_19370
+            addr.near @t0, _hstr_19428
             a2 := t0
             a3 = 1
             invoke milotic.set_text
             t0 := r0
             t0:32 := t0:32
-        // @loc user/milotic/runner_core.hydro:3919
+        // @loc runner_core.hydro:3929
             t0 := r_s3
             mem32[r_s0 + 12632] = t0
-        // @loc user/milotic/runner_core.hydro:3920
+        // @loc runner_core.hydro:3930
             t0 := r_s4
             mem32[r_s0 + 12636] = t0
-        // @loc user/milotic/runner_core.hydro:3921
+        // @loc runner_core.hydro:3931
             t0 := r_s0
             t1 = 9420
             t0 += t1
@@ -23553,19 +23619,19 @@ load_document_custom:
             end
             end
             end
-        // @loc user/milotic/runner_core.hydro:3925
+        // @loc runner_core.hydro:3935
             a0 := r_s0
             invoke sync_to_bridge
-        // @loc user/milotic/runner_core.hydro:3926
+        // @loc runner_core.hydro:3936
             t0 = 1
             mem32[r_s0 + 12672] = t0
-        // @loc user/milotic/runner_core.hydro:3927
+        // @loc runner_core.hydro:3937
             t0 = 1
             mem32[r_s0 + 12676] = t0
-        // @loc user/milotic/runner_core.hydro:3928
+        // @loc runner_core.hydro:3938
             t0 = 1
             mem32[r_s0 + 12680] = t0
-        // @loc user/milotic/runner_core.hydro:3929
+        // @loc runner_core.hydro:3939
             t0 = 0
             r0 := t0
         .ret:
@@ -23573,11 +23639,11 @@ load_document_custom:
         ret
     end
 
-// @hydro-local append_extra_css runner *RunnerState user/milotic/runner_core.hydro 3932 1 0 0 8 7
-// @hydro-local append_extra_css css_ptr const*u8 user/milotic/runner_core.hydro 3932 1 1 0 8 7
-// @hydro-local append_extra_css css_len u64 user/milotic/runner_core.hydro 3932 1 2 0 8 7
-// @hydro-local append_extra_css rc u32 user/milotic/runner_core.hydro 3936 1 3 0 4 6
-// @loc user/milotic/runner_core.hydro:3932
+// @hydro-local append_extra_css runner *RunnerState runner_core.hydro 3942 1 0 0 8 7
+// @hydro-local append_extra_css css_ptr const*u8 runner_core.hydro 3942 1 1 0 8 7
+// @hydro-local append_extra_css css_len u64 runner_core.hydro 3942 1 2 0 8 7
+// @hydro-local append_extra_css rc u32 runner_core.hydro 3946 1 3 0 4 6
+// @loc runner_core.hydro:3942
 align 4
 append_extra_css:
     do
@@ -23589,21 +23655,21 @@ append_extra_css:
             r_s0 := a0
             r_s1 := a1
             r_s2 := a2
-        // @loc user/milotic/runner_core.hydro:3933
+        // @loc runner_core.hydro:3943
             t0 := r_s1
             if t0 == 0 then
-                goto .L340
+                goto .L342
             end
             if r_s2 ~= 0 then
-                goto .L339
+                goto .L341
             end
-            .L340:
-        // @loc user/milotic/runner_core.hydro:3934
+            .L342:
+        // @loc runner_core.hydro:3944
             t0 = 0
             r0 := t0
             goto .ret
-            .L339:
-        // @loc user/milotic/runner_core.hydro:3936
+            .L341:
+        // @loc runner_core.hydro:3946
             t0 := r_s0
             t1 = 10448
             t0 += t1
@@ -23618,12 +23684,12 @@ append_extra_css:
             t0 := r0
             t0:32 := t0:32
             r_s3 := t0
-        // @loc user/milotic/runner_core.hydro:3937
+        // @loc runner_core.hydro:3947
             t0 := r_s0
             t1 = 10448
             t0 += t1
             a0 := t0
-            addr.near @t0, _hstr_19452
+            addr.near @t0, _hstr_19510
             a1 := t0
             a2 = 27
             t0 := r_s0
@@ -23633,16 +23699,16 @@ append_extra_css:
             invoke milotic.append_css
             t0 := r0
             t0:32 := t0:32
-        // @loc user/milotic/runner_core.hydro:3938
+        // @loc runner_core.hydro:3948
             t0 = 1
             mem32[r_s0 + 12672] = t0
-        // @loc user/milotic/runner_core.hydro:3939
+        // @loc runner_core.hydro:3949
             t0 = 1
             mem32[r_s0 + 12676] = t0
-        // @loc user/milotic/runner_core.hydro:3940
+        // @loc runner_core.hydro:3950
             t0 = 1
             mem32[r_s0 + 12680] = t0
-        // @loc user/milotic/runner_core.hydro:3941
+        // @loc runner_core.hydro:3951
             t0 := r_s3
             r0 := t0
         .ret:
@@ -23650,39 +23716,39 @@ append_extra_css:
         ret
     end
 
-// @hydro-local extract_win_open_spec vm_ptr *u8 user/milotic/runner_core.hydro 3944 1 1 0 8 7
-// @hydro-local extract_win_open_spec nargs u32 user/milotic/runner_core.hydro 3944 0 0 0 4 3
-// @hydro-local extract_win_open_spec out_spec *WinOpenSpec user/milotic/runner_core.hydro 3944 1 0 0 8 7
-// @hydro-local extract_win_open_spec raw *u8 user/milotic/runner_core.hydro 3945 0 0 8 8 2
-// @hydro-local extract_win_open_spec i usize user/milotic/runner_core.hydro 3946 1 2 0 8 4
-// @hydro-local extract_win_open_spec vm *VmView user/milotic/runner_core.hydro 3950 0 0 16 8 2
-// @hydro-local extract_win_open_spec a0 *KValView user/milotic/runner_core.hydro 3951 1 4 0 8 6
-// @hydro-local extract_win_open_spec sp const*u8 user/milotic/runner_core.hydro 3953 0 0 24 8 2
-// @hydro-local extract_win_open_spec sl u64 user/milotic/runner_core.hydro 3953 0 0 32 8 2
-// @hydro-local extract_win_open_spec sp2 const*u8 user/milotic/runner_core.hydro 3957 0 0 40 8 2
-// @hydro-local extract_win_open_spec sl2 u64 user/milotic/runner_core.hydro 3957 0 0 48 8 2
-// @hydro-local extract_win_open_spec tbl *u8 user/milotic/runner_core.hydro 3966 1 3 0 8 6
-// @hydro-local extract_win_open_spec fv KValView user/milotic/runner_core.hydro 3967 0 0 56 16 2
-// @hydro-local extract_win_open_spec sp const*u8 user/milotic/runner_core.hydro 3970 0 0 72 8 2
-// @hydro-local extract_win_open_spec sl u64 user/milotic/runner_core.hydro 3970 0 0 80 8 2
-// @hydro-local extract_win_open_spec sp const*u8 user/milotic/runner_core.hydro 3976 0 0 88 8 2
-// @hydro-local extract_win_open_spec sl u64 user/milotic/runner_core.hydro 3976 0 0 96 8 2
-// @hydro-local extract_win_open_spec sp const*u8 user/milotic/runner_core.hydro 3982 0 0 104 8 2
-// @hydro-local extract_win_open_spec sl u64 user/milotic/runner_core.hydro 3982 0 0 112 8 2
-// @hydro-local extract_win_open_spec c u64 user/milotic/runner_core.hydro 3984 0 0 120 8 2
-// @hydro-local extract_win_open_spec wv i64 user/milotic/runner_core.hydro 3991 0 0 128 8 2
-// @hydro-local extract_win_open_spec wok bool user/milotic/runner_core.hydro 3991 0 0 136 1 2
-// @hydro-local extract_win_open_spec hv i64 user/milotic/runner_core.hydro 3994 0 0 144 8 2
-// @hydro-local extract_win_open_spec hok bool user/milotic/runner_core.hydro 3994 0 0 152 1 2
-// @hydro-local extract_win_open_spec mwv i64 user/milotic/runner_core.hydro 3997 0 0 160 8 2
-// @hydro-local extract_win_open_spec mwok bool user/milotic/runner_core.hydro 3997 0 0 168 1 2
-// @hydro-local extract_win_open_spec mhv i64 user/milotic/runner_core.hydro 4000 0 0 176 8 2
-// @hydro-local extract_win_open_spec mhok bool user/milotic/runner_core.hydro 4000 0 0 184 1 2
-// @hydro-local extract_win_open_spec sp const*u8 user/milotic/runner_core.hydro 4008 0 0 192 8 2
-// @hydro-local extract_win_open_spec sl u64 user/milotic/runner_core.hydro 4008 0 0 200 8 2
-// @hydro-local extract_win_open_spec pv i64 user/milotic/runner_core.hydro 4014 0 0 208 8 2
-// @hydro-local extract_win_open_spec pok bool user/milotic/runner_core.hydro 4014 0 0 216 1 2
-// @loc user/milotic/runner_core.hydro:3944
+// @hydro-local extract_win_open_spec vm_ptr *u8 runner_core.hydro 3954 1 1 0 8 7
+// @hydro-local extract_win_open_spec nargs u32 runner_core.hydro 3954 0 0 0 4 3
+// @hydro-local extract_win_open_spec out_spec *WinOpenSpec runner_core.hydro 3954 1 0 0 8 7
+// @hydro-local extract_win_open_spec raw *u8 runner_core.hydro 3955 0 0 8 8 2
+// @hydro-local extract_win_open_spec i usize runner_core.hydro 3956 1 2 0 8 4
+// @hydro-local extract_win_open_spec vm *VmView runner_core.hydro 3960 0 0 16 8 2
+// @hydro-local extract_win_open_spec a0 *KValView runner_core.hydro 3961 1 4 0 8 6
+// @hydro-local extract_win_open_spec sp const*u8 runner_core.hydro 3963 0 0 24 8 2
+// @hydro-local extract_win_open_spec sl u64 runner_core.hydro 3963 0 0 32 8 2
+// @hydro-local extract_win_open_spec sp2 const*u8 runner_core.hydro 3967 0 0 40 8 2
+// @hydro-local extract_win_open_spec sl2 u64 runner_core.hydro 3967 0 0 48 8 2
+// @hydro-local extract_win_open_spec tbl *u8 runner_core.hydro 3976 1 3 0 8 6
+// @hydro-local extract_win_open_spec fv KValView runner_core.hydro 3977 0 0 56 16 2
+// @hydro-local extract_win_open_spec sp const*u8 runner_core.hydro 3980 0 0 72 8 2
+// @hydro-local extract_win_open_spec sl u64 runner_core.hydro 3980 0 0 80 8 2
+// @hydro-local extract_win_open_spec sp const*u8 runner_core.hydro 3986 0 0 88 8 2
+// @hydro-local extract_win_open_spec sl u64 runner_core.hydro 3986 0 0 96 8 2
+// @hydro-local extract_win_open_spec sp const*u8 runner_core.hydro 3992 0 0 104 8 2
+// @hydro-local extract_win_open_spec sl u64 runner_core.hydro 3992 0 0 112 8 2
+// @hydro-local extract_win_open_spec c u64 runner_core.hydro 3994 0 0 120 8 2
+// @hydro-local extract_win_open_spec wv i64 runner_core.hydro 4001 0 0 128 8 2
+// @hydro-local extract_win_open_spec wok bool runner_core.hydro 4001 0 0 136 1 2
+// @hydro-local extract_win_open_spec hv i64 runner_core.hydro 4004 0 0 144 8 2
+// @hydro-local extract_win_open_spec hok bool runner_core.hydro 4004 0 0 152 1 2
+// @hydro-local extract_win_open_spec mwv i64 runner_core.hydro 4007 0 0 160 8 2
+// @hydro-local extract_win_open_spec mwok bool runner_core.hydro 4007 0 0 168 1 2
+// @hydro-local extract_win_open_spec mhv i64 runner_core.hydro 4010 0 0 176 8 2
+// @hydro-local extract_win_open_spec mhok bool runner_core.hydro 4010 0 0 184 1 2
+// @hydro-local extract_win_open_spec sp const*u8 runner_core.hydro 4018 0 0 192 8 2
+// @hydro-local extract_win_open_spec sl u64 runner_core.hydro 4018 0 0 200 8 2
+// @hydro-local extract_win_open_spec pv i64 runner_core.hydro 4024 0 0 208 8 2
+// @hydro-local extract_win_open_spec pok bool runner_core.hydro 4024 0 0 216 1 2
+// @loc runner_core.hydro:3954
 align 4
 extract_win_open_spec:
     do
@@ -23696,68 +23762,68 @@ extract_win_open_spec:
             t0:32 := t0:32
             mem64[stack + frame.l1] = t0
             r_s0 := a2
-        // @loc user/milotic/runner_core.hydro:3945
+        // @loc runner_core.hydro:3955
             t0 := r_s0
             mem64[stack + frame.l3] = t0
-        // @loc user/milotic/runner_core.hydro:3946
+        // @loc runner_core.hydro:3956
             t0 = 0
             r_s2 := t0
             t0 = 112
             mem64[stack + frame.e0] = t0
-            .L341:
+            .L343:
             t1 = mem64[stack + frame.e0]
             if r_s2 >=u t1 then
-                goto .L343
+                goto .L345
             end
             t0 = 0
             t1 = mem64[stack + frame.l3]
             mem8[t1 + r_s2] = t0
-            .L342:
+            .L344:
             r_s2 += 1
-            goto .L341
-            .L343:
-        // @loc user/milotic/runner_core.hydro:3947
+            goto .L343
+            .L345:
+        // @loc runner_core.hydro:3957
             t0 = 2
             mem32[r_s0 + 48] = t0
-        // @loc user/milotic/runner_core.hydro:3948
+        // @loc runner_core.hydro:3958
             t0 = 1
             t0:32 := t0:32
             mem32[r_s0 + 52] = t0
-        // @loc user/milotic/runner_core.hydro:3949
+        // @loc runner_core.hydro:3959
             t0 = mem64[stack + frame.l1]
             if t0 <u 1 then
             t0 = 0
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:3950
+        // @loc runner_core.hydro:3960
             t0 := r_s1
             mem64[stack + frame.l5] = t0
-        // @loc user/milotic/runner_core.hydro:3951
+        // @loc runner_core.hydro:3961
             a0 = mem64[stack + frame.l5]
             a1 = mem64[stack + frame.l1]
             a2 = 0
             invoke arg_slot
             t0 := r0
             r_s4 := t0
-        // @loc user/milotic/runner_core.hydro:3952
+        // @loc runner_core.hydro:3962
             t0 = mem32[r_s4]
             if t0 == 4 then
-        // @loc user/milotic/runner_core.hydro:3953
+        // @loc runner_core.hydro:3963
             a0 := r_s4
             invoke extract_str
             mem64[stack + frame.l7] = r0
             mem64[stack + frame.l8] = r1
-        // @loc user/milotic/runner_core.hydro:3954
+        // @loc runner_core.hydro:3964
             t0 = mem64[stack + frame.l7]
             mem64[r_s0] = t0
-        // @loc user/milotic/runner_core.hydro:3955
+        // @loc runner_core.hydro:3965
             t0 = mem64[stack + frame.l8]
             mem64[r_s0 + 8] = t0
-        // @loc user/milotic/runner_core.hydro:3956
+        // @loc runner_core.hydro:3966
             t0 = mem64[stack + frame.l1]
             if t0 >=u 2 then
-        // @loc user/milotic/runner_core.hydro:3957
+        // @loc runner_core.hydro:3967
             a0 = mem64[stack + frame.l5]
             a1 = mem64[stack + frame.l1]
             a2 = 1
@@ -23767,41 +23833,41 @@ extract_win_open_spec:
             invoke extract_str
             mem64[stack + frame.l9] = r0
             mem64[stack + frame.l10] = r1
-        // @loc user/milotic/runner_core.hydro:3958
+        // @loc runner_core.hydro:3968
             t0 = mem64[stack + frame.l9]
             mem64[r_s0 + 16] = t0
-        // @loc user/milotic/runner_core.hydro:3959
+        // @loc runner_core.hydro:3969
             t0 = mem64[stack + frame.l10]
             mem64[r_s0 + 24] = t0
             end
-        // @loc user/milotic/runner_core.hydro:3961
+        // @loc runner_core.hydro:3971
             t0 = 1
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:3963
+        // @loc runner_core.hydro:3973
             t0 = mem32[r_s4]
             if t0 ~= 5 then
-                goto .L345
+                goto .L347
             end
             t0 = mem64[r_s4 + 8]
             if t0 ~= 0 then
-                goto .L344
+                goto .L346
             end
-            .L345:
-        // @loc user/milotic/runner_core.hydro:3964
+            .L347:
+        // @loc runner_core.hydro:3974
             t0 = 0
             r0 := t0
             goto .ret
-            .L344:
-        // @loc user/milotic/runner_core.hydro:3966
+            .L346:
+        // @loc runner_core.hydro:3976
             t0 = mem64[r_s4 + 8]
             r_s3 := t0
-        // @loc user/milotic/runner_core.hydro:3967
-        // @loc user/milotic/runner_core.hydro:3968
+        // @loc runner_core.hydro:3977
+        // @loc runner_core.hydro:3978
             a0 := r_s1
             a1 := r_s3
-            addr.near @t0, _hstr_19607
+            addr.near @t0, _hstr_19665
             a2 := t0
             a3 = 4
             addr_stack @t0, frame.l12
@@ -23813,27 +23879,27 @@ extract_win_open_spec:
                 mov x4, @t0
             end
             invoke table_get_field
-        // @loc user/milotic/runner_core.hydro:3969
+        // @loc runner_core.hydro:3979
             addr_stack @t0, frame.l12
             t0 = mem32[t0]
             if t0 == 4 then
-        // @loc user/milotic/runner_core.hydro:3970
+        // @loc runner_core.hydro:3980
             addr_stack @t0, frame.l12
             a0 := t0
             invoke extract_str
             mem64[stack + frame.l13] = r0
             mem64[stack + frame.l14] = r1
-        // @loc user/milotic/runner_core.hydro:3971
+        // @loc runner_core.hydro:3981
             t0 = mem64[stack + frame.l13]
             mem64[r_s0] = t0
-        // @loc user/milotic/runner_core.hydro:3972
+        // @loc runner_core.hydro:3982
             t0 = mem64[stack + frame.l14]
             mem64[r_s0 + 8] = t0
             end
-        // @loc user/milotic/runner_core.hydro:3974
+        // @loc runner_core.hydro:3984
             a0 := r_s1
             a1 := r_s3
-            addr.near @t0, _hstr_19638
+            addr.near @t0, _hstr_19696
             a2 := t0
             a3 = 3
             addr_stack @t0, frame.l12
@@ -23845,27 +23911,27 @@ extract_win_open_spec:
                 mov x4, @t0
             end
             invoke table_get_field
-        // @loc user/milotic/runner_core.hydro:3975
+        // @loc runner_core.hydro:3985
             addr_stack @t0, frame.l12
             t0 = mem32[t0]
             if t0 == 4 then
-        // @loc user/milotic/runner_core.hydro:3976
+        // @loc runner_core.hydro:3986
             addr_stack @t0, frame.l12
             a0 := t0
             invoke extract_str
             mem64[stack + frame.l15] = r0
             mem64[stack + frame.l16] = r1
-        // @loc user/milotic/runner_core.hydro:3977
+        // @loc runner_core.hydro:3987
             t0 = mem64[stack + frame.l15]
             mem64[r_s0 + 16] = t0
-        // @loc user/milotic/runner_core.hydro:3978
+        // @loc runner_core.hydro:3988
             t0 = mem64[stack + frame.l16]
             mem64[r_s0 + 24] = t0
             end
-        // @loc user/milotic/runner_core.hydro:3980
+        // @loc runner_core.hydro:3990
             a0 := r_s1
             a1 := r_s3
-            addr.near @t0, _hstr_19669
+            addr.near @t0, _hstr_19727
             a2 := t0
             a3 = 5
             addr_stack @t0, frame.l12
@@ -23877,35 +23943,35 @@ extract_win_open_spec:
                 mov x4, @t0
             end
             invoke table_get_field
-        // @loc user/milotic/runner_core.hydro:3981
+        // @loc runner_core.hydro:3991
             addr_stack @t0, frame.l12
             t0 = mem32[t0]
             if t0 == 4 then
-        // @loc user/milotic/runner_core.hydro:3982
+        // @loc runner_core.hydro:3992
             addr_stack @t0, frame.l12
             a0 := t0
             invoke extract_str
             mem64[stack + frame.l17] = r0
             mem64[stack + frame.l18] = r1
-        // @loc user/milotic/runner_core.hydro:3983
+        // @loc runner_core.hydro:3993
             t0 = mem64[stack + frame.l17]
             if t0 == 0 then
-                goto .L346
+                goto .L348
             end
             t0 = mem64[stack + frame.l18]
             if t0 <=u 0 then
-                goto .L346
+                goto .L348
             end
-        // @loc user/milotic/runner_core.hydro:3984
+        // @loc runner_core.hydro:3994
             t0 = mem64[stack + frame.l18]
             mem64[stack + frame.l19] = t0
-        // @loc user/milotic/runner_core.hydro:3985
+        // @loc runner_core.hydro:3995
             t0 = mem64[stack + frame.l19]
             if t0 >u 47 then
             t0 = 47
             mem64[stack + frame.l19] = t0
             end
-        // @loc user/milotic/runner_core.hydro:3986
+        // @loc runner_core.hydro:3996
             t0 := r_s0
             t0 += 64
             mem64[stack + frame.e0] = t0
@@ -23916,16 +23982,16 @@ extract_win_open_spec:
             a1 = mem64[stack + frame.l17]
             a2 = mem64[stack + frame.l19]
             invoke copy_bytes
-        // @loc user/milotic/runner_core.hydro:3987
+        // @loc runner_core.hydro:3997
             t0 = mem64[stack + frame.l19]
             t0:32 := t0:32
             mem32[r_s0 + 60] = t0
-            .L346:
+            .L348:
             end
-        // @loc user/milotic/runner_core.hydro:3990
+        // @loc runner_core.hydro:4000
             a0 := r_s1
             a1 := r_s3
-            addr.near @t0, _hstr_19728
+            addr.near @t0, _hstr_19786
             a2 := t0
             a3 = 5
             addr_stack @t0, frame.l12
@@ -23937,34 +24003,34 @@ extract_win_open_spec:
                 mov x4, @t0
             end
             invoke table_get_field
-        // @loc user/milotic/runner_core.hydro:3991
+        // @loc runner_core.hydro:4001
             addr_stack @t0, frame.l12
             a0 := t0
             invoke extract_int
             mem64[stack + frame.l20] = r0
             mem64[stack + frame.l21] = r1
-        // @loc user/milotic/runner_core.hydro:3992
+        // @loc runner_core.hydro:4002
             t0 = mem64[stack + frame.l21]
             if t0 == 0 then
-                goto .L347
+                goto .L349
             end
             t0 = mem64[stack + frame.l20]
             if t0 <s 64 then
-                goto .L347
+                goto .L349
             end
             t0 = mem64[stack + frame.l20]
             t1 = 7680
             if t0 >s t1 then
-                goto .L347
+                goto .L349
             end
             t0 = mem64[stack + frame.l20]
             t0:32 := t0:32
             mem32[r_s0 + 32] = t0
-            .L347:
-        // @loc user/milotic/runner_core.hydro:3993
+            .L349:
+        // @loc runner_core.hydro:4003
             a0 := r_s1
             a1 := r_s3
-            addr.near @t0, _hstr_19760
+            addr.near @t0, _hstr_19818
             a2 := t0
             a3 = 6
             addr_stack @t0, frame.l12
@@ -23976,34 +24042,34 @@ extract_win_open_spec:
                 mov x4, @t0
             end
             invoke table_get_field
-        // @loc user/milotic/runner_core.hydro:3994
+        // @loc runner_core.hydro:4004
             addr_stack @t0, frame.l12
             a0 := t0
             invoke extract_int
             mem64[stack + frame.l22] = r0
             mem64[stack + frame.l23] = r1
-        // @loc user/milotic/runner_core.hydro:3995
+        // @loc runner_core.hydro:4005
             t0 = mem64[stack + frame.l23]
             if t0 == 0 then
-                goto .L348
+                goto .L350
             end
             t0 = mem64[stack + frame.l22]
             if t0 <s 48 then
-                goto .L348
+                goto .L350
             end
             t0 = mem64[stack + frame.l22]
             t1 = 4320
             if t0 >s t1 then
-                goto .L348
+                goto .L350
             end
             t0 = mem64[stack + frame.l22]
             t0:32 := t0:32
             mem32[r_s0 + 36] = t0
-            .L348:
-        // @loc user/milotic/runner_core.hydro:3996
+            .L350:
+        // @loc runner_core.hydro:4006
             a0 := r_s1
             a1 := r_s3
-            addr.near @t0, _hstr_19792
+            addr.near @t0, _hstr_19850
             a2 := t0
             a3 = 9
             addr_stack @t0, frame.l12
@@ -24015,29 +24081,29 @@ extract_win_open_spec:
                 mov x4, @t0
             end
             invoke table_get_field
-        // @loc user/milotic/runner_core.hydro:3997
+        // @loc runner_core.hydro:4007
             addr_stack @t0, frame.l12
             a0 := t0
             invoke extract_int
             mem64[stack + frame.l24] = r0
             mem64[stack + frame.l25] = r1
-        // @loc user/milotic/runner_core.hydro:3998
+        // @loc runner_core.hydro:4008
             t0 = mem64[stack + frame.l25]
             if t0 == 0 then
-                goto .L349
+                goto .L351
             end
             t0 = mem64[stack + frame.l24]
             if t0 <s 64 then
-                goto .L349
+                goto .L351
             end
             t0 = mem64[stack + frame.l24]
             t0:32 := t0:32
             mem32[r_s0 + 40] = t0
-            .L349:
-        // @loc user/milotic/runner_core.hydro:3999
+            .L351:
+        // @loc runner_core.hydro:4009
             a0 := r_s1
             a1 := r_s3
-            addr.near @t0, _hstr_19820
+            addr.near @t0, _hstr_19878
             a2 := t0
             a3 = 10
             addr_stack @t0, frame.l12
@@ -24049,29 +24115,29 @@ extract_win_open_spec:
                 mov x4, @t0
             end
             invoke table_get_field
-        // @loc user/milotic/runner_core.hydro:4000
+        // @loc runner_core.hydro:4010
             addr_stack @t0, frame.l12
             a0 := t0
             invoke extract_int
             mem64[stack + frame.l26] = r0
             mem64[stack + frame.l27] = r1
-        // @loc user/milotic/runner_core.hydro:4001
+        // @loc runner_core.hydro:4011
             t0 = mem64[stack + frame.l27]
             if t0 == 0 then
-                goto .L350
+                goto .L352
             end
             t0 = mem64[stack + frame.l26]
             if t0 <s 48 then
-                goto .L350
+                goto .L352
             end
             t0 = mem64[stack + frame.l26]
             t0:32 := t0:32
             mem32[r_s0 + 44] = t0
-            .L350:
-        // @loc user/milotic/runner_core.hydro:4002
+            .L352:
+        // @loc runner_core.hydro:4012
             a0 := r_s1
             a1 := r_s3
-            addr.near @t0, _hstr_19848
+            addr.near @t0, _hstr_19906
             a2 := t0
             a3 = 9
             addr_stack @t0, frame.l12
@@ -24083,11 +24149,11 @@ extract_win_open_spec:
                 mov x4, @t0
             end
             invoke table_get_field
-        // @loc user/milotic/runner_core.hydro:4003
+        // @loc runner_core.hydro:4013
             addr_stack @t0, frame.l12
             t0 = mem32[t0]
             if t0 == 1 then
-        // @loc user/milotic/runner_core.hydro:4004
+        // @loc runner_core.hydro:4014
             addr_stack @t0, frame.l12
             t0 = mem32[t0 + 4]
             if t0 ~= 0 then
@@ -24098,10 +24164,10 @@ extract_win_open_spec:
             mem32[r_s0 + 48] = t0
             end
             end
-        // @loc user/milotic/runner_core.hydro:4006
+        // @loc runner_core.hydro:4016
             a0 := r_s1
             a1 := r_s3
-            addr.near @t0, _hstr_19878
+            addr.near @t0, _hstr_19936
             a2 := t0
             a3 = 4
             addr_stack @t0, frame.l12
@@ -24113,41 +24179,41 @@ extract_win_open_spec:
                 mov x4, @t0
             end
             invoke table_get_field
-        // @loc user/milotic/runner_core.hydro:4007
+        // @loc runner_core.hydro:4017
             addr_stack @t0, frame.l12
             t0 = mem32[t0]
             if t0 == 4 then
-        // @loc user/milotic/runner_core.hydro:4008
+        // @loc runner_core.hydro:4018
             addr_stack @t0, frame.l12
             a0 := t0
             invoke extract_str
             mem64[stack + frame.l28] = r0
             mem64[stack + frame.l29] = r1
-        // @loc user/milotic/runner_core.hydro:4009
+        // @loc runner_core.hydro:4019
             t0 = mem64[stack + frame.l28]
             if t0 == 0 then
-                goto .L351
+                goto .L353
             end
             a0 = mem64[stack + frame.l28]
             a1 = mem64[stack + frame.l29]
-            addr.near @t0, _hstr_19904
+            addr.near @t0, _hstr_19962
             a2 := t0
             a3 = 6
             invoke mtypes.bytes_equal
             t0 := r0
             if t0 == 0 then
-                goto .L351
+                goto .L353
             end
-        // @loc user/milotic/runner_core.hydro:4010
+        // @loc runner_core.hydro:4020
             t0 = 4
             t0:32 := t0:32
             mem32[r_s0 + 52] = t0
-            .L351:
+            .L353:
             end
-        // @loc user/milotic/runner_core.hydro:4013
+        // @loc runner_core.hydro:4023
             a0 := r_s1
             a1 := r_s3
-            addr.near @t0, _hstr_19921
+            addr.near @t0, _hstr_19979
             a2 := t0
             a3 = 6
             addr_stack @t0, frame.l12
@@ -24159,41 +24225,41 @@ extract_win_open_spec:
                 mov x4, @t0
             end
             invoke table_get_field
-        // @loc user/milotic/runner_core.hydro:4014
+        // @loc runner_core.hydro:4024
             addr_stack @t0, frame.l12
             a0 := t0
             invoke extract_int
             mem64[stack + frame.l30] = r0
             mem64[stack + frame.l31] = r1
-        // @loc user/milotic/runner_core.hydro:4015
+        // @loc runner_core.hydro:4025
             t0 = mem64[stack + frame.l31]
             if t0 == 0 then
-                goto .L352
+                goto .L354
             end
             t0 = mem64[stack + frame.l30]
             if t0 <=s 0 then
-                goto .L352
+                goto .L354
             end
             t0 = mem64[stack + frame.l30]
             t0:32 := t0:32
             mem32[r_s0 + 56] = t0
-            .L352:
-        // @loc user/milotic/runner_core.hydro:4016
+            .L354:
+        // @loc runner_core.hydro:4026
             t0 = mem64[r_s0]
             if t0 == 0 then
-                goto .L354
+                goto .L356
             end
             t0 = mem64[r_s0 + 8]
             if t0 ~= 0 then
-                goto .L353
+                goto .L355
             end
-            .L354:
-        // @loc user/milotic/runner_core.hydro:4017
+            .L356:
+        // @loc runner_core.hydro:4027
             t0 = 0
             r0 := t0
             goto .ret
-            .L353:
-        // @loc user/milotic/runner_core.hydro:4019
+            .L355:
+        // @loc runner_core.hydro:4029
             t0 = 1
             r0 := t0
         .ret:
@@ -24201,11 +24267,11 @@ extract_win_open_spec:
         ret
     end
 
-// @hydro-local apply_win_open_spec spec const*WinOpenSpec user/milotic/runner_core.hydro 4022 1 0 0 8 7
-// @hydro-local apply_win_open_spec parent_surface_id u32 user/milotic/runner_core.hydro 4022 1 3 0 4 7
-// @hydro-local apply_win_open_spec out_req *proto.OpenRequest user/milotic/runner_core.hydro 4022 1 1 0 8 7
-// @hydro-local apply_win_open_spec c u64 user/milotic/runner_core.hydro 4037 1 2 0 8 6
-// @loc user/milotic/runner_core.hydro:4022
+// @hydro-local apply_win_open_spec spec const*WinOpenSpec runner_core.hydro 4032 1 0 0 8 7
+// @hydro-local apply_win_open_spec parent_surface_id u32 runner_core.hydro 4032 1 3 0 4 7
+// @hydro-local apply_win_open_spec out_req *proto.OpenRequest runner_core.hydro 4032 1 1 0 8 7
+// @hydro-local apply_win_open_spec c u64 runner_core.hydro 4047 1 2 0 8 6
+// @loc runner_core.hydro:4032
 align 4
 apply_win_open_spec:
     do
@@ -24218,7 +24284,7 @@ apply_win_open_spec:
             r_s3 := a1
             r_s3:32 := r_s3:32
             r_s1 := a2
-        // @loc user/milotic/runner_core.hydro:4023
+        // @loc runner_core.hydro:4033
             t0 = mem32[r_s0 + 52]
             mem64[stack + frame.e0] = t0
             t0 = 4
@@ -24226,42 +24292,42 @@ apply_win_open_spec:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
-        // @loc user/milotic/runner_core.hydro:4024
+        // @loc runner_core.hydro:4034
             t0 = 4
             t0:32 := t0:32
             mem32[r_s1 + 16] = t0
-        // @loc user/milotic/runner_core.hydro:4025
+        // @loc runner_core.hydro:4035
             t0 := r_s3
             mem32[r_s1 + 60] = t0
             end
-        // @loc user/milotic/runner_core.hydro:4027
+        // @loc runner_core.hydro:4037
             t0 = mem32[r_s0 + 32]
             if t0 >u 0 then
             t0 = mem32[r_s0 + 32]
             mem32[r_s1 + 32] = t0
             end
-        // @loc user/milotic/runner_core.hydro:4028
+        // @loc runner_core.hydro:4038
             t0 = mem32[r_s0 + 36]
             if t0 >u 0 then
             t0 = mem32[r_s0 + 36]
             mem32[r_s1 + 36] = t0
             end
-        // @loc user/milotic/runner_core.hydro:4029
+        // @loc runner_core.hydro:4039
             t0 = mem32[r_s0 + 40]
             if t0 >u 0 then
             t0 = mem32[r_s0 + 40]
             mem32[r_s1 + 40] = t0
             end
-        // @loc user/milotic/runner_core.hydro:4030
+        // @loc runner_core.hydro:4040
             t0 = mem32[r_s0 + 44]
             if t0 >u 0 then
             t0 = mem32[r_s0 + 44]
             mem32[r_s1 + 44] = t0
             end
-        // @loc user/milotic/runner_core.hydro:4031
+        // @loc runner_core.hydro:4041
             t0 = mem32[r_s0 + 48]
             if t0 == 0 then
-        // @loc user/milotic/runner_core.hydro:4032
+        // @loc runner_core.hydro:4042
             t0 := r_s1
             t0 += 48
             mem64[stack + frame.e0] = t0
@@ -24279,10 +24345,10 @@ apply_win_open_spec:
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             else
-        // @loc user/milotic/runner_core.hydro:4033
+        // @loc runner_core.hydro:4043
             t0 = mem32[r_s0 + 48]
             if t0 == 1 then
-        // @loc user/milotic/runner_core.hydro:4034
+        // @loc runner_core.hydro:4044
             t0 := r_s1
             t0 += 48
             mem64[stack + frame.e0] = t0
@@ -24299,17 +24365,17 @@ apply_win_open_spec:
             mem32[t1] = t0
             end
             end
-        // @loc user/milotic/runner_core.hydro:4036
+        // @loc runner_core.hydro:4046
             t0 = mem32[r_s0 + 60]
             if t0 >u 0 then
-        // @loc user/milotic/runner_core.hydro:4037
+        // @loc runner_core.hydro:4047
             t0 = mem32[r_s0 + 60]
             r_s2 := t0
-        // @loc user/milotic/runner_core.hydro:4038
+        // @loc runner_core.hydro:4048
             if r_s2 >u 47 then
             r_s2 = 47
             end
-        // @loc user/milotic/runner_core.hydro:4039
+        // @loc runner_core.hydro:4049
             t0 := r_s1
             t0 += 64
             mem64[stack + frame.e0] = t0
@@ -24326,7 +24392,7 @@ apply_win_open_spec:
             a1 := t0
             a2 := r_s2
             invoke copy_bytes
-        // @loc user/milotic/runner_core.hydro:4040
+        // @loc runner_core.hydro:4050
             t0 := r_s1
             t0 += 64
             mem64[stack + frame.e0] = t0
@@ -24337,7 +24403,7 @@ apply_win_open_spec:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc user/milotic/runner_core.hydro:4041
+        // @loc runner_core.hydro:4051
             t0 := r_s2
             t0:32 := t0:32
             mem32[r_s1 + 52] = t0
@@ -24347,12 +24413,12 @@ apply_win_open_spec:
         ret
     end
 
-// @hydro-local build_app_info_table vm_ptr *u8 user/milotic/runner_core.hydro 4045 1 0 0 8 7
-// @hydro-local build_app_info_table nargs u32 user/milotic/runner_core.hydro 4045 1 3 0 4 7
-// @hydro-local build_app_info_table files const*BundleFiles user/milotic/runner_core.hydro 4045 1 1 0 8 7
-// @hydro-local build_app_info_table vm *VmView user/milotic/runner_core.hydro 4046 1 4 0 8 6
-// @hydro-local build_app_info_table tbl *u8 user/milotic/runner_core.hydro 4047 1 2 0 8 6
-// @loc user/milotic/runner_core.hydro:4045
+// @hydro-local build_app_info_table vm_ptr *u8 runner_core.hydro 4055 1 0 0 8 7
+// @hydro-local build_app_info_table nargs u32 runner_core.hydro 4055 1 3 0 4 7
+// @hydro-local build_app_info_table files const*BundleFiles runner_core.hydro 4055 1 1 0 8 7
+// @hydro-local build_app_info_table vm *VmView runner_core.hydro 4056 1 4 0 8 6
+// @hydro-local build_app_info_table tbl *u8 runner_core.hydro 4057 1 2 0 8 6
+// @loc runner_core.hydro:4055
 align 4
 build_app_info_table:
     do
@@ -24365,20 +24431,20 @@ build_app_info_table:
             r_s3 := a1
             r_s3:32 := r_s3:32
             r_s1 := a2
-        // @loc user/milotic/runner_core.hydro:4046
+        // @loc runner_core.hydro:4056
             t0 := r_s0
             r_s4 := t0
-        // @loc user/milotic/runner_core.hydro:4047
+        // @loc runner_core.hydro:4057
             a0 := r_s0
             a1 = 0
             a2 = 8
             invoke kcore.ktable_new
             t0 := r0
             r_s2 := t0
-        // @loc user/milotic/runner_core.hydro:4048
+        // @loc runner_core.hydro:4058
             t0 := r_s2
             if t0 == 0 then
-        // @loc user/milotic/runner_core.hydro:4049
+        // @loc runner_core.hydro:4059
             a0 := r_s4
             a1 := r_s3
             a2 = 0
@@ -24386,19 +24452,19 @@ build_app_info_table:
             t0 := r0
             a0 := t0
             invoke kcore.kval_set_nil
-        // @loc user/milotic/runner_core.hydro:4050
+        // @loc runner_core.hydro:4060
             t0 = 1
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:4052
+        // @loc runner_core.hydro:4062
             a0 := r_s0
             a1 := r_s2
             invoke kcore.gc_push_root
-        // @loc user/milotic/runner_core.hydro:4053
+        // @loc runner_core.hydro:4063
             a0 := r_s0
             a1 := r_s2
-            addr.near @t0, _hstr_20172
+            addr.near @t0, _hstr_20230
             a2 := t0
             a3 = 4
             t0 := r_s1
@@ -24423,10 +24489,10 @@ build_app_info_table:
                 mov x5, @t0
             end
             invoke set_table_str_field
-        // @loc user/milotic/runner_core.hydro:4054
+        // @loc runner_core.hydro:4064
             a0 := r_s0
             a1 := r_s2
-            addr.near @t0, _hstr_20188
+            addr.near @t0, _hstr_20246
             a2 := t0
             a3 = 10
             t0 := r_s1
@@ -24451,10 +24517,10 @@ build_app_info_table:
                 mov x5, @t0
             end
             invoke set_table_str_field
-        // @loc user/milotic/runner_core.hydro:4055
+        // @loc runner_core.hydro:4065
             a0 := r_s0
             a1 := r_s2
-            addr.near @t0, _hstr_20204
+            addr.near @t0, _hstr_20262
             a2 := t0
             a3 = 7
             t0 := r_s1
@@ -24479,10 +24545,10 @@ build_app_info_table:
                 mov x5, @t0
             end
             invoke set_table_str_field
-        // @loc user/milotic/runner_core.hydro:4056
+        // @loc runner_core.hydro:4066
             a0 := r_s0
             a1 := r_s2
-            addr.near @t0, _hstr_20220
+            addr.near @t0, _hstr_20278
             a2 := t0
             a3 = 8
             t0 := r_s1
@@ -24507,7 +24573,7 @@ build_app_info_table:
                 mov x5, @t0
             end
             invoke set_table_str_field
-        // @loc user/milotic/runner_core.hydro:4057
+        // @loc runner_core.hydro:4067
             a0 := r_s4
             a1 := r_s3
             a2 = 0
@@ -24518,11 +24584,11 @@ build_app_info_table:
             a1 := t0
             a0 = mem64[stack + frame.e0]
             invoke kcore.kval_set_table
-        // @loc user/milotic/runner_core.hydro:4058
+        // @loc runner_core.hydro:4068
             a0 := r_s0
             a1 = 1
             invoke kcore.gc_pop_roots
-        // @loc user/milotic/runner_core.hydro:4059
+        // @loc runner_core.hydro:4069
             t0 = 1
             r0 := t0
         .ret:
@@ -24530,11 +24596,11 @@ build_app_info_table:
         ret
     end
 
-// @hydro-local push_int_ret vm_ptr *u8 user/milotic/runner_core.hydro 4062 1 0 0 8 7
-// @hydro-local push_int_ret nargs u32 user/milotic/runner_core.hydro 4062 1 1 0 4 7
-// @hydro-local push_int_ret val i64 user/milotic/runner_core.hydro 4062 1 2 0 8 7
-// @hydro-local push_int_ret vm *VmView user/milotic/runner_core.hydro 4063 1 3 0 8 6
-// @loc user/milotic/runner_core.hydro:4062
+// @hydro-local push_int_ret vm_ptr *u8 runner_core.hydro 4072 1 0 0 8 7
+// @hydro-local push_int_ret nargs u32 runner_core.hydro 4072 1 1 0 4 7
+// @hydro-local push_int_ret val i64 runner_core.hydro 4072 1 2 0 8 7
+// @hydro-local push_int_ret vm *VmView runner_core.hydro 4073 1 3 0 8 6
+// @loc runner_core.hydro:4072
 align 4
 push_int_ret:
     do
@@ -24547,10 +24613,10 @@ push_int_ret:
             r_s1 := a1
             r_s1:32 := r_s1:32
             r_s2 := a2
-        // @loc user/milotic/runner_core.hydro:4063
+        // @loc runner_core.hydro:4073
             t0 := r_s0
             r_s3 := t0
-        // @loc user/milotic/runner_core.hydro:4064
+        // @loc runner_core.hydro:4074
             a0 := r_s3
             a1 := r_s1
             a2 = 0
@@ -24561,7 +24627,7 @@ push_int_ret:
             a1 := t0
             a0 = mem64[stack + frame.e0]
             invoke kcore.kval_set_int
-        // @loc user/milotic/runner_core.hydro:4065
+        // @loc runner_core.hydro:4075
             t0 = 1
             r0 := t0
         .ret:
@@ -24569,11 +24635,11 @@ push_int_ret:
         ret
     end
 
-// @hydro-local push_bool_ret vm_ptr *u8 user/milotic/runner_core.hydro 4068 1 0 0 8 7
-// @hydro-local push_bool_ret nargs u32 user/milotic/runner_core.hydro 4068 1 1 0 4 7
-// @hydro-local push_bool_ret val u32 user/milotic/runner_core.hydro 4068 1 2 0 4 7
-// @hydro-local push_bool_ret vm *VmView user/milotic/runner_core.hydro 4069 1 3 0 8 6
-// @loc user/milotic/runner_core.hydro:4068
+// @hydro-local push_bool_ret vm_ptr *u8 runner_core.hydro 4078 1 0 0 8 7
+// @hydro-local push_bool_ret nargs u32 runner_core.hydro 4078 1 1 0 4 7
+// @hydro-local push_bool_ret val u32 runner_core.hydro 4078 1 2 0 4 7
+// @hydro-local push_bool_ret vm *VmView runner_core.hydro 4079 1 3 0 8 6
+// @loc runner_core.hydro:4078
 align 4
 push_bool_ret:
     do
@@ -24587,10 +24653,10 @@ push_bool_ret:
             r_s1:32 := r_s1:32
             r_s2 := a2
             r_s2:32 := r_s2:32
-        // @loc user/milotic/runner_core.hydro:4069
+        // @loc runner_core.hydro:4079
             t0 := r_s0
             r_s3 := t0
-        // @loc user/milotic/runner_core.hydro:4070
+        // @loc runner_core.hydro:4080
             a0 := r_s3
             a1 := r_s1
             a2 = 0
@@ -24601,7 +24667,7 @@ push_bool_ret:
             a1 := t0
             a0 = mem64[stack + frame.e0]
             invoke kcore.kval_set_bool
-        // @loc user/milotic/runner_core.hydro:4071
+        // @loc runner_core.hydro:4081
             t0 = 1
             r0 := t0
         .ret:
@@ -24609,10 +24675,10 @@ push_bool_ret:
         ret
     end
 
-// @hydro-local push_nil_ret vm_ptr *u8 user/milotic/runner_core.hydro 4074 1 0 0 8 7
-// @hydro-local push_nil_ret nargs u32 user/milotic/runner_core.hydro 4074 1 1 0 4 7
-// @hydro-local push_nil_ret vm *VmView user/milotic/runner_core.hydro 4075 1 2 0 8 6
-// @loc user/milotic/runner_core.hydro:4074
+// @hydro-local push_nil_ret vm_ptr *u8 runner_core.hydro 4084 1 0 0 8 7
+// @hydro-local push_nil_ret nargs u32 runner_core.hydro 4084 1 1 0 4 7
+// @hydro-local push_nil_ret vm *VmView runner_core.hydro 4085 1 2 0 8 6
+// @loc runner_core.hydro:4084
 align 4
 push_nil_ret:
     do
@@ -24624,10 +24690,10 @@ push_nil_ret:
             r_s0 := a0
             r_s1 := a1
             r_s1:32 := r_s1:32
-        // @loc user/milotic/runner_core.hydro:4075
+        // @loc runner_core.hydro:4085
             t0 := r_s0
             r_s2 := t0
-        // @loc user/milotic/runner_core.hydro:4076
+        // @loc runner_core.hydro:4086
             a0 := r_s2
             a1 := r_s1
             a2 = 0
@@ -24635,7 +24701,7 @@ push_nil_ret:
             t0 := r0
             a0 := t0
             invoke kcore.kval_set_nil
-        // @loc user/milotic/runner_core.hydro:4077
+        // @loc runner_core.hydro:4087
             t0 = 1
             r0 := t0
         .ret:
@@ -24643,13 +24709,13 @@ push_nil_ret:
         ret
     end
 
-// @hydro-local push_str_ret vm_ptr *u8 user/milotic/runner_core.hydro 4080 1 2 0 8 7
-// @hydro-local push_str_ret nargs u32 user/milotic/runner_core.hydro 4080 1 0 0 4 7
-// @hydro-local push_str_ret ptr const*u8 user/milotic/runner_core.hydro 4080 1 3 0 8 7
-// @hydro-local push_str_ret len u64 user/milotic/runner_core.hydro 4080 1 4 0 8 7
-// @hydro-local push_str_ret vm *VmView user/milotic/runner_core.hydro 4081 1 1 0 8 6
-// @hydro-local push_str_ret s *u8 user/milotic/runner_core.hydro 4086 0 0 0 8 2
-// @loc user/milotic/runner_core.hydro:4080
+// @hydro-local push_str_ret vm_ptr *u8 runner_core.hydro 4090 1 2 0 8 7
+// @hydro-local push_str_ret nargs u32 runner_core.hydro 4090 1 0 0 4 7
+// @hydro-local push_str_ret ptr const*u8 runner_core.hydro 4090 1 3 0 8 7
+// @hydro-local push_str_ret len u64 runner_core.hydro 4090 1 4 0 8 7
+// @hydro-local push_str_ret vm *VmView runner_core.hydro 4091 1 1 0 8 6
+// @hydro-local push_str_ret s *u8 runner_core.hydro 4096 0 0 0 8 2
+// @loc runner_core.hydro:4090
 align 4
 push_str_ret:
     do
@@ -24663,19 +24729,19 @@ push_str_ret:
             r_s0:32 := r_s0:32
             r_s3 := a2
             r_s4 := a3
-        // @loc user/milotic/runner_core.hydro:4081
+        // @loc runner_core.hydro:4091
             t0 := r_s2
             r_s1 := t0
-        // @loc user/milotic/runner_core.hydro:4082
+        // @loc runner_core.hydro:4092
             t0 := r_s3
             if t0 == 0 then
-                goto .L356
+                goto .L358
             end
             if r_s4 ~= 0 then
-                goto .L355
+                goto .L357
             end
-            .L356:
-        // @loc user/milotic/runner_core.hydro:4083
+            .L358:
+        // @loc runner_core.hydro:4093
             a0 := r_s1
             a1 := r_s0
             a2 = 0
@@ -24683,22 +24749,22 @@ push_str_ret:
             t0 := r0
             a0 := t0
             invoke kcore.kval_set_nil
-        // @loc user/milotic/runner_core.hydro:4084
+        // @loc runner_core.hydro:4094
             t0 = 1
             r0 := t0
             goto .ret
-            .L355:
-        // @loc user/milotic/runner_core.hydro:4086
+            .L357:
+        // @loc runner_core.hydro:4096
             a0 := r_s2
             a1 := r_s3
             a2 := r_s4
             invoke kcore.kstr_new
             t0 := r0
             mem64[stack + frame.l5] = t0
-        // @loc user/milotic/runner_core.hydro:4087
+        // @loc runner_core.hydro:4097
             t0 = mem64[stack + frame.l5]
             if t0 == 0 then
-        // @loc user/milotic/runner_core.hydro:4088
+        // @loc runner_core.hydro:4098
             a0 := r_s1
             a1 := r_s0
             a2 = 0
@@ -24706,12 +24772,12 @@ push_str_ret:
             t0 := r0
             a0 := t0
             invoke kcore.kval_set_nil
-        // @loc user/milotic/runner_core.hydro:4089
+        // @loc runner_core.hydro:4099
             t0 = 1
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:4091
+        // @loc runner_core.hydro:4101
             a0 := r_s1
             a1 := r_s0
             a2 = 0
@@ -24722,7 +24788,7 @@ push_str_ret:
             a1 := t0
             a0 = mem64[stack + frame.e0]
             invoke kcore.kval_set_str
-        // @loc user/milotic/runner_core.hydro:4092
+        // @loc runner_core.hydro:4102
             t0 = 1
             r0 := t0
         .ret:
@@ -24730,15 +24796,15 @@ push_str_ret:
         ret
     end
 
-// @hydro-local push_win_list_table vm_ptr *u8 user/milotic/runner_core.hydro 4095 1 1 0 8 7
-// @hydro-local push_win_list_table nargs u32 user/milotic/runner_core.hydro 4095 1 4 0 4 7
-// @hydro-local push_win_list_table ids_ptr const*u32 user/milotic/runner_core.hydro 4095 1 3 0 8 7
-// @hydro-local push_win_list_table count u32 user/milotic/runner_core.hydro 4095 0 0 0 4 3
-// @hydro-local push_win_list_table vm *VmView user/milotic/runner_core.hydro 4096 0 0 8 8 2
-// @hydro-local push_win_list_table tbl *u8 user/milotic/runner_core.hydro 4097 1 2 0 8 6
-// @hydro-local push_win_list_table iv KValView user/milotic/runner_core.hydro 4103 0 0 16 16 2
-// @hydro-local push_win_list_table i u32 user/milotic/runner_core.hydro 4104 1 0 0 4 4
-// @loc user/milotic/runner_core.hydro:4095
+// @hydro-local push_win_list_table vm_ptr *u8 runner_core.hydro 4105 1 1 0 8 7
+// @hydro-local push_win_list_table nargs u32 runner_core.hydro 4105 1 4 0 4 7
+// @hydro-local push_win_list_table ids_ptr const*u32 runner_core.hydro 4105 1 3 0 8 7
+// @hydro-local push_win_list_table count u32 runner_core.hydro 4105 0 0 0 4 3
+// @hydro-local push_win_list_table vm *VmView runner_core.hydro 4106 0 0 8 8 2
+// @hydro-local push_win_list_table tbl *u8 runner_core.hydro 4107 1 2 0 8 6
+// @hydro-local push_win_list_table iv KValView runner_core.hydro 4113 0 0 16 16 2
+// @hydro-local push_win_list_table i u32 runner_core.hydro 4114 1 0 0 4 4
+// @loc runner_core.hydro:4105
 align 4
 push_win_list_table:
     do
@@ -24754,20 +24820,20 @@ push_win_list_table:
             t0 := a3
             t0:32 := t0:32
             mem64[stack + frame.l3] = t0
-        // @loc user/milotic/runner_core.hydro:4096
+        // @loc runner_core.hydro:4106
             t0 := r_s1
             mem64[stack + frame.l4] = t0
-        // @loc user/milotic/runner_core.hydro:4097
+        // @loc runner_core.hydro:4107
             a0 := r_s1
             a1 = mem64[stack + frame.l3]
             a2 = 0
             invoke kcore.ktable_new
             t0 := r0
             r_s2 := t0
-        // @loc user/milotic/runner_core.hydro:4098
+        // @loc runner_core.hydro:4108
             t0 := r_s2
             if t0 == 0 then
-        // @loc user/milotic/runner_core.hydro:4099
+        // @loc runner_core.hydro:4109
             a0 = mem64[stack + frame.l4]
             a1 := r_s4
             a2 = 0
@@ -24775,33 +24841,33 @@ push_win_list_table:
             t0 := r0
             a0 := t0
             invoke kcore.kval_set_nil
-        // @loc user/milotic/runner_core.hydro:4100
+        // @loc runner_core.hydro:4110
             t0 = 1
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:4102
+        // @loc runner_core.hydro:4112
             a0 := r_s1
             a1 := r_s2
             invoke kcore.gc_push_root
-        // @loc user/milotic/runner_core.hydro:4103
-        // @loc user/milotic/runner_core.hydro:4104
+        // @loc runner_core.hydro:4113
+        // @loc runner_core.hydro:4114
             t0 = 0
             r_s0 := t0
             t0 = mem64[stack + frame.l3]
             mem64[stack + frame.e0] = t0
-            .L357:
+            .L359:
             t1 = mem64[stack + frame.e0]
             if r_s0 >=u t1 then
-                goto .L359
+                goto .L361
             end
-        // @loc user/milotic/runner_core.hydro:4105
+        // @loc runner_core.hydro:4115
             addr_stack @t0, frame.l6
             a0 := t0
             t0 = mem32[r_s3 + r_s0 * 4]
             a1 := t0
             invoke kcore.kval_set_int
-        // @loc user/milotic/runner_core.hydro:4106
+        // @loc runner_core.hydro:4116
             a0 := r_s1
             a1 := r_s2
             t0 := r_s0
@@ -24813,12 +24879,12 @@ push_win_list_table:
             invoke kcore.ktable_set_int
             t0 := r0
             t0 = sext32(t0)
-            .L358:
+            .L360:
             r_s0 += 1
             r_s0:32 := r_s0:32
-            goto .L357
-            .L359:
-        // @loc user/milotic/runner_core.hydro:4108
+            goto .L359
+            .L361:
+        // @loc runner_core.hydro:4118
             a0 = mem64[stack + frame.l4]
             a1 := r_s4
             a2 = 0
@@ -24829,11 +24895,11 @@ push_win_list_table:
             a1 := t0
             a0 = mem64[stack + frame.e0]
             invoke kcore.kval_set_table
-        // @loc user/milotic/runner_core.hydro:4109
+        // @loc runner_core.hydro:4119
             a0 := r_s1
             a1 = 1
             invoke kcore.gc_pop_roots
-        // @loc user/milotic/runner_core.hydro:4110
+        // @loc runner_core.hydro:4120
             t0 = 1
             r0 := t0
         .ret:
@@ -24841,38 +24907,38 @@ push_win_list_table:
         ret
     end
 
-// @hydro-local build_gmnu_from_lua vm_ptr *u8 user/milotic/runner_core.hydro 4115 1 0 0 8 7
-// @hydro-local build_gmnu_from_lua nargs u32 user/milotic/runner_core.hydro 4115 0 0 0 4 3
-// @hydro-local build_gmnu_from_lua b *gmenu.MenuBuilder user/milotic/runner_core.hydro 4115 0 0 8 8 3
-// @hydro-local build_gmnu_from_lua out_buf *u8 user/milotic/runner_core.hydro 4115 0 0 16 8 3
-// @hydro-local build_gmnu_from_lua out_cap u32 user/milotic/runner_core.hydro 4115 0 0 24 4 3
-// @hydro-local build_gmnu_from_lua vm *VmView user/milotic/runner_core.hydro 4117 0 0 32 8 2
-// @hydro-local build_gmnu_from_lua a0 *KValView user/milotic/runner_core.hydro 4118 0 0 40 8 2
-// @hydro-local build_gmnu_from_lua root_tbl *u8 user/milotic/runner_core.hydro 4123 0 0 48 8 2
-// @hydro-local build_gmnu_from_lua mcnt i64 user/milotic/runner_core.hydro 4124 0 0 56 8 2
-// @hydro-local build_gmnu_from_lua sv KValView user/milotic/runner_core.hydro 4127 0 0 64 16 2
-// @hydro-local build_gmnu_from_lua fv KValView user/milotic/runner_core.hydro 4128 0 0 80 16 2
-// @hydro-local build_gmnu_from_lua iv KValView user/milotic/runner_core.hydro 4129 0 0 96 16 2
-// @hydro-local build_gmnu_from_lua mi i64 user/milotic/runner_core.hydro 4130 0 0 112 8 2
-// @hydro-local build_gmnu_from_lua mtbl *u8 user/milotic/runner_core.hydro 4134 0 0 120 8 2
-// @hydro-local build_gmnu_from_lua sec_vis bool user/milotic/runner_core.hydro 4136 0 0 128 1 2
-// @hydro-local build_gmnu_from_lua tp const*u8 user/milotic/runner_core.hydro 4142 0 0 136 8 2
-// @hydro-local build_gmnu_from_lua tl u64 user/milotic/runner_core.hydro 4142 0 0 144 8 2
-// @hydro-local build_gmnu_from_lua sfl u32 user/milotic/runner_core.hydro 4144 0 0 152 4 2
-// @hydro-local build_gmnu_from_lua itbl *u8 user/milotic/runner_core.hydro 4152 0 0 160 8 2
-// @hydro-local build_gmnu_from_lua icnt i64 user/milotic/runner_core.hydro 4153 0 0 168 8 2
-// @hydro-local build_gmnu_from_lua ii i64 user/milotic/runner_core.hydro 4154 1 3 0 8 6
-// @hydro-local build_gmnu_from_lua row *u8 user/milotic/runner_core.hydro 4158 1 1 0 8 6
-// @hydro-local build_gmnu_from_lua row_vis bool user/milotic/runner_core.hydro 4159 1 4 0 1 6
-// @hydro-local build_gmnu_from_lua aid i64 user/milotic/runner_core.hydro 4168 0 0 176 8 2
-// @hydro-local build_gmnu_from_lua aok bool user/milotic/runner_core.hydro 4168 0 0 184 1 2
-// @hydro-local build_gmnu_from_lua lp const*u8 user/milotic/runner_core.hydro 4170 0 0 192 8 2
-// @hydro-local build_gmnu_from_lua ll u64 user/milotic/runner_core.hydro 4170 0 0 200 8 2
-// @hydro-local build_gmnu_from_lua scp const*u8 user/milotic/runner_core.hydro 4173 0 0 208 8 2
-// @hydro-local build_gmnu_from_lua scl u64 user/milotic/runner_core.hydro 4173 0 0 216 8 2
-// @hydro-local build_gmnu_from_lua ifl u32 user/milotic/runner_core.hydro 4175 1 2 0 4 6
-// @hydro-local build_gmnu_from_lua packed u64 user/milotic/runner_core.hydro 4188 0 0 224 8 2
-// @loc user/milotic/runner_core.hydro:4115
+// @hydro-local build_gmnu_from_lua vm_ptr *u8 runner_core.hydro 4125 1 0 0 8 7
+// @hydro-local build_gmnu_from_lua nargs u32 runner_core.hydro 4125 0 0 0 4 3
+// @hydro-local build_gmnu_from_lua b *gmenu.MenuBuilder runner_core.hydro 4125 0 0 8 8 3
+// @hydro-local build_gmnu_from_lua out_buf *u8 runner_core.hydro 4125 0 0 16 8 3
+// @hydro-local build_gmnu_from_lua out_cap u32 runner_core.hydro 4125 0 0 24 4 3
+// @hydro-local build_gmnu_from_lua vm *VmView runner_core.hydro 4127 0 0 32 8 2
+// @hydro-local build_gmnu_from_lua a0 *KValView runner_core.hydro 4128 0 0 40 8 2
+// @hydro-local build_gmnu_from_lua root_tbl *u8 runner_core.hydro 4133 0 0 48 8 2
+// @hydro-local build_gmnu_from_lua mcnt i64 runner_core.hydro 4134 0 0 56 8 2
+// @hydro-local build_gmnu_from_lua sv KValView runner_core.hydro 4137 0 0 64 16 2
+// @hydro-local build_gmnu_from_lua fv KValView runner_core.hydro 4138 0 0 80 16 2
+// @hydro-local build_gmnu_from_lua iv KValView runner_core.hydro 4139 0 0 96 16 2
+// @hydro-local build_gmnu_from_lua mi i64 runner_core.hydro 4140 0 0 112 8 2
+// @hydro-local build_gmnu_from_lua mtbl *u8 runner_core.hydro 4144 0 0 120 8 2
+// @hydro-local build_gmnu_from_lua sec_vis bool runner_core.hydro 4146 0 0 128 1 2
+// @hydro-local build_gmnu_from_lua tp const*u8 runner_core.hydro 4152 0 0 136 8 2
+// @hydro-local build_gmnu_from_lua tl u64 runner_core.hydro 4152 0 0 144 8 2
+// @hydro-local build_gmnu_from_lua sfl u32 runner_core.hydro 4154 0 0 152 4 2
+// @hydro-local build_gmnu_from_lua itbl *u8 runner_core.hydro 4162 0 0 160 8 2
+// @hydro-local build_gmnu_from_lua icnt i64 runner_core.hydro 4163 0 0 168 8 2
+// @hydro-local build_gmnu_from_lua ii i64 runner_core.hydro 4164 1 3 0 8 6
+// @hydro-local build_gmnu_from_lua row *u8 runner_core.hydro 4168 1 1 0 8 6
+// @hydro-local build_gmnu_from_lua row_vis bool runner_core.hydro 4169 1 4 0 1 6
+// @hydro-local build_gmnu_from_lua aid i64 runner_core.hydro 4178 0 0 176 8 2
+// @hydro-local build_gmnu_from_lua aok bool runner_core.hydro 4178 0 0 184 1 2
+// @hydro-local build_gmnu_from_lua lp const*u8 runner_core.hydro 4180 0 0 192 8 2
+// @hydro-local build_gmnu_from_lua ll u64 runner_core.hydro 4180 0 0 200 8 2
+// @hydro-local build_gmnu_from_lua scp const*u8 runner_core.hydro 4183 0 0 208 8 2
+// @hydro-local build_gmnu_from_lua scl u64 runner_core.hydro 4183 0 0 216 8 2
+// @hydro-local build_gmnu_from_lua ifl u32 runner_core.hydro 4185 1 2 0 4 6
+// @hydro-local build_gmnu_from_lua packed u64 runner_core.hydro 4198 0 0 224 8 2
+// @loc runner_core.hydro:4125
 align 4
 build_gmnu_from_lua:
     do
@@ -24896,100 +24962,100 @@ build_gmnu_from_lua:
             mem64[stack + frame.l1] = t0
             mem64[stack + frame.l2] = a2
             mem64[stack + frame.l3] = a3
-        // @loc user/milotic/runner_core.hydro:4116
+        // @loc runner_core.hydro:4126
             t0 = mem64[stack + frame.l1]
             if t0 <u 1 then
             t0 = 0
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:4117
+        // @loc runner_core.hydro:4127
             t0 := r_s0
             mem64[stack + frame.l5] = t0
-        // @loc user/milotic/runner_core.hydro:4118
+        // @loc runner_core.hydro:4128
             a0 = mem64[stack + frame.l5]
             a1 = mem64[stack + frame.l1]
             a2 = 0
             invoke arg_slot
             t0 := r0
             mem64[stack + frame.l6] = t0
-        // @loc user/milotic/runner_core.hydro:4119
+        // @loc runner_core.hydro:4129
             t0 = mem64[stack + frame.l6]
             t0 = mem32[t0]
             if t0 ~= 5 then
-                goto .L361
+                goto .L363
             end
             t0 = mem64[stack + frame.l6]
             t0 = mem64[t0 + 8]
             if t0 ~= 0 then
-                goto .L360
+                goto .L362
             end
-            .L361:
-        // @loc user/milotic/runner_core.hydro:4120
+            .L363:
+        // @loc runner_core.hydro:4130
             t0 = 0
             r0 := t0
             goto .ret
-            .L360:
-        // @loc user/milotic/runner_core.hydro:4122
+            .L362:
+        // @loc runner_core.hydro:4132
             a0 = mem64[stack + frame.l2]
             invoke gmenu.builder_reset
-        // @loc user/milotic/runner_core.hydro:4123
+        // @loc runner_core.hydro:4133
             t0 = mem64[stack + frame.l6]
             t0 = mem64[t0 + 8]
             mem64[stack + frame.l7] = t0
-        // @loc user/milotic/runner_core.hydro:4124
+        // @loc runner_core.hydro:4134
             a0 = mem64[stack + frame.l7]
             invoke kcore.ktable_len
             t0 := r0
             mem64[stack + frame.l8] = t0
-        // @loc user/milotic/runner_core.hydro:4125
+        // @loc runner_core.hydro:4135
             t0 = mem64[stack + frame.l8]
             if t0 <=s 0 then
             t0 = 0
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:4127
-        // @loc user/milotic/runner_core.hydro:4128
-        // @loc user/milotic/runner_core.hydro:4129
-        // @loc user/milotic/runner_core.hydro:4130
+        // @loc runner_core.hydro:4137
+        // @loc runner_core.hydro:4138
+        // @loc runner_core.hydro:4139
+        // @loc runner_core.hydro:4140
             t0 = 1
             mem64[stack + frame.l12] = t0
-        // @loc user/milotic/runner_core.hydro:4131
-            .L362:
+        // @loc runner_core.hydro:4141
+            .L364:
             t0 = mem64[stack + frame.l12]
             t1 = mem64[stack + frame.l8]
             if t0 >s t1 then
-                goto .L363
+                goto .L365
             end
-        // @loc user/milotic/runner_core.hydro:4132
+        // @loc runner_core.hydro:4142
             a0 = mem64[stack + frame.l7]
             a1 = mem64[stack + frame.l12]
             addr_stack @t0, frame.l9
             a2 := t0
             invoke kcore.ktable_get_int
-        // @loc user/milotic/runner_core.hydro:4133
+        // @loc runner_core.hydro:4143
             addr_stack @t0, frame.l9
             t0 = mem32[t0]
             if t0 ~= 5 then
-                goto .L364
+                goto .L366
             end
             addr_stack @t0, frame.l9
             t0 = mem64[t0 + 8]
             if t0 == 0 then
-                goto .L364
+                goto .L366
             end
-        // @loc user/milotic/runner_core.hydro:4134
+        // @loc runner_core.hydro:4144
             addr_stack @t0, frame.l9
             t0 = mem64[t0 + 8]
             mem64[stack + frame.l13] = t0
-        // @loc user/milotic/runner_core.hydro:4136
+        // @loc runner_core.hydro:4146
             t0 = 1
             mem64[stack + frame.l14] = t0
-        // @loc user/milotic/runner_core.hydro:4137
+        // @loc runner_core.hydro:4147
             a0 := r_s0
             a1 = mem64[stack + frame.l13]
-            addr.near @t0, _hstr_20676
+            addr.near @t0, _hstr_20734
             a2 := t0
             a3 = 7
             addr_stack @t0, frame.l10
@@ -25001,27 +25067,27 @@ build_gmnu_from_lua:
                 mov x4, @t0
             end
             invoke table_get_field
-        // @loc user/milotic/runner_core.hydro:4138
+        // @loc runner_core.hydro:4148
             addr_stack @t0, frame.l10
             t0 = mem32[t0]
             if t0 ~= 1 then
-                goto .L365
+                goto .L367
             end
             addr_stack @t0, frame.l10
             t0 = mem32[t0 + 4]
             if t0 ~= 0 then
-                goto .L365
+                goto .L367
             end
             t0 = 0
             mem64[stack + frame.l14] = t0
-            .L365:
-        // @loc user/milotic/runner_core.hydro:4140
+            .L367:
+        // @loc runner_core.hydro:4150
             t0 = mem64[stack + frame.l14]
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:4141
+        // @loc runner_core.hydro:4151
             a0 := r_s0
             a1 = mem64[stack + frame.l13]
-            addr.near @t0, _hstr_20701
+            addr.near @t0, _hstr_20759
             a2 := t0
             a3 = 5
             addr_stack @t0, frame.l10
@@ -25033,28 +25099,28 @@ build_gmnu_from_lua:
                 mov x4, @t0
             end
             invoke table_get_field
-        // @loc user/milotic/runner_core.hydro:4142
+        // @loc runner_core.hydro:4152
             addr_stack @t0, frame.l10
             a0 := t0
             invoke extract_str
             mem64[stack + frame.l15] = r0
             mem64[stack + frame.l16] = r1
-        // @loc user/milotic/runner_core.hydro:4143
+        // @loc runner_core.hydro:4153
             t0 = mem64[stack + frame.l15]
             if t0 == 0 then
-                goto .L366
+                goto .L368
             end
             t0 = mem64[stack + frame.l16]
             if t0 <=u 0 then
-                goto .L366
+                goto .L368
             end
-        // @loc user/milotic/runner_core.hydro:4144
+        // @loc runner_core.hydro:4154
             t0 = 0
             mem64[stack + frame.l17] = t0
-        // @loc user/milotic/runner_core.hydro:4145
+        // @loc runner_core.hydro:4155
             a0 := r_s0
             a1 = mem64[stack + frame.l13]
-            addr.near @t0, _hstr_20729
+            addr.near @t0, _hstr_20787
             a2 := t0
             a3 = 9
             addr_stack @t0, frame.l10
@@ -25066,23 +25132,23 @@ build_gmnu_from_lua:
                 mov x4, @t0
             end
             invoke table_get_field
-        // @loc user/milotic/runner_core.hydro:4146
+        // @loc runner_core.hydro:4156
             addr_stack @t0, frame.l10
             t0 = mem32[t0]
             if t0 ~= 1 then
-                goto .L367
+                goto .L369
             end
             addr_stack @t0, frame.l10
             t0 = mem32[t0 + 4]
             if t0 == 0 then
-                goto .L367
+                goto .L369
             end
-        // @loc user/milotic/runner_core.hydro:4147
+        // @loc runner_core.hydro:4157
             t0 = 1
             t0:32 := t0:32
             mem64[stack + frame.l17] = t0
-            .L367:
-        // @loc user/milotic/runner_core.hydro:4149
+            .L369:
+        // @loc runner_core.hydro:4159
             a0 = mem64[stack + frame.l2]
             a1 = mem64[stack + frame.l15]
             t0 = mem64[stack + frame.l16]
@@ -25093,10 +25159,10 @@ build_gmnu_from_lua:
             t0 := r0
             t0:32 := t0:32
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:4150
+        // @loc runner_core.hydro:4160
             a0 := r_s0
             a1 = mem64[stack + frame.l13]
-            addr.near @t0, _hstr_20767
+            addr.near @t0, _hstr_20825
             a2 := t0
             a3 = 5
             addr_stack @t0, frame.l10
@@ -25108,61 +25174,61 @@ build_gmnu_from_lua:
                 mov x4, @t0
             end
             invoke table_get_field
-        // @loc user/milotic/runner_core.hydro:4151
+        // @loc runner_core.hydro:4161
             addr_stack @t0, frame.l10
             t0 = mem32[t0]
             if t0 ~= 5 then
-                goto .L368
+                goto .L370
             end
             addr_stack @t0, frame.l10
             t0 = mem64[t0 + 8]
             if t0 == 0 then
-                goto .L368
+                goto .L370
             end
-        // @loc user/milotic/runner_core.hydro:4152
+        // @loc runner_core.hydro:4162
             addr_stack @t0, frame.l10
             t0 = mem64[t0 + 8]
             mem64[stack + frame.l18] = t0
-        // @loc user/milotic/runner_core.hydro:4153
+        // @loc runner_core.hydro:4163
             a0 = mem64[stack + frame.l18]
             invoke kcore.ktable_len
             t0 := r0
             mem64[stack + frame.l19] = t0
-        // @loc user/milotic/runner_core.hydro:4154
+        // @loc runner_core.hydro:4164
             r_s3 = 1
-        // @loc user/milotic/runner_core.hydro:4155
-            .L369:
+        // @loc runner_core.hydro:4165
+            .L371:
             t0 = mem64[stack + frame.l19]
             if r_s3 >s t0 then
-                goto .L370
+                goto .L372
             end
-        // @loc user/milotic/runner_core.hydro:4156
+        // @loc runner_core.hydro:4166
             a0 = mem64[stack + frame.l18]
             a1 := r_s3
             addr_stack @t0, frame.l11
             a2 := t0
             invoke kcore.ktable_get_int
-        // @loc user/milotic/runner_core.hydro:4157
+        // @loc runner_core.hydro:4167
             addr_stack @t0, frame.l11
             t0 = mem32[t0]
             if t0 ~= 5 then
-                goto .L371
+                goto .L373
             end
             addr_stack @t0, frame.l11
             t0 = mem64[t0 + 8]
             if t0 == 0 then
-                goto .L371
+                goto .L373
             end
-        // @loc user/milotic/runner_core.hydro:4158
+        // @loc runner_core.hydro:4168
             addr_stack @t0, frame.l11
             t0 = mem64[t0 + 8]
             r_s1 := t0
-        // @loc user/milotic/runner_core.hydro:4159
+        // @loc runner_core.hydro:4169
             r_s4 = 1
-        // @loc user/milotic/runner_core.hydro:4160
+        // @loc runner_core.hydro:4170
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_20839
+            addr.near @t0, _hstr_20897
             a2 := t0
             a3 = 7
             addr_stack @t0, frame.l10
@@ -25174,25 +25240,25 @@ build_gmnu_from_lua:
                 mov x4, @t0
             end
             invoke table_get_field
-        // @loc user/milotic/runner_core.hydro:4161
+        // @loc runner_core.hydro:4171
             addr_stack @t0, frame.l10
             t0 = mem32[t0]
             if t0 ~= 1 then
-                goto .L372
+                goto .L374
             end
             addr_stack @t0, frame.l10
             t0 = mem32[t0 + 4]
             if t0 ~= 0 then
-                goto .L372
+                goto .L374
             end
             r_s4 = 0
-            .L372:
-        // @loc user/milotic/runner_core.hydro:4162
+            .L374:
+        // @loc runner_core.hydro:4172
             if r_s4 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:4163
+        // @loc runner_core.hydro:4173
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_20864
+            addr.near @t0, _hstr_20922
             a2 := t0
             a3 = 9
             addr_stack @t0, frame.l10
@@ -25204,28 +25270,28 @@ build_gmnu_from_lua:
                 mov x4, @t0
             end
             invoke table_get_field
-        // @loc user/milotic/runner_core.hydro:4164
+        // @loc runner_core.hydro:4174
             addr_stack @t0, frame.l10
             t0 = mem32[t0]
             if t0 ~= 1 then
-                goto .L373
+                goto .L375
             end
             addr_stack @t0, frame.l10
             t0 = mem32[t0 + 4]
             if t0 == 0 then
-                goto .L373
+                goto .L375
             end
-        // @loc user/milotic/runner_core.hydro:4165
+        // @loc runner_core.hydro:4175
             a0 = mem64[stack + frame.l2]
             invoke gmenu.builder_add_separator
             t0 := r0
             t0:32 := t0:32
-            goto .L374
-            .L373:
-        // @loc user/milotic/runner_core.hydro:4167
+            goto .L376
+            .L375:
+        // @loc runner_core.hydro:4177
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_20889
+            addr.near @t0, _hstr_20947
             a2 := t0
             a3 = 2
             addr_stack @t0, frame.l10
@@ -25237,16 +25303,16 @@ build_gmnu_from_lua:
                 mov x4, @t0
             end
             invoke table_get_field
-        // @loc user/milotic/runner_core.hydro:4168
+        // @loc runner_core.hydro:4178
             addr_stack @t0, frame.l10
             a0 := t0
             invoke extract_int
             mem64[stack + frame.l23] = r0
             mem64[stack + frame.l24] = r1
-        // @loc user/milotic/runner_core.hydro:4169
+        // @loc runner_core.hydro:4179
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_20904
+            addr.near @t0, _hstr_20962
             a2 := t0
             a3 = 5
             addr_stack @t0, frame.l10
@@ -25258,33 +25324,33 @@ build_gmnu_from_lua:
                 mov x4, @t0
             end
             invoke table_get_field
-        // @loc user/milotic/runner_core.hydro:4170
+        // @loc runner_core.hydro:4180
             addr_stack @t0, frame.l10
             a0 := t0
             invoke extract_str
             mem64[stack + frame.l25] = r0
             mem64[stack + frame.l26] = r1
-        // @loc user/milotic/runner_core.hydro:4171
+        // @loc runner_core.hydro:4181
             t0 = mem64[stack + frame.l24]
             if t0 == 0 then
-                goto .L375
+                goto .L377
             end
             t0 = mem64[stack + frame.l23]
             if t0 <=s 0 then
-                goto .L375
+                goto .L377
             end
             t0 = mem64[stack + frame.l25]
             if t0 == 0 then
-                goto .L375
+                goto .L377
             end
             t0 = mem64[stack + frame.l26]
             if t0 <=u 0 then
-                goto .L375
+                goto .L377
             end
-        // @loc user/milotic/runner_core.hydro:4172
+        // @loc runner_core.hydro:4182
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_20935
+            addr.near @t0, _hstr_20993
             a2 := t0
             a3 = 8
             addr_stack @t0, frame.l10
@@ -25296,26 +25362,26 @@ build_gmnu_from_lua:
                 mov x4, @t0
             end
             invoke table_get_field
-        // @loc user/milotic/runner_core.hydro:4173
+        // @loc runner_core.hydro:4183
             addr_stack @t0, frame.l10
             a0 := t0
             invoke extract_str
             mem64[stack + frame.l27] = r0
             mem64[stack + frame.l28] = r1
-        // @loc user/milotic/runner_core.hydro:4174
+        // @loc runner_core.hydro:4184
             t0 = mem64[stack + frame.l27]
             if t0 == 0 then
             t0 = 0
             mem64[stack + frame.l28] = t0
             end
-        // @loc user/milotic/runner_core.hydro:4175
+        // @loc runner_core.hydro:4185
             t0 = 1
             t0:32 := t0:32
             r_s2 := t0
-        // @loc user/milotic/runner_core.hydro:4176
+        // @loc runner_core.hydro:4186
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_20966
+            addr.near @t0, _hstr_21024
             a2 := t0
             a3 = 7
             addr_stack @t0, frame.l10
@@ -25327,24 +25393,24 @@ build_gmnu_from_lua:
                 mov x4, @t0
             end
             invoke table_get_field
-        // @loc user/milotic/runner_core.hydro:4177
+        // @loc runner_core.hydro:4187
             addr_stack @t0, frame.l10
             t0 = mem32[t0]
             if t0 ~= 1 then
-                goto .L376
+                goto .L378
             end
             addr_stack @t0, frame.l10
             t0 = mem32[t0 + 4]
             if t0 ~= 0 then
-                goto .L376
+                goto .L378
             end
-        // @loc user/milotic/runner_core.hydro:4178
+        // @loc runner_core.hydro:4188
             r_s2 = 0
-            .L376:
-        // @loc user/milotic/runner_core.hydro:4180
+            .L378:
+        // @loc runner_core.hydro:4190
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_20989
+            addr.near @t0, _hstr_21047
             a2 := t0
             a3 = 7
             addr_stack @t0, frame.l10
@@ -25356,26 +25422,26 @@ build_gmnu_from_lua:
                 mov x4, @t0
             end
             invoke table_get_field
-        // @loc user/milotic/runner_core.hydro:4181
+        // @loc runner_core.hydro:4191
             addr_stack @t0, frame.l10
             t0 = mem32[t0]
             if t0 ~= 1 then
-                goto .L377
+                goto .L379
             end
             addr_stack @t0, frame.l10
             t0 = mem32[t0 + 4]
             if t0 == 0 then
-                goto .L377
+                goto .L379
             end
-        // @loc user/milotic/runner_core.hydro:4182
+        // @loc runner_core.hydro:4192
             t0 = 2
             t0:32 := t0:32
             r_s2 |= t0
-            .L377:
-        // @loc user/milotic/runner_core.hydro:4184
+            .L379:
+        // @loc runner_core.hydro:4194
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_21015
+            addr.near @t0, _hstr_21073
             a2 := t0
             a3 = 11
             addr_stack @t0, frame.l10
@@ -25387,23 +25453,23 @@ build_gmnu_from_lua:
                 mov x4, @t0
             end
             invoke table_get_field
-        // @loc user/milotic/runner_core.hydro:4185
+        // @loc runner_core.hydro:4195
             addr_stack @t0, frame.l10
             t0 = mem32[t0]
             if t0 ~= 1 then
-                goto .L378
+                goto .L380
             end
             addr_stack @t0, frame.l10
             t0 = mem32[t0 + 4]
             if t0 == 0 then
-                goto .L378
+                goto .L380
             end
-        // @loc user/milotic/runner_core.hydro:4186
+        // @loc runner_core.hydro:4196
             t0 = 8
             t0:32 := t0:32
             r_s2 |= t0
-            .L378:
-        // @loc user/milotic/runner_core.hydro:4188
+            .L380:
+        // @loc runner_core.hydro:4198
             t0 := r_s2
             t0 <<= 32
             mem64[stack + frame.e0] = t0
@@ -25414,7 +25480,7 @@ build_gmnu_from_lua:
             t0 = mem64[stack + frame.e0]
             t0 |= t1
             mem64[stack + frame.l30] = t0
-        // @loc user/milotic/runner_core.hydro:4189
+        // @loc runner_core.hydro:4199
             a0 = mem64[stack + frame.l2]
             t0 = mem64[stack + frame.l23]
             t0:32 := t0:32
@@ -25442,26 +25508,26 @@ build_gmnu_from_lua:
             invoke gmenu.builder_add_item
             t0 := r0
             t0:32 := t0:32
-            .L375:
-            .L374:
+            .L377:
+            .L376:
             end
-            .L371:
-        // @loc user/milotic/runner_core.hydro:4194
+            .L373:
+        // @loc runner_core.hydro:4204
             r_s3 += 1
-            goto .L369
+            goto .L371
+            .L372:
             .L370:
+            end
             .L368:
             end
             .L366:
-            end
-            .L364:
-        // @loc user/milotic/runner_core.hydro:4201
+        // @loc runner_core.hydro:4211
             t0 = mem64[stack + frame.l12]
             t0 += 1
             mem64[stack + frame.l12] = t0
-            goto .L362
-            .L363:
-        // @loc user/milotic/runner_core.hydro:4203
+            goto .L364
+            .L365:
+        // @loc runner_core.hydro:4213
             a0 = mem64[stack + frame.l2]
             a1 = mem64[stack + frame.l3]
             a2 = mem64[stack + frame.l4]
@@ -25471,17 +25537,17 @@ build_gmnu_from_lua:
         ret
     end
 
-// @hydro-local handle_edit_action runner *RunnerState user/milotic/runner_core.hydro 4207 1 0 0 8 7
-// @hydro-local handle_edit_action verb_ptr const*u8 user/milotic/runner_core.hydro 4207 1 1 0 8 7
-// @hydro-local handle_edit_action verb_len u64 user/milotic/runner_core.hydro 4207 1 2 0 8 7
-// @hydro-local handle_edit_action f_id i32 user/milotic/runner_core.hydro 4209 0 0 0 4 2
-// @hydro-local handle_edit_action n const*mtypes.Node user/milotic/runner_core.hydro 4211 0 0 8 8 2
-// @hydro-local handle_edit_action hid u32 user/milotic/runner_core.hydro 4216 1 3 0 4 6
-// @hydro-local handle_edit_action ev_kind u32 user/milotic/runner_core.hydro 4222 0 0 16 4 2
-// @hydro-local handle_edit_action rc u32 user/milotic/runner_core.hydro 4223 0 0 24 4 2
-// @hydro-local handle_edit_action src const*u8 user/milotic/runner_core.hydro 4225 0 0 32 8 2
-// @hydro-local handle_edit_action slen u64 user/milotic/runner_core.hydro 4226 1 4 0 8 6
-// @loc user/milotic/runner_core.hydro:4207
+// @hydro-local handle_edit_action runner *RunnerState runner_core.hydro 4217 1 0 0 8 7
+// @hydro-local handle_edit_action verb_ptr const*u8 runner_core.hydro 4217 1 1 0 8 7
+// @hydro-local handle_edit_action verb_len u64 runner_core.hydro 4217 1 2 0 8 7
+// @hydro-local handle_edit_action f_id i32 runner_core.hydro 4219 0 0 0 4 2
+// @hydro-local handle_edit_action n const*mtypes.Node runner_core.hydro 4221 0 0 8 8 2
+// @hydro-local handle_edit_action hid u32 runner_core.hydro 4226 1 3 0 4 6
+// @hydro-local handle_edit_action ev_kind u32 runner_core.hydro 4232 0 0 16 4 2
+// @hydro-local handle_edit_action rc u32 runner_core.hydro 4233 0 0 24 4 2
+// @hydro-local handle_edit_action src const*u8 runner_core.hydro 4235 0 0 32 8 2
+// @hydro-local handle_edit_action slen u64 runner_core.hydro 4236 1 4 0 8 6
+// @loc runner_core.hydro:4217
 align 4
 handle_edit_action:
     do
@@ -25493,59 +25559,59 @@ handle_edit_action:
             r_s0 := a0
             r_s1 := a1
             r_s2 := a2
-        // @loc user/milotic/runner_core.hydro:4208
+        // @loc runner_core.hydro:4218
             t0 := r_s1
             if t0 == 0 then
-                goto .L380
+                goto .L382
             end
             if r_s2 ~= 0 then
-                goto .L379
+                goto .L381
             end
-            .L380:
+            .L382:
             t0 = 0
             r0 := t0
             goto .ret
-            .L379:
-        // @loc user/milotic/runner_core.hydro:4209
+            .L381:
+        // @loc runner_core.hydro:4219
             t0 := r_s0
             t0 = smem32[t0 + 44]
             mem64[stack + frame.l3] = t0
-        // @loc user/milotic/runner_core.hydro:4210
+        // @loc runner_core.hydro:4220
             t0 = mem64[stack + frame.l3]
             if t0 <s 0 then
             t0 = 0
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:4211
+        // @loc runner_core.hydro:4221
             t0 := r_s0
             a0 := t0
             a1 = mem64[stack + frame.l3]
             invoke mtypes.node_const
             t0 := r0
             mem64[stack + frame.l4] = t0
-        // @loc user/milotic/runner_core.hydro:4212
+        // @loc runner_core.hydro:4222
             t0 = mem64[stack + frame.l4]
             t0 = mem8[t0 + 24]
             if t0 == 16 then
-                goto .L381
+                goto .L383
             end
             t0 = mem64[stack + frame.l4]
             t0 = mem8[t0 + 24]
             if t0 == 17 then
-                goto .L381
+                goto .L383
             end
-        // @loc user/milotic/runner_core.hydro:4213
+        // @loc runner_core.hydro:4223
             t0 = 0
             r0 := t0
             goto .ret
-            .L381:
-        // @loc user/milotic/runner_core.hydro:4216
+            .L383:
+        // @loc runner_core.hydro:4226
             r_s3 = 0
-        // @loc user/milotic/runner_core.hydro:4217
+        // @loc runner_core.hydro:4227
             a0 := r_s1
             a1 := r_s2
-            addr.near @t0, _hstr_21160
+            addr.near @t0, _hstr_21218
             a2 := t0
             a3 = 3
             invoke mtypes.bytes_equal
@@ -25553,10 +25619,10 @@ handle_edit_action:
             if t0 ~= 0 then
             r_s3 = 27
             else
-        // @loc user/milotic/runner_core.hydro:4218
+        // @loc runner_core.hydro:4228
             a0 := r_s1
             a1 := r_s2
-            addr.near @t0, _hstr_21171
+            addr.near @t0, _hstr_21229
             a2 := t0
             a3 = 4
             invoke mtypes.bytes_equal
@@ -25564,10 +25630,10 @@ handle_edit_action:
             if t0 ~= 0 then
             r_s3 = 6
             else
-        // @loc user/milotic/runner_core.hydro:4219
+        // @loc runner_core.hydro:4229
             a0 := r_s1
             a1 := r_s2
-            addr.near @t0, _hstr_21182
+            addr.near @t0, _hstr_21240
             a2 := t0
             a3 = 5
             invoke mtypes.bytes_equal
@@ -25575,10 +25641,10 @@ handle_edit_action:
             if t0 ~= 0 then
             r_s3 = 25
             else
-        // @loc user/milotic/runner_core.hydro:4220
+        // @loc runner_core.hydro:4230
             a0 := r_s1
             a1 := r_s2
-            addr.near @t0, _hstr_21193
+            addr.near @t0, _hstr_21251
             a2 := t0
             a3 = 10
             invoke mtypes.bytes_equal
@@ -25586,7 +25652,7 @@ handle_edit_action:
             if t0 ~= 0 then
             r_s3 = 4
             else
-        // @loc user/milotic/runner_core.hydro:4221
+        // @loc runner_core.hydro:4231
             t0 = 0
             r0 := t0
             goto .ret
@@ -25594,7 +25660,7 @@ handle_edit_action:
             end
             end
             end
-        // @loc user/milotic/runner_core.hydro:4222
+        // @loc runner_core.hydro:4232
             t0 := r_s0
             a0 := t0
             a1 := r_s3
@@ -25612,13 +25678,13 @@ handle_edit_action:
             t0 := r0
             t0:32 := t0:32
             mem64[stack + frame.l6] = t0
-        // @loc user/milotic/runner_core.hydro:4223
+        // @loc runner_core.hydro:4233
             t0 = 1
             mem64[stack + frame.l7] = t0
-        // @loc user/milotic/runner_core.hydro:4224
+        // @loc runner_core.hydro:4234
             t0 = mem64[stack + frame.l6]
             if t0 == 15 then
-        // @loc user/milotic/runner_core.hydro:4225
+        // @loc runner_core.hydro:4235
             t0 := r_s0
             a0 := t0
             t0 := r_s0
@@ -25627,18 +25693,18 @@ handle_edit_action:
             invoke mtypes.span_ptr
             t0 := r0
             mem64[stack + frame.l8] = t0
-        // @loc user/milotic/runner_core.hydro:4226
+        // @loc runner_core.hydro:4236
             t0 := r_s0
             t0 += 160
             t0 = mem32[t0 + 4]
             r_s4 := t0
-        // @loc user/milotic/runner_core.hydro:4227
+        // @loc runner_core.hydro:4237
             if r_s4 >u 1024 then
             r_s4 = 1024
             end
-        // @loc user/milotic/runner_core.hydro:4228
+        // @loc runner_core.hydro:4238
             if r_s4 >u 0 then
-        // @loc user/milotic/runner_core.hydro:4229
+        // @loc runner_core.hydro:4239
             t0 := r_s0
             t1 = 12864
             t0 += t1
@@ -25650,42 +25716,42 @@ handle_edit_action:
             a1 = mem64[stack + frame.l8]
             a2 := r_s4
             invoke copy_bytes
-        // @loc user/milotic/runner_core.hydro:4230
+        // @loc runner_core.hydro:4240
             t0 := r_s4
             t0:32 := t0:32
             mem32[r_s0 + 12856] = t0
-        // @loc user/milotic/runner_core.hydro:4231
+        // @loc runner_core.hydro:4241
             t0 = 1
             mem32[r_s0 + 12848] = t0
             end
-        // @loc user/milotic/runner_core.hydro:4233
+        // @loc runner_core.hydro:4243
             t0 := r_s0
             t0 += 464
             t0 = mem32[t0 + 12]
             if t0 == 1 then
-        // @loc user/milotic/runner_core.hydro:4234
+        // @loc runner_core.hydro:4244
             t0 = 2
             mem64[stack + frame.l7] = t0
             end
             else
-        // @loc user/milotic/runner_core.hydro:4236
+        // @loc runner_core.hydro:4246
             t0 = mem64[stack + frame.l6]
             if t0 == 16 then
-        // @loc user/milotic/runner_core.hydro:4237
+        // @loc runner_core.hydro:4247
             t0 = 1
             mem32[r_s0 + 12852] = t0
             end
             end
-        // @loc user/milotic/runner_core.hydro:4239
+        // @loc runner_core.hydro:4249
             t0 = 1
             mem32[r_s0 + 12672] = t0
-        // @loc user/milotic/runner_core.hydro:4240
+        // @loc runner_core.hydro:4250
             t0 = 1
             mem32[r_s0 + 12676] = t0
-        // @loc user/milotic/runner_core.hydro:4241
+        // @loc runner_core.hydro:4251
             t0 = 1
             mem32[r_s0 + 12680] = t0
-        // @loc user/milotic/runner_core.hydro:4242
+        // @loc runner_core.hydro:4252
             t0 = mem64[stack + frame.l7]
             r0 := t0
         .ret:
@@ -25693,12 +25759,12 @@ handle_edit_action:
         ret
     end
 
-// @hydro-local format_menu_action_callback win_id u32 user/milotic/runner_core.hydro 4245 1 3 0 4 7
-// @hydro-local format_menu_action_callback action_id u32 user/milotic/runner_core.hydro 4245 1 4 0 4 7
-// @hydro-local format_menu_action_callback out_buf *u8 user/milotic/runner_core.hydro 4245 1 1 0 8 7
-// @hydro-local format_menu_action_callback out_cap u64 user/milotic/runner_core.hydro 4245 1 2 0 8 7
-// @hydro-local format_menu_action_callback pos u64 user/milotic/runner_core.hydro 4246 1 0 0 8 6
-// @loc user/milotic/runner_core.hydro:4245
+// @hydro-local format_menu_action_callback win_id u32 runner_core.hydro 4255 1 3 0 4 7
+// @hydro-local format_menu_action_callback action_id u32 runner_core.hydro 4255 1 4 0 4 7
+// @hydro-local format_menu_action_callback out_buf *u8 runner_core.hydro 4255 1 1 0 8 7
+// @hydro-local format_menu_action_callback out_cap u64 runner_core.hydro 4255 1 2 0 8 7
+// @hydro-local format_menu_action_callback pos u64 runner_core.hydro 4256 1 0 0 8 6
+// @loc runner_core.hydro:4255
 align 4
 format_menu_action_callback:
     do
@@ -25713,13 +25779,13 @@ format_menu_action_callback:
             r_s4:32 := r_s4:32
             r_s1 := a2
             r_s2 := a3
-        // @loc user/milotic/runner_core.hydro:4246
+        // @loc runner_core.hydro:4256
             r_s0 = 0
-        // @loc user/milotic/runner_core.hydro:4247
+        // @loc runner_core.hydro:4257
             a0 := r_s1
             a1 := r_s0
             a2 := r_s2
-            addr.near @t0, _hstr_21337
+            addr.near @t0, _hstr_21395
             a3 := t0
             t0 = 50
             if_abi win64_x64
@@ -25732,7 +25798,7 @@ format_menu_action_callback:
             invoke buf_append
             t0 := r0
             r_s0 := t0
-        // @loc user/milotic/runner_core.hydro:4248
+        // @loc runner_core.hydro:4258
             a0 := r_s1
             a1 := r_s0
             a2 := r_s2
@@ -25741,11 +25807,11 @@ format_menu_action_callback:
             invoke buf_append_i64
             t0 := r0
             r_s0 := t0
-        // @loc user/milotic/runner_core.hydro:4249
+        // @loc runner_core.hydro:4259
             a0 := r_s1
             a1 := r_s0
             a2 := r_s2
-            addr.near @t0, _hstr_21356
+            addr.near @t0, _hstr_21414
             a3 := t0
             t0 = 1
             if_abi win64_x64
@@ -25758,7 +25824,7 @@ format_menu_action_callback:
             invoke buf_append
             t0 := r0
             r_s0 := t0
-        // @loc user/milotic/runner_core.hydro:4250
+        // @loc runner_core.hydro:4260
             a0 := r_s1
             a1 := r_s0
             a2 := r_s2
@@ -25767,11 +25833,11 @@ format_menu_action_callback:
             invoke buf_append_i64
             t0 := r0
             r_s0 := t0
-        // @loc user/milotic/runner_core.hydro:4251
+        // @loc runner_core.hydro:4261
             a0 := r_s1
             a1 := r_s0
             a2 := r_s2
-            addr.near @t0, _hstr_21375
+            addr.near @t0, _hstr_21433
             a3 := t0
             t0 = 5
             if_abi win64_x64
@@ -25784,7 +25850,7 @@ format_menu_action_callback:
             invoke buf_append
             t0 := r0
             r_s0 := t0
-        // @loc user/milotic/runner_core.hydro:4252
+        // @loc runner_core.hydro:4262
             t0 := r_s0
             r0 := t0
         .ret:
@@ -25792,11 +25858,11 @@ format_menu_action_callback:
         ret
     end
 
-// @hydro-local format_win_close_callback win_id u32 user/milotic/runner_core.hydro 4255 1 3 0 4 7
-// @hydro-local format_win_close_callback out_buf *u8 user/milotic/runner_core.hydro 4255 1 1 0 8 7
-// @hydro-local format_win_close_callback out_cap u64 user/milotic/runner_core.hydro 4255 1 2 0 8 7
-// @hydro-local format_win_close_callback pos u64 user/milotic/runner_core.hydro 4256 1 0 0 8 6
-// @loc user/milotic/runner_core.hydro:4255
+// @hydro-local format_win_close_callback win_id u32 runner_core.hydro 4265 1 3 0 4 7
+// @hydro-local format_win_close_callback out_buf *u8 runner_core.hydro 4265 1 1 0 8 7
+// @hydro-local format_win_close_callback out_cap u64 runner_core.hydro 4265 1 2 0 8 7
+// @hydro-local format_win_close_callback pos u64 runner_core.hydro 4266 1 0 0 8 6
+// @loc runner_core.hydro:4265
 align 4
 format_win_close_callback:
     do
@@ -25809,13 +25875,13 @@ format_win_close_callback:
             r_s3:32 := r_s3:32
             r_s1 := a1
             r_s2 := a2
-        // @loc user/milotic/runner_core.hydro:4256
+        // @loc runner_core.hydro:4266
             r_s0 = 0
-        // @loc user/milotic/runner_core.hydro:4257
+        // @loc runner_core.hydro:4267
             a0 := r_s1
             a1 := r_s0
             a2 := r_s2
-            addr.near @t0, _hstr_21399
+            addr.near @t0, _hstr_21457
             a3 := t0
             t0 = 48
             if_abi win64_x64
@@ -25828,7 +25894,7 @@ format_win_close_callback:
             invoke buf_append
             t0 := r0
             r_s0 := t0
-        // @loc user/milotic/runner_core.hydro:4258
+        // @loc runner_core.hydro:4268
             a0 := r_s1
             a1 := r_s0
             a2 := r_s2
@@ -25837,11 +25903,11 @@ format_win_close_callback:
             invoke buf_append_i64
             t0 := r0
             r_s0 := t0
-        // @loc user/milotic/runner_core.hydro:4259
+        // @loc runner_core.hydro:4269
             a0 := r_s1
             a1 := r_s0
             a2 := r_s2
-            addr.near @t0, _hstr_21418
+            addr.near @t0, _hstr_21476
             a3 := t0
             t0 = 5
             if_abi win64_x64
@@ -25854,7 +25920,7 @@ format_win_close_callback:
             invoke buf_append
             t0 := r0
             r_s0 := t0
-        // @loc user/milotic/runner_core.hydro:4260
+        // @loc runner_core.hydro:4270
             t0 := r_s0
             r0 := t0
         .ret:
@@ -25862,14 +25928,14 @@ format_win_close_callback:
         ret
     end
 
-// @hydro-local path_touches_applications path_ptr const*u8 user/milotic/runner_core.hydro 4263 1 3 0 8 7
-// @hydro-local path_touches_applications path_len u64 user/milotic/runner_core.hydro 4263 1 4 0 8 7
-// @hydro-local path_touches_applications s u64 user/milotic/runner_core.hydro 4265 1 1 0 8 6
-// @hydro-local path_touches_applications rem u64 user/milotic/runner_core.hydro 4267 0 0 0 8 2
-// @hydro-local path_touches_applications want const*u8 user/milotic/runner_core.hydro 4270 0 0 8 8 2
-// @hydro-local path_touches_applications i u64 user/milotic/runner_core.hydro 4271 1 2 0 8 4
-// @hydro-local path_touches_applications c u8 user/milotic/runner_core.hydro 4272 1 0 0 1 6
-// @loc user/milotic/runner_core.hydro:4263
+// @hydro-local path_touches_applications path_ptr const*u8 runner_core.hydro 4273 1 3 0 8 7
+// @hydro-local path_touches_applications path_len u64 runner_core.hydro 4273 1 4 0 8 7
+// @hydro-local path_touches_applications s u64 runner_core.hydro 4275 1 1 0 8 6
+// @hydro-local path_touches_applications rem u64 runner_core.hydro 4277 0 0 0 8 2
+// @hydro-local path_touches_applications want const*u8 runner_core.hydro 4280 0 0 8 8 2
+// @hydro-local path_touches_applications i u64 runner_core.hydro 4281 1 2 0 8 4
+// @hydro-local path_touches_applications c u8 runner_core.hydro 4282 1 0 0 1 6
+// @loc runner_core.hydro:4273
 align 4
 path_touches_applications:
     do
@@ -25880,75 +25946,75 @@ path_touches_applications:
         frame save abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l3: u64, l4: u64, e0: u64, e1: u64), align 16
             r_s3 := a0
             r_s4 := a1
-        // @loc user/milotic/runner_core.hydro:4264
+        // @loc runner_core.hydro:4274
             t0 := r_s3
             if t0 == 0 then
-                goto .L383
+                goto .L385
             end
             if r_s4 ~= 0 then
-                goto .L382
+                goto .L384
             end
-            .L383:
+            .L385:
             t0 = 0
             r0 := t0
             goto .ret
-            .L382:
-        // @loc user/milotic/runner_core.hydro:4265
-            r_s1 = 0
-        // @loc user/milotic/runner_core.hydro:4266
             .L384:
+        // @loc runner_core.hydro:4275
+            r_s1 = 0
+        // @loc runner_core.hydro:4276
+            .L386:
             if r_s1 >=u r_s4 then
-                goto .L385
+                goto .L387
             end
             t0 = mem8[r_s3 + r_s1]
             if t0 ~= 47 then
-                goto .L385
+                goto .L387
             end
             r_s1 += 1
-            goto .L384
-            .L385:
-        // @loc user/milotic/runner_core.hydro:4267
+            goto .L386
+            .L387:
+        // @loc runner_core.hydro:4277
             t0 := r_s4
             t0 -= r_s1
             mem64[stack + frame.l3] = t0
-        // @loc user/milotic/runner_core.hydro:4268
+        // @loc runner_core.hydro:4278
             t0 = mem64[stack + frame.l3]
             if t0 <u 12 then
             t0 = 0
             r0 := t0
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:4270
-            addr.near @t0, _hstr_21476
+        // @loc runner_core.hydro:4280
+            addr.near @t0, _hstr_21534
             mem64[stack + frame.l4] = t0
-        // @loc user/milotic/runner_core.hydro:4271
+        // @loc runner_core.hydro:4281
             t0 = 0
             r_s2 := t0
             t0 = 12
             mem64[stack + frame.e0] = t0
-            .L386:
+            .L388:
             t1 = mem64[stack + frame.e0]
             if r_s2 >=u t1 then
-                goto .L388
+                goto .L390
             end
-        // @loc user/milotic/runner_core.hydro:4272
+        // @loc runner_core.hydro:4282
             t0 := r_s1
             t0 += r_s2
             t0 = mem8[r_s3 + t0]
             r_s0 := t0
-        // @loc user/milotic/runner_core.hydro:4273
+        // @loc runner_core.hydro:4283
             if r_s0 <u 65 then
-                goto .L389
+                goto .L391
             end
             if r_s0 >u 90 then
-                goto .L389
+                goto .L391
             end
             t0 := r_s0
             t0 += 32
             t0 = zext8(t0)
             r_s0 := t0
-            .L389:
-        // @loc user/milotic/runner_core.hydro:4274
+            .L391:
+        // @loc runner_core.hydro:4284
             t1 = mem64[stack + frame.l4]
             t0 = mem8[t1 + r_s2]
             if r_s0 ~= t0 then
@@ -25956,28 +26022,28 @@ path_touches_applications:
             r0 := t0
             goto .ret
             end
-            .L387:
+            .L389:
             r_s2 += 1
-            goto .L386
-            .L388:
-        // @loc user/milotic/runner_core.hydro:4276
+            goto .L388
+            .L390:
+        // @loc runner_core.hydro:4286
             t0 = mem64[stack + frame.l3]
             if t0 == 12 then
-                goto .L391
+                goto .L393
             end
             t0 := r_s1
             t0 += 12
             t0 = mem8[r_s3 + t0]
             if t0 ~= 47 then
-                goto .L390
+                goto .L392
             end
-            .L391:
-        // @loc user/milotic/runner_core.hydro:4277
+            .L393:
+        // @loc runner_core.hydro:4287
             t0 = 1
             r0 := t0
             goto .ret
-            .L390:
-        // @loc user/milotic/runner_core.hydro:4279
+            .L392:
+        // @loc runner_core.hydro:4289
             t0 = 0
             r0 := t0
         .ret:
@@ -25985,28 +26051,28 @@ path_touches_applications:
         ret
     end
 
-// @hydro-local extract_picker_open_args vm_ptr *u8 user/milotic/runner_core.hydro 4284 0 0 0 8 3
-// @hydro-local extract_picker_open_args nargs u32 user/milotic/runner_core.hydro 4284 0 0 8 4 3
-// @hydro-local extract_picker_open_args out *PickerOpenArgs user/milotic/runner_core.hydro 4284 1 0 0 8 7
-// @hydro-local extract_picker_open_args vm *VmView user/milotic/runner_core.hydro 4298 0 0 16 8 2
-// @hydro-local extract_picker_open_args a0 const*KValView user/milotic/runner_core.hydro 4301 0 0 24 8 2
-// @hydro-local extract_picker_open_args mp const*u8 user/milotic/runner_core.hydro 4302 0 0 32 8 2
-// @hydro-local extract_picker_open_args ml u64 user/milotic/runner_core.hydro 4302 0 0 40 8 2
-// @hydro-local extract_picker_open_args mv i64 user/milotic/runner_core.hydro 4312 0 0 48 8 2
-// @hydro-local extract_picker_open_args ok_m bool user/milotic/runner_core.hydro 4312 0 0 56 1 2
-// @hydro-local extract_picker_open_args dp const*u8 user/milotic/runner_core.hydro 4326 0 0 64 8 2
-// @hydro-local extract_picker_open_args dl u64 user/milotic/runner_core.hydro 4326 0 0 72 8 2
-// @hydro-local extract_picker_open_args i u64 user/milotic/runner_core.hydro 4329 1 1 0 8 4
-// @hydro-local extract_picker_open_args np const*u8 user/milotic/runner_core.hydro 4336 0 0 80 8 2
-// @hydro-local extract_picker_open_args nl u64 user/milotic/runner_core.hydro 4336 0 0 88 8 2
-// @hydro-local extract_picker_open_args i u64 user/milotic/runner_core.hydro 4339 1 2 0 8 4
-// @hydro-local extract_picker_open_args cp const*u8 user/milotic/runner_core.hydro 4346 0 0 96 8 2
-// @hydro-local extract_picker_open_args cl u64 user/milotic/runner_core.hydro 4346 0 0 104 8 2
-// @hydro-local extract_picker_open_args i u64 user/milotic/runner_core.hydro 4349 1 3 0 8 4
-// @hydro-local extract_picker_open_args tp const*u8 user/milotic/runner_core.hydro 4356 0 0 112 8 2
-// @hydro-local extract_picker_open_args tl u64 user/milotic/runner_core.hydro 4356 0 0 120 8 2
-// @hydro-local extract_picker_open_args i u64 user/milotic/runner_core.hydro 4359 1 4 0 8 4
-// @loc user/milotic/runner_core.hydro:4284
+// @hydro-local extract_picker_open_args vm_ptr *u8 runner_core.hydro 4294 0 0 0 8 3
+// @hydro-local extract_picker_open_args nargs u32 runner_core.hydro 4294 0 0 8 4 3
+// @hydro-local extract_picker_open_args out *PickerOpenArgs runner_core.hydro 4294 1 0 0 8 7
+// @hydro-local extract_picker_open_args vm *VmView runner_core.hydro 4308 0 0 16 8 2
+// @hydro-local extract_picker_open_args a0 const*KValView runner_core.hydro 4311 0 0 24 8 2
+// @hydro-local extract_picker_open_args mp const*u8 runner_core.hydro 4312 0 0 32 8 2
+// @hydro-local extract_picker_open_args ml u64 runner_core.hydro 4312 0 0 40 8 2
+// @hydro-local extract_picker_open_args mv i64 runner_core.hydro 4322 0 0 48 8 2
+// @hydro-local extract_picker_open_args ok_m bool runner_core.hydro 4322 0 0 56 1 2
+// @hydro-local extract_picker_open_args dp const*u8 runner_core.hydro 4336 0 0 64 8 2
+// @hydro-local extract_picker_open_args dl u64 runner_core.hydro 4336 0 0 72 8 2
+// @hydro-local extract_picker_open_args i u64 runner_core.hydro 4339 1 1 0 8 4
+// @hydro-local extract_picker_open_args np const*u8 runner_core.hydro 4346 0 0 80 8 2
+// @hydro-local extract_picker_open_args nl u64 runner_core.hydro 4346 0 0 88 8 2
+// @hydro-local extract_picker_open_args i u64 runner_core.hydro 4349 1 2 0 8 4
+// @hydro-local extract_picker_open_args cp const*u8 runner_core.hydro 4356 0 0 96 8 2
+// @hydro-local extract_picker_open_args cl u64 runner_core.hydro 4356 0 0 104 8 2
+// @hydro-local extract_picker_open_args i u64 runner_core.hydro 4359 1 3 0 8 4
+// @hydro-local extract_picker_open_args tp const*u8 runner_core.hydro 4366 0 0 112 8 2
+// @hydro-local extract_picker_open_args tl u64 runner_core.hydro 4366 0 0 120 8 2
+// @hydro-local extract_picker_open_args i u64 runner_core.hydro 4369 1 4 0 8 4
+// @loc runner_core.hydro:4294
 align 4
 extract_picker_open_args:
     do
@@ -26020,30 +26086,30 @@ extract_picker_open_args:
             t0:32 := t0:32
             mem64[stack + frame.l1] = t0
             r_s0 := a2
-        // @loc user/milotic/runner_core.hydro:4285
+        // @loc runner_core.hydro:4295
             t0 := r_s0
             if t0 == 0 then
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:4286
+        // @loc runner_core.hydro:4296
             t0 = 0
             mem32[r_s0] = t0
-        // @loc user/milotic/runner_core.hydro:4287
+        // @loc runner_core.hydro:4297
             t0 = 0
             mem32[r_s0 + 4] = t0
-        // @loc user/milotic/runner_core.hydro:4288
+        // @loc runner_core.hydro:4298
             t0 = 0
             mem32[r_s0 + 8] = t0
-        // @loc user/milotic/runner_core.hydro:4289
+        // @loc runner_core.hydro:4299
             t0 = 0
             mem32[r_s0 + 12] = t0
-        // @loc user/milotic/runner_core.hydro:4290
+        // @loc runner_core.hydro:4300
             t0 = 0
             mem32[r_s0 + 16] = t0
-        // @loc user/milotic/runner_core.hydro:4291
+        // @loc runner_core.hydro:4301
             t0 = 0
             mem32[r_s0 + 20] = t0
-        // @loc user/milotic/runner_core.hydro:4292
+        // @loc runner_core.hydro:4302
             t0 := r_s0
             t0 += 24
             mem64[stack + frame.e0] = t0
@@ -26054,7 +26120,7 @@ extract_picker_open_args:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc user/milotic/runner_core.hydro:4293
+        // @loc runner_core.hydro:4303
             t0 := r_s0
             t0 += 280
             mem64[stack + frame.e0] = t0
@@ -26065,7 +26131,7 @@ extract_picker_open_args:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc user/milotic/runner_core.hydro:4294
+        // @loc runner_core.hydro:4304
             t0 := r_s0
             t0 += 408
             mem64[stack + frame.e0] = t0
@@ -26076,7 +26142,7 @@ extract_picker_open_args:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc user/milotic/runner_core.hydro:4295
+        // @loc runner_core.hydro:4305
             t0 := r_s0
             t0 += 472
             mem64[stack + frame.e0] = t0
@@ -26087,119 +26153,119 @@ extract_picker_open_args:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc user/milotic/runner_core.hydro:4297
+        // @loc runner_core.hydro:4307
             t0 = mem64[stack + frame.l0]
             if t0 == 0 then
             goto .ret
             end
-        // @loc user/milotic/runner_core.hydro:4298
+        // @loc runner_core.hydro:4308
             t0 = mem64[stack + frame.l0]
             mem64[stack + frame.l3] = t0
-        // @loc user/milotic/runner_core.hydro:4300
+        // @loc runner_core.hydro:4310
             t0 = mem64[stack + frame.l1]
             if t0 >=u 1 then
-        // @loc user/milotic/runner_core.hydro:4301
+        // @loc runner_core.hydro:4311
             a0 = mem64[stack + frame.l3]
             a1 = mem64[stack + frame.l1]
             a2 = 0
             invoke arg_slot
             t0 := r0
             mem64[stack + frame.l4] = t0
-        // @loc user/milotic/runner_core.hydro:4302
+        // @loc runner_core.hydro:4312
             a0 = mem64[stack + frame.l4]
             invoke extract_str
             mem64[stack + frame.l5] = r0
             mem64[stack + frame.l6] = r1
-        // @loc user/milotic/runner_core.hydro:4303
+        // @loc runner_core.hydro:4313
             t0 = mem64[stack + frame.l5]
             if t0 == 0 then
-                goto .L392
+                goto .L394
             end
             t0 = mem64[stack + frame.l6]
             if t0 <=u 0 then
-                goto .L392
+                goto .L394
             end
-        // @loc user/milotic/runner_core.hydro:4304
+        // @loc runner_core.hydro:4314
             a0 = mem64[stack + frame.l5]
             a1 = mem64[stack + frame.l6]
-            addr.near @t0, _hstr_21641
+            addr.near @t0, _hstr_21699
             a2 := t0
             a3 = 4
             invoke mtypes.bytes_equal
             t0 := r0
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:4305
+        // @loc runner_core.hydro:4315
             t0 = 2
             mem32[r_s0] = t0
             else
-        // @loc user/milotic/runner_core.hydro:4306
+        // @loc runner_core.hydro:4316
             a0 = mem64[stack + frame.l5]
             a1 = mem64[stack + frame.l6]
-            addr.near @t0, _hstr_21653
+            addr.near @t0, _hstr_21711
             a2 := t0
             a3 = 6
             invoke mtypes.bytes_equal
             t0 := r0
             if t0 ~= 0 then
-                goto .L394
+                goto .L396
             end
             a0 = mem64[stack + frame.l5]
             a1 = mem64[stack + frame.l6]
-            addr.near @t0, _hstr_21660
+            addr.near @t0, _hstr_21718
             a2 := t0
             a3 = 3
             invoke mtypes.bytes_equal
             t0 := r0
             if t0 == 0 then
-                goto .L393
+                goto .L395
             end
-            .L394:
-        // @loc user/milotic/runner_core.hydro:4307
+            .L396:
+        // @loc runner_core.hydro:4317
             t0 = 1
             mem32[r_s0] = t0
-            goto .L395
-            .L393:
-        // @loc user/milotic/runner_core.hydro:4309
+            goto .L397
+            .L395:
+        // @loc runner_core.hydro:4319
             t0 = 0
             mem32[r_s0] = t0
-            .L395:
+            .L397:
             end
-            goto .L396
-            .L392:
-        // @loc user/milotic/runner_core.hydro:4312
+            goto .L398
+            .L394:
+        // @loc runner_core.hydro:4322
             a0 = mem64[stack + frame.l4]
             invoke extract_int
             mem64[stack + frame.l7] = r0
             mem64[stack + frame.l8] = r1
-        // @loc user/milotic/runner_core.hydro:4313
+        // @loc runner_core.hydro:4323
             t0 = mem64[stack + frame.l8]
             if t0 ~= 0 then
-        // @loc user/milotic/runner_core.hydro:4314
+        // @loc runner_core.hydro:4324
             t0 = mem64[stack + frame.l7]
             if t0 == 1 then
-        // @loc user/milotic/runner_core.hydro:4315
+        // @loc runner_core.hydro:4325
             t0 = 2
             mem32[r_s0] = t0
             else
-        // @loc user/milotic/runner_core.hydro:4316
+        // @loc runner_core.hydro:4326
             t0 = mem64[stack + frame.l7]
             if t0 == 2 then
-        // @loc user/milotic/runner_core.hydro:4317
+        // @loc runner_core.hydro:4327
             t0 = 1
             mem32[r_s0] = t0
             else
-        // @loc user/milotic/runner_core.hydro:4319
+        // @loc runner_core.hydro:4329
             t0 = 0
             mem32[r_s0] = t0
             end
             end
             end
-            .L396:
+            .L398:
             end
-        // @loc user/milotic/runner_core.hydro:4325
+        // @loc runner_core.hydro:4335
             t0 = mem64[stack + frame.l1]
             if t0 >=u 2 then
-        // @loc user/milotic/runner_core.hydro:4326
+        // @loc runner_core.hydro:4336
             a0 = mem64[stack + frame.l3]
             a1 = mem64[stack + frame.l1]
             a2 = 1
@@ -26209,30 +26275,30 @@ extract_picker_open_args:
             invoke extract_str
             mem64[stack + frame.l9] = r0
             mem64[stack + frame.l10] = r1
-        // @loc user/milotic/runner_core.hydro:4327
+        // @loc runner_core.hydro:4337
             t0 = mem64[stack + frame.l9]
             if t0 == 0 then
-                goto .L397
+                goto .L399
             end
             t0 = mem64[stack + frame.l10]
             if t0 <=u 0 then
-                goto .L397
+                goto .L399
             end
-        // @loc user/milotic/runner_core.hydro:4328
+        // @loc runner_core.hydro:4338
             t0 = mem64[stack + frame.l10]
             if t0 >u 255 then
             t0 = 255
             mem64[stack + frame.l10] = t0
             end
-        // @loc user/milotic/runner_core.hydro:4329
+        // @loc runner_core.hydro:4339
             t0 = 0
             r_s1 := t0
             t0 = mem64[stack + frame.l10]
             mem64[stack + frame.e0] = t0
-            .L398:
+            .L400:
             t1 = mem64[stack + frame.e0]
             if r_s1 >=u t1 then
-                goto .L400
+                goto .L402
             end
             t0 := r_s0
             t0 += 24
@@ -26245,11 +26311,11 @@ extract_picker_open_args:
             t0 = mem8[t1 + r_s1]
             t1 = mem64[stack + frame.e1]
             mem8[t1] = t0
-            .L399:
+            .L401:
             r_s1 += 1
-            goto .L398
-            .L400:
-        // @loc user/milotic/runner_core.hydro:4330
+            goto .L400
+            .L402:
+        // @loc runner_core.hydro:4340
             t0 := r_s0
             t0 += 24
             mem64[stack + frame.e0] = t0
@@ -26260,16 +26326,16 @@ extract_picker_open_args:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc user/milotic/runner_core.hydro:4331
+        // @loc runner_core.hydro:4341
             t0 = mem64[stack + frame.l10]
             t0:32 := t0:32
             mem32[r_s0 + 4] = t0
-            .L397:
+            .L399:
             end
-        // @loc user/milotic/runner_core.hydro:4335
+        // @loc runner_core.hydro:4345
             t0 = mem64[stack + frame.l1]
             if t0 >=u 3 then
-        // @loc user/milotic/runner_core.hydro:4336
+        // @loc runner_core.hydro:4346
             a0 = mem64[stack + frame.l3]
             a1 = mem64[stack + frame.l1]
             a2 = 2
@@ -26279,30 +26345,30 @@ extract_picker_open_args:
             invoke extract_str
             mem64[stack + frame.l12] = r0
             mem64[stack + frame.l13] = r1
-        // @loc user/milotic/runner_core.hydro:4337
+        // @loc runner_core.hydro:4347
             t0 = mem64[stack + frame.l12]
             if t0 == 0 then
-                goto .L401
+                goto .L403
             end
             t0 = mem64[stack + frame.l13]
             if t0 <=u 0 then
-                goto .L401
+                goto .L403
             end
-        // @loc user/milotic/runner_core.hydro:4338
+        // @loc runner_core.hydro:4348
             t0 = mem64[stack + frame.l13]
             if t0 >u 127 then
             t0 = 127
             mem64[stack + frame.l13] = t0
             end
-        // @loc user/milotic/runner_core.hydro:4339
+        // @loc runner_core.hydro:4349
             t0 = 0
             r_s2 := t0
             t0 = mem64[stack + frame.l13]
             mem64[stack + frame.e0] = t0
-            .L402:
+            .L404:
             t1 = mem64[stack + frame.e0]
             if r_s2 >=u t1 then
-                goto .L404
+                goto .L406
             end
             t0 := r_s0
             t0 += 280
@@ -26315,11 +26381,11 @@ extract_picker_open_args:
             t0 = mem8[t1 + r_s2]
             t1 = mem64[stack + frame.e1]
             mem8[t1] = t0
-            .L403:
+            .L405:
             r_s2 += 1
-            goto .L402
-            .L404:
-        // @loc user/milotic/runner_core.hydro:4340
+            goto .L404
+            .L406:
+        // @loc runner_core.hydro:4350
             t0 := r_s0
             t0 += 280
             mem64[stack + frame.e0] = t0
@@ -26330,16 +26396,16 @@ extract_picker_open_args:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc user/milotic/runner_core.hydro:4341
+        // @loc runner_core.hydro:4351
             t0 = mem64[stack + frame.l13]
             t0:32 := t0:32
             mem32[r_s0 + 8] = t0
-            .L401:
+            .L403:
             end
-        // @loc user/milotic/runner_core.hydro:4345
+        // @loc runner_core.hydro:4355
             t0 = mem64[stack + frame.l1]
             if t0 >=u 4 then
-        // @loc user/milotic/runner_core.hydro:4346
+        // @loc runner_core.hydro:4356
             a0 = mem64[stack + frame.l3]
             a1 = mem64[stack + frame.l1]
             a2 = 3
@@ -26349,30 +26415,30 @@ extract_picker_open_args:
             invoke extract_str
             mem64[stack + frame.l15] = r0
             mem64[stack + frame.l16] = r1
-        // @loc user/milotic/runner_core.hydro:4347
+        // @loc runner_core.hydro:4357
             t0 = mem64[stack + frame.l15]
             if t0 == 0 then
-                goto .L405
+                goto .L407
             end
             t0 = mem64[stack + frame.l16]
             if t0 <=u 0 then
-                goto .L405
+                goto .L407
             end
-        // @loc user/milotic/runner_core.hydro:4348
+        // @loc runner_core.hydro:4358
             t0 = mem64[stack + frame.l16]
             if t0 >u 63 then
             t0 = 63
             mem64[stack + frame.l16] = t0
             end
-        // @loc user/milotic/runner_core.hydro:4349
+        // @loc runner_core.hydro:4359
             t0 = 0
             r_s3 := t0
             t0 = mem64[stack + frame.l16]
             mem64[stack + frame.e0] = t0
-            .L406:
+            .L408:
             t1 = mem64[stack + frame.e0]
             if r_s3 >=u t1 then
-                goto .L408
+                goto .L410
             end
             t0 := r_s0
             t0 += 408
@@ -26385,11 +26451,11 @@ extract_picker_open_args:
             t0 = mem8[t1 + r_s3]
             t1 = mem64[stack + frame.e1]
             mem8[t1] = t0
-            .L407:
+            .L409:
             r_s3 += 1
-            goto .L406
-            .L408:
-        // @loc user/milotic/runner_core.hydro:4350
+            goto .L408
+            .L410:
+        // @loc runner_core.hydro:4360
             t0 := r_s0
             t0 += 408
             mem64[stack + frame.e0] = t0
@@ -26400,16 +26466,16 @@ extract_picker_open_args:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc user/milotic/runner_core.hydro:4351
+        // @loc runner_core.hydro:4361
             t0 = mem64[stack + frame.l16]
             t0:32 := t0:32
             mem32[r_s0 + 12] = t0
-            .L405:
+            .L407:
             end
-        // @loc user/milotic/runner_core.hydro:4355
+        // @loc runner_core.hydro:4365
             t0 = mem64[stack + frame.l1]
             if t0 >=u 5 then
-        // @loc user/milotic/runner_core.hydro:4356
+        // @loc runner_core.hydro:4366
             a0 = mem64[stack + frame.l3]
             a1 = mem64[stack + frame.l1]
             a2 = 4
@@ -26419,30 +26485,30 @@ extract_picker_open_args:
             invoke extract_str
             mem64[stack + frame.l18] = r0
             mem64[stack + frame.l19] = r1
-        // @loc user/milotic/runner_core.hydro:4357
+        // @loc runner_core.hydro:4367
             t0 = mem64[stack + frame.l18]
             if t0 == 0 then
-                goto .L409
+                goto .L411
             end
             t0 = mem64[stack + frame.l19]
             if t0 <=u 0 then
-                goto .L409
+                goto .L411
             end
-        // @loc user/milotic/runner_core.hydro:4358
+        // @loc runner_core.hydro:4368
             t0 = mem64[stack + frame.l19]
             if t0 >u 47 then
             t0 = 47
             mem64[stack + frame.l19] = t0
             end
-        // @loc user/milotic/runner_core.hydro:4359
+        // @loc runner_core.hydro:4369
             t0 = 0
             r_s4 := t0
             t0 = mem64[stack + frame.l19]
             mem64[stack + frame.e0] = t0
-            .L410:
+            .L412:
             t1 = mem64[stack + frame.e0]
             if r_s4 >=u t1 then
-                goto .L412
+                goto .L414
             end
             t0 := r_s0
             t0 += 472
@@ -26455,11 +26521,11 @@ extract_picker_open_args:
             t0 = mem8[t1 + r_s4]
             t1 = mem64[stack + frame.e1]
             mem8[t1] = t0
-            .L411:
+            .L413:
             r_s4 += 1
-            goto .L410
-            .L412:
-        // @loc user/milotic/runner_core.hydro:4360
+            goto .L412
+            .L414:
+        // @loc runner_core.hydro:4370
             t0 := r_s0
             t0 += 472
             mem64[stack + frame.e0] = t0
@@ -26470,25 +26536,25 @@ extract_picker_open_args:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc user/milotic/runner_core.hydro:4361
+        // @loc runner_core.hydro:4371
             t0 = mem64[stack + frame.l19]
             t0:32 := t0:32
             mem32[r_s0 + 16] = t0
-            .L409:
+            .L411:
             end
         .ret:
         end
         ret
     end
 
-// @hydro-local format_picker_callback cb_ptr const*u8 user/milotic/runner_core.hydro 4366 1 3 0 8 7
-// @hydro-local format_picker_callback cb_len u32 user/milotic/runner_core.hydro 4366 1 4 0 4 7
-// @hydro-local format_picker_callback path_ptr const*u8 user/milotic/runner_core.hydro 4366 0 0 0 8 3
-// @hydro-local format_picker_callback path_len u32 user/milotic/runner_core.hydro 4366 0 0 8 4 3
-// @hydro-local format_picker_callback out_buf *u8 user/milotic/runner_core.hydro 4366 1 1 0 8 7
-// @hydro-local format_picker_callback out_cap u64 user/milotic/runner_core.hydro 4366 1 2 0 8 7
-// @hydro-local format_picker_callback p u64 user/milotic/runner_core.hydro 4369 1 0 0 8 6
-// @loc user/milotic/runner_core.hydro:4366
+// @hydro-local format_picker_callback cb_ptr const*u8 runner_core.hydro 4376 1 3 0 8 7
+// @hydro-local format_picker_callback cb_len u32 runner_core.hydro 4376 1 4 0 4 7
+// @hydro-local format_picker_callback path_ptr const*u8 runner_core.hydro 4376 0 0 0 8 3
+// @hydro-local format_picker_callback path_len u32 runner_core.hydro 4376 0 0 8 4 3
+// @hydro-local format_picker_callback out_buf *u8 runner_core.hydro 4376 1 1 0 8 7
+// @hydro-local format_picker_callback out_cap u64 runner_core.hydro 4376 1 2 0 8 7
+// @hydro-local format_picker_callback p u64 runner_core.hydro 4379 1 0 0 8 6
+// @loc runner_core.hydro:4376
 align 4
 format_picker_callback:
     do
@@ -26517,39 +26583,39 @@ format_picker_callback:
             t0 := a3
             t0:32 := t0:32
             mem64[stack + frame.l3] = t0
-        // @loc user/milotic/runner_core.hydro:4367
+        // @loc runner_core.hydro:4377
             t0 := r_s3
             if t0 == 0 then
-                goto .L414
+                goto .L416
             end
             if r_s4 ~= 0 then
-                goto .L413
+                goto .L415
             end
-            .L414:
+            .L416:
             t0 = 0
             r0 := t0
             goto .ret
-            .L413:
-        // @loc user/milotic/runner_core.hydro:4368
+            .L415:
+        // @loc runner_core.hydro:4378
             a0 := r_s3
             t0 := r_s4
             a1 := t0
             invoke is_valid_lua_ident
             t0 := r0
             if t0 ~= 0 then
-                goto .L415
+                goto .L417
             end
             t0 = 0
             r0 := t0
             goto .ret
-            .L415:
-        // @loc user/milotic/runner_core.hydro:4369
+            .L417:
+        // @loc runner_core.hydro:4379
             r_s0 = 0
-        // @loc user/milotic/runner_core.hydro:4370
+        // @loc runner_core.hydro:4380
             a0 := r_s1
             a1 := r_s0
             a2 := r_s2
-            addr.near @t0, _hstr_21988
+            addr.near @t0, _hstr_22046
             a3 := t0
             t0 = 8
             if_abi win64_x64
@@ -26562,7 +26628,7 @@ format_picker_callback:
             invoke buf_append
             t0 := r0
             r_s0 := t0
-        // @loc user/milotic/runner_core.hydro:4371
+        // @loc runner_core.hydro:4381
             a0 := r_s1
             a1 := r_s0
             a2 := r_s2
@@ -26578,11 +26644,11 @@ format_picker_callback:
             invoke buf_append
             t0 := r0
             r_s0 := t0
-        // @loc user/milotic/runner_core.hydro:4372
+        // @loc runner_core.hydro:4382
             a0 := r_s1
             a1 := r_s0
             a2 := r_s2
-            addr.near @t0, _hstr_22008
+            addr.near @t0, _hstr_22066
             a3 := t0
             t0 = 21
             if_abi win64_x64
@@ -26595,7 +26661,7 @@ format_picker_callback:
             invoke buf_append
             t0 := r0
             r_s0 := t0
-        // @loc user/milotic/runner_core.hydro:4373
+        // @loc runner_core.hydro:4383
             a0 := r_s1
             a1 := r_s0
             a2 := r_s2
@@ -26611,20 +26677,20 @@ format_picker_callback:
             invoke buf_append
             t0 := r0
             r_s0 := t0
-        // @loc user/milotic/runner_core.hydro:4374
+        // @loc runner_core.hydro:4384
             t0 = mem64[stack + frame.l2]
             if t0 == 0 then
-                goto .L416
+                goto .L418
             end
             t0 = mem64[stack + frame.l3]
             if t0 <=u 0 then
-                goto .L416
+                goto .L418
             end
-        // @loc user/milotic/runner_core.hydro:4375
+        // @loc runner_core.hydro:4385
             a0 := r_s1
             a1 := r_s0
             a2 := r_s2
-            addr.near @t0, _hstr_22038
+            addr.near @t0, _hstr_22096
             a3 := t0
             t0 = 2
             if_abi win64_x64
@@ -26637,7 +26703,7 @@ format_picker_callback:
             invoke buf_append
             t0 := r0
             r_s0 := t0
-        // @loc user/milotic/runner_core.hydro:4376
+        // @loc runner_core.hydro:4386
             a0 := r_s1
             a1 := r_s0
             a2 := r_s2
@@ -26653,11 +26719,11 @@ format_picker_callback:
             invoke buf_append_lua_escaped
             t0 := r0
             r_s0 := t0
-        // @loc user/milotic/runner_core.hydro:4377
+        // @loc runner_core.hydro:4387
             a0 := r_s1
             a1 := r_s0
             a2 := r_s2
-            addr.near @t0, _hstr_22058
+            addr.near @t0, _hstr_22116
             a3 := t0
             t0 = 6
             if_abi win64_x64
@@ -26670,13 +26736,13 @@ format_picker_callback:
             invoke buf_append
             t0 := r0
             r_s0 := t0
-            goto .L417
-            .L416:
-        // @loc user/milotic/runner_core.hydro:4379
+            goto .L419
+            .L418:
+        // @loc runner_core.hydro:4389
             a0 := r_s1
             a1 := r_s0
             a2 := r_s2
-            addr.near @t0, _hstr_22068
+            addr.near @t0, _hstr_22126
             a3 := t0
             t0 = 9
             if_abi win64_x64
@@ -26689,8 +26755,8 @@ format_picker_callback:
             invoke buf_append
             t0 := r0
             r_s0 := t0
-            .L417:
-        // @loc user/milotic/runner_core.hydro:4381
+            .L419:
+        // @loc runner_core.hydro:4391
             t0 := r_s0
             r0 := t0
         .ret:
@@ -26735,601 +26801,601 @@ _hstr_3321:
     byte "hidden", 0
 _hstr_3347:
     byte " ", 0
-_hstr_6233:
+_hstr_6291:
     byte "if type(on_prefs_changed) == ", 34, "function", 34, " then on_prefs_changed(", 0
-_hstr_6424:
+_hstr_6482:
     byte ") end", 0
-_hstr_7217:
+_hstr_7275:
     byte "right", 0
-_hstr_7228:
+_hstr_7286:
     byte "left", 0
-_hstr_7404:
+_hstr_7462:
     byte "scene", 0
-_hstr_7431:
+_hstr_7489:
     byte "style", 0
-_hstr_7444:
+_hstr_7502:
     byte "wallpaper", 0
-_hstr_7457:
+_hstr_7515:
     byte "dock", 0
-_hstr_7470:
+_hstr_7528:
     byte "night_light", 0
-_hstr_7483:
+_hstr_7541:
     byte "scale", 0
-_hstr_7496:
+_hstr_7554:
     byte "hot_corners", 0
-_hstr_7562:
+_hstr_7620:
     byte "theme", 0
-_hstr_7589:
+_hstr_7647:
     byte "light", 0
-_hstr_7601:
+_hstr_7659:
     byte "dark", 0
-_hstr_7613:
+_hstr_7671:
     byte "auto", 0
-_hstr_7653:
+_hstr_7711:
     byte "accent", 0
-_hstr_7679:
+_hstr_7737:
     byte "auto", 0
-_hstr_7721:
+_hstr_7779:
     byte "wallpaper_kind", 0
-_hstr_7748:
+_hstr_7806:
     byte "solid", 0
-_hstr_7760:
+_hstr_7818:
     byte "image", 0
-_hstr_7767:
+_hstr_7825:
     byte "auto", 0
-_hstr_7807:
+_hstr_7865:
     byte "solid_argb", 0
-_hstr_7831:
-    byte "wallpaper_fit", 0
-_hstr_7858:
-    byte "centered", 0
-_hstr_7870:
-    byte "spanned", 0
-_hstr_7882:
-    byte "zoom", 0
 _hstr_7889:
-    byte "cover", 0
-_hstr_7930:
-    byte "dim_wallpaper", 0
-_hstr_7940:
-    byte "panel_transparent", 0
-_hstr_7950:
-    byte "dock_intellihide", 0
-_hstr_7960:
-    byte "dock_icon_size", 0
-_hstr_7975:
-    byte "dock_show_ws", 0
-_hstr_7985:
-    byte "display_scale", 0
-_hstr_8013:
-    byte "night_light_level", 0
-_hstr_8024:
-    byte "hot_corners_enabled", 0
-_hstr_8034:
-    byte "hc_tl", 0
-_hstr_8045:
-    byte "hc_tr", 0
-_hstr_8056:
-    byte "hc_bl", 0
-_hstr_8067:
-    byte "hc_br", 0
-_hstr_8078:
-    byte "hc_demo_corner", 0
-_hstr_8105:
-    byte "tl", 0
-_hstr_8117:
-    byte "tr", 0
-_hstr_8129:
-    byte "bl", 0
-_hstr_8141:
-    byte "br", 0
-_hstr_8182:
-    byte "animate", 0
-_hstr_8192:
-    byte "show_bezel", 0
-_hstr_8202:
-    byte "win_btn_side", 0
-_hstr_8224:
-    byte "win_btn_order", 0
-_hstr_8434:
-    byte "x86_64", 0
-_hstr_8447:
-    byte "aarch64", 0
-_hstr_8468:
-    byte "Ruby OS 0.1.0 (", 0
-_hstr_8492:
-    byte ") - ", 0
-_hstr_8519:
-    byte " CPU core, ", 0
-_hstr_8532:
-    byte " CPU cores, ", 0
-_hstr_8556:
-    byte " MiB RAM", 0
-_hstr_8599:
-    byte "cores", 0
-_hstr_8607:
-    byte "ram_mib", 0
-_hstr_8615:
-    byte "arch", 0
-_hstr_8624:
-    byte "version", 0
-_hstr_8626:
-    byte "0.1.0", 0
-_hstr_8633:
-    byte "summary", 0
-_hstr_8645:
-    byte "theme", 0
-_hstr_8657:
-    byte "accent", 0
-_hstr_8668:
-    byte "Blue", 0
-_hstr_8679:
-    byte "Purple", 0
-_hstr_8688:
-    byte "Pink", 0
-_hstr_8697:
-    byte "Red", 0
-_hstr_8706:
-    byte "Orange", 0
-_hstr_8715:
-    byte "Yellow", 0
-_hstr_8724:
-    byte "Green", 0
-_hstr_8733:
-    byte "Graphite", 0
-_hstr_8741:
-    byte "Blue", 0
-_hstr_8750:
-    byte "accent_name", 0
-_hstr_8759:
-    byte "scale_q16", 0
-_hstr_8784:
-    byte "scale_pct", 0
-_hstr_8792:
-    byte "natural_scroll", 0
-_hstr_8801:
-    byte "reduce_motion", 0
-_hstr_8810:
-    byte "dim_wallpaper", 0
-_hstr_8819:
-    byte "win_ctrl_side", 0
-_hstr_8830:
-    byte "win_ctrl_order", 0
-_hstr_8841:
-    byte "night_light", 0
-_hstr_8852:
-    byte "hot_corners", 0
-_hstr_8863:
-    byte "dock_intellihide", 0
-_hstr_8874:
-    byte "clock_24h", 0
-_hstr_8885:
-    byte "dnd_enabled", 0
-_hstr_8896:
-    byte "dock_icon_size", 0
-_hstr_8907:
-    byte "text_scale", 0
-_hstr_8918:
-    byte "display_w", 0
-_hstr_8929:
-    byte "display_h", 0
-_hstr_8940:
-    byte "display_hz", 0
-_hstr_8951:
-    byte "display_mm_w", 0
-_hstr_8962:
-    byte "display_mm_h", 0
-_hstr_8973:
-    byte "display_ppi", 0
-_hstr_8984:
-    byte "display_has_edid", 0
-_hstr_8998:
-    byte "display_name", 0
-_hstr_9015:
-    byte "display_name", 0
-_hstr_9017:
-    byte 0
-_hstr_9473:
-    byte "night_light", 0
-_hstr_9489:
-    byte "hot_corners", 0
-_hstr_9505:
-    byte "dock_intellihide", 0
-_hstr_9521:
-    byte "onboarding_done", 0
-_hstr_9537:
-    byte "clock_24h", 0
-_hstr_9553:
-    byte "dnd_enabled", 0
-_hstr_9574:
-    byte "dnd", 0
-_hstr_9591:
-    byte "dock_icon_size", 0
-_hstr_9607:
-    byte "text_scale", 0
-_hstr_9623:
-    byte "natural_scroll", 0
-_hstr_9639:
-    byte "reduce_motion", 0
-_hstr_9655:
-    byte "dim_wallpaper", 0
-_hstr_9705:
-    byte "win_ctrl_side", 0
-_hstr_9729:
-    byte "win_ctrl_order", 0
-_hstr_10346:
-    byte "default", 0
-_hstr_10684:
-    byte "total_bytes", 0
-_hstr_10694:
-    byte "free_bytes", 0
-_hstr_10704:
-    byte "used_bytes", 0
-_hstr_10714:
-    byte "used_blocks", 0
-_hstr_10724:
-    byte "block_bytes", 0
-_hstr_10734:
-    byte "preferred_block_bytes", 0
-_hstr_10744:
-    byte "files", 0
-_hstr_10754:
-    byte "dirs", 0
-_hstr_10923:
-    byte "name", 0
-_hstr_10932:
-    byte "is_dir", 0
-_hstr_10941:
-    byte "size", 0
-_hstr_10952:
-    byte "is_app", 0
-_hstr_10960:
-    byte "modified_ns", 0
-_hstr_11208:
-    byte "canvas", 0
-_hstr_11398:
-    byte "viewbox", 0
-_hstr_11611:
-    byte "contain-framed", 0
-_hstr_11618:
-    byte "framed", 0
-_hstr_11635:
-    byte "cover-framed", 0
-_hstr_11651:
-    byte "cover", 0
-_hstr_11658:
-    byte "zoom", 0
-_hstr_11672:
+    byte "wallpaper_fit", 0
+_hstr_7916:
     byte "centered", 0
-_hstr_12477:
-    byte "centered", 0
-_hstr_12490:
+_hstr_7928:
     byte "spanned", 0
-_hstr_12703:
-    byte "default:auto", 0
-_hstr_12733:
-    byte "default:day", 0
-_hstr_12763:
-    byte "default:night", 0
-_hstr_12793:
-    byte "default:solid", 0
-_hstr_12823:
-    byte "fit:zoom", 0
-_hstr_12854:
-    byte "fit:centered", 0
-_hstr_12885:
-    byte "fit:spanned", 0
-_hstr_12919:
-    byte "solid:#", 0
-_hstr_13637:
-    byte "icon.vex", 0
-_hstr_15338:
-    byte "icon.vex", 0
-_hstr_15558:
-    byte "ok", 0
-_hstr_15572:
-    byte "kind", 0
-_hstr_15574:
-    byte "png", 0
-_hstr_15582:
-    byte "kind", 0
-_hstr_15584:
-    byte "vex", 0
-_hstr_15592:
-    byte "width", 0
-_hstr_15603:
-    byte "height", 0
-_hstr_15614:
-    byte "bytes", 0
-_hstr_15625:
-    byte "avg_r", 0
-_hstr_15636:
-    byte "avg_g", 0
-_hstr_15647:
-    byte "avg_b", 0
-_hstr_15659:
-    byte "ok", 0
-_hstr_15811:
-    byte "ok", 0
-_hstr_15819:
-    byte "uptime_ns", 0
-_hstr_15830:
-    byte "cpu_count", 0
-_hstr_15841:
-    byte "arch_id", 0
-_hstr_15852:
-    byte "mem_total_bytes", 0
-_hstr_15862:
-    byte "mem_free_bytes", 0
-_hstr_15872:
-    byte "mem_used_bytes", 0
-_hstr_15882:
-    byte "mem_admissible_bytes", 0
-_hstr_15892:
-    byte "mem_user_bytes", 0
-_hstr_15903:
-    byte "mem_vmo_bytes", 0
-_hstr_15914:
-    byte "proc_count", 0
-_hstr_15925:
-    byte "thread_count", 0
-_hstr_15936:
-    byte "runnable_threads", 0
-_hstr_15947:
-    byte "blocked_threads", 0
-_hstr_15958:
-    byte "job_count", 0
-_hstr_15969:
-    byte "vmo_count", 0
-_hstr_15980:
-    byte "handle_count", 0
-_hstr_15991:
-    byte "iommu_flags", 0
-_hstr_16002:
-    byte "ctx_switches", 0
-_hstr_16013:
-    byte "syscalls_total", 0
-_hstr_16024:
-    byte "irqs_total", 0
-_hstr_16035:
-    byte "blk_read_bytes", 0
-_hstr_16046:
-    byte "blk_write_bytes", 0
-_hstr_16057:
-    byte "blk_ops", 0
-_hstr_16068:
-    byte "net_rx_bytes", 0
-_hstr_16079:
-    byte "net_tx_bytes", 0
-_hstr_16090:
-    byte "net_rx_pkts", 0
-_hstr_16101:
-    byte "net_tx_pkts", 0
-_hstr_16199:
-    byte "busy_ns", 0
-_hstr_16210:
-    byte "switches", 0
-_hstr_16221:
-    byte "syscalls", 0
-_hstr_16232:
-    byte "irqs", 0
-_hstr_16281:
-    byte "cpus", 0
-_hstr_16544:
-    byte "pid", 0
-_hstr_16555:
-    byte "job_id", 0
-_hstr_16566:
-    byte "cpu_ns", 0
-_hstr_16577:
-    byte "mem_bytes", 0
-_hstr_16588:
-    byte "job_mem_limit", 0
-_hstr_16599:
-    byte "vma_count", 0
-_hstr_16610:
-    byte "threads", 0
-_hstr_16621:
-    byte "handles", 0
-_hstr_16632:
-    byte "running", 0
-_hstr_16640:
-    byte "state", 0
-_hstr_16648:
-    byte "name", 0
-_hstr_16890:
-    byte 0
-_hstr_16971:
-    byte "if type(on_drag_start) == ", 34, "function", 34, " then on_drag_start(", 34, 0
-_hstr_16989:
-    byte 34, ", ", 0
-_hstr_17008:
-    byte ", ", 0
-_hstr_17027:
-    byte ") end", 0
-_hstr_17057:
-    byte 0
-_hstr_17148:
-    byte "if type(on_drag_motion)==", 34, "function", 34, " then on_drag_motion(", 34, 0
-_hstr_17166:
-    byte 34, ",", 0
-_hstr_17185:
-    byte ",", 0
-_hstr_17204:
-    byte ") end", 0
-_hstr_17248:
-    byte "if type(on_drag_leave)==", 34, "function", 34, " then on_drag_leave() end", 0
-_hstr_17889:
-    byte "if type(__sdk_on_drop_offer) == ", 34, "function", 34, " then __sdk_on_drop_offer(", 0
-_hstr_17909:
-    byte ", ", 34, 0
-_hstr_17930:
-    byte 34, ", ", 0
-_hstr_17949:
-    byte ", ", 0
-_hstr_17970:
-    byte ", true) end", 0
-_hstr_17980:
-    byte ", false) end", 0
-_hstr_18034:
-    byte "if type(__sdk_on_clip_offer) == ", 34, "function", 34, " then __sdk_on_clip_offer(", 0
-_hstr_18054:
-    byte ", ", 34, 0
-_hstr_18077:
-    byte 34, ", true) end", 0
-_hstr_18087:
-    byte 34, ", false) end", 0
-_hstr_18143:
-    byte "if type(__sdk_on_legacy_drop) == ", 34, "function", 34, " then __sdk_on_legacy_drop(", 0
-_hstr_18163:
-    byte ", ", 34, 0
-_hstr_18192:
-    byte 34, ", ", 0
-_hstr_18211:
-    byte ", ", 0
-_hstr_18230:
-    byte ") end", 0
-_hstr_18288:
-    byte "if type(__sdk_fulfill_offer) == ", 34, "function", 34, " then __sdk_fulfill_offer(", 0
-_hstr_18308:
-    byte ", ", 34, 0
-_hstr_18330:
-    byte 34, ") end", 0
-_hstr_18367:
-    byte "if type(__sdk_on_transfer_done) == ", 34, "function", 34, " then __sdk_on_transfer_done(", 0
-_hstr_18390:
-    byte ", ", 34, "inline", 34, ", __sdk_xfer_data, nil) end; __sdk_xfer_data = nil", 0
-_hstr_18403:
-    byte ", ", 34, "file", 34, ", ", 0
-_hstr_18420:
-    byte ", ", 0
-_hstr_18437:
-    byte ") end", 0
-_hstr_18450:
-    byte ", ", 34, "vmo", 34, ", ", 0
-_hstr_18467:
-    byte ", ", 0
-_hstr_18484:
-    byte ") end", 0
-_hstr_18494:
-    byte ", ", 34, "error", 34, ", nil, ", 34, "closed_or_timeout", 34, ") end", 0
-_hstr_18930:
-    byte "is_dir", 0
-_hstr_18938:
-    byte "size", 0
-_hstr_18948:
-    byte "modified_ns", 0
-_hstr_18960:
-    byte "kind", 0
-_hstr_18962:
-    byte "dir", 0
-_hstr_18970:
-    byte "kind", 0
-_hstr_18972:
-    byte "file", 0
-_hstr_19277:
-    byte ".hidden { display: none; }", 10, 0
-_hstr_19334:
-    byte "toast", 0
-_hstr_19344:
-    byte "hidden", 0
-_hstr_19370:
-    byte " ", 0
-_hstr_19452:
-    byte ".hidden { display: none; }", 10, 0
-_hstr_19607:
-    byte "uiml", 0
-_hstr_19638:
-    byte "css", 0
-_hstr_19669:
-    byte "title", 0
-_hstr_19728:
-    byte "width", 0
-_hstr_19760:
-    byte "height", 0
-_hstr_19792:
-    byte "min_width", 0
-_hstr_19820:
-    byte "min_height", 0
-_hstr_19848:
-    byte "resizable", 0
-_hstr_19878:
-    byte "role", 0
-_hstr_19904:
-    byte "dialog", 0
-_hstr_19921:
-    byte "parent", 0
-_hstr_20172:
-    byte "name", 0
-_hstr_20188:
-    byte "identifier", 0
-_hstr_20204:
+_hstr_7940:
+    byte "zoom", 0
+_hstr_7947:
+    byte "cover", 0
+_hstr_7988:
+    byte "dim_wallpaper", 0
+_hstr_7998:
+    byte "panel_transparent", 0
+_hstr_8008:
+    byte "dock_intellihide", 0
+_hstr_8018:
+    byte "dock_icon_size", 0
+_hstr_8033:
+    byte "dock_show_ws", 0
+_hstr_8043:
+    byte "display_scale", 0
+_hstr_8071:
+    byte "night_light_level", 0
+_hstr_8082:
+    byte "hot_corners_enabled", 0
+_hstr_8092:
+    byte "hc_tl", 0
+_hstr_8103:
+    byte "hc_tr", 0
+_hstr_8114:
+    byte "hc_bl", 0
+_hstr_8125:
+    byte "hc_br", 0
+_hstr_8136:
+    byte "hc_demo_corner", 0
+_hstr_8163:
+    byte "tl", 0
+_hstr_8175:
+    byte "tr", 0
+_hstr_8187:
+    byte "bl", 0
+_hstr_8199:
+    byte "br", 0
+_hstr_8240:
+    byte "animate", 0
+_hstr_8250:
+    byte "show_bezel", 0
+_hstr_8260:
+    byte "win_btn_side", 0
+_hstr_8282:
+    byte "win_btn_order", 0
+_hstr_8492:
+    byte "x86_64", 0
+_hstr_8505:
+    byte "aarch64", 0
+_hstr_8526:
+    byte "Ruby OS 0.1.0 (", 0
+_hstr_8550:
+    byte ") - ", 0
+_hstr_8577:
+    byte " CPU core, ", 0
+_hstr_8590:
+    byte " CPU cores, ", 0
+_hstr_8614:
+    byte " MiB RAM", 0
+_hstr_8657:
+    byte "cores", 0
+_hstr_8665:
+    byte "ram_mib", 0
+_hstr_8673:
+    byte "arch", 0
+_hstr_8682:
+    byte "version", 0
+_hstr_8684:
+    byte "0.1.0", 0
+_hstr_8691:
     byte "summary", 0
-_hstr_20220:
-    byte "category", 0
-_hstr_20676:
-    byte "visible", 0
-_hstr_20701:
-    byte "title", 0
-_hstr_20729:
-    byte "app_title", 0
-_hstr_20767:
-    byte "items", 0
-_hstr_20839:
-    byte "visible", 0
-_hstr_20864:
-    byte "separator", 0
-_hstr_20889:
-    byte "id", 0
-_hstr_20904:
-    byte "label", 0
-_hstr_20935:
-    byte "shortcut", 0
-_hstr_20966:
-    byte "enabled", 0
-_hstr_20989:
-    byte "checked", 0
-_hstr_21015:
-    byte "destructive", 0
-_hstr_21160:
-    byte "cut", 0
-_hstr_21171:
-    byte "copy", 0
-_hstr_21182:
-    byte "paste", 0
-_hstr_21193:
-    byte "select_all", 0
-_hstr_21337:
-    byte "if __sdk_on_menu_action then __sdk_on_menu_action(", 0
-_hstr_21356:
+_hstr_8703:
+    byte "theme", 0
+_hstr_8715:
+    byte "accent", 0
+_hstr_8726:
+    byte "Blue", 0
+_hstr_8737:
+    byte "Purple", 0
+_hstr_8746:
+    byte "Pink", 0
+_hstr_8755:
+    byte "Red", 0
+_hstr_8764:
+    byte "Orange", 0
+_hstr_8773:
+    byte "Yellow", 0
+_hstr_8782:
+    byte "Green", 0
+_hstr_8791:
+    byte "Graphite", 0
+_hstr_8799:
+    byte "Blue", 0
+_hstr_8808:
+    byte "accent_name", 0
+_hstr_8817:
+    byte "scale_q16", 0
+_hstr_8842:
+    byte "scale_pct", 0
+_hstr_8850:
+    byte "natural_scroll", 0
+_hstr_8859:
+    byte "reduce_motion", 0
+_hstr_8868:
+    byte "dim_wallpaper", 0
+_hstr_8877:
+    byte "win_ctrl_side", 0
+_hstr_8888:
+    byte "win_ctrl_order", 0
+_hstr_8899:
+    byte "night_light", 0
+_hstr_8910:
+    byte "hot_corners", 0
+_hstr_8921:
+    byte "dock_intellihide", 0
+_hstr_8932:
+    byte "clock_24h", 0
+_hstr_8943:
+    byte "dnd_enabled", 0
+_hstr_8954:
+    byte "dock_icon_size", 0
+_hstr_8965:
+    byte "text_scale", 0
+_hstr_8976:
+    byte "display_w", 0
+_hstr_8987:
+    byte "display_h", 0
+_hstr_8998:
+    byte "display_hz", 0
+_hstr_9009:
+    byte "display_mm_w", 0
+_hstr_9020:
+    byte "display_mm_h", 0
+_hstr_9031:
+    byte "display_ppi", 0
+_hstr_9042:
+    byte "display_has_edid", 0
+_hstr_9056:
+    byte "display_name", 0
+_hstr_9073:
+    byte "display_name", 0
+_hstr_9075:
+    byte 0
+_hstr_9531:
+    byte "night_light", 0
+_hstr_9547:
+    byte "hot_corners", 0
+_hstr_9563:
+    byte "dock_intellihide", 0
+_hstr_9579:
+    byte "onboarding_done", 0
+_hstr_9595:
+    byte "clock_24h", 0
+_hstr_9611:
+    byte "dnd_enabled", 0
+_hstr_9632:
+    byte "dnd", 0
+_hstr_9649:
+    byte "dock_icon_size", 0
+_hstr_9665:
+    byte "text_scale", 0
+_hstr_9681:
+    byte "natural_scroll", 0
+_hstr_9697:
+    byte "reduce_motion", 0
+_hstr_9713:
+    byte "dim_wallpaper", 0
+_hstr_9763:
+    byte "win_ctrl_side", 0
+_hstr_9787:
+    byte "win_ctrl_order", 0
+_hstr_10404:
+    byte "default", 0
+_hstr_10742:
+    byte "total_bytes", 0
+_hstr_10752:
+    byte "free_bytes", 0
+_hstr_10762:
+    byte "used_bytes", 0
+_hstr_10772:
+    byte "used_blocks", 0
+_hstr_10782:
+    byte "block_bytes", 0
+_hstr_10792:
+    byte "preferred_block_bytes", 0
+_hstr_10802:
+    byte "files", 0
+_hstr_10812:
+    byte "dirs", 0
+_hstr_10981:
+    byte "name", 0
+_hstr_10990:
+    byte "is_dir", 0
+_hstr_10999:
+    byte "size", 0
+_hstr_11010:
+    byte "is_app", 0
+_hstr_11018:
+    byte "modified_ns", 0
+_hstr_11266:
+    byte "canvas", 0
+_hstr_11456:
+    byte "viewbox", 0
+_hstr_11669:
+    byte "contain-framed", 0
+_hstr_11676:
+    byte "framed", 0
+_hstr_11693:
+    byte "cover-framed", 0
+_hstr_11709:
+    byte "cover", 0
+_hstr_11716:
+    byte "zoom", 0
+_hstr_11730:
+    byte "centered", 0
+_hstr_12535:
+    byte "centered", 0
+_hstr_12548:
+    byte "spanned", 0
+_hstr_12761:
+    byte "default:auto", 0
+_hstr_12791:
+    byte "default:day", 0
+_hstr_12821:
+    byte "default:night", 0
+_hstr_12851:
+    byte "default:solid", 0
+_hstr_12881:
+    byte "fit:zoom", 0
+_hstr_12912:
+    byte "fit:centered", 0
+_hstr_12943:
+    byte "fit:spanned", 0
+_hstr_12977:
+    byte "solid:#", 0
+_hstr_13695:
+    byte "icon.vex", 0
+_hstr_15396:
+    byte "icon.vex", 0
+_hstr_15616:
+    byte "ok", 0
+_hstr_15630:
+    byte "kind", 0
+_hstr_15632:
+    byte "png", 0
+_hstr_15640:
+    byte "kind", 0
+_hstr_15642:
+    byte "vex", 0
+_hstr_15650:
+    byte "width", 0
+_hstr_15661:
+    byte "height", 0
+_hstr_15672:
+    byte "bytes", 0
+_hstr_15683:
+    byte "avg_r", 0
+_hstr_15694:
+    byte "avg_g", 0
+_hstr_15705:
+    byte "avg_b", 0
+_hstr_15717:
+    byte "ok", 0
+_hstr_15869:
+    byte "ok", 0
+_hstr_15877:
+    byte "uptime_ns", 0
+_hstr_15888:
+    byte "cpu_count", 0
+_hstr_15899:
+    byte "arch_id", 0
+_hstr_15910:
+    byte "mem_total_bytes", 0
+_hstr_15920:
+    byte "mem_free_bytes", 0
+_hstr_15930:
+    byte "mem_used_bytes", 0
+_hstr_15940:
+    byte "mem_admissible_bytes", 0
+_hstr_15950:
+    byte "mem_user_bytes", 0
+_hstr_15961:
+    byte "mem_vmo_bytes", 0
+_hstr_15972:
+    byte "proc_count", 0
+_hstr_15983:
+    byte "thread_count", 0
+_hstr_15994:
+    byte "runnable_threads", 0
+_hstr_16005:
+    byte "blocked_threads", 0
+_hstr_16016:
+    byte "job_count", 0
+_hstr_16027:
+    byte "vmo_count", 0
+_hstr_16038:
+    byte "handle_count", 0
+_hstr_16049:
+    byte "iommu_flags", 0
+_hstr_16060:
+    byte "ctx_switches", 0
+_hstr_16071:
+    byte "syscalls_total", 0
+_hstr_16082:
+    byte "irqs_total", 0
+_hstr_16093:
+    byte "blk_read_bytes", 0
+_hstr_16104:
+    byte "blk_write_bytes", 0
+_hstr_16115:
+    byte "blk_ops", 0
+_hstr_16126:
+    byte "net_rx_bytes", 0
+_hstr_16137:
+    byte "net_tx_bytes", 0
+_hstr_16148:
+    byte "net_rx_pkts", 0
+_hstr_16159:
+    byte "net_tx_pkts", 0
+_hstr_16257:
+    byte "busy_ns", 0
+_hstr_16268:
+    byte "switches", 0
+_hstr_16279:
+    byte "syscalls", 0
+_hstr_16290:
+    byte "irqs", 0
+_hstr_16339:
+    byte "cpus", 0
+_hstr_16602:
+    byte "pid", 0
+_hstr_16613:
+    byte "job_id", 0
+_hstr_16624:
+    byte "cpu_ns", 0
+_hstr_16635:
+    byte "mem_bytes", 0
+_hstr_16646:
+    byte "job_mem_limit", 0
+_hstr_16657:
+    byte "vma_count", 0
+_hstr_16668:
+    byte "threads", 0
+_hstr_16679:
+    byte "handles", 0
+_hstr_16690:
+    byte "running", 0
+_hstr_16698:
+    byte "state", 0
+_hstr_16706:
+    byte "name", 0
+_hstr_16948:
+    byte 0
+_hstr_17029:
+    byte "if type(on_drag_start) == ", 34, "function", 34, " then on_drag_start(", 34, 0
+_hstr_17047:
+    byte 34, ", ", 0
+_hstr_17066:
+    byte ", ", 0
+_hstr_17085:
+    byte ") end", 0
+_hstr_17115:
+    byte 0
+_hstr_17206:
+    byte "if type(on_drag_motion)==", 34, "function", 34, " then on_drag_motion(", 34, 0
+_hstr_17224:
+    byte 34, ",", 0
+_hstr_17243:
     byte ",", 0
-_hstr_21375:
+_hstr_17262:
     byte ") end", 0
-_hstr_21399:
-    byte "if __sdk_on_win_closed then __sdk_on_win_closed(", 0
-_hstr_21418:
+_hstr_17306:
+    byte "if type(on_drag_leave)==", 34, "function", 34, " then on_drag_leave() end", 0
+_hstr_17947:
+    byte "if type(__sdk_on_drop_offer) == ", 34, "function", 34, " then __sdk_on_drop_offer(", 0
+_hstr_17967:
+    byte ", ", 34, 0
+_hstr_17988:
+    byte 34, ", ", 0
+_hstr_18007:
+    byte ", ", 0
+_hstr_18028:
+    byte ", true) end", 0
+_hstr_18038:
+    byte ", false) end", 0
+_hstr_18092:
+    byte "if type(__sdk_on_clip_offer) == ", 34, "function", 34, " then __sdk_on_clip_offer(", 0
+_hstr_18112:
+    byte ", ", 34, 0
+_hstr_18135:
+    byte 34, ", true) end", 0
+_hstr_18145:
+    byte 34, ", false) end", 0
+_hstr_18201:
+    byte "if type(__sdk_on_legacy_drop) == ", 34, "function", 34, " then __sdk_on_legacy_drop(", 0
+_hstr_18221:
+    byte ", ", 34, 0
+_hstr_18250:
+    byte 34, ", ", 0
+_hstr_18269:
+    byte ", ", 0
+_hstr_18288:
     byte ") end", 0
-_hstr_21476:
-    byte "applications", 0
-_hstr_21641:
-    byte "save", 0
-_hstr_21653:
-    byte "folder", 0
-_hstr_21660:
-    byte "dir", 0
-_hstr_21988:
-    byte "if type(", 0
-_hstr_22008:
-    byte ") == ", 34, "function", 34, " then ", 0
-_hstr_22038:
-    byte "(", 34, 0
-_hstr_22058:
+_hstr_18346:
+    byte "if type(__sdk_fulfill_offer) == ", 34, "function", 34, " then __sdk_fulfill_offer(", 0
+_hstr_18366:
+    byte ", ", 34, 0
+_hstr_18388:
     byte 34, ") end", 0
-_hstr_22068:
+_hstr_18425:
+    byte "if type(__sdk_on_transfer_done) == ", 34, "function", 34, " then __sdk_on_transfer_done(", 0
+_hstr_18448:
+    byte ", ", 34, "inline", 34, ", __sdk_xfer_data, nil) end; __sdk_xfer_data = nil", 0
+_hstr_18461:
+    byte ", ", 34, "file", 34, ", ", 0
+_hstr_18478:
+    byte ", ", 0
+_hstr_18495:
+    byte ") end", 0
+_hstr_18508:
+    byte ", ", 34, "vmo", 34, ", ", 0
+_hstr_18525:
+    byte ", ", 0
+_hstr_18542:
+    byte ") end", 0
+_hstr_18552:
+    byte ", ", 34, "error", 34, ", nil, ", 34, "closed_or_timeout", 34, ") end", 0
+_hstr_18988:
+    byte "is_dir", 0
+_hstr_18996:
+    byte "size", 0
+_hstr_19006:
+    byte "modified_ns", 0
+_hstr_19018:
+    byte "kind", 0
+_hstr_19020:
+    byte "dir", 0
+_hstr_19028:
+    byte "kind", 0
+_hstr_19030:
+    byte "file", 0
+_hstr_19335:
+    byte ".hidden { display: none; }", 10, 0
+_hstr_19392:
+    byte "toast", 0
+_hstr_19402:
+    byte "hidden", 0
+_hstr_19428:
+    byte " ", 0
+_hstr_19510:
+    byte ".hidden { display: none; }", 10, 0
+_hstr_19665:
+    byte "uiml", 0
+_hstr_19696:
+    byte "css", 0
+_hstr_19727:
+    byte "title", 0
+_hstr_19786:
+    byte "width", 0
+_hstr_19818:
+    byte "height", 0
+_hstr_19850:
+    byte "min_width", 0
+_hstr_19878:
+    byte "min_height", 0
+_hstr_19906:
+    byte "resizable", 0
+_hstr_19936:
+    byte "role", 0
+_hstr_19962:
+    byte "dialog", 0
+_hstr_19979:
+    byte "parent", 0
+_hstr_20230:
+    byte "name", 0
+_hstr_20246:
+    byte "identifier", 0
+_hstr_20262:
+    byte "summary", 0
+_hstr_20278:
+    byte "category", 0
+_hstr_20734:
+    byte "visible", 0
+_hstr_20759:
+    byte "title", 0
+_hstr_20787:
+    byte "app_title", 0
+_hstr_20825:
+    byte "items", 0
+_hstr_20897:
+    byte "visible", 0
+_hstr_20922:
+    byte "separator", 0
+_hstr_20947:
+    byte "id", 0
+_hstr_20962:
+    byte "label", 0
+_hstr_20993:
+    byte "shortcut", 0
+_hstr_21024:
+    byte "enabled", 0
+_hstr_21047:
+    byte "checked", 0
+_hstr_21073:
+    byte "destructive", 0
+_hstr_21218:
+    byte "cut", 0
+_hstr_21229:
+    byte "copy", 0
+_hstr_21240:
+    byte "paste", 0
+_hstr_21251:
+    byte "select_all", 0
+_hstr_21395:
+    byte "if __sdk_on_menu_action then __sdk_on_menu_action(", 0
+_hstr_21414:
+    byte ",", 0
+_hstr_21433:
+    byte ") end", 0
+_hstr_21457:
+    byte "if __sdk_on_win_closed then __sdk_on_win_closed(", 0
+_hstr_21476:
+    byte ") end", 0
+_hstr_21534:
+    byte "applications", 0
+_hstr_21699:
+    byte "save", 0
+_hstr_21711:
+    byte "folder", 0
+_hstr_21718:
+    byte "dir", 0
+_hstr_22046:
+    byte "if type(", 0
+_hstr_22066:
+    byte ") == ", 34, "function", 34, " then ", 0
+_hstr_22096:
+    byte "(", 34, 0
+_hstr_22116:
+    byte 34, ") end", 0
+_hstr_22126:
     byte "(nil) end", 0
 end
 // @hydro-provenance v1
-// @hydro-tool ver=0.1.0 commit=dev blake3=a947b1f04a42a215dcd65a093832166e4e73f7254a1c6d88a5f4c55e09aba440 target=portable
+// @hydro-tool ver=0.1.0 commit=dev blake3=702470a316c5c4676ed0b07d088053cc210bb7a4cee25d6ba7bc04b3d2c888a2 target=portable
 // @hydro-input kind=asm path=kahlua/comp.asm ver=0.0.0 blake3=6a1c18e47b80a43d0836a5ab0fa61634aab14d4c1f18e5118505201f4835407c
 // @hydro-input kind=asm path=kahlua/core.asm ver=0.0.0 blake3=e6741f5842db46f8642e43f60222ca930d48eb3b9f6e45dd085e540b3cf69445
 // @hydro-input kind=asm path=kahlua/jit_rt.asm ver=0.0.0 blake3=8abee69d5482d2ba19fd70dca885ebfc4ceff0960052e3d898228e05a9d34750
@@ -27341,7 +27407,7 @@ end
 // @hydro-input kind=asm path=kahlua/std.asm ver=0.0.0 blake3=0463ae5b73d5a1e97351066eb5372301a74cfc213b61989dd49485a6a7e36cff
 // @hydro-input kind=asm path=kahlua/vm.asm ver=0.0.0 blake3=d6cd352a0978b88b3cbb48f8f26cf9178749948f384f99c125f17bb3305199c3
 // @hydro-input kind=asm path=kahlua/vm_loop.asm ver=0.0.0 blake3=dc1d364d809bb313b869a3c7cebcdbbb195517995c6b00b72a6d68b207a29e37
-// @hydro-input kind=hydro path=runner_core.hydro ver=0.0.0 blake3=c6cabe992c4f8833be4bd3156c61db8b6de3a812d3cd498c50aa33fa0ac9bfe1
+// @hydro-input kind=hydro path=runner_core.hydro ver=0.0.0 blake3=d080a25c7ec38f1dbe75cdf6d588e6478780a922d88616cec46b2d6f0071ec48
 // @hydro-input kind=asm path=src/l0_abi/dev_types.asm ver=0.0.0 blake3=8286cabaedaf6e573378e7fb3352caaae4163851782b709273c33162c6249a3f
 // @hydro-input kind=asm path=src/l0_abi/sys_types.asm ver=0.0.0 blake3=621cfdbf7de0ae4f993541ab73f150be6a77673bd04b768f33670ac975280134
 // @hydro-input kind=asm path=src/l0_abi/syspage.asm ver=0.0.0 blake3=e9001971e983506da60504e819ee75fa7bc1bb6dda8cb0986c3da4fb123ba2ce
@@ -27356,7 +27422,7 @@ end
 // @hydro-input kind=asm path=std/toml.asm ver=1.0.0 blake3=e828e2f8c281b49a724d2142835014482a887075c562d20a4d7d0acf2a8f3af7
 // @hydro-input kind=asm path=user/lib/emerald/menu.asm ver=0.0.0 blake3=6d39fa453ab338c90f85de7a8aeaae0953f782b109fad126e442bf1ada95830a
 // @hydro-input kind=asm path=user/lib/emerald/protocol.asm ver=0.0.0 blake3=86792ab3ff981538e98adb526143f236e549975314e5813e489979146ea4d13d
-// @hydro-input kind=asm path=user/lib/gfx/blur_shadow.asm ver=0.0.0 blake3=57da419e327f032877c5e4f2c8d7660c6f3205158df816af51deaaa5ab6426f1
+// @hydro-input kind=asm path=user/lib/gfx/blur_shadow.asm ver=0.0.0 blake3=9c323d7488dfe4370b21f3efff15f03ce4d238e38a4b2fbe96670e741c8c7995
 // @hydro-input kind=asm path=user/lib/gfx/color.asm ver=0.0.0 blake3=88e5d5078bf52fed8b46c583985ea821d07b67608d165fe8b3f6a44c9e9bd539
 // @hydro-input kind=asm path=user/lib/gfx/font.asm ver=0.0.0 blake3=34faa10490a8e286482044c35e29e247234a54261602f4d6b5c58bd9727f6200
 // @hydro-input kind=asm path=user/lib/gfx/jpeg.asm ver=0.0.0 blake3=2b868299c1dffea1c7350e9c3f7fd30583473778b88fe9df57a88dcfef378f6a
@@ -27369,8 +27435,8 @@ end
 // @hydro-input kind=hydro path=user/lib/milotic/kahlua/bridge.hydro ver=0.0.0 blake3=032294ae4864b043d7c766825a7fdd0fdb82422997f636da5f2a60d4bf7a3a3b
 // @hydro-input kind=hydro path=user/lib/milotic/layout.hydro ver=0.0.0 blake3=1729e9e793aee2a3c77d95cff4b35c46660c370d898626eddd3828ff08a2941b
 // @hydro-input kind=hydro path=user/lib/milotic/milotic.hydro ver=0.0.0 blake3=727f029d413dba4837f9fb1b852f3bb6e7debf87695ad354a9f84c3c3d5ab099
-// @hydro-input kind=hydro path=user/lib/milotic/render.hydro ver=0.0.0 blake3=71edff41ace206355cbfbd9c8c7f23de0685f9f8321a26842bb9bb8d956920a0
-// @hydro-input kind=hydro path=user/lib/milotic/render_sink.hydro ver=0.0.0 blake3=1aac9a547765fdfbc207c3cbe20439e86bd9f697f4217e73dfcd6d4cdb53edeb
+// @hydro-input kind=hydro path=user/lib/milotic/render.hydro ver=0.0.0 blake3=caa1fd6f280d55b94ca410c91b55169447fd505393dd4f5374c25257d5ff3c87
+// @hydro-input kind=hydro path=user/lib/milotic/render_sink.hydro ver=0.0.0 blake3=e29338860df664f9beb87e254357a379bf9d0ba16e977867fd6ea0b5ee3ed910
 // @hydro-input kind=hydro path=user/lib/milotic/types.hydro ver=0.0.0 blake3=6f61b7213cadf08324d7528f7dccb2f6890e6073d404ab337167286b9874c9c7
 // @hydro-input kind=hydro path=user/lib/milotic/uiml.hydro ver=0.0.0 blake3=bc1dad0d6b56e8633f6bf662d9cf78b0c92f86189dff1f9cb31d6a49f126bec5
 // @hydro-input kind=asm path=user/vex/vector.asm ver=0.0.0 blake3=6bc4714d9961e08b85fc8934ec81744999faac86757fb0e5f4c78c02babdf5ec

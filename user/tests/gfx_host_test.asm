@@ -1697,6 +1697,41 @@ test_linear_blur_and_shadow_ex:
     cmp eax, 0xFF
     jae .fail
 
+    // 7. blur_gaussian_css: W3C 3-pass Gaussian blur preserves uniform color & disperses impulse isotropically
+    lea rdi, [rip + blur_buf]
+    xor ecx, ecx
+.g_fill:
+    cmp ecx, 32 * 32
+    jae .g_imp
+    mov dword [rdi + rcx * 4], 0xFF000000
+    inc ecx
+    jmp .g_fill
+.g_imp:
+    // White impulse at center (16, 16)
+    mov dword [rdi + (16 * 32 + 16) * 4], 0xFFFFFFFF
+    mov esi, 32
+    mov edx, 32
+    mov ecx, 32
+    mov r8d, 3
+    lea r9, [rip + scratch_buf]
+    call effects.blur_gaussian_css
+    lea rdi, [rip + blur_buf]
+    // Center (16, 16) is brightest and non-zero, symmetric with (14,16)==(18,16)==(16,14)==(16,18)
+    mov eax, dword [rdi + (16 * 32 + 16) * 4]
+    and eax, 0xFF
+    cmp eax, 0x10
+    jb .fail
+    mov ecx, dword [rdi + (16 * 32 + 14) * 4]
+    cmp ecx, dword [rdi + (16 * 32 + 18) * 4]
+    jne .fail
+    cmp ecx, dword [rdi + (14 * 32 + 16) * 4]
+    jne .fail
+    cmp ecx, dword [rdi + (18 * 32 + 16) * 4]
+    jne .fail
+    and ecx, 0xFF
+    cmp ecx, eax                // monotonic radial falloff: neighbor <= center
+    ja .fail
+
     lea rdi, [rip + tn_shadow_ex]
     mov rsi, tn_shadow_ex_e - tn_shadow_ex
     call record_pass
