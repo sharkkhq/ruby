@@ -17,6 +17,7 @@
 
 org 0x400000
 
+import "std/mem.asm" as mem
 import "std/abi/elf64.asm" as elf
 import "std/enc/codec.asm" as codec
 import "std/compress/deflate.asm" as deflate
@@ -7888,6 +7889,7 @@ _start:
 
 align 16
 emit harness.text
+emit mem.text
 emit blit.text
 emit ppm.text
 emit deflate.text
@@ -8670,9 +8672,4 @@ gpu_quad_batch = ppm_buf + ((PPM_CAP + 15) & ~15)
 gpu_quad_buf   = gpu_quad_batch + ((mtypes.UiQuadBatch.SIZE + 15) & ~15)
 gpu_quad_end   = gpu_quad_buf + (1024 * mtypes.UiQuadInstance.SIZE)
 
-region bss, address=gpu_quad_end, nobits, align=16
-    emit msink.bss
-    msink_bss_end:
-end
-
-mem_end        = msink_bss_end + 4096
+mem_end        = gpu_quad_end + 4096

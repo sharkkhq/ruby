@@ -1094,7 +1094,6 @@ region bss, write, nobits, align=16
     gmenu_item_buf: reserve u8[GMENU_ITEM_CAP * proto.GlobalMenuItem.SIZE]
     gmenu_str_buf:  reserve u8[GMENU_STR_CAP]
     gmenu_out_buf:  reserve u8[proto.GLOBAL_MENU_MAX_BYTES]
-    emit msink.bss
 end
 
 // ============================================================================

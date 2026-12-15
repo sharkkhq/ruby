@@ -1486,6 +1486,7 @@ region text
             runner.tree.need_relayout = 0
             runner.tree.dirty_full = 1
         end
+        mtypes.expand_backdrop_blur_dirty(&runner.tree)
     end
 
     // Solve adaptive toast pill logical rect (delegates to portable kahlua/bridge.hydro)
