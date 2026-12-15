@@ -1,0 +1,1485 @@
+// tools/vopr/vopr_exe.hydro — Deterministic Headless EXE1 Userspace Simulation Runner (Issue #7)
+// Executes REAL UNMODIFIED Ruby `EXE1` binaries natively on Linux x86_64 via `vopr_exe_abi.asm`
+// (`PR_SET_SYSCALL_USER_DISPATCH` + `SIGSYS` on `sigaltstack` + zero-guest-stack-touch trampolines):
+//   - Single or multi-process execution (up to 4 concurrent `EXE1` guest processes)
+//   - Deterministic virtual clock + configurable per-process clock skew (`--clock-skew-ms`)
+//   - Virtual `netd` v2 UDP fabric speaking exact `user/lib/network_messages.asm` (both control-channel
+//     AND lock-free shared `VmObj` datagram ring modes) with deterministic drop/reorder/dup/latency faults
+//   - Deterministic crashable virtual storage service on Slot 5 (`H_SIM_STORAGE`) with `--crash-at-write`
+//   - ASLR-independent deterministic `trace_hash` proving 100% reproducible seed replay!
+
+import "src/l0_abi/types.asm" as typ
+import "src/l0_abi/errors.asm" as err
+import "src/l0_abi/syscalls.asm" as sc
+import "user/lib/network_messages.asm" as pnet
+import "tools/vopr/vopr_hooks.asm" as vhooks
+import "tools/vopr/vopr_abi.asm" as vabi
+import "tools/vopr/vopr_exe_abi.asm" as vexe
+import "tools/vopr/sim_kernel.hydro" as sim
+
+export const MAX_PROCS:          u32 = 4
+const MAX_PATH_BYTES:            u32 = 512
+const MAX_UDP_SOCKS:             u32 = 32
+const SOCK_RX_DEPTH:             u32 = 32
+const RING_CAP:                  u32 = pnet.NETD_UDP_RING_DEFAULT_CAP as u32
+const MAX_INFLIGHT_PKTS:         u32 = 256
+const VSTOR_MAX_KEYS:            u32 = 32
+const VSTOR_MAX_VAL:             u32 = 1024
+const TRAMP_STACK_BYTES:         u64 = 65536
+const OUT_BUF_BYTES:             u64 = 32768
+
+// Virtual Storage Wire Protocol (Slot 5 H_SIM_STORAGE)
+const VSTOR_MAGIC:               u32 = 0x52545356 // "VSTR"
+const VSTOR_OP_PUT:              u16 = 1
+const VSTOR_OP_GET:              u16 = 2
+const VSTOR_OP_SYNC:             u16 = 3
+const VSTOR_OP_CRASH:            u16 = 4
+
+// Default virtual NIC IPv4 addresses (network byte order LE u32)
+const SIM_LOCAL_IP_BE:           u32 = 0x0F02000A // 10.0.2.15
+const SIM_GW_IP_BE:              u32 = 0x0202000A // 10.0.2.2
+
+struct VstorReqHdr
+    magic:  u32
+    op:     u16
+    flags:  u16
+    req_id: u32
+    key_id: u32
+end
+
+struct VstorRespHdr
+    magic:  u32
+    op:     u16
+    flags:  u16
+    req_id: u32
+    status: i32
+    aux0:   u64
+end
+
+struct ExeCfg
+    num_bins:       u32
+    drop_pct:       u32
+    reorder_pct:    u32
+    dup_pct:        u32
+    latency_ms:     u32
+    clock_skew_ms:  u32
+    crash_at_write: u32
+    max_syscalls:   u32
+    expect_exit:    i64
+    base_seed:      u64
+    num_seeds:      u64
+    verbose:        u32
+    pad0:           u32
+    bin_paths:      [2048]u8        // MAX_PROCS * MAX_PATH_BYTES
+end
+
+struct TxDesc
+    src_proc: u32
+    src_ip:   u32
+    dst_ip:   u32
+    src_port: u16
+    dst_port: u16
+    pay_len:  u16
+    pad0:     u16
+    pad1:     u32
+    pay:      *const u8
+end
+
+struct UdpPkt
+    src_ip:   u32
+    src_port: u16
+    pay_len:  u16
+    payload:  [1472]u8
+end
+
+struct InflightPkt
+    used:       u32
+    seq_id:     u32
+    deliver_ns: u64
+    src_proc:   u32
+    src_ip:     u32
+    dst_ip:     u32
+    src_port:   u16
+    dst_port:   u16
+    pay_len:    u16
+    pad0:       u16
+    payload:    [1472]u8
+end
+
+struct UdpSock
+    used:          u32
+    owner_proc:    u32
+    sock_id:       u32
+    bound_ip:      u32
+    bound_port:    u16
+    use_ring:      u16
+    parked_recv:   u32
+    parked_req_id: u32
+    rx_head:       u32
+    rx_tail:       u32
+    rx_count:      u32
+    nonblock:      u32
+end
+
+struct ProcNetState
+    has_ring:     u32
+    ring_vmo_idx: u32
+    ring_va:      u64
+    next_sock_id: u32
+    tx_read_idx:  u32
+    rx_write_idx: u32
+    tx_drops:     u32
+    rx_drops:     u32
+    pad0:         u32
+end
+
+struct UdpFabric
+    rng:          sim.Rng
+    next_ephem:   u16
+    pad0:         u16
+    next_seq:     u32
+    tx_count:     u64
+    rx_count:     u64
+    dropped:      u64
+    reordered:    u64
+    duplicated:   u64
+    procs:        [4]ProcNetState
+    socks:        [32]UdpSock
+    inflight:     [256]InflightPkt
+    rx_pkts:      [1024]UdpPkt      // 32 socks * 32 depth
+end
+
+struct VstorEntry
+    used:    u32
+    key_id:  u32
+    val_len: u32
+    pad0:    u32
+    val:     [1024]u8
+end
+
+struct SimStorage
+    total_puts:       u32
+    unflushed_puts:   u32
+    crashes_injected: u32
+    pad0:             u32
+    vol:              [32]VstorEntry
+    dur:              [32]VstorEntry
+end
+
+struct EpStats
+    seed:          u64
+    exit_code:     i64
+    viol_code:     u32
+    viol_proc:     u32
+    syscalls:      u64
+    udp_tx:        u64
+    udp_rx:        u64
+    dropped:       u64
+    reordered:     u64
+    duplicated:    u64
+    trace_hash:    u64
+    passed:        u32
+    pad0:          u32
+end
+
+struct OutBuf
+    buf: *u8
+    len: u64
+    cap: u64
+end
+
+struct RunnerState
+    host_coro:    [256]u8
+    guests:       [4]vexe.ExeGuest
+    sks:          [4]*sim.SimKernel
+    chan_pools:   [4]u64
+    stream_pools: [4]u64
+    tramp_stacks: [4]u64
+    netd_chans:   [4]i32
+    log_streams:  [4]i32
+    stor_chans:   [4]i32
+    bin_bufs:     [4]u64
+    bin_lens:     [4]u64
+    fabric:       *UdpFabric
+    storage:      *SimStorage
+    out_buf:      *u8
+    scratch_rx:   [4096]u8
+    scratch_tx:   [4096]u8
+    global_now:   u64
+    trace_hash:   u64
+end
+
+export const VOPR_EXE_STATE_BYTES: u64 = 16384
+
+region text
+
+    // ========================================================================
+    // Formatting & CLI Parsing Helpers (Zero libc)
+    // ========================================================================
+
+    function ob_init(ob: *OutBuf, buf: *u8, cap: u64)
+        ob.buf = buf
+        ob.len = 0
+        ob.cap = cap
+    end
+
+    function ob_ch(ob: *OutBuf, c: u8)
+        if ob.len < ob.cap then
+            ob.buf[ob.len] = c
+            ob.len = ob.len + 1
+        end
+    end
+
+    function ob_cstr(ob: *OutBuf, s: *const u8)
+        local i: u64 = 0
+        while s[i] ~= 0 do
+            ob_ch(ob, s[i])
+            i += 1
+        end
+    end
+
+    function ob_u64(ob: *OutBuf, v: u64)
+        if v == 0 then
+            ob_ch(ob, 48)
+            return
+        end
+        local tmp: [24]u8
+        local n: u32 = 0
+        local x: u64 = v
+        while x > 0 do
+            tmp[n] = (48 + (x % 10)) as u8
+            x = x / 10
+            n += 1
+        end
+        while n > 0 do
+            n -= 1
+            ob_ch(ob, tmp[n])
+        end
+    end
+
+    function ob_i64(ob: *OutBuf, v: i64)
+        if v < 0 then
+            ob_ch(ob, 45)
+            ob_u64(ob, (0 - v) as u64)
+        else
+            ob_u64(ob, v as u64)
+        end
+    end
+
+    function ob_hex64(ob: *OutBuf, v: u64)
+        ob_cstr(ob, "0x")
+        local i: i32 = 60
+        while i >= 0 do
+            local nib: u64 = (v >> (i as u64)) & 15
+            if nib < 10 then
+                ob_ch(ob, (48 + nib) as u8)
+            else
+                ob_ch(ob, (87 + nib) as u8)
+            end
+            i -= 4
+        end
+    end
+
+    function cstr_eq(a: *const u8, b: *const u8): bool
+        local i: u64 = 0
+        while true do
+            if a[i] ~= b[i] then return false end
+            if a[i] == 0 then return true end
+            i += 1
+        end
+        return false
+    end
+
+    function cstr_copy_bounded(dst: *u8, src: *const u8, cap: u64)
+        local i: u64 = 0
+        while i + 1 < cap and src[i] ~= 0 do
+            dst[i] = src[i]
+            i += 1
+        end
+        dst[i] = 0
+    end
+
+    function parse_u64(s: *const u8): u64
+        local v: u64 = 0
+        local i: u64 = 0
+        while s[i] >= 48 and s[i] <= 57 do
+            v = v * 10 + ((s[i] - 48) as u64)
+            i += 1
+        end
+        return v
+    end
+
+    function parse_i64(s: *const u8): i64
+        if s[0] == 45 then
+            return 0 - (parse_u64(&s[1]) as i64)
+        end
+        return parse_u64(s) as i64
+    end
+
+    function trace_mix(rs: *RunnerState, v: u64)
+        rs.trace_hash = sim.splitmix64(rs.trace_hash ^ v)
+    end
+
+    function hash_bytes64(ptr: *const u8, len: u64): u64
+        local h: u64 = 0xCBF29CE484222325 ^ len
+        local i: u64 = 0
+        while i < len do
+            h = (h ^ (ptr[i] as u64)) * 0x100000001B3
+            i += 1
+        end
+        return sim.splitmix64(h)
+    end
+
+    // ========================================================================
+    // SUD Syscall Callback (Invoked by tools/vopr/vopr_exe_abi.asm sigsys_handler)
+    // ========================================================================
+
+    export function vopr_exe_on_syscall(guest: *vexe.ExeGuest, frame: *vhooks.SyscallFrame): u64
+        local sk: *sim.SimKernel = (guest.sk_ptr as usize) as *sim.SimKernel
+        local sn: u32 = frame.sys_num as u32
+        sim.sim_dispatch_syscall(sk, frame)
+
+        // Mix strictly ASLR-independent syscall telemetry into deterministic trace_hash!
+        // NEVER mix host virtual addresses (SYS_VM_MAP / SYS_VM_RESERVE / SYS_VM_COMMIT / SYS_VM_UNMAP).
+        local tag: u64 = ((guest.proc_id as u64) << 56) | (((sn & 0xFFFF) as u64) << 40) | (((frame.ret1 & 0xFFFF) as u64) << 24) | (sk.total_syscalls & 0xFFFFFF)
+        sim.sim_trace_mix(sk, tag)
+        if sn == (sc.SYS_CHAN_SEND as u32) or sn == (sc.SYS_CHAN_RECV as u32) or sn == (sc.SYS_STREAM_WRITE as u32) or sn == (sc.SYS_STREAM_READ as u32) or sn == (sc.SYS_HANDLE_INSPECT as u32) or sn == (sc.SYS_PORT_TIMER as u32) then
+            sim.sim_trace_mix(sk, frame.ret0)
+        end
+
+        return sk.yield_kind as u64
+    end
+
+    // ========================================================================
+    // Virtual netd v2 UDP Fabric (Control-Channel + Lock-Free Shared Ring)
+    // ========================================================================
+
+    function sim_local_ip_be(proc_idx: u32): u32
+        // Distinct per-process NIC IPv4: 10.0.2.(15 + proc_idx) in network byte order (LE u32)
+        return SIM_LOCAL_IP_BE + (proc_idx << 24)
+    end
+
+    function udp_find_sock_by_id(fab: *UdpFabric, proc_id: u32, sock_id: u32): i32
+        local i: u32 = 0
+        while i < MAX_UDP_SOCKS do
+            if fab.socks[i].used ~= 0 and fab.socks[i].owner_proc == proc_id and fab.socks[i].sock_id == sock_id then
+                return i as i32
+            end
+            i += 1
+        end
+        return -1
+    end
+
+    function udp_port_in_use(fab: *UdpFabric, proc_id: u32, bind_ip: u32, port: u16): bool
+        local lo: u32 = pnet.NETD_UDP_LOOPBACK_IP as u32
+        local i: u32 = 0
+        while i < MAX_UDP_SOCKS do
+            if fab.socks[i].used ~= 0 and fab.socks[i].bound_port == port then
+                local owner: u32 = fab.socks[i].owner_proc
+                local bip: u32 = fab.socks[i].bound_ip
+                if owner == proc_id then
+                    if bip == 0 or bind_ip == 0 or bip == bind_ip then
+                        return true
+                    end
+                else
+                    // 127.0.0.1 loopback is strictly per-process; distinct NIC IPs never collide
+                    if bip ~= lo and bind_ip ~= lo then
+                        local eff_a: u32 = bip
+                        if eff_a == 0 then eff_a = sim_local_ip_be(owner) end
+                        local eff_b: u32 = bind_ip
+                        if eff_b == 0 then eff_b = sim_local_ip_be(proc_id) end
+                        if eff_a == eff_b then
+                            return true
+                        end
+                    end
+                end
+            end
+            i += 1
+        end
+        return false
+    end
+
+    function udp_alloc_ephemeral_port(fab: *UdpFabric, proc_id: u32, bind_ip: u32): u16
+        local tries: u32 = 0
+        while tries < 16384 do
+            local p: u16 = 49152 + (fab.next_ephem & 16383)
+            fab.next_ephem = fab.next_ephem + 1
+            if not udp_port_in_use(fab, proc_id, bind_ip, p) then
+                return p
+            end
+            tries += 1
+        end
+        return 0
+    end
+
+    function udp_find_dst_sock(fab: *UdpFabric, src_proc: u32, dst_ip: u32, dst_port: u16): i32
+        local lo: u32 = pnet.NETD_UDP_LOOPBACK_IP as u32
+        local i: u32 = 0
+        while i < MAX_UDP_SOCKS do
+            if fab.socks[i].used ~= 0 and fab.socks[i].bound_port == dst_port then
+                local owner: u32 = fab.socks[i].owner_proc
+                local bip: u32 = fab.socks[i].bound_ip
+                if dst_ip == lo then
+                    // Scope 127.0.0.1 loopback strictly to owner_proc == src_proc!
+                    if owner == src_proc and (bip == 0 or bip == lo) then
+                        return i as i32
+                    end
+                else
+                    if bip == dst_ip or (bip == 0 and dst_ip == sim_local_ip_be(owner)) then
+                        return i as i32
+                    end
+                end
+            end
+            i += 1
+        end
+        return -1
+    end
+
+    function netd_send_resp(rs: *RunnerState, p: u32, op_and_status: u64, req_id: u32, aux0: u64, extra_len: u32)
+        // Caller places extra payload (if extra_len > 0) at &rs.scratch_tx[24] beforehand!
+        local sk: *sim.SimKernel = rs.sks[p]
+        local cidx: u32 = rs.netd_chans[p] as u32
+        local rh: *pnet.NetRespHdr = (&rs.scratch_tx[0]) as *pnet.NetRespHdr
+        rh.magic = pnet.NETD_PROTO_MAGIC as u32
+        rh.version = pnet.NETD_PROTO_VERSION as u16
+        rh.op = (op_and_status & 0xFFFF) as u16
+        rh.req_id = req_id
+        rh.status = ((op_and_status >> 32) & 0xFFFFFFFF) as i32
+        rh.aux0 = aux0
+        sim.sim_host_send_chan(sk, cidx, &rs.scratch_tx[0], 24 + extra_len, 0, 0)
+    end
+
+    function pack_op_st(op: u16, status: i32): u64
+        return (op as u64) | (((status as u32) as u64) << 32)
+    end
+
+    function fabric_enqueue_inflight(fab: *UdpFabric, deliver_ns: u64, tx: *const TxDesc)
+        local i: u32 = 0
+        while i < MAX_INFLIGHT_PKTS do
+            if fab.inflight[i].used == 0 then
+                fab.inflight[i].used = 1
+                fab.inflight[i].seq_id = fab.next_seq
+                fab.next_seq = fab.next_seq + 1
+                fab.inflight[i].deliver_ns = deliver_ns
+                fab.inflight[i].src_proc = tx.src_proc
+                fab.inflight[i].src_ip = tx.src_ip
+                fab.inflight[i].dst_ip = tx.dst_ip
+                fab.inflight[i].src_port = tx.src_port
+                fab.inflight[i].dst_port = tx.dst_port
+                fab.inflight[i].pay_len = tx.pay_len
+                if tx.pay_len > 0 then
+                    sim.sk_copy(&fab.inflight[i].payload[0], tx.pay, tx.pay_len as u64)
+                end
+                return
+            end
+            i += 1
+        end
+        // Queue full -> deterministic drop
+        fab.dropped = fab.dropped + 1
+    end
+
+    function fabric_tx_datagram(rs: *RunnerState, cfg: *const ExeCfg, tx: *const TxDesc)
+        local fab: *UdpFabric = rs.fabric
+        fab.tx_count = fab.tx_count + 1
+        local ph: u64 = hash_bytes64(tx.pay, tx.pay_len as u64)
+        trace_mix(rs, 0x5544505400000000 | ((tx.src_port as u64) << 16) | (tx.dst_port as u64))
+        trace_mix(rs, ph ^ (tx.pay_len as u64))
+
+        // 1. Packet drop fault injection
+        if sim.rng_pct(&fab.rng, cfg.drop_pct) then
+            fab.dropped = fab.dropped + 1
+            trace_mix(rs, 0x44524F5000000001 ^ fab.dropped)
+            return
+        end
+
+        // 2. Base latency + jitter
+        local deliver_ns: u64 = rs.global_now
+        if cfg.latency_ms > 0 then
+            local base_ns: u64 = (cfg.latency_ms as u64) * 1000000
+            local jit_ms: u64 = ((cfg.latency_ms as u64) / 2) + 1
+            local jit_ns: u64 = sim.rng_range(&fab.rng, jit_ms * 1000000)
+            deliver_ns = deliver_ns + base_ns + jit_ns
+        end
+
+        // 3. Reorder fault injection (extra out-of-order delay so later packets overtake!)
+        if sim.rng_pct(&fab.rng, cfg.reorder_pct) then
+            local extra_ms: u64 = 5 + sim.rng_range(&fab.rng, 25)
+            deliver_ns = deliver_ns + (extra_ms * 1000000)
+            fab.reordered = fab.reordered + 1
+            trace_mix(rs, 0x52454F5200000002 ^ fab.reordered)
+        end
+
+        fabric_enqueue_inflight(fab, deliver_ns, tx)
+
+        // 4. Duplication fault injection
+        if sim.rng_pct(&fab.rng, cfg.dup_pct) then
+            local dup_extra: u64 = (1 + sim.rng_range(&fab.rng, 10)) * 1000000
+            fabric_enqueue_inflight(fab, deliver_ns + dup_extra, tx)
+            fab.duplicated = fab.duplicated + 1
+            trace_mix(rs, 0x4455504C00000003 ^ fab.duplicated)
+        end
+    end
+
+    function fabric_deliver_one(rs: *RunnerState, idx: u32)
+        local fab: *UdpFabric = rs.fabric
+        local src_proc: u32 = fab.inflight[idx].src_proc
+        local dst_ip: u32 = fab.inflight[idx].dst_ip
+        local dst_port: u16 = fab.inflight[idx].dst_port
+        local src_ip: u32 = fab.inflight[idx].src_ip
+        local src_port: u16 = fab.inflight[idx].src_port
+        local plen: u16 = fab.inflight[idx].pay_len
+
+        local si: i32 = udp_find_dst_sock(fab, src_proc, dst_ip, dst_port)
+        if si < 0 then
+            fab.inflight[idx].used = 0
+            return
+        end
+        local s: u32 = si as u32
+        local op: u32 = fab.socks[s].owner_proc
+
+        if fab.socks[s].use_ring ~= 0 and fab.procs[op].has_ring ~= 0 then
+            // Deliver directly into lock-free shared RX ring VmObj using host-trusted rx_write_idx & RING_CAP!
+            local rva: u64 = fab.procs[op].ring_va
+            local hdr: *pnet.NetUdpRingHdr = (rva as usize) as *pnet.NetUdpRingHdr
+            local snap_rx_rd: u32 = hdr.rx_read_idx
+            local host_rx_wr: u32 = fab.procs[op].rx_write_idx
+            local in_ring: u32 = host_rx_wr - snap_rx_rd
+            if in_ring >= RING_CAP then
+                fab.procs[op].rx_drops = fab.procs[op].rx_drops + 1
+                hdr.rx_drops = fab.procs[op].rx_drops
+                fab.dropped = fab.dropped + 1
+                trace_mix(rs, 0x44524F5052580001 ^ fab.dropped)
+            else
+                local rslot: u32 = host_rx_wr & (RING_CAP - 1)
+                local off: u64 = (pnet.NETD_UDP_RING_RX_OFF as u64) + ((rslot as u64) * (pnet.NETD_UDP_RING_SLOT_STRIDE as u64))
+                local sp: *pnet.NetUdpRingSlot = ((rva + off) as usize) as *pnet.NetUdpRingSlot
+                sp.sock_id = fab.socks[s].sock_id
+                sp.peer_ip_be = src_ip
+                sp.peer_port = src_port
+                sp.pay_len = plen
+                sp.flags = 0
+                if plen > 0 then
+                    sim.sk_copy(&sp.payload[0], &fab.inflight[idx].payload[0], plen as u64)
+                end
+                host_rx_wr = host_rx_wr + 1
+                fab.procs[op].rx_write_idx = host_rx_wr
+                hdr.rx_write_idx = host_rx_wr
+                fab.rx_count = fab.rx_count + 1
+                trace_mix(rs, 0x5544505200000000 | ((dst_port as u64) << 16) | (plen as u64))
+            end
+        elseif fab.socks[s].parked_recv ~= 0 then
+            // Satisfy parked blocking RECVFROM immediately!
+            local req_id: u32 = fab.socks[s].parked_req_id
+            fab.socks[s].parked_recv = 0
+            local aux: u64 = ((src_port as u64) << 32) | (src_ip as u64)
+            if plen > 0 then
+                sim.sk_copy(&rs.scratch_tx[24], &fab.inflight[idx].payload[0], plen as u64)
+            end
+            netd_send_resp(rs, op, pack_op_st(pnet.NETD_OP_UDP_RECVFROM as u16, err.OK as i32), req_id, aux, plen as u32)
+            fab.rx_count = fab.rx_count + 1
+            trace_mix(rs, 0x5544505200000000 | ((dst_port as u64) << 16) | (plen as u64))
+        else
+            // Enqueue into socket's control-channel RX queue
+            if fab.socks[s].rx_count < SOCK_RX_DEPTH then
+                local qslot: u32 = (s * SOCK_RX_DEPTH) + fab.socks[s].rx_tail
+                fab.rx_pkts[qslot].src_ip = src_ip
+                fab.rx_pkts[qslot].src_port = src_port
+                fab.rx_pkts[qslot].pay_len = plen
+                if plen > 0 then
+                    sim.sk_copy(&fab.rx_pkts[qslot].payload[0], &fab.inflight[idx].payload[0], plen as u64)
+                end
+                fab.socks[s].rx_tail = (fab.socks[s].rx_tail + 1) % SOCK_RX_DEPTH
+                fab.socks[s].rx_count = fab.socks[s].rx_count + 1
+                fab.rx_count = fab.rx_count + 1
+                trace_mix(rs, 0x5544505200000000 | ((dst_port as u64) << 16) | (plen as u64))
+            else
+                // Control-channel RX queue full -> drop accounting (do NOT increment rx_count!)
+                fab.dropped = fab.dropped + 1
+                trace_mix(rs, 0x44524F5052580002 ^ fab.dropped)
+            end
+        end
+
+        fab.inflight[idx].used = 0
+    end
+
+    // Priority-queue delivery: deliver all in-flight packets with deliver_ns <= global_now in strict (deliver_ns, seq_id) order!
+    function fabric_deliver_due(rs: *RunnerState)
+        local fab: *UdpFabric = rs.fabric
+        while true do
+            local best: i32 = -1
+            local best_ns: u64 = 0
+            local best_seq: u32 = 0
+            local i: u32 = 0
+            while i < MAX_INFLIGHT_PKTS do
+                if fab.inflight[i].used ~= 0 and fab.inflight[i].deliver_ns <= rs.global_now then
+                    if best < 0 or fab.inflight[i].deliver_ns < best_ns or (fab.inflight[i].deliver_ns == best_ns and fab.inflight[i].seq_id < best_seq) then
+                        best = i as i32
+                        best_ns = fab.inflight[i].deliver_ns
+                        best_seq = fab.inflight[i].seq_id
+                    end
+                end
+                i += 1
+            end
+            if best < 0 then break end
+            fabric_deliver_one(rs, best as u32)
+        end
+    end
+
+    function fabric_next_delivery_ns(fab: *UdpFabric): u64
+        local best: u64 = 0
+        local i: u32 = 0
+        while i < MAX_INFLIGHT_PKTS do
+            if fab.inflight[i].used ~= 0 then
+                if best == 0 or fab.inflight[i].deliver_ns < best then
+                    best = fab.inflight[i].deliver_ns
+                end
+            end
+            i += 1
+        end
+        return best
+    end
+
+    function handle_netd_requests(rs: *RunnerState, cfg: *const ExeCfg, p: u32)
+        local sk: *sim.SimKernel = rs.sks[p]
+        local cidx: u32 = rs.netd_chans[p] as u32
+        local fab: *UdpFabric = rs.fabric
+        local mlen: u32 = 0
+        local htype: u32 = 0
+
+        while sim.sim_host_recv_chan(sk, cidx, &rs.scratch_rx[0], 4096, &mlen, &htype) do
+            if mlen < 24 then continue end
+            local req: *const pnet.NetReqHdr = (&rs.scratch_rx[0]) as *const pnet.NetReqHdr
+            if req.magic ~= (pnet.NETD_PROTO_MAGIC as u32) or req.version ~= (pnet.NETD_PROTO_VERSION as u16) then
+                netd_send_resp(rs, p, pack_op_st(req.op, err.ERR_INVAL as i32), req.req_id, 0, 0)
+                continue
+            end
+
+            local op: u16 = req.op
+            local rid: u32 = req.req_id
+
+            if op == (pnet.NETD_OP_STATUS as u16) then
+                local stp: *pnet.NetStatusPayload = (&rs.scratch_tx[24]) as *pnet.NetStatusPayload
+                stp.mac[0] = 0x02; stp.mac[1] = 0x56; stp.mac[2] = 0x4F
+                stp.mac[3] = 0x50; stp.mac[4] = 0x52; stp.mac[5] = (p + 1) as u8
+                stp.link_up = 1
+                stp.active_tcp = 0
+                stp.local_ip = sim_local_ip_be(p)
+                stp.gw_ip = SIM_GW_IP_BE
+                netd_send_resp(rs, p, pack_op_st(op, err.OK as i32), rid, 0, 16)
+
+            elseif op == (pnet.NETD_OP_UDP_BIND as u16) then
+                local want_ring: bool = (req.flags & (pnet.NETD_UDP_FLAG_RING as u16)) ~= 0
+                local attach_ring: bool = (req.flags & (pnet.NETD_UDP_FLAG_RING_ATTACHED as u16)) ~= 0
+                if attach_ring and fab.procs[p].has_ring == 0 then
+                    netd_send_resp(rs, p, pack_op_st(op, err.ERR_INVAL as i32), rid, 0, 0)
+                    continue
+                end
+                local bport: u16 = req.port
+                if bport == 0 then
+                    bport = udp_alloc_ephemeral_port(fab, p, req.ipv4_be)
+                    if bport == 0 then
+                        netd_send_resp(rs, p, pack_op_st(op, err.ERR_QUOTA as i32), rid, 0, 0)
+                        continue
+                    end
+                elseif udp_port_in_use(fab, p, req.ipv4_be, bport) then
+                    netd_send_resp(rs, p, pack_op_st(op, err.ERR_EXISTS as i32), rid, 0, 0)
+                    continue
+                end
+                // Allocate socket slot
+                local slot: i32 = -1
+                local i: u32 = 0
+                while i < MAX_UDP_SOCKS do
+                    if fab.socks[i].used == 0 then slot = i as i32; break end
+                    i += 1
+                end
+                if slot < 0 then
+                    netd_send_resp(rs, p, pack_op_st(op, err.ERR_QUOTA as i32), rid, 0, 0)
+                    continue
+                end
+                // Create shared ring VmObj if NETD_UDP_FLAG_RING requested
+                if want_ring and fab.procs[p].has_ring == 0 then
+                    local vidx: i32 = sim.sim_vmo_create(sk, pnet.NETD_UDP_RING_VMO_SIZE as u64, 0)
+                    if vidx < 0 then
+                        netd_send_resp(rs, p, pack_op_st(op, err.ERR_OOM as i32), rid, 0, 0)
+                        continue
+                    end
+                    local rva: u64 = sk.vmos[vidx as u32].host_va
+                    sim.sk_zero((rva as usize) as *u8, pnet.NETD_UDP_RING_VMO_SIZE as u64)
+                    local rhdr: *pnet.NetUdpRingHdr = (rva as usize) as *pnet.NetUdpRingHdr
+                    rhdr.magic = pnet.NETD_UDP_RING_MAGIC as u32
+                    rhdr.version = pnet.NETD_UDP_RING_VERSION as u32
+                    rhdr.tx_cap = RING_CAP
+                    rhdr.rx_cap = RING_CAP
+                    rhdr.slot_stride = pnet.NETD_UDP_RING_SLOT_STRIDE as u32
+                    rhdr.flags = 0
+                    fab.procs[p].has_ring = 1
+                    fab.procs[p].ring_vmo_idx = vidx as u32
+                    fab.procs[p].ring_va = rva
+                    fab.procs[p].tx_read_idx = 0
+                    fab.procs[p].rx_write_idx = 0
+                    fab.procs[p].tx_drops = 0
+                    fab.procs[p].rx_drops = 0
+                    // Keep 1 host ref so ring stays alive until process exits
+                    sk.vmos[vidx as u32].ref_count = sk.vmos[vidx as u32].ref_count + 1
+                end
+                local s: u32 = slot as u32
+                local sid: u32 = fab.procs[p].next_sock_id
+                fab.procs[p].next_sock_id = sid + 1
+                fab.socks[s].used = 1
+                fab.socks[s].owner_proc = p
+                fab.socks[s].sock_id = sid
+                fab.socks[s].bound_ip = req.ipv4_be
+                fab.socks[s].bound_port = bport
+                if want_ring or attach_ring then fab.socks[s].use_ring = 1 else fab.socks[s].use_ring = 0 end
+                if (req.flags & (pnet.NETD_UDP_FLAG_NONBLOCK as u16)) ~= 0 then
+                    fab.socks[s].nonblock = 1
+                else
+                    fab.socks[s].nonblock = 0
+                end
+                fab.socks[s].parked_recv = 0
+                fab.socks[s].parked_req_id = 0
+                fab.socks[s].rx_head = 0
+                fab.socks[s].rx_tail = 0
+                fab.socks[s].rx_count = 0
+
+                local aux: u64 = ((bport as u64) << 32) | (sid as u64)
+                if want_ring then
+                    local rh: *pnet.NetRespHdr = (&rs.scratch_tx[0]) as *pnet.NetRespHdr
+                    rh.magic = pnet.NETD_PROTO_MAGIC as u32
+                    rh.version = pnet.NETD_PROTO_VERSION as u16
+                    rh.op = op
+                    rh.req_id = rid
+                    rh.status = err.OK as i32
+                    rh.aux0 = aux
+                    sim.sim_host_send_chan_rw_vmo(sk, cidx, &rs.scratch_tx[0], 24, fab.procs[p].ring_vmo_idx)
+                else
+                    netd_send_resp(rs, p, pack_op_st(op, err.OK as i32), rid, aux, 0)
+                end
+
+            elseif op == (pnet.NETD_OP_UDP_SENDTO as u16) then
+                local si: i32 = udp_find_sock_by_id(fab, p, req.arg0)
+                if si < 0 then
+                    netd_send_resp(rs, p, pack_op_st(op, err.ERR_NOT_FOUND as i32), rid, 0, 0)
+                    continue
+                end
+                local plen: u32 = mlen - 24
+                if plen > (pnet.NETD_UDP_MAX_PAYLOAD as u32) then
+                    netd_send_resp(rs, p, pack_op_st(op, err.ERR_RANGE as i32), rid, 0, 0)
+                    continue
+                end
+                local s: u32 = si as u32
+                local sip: u32 = fab.socks[s].bound_ip
+                if sip == 0 then
+                    if req.ipv4_be == (pnet.NETD_UDP_LOOPBACK_IP as u32) then
+                        sip = pnet.NETD_UDP_LOOPBACK_IP as u32
+                    else
+                        sip = sim_local_ip_be(p)
+                    end
+                end
+                local txd: TxDesc
+                txd.src_proc = p
+                txd.src_ip = sip
+                txd.dst_ip = req.ipv4_be
+                txd.src_port = fab.socks[s].bound_port
+                txd.dst_port = req.port
+                txd.pay_len = plen as u16
+                txd.pay = ((&rs.scratch_rx[0] as usize) + 24) as *const u8
+                fabric_tx_datagram(rs, cfg, &txd)
+                fabric_deliver_due(rs)
+                netd_send_resp(rs, p, pack_op_st(op, err.OK as i32), rid, plen as u64, 0)
+
+            elseif op == (pnet.NETD_OP_UDP_RECVFROM as u16) then
+                local si: i32 = udp_find_sock_by_id(fab, p, req.arg0)
+                if si < 0 then
+                    netd_send_resp(rs, p, pack_op_st(op, err.ERR_NOT_FOUND as i32), rid, 0, 0)
+                    continue
+                end
+                local s: u32 = si as u32
+                if fab.socks[s].parked_recv ~= 0 then
+                    netd_send_resp(rs, p, pack_op_st(op, err.ERR_BUSY as i32), rid, 0, 0)
+                    continue
+                end
+                if fab.socks[s].rx_count > 0 then
+                    local qslot: u32 = (s * SOCK_RX_DEPTH) + fab.socks[s].rx_head
+                    local sip: u32 = fab.rx_pkts[qslot].src_ip
+                    local sport: u16 = fab.rx_pkts[qslot].src_port
+                    local plen: u16 = fab.rx_pkts[qslot].pay_len
+                    local aux: u64 = ((sport as u64) << 32) | (sip as u64)
+                    if plen > 0 then
+                        sim.sk_copy(&rs.scratch_tx[24], &fab.rx_pkts[qslot].payload[0], plen as u64)
+                    end
+                    netd_send_resp(rs, p, pack_op_st(op, err.OK as i32), rid, aux, plen as u32)
+                    fab.socks[s].rx_head = (fab.socks[s].rx_head + 1) % SOCK_RX_DEPTH
+                    fab.socks[s].rx_count = fab.socks[s].rx_count - 1
+                elseif fab.socks[s].nonblock ~= 0 or (req.flags & (pnet.NETD_UDP_FLAG_NONBLOCK as u16)) ~= 0 then
+                    netd_send_resp(rs, p, pack_op_st(op, err.ERR_AGAIN as i32), rid, 0, 0)
+                else
+                    // Park blocking RECVFROM until a datagram arrives!
+                    fab.socks[s].parked_recv = 1
+                    fab.socks[s].parked_req_id = rid
+                end
+
+            elseif op == (pnet.NETD_OP_UDP_CLOSE as u16) then
+                local si: i32 = udp_find_sock_by_id(fab, p, req.arg0)
+                if si < 0 then
+                    netd_send_resp(rs, p, pack_op_st(op, err.ERR_NOT_FOUND as i32), rid, 0, 0)
+                    continue
+                end
+                local s: u32 = si as u32
+                if fab.socks[s].parked_recv ~= 0 then
+                    local prid: u32 = fab.socks[s].parked_req_id
+                    fab.socks[s].parked_recv = 0
+                    netd_send_resp(rs, p, pack_op_st(pnet.NETD_OP_UDP_RECVFROM as u16, err.ERR_CANCELED as i32), prid, 0, 0)
+                end
+                fab.socks[s].used = 0
+                fab.socks[s].rx_count = 0
+                netd_send_resp(rs, p, pack_op_st(op, err.OK as i32), rid, 0, 0)
+
+            elseif op == (pnet.NETD_OP_UDP_KICK as u16) then
+                if fab.procs[p].has_ring == 0 then
+                    netd_send_resp(rs, p, pack_op_st(op, err.ERR_INVAL as i32), rid, 0, 0)
+                    continue
+                end
+                local rva: u64 = fab.procs[p].ring_va
+                local rhdr: *pnet.NetUdpRingHdr = (rva as usize) as *pnet.NetUdpRingHdr
+                // Snapshot tx_write_idx ONCE; NEVER trust guest-writable tx_cap or tx_read_idx!
+                local snap_wr: u32 = rhdr.tx_write_idx
+                local host_rd: u32 = fab.procs[p].tx_read_idx
+                local avail: u32 = snap_wr - host_rd
+                local drained: u32 = 0
+                if avail > RING_CAP then
+                    // Protocol violation: resync host_tx_rd = snap_wr, publish, drop, transmit 0 frames!
+                    fab.procs[p].tx_read_idx = snap_wr
+                    rhdr.tx_read_idx = snap_wr
+                    fab.procs[p].tx_drops = fab.procs[p].tx_drops + 1
+                    rhdr.tx_drops = fab.procs[p].tx_drops
+                    fab.dropped = fab.dropped + 1
+                    trace_mix(rs, 0x44524F5054580001 ^ (fab.procs[p].tx_drops as u64))
+                else
+                    while drained < avail do
+                        local tslot: u32 = host_rd & (RING_CAP - 1)
+                        local off: u64 = (pnet.NETD_UDP_RING_TX_OFF as u64) + ((tslot as u64) * (pnet.NETD_UDP_RING_SLOT_STRIDE as u64))
+                        local sp: *const pnet.NetUdpRingSlot = ((rva + off) as usize) as *const pnet.NetUdpRingSlot
+                        // Snapshot slot metadata once before validation (TOCTOU-proof)
+                        local sid: u32 = sp.sock_id
+                        local dst_ip: u32 = sp.peer_ip_be
+                        local dst_port: u16 = sp.peer_port
+                        local plen: u16 = sp.pay_len
+                        local si: i32 = udp_find_sock_by_id(fab, p, sid)
+                        if si < 0 or (plen as u32) > (pnet.NETD_UDP_MAX_PAYLOAD as u32) then
+                            fab.procs[p].tx_drops = fab.procs[p].tx_drops + 1
+                            rhdr.tx_drops = fab.procs[p].tx_drops
+                        else
+                            local s: u32 = si as u32
+                            local sip: u32 = fab.socks[s].bound_ip
+                            if sip == 0 then
+                                if dst_ip == (pnet.NETD_UDP_LOOPBACK_IP as u32) then
+                                    sip = pnet.NETD_UDP_LOOPBACK_IP as u32
+                                else
+                                    sip = sim_local_ip_be(p)
+                                end
+                            end
+                            local txd: TxDesc
+                            txd.src_proc = p
+                            txd.src_ip = sip
+                            txd.dst_ip = dst_ip
+                            txd.src_port = fab.socks[s].bound_port
+                            txd.dst_port = dst_port
+                            txd.pay_len = plen
+                            txd.pay = &sp.payload[0]
+                            fabric_tx_datagram(rs, cfg, &txd)
+                        end
+                        host_rd = host_rd + 1
+                        drained += 1
+                    end
+                    fab.procs[p].tx_read_idx = host_rd
+                    rhdr.tx_read_idx = host_rd
+                end
+                fabric_deliver_due(rs)
+                netd_send_resp(rs, p, pack_op_st(op, err.OK as i32), rid, drained as u64, 0)
+
+            else
+                netd_send_resp(rs, p, pack_op_st(op, err.ERR_UNSUPPORTED as i32), rid, 0, 0)
+            end
+        end
+    end
+
+    // ========================================================================
+    // Deterministic Crashable Virtual Storage Service (Slot 5 H_SIM_STORAGE)
+    // ========================================================================
+
+    function vstor_send_resp(rs: *RunnerState, p: u32, op_and_status: u64, req_id: u32, aux0: u64, extra_len: u32)
+        // Caller copies extra payload (if extra_len > 0) into &rs.scratch_tx[24] beforehand!
+        local sk: *sim.SimKernel = rs.sks[p]
+        local cidx: u32 = rs.stor_chans[p] as u32
+        local rh: *VstorRespHdr = (&rs.scratch_tx[0]) as *VstorRespHdr
+        rh.magic = VSTOR_MAGIC
+        rh.op = (op_and_status & 0xFFFF) as u16
+        rh.flags = 0
+        rh.req_id = req_id
+        rh.status = ((op_and_status >> 32) & 0xFFFFFFFF) as i32
+        rh.aux0 = aux0
+        sim.sim_host_send_chan(sk, cidx, &rs.scratch_tx[0], 24 + extra_len, 0, 0)
+    end
+
+    function vstor_rollback_to_durable(st: *SimStorage)
+        local i: u32 = 0
+        while i < VSTOR_MAX_KEYS do
+            sim.sk_copy((&st.vol[i]) as *u8, (&st.dur[i]) as *const u8, sizeof(VstorEntry) as u64)
+            i += 1
+        end
+        st.unflushed_puts = 0
+        st.crashes_injected = st.crashes_injected + 1
+    end
+
+    function handle_storage_requests(rs: *RunnerState, cfg: *const ExeCfg, p: u32)
+        local sk: *sim.SimKernel = rs.sks[p]
+        local cidx: u32 = rs.stor_chans[p] as u32
+        local st: *SimStorage = rs.storage
+        local mlen: u32 = 0
+        local htype: u32 = 0
+
+        while sim.sim_host_recv_chan(sk, cidx, &rs.scratch_rx[0], 4096, &mlen, &htype) do
+            if mlen < 16 then continue end
+            local req: *const VstorReqHdr = (&rs.scratch_rx[0]) as *const VstorReqHdr
+            if req.magic ~= VSTOR_MAGIC then
+                vstor_send_resp(rs, p, pack_op_st(req.op, err.ERR_INVAL as i32), req.req_id, 0, 0)
+                continue
+            end
+            local op: u16 = req.op
+            local rid: u32 = req.req_id
+            local kid: u32 = req.key_id
+
+            if op == VSTOR_OP_PUT then
+                local vlen: u32 = mlen - 16
+                if vlen > VSTOR_MAX_VAL then
+                    vstor_send_resp(rs, p, pack_op_st(op, err.ERR_RANGE as i32), rid, 0, 0)
+                    continue
+                end
+                st.total_puts = st.total_puts + 1
+                trace_mix(rs, 0x5653505500000000 | ((kid as u64) << 16) | (vlen as u64))
+
+                // Deterministic power-loss crash injection at write N!
+                if cfg.crash_at_write > 0 and st.total_puts == cfg.crash_at_write then
+                    vstor_rollback_to_durable(st)
+                    trace_mix(rs, 0x5653435200000001 ^ (st.total_puts as u64))
+                    vstor_send_resp(rs, p, pack_op_st(op, err.ERR_IO as i32), rid, 0, 0)
+                    continue
+                end
+
+                // Find existing key or free slot in volatile table
+                local slot: i32 = -1
+                local i: u32 = 0
+                while i < VSTOR_MAX_KEYS do
+                    if st.vol[i].used ~= 0 and st.vol[i].key_id == kid then slot = i as i32; break end
+                    i += 1
+                end
+                if slot < 0 then
+                    i = 0
+                    while i < VSTOR_MAX_KEYS do
+                        if st.vol[i].used == 0 then slot = i as i32; break end
+                        i += 1
+                    end
+                end
+                if slot < 0 then
+                    vstor_send_resp(rs, p, pack_op_st(op, err.ERR_QUOTA as i32), rid, 0, 0)
+                    continue
+                end
+                local s: u32 = slot as u32
+                st.vol[s].used = 1
+                st.vol[s].key_id = kid
+                st.vol[s].val_len = vlen
+                if vlen > 0 then
+                    local vptr: *const u8 = ((&rs.scratch_rx[0] as usize) + 16) as *const u8
+                    sim.sk_copy(&st.vol[s].val[0], vptr, vlen as u64)
+                end
+                st.unflushed_puts = st.unflushed_puts + 1
+                vstor_send_resp(rs, p, pack_op_st(op, err.OK as i32), rid, vlen as u64, 0)
+
+            elseif op == VSTOR_OP_GET then
+                trace_mix(rs, 0x5653474500000000 | (kid as u64))
+                local found: i32 = -1
+                local i: u32 = 0
+                while i < VSTOR_MAX_KEYS do
+                    if st.vol[i].used ~= 0 and st.vol[i].key_id == kid then found = i as i32; break end
+                    i += 1
+                end
+                if found < 0 then
+                    vstor_send_resp(rs, p, pack_op_st(op, err.ERR_NOT_FOUND as i32), rid, 0, 0)
+                else
+                    local s: u32 = found as u32
+                    local vlen: u32 = st.vol[s].val_len
+                    if vlen > 0 then
+                        sim.sk_copy(&rs.scratch_tx[24], &st.vol[s].val[0], vlen as u64)
+                    end
+                    vstor_send_resp(rs, p, pack_op_st(op, err.OK as i32), rid, vlen as u64, vlen)
+                end
+
+            elseif op == VSTOR_OP_SYNC then
+                local synced: u32 = 0
+                local i: u32 = 0
+                while i < VSTOR_MAX_KEYS do
+                    sim.sk_copy((&st.dur[i]) as *u8, (&st.vol[i]) as *const u8, sizeof(VstorEntry) as u64)
+                    if st.dur[i].used ~= 0 then synced += 1 end
+                    i += 1
+                end
+                st.unflushed_puts = 0
+                trace_mix(rs, 0x5653535900000000 | (synced as u64))
+                vstor_send_resp(rs, p, pack_op_st(op, err.OK as i32), rid, synced as u64, 0)
+
+            elseif op == VSTOR_OP_CRASH then
+                local dropped_w: u32 = st.unflushed_puts
+                vstor_rollback_to_durable(st)
+                trace_mix(rs, 0x5653435200000002 | ((dropped_w as u64) << 16))
+                vstor_send_resp(rs, p, pack_op_st(op, err.OK as i32), rid, dropped_w as u64, 0)
+
+            else
+                vstor_send_resp(rs, p, pack_op_st(op, err.ERR_UNSUPPORTED as i32), rid, 0, 0)
+            end
+        end
+    end
+
+    function drain_guest_logs(rs: *RunnerState, cfg: *const ExeCfg, p: u32)
+        local sk: *sim.SimKernel = rs.sks[p]
+        local sidx: u32 = rs.log_streams[p] as u32
+        local n: u32 = sim.sim_host_stream_pop(sk, sidx, &rs.scratch_rx[0], 4096)
+        while n > 0 do
+            if cfg.verbose ~= 0 then
+                vabi.write_stdout(&rs.scratch_rx[0], n as u64)
+            end
+            n = sim.sim_host_stream_pop(sk, sidx, &rs.scratch_rx[0], 4096)
+        end
+    end
+
+    // ========================================================================
+    // Single-Seed Deterministic Episode Execution
+    // ========================================================================
+
+    function run_episode(rs: *RunnerState, ptrs: *const vexe.ExeHostPtrs, cfg: *const ExeCfg, seed: u64, out: *EpStats)
+        sim.sk_zero(out as *u8, sizeof(EpStats) as u64)
+        out.seed = seed
+
+        // 1. Reset virtual fabric, virtual storage, global clock & trace hash
+        sim.sk_zero(rs.fabric as *u8, sizeof(UdpFabric) as u64)
+        sim.rng_seed(&rs.fabric.rng, seed ^ 0x4E455444564F5052)
+        sim.sk_zero(rs.storage as *u8, sizeof(SimStorage) as u64)
+        rs.global_now = 1000000000
+        rs.trace_hash = sim.splitmix64(seed ^ 0x564F505245584531)
+
+        // 2. Initialize each guest process's SimKernel, pre-wired slots 3..5, clock skew & load EXE1!
+        local p: u32 = 0
+        while p < cfg.num_bins do
+            local sk: *sim.SimKernel = rs.sks[p]
+            sim.sim_init(sk, sim.splitmix64(seed ^ ((p as u64) + 1) * 0x9E3779B97F4A7C15), rs.chan_pools[p], rs.stream_pools[p], 1280, 720)
+            sk.allow_guest_exit = 1
+            sk.sud_mode = 1
+            sk.max_syscalls_cap = cfg.max_syscalls
+
+            if cfg.clock_skew_ms > 0 then
+                local skew_ms: u64 = sim.rng_range(&rs.fabric.rng, (cfg.clock_skew_ms as u64) + 1)
+                if p == 0 then
+                    sk.clock_skew_ns = (skew_ms as i64) * 1000000
+                else
+                    sk.clock_skew_ns = (((p as u64) * (cfg.clock_skew_ms as u64) + skew_ms) as i64) * 1000000
+                end
+            end
+
+            rs.netd_chans[p] = sim.sim_chan_create(sk)
+            rs.log_streams[p] = sim.sim_stream_create(sk, 0)
+            rs.stor_chans[p] = sim.sim_chan_create(sk)
+            sim.sim_wire_exe_slots(sk, rs.netd_chans[p], rs.log_streams[p], rs.stor_chans[p])
+
+            rs.fabric.procs[p].next_sock_id = 1
+
+            sim.sk_zero((&rs.guests[p]) as *u8, sizeof(vexe.ExeGuest) as u64)
+            rs.guests[p].sk_ptr = (sk as usize) as u64
+            rs.guests[p].host_coro_ptr = ((&rs.host_coro[0]) as usize) as u64
+            rs.guests[p].proc_id = p
+
+            local lrc: i64 = vexe.exe_load((rs.bin_bufs[p] as usize) as *const u8, rs.bin_lens[p], &rs.guests[p], rs.tramp_stacks[p] + TRAMP_STACK_BYTES)
+            if lrc ~= 0 then
+                out.viol_code = 99
+                out.viol_proc = p
+                out.exit_code = lrc
+                // Unload any previously loaded guests
+                local u: u32 = 0
+                while u < p do
+                    vexe.exe_unload(&rs.guests[u])
+                    sim.sim_cleanup(rs.sks[u])
+                    u += 1
+                end
+                sim.sim_cleanup(sk)
+                return
+            end
+            p += 1
+        end
+
+        // 3. Arm PR_SET_SYSCALL_USER_DISPATCH covering all host .text as always_allow
+        local src: i64 = vexe.sud_enable(ptrs.host_text_start, ptrs.host_text_len, ptrs.fn_on_syscall)
+        if src ~= 0 then
+            out.viol_code = 98
+            out.exit_code = src
+            p = 0
+            while p < cfg.num_bins do
+                vexe.exe_unload(&rs.guests[p])
+                sim.sim_cleanup(rs.sks[p])
+                p += 1
+            end
+            return
+        end
+
+        // 4. Deterministic Cooperative Multi-Process Event Loop
+        local rr_cur: u32 = 0
+        local abort_viol: bool = false
+
+        while not abort_viol do
+            // Count live guests & service host endpoints (logs, virtual netd, virtual storage)
+            local alive: u32 = 0
+            p = 0
+            while p < cfg.num_bins do
+                drain_guest_logs(rs, cfg, p)
+                handle_netd_requests(rs, cfg, p)
+                handle_storage_requests(rs, cfg, p)
+                if rs.guests[p].running ~= 0 then alive += 1 end
+                p += 1
+            end
+            if alive == 0 then break end
+
+            // Deliver all due UDP packets in deterministic (deliver_ns, seq_id) order
+            fabric_deliver_due(rs)
+
+            // Pick next runnable guest (round-robin)
+            local picked: i32 = -1
+            local picked_timed_out: bool = false
+            local tries: u32 = 0
+            while tries < cfg.num_bins do
+                local cand: u32 = (rr_cur + tries) % cfg.num_bins
+                if rs.guests[cand].running ~= 0 then
+                    local sk: *sim.SimKernel = rs.sks[cand]
+                    sk.now_ns = rs.global_now
+                    if rs.guests[cand].started == 0 or sk.waiting_port == 0 then
+                        picked = cand as i32
+                        break
+                    else
+                        local evc: u32 = sim.sim_collect_ready_events(sk)
+                        if evc > 0 then
+                            picked = cand as i32
+                            break
+                        elseif sk.wait_deadline_ns ~= 0 and sk.now_ns >= sk.wait_deadline_ns then
+                            picked = cand as i32
+                            picked_timed_out = true
+                            break
+                        end
+                    end
+                end
+                tries += 1
+            end
+
+            if picked >= 0 then
+                local gp: u32 = picked as u32
+                rr_cur = (gp + 1) % cfg.num_bins
+                local sk: *sim.SimKernel = rs.sks[gp]
+                sk.now_ns = rs.global_now
+
+                // Apply bounded strictly-monotonic forward clock skew perturbation if --clock-skew-ms > 0
+                if cfg.clock_skew_ms > 0 and rs.guests[gp].started ~= 0 and sim.rng_pct(&rs.fabric.rng, 25) then
+                    local drift_us: u64 = 100 + sim.rng_range(&rs.fabric.rng, ((cfg.clock_skew_ms as u64) * 250) + 1)
+                    sk.clock_skew_ns = sk.clock_skew_ns + ((drift_us as i64) * 1000)
+                end
+
+                if sk.waiting_port ~= 0 then
+                    if picked_timed_out then
+                        rs.guests[gp].trap_frame.rax = 0
+                        rs.guests[gp].trap_frame.rdx = err.ERR_TIMED_OUT as u64
+                    else
+                        rs.guests[gp].trap_frame.rax = sk.wait_ev_out as u64
+                        rs.guests[gp].trap_frame.rdx = err.OK as u64
+                    end
+                    sk.waiting_port = 0
+                    sk.wait_deadline_ns = 0
+                end
+                sk.yield_kind = sim.YIELD_NONE
+
+                vexe.guest_start_or_resume(&rs.guests[gp])
+
+                if sk.now_ns > rs.global_now then
+                    rs.global_now = sk.now_ns
+                end
+                drain_guest_logs(rs, cfg, gp)
+                if sk.viol_code ~= sim.KVIOL_NONE then
+                    out.viol_code = sk.viol_code
+                    out.viol_proc = gp
+                    abort_viol = true
+                end
+            else
+                // No guest immediately runnable -> jump virtual clock to earliest timer / IO / UDP delivery!
+                local next_ns: u64 = fabric_next_delivery_ns(rs.fabric)
+                p = 0
+                while p < cfg.num_bins do
+                    if rs.guests[p].running ~= 0 then
+                        local d: u64 = sim.sim_next_deadline_ns(rs.sks[p])
+                        if d ~= 0 and (next_ns == 0 or d < next_ns) then
+                            next_ns = d
+                        end
+                    end
+                    p += 1
+                end
+                if next_ns == 0 then
+                    // Deterministic deadlock: all live guests parked in PORT_WAIT with zero timers or in-flight packets!
+                    out.viol_code = sim.KVIOL_DEADLOCK
+                    abort_viol = true
+                else
+                    if next_ns <= rs.global_now then
+                        rs.global_now = rs.global_now + 1000
+                    else
+                        rs.global_now = next_ns
+                    end
+                    trace_mix(rs, 0x434C4B4A00000000 ^ (rs.global_now / 1000))
+                end
+            end
+        end
+
+        // 5. Disarm PR_SET_SYSCALL_USER_DISPATCH cleanly BEFORE teardown!
+        vexe.sud_disable()
+
+        // 6. Aggregate stats, finalize deterministic trace_hash, unload EXE1 images & cleanup VMOs
+        local total_sys: u64 = 0
+        local final_exit: i64 = 0
+        local all_exited_ok: bool = (out.viol_code == sim.KVIOL_NONE)
+        p = 0
+        while p < cfg.num_bins do
+            drain_guest_logs(rs, cfg, p)
+            local sk: *sim.SimKernel = rs.sks[p]
+            total_sys += sk.total_syscalls
+            trace_mix(rs, sk.trace_hash ^ ((sk.guest_exit_code as u64) * 0xBF58476D1CE4E5B9))
+            if p == 0 or sk.guest_exit_code ~= cfg.expect_exit then
+                final_exit = sk.guest_exit_code
+            end
+            if sk.guest_exited == 0 or sk.guest_exit_code ~= cfg.expect_exit then
+                all_exited_ok = false
+            end
+            vexe.exe_unload(&rs.guests[p])
+            sim.sim_cleanup(sk)
+            p += 1
+        end
+
+        out.exit_code = final_exit
+        out.syscalls = total_sys
+        out.udp_tx = rs.fabric.tx_count
+        out.udp_rx = rs.fabric.rx_count
+        out.dropped = rs.fabric.dropped
+        out.reordered = rs.fabric.reordered
+        out.duplicated = rs.fabric.duplicated
+        out.trace_hash = rs.trace_hash
+        if all_exited_ok then out.passed = 1 else out.passed = 0 end
+    end
+
+    // ========================================================================
+    // CLI Argument Parser & Entry Point
+    // ========================================================================
+
+    function print_usage()
+        local msg: *const u8 = "Usage: vopr-exe --bin <path.exe> [--bin <path2.exe> ...] [--seed <u64>] [--seeds <N>] [--drop-pct <0..100>] [--reorder-pct <0..100>] [--dup-pct <0..100>] [--latency-ms <N>] [--clock-skew-ms <N>] [--crash-at-write <N>] [--max-syscalls <N>] [--expect-exit <N>] [--verbose]\n"
+        local i: u64 = 0
+        while msg[i] ~= 0 do i += 1 end
+        vabi.write_stderr(msg, i)
+    end
+
+    function format_ep_line(ob: *OutBuf, st: *const EpStats, cfg: *const ExeCfg, is_sweep: bool, passed_cnt: u64, total_cnt: u64)
+        if st.passed ~= 0 then
+            ob_cstr(ob, "[VOPR-EXE PASS]")
+        else
+            ob_cstr(ob, "[VOPR-EXE FAIL]")
+        end
+        if is_sweep then
+            ob_cstr(ob, " seeds="); ob_u64(ob, passed_cnt); ob_ch(ob, 47); ob_u64(ob, total_cnt)
+        end
+        ob_cstr(ob, " seed="); ob_u64(ob, st.seed)
+        ob_cstr(ob, " exit_code="); ob_i64(ob, st.exit_code)
+        if st.passed == 0 then
+            ob_cstr(ob, " expect_exit="); ob_i64(ob, cfg.expect_exit)
+            if st.viol_code ~= 0 then
+                ob_cstr(ob, " viol="); ob_u64(ob, st.viol_code as u64)
+            end
+        end
+        ob_cstr(ob, " syscalls="); ob_u64(ob, st.syscalls)
+        ob_cstr(ob, " udp_tx="); ob_u64(ob, st.udp_tx)
+        ob_cstr(ob, " udp_rx="); ob_u64(ob, st.udp_rx)
+        ob_cstr(ob, " dropped="); ob_u64(ob, st.dropped)
+        ob_cstr(ob, " reordered="); ob_u64(ob, st.reordered)
+        ob_cstr(ob, " duplicated="); ob_u64(ob, st.duplicated)
+        ob_cstr(ob, " trace_hash="); ob_hex64(ob, st.trace_hash)
+        ob_ch(ob, 10)
+    end
+
+    export function run_vopr_exe(argc: i64, argv: *const *const u8, state_buf: *u8, ptrs: *const vexe.ExeHostPtrs): i64
+        local cfg: ExeCfg
+        sim.sk_zero((&cfg) as *u8, sizeof(ExeCfg) as u64)
+        cfg.base_seed = 1
+        cfg.num_seeds = 1
+        cfg.max_syscalls = 200000
+        cfg.expect_exit = 0
+
+        // 1. Parse CLI arguments & copy --bin path strings out of initial Linux stack BEFORE map_syspage()!
+        local i: i64 = 1
+        while i < argc do
+            local arg: *const u8 = argv[i]
+            if cstr_eq(arg, "--bin") and (i + 1) < argc then
+                i += 1
+                if cfg.num_bins < MAX_PROCS then
+                    local dst: *u8 = &cfg.bin_paths[(cfg.num_bins * MAX_PATH_BYTES) as u64]
+                    cstr_copy_bounded(dst, argv[i], MAX_PATH_BYTES as u64)
+                    cfg.num_bins = cfg.num_bins + 1
+                end
+            elseif cstr_eq(arg, "--seed") and (i + 1) < argc then
+                i += 1; cfg.base_seed = parse_u64(argv[i])
+            elseif cstr_eq(arg, "--seeds") and (i + 1) < argc then
+                i += 1; cfg.num_seeds = parse_u64(argv[i])
+                if cfg.num_seeds == 0 then cfg.num_seeds = 1 end
+            elseif cstr_eq(arg, "--drop-pct") and (i + 1) < argc then
+                i += 1; cfg.drop_pct = parse_u64(argv[i]) as u32
+                if cfg.drop_pct > 100 then cfg.drop_pct = 100 end
+            elseif cstr_eq(arg, "--reorder-pct") and (i + 1) < argc then
+                i += 1; cfg.reorder_pct = parse_u64(argv[i]) as u32
+                if cfg.reorder_pct > 100 then cfg.reorder_pct = 100 end
+            elseif cstr_eq(arg, "--dup-pct") and (i + 1) < argc then
+                i += 1; cfg.dup_pct = parse_u64(argv[i]) as u32
+                if cfg.dup_pct > 100 then cfg.dup_pct = 100 end
+            elseif cstr_eq(arg, "--latency-ms") and (i + 1) < argc then
+                i += 1; cfg.latency_ms = parse_u64(argv[i]) as u32
+            elseif cstr_eq(arg, "--clock-skew-ms") and (i + 1) < argc then
+                i += 1; cfg.clock_skew_ms = parse_u64(argv[i]) as u32
+            elseif cstr_eq(arg, "--crash-at-write") and (i + 1) < argc then
+                i += 1; cfg.crash_at_write = parse_u64(argv[i]) as u32
+            elseif cstr_eq(arg, "--max-syscalls") and (i + 1) < argc then
+                i += 1; cfg.max_syscalls = parse_u64(argv[i]) as u32
+            elseif cstr_eq(arg, "--expect-exit") and (i + 1) < argc then
+                i += 1; cfg.expect_exit = parse_i64(argv[i])
+            elseif cstr_eq(arg, "--verbose") then
+                cfg.verbose = 1
+            elseif cstr_eq(arg, "--help") or cstr_eq(arg, "-h") then
+                print_usage()
+                return 0
+            else
+                print_usage()
+                return 2
+            end
+            i += 1
+        end
+
+        if cfg.num_bins == 0 then
+            print_usage()
+            return 2
+        end
+
+        // 2. Map synthetic RO RubySysPage at SYSPAGE_VA (safe now that RSP is pivoted & argv copied!)
+        local sprc: i64 = vexe.map_syspage()
+        if sprc ~= 0 then
+            local emsg: *const u8 = "[VOPR-EXE FAIL] failed to map RubySysPage at 0x7fffffff0000\n"
+            vabi.write_stderr(emsg, 60)
+            return 2
+        end
+
+        // 3. Allocate reusable host pools once across all seeds
+        local rs: *RunnerState = state_buf as *RunnerState
+        sim.sk_zero(rs as *u8, sizeof(RunnerState) as u64)
+
+        local fab_sz: u64 = ((sizeof(UdpFabric) as u64) + 16383) & (~(16383 as u64))
+        rs.fabric = (vabi.mmap_anon(fab_sz) as usize) as *UdpFabric
+        local st_sz: u64 = ((sizeof(SimStorage) as u64) + 16383) & (~(16383 as u64))
+        rs.storage = (vabi.mmap_anon(st_sz) as usize) as *SimStorage
+        rs.out_buf = (vabi.mmap_anon(OUT_BUF_BYTES) as usize) as *u8
+        if rs.fabric == (0 as *UdpFabric) or rs.storage == (0 as *SimStorage) or rs.out_buf == (0 as *u8) then
+            return 3
+        end
+
+        local p: u32 = 0
+        while p < cfg.num_bins do
+            local path: *const u8 = &cfg.bin_paths[(p * MAX_PATH_BYTES) as u64]
+            local flen: u64 = 0
+            local fbuf: u64 = vexe.read_file_mmap(path, &flen)
+            if fbuf == 0 or flen == 0 then
+                local ob: OutBuf
+                ob_init(&ob, rs.out_buf, OUT_BUF_BYTES)
+                ob_cstr(&ob, "[VOPR-EXE FAIL] cannot read EXE1 binary: ")
+                ob_cstr(&ob, path)
+                ob_ch(&ob, 10)
+                vabi.write_stderr(ob.buf as *const u8, ob.len)
+                return 2
+            end
+            rs.bin_bufs[p] = fbuf
+            rs.bin_lens[p] = flen
+
+            local sk_sz: u64 = ((sizeof(sim.SimKernel) as u64) + 16383) & (~(16383 as u64))
+            rs.sks[p] = (vabi.mmap_anon(sk_sz) as usize) as *sim.SimKernel
+            rs.chan_pools[p] = vabi.mmap_anon(sim.SIM_CHAN_POOL_BYTES)
+            rs.stream_pools[p] = vabi.mmap_anon(sim.SIM_STREAM_POOL_BYTES)
+            rs.tramp_stacks[p] = vabi.mmap_anon(TRAMP_STACK_BYTES)
+            if rs.sks[p] == (0 as *sim.SimKernel) or rs.chan_pools[p] == 0 or rs.stream_pools[p] == 0 or rs.tramp_stacks[p] == 0 then
+                return 3
+            end
+            p += 1
+        end
+
+        // 4. Execute single seed or deterministic seed sweep [base_seed .. base_seed + num_seeds - 1]
+        local agg: EpStats
+        sim.sk_zero((&agg) as *u8, sizeof(EpStats) as u64)
+        agg.seed = cfg.base_seed
+        agg.trace_hash = 0x564F505253574550
+        local passed_cnt: u64 = 0
+        local failed_cnt: u64 = 0
+
+        local s_idx: u64 = 0
+        while s_idx < cfg.num_seeds do
+            local cur_seed: u64 = cfg.base_seed + s_idx
+            local st: EpStats
+            run_episode(rs, ptrs, &cfg, cur_seed, &st)
+
+            agg.syscalls += st.syscalls
+            agg.udp_tx += st.udp_tx
+            agg.udp_rx += st.udp_rx
+            agg.dropped += st.dropped
+            agg.reordered += st.reordered
+            agg.duplicated += st.duplicated
+            agg.trace_hash = sim.splitmix64(agg.trace_hash ^ st.trace_hash)
+
+            if st.passed ~= 0 then
+                passed_cnt += 1
+                if cfg.num_seeds == 1 then
+                    local ob: OutBuf
+                    ob_init(&ob, rs.out_buf, OUT_BUF_BYTES)
+                    format_ep_line(&ob, &st, &cfg, false, 1, 1)
+                    vabi.write_stdout(ob.buf as *const u8, ob.len)
+                end
+            else
+                failed_cnt += 1
+                if agg.viol_code == 0 then
+                    agg.viol_code = st.viol_code
+                    agg.exit_code = st.exit_code
+                end
+                local ob: OutBuf
+                ob_init(&ob, rs.out_buf, OUT_BUF_BYTES)
+                format_ep_line(&ob, &st, &cfg, false, passed_cnt, cfg.num_seeds)
+                vabi.write_stdout(ob.buf as *const u8, ob.len)
+            end
+            s_idx += 1
+        end
+
+        if cfg.num_seeds > 1 then
+            if failed_cnt == 0 then
+                agg.passed = 1
+                agg.exit_code = cfg.expect_exit
+            else
+                agg.passed = 0
+            end
+            local ob: OutBuf
+            ob_init(&ob, rs.out_buf, OUT_BUF_BYTES)
+            format_ep_line(&ob, &agg, &cfg, true, passed_cnt, cfg.num_seeds)
+            vabi.write_stdout(ob.buf as *const u8, ob.len)
+        end
+
+        if failed_cnt > 0 then return 1 end
+        return 0
+    end
+
+end

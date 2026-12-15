@@ -37,6 +37,16 @@ export const KVIOL_RO_VMO_CORRUPTED:   u32 = 4
 export const KVIOL_GUEST_EXITED:       u32 = 5
 export const KVIOL_UNHANDLED_SYSCALL:  u32 = 6
 export const KVIOL_DOUBLE_FREE_BACK:   u32 = 7
+export const KVIOL_DEADLOCK:           u32 = 8
+
+// ---- SUD Deferred Yield Kinds (for tools/vopr/vopr_exe_abi.asm) ----
+export const YIELD_NONE:               u32 = 0
+export const YIELD_PORT_WAIT:          u32 = 1
+export const YIELD_THREAD_YIELD:       u32 = 2
+export const YIELD_EXIT:               u32 = 3
+
+const IPC_SIDE1_BIT:                   u32 = 0x80000000
+const MAX_RESERVED_VMAS:               u32 = 16
 
 // ---- Deterministic PRNG (Xoshiro256**) ----
 export struct Rng
@@ -237,6 +247,19 @@ export struct SimKernel
     timers:              [32]PortTimer
     backings:            [32]BackingSlot
     ios:                 [8]IoInFlight
+
+    // ---- Extended VOPR-EXE fields (strictly appended to preserve all existing offsets!) ----
+    allow_guest_exit:    u32        // 0 = daemon mode (KVIOL_GUEST_EXITED), 1 = clean EXE1 exit
+    sud_mode:            u32        // 0 = direct coro_switch, 1 = SUD deferred trampoline yield
+    yield_kind:          u32        // YIELD_* (0=none, 1=PORT_WAIT, 2=THREAD_YIELD, 3=EXIT)
+    max_syscalls_cap:    u32        // 0 = tick fuel only; >0 = hard total_syscalls cap
+    clock_skew_ns:       i64        // signed virtual monotonic clock skew (ns)
+    trace_hash:          u64        // deterministic ASLR-independent trace hash
+    next_job_id:         u32
+    reserved_vma_cnt:    u32
+    reserved_vas:        [16]u64
+    reserved_lens:       [16]u64
+    wait_deadline_ns:    u64        // 0 = infinite PORT_WAIT; >0 = host now_ns deadline for timed PORT_WAIT
 end
 
 // Arena requirements for ChanDir[80] + Stream[16]
@@ -457,7 +480,8 @@ region text
         end
     end
 
-    function chan_release_guest_ref(sk: *SimKernel, cidx: u32)
+    function chan_release_guest_ref(sk: *SimKernel, raw_cidx: u32)
+        local cidx: u32 = raw_cidx & 0x7FFFFFFF
         if cidx >= MAX_CHANS or sk.chans[cidx].used == 0 then
             return
         end
@@ -469,7 +493,7 @@ region text
             // Unbind any port binds targeting this closed channel
             local b: u32 = 0
             while b < MAX_BINDS do
-                if sk.binds[b].used ~= 0 and sk.binds[b].obj_type == (typ.OBJ_CHANNEL_END as u32) and sk.binds[b].obj_idx == cidx then
+                if sk.binds[b].used ~= 0 and sk.binds[b].obj_type == (typ.OBJ_CHANNEL_END as u32) and (sk.binds[b].obj_idx & 0x7FFFFFFF) == cidx then
                     sk.binds[b].used = 0
                 end
                 b += 1
@@ -478,12 +502,15 @@ region text
             local dh: *ChanDir = chan_dir_ptr(sk, sk.chans[cidx].h2g_off)
             drain_chan_dir(sk, dh)
             if sk.chans[cidx].host_closed ~= 0 then
+                local dg: *ChanDir = chan_dir_ptr(sk, sk.chans[cidx].g2h_off)
+                drain_chan_dir(sk, dg)
                 sk.chans[cidx].used = 0
             end
         end
     end
 
-    function stream_release_guest_ref(sk: *SimKernel, sidx: u32)
+    function stream_release_guest_ref(sk: *SimKernel, raw_sidx: u32)
+        local sidx: u32 = raw_sidx & 0x7FFFFFFF
         if sidx >= MAX_STREAMS or sk.streams[sidx].used == 0 then
             return
         end
@@ -494,7 +521,7 @@ region text
             sk.streams[sidx].guest_closed = 1
             local b: u32 = 0
             while b < MAX_BINDS do
-                if sk.binds[b].used ~= 0 and sk.binds[b].obj_type == (typ.OBJ_BYTE_STREAM as u32) and sk.binds[b].obj_idx == sidx then
+                if sk.binds[b].used ~= 0 and sk.binds[b].obj_type == (typ.OBJ_BYTE_STREAM as u32) and (sk.binds[b].obj_idx & 0x7FFFFFFF) == sidx then
                     sk.binds[b].used = 0
                 end
                 b += 1
@@ -537,6 +564,8 @@ region text
         sk.disp_pref_w = disp_w
         sk.disp_pref_h = disp_h
         sk.disp_num_outputs = 1
+        sk.trace_hash = 0x564F505245584531
+        sk.next_job_id = 1
 
         // Pre-wire deterministic startup slots 0..2 (Self Proc / VmSpace / Job)
         handle_install_at(sk, 0, typ.OBJ_PROC as u32, typ.RIGHT_ALL as u32, 0)
@@ -563,6 +592,35 @@ region text
         sk.vmos[cfg_vmo_idx].ref_count = sk.vmos[cfg_vmo_idx].ref_count + 1
     end
 
+    export function sim_trace_mix(sk: *SimKernel, val: u64)
+        sk.trace_hash = splitmix64(sk.trace_hash ^ val)
+    end
+
+    function guest_mono_ns(sk: *SimKernel): u64
+        local v: i64 = (sk.now_ns as i64) + sk.clock_skew_ns
+        if v < 1000 then v = 1000 end
+        return v as u64
+    end
+
+    export function sim_wire_exe_slots(sk: *SimKernel, netd_chan_idx: i32, log_stream_idx: i32, stor_chan_idx: i32)
+        // Slot 3: H_NETD_CTL, Slot 4: H_OPT_LOG / H_PANE_CONSOLE, Slot 5: H_SIM_STORAGE
+        if netd_chan_idx >= 0 then
+            local ci: u32 = netd_chan_idx as u32
+            handle_install_at(sk, 3, typ.OBJ_CHANNEL_END as u32, typ.RIGHT_ALL as u32, ci)
+            sk.chans[ci].guest_refs = sk.chans[ci].guest_refs + 1
+        end
+        if log_stream_idx >= 0 then
+            local si: u32 = log_stream_idx as u32
+            handle_install_at(sk, 4, typ.OBJ_BYTE_STREAM as u32, typ.RIGHT_ALL as u32, si)
+            sk.streams[si].guest_refs = sk.streams[si].guest_refs + 1
+        end
+        if stor_chan_idx >= 0 then
+            local sti: u32 = stor_chan_idx as u32
+            handle_install_at(sk, 5, typ.OBJ_CHANNEL_END as u32, typ.RIGHT_ALL as u32, sti)
+            sk.chans[sti].guest_refs = sk.chans[sti].guest_refs + 1
+        end
+    end
+
     export function sim_cleanup(sk: *SimKernel)
         local i: u32 = 0
         while i < MAX_VMOS do
@@ -570,6 +628,15 @@ region text
                 vabi.munmap_pages(sk.vmos[i].host_va, sk.vmos[i].alloc_bytes)
                 sk.vmos[i].host_va = 0
                 sk.vmos[i].used = 0
+            end
+            i += 1
+        end
+        i = 0
+        while i < MAX_RESERVED_VMAS do
+            if sk.reserved_vas[i] ~= 0 then
+                vabi.munmap_pages(sk.reserved_vas[i], sk.reserved_lens[i])
+                sk.reserved_vas[i] = 0
+                sk.reserved_lens[i] = 0
             end
             i += 1
         end
@@ -665,7 +732,9 @@ region text
         return -1
     end
 
-    export function sim_host_send_chan(sk: *SimKernel, cidx: u32, bytes: *const u8, blen: u32, h_type: u32, h_idx: u32): bool
+    function host_send_chan_impl(sk: *SimKernel, cidx: u32, bytes: *const u8, blen: u32, h_type: u32, h_idx_and_rw: u64): bool
+        local h_idx: u32 = (h_idx_and_rw & 0xFFFFFFFF) as u32
+        local vmo_rw: u32 = ((h_idx_and_rw >> 32) & 1) as u32
         if cidx >= MAX_CHANS or sk.chans[cidx].used == 0 or sk.chans[cidx].guest_closed ~= 0 then
             return false
         end
@@ -684,14 +753,18 @@ region text
             d.msgs[slot].h_type[0] = h_type
             d.msgs[slot].h_idx[0] = h_idx
             if h_type == (typ.OBJ_VMOBJ as u32) then
-                d.msgs[slot].h_rights[0] = (typ.RIGHT_READ | typ.RIGHT_MAP | typ.RIGHT_INSPECT | typ.RIGHT_DUP | typ.RIGHT_TRANSFER) as u32
+                if vmo_rw ~= 0 then
+                    d.msgs[slot].h_rights[0] = (typ.RIGHT_READ | typ.RIGHT_WRITE | typ.RIGHT_MAP | typ.RIGHT_INSPECT | typ.RIGHT_DUP | typ.RIGHT_TRANSFER) as u32
+                else
+                    d.msgs[slot].h_rights[0] = (typ.RIGHT_READ | typ.RIGHT_MAP | typ.RIGHT_INSPECT | typ.RIGHT_DUP | typ.RIGHT_TRANSFER) as u32
+                end
                 sk.vmos[h_idx].ref_count = sk.vmos[h_idx].ref_count + 1
             else
                 d.msgs[slot].h_rights[0] = typ.RIGHT_ALL as u32
                 if h_type == (typ.OBJ_CHANNEL_END as u32) then
-                    sk.chans[h_idx].guest_refs = sk.chans[h_idx].guest_refs + 1
+                    sk.chans[h_idx & 0x7FFFFFFF].guest_refs = sk.chans[h_idx & 0x7FFFFFFF].guest_refs + 1
                 elseif h_type == (typ.OBJ_BYTE_STREAM as u32) then
-                    sk.streams[h_idx].guest_refs = sk.streams[h_idx].guest_refs + 1
+                    sk.streams[h_idx & 0x7FFFFFFF].guest_refs = sk.streams[h_idx & 0x7FFFFFFF].guest_refs + 1
                 end
             end
         else
@@ -700,6 +773,14 @@ region text
         d.tail = (slot + 1) % CHAN_Q_DEPTH
         d.count = d.count + 1
         return true
+    end
+
+    export function sim_host_send_chan(sk: *SimKernel, cidx: u32, bytes: *const u8, blen: u32, h_type: u32, h_idx: u32): bool
+        return host_send_chan_impl(sk, cidx, bytes, blen, h_type, h_idx as u64)
+    end
+
+    export function sim_host_send_chan_rw_vmo(sk: *SimKernel, cidx: u32, bytes: *const u8, blen: u32, vmo_idx: u32): bool
+        return host_send_chan_impl(sk, cidx, bytes, blen, typ.OBJ_VMOBJ as u32, (vmo_idx as u64) | ((1 as u64) << 32))
     end
 
     export function sim_host_recv_chan(sk: *SimKernel, cidx: u32, dst: *u8, cap: u32, out_len: *u32, out_htype: *u32): bool
@@ -878,7 +959,7 @@ region text
                 local rid: u64 = sk.timers[i].req_id
                 sk.timers[i].used = 0
                 sk.cov_timers_fired = sk.cov_timers_fired + 1
-                push_port_ev(sk, uk, rid, ipc.PORT_EV_TIMER as u16, sk.now_ns, 0)
+                push_port_ev(sk, uk, rid, ipc.PORT_EV_TIMER as u16, guest_mono_ns(sk), 0)
             end
             i += 1
         end
@@ -888,20 +969,28 @@ region text
         while i < MAX_BINDS and sk.wait_ev_out < sk.wait_ev_cap do
             if sk.binds[i].used ~= 0 then
                 local ot: u32 = sk.binds[i].obj_type
-                local oi: u32 = sk.binds[i].obj_idx
+                local raw_oi: u32 = sk.binds[i].obj_idx
+                local oi: u32 = raw_oi & 0x7FFFFFFF
+                local side: u32 = (raw_oi >> 31) & 1
                 local want: u32 = sk.binds[i].signals
                 local got: u32 = 0
 
                 if ot == (typ.OBJ_CHANNEL_END as u32) and oi < MAX_CHANS and sk.chans[oi].used ~= 0 then
                     local dh: *ChanDir = chan_dir_ptr(sk, sk.chans[oi].h2g_off)
+                    if side ~= 0 then dh = chan_dir_ptr(sk, sk.chans[oi].g2h_off) end
                     if dh.count > 0 then got = got | (ipc.SIG_READABLE as u32) end
-                    if sk.chans[oi].host_closed ~= 0 then got = got | (ipc.SIG_PEER_CLOSED as u32) end
+                    if side == 0 and sk.chans[oi].host_closed ~= 0 then got = got | (ipc.SIG_PEER_CLOSED as u32) end
                 elseif ot == (typ.OBJ_BYTE_STREAM as u32) and oi < MAX_STREAMS and sk.streams[oi].used ~= 0 then
-                    if sk.streams[oi].rx_len > 0 then got = got | (ipc.SIG_READABLE as u32) end
-                    if sk.streams[oi].tx_len < STREAM_CAP and sk.streams[oi].host_closed == 0 then
-                        got = got | (ipc.SIG_WRITABLE as u32)
+                    if side == 0 then
+                        if sk.streams[oi].rx_len > 0 then got = got | (ipc.SIG_READABLE as u32) end
+                        if sk.streams[oi].tx_len < STREAM_CAP and sk.streams[oi].host_closed == 0 then
+                            got = got | (ipc.SIG_WRITABLE as u32)
+                        end
+                        if sk.streams[oi].host_closed ~= 0 then got = got | (ipc.SIG_PEER_CLOSED as u32) end
+                    else
+                        if sk.streams[oi].tx_len > 0 then got = got | (ipc.SIG_READABLE as u32) end
+                        if sk.streams[oi].rx_len < STREAM_CAP then got = got | (ipc.SIG_WRITABLE as u32) end
                     end
-                    if sk.streams[oi].host_closed ~= 0 then got = got | (ipc.SIG_PEER_CLOSED as u32) end
                 elseif ot == (typ.OBJ_DEVICE as u32) then
                     if oi == (devt.DEV_KIND_INPUT as u32) and sk.in_count > 0 then
                         got = got | (ipc.SIG_READABLE as u32)
@@ -942,6 +1031,11 @@ region text
                 end
             end
             i += 1
+        end
+        if sk.waiting_port ~= 0 and sk.wait_deadline_ns ~= 0 then
+            if best == 0 or sk.wait_deadline_ns < best then
+                best = sk.wait_deadline_ns
+            end
         end
         return best
     end
@@ -1027,11 +1121,16 @@ region text
     function check_tick_fuel(sk: *SimKernel, sys_num: u32): bool
         sk.tick_syscalls = sk.tick_syscalls + 1
         sk.total_syscalls = sk.total_syscalls + 1
-        if sk.tick_syscalls > TICK_FUEL_LIMIT then
+        local over_cap: bool = (sk.max_syscalls_cap > 0) and (sk.total_syscalls > (sk.max_syscalls_cap as u64))
+        if sk.tick_syscalls > TICK_FUEL_LIMIT or over_cap then
             sk.viol_code = KVIOL_LIVELOCK_SPIN
             sk.viol_sys_num = sys_num
-            sk.viol_arg0 = sk.tick_syscalls as u64
+            sk.viol_arg0 = sk.total_syscalls
             sk.waiting_port = 0
+            if sk.sud_mode ~= 0 then
+                sk.yield_kind = YIELD_EXIT
+                return false
+            end
             vabi.coro_switch(&sk.guest_ctx[0], &sk.host_ctx[0])
             return false
         end
@@ -1042,30 +1141,113 @@ region text
         check_tick_fuel(sk, sc.SYS_CLOCK_MONOTONIC as u32)
         // Advance monotonic clock by tiny 100 ns per read to preserve strict monotonicity
         sk.now_ns = sk.now_ns + 100
-        return sk.now_ns
+        return guest_mono_ns(sk)
     end
 
     export function sim_clock_rt(sk: *SimKernel): u64
         check_tick_fuel(sk, sc.SYS_CLOCK_REALTIME as u32)
-        return 1797000000000000000 + sk.now_ns
+        return 1797000000000000000 + guest_mono_ns(sk)
     end
 
     export function sim_dispatch_syscall(sk: *SimKernel, f: *vhooks.SyscallFrame)
         local sn: u32 = f.sys_num as u32
         f.ret0 = 0
         f.ret1 = err.ERR_UNSUPPORTED as u64
+        sk.yield_kind = YIELD_NONE
 
         if sn == (sc.SYS_PORT_WAIT as u32) then
+            local psl: i32 = handle_lookup(sk, f.a0, typ.OBJ_PORT as u32, typ.RIGHT_WAIT as u32)
+            if psl < 0 then
+                if not check_tick_fuel(sk, sn) then
+                    f.ret1 = err.ERR_CANCELED as u64
+                    return
+                end
+                if psl == -2 then f.ret1 = err.ERR_ACCESS as u64 else f.ret1 = err.ERR_BAD_HANDLE as u64 end
+                return
+            end
+            if f.a1 == 0 or f.a2 == 0 then
+                if not check_tick_fuel(sk, sn) then
+                    f.ret1 = err.ERR_CANCELED as u64
+                    return
+                end
+                f.ret1 = err.ERR_INVAL as u64
+                return
+            end
+            local cap64: u64 = f.a2
+            if cap64 > (ipc.PORT_MAX_CQ as u64) then cap64 = ipc.PORT_MAX_CQ as u64 end
+            local cap: u32 = cap64 as u32
+
+            // Ruby core_sys_port_wait ABI: deadline_ns == 0 (or UINT64_MAX) = infinite wait;
+            // finite deadline_ns > 0 = absolute monotonic deadline (deadline_ns <= now -> immediate non-blocking poll!).
+            local dline: u64 = f.a3
+            local host_dl: u64 = 0
+            if dline ~= 0 and dline < 0xFFFFFFFFFFFFFFFF then
+                sk.wait_ev_ptr = f.a1
+                sk.wait_ev_cap = cap
+                sk.wait_ev_out = 0
+                local ready_now: u32 = sim_collect_ready_events(sk)
+                if ready_now > 0 then
+                    if not check_tick_fuel(sk, sn) then
+                        f.ret1 = err.ERR_CANCELED as u64
+                        return
+                    end
+                    f.ret0 = ready_now as u64
+                    f.ret1 = err.OK as u64
+                    return
+                end
+                local gnow: u64 = guest_mono_ns(sk)
+                if gnow >= dline then
+                    if not check_tick_fuel(sk, sn) then
+                        f.ret1 = err.ERR_CANCELED as u64
+                        return
+                    end
+                    f.ret0 = 0
+                    f.ret1 = err.ERR_TIMED_OUT as u64
+                    return
+                end
+                local delta: u64 = dline - gnow
+                if delta <= (0xFFFFFFFFFFFFFFFF - sk.now_ns) then
+                    host_dl = sk.now_ns + delta
+                end
+            end
+
             // Cooperative yield boundary -> hand control back to deterministic host simulator!
             sk.tick_syscalls = 0
+            sk.total_syscalls = sk.total_syscalls + 1
             sk.total_yields = sk.total_yields + 1
+            if sk.max_syscalls_cap > 0 and sk.total_syscalls > (sk.max_syscalls_cap as u64) then
+                sk.viol_code = KVIOL_LIVELOCK_SPIN
+                sk.viol_sys_num = sn
+                sk.viol_arg0 = sk.total_syscalls
+                sk.waiting_port = 0
+                sk.wait_deadline_ns = 0
+                if sk.sud_mode ~= 0 then
+                    sk.yield_kind = YIELD_EXIT
+                    return
+                end
+                vabi.coro_switch(&sk.guest_ctx[0], &sk.host_ctx[0])
+                return
+            end
             sk.waiting_port = 1
             sk.wait_ev_ptr = f.a1
-            sk.wait_ev_cap = f.a2 as u32
+            sk.wait_ev_cap = cap
             sk.wait_ev_out = 0
+            sk.wait_deadline_ns = host_dl
+            if sk.sud_mode ~= 0 then
+                sim_trace_mix(sk, (sn as u64) | ((sk.total_yields & 0xFFFFFFFF) << 16))
+                sk.yield_kind = YIELD_PORT_WAIT
+                return
+            end
             vabi.coro_switch(&sk.guest_ctx[0], &sk.host_ctx[0])
-            f.ret0 = sk.wait_ev_out as u64
-            f.ret1 = err.OK as u64
+            if sk.wait_ev_out == 0 and sk.wait_deadline_ns ~= 0 and sk.now_ns >= sk.wait_deadline_ns then
+                sk.wait_deadline_ns = 0
+                f.ret0 = 0
+                f.ret1 = err.ERR_TIMED_OUT as u64
+            else
+                sk.wait_deadline_ns = 0
+                f.ret0 = sk.wait_ev_out as u64
+                f.ret1 = err.OK as u64
+            end
             return
         end
 
@@ -1093,7 +1275,7 @@ region text
             local nh: u64 = handle_alloc(sk, sk.handles[s].obj_type, new_r, sk.handles[s].obj_idx)
             if nh == 0 then f.ret1 = err.ERR_QUOTA as u64; return end
             local ot: u32 = sk.handles[s].obj_type
-            local oi: u32 = sk.handles[s].obj_idx
+            local oi: u32 = sk.handles[s].obj_idx & 0x7FFFFFFF
             if ot == (typ.OBJ_VMOBJ as u32) then
                 sk.vmos[oi].ref_count = sk.vmos[oi].ref_count + 1
             elseif ot == (typ.OBJ_CHANNEL_END as u32) then
@@ -1112,10 +1294,10 @@ region text
             f.ret1 = err.OK as u64
         elseif sn == (sc.SYS_CLOCK_MONOTONIC as u32) then
             sk.now_ns = sk.now_ns + 100
-            f.ret0 = sk.now_ns
+            f.ret0 = guest_mono_ns(sk)
             f.ret1 = err.OK as u64
         elseif sn == (sc.SYS_CLOCK_REALTIME as u32) then
-            f.ret0 = 1797000000000000000 + sk.now_ns
+            f.ret0 = 1797000000000000000 + guest_mono_ns(sk)
             f.ret1 = err.OK as u64
         elseif sn == (sc.SYS_GETRANDOM as u32) then
             local dst: *u8 = (f.a0 as usize) as *u8
@@ -1128,13 +1310,89 @@ region text
             end
             f.ret0 = len
             f.ret1 = err.OK as u64
+        elseif sn == (sc.SYS_JOB_CREATE as u32) then
+            local jsl: i32 = handle_lookup(sk, f.a0, typ.OBJ_JOB as u32, 0)
+            if jsl < 0 then f.ret1 = err.ERR_BAD_HANDLE as u64; return end
+            local jid: u32 = sk.next_job_id
+            sk.next_job_id = jid + 1
+            local jh: u64 = handle_alloc(sk, typ.OBJ_JOB as u32, typ.RIGHT_ALL as u32, jid)
+            if jh == 0 then f.ret1 = err.ERR_QUOTA as u64; return end
+            f.ret0 = jh
+            f.ret1 = err.OK as u64
+        elseif sn == (sc.SYS_JOB_SET_QUOTA as u32) then
+            local jsl: i32 = handle_lookup(sk, f.a0, typ.OBJ_JOB as u32, 0)
+            if jsl < 0 then f.ret1 = err.ERR_BAD_HANDLE as u64; return end
+            local qd: *const st.JobQuotaDesc = (f.a1 as usize) as *const st.JobQuotaDesc
+            if qd == (0 as *const st.JobQuotaDesc) or qd.flags ~= 0 then
+                f.ret1 = err.ERR_INVAL as u64
+                return
+            end
+            f.ret0 = 0
+            f.ret1 = err.OK as u64
+        elseif sn == (sc.SYS_THREAD_YIELD as u32) then
+            f.ret0 = 0
+            f.ret1 = err.OK as u64
+            if sk.sud_mode ~= 0 then
+                sim_trace_mix(sk, (sn as u64) | 0x200000000)
+                sk.yield_kind = YIELD_THREAD_YIELD
+                return
+            end
         elseif sn == (sc.SYS_PROC_EXIT as u32) then
             sk.guest_exited = 1
             sk.guest_exit_code = f.a0 as i64
-            sk.viol_code = KVIOL_GUEST_EXITED
-            sk.viol_arg0 = f.a0
+            if sk.allow_guest_exit == 0 then
+                sk.viol_code = KVIOL_GUEST_EXITED
+                sk.viol_arg0 = f.a0
+            end
+            if sk.sud_mode ~= 0 then
+                sim_trace_mix(sk, (sn as u64) ^ (f.a0 * 0x9E3779B97F4A7C15))
+                sk.yield_kind = YIELD_EXIT
+                return
+            end
             vabi.coro_switch(&sk.guest_ctx[0], &sk.host_ctx[0])
             return
+        elseif sn == (sc.SYS_VM_RESERVE as u32) then
+            local sp_sl: i32 = handle_lookup(sk, f.a0, typ.OBJ_VMSPACE as u32, typ.RIGHT_MAP as u32)
+            if sp_sl < 0 then f.ret1 = err.ERR_BAD_HANDLE as u64; return end
+            if f.a2 == 0 or f.a2 > 67108864 then f.ret1 = err.ERR_INVAL as u64; return end
+            local ri: u32 = 0
+            while ri < MAX_RESERVED_VMAS do
+                if sk.reserved_vas[ri] == 0 then
+                    local alloc: u64 = align_up(f.a2, HOST_PAGE_SIZE)
+                    local va: u64 = vabi.mmap_anon(alloc)
+                    if va == 0 then f.ret1 = err.ERR_OOM as u64; return end
+                    sk.reserved_vas[ri] = va
+                    sk.reserved_lens[ri] = alloc
+                    sk.reserved_vma_cnt = sk.reserved_vma_cnt + 1
+                    f.ret0 = va
+                    f.ret1 = err.OK as u64
+                    return
+                end
+                ri += 1
+            end
+            f.ret1 = err.ERR_QUOTA as u64
+        elseif sn == (sc.SYS_VM_COMMIT as u32) then
+            local sp_sl: i32 = handle_lookup(sk, f.a0, typ.OBJ_VMSPACE as u32, typ.RIGHT_MAP as u32)
+            if sp_sl < 0 then f.ret1 = err.ERR_BAD_HANDLE as u64; return end
+            local prot: u32 = (f.a3 & 0xFFFFFFFF) as u32
+            if prot == 0 or (prot & (mm.VM_PROT_EXEC as u32)) ~= 0 or f.a2 == 0 then
+                f.ret1 = err.ERR_INVAL as u64
+                return
+            end
+            local va: u64 = f.a1
+            local ri: u32 = 0
+            while ri < MAX_RESERVED_VMAS do
+                if sk.reserved_vas[ri] ~= 0 and va >= sk.reserved_vas[ri] then
+                    local off: u64 = va - sk.reserved_vas[ri]
+                    if off < sk.reserved_lens[ri] and f.a2 <= (sk.reserved_lens[ri] - off) then
+                        f.ret0 = va
+                        f.ret1 = err.OK as u64
+                        return
+                    end
+                end
+                ri += 1
+            end
+            f.ret1 = err.ERR_NOT_FOUND as u64
         elseif sn == (sc.SYS_VMOBJ_CREATE as u32) then
             // Strict kernel ABI: arg0 = job_h (OBJ_JOB), arg1 = size_bytes (>0).
             // Catches missing job_h ABI bugs like compose.asm:9311 capture_screenshot!
@@ -1193,7 +1451,7 @@ region text
                     return
                 end
             end
-            if f.a3 >= sk.vmos[vidx].size_bytes or (f.a3 + f.a4) > sk.vmos[vidx].size_bytes then
+            if f.a3 >= sk.vmos[vidx].size_bytes or f.a4 > (sk.vmos[vidx].size_bytes - f.a3) then
                 f.ret1 = err.ERR_RANGE as u64
                 return
             end
@@ -1209,7 +1467,7 @@ region text
             local va: u64 = f.a1
             local i: u32 = 0
             while i < MAX_VMOS do
-                if sk.vmos[i].used ~= 0 and sk.vmos[i].host_va == va then
+                if sk.vmos[i].used ~= 0 and sk.vmos[i].host_va ~= 0 and va >= sk.vmos[i].host_va and (va - sk.vmos[i].host_va) < sk.vmos[i].size_bytes then
                     // Check for use-after-free: unmapping a scanout VMO that still has an in-flight IO_OP_PRESENT!
                     local b: u32 = 0
                     while b < MAX_BACKINGS do
@@ -1233,6 +1491,17 @@ region text
                 end
                 i += 1
             end
+            i = 0
+            while i < MAX_RESERVED_VMAS do
+                if sk.reserved_vas[i] ~= 0 and sk.reserved_vas[i] == va then
+                    vabi.munmap_pages(sk.reserved_vas[i], sk.reserved_lens[i])
+                    sk.reserved_vas[i] = 0
+                    sk.reserved_lens[i] = 0
+                    f.ret1 = err.OK as u64
+                    return
+                end
+                i += 1
+            end
             f.ret1 = err.OK as u64
         elseif sn == (sc.SYS_PORT_CREATE as u32) then
             local ph: u64 = handle_alloc(sk, typ.OBJ_PORT as u32, typ.RIGHT_ALL as u32, 0)
@@ -1241,6 +1510,8 @@ region text
             f.ret0 = ph
             f.ret1 = err.OK as u64
         elseif sn == (sc.SYS_PORT_BIND as u32) then
+            local psl: i32 = handle_lookup(sk, f.a0, typ.OBJ_PORT as u32, 0)
+            if psl < 0 then f.ret1 = err.ERR_BAD_HANDLE as u64; return end
             local sl: i32 = handle_lookup(sk, f.a1, 0, 0)
             if sl < 0 then f.ret1 = err.ERR_BAD_HANDLE as u64; return end
             local ot: u32 = sk.handles[sl as u32].obj_type
@@ -1276,7 +1547,18 @@ region text
             end
             f.ret1 = err.ERR_QUOTA as u64
         elseif sn == (sc.SYS_PORT_TIMER as u32) then
-            local deadline: u64 = f.a1
+            local psl: i32 = handle_lookup(sk, f.a0, typ.OBJ_PORT as u32, 0)
+            if psl < 0 then f.ret1 = err.ERR_BAD_HANDLE as u64; return end
+            local gnow: u64 = guest_mono_ns(sk)
+            local deadline: u64 = sk.now_ns
+            if f.a1 > gnow then
+                local delta: u64 = f.a1 - gnow
+                if delta <= (0xFFFFFFFFFFFFFFFF - sk.now_ns) then
+                    deadline = sk.now_ns + delta
+                else
+                    deadline = 0xFFFFFFFFFFFFFFFF
+                end
+            end
             local ukey: u64 = f.a2
             local i: u32 = 0
             while i < MAX_TIMERS do
@@ -1296,6 +1578,8 @@ region text
             end
             f.ret1 = err.ERR_QUOTA as u64
         elseif sn == (sc.SYS_PORT_CANCEL as u32) then
+            local psl: i32 = handle_lookup(sk, f.a0, typ.OBJ_PORT as u32, 0)
+            if psl < 0 then f.ret1 = err.ERR_BAD_HANDLE as u64; return end
             local rid: u64 = f.a1
             local i: u32 = 0
             while i < MAX_TIMERS do
@@ -1308,6 +1592,8 @@ region text
             end
             f.ret1 = err.ERR_NOT_FOUND as u64
         elseif sn == (sc.SYS_PORT_SUBMIT_BATCH as u32) then
+            local psl: i32 = handle_lookup(sk, f.a0, typ.OBJ_PORT as u32, 0)
+            if psl < 0 then f.ret1 = err.ERR_BAD_HANDLE as u64; return end
             local sqes: *const ipc.IoSubmitEntry = (f.a1 as usize) as *const ipc.IoSubmitEntry
             local cnt: u32 = f.a2 as u32
             if sqes == (0 as *const ipc.IoSubmitEntry) or cnt == 0 or cnt > 16 then
@@ -1370,12 +1656,39 @@ region text
             end
             f.ret0 = submitted as u64
             f.ret1 = err.OK as u64
+        elseif sn == (sc.SYS_CHAN_CREATE as u32) then
+            local jsl: i32 = handle_lookup(sk, f.a0, typ.OBJ_JOB as u32, 0)
+            if jsl < 0 then f.ret1 = err.ERR_BAD_HANDLE as u64; return end
+            if f.a2 ~= 0 or f.a1 == 0 or f.a1 > (ipc.CHAN_MAX_DEPTH as u64) or f.a3 == 0 then
+                f.ret1 = err.ERR_INVAL as u64
+                return
+            end
+            local cidx_i: i32 = sim_chan_create(sk)
+            if cidx_i < 0 then f.ret1 = err.ERR_OOM as u64; return end
+            local ci: u32 = cidx_i as u32
+            local h0: u64 = handle_alloc(sk, typ.OBJ_CHANNEL_END as u32, typ.RIGHT_ALL as u32, ci)
+            if h0 == 0 then sk.chans[ci].used = 0; f.ret1 = err.ERR_QUOTA as u64; return end
+            local h1: u64 = handle_alloc(sk, typ.OBJ_CHANNEL_END as u32, typ.RIGHT_ALL as u32, ci | IPC_SIDE1_BIT)
+            if h1 == 0 then
+                sk.handles[(h0 & 0xFFFF) as u32].used = 0
+                sk.chans[ci].used = 0
+                f.ret1 = err.ERR_QUOTA as u64
+                return
+            end
+            sk.chans[ci].guest_refs = 2
+            local outp: *u64 = (f.a3 as usize) as *u64
+            outp[0] = h0
+            outp[1] = h1
+            f.ret0 = 0
+            f.ret1 = err.OK as u64
         elseif sn == (sc.SYS_CHAN_SEND as u32) then
             local sl: i32 = handle_lookup(sk, f.a0, typ.OBJ_CHANNEL_END as u32, typ.RIGHT_WRITE as u32)
             if sl == -2 then f.ret1 = err.ERR_ACCESS as u64; return end
             if sl < 0 then f.ret1 = err.ERR_BAD_HANDLE as u64; return end
-            local cidx: u32 = sk.handles[sl as u32].obj_idx
-            if sk.chans[cidx].host_closed ~= 0 then f.ret1 = err.ERR_PEER_CLOSED as u64; return end
+            local raw_ci: u32 = sk.handles[sl as u32].obj_idx
+            local cidx: u32 = raw_ci & 0x7FFFFFFF
+            local side: u32 = (raw_ci >> 31) & 1
+            if side == 0 and sk.chans[cidx].host_closed ~= 0 then f.ret1 = err.ERR_PEER_CLOSED as u64; return end
             if sk.faults_armed ~= 0 and rng_pct(&sk.rng, sk.fault_eagain_pct) then
                 sk.cov_eagain_injected = sk.cov_eagain_injected + 1
                 f.ret1 = err.ERR_AGAIN as u64
@@ -1387,6 +1700,7 @@ region text
                 return
             end
             local d: *ChanDir = chan_dir_ptr(sk, sk.chans[cidx].g2h_off)
+            if side ~= 0 then d = chan_dir_ptr(sk, sk.chans[cidx].h2g_off) end
             if d.count >= CHAN_Q_DEPTH then f.ret1 = err.ERR_AGAIN as u64; return end
             if desc.handles_len > 0 and desc.handles_ptr == 0 then f.ret1 = err.ERR_INVAL as u64; return end
             // Pass 1: validate ALL handle grants before mutating any refcounts or GRANT_MOVE slots
@@ -1418,9 +1732,9 @@ region text
                 if ot == (typ.OBJ_VMOBJ as u32) then
                     sk.vmos[oi].ref_count = sk.vmos[oi].ref_count + 1
                 elseif ot == (typ.OBJ_CHANNEL_END as u32) then
-                    sk.chans[oi].guest_refs = sk.chans[oi].guest_refs + 1
+                    sk.chans[oi & 0x7FFFFFFF].guest_refs = sk.chans[oi & 0x7FFFFFFF].guest_refs + 1
                 elseif ot == (typ.OBJ_BYTE_STREAM as u32) then
-                    sk.streams[oi].guest_refs = sk.streams[oi].guest_refs + 1
+                    sk.streams[oi & 0x7FFFFFFF].guest_refs = sk.streams[oi & 0x7FFFFFFF].guest_refs + 1
                 end
                 hi += 1
             end
@@ -1443,10 +1757,13 @@ region text
             local sl: i32 = handle_lookup(sk, f.a0, typ.OBJ_CHANNEL_END as u32, typ.RIGHT_READ as u32)
             if sl == -2 then f.ret1 = err.ERR_ACCESS as u64; return end
             if sl < 0 then f.ret1 = err.ERR_BAD_HANDLE as u64; return end
-            local cidx: u32 = sk.handles[sl as u32].obj_idx
+            local raw_ci: u32 = sk.handles[sl as u32].obj_idx
+            local cidx: u32 = raw_ci & 0x7FFFFFFF
+            local side: u32 = (raw_ci >> 31) & 1
             local d: *ChanDir = chan_dir_ptr(sk, sk.chans[cidx].h2g_off)
+            if side ~= 0 then d = chan_dir_ptr(sk, sk.chans[cidx].g2h_off) end
             if d.count == 0 then
-                if sk.chans[cidx].host_closed ~= 0 then
+                if side == 0 and sk.chans[cidx].host_closed ~= 0 then
                     f.ret1 = err.ERR_PEER_CLOSED as u64
                 else
                     f.ret1 = err.ERR_AGAIN as u64
@@ -1495,60 +1812,132 @@ region text
             sk.cov_chan_recvs = sk.cov_chan_recvs + 1
             f.ret0 = (mlen as u64) | ((hrec as u64) << 32)
             f.ret1 = err.OK as u64
+        elseif sn == (sc.SYS_STREAM_CREATE as u32) then
+            local jsl: i32 = handle_lookup(sk, f.a0, typ.OBJ_JOB as u32, 0)
+            if jsl < 0 then f.ret1 = err.ERR_BAD_HANDLE as u64; return end
+            if f.a2 ~= 0 or f.a3 == 0 then f.ret1 = err.ERR_INVAL as u64; return end
+            local sidx_i: i32 = sim_stream_create(sk, 0)
+            if sidx_i < 0 then f.ret1 = err.ERR_OOM as u64; return end
+            local si: u32 = sidx_i as u32
+            local h0: u64 = handle_alloc(sk, typ.OBJ_BYTE_STREAM as u32, typ.RIGHT_ALL as u32, si)
+            if h0 == 0 then sk.streams[si].used = 0; f.ret1 = err.ERR_QUOTA as u64; return end
+            local h1: u64 = handle_alloc(sk, typ.OBJ_BYTE_STREAM as u32, typ.RIGHT_ALL as u32, si | IPC_SIDE1_BIT)
+            if h1 == 0 then
+                sk.handles[(h0 & 0xFFFF) as u32].used = 0
+                sk.streams[si].used = 0
+                f.ret1 = err.ERR_QUOTA as u64
+                return
+            end
+            sk.streams[si].guest_refs = 2
+            local outp: *u64 = (f.a3 as usize) as *u64
+            outp[0] = h0
+            outp[1] = h1
+            f.ret0 = 0
+            f.ret1 = err.OK as u64
+        elseif sn == (sc.SYS_STREAM_HALF_CLOSE as u32) then
+            local sl: i32 = handle_lookup(sk, f.a0, typ.OBJ_BYTE_STREAM as u32, 0)
+            if sl < 0 then f.ret1 = err.ERR_BAD_HANDLE as u64; return end
+            local flg: u32 = f.a1 as u32
+            if flg == 0 or (flg & (~((ipc.STREAM_SHUT_WR | ipc.STREAM_SHUT_RD | ipc.STREAM_ABORT) as u32))) ~= 0 then
+                f.ret1 = err.ERR_INVAL as u64
+                return
+            end
+            f.ret0 = 0
+            f.ret1 = err.OK as u64
         elseif sn == (sc.SYS_STREAM_WRITE as u32) then
             local sl: i32 = handle_lookup(sk, f.a0, typ.OBJ_BYTE_STREAM as u32, typ.RIGHT_WRITE as u32)
             if sl < 0 then f.ret1 = err.ERR_BAD_HANDLE as u64; return end
-            local sidx: u32 = sk.handles[sl as u32].obj_idx
-            if sk.streams[sidx].host_closed ~= 0 then f.ret1 = err.ERR_PEER_CLOSED as u64; return end
+            local raw_si: u32 = sk.handles[sl as u32].obj_idx
+            local sidx: u32 = raw_si & 0x7FFFFFFF
+            local side: u32 = (raw_si >> 31) & 1
+            if side == 0 and sk.streams[sidx].host_closed ~= 0 then f.ret1 = err.ERR_PEER_CLOSED as u64; return end
             if sk.faults_armed ~= 0 and rng_pct(&sk.rng, sk.fault_eagain_pct) then
                 sk.cov_eagain_injected = sk.cov_eagain_injected + 1
                 f.ret1 = err.ERR_AGAIN as u64
                 return
             end
-            local free_sp: u32 = STREAM_CAP - sk.streams[sidx].tx_len
-            if free_sp == 0 then f.ret1 = err.ERR_AGAIN as u64; return end
-            local n: u32 = f.a2 as u32
-            if n > free_sp then n = free_sp end
-            if sk.streams[sidx].tx_chunk_cap > 0 and n > sk.streams[sidx].tx_chunk_cap then
-                n = sk.streams[sidx].tx_chunk_cap
-            end
             local src: *const u8 = (f.a1 as usize) as *const u8
-            local buf: *u8 = ((sk.stream_pool_base + sk.streams[sidx].tx_off) as usize) as *u8
-            local k: u32 = 0
-            while k < n do
-                buf[sk.streams[sidx].tx_tail] = src[k]
-                sk.streams[sidx].tx_tail = (sk.streams[sidx].tx_tail + 1) % STREAM_CAP
-                k += 1
+            if side == 0 then
+                local free_sp: u32 = STREAM_CAP - sk.streams[sidx].tx_len
+                if free_sp == 0 then f.ret1 = err.ERR_AGAIN as u64; return end
+                local n: u32 = f.a2 as u32
+                if n > free_sp then n = free_sp end
+                if sk.streams[sidx].tx_chunk_cap > 0 and n > sk.streams[sidx].tx_chunk_cap then
+                    n = sk.streams[sidx].tx_chunk_cap
+                end
+                local buf: *u8 = ((sk.stream_pool_base + sk.streams[sidx].tx_off) as usize) as *u8
+                local k: u32 = 0
+                while k < n do
+                    buf[sk.streams[sidx].tx_tail] = src[k]
+                    sk.streams[sidx].tx_tail = (sk.streams[sidx].tx_tail + 1) % STREAM_CAP
+                    k += 1
+                end
+                sk.streams[sidx].tx_len = sk.streams[sidx].tx_len + n
+                f.ret0 = n as u64
+                f.ret1 = err.OK as u64
+            else
+                local free_sp: u32 = STREAM_CAP - sk.streams[sidx].rx_len
+                if free_sp == 0 then f.ret1 = err.ERR_AGAIN as u64; return end
+                local n: u32 = f.a2 as u32
+                if n > free_sp then n = free_sp end
+                local buf: *u8 = ((sk.stream_pool_base + sk.streams[sidx].rx_off) as usize) as *u8
+                local k: u32 = 0
+                while k < n do
+                    buf[sk.streams[sidx].rx_tail] = src[k]
+                    sk.streams[sidx].rx_tail = (sk.streams[sidx].rx_tail + 1) % STREAM_CAP
+                    k += 1
+                end
+                sk.streams[sidx].rx_len = sk.streams[sidx].rx_len + n
+                f.ret0 = n as u64
+                f.ret1 = err.OK as u64
             end
-            sk.streams[sidx].tx_len = sk.streams[sidx].tx_len + n
-            f.ret0 = n as u64
-            f.ret1 = err.OK as u64
         elseif sn == (sc.SYS_STREAM_READ as u32) then
             local sl: i32 = handle_lookup(sk, f.a0, typ.OBJ_BYTE_STREAM as u32, typ.RIGHT_READ as u32)
             if sl < 0 then f.ret1 = err.ERR_BAD_HANDLE as u64; return end
-            local sidx: u32 = sk.handles[sl as u32].obj_idx
-            if sk.streams[sidx].rx_len == 0 then
-                if sk.streams[sidx].host_closed ~= 0 then
-                    f.ret0 = 0
-                    f.ret1 = err.OK as u64 // EOF
-                else
-                    f.ret1 = err.ERR_AGAIN as u64
-                end
-                return
-            end
-            local n: u32 = sk.streams[sidx].rx_len
-            if n > (f.a2 as u32) then n = f.a2 as u32 end
+            local raw_si: u32 = sk.handles[sl as u32].obj_idx
+            local sidx: u32 = raw_si & 0x7FFFFFFF
+            local side: u32 = (raw_si >> 31) & 1
             local dst: *u8 = (f.a1 as usize) as *u8
-            local buf: *const u8 = ((sk.stream_pool_base + sk.streams[sidx].rx_off) as usize) as *const u8
-            local k: u32 = 0
-            while k < n do
-                dst[k] = buf[sk.streams[sidx].rx_head]
-                sk.streams[sidx].rx_head = (sk.streams[sidx].rx_head + 1) % STREAM_CAP
-                k += 1
+            if side == 0 then
+                if sk.streams[sidx].rx_len == 0 then
+                    if sk.streams[sidx].host_closed ~= 0 then
+                        f.ret0 = 0
+                        f.ret1 = err.OK as u64 // EOF
+                    else
+                        f.ret1 = err.ERR_AGAIN as u64
+                    end
+                    return
+                end
+                local n: u32 = sk.streams[sidx].rx_len
+                if n > (f.a2 as u32) then n = f.a2 as u32 end
+                local buf: *const u8 = ((sk.stream_pool_base + sk.streams[sidx].rx_off) as usize) as *const u8
+                local k: u32 = 0
+                while k < n do
+                    dst[k] = buf[sk.streams[sidx].rx_head]
+                    sk.streams[sidx].rx_head = (sk.streams[sidx].rx_head + 1) % STREAM_CAP
+                    k += 1
+                end
+                sk.streams[sidx].rx_len = sk.streams[sidx].rx_len - n
+                f.ret0 = n as u64
+                f.ret1 = err.OK as u64
+            else
+                if sk.streams[sidx].tx_len == 0 then
+                    f.ret1 = err.ERR_AGAIN as u64
+                    return
+                end
+                local n: u32 = sk.streams[sidx].tx_len
+                if n > (f.a2 as u32) then n = f.a2 as u32 end
+                local buf: *const u8 = ((sk.stream_pool_base + sk.streams[sidx].tx_off) as usize) as *const u8
+                local k: u32 = 0
+                while k < n do
+                    dst[k] = buf[sk.streams[sidx].tx_head]
+                    sk.streams[sidx].tx_head = (sk.streams[sidx].tx_head + 1) % STREAM_CAP
+                    k += 1
+                end
+                sk.streams[sidx].tx_len = sk.streams[sidx].tx_len - n
+                f.ret0 = n as u64
+                f.ret1 = err.OK as u64
             end
-            sk.streams[sidx].rx_len = sk.streams[sidx].rx_len - n
-            f.ret0 = n as u64
-            f.ret1 = err.OK as u64
         elseif sn == (sc.SYS_DEV_QUERY as u32) then
             local sl: i32 = handle_lookup(sk, f.a0, typ.OBJ_DEVICE as u32, 0)
             if sl < 0 then f.ret1 = err.ERR_BAD_HANDLE as u64; return end

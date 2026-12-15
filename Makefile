@@ -74,6 +74,7 @@ REMOTE_ARM64     := $(BUILD_DIR)/arm64/remote.exe
 REMOTE_TOOL      := $(BUILD_DIR)/remote-tool
 VOPR_PORYGON     := $(BUILD_DIR)/vopr-porygon
 VOPR_REMOTE      := $(BUILD_DIR)/vopr-remote
+VOPR_EXE         := $(BUILD_DIR)/vopr-exe
 VOPR_SWARM       := $(BUILD_DIR)/vopr-swarm
 ROOTS_RPKI       := $(BUILD_DIR)/roots.rpki
 STORAGE_X64      := $(BUILD_DIR)/x64/storage.exe
@@ -214,7 +215,7 @@ export SAPPHIRE KYOGRE HYDRO HOST_ABI OVMF_CODE OVMF_VARS AAVMF_CODE AAVMF_VARS 
 KAHLUA_SENTINEL  := user/kahlua/kahlua/lib.asm
 ESPRESSO_SENTINEL := user/espresso/espresso/lib.asm
 
-.PHONY: all doctor check-toolchain update-status kernel direct uefi pxe-stage test-pxe user initrd check lint wx run run-gui fonts icons test-gfx test-gpu-compositor test-font test-glyf test-gimg test-pack test-gcheck test-signer test-drivers test-baremetal-drivers test-igb test-r8169 test-xhci-usb test-disp-intel test-audio test-fat32 test-volumes test-fullstack-driver-swap test-iommu test-live-update test-vex test-phase1 test-milotic test-porygon test-emerald test-console test-kahlua test-espresso test-ai test-network test-http test-live-llm test-gfs test-gfs-unit test-gfs-exec test-remote-unit test-remote test-remote-diff test-emerald-fuzz test-vopr-fast vopr-burn test-vopr-swarm vopr-burn-all test-tls test-panes test-reclaim test-hw-stress test-sec test-update-kernel test-k3 test-k4-baremetal test-m0 test-m0-neg test-m1 test-m2 test-m3 test-m4 test-m5 test-m6 test-m7 clean
+.PHONY: all doctor check-toolchain update-status kernel direct uefi pxe-stage test-pxe user initrd check lint wx run run-gui fonts icons test-gfx test-gpu-compositor test-font test-glyf test-gimg test-pack test-gcheck test-signer test-drivers test-baremetal-drivers test-igb test-r8169 test-xhci-usb test-disp-intel test-audio test-fat32 test-volumes test-fullstack-driver-swap test-iommu test-live-update test-vex test-phase1 test-milotic test-porygon test-emerald test-console test-kahlua test-espresso test-ai test-network test-http test-live-llm test-gfs test-gfs-unit test-gfs-exec test-remote-unit test-remote test-remote-diff test-emerald-fuzz test-vopr-fast test-vopr-exe vopr-burn test-vopr-swarm vopr-burn-all test-tls test-panes test-reclaim test-hw-stress test-sec test-update-kernel test-k3 test-k4-baremetal test-m0 test-m0-neg test-m1 test-m2 test-m3 test-m4 test-m5 test-m6 test-m7 clean
 
 all: kernel direct uefi initrd $(HELLO_X64) $(HELLO_ARM64) $(INFO_X64) $(INFO_ARM64)
 
@@ -623,6 +624,18 @@ $(VOPR_REMOTE): tools/vopr/vopr_remote_host.asm tools/vopr/vopr_remote.asm tools
 	@if [ "$(HOST_ABI)" = "darwin_a64" ]; then codesign -s - -f -i $(notdir $@) $@ >/dev/null 2>&1; fi
 	@chmod +x $@
 
+tools/vopr/vopr_exe.asm: tools/vopr/vopr_exe.hydro tools/vopr/sim_kernel.hydro tools/vopr/vopr_exe_abi.asm tools/vopr/vopr_abi.asm user/lib/network_messages.asm $(wildcard src/l0_abi/*.asm)
+	$(HYDRO) compile -t portable -I . -I $(SAPPHIRE_ROOT) $< -o $@
+
+$(VOPR_EXE): tools/vopr/vopr_exe_host.asm tools/vopr/vopr_exe.asm tools/vopr/sim_kernel.asm tools/vopr/vopr_exe_abi.asm tools/vopr/vopr_abi.asm $(wildcard exe/*.asm exe/abi/*.asm) | $(BUILD_DIR)
+	$(BUILD_HOST_BIN)
+
+$(BUILD_DIR)/x64/vopr_udp_proto_test.exe: user/tests/vopr_udp_proto_test.asm user/lib/system_calls.asm user/lib/network_messages.asm $(wildcard src/l0_abi/*.asm) | $(BUILD_DIR)
+	$(BUILD_USER_X64)
+
+$(BUILD_DIR)/arm64/vopr_udp_proto_test.exe: user/tests/vopr_udp_proto_test.asm user/lib/system_calls.asm user/lib/network_messages.asm $(wildcard src/l0_abi/*.asm) | $(BUILD_DIR)
+	$(BUILD_USER_ARM64)
+
 tools/vopr/swarm_core.asm: tools/vopr/swarm_core.hydro tools/vopr/swarm_abi.asm
 	$(HYDRO) compile -t portable -I . -I $(SAPPHIRE_ROOT) $< -o $@
 
@@ -729,11 +742,11 @@ $(DRV_XHCI_ARM64): user/drivers/xhci/xhci.asm user/lib/driver.asm user/lib/hando
 	$(BUILD_USER_ARM64)
 	./$(GCHECK_TOOL) exe --arch aarch64 --kind user $@
 
-$(DRV_DISP_INTEL_X64): user/drivers/disp_intel/disp_intel.asm user/drivers/disp_intel/disp_intel_core.asm user/lib/driver.asm user/lib/handover.asm user/lib/system_calls.asm $(wildcard src/l0_abi/*.asm) $(GCHECK_TOOL) | $(BUILD_DIR)
+$(DRV_DISP_INTEL_X64): user/drivers/disp_intel/disp_intel.asm user/drivers/disp_intel/disp_intel_core.asm user/lib/gfx/gpu_submit.asm user/lib/driver.asm user/lib/handover.asm user/lib/system_calls.asm $(wildcard src/l0_abi/*.asm) $(GCHECK_TOOL) | $(BUILD_DIR)
 	$(BUILD_USER_X64)
 	./$(GCHECK_TOOL) exe --arch x86_64 --kind user $@
 
-$(DRV_DISP_INTEL_ARM64): user/drivers/disp_intel/disp_intel.asm user/drivers/disp_intel/disp_intel_core.asm user/lib/driver.asm user/lib/handover.asm user/lib/system_calls.asm $(wildcard src/l0_abi/*.asm) $(GCHECK_TOOL) | $(BUILD_DIR)
+$(DRV_DISP_INTEL_ARM64): user/drivers/disp_intel/disp_intel.asm user/drivers/disp_intel/disp_intel_core.asm user/lib/gfx/gpu_submit.asm user/lib/driver.asm user/lib/handover.asm user/lib/system_calls.asm $(wildcard src/l0_abi/*.asm) $(GCHECK_TOOL) | $(BUILD_DIR)
 	$(BUILD_USER_ARM64)
 	./$(GCHECK_TOOL) exe --arch aarch64 --kind user $@
 
@@ -1408,6 +1421,21 @@ test-vopr-fast: $(VOPR_PORYGON) $(VOPR_REMOTE)
 	./$(VOPR_PORYGON) --seeds 100 --steps 80 --workers $(VOPR_WORKERS)
 	./$(VOPR_REMOTE)  --seeds 100 --steps 80 --workers $(VOPR_WORKERS)
 
+test-vopr-exe: $(VOPR_EXE) $(HELLO_X64) $(BUILD_DIR)/x64/udp_loopback_test.exe $(BUILD_DIR)/x64/vopr_udp_proto_test.exe $(BUILD_DIR)/arm64/vopr_udp_proto_test.exe $(GCHECK_TOOL)
+	./$(GCHECK_TOOL) exe --arch x86_64 --kind user $(BUILD_DIR)/x64/vopr_udp_proto_test.exe
+	./$(GCHECK_TOOL) exe --arch aarch64 --kind user $(BUILD_DIR)/arm64/vopr_udp_proto_test.exe
+	./$(VOPR_EXE) --bin $(HELLO_X64) --seed 1
+	./$(VOPR_EXE) --bin $(BUILD_DIR)/x64/udp_loopback_test.exe --seed 42
+	@H1=$$(./$(VOPR_EXE) --bin $(BUILD_DIR)/x64/vopr_udp_proto_test.exe --seed 1337 --drop-pct 25 --reorder-pct 30 --dup-pct 20 --latency-ms 10 --clock-skew-ms 50); \
+	echo "$$H1"; \
+	H2=$$(./$(VOPR_EXE) --bin $(BUILD_DIR)/x64/vopr_udp_proto_test.exe --seed 1337 --drop-pct 25 --reorder-pct 30 --dup-pct 20 --latency-ms 10 --clock-skew-ms 50); \
+	test "$$H1" = "$$H2" || { echo "[FAIL] non-deterministic replay: $$H1 != $$H2"; exit 1; }
+	./$(VOPR_EXE) --bin $(BUILD_DIR)/x64/vopr_udp_proto_test.exe --seed 1 --seeds 20 --drop-pct 20 --reorder-pct 25 --dup-pct 15 --latency-ms 8 --clock-skew-ms 40
+	./$(VOPR_EXE) --bin $(BUILD_DIR)/x64/vopr_udp_proto_test.exe --seed 1337 --drop-pct 25 --reorder-pct 30 --dup-pct 20 --latency-ms 10 --clock-skew-ms 50 --crash-at-write 2
+	@if ./$(VOPR_EXE) --bin $(BUILD_DIR)/x64/vopr_udp_proto_test.exe --seed 1337 --expect-exit 99 >/dev/null 2>&1; then \
+		echo "[FAIL] expected nonzero exit code on mismatch"; exit 1; \
+	fi
+
 vopr-burn: $(VOPR_PORYGON) $(VOPR_REMOTE)
 	./$(VOPR_PORYGON) --seeds $(VOPR_SEEDS) --steps $(VOPR_STEPS) --workers $(VOPR_WORKERS)
 	./$(VOPR_REMOTE)  --seeds $(VOPR_SEEDS) --steps $(VOPR_STEPS) --workers $(VOPR_WORKERS)
@@ -1488,9 +1516,12 @@ test-gcheck: $(GCHECK_TOOL) $(KERNEL_X64) $(KERNEL_ARM64) $(UEFI_X64) $(UEFI_ARM
 	./$(BUILD_DIR)/gcheck_host_test
 
 test-gfx: | $(BUILD_DIR)
+	$(KYOGRE) check --no-simd --contracts --target sysv_x64,aapcs64 -I . user/tests/gfx_3d_host_test.asm
 	$(KYOGRE) build --target sysv_x64 -I . -o $(BUILD_DIR)/gfx_host_test user/tests/gfx_host_test.asm
 	@chmod +x $(BUILD_DIR)/gfx_host_test
 	./$(BUILD_DIR)/gfx_host_test
+	$(call BUILD_HOST_TEST,$(BUILD_DIR)/gfx_3d_host_test,user/tests/gfx_3d_host_test.asm)
+	./$(BUILD_DIR)/gfx_3d_host_test
 
 test-gpu-compositor: | $(BUILD_DIR)
 	$(KYOGRE) build --target sysv_x64 -I . -o $(BUILD_DIR)/gpu_compositor_host_test user/tests/gpu_compositor_host_test.asm
