@@ -171,7 +171,6 @@ MSG_DATA_REQUEST       = 17                     // DataRequest + moved attenuate
 MSG_CREATE_WINDOW      = 18                     // Header + 1 moved OBJ_CHANNEL_END (same-process multi-window)
 MSG_SET_MENU           = 19                     // Header (aux = gmnu_bytes) + inline GMNU (<= 3840 B) OR 1 moved RO VmObj (0 clears)
 MSG_ATTACH_SWAPCHAIN   = 20                     // AttachSwapchainRequest + RO VmObj handle (GRANT_MOVE)
-MSG_SET_BLUR_RECTS     = 21                     // BlurRectsRequest (atomic latch on next MSG_PRESENT; device px)
 
 // ---- Dynamic VEX Cursor Kinds (MSG_SET_CURSOR header.aux) ----
 CURSOR_DEFAULT         = 0
@@ -889,27 +888,3 @@ struct DockPinsHeader, layout=c
 end
 assert DockPinsHeader.SIZE == 24
 DOCK_PINS_FLAG_PERSIST = 0x0001
-
-// ---- Per-Surface Multi-Rect Backdrop Blur (MSG_SET_BLUR_RECTS = 21) ----
-// Coordinates are surface-buffer device pixels relative to surface origin (avoids Q16.16 +/-1px Retina drift).
-// Latched atomically on the surface's next MSG_PRESENT so blur rects never desync from rendered frames.
-MAX_BLUR_RECTS = 4
-
-struct BlurRect, layout=c
-    x:                 i32                      // +0x00 surface-local left (device px)
-    y:                 i32                      // +0x04 surface-local top (device px)
-    width:             i32                      // +0x08 width (device px, > 0)
-    height:            i32                      // +0x0C height (device px, > 0)
-    corner_radius:     u32                      // +0x10 outer rounded corner radius (device px)
-    alpha_u8:          u32                      // +0x14 0..255 (0 = inactive/skip)
-end
-assert BlurRect.SIZE == 24
-
-struct BlurRectsRequest, layout=c
-    header:            Header                   // +0x00 (16 B; kind=MSG_SET_BLUR_RECTS)
-    count:             u32                      // +0x10 0..MAX_BLUR_RECTS (0 clears active blur rects)
-    flags:             u32                      // +0x14 reserved (0)
-    rects:             BlurRect[4]              // +0x18 (96 B)
-end
-assert BlurRectsRequest.SIZE == 120
-assert BlurRectsRequest.rects == 24

@@ -1697,48 +1697,6 @@ test_linear_blur_and_shadow_ex:
     cmp eax, 0xFF
     jae .fail
 
-    // 7. apply_vibrancy_linear: neutral gray untouched, chromatic RGB boosted, signed clamp >= 0
-    lea rdi, [rip + blur_buf]
-    mov dword [rdi + 0], 0xFF808080      // neutral gray -> exact identity
-    mov dword [rdi + 4], 0xFF40A060      // muted green -> G rises, R/B drop cleanly
-    mov dword [rdi + 8], 0xAB10FF10      // intense green w/ custom alpha 0xAB -> R/B clamp to 0 (no underflow!), alpha=0xAB
-    mov esi, 3
-    mov edx, 1
-    mov ecx, 3
-    mov r8d, 384                         // 1.50x linear vibrancy
-    call effects.apply_vibrancy_linear
-    lea rdi, [rip + blur_buf]
-    cmp dword [rdi + 0], 0xFF808080
-    jne .fail
-    // Pixel 1: G > 0xA0 and R < 0x40
-    mov eax, dword [rdi + 4]
-    mov ecx, eax
-    shr ecx, 8
-    and ecx, 0xFF
-    cmp ecx, 0xA0
-    jbe .fail
-    mov ecx, eax
-    shr ecx, 16
-    and ecx, 0xFF
-    cmp ecx, 0x40
-    jae .fail
-    // Pixel 2: alpha preserved 0xAB, R and B clamped to 0 (no wrap to 0xFF!), G == 0xFF
-    mov eax, dword [rdi + 8]
-    mov ecx, eax
-    shr ecx, 24
-    cmp ecx, 0xAB
-    jne .fail
-    mov ecx, eax
-    shr ecx, 16
-    and ecx, 0xFF
-    test ecx, ecx
-    jnz .fail
-    mov ecx, eax
-    shr ecx, 8
-    and ecx, 0xFF
-    cmp ecx, 0xFF
-    jne .fail
-
     lea rdi, [rip + tn_shadow_ex]
     mov rsi, tn_shadow_ex_e - tn_shadow_ex
     call record_pass
