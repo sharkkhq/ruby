@@ -3514,6 +3514,7 @@ test_enablers_suite:
     mov edi, eax
     call node_ptr_by_id
     mov r13d, dword [rax + mtypes.Node.box_px + mtypes.Rect.x]
+    add r13d, dword [rax + mtypes.Node.style + mtypes.ComputedStyle.padding + mtypes.Edges.left]
     add r13d, 8                 // center of 16x16 radio circle
     mov r14d, dword [rax + mtypes.Node.box_px + mtypes.Rect.y]
     mov ecx, dword [rax + mtypes.Node.box_px + mtypes.Rect.h]
@@ -3538,6 +3539,7 @@ test_enablers_suite:
     mov edi, eax
     call node_ptr_by_id
     mov edi, dword [rax + mtypes.Node.box_px + mtypes.Rect.x]
+    add edi, dword [rax + mtypes.Node.style + mtypes.ComputedStyle.padding + mtypes.Edges.left]
     add edi, 2
     mov esi, dword [rax + mtypes.Node.box_px + mtypes.Rect.y]
     add esi, 2
