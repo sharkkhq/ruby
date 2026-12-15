@@ -3600,6 +3600,716 @@ test_motion_appearance_morph:
     ret
 
 // ============================================================================
+// Suite 6: Downsampled 12-Bit Linear CSS Gaussian Blur Pyramid (Milestone 1)
+// ============================================================================
+
+// now_ns() -> rax = CLOCK_MONOTONIC nanoseconds
+now_ns:
+    mov eax, 228                // SYS_clock_gettime
+    mov edi, 1                  // CLOCK_MONOTONIC
+    lea rsi, [rip + ts_start]
+    syscall
+    mov rax, qword [rip + ts_start]
+    imul rax, rax, 1000000000
+    add rax, qword [rip + ts_start + 8]
+    ret
+
+// fill_acc_pattern(rdi=dst_pixels) — 128x128 high-contrast stripes + bright center square
+fill_acc_pattern:
+    xor ecx, ecx                // y = 0..127
+.y_loop:
+    xor edx, edx                // x = 0..127
+.x_loop:
+    // Bright white square [40..88) x [40..88)
+    cmp ecx, 40
+    jb .stripe
+    cmp ecx, 88
+    jae .stripe
+    cmp edx, 40
+    jb .stripe
+    cmp edx, 88
+    jae .stripe
+    mov eax, 0xFFFFFFFF
+    jmp .store
+.stripe:
+    mov eax, edx
+    shr eax, 5
+    test eax, 1
+    jnz .s_odd
+    mov eax, 0xFF204090
+    jmp .store
+.s_odd:
+    mov eax, 0xFFE08020
+.store:
+    mov dword [rdi], eax
+    add rdi, 4
+    inc edx
+    cmp edx, 128
+    jb .x_loop
+    inc ecx
+    cmp ecx, 128
+    jb .y_loop
+    ret
+
+// verify_pyr_accuracy(edi=sigma) -> eax=1 if RMS <= 2.0 LSB and max_err <= 4 LSB, else 0
+verify_pyr_accuracy:
+    push rbx
+    push r12
+    push r13
+    push r14
+    push r15
+    mov r12d, edi               // sigma
+
+    lea rdi, [rip + acc_ref_buf]
+    call fill_acc_pattern
+    lea rdi, [rip + acc_pyr_buf]
+    call fill_acc_pattern
+
+    // Reference: full-res blur_gaussian_css
+    lea rdi, [rip + acc_ref_buf]
+    mov esi, 128
+    mov edx, 128
+    mov ecx, 128
+    mov r8d, r12d
+    lea r9, [rip + bench_row_scr]
+    call effects.blur_gaussian_css
+
+    // Candidate: blur_gaussian_css_rect (opaque, full 128x128)
+    lea rdi, [rip + pyr_surf]
+    lea rsi, [rip + acc_pyr_buf]
+    mov edx, 128
+    mov ecx, 128
+    mov r8d, 128
+    call blit.surface_init
+
+    lea rsi, [rip + pyr_spec]
+    mov dword [rsi + effects.BlurGaussRectSpec.box_x0], 0
+    mov dword [rsi + effects.BlurGaussRectSpec.box_y0], 0
+    mov dword [rsi + effects.BlurGaussRectSpec.box_w], 128
+    mov dword [rsi + effects.BlurGaussRectSpec.box_h], 128
+    mov dword [rsi + effects.BlurGaussRectSpec.r_tl], 0
+    mov dword [rsi + effects.BlurGaussRectSpec.r_tr], 0
+    mov dword [rsi + effects.BlurGaussRectSpec.r_br], 0
+    mov dword [rsi + effects.BlurGaussRectSpec.r_bl], 0
+    mov dword [rsi + effects.BlurGaussRectSpec.sigma_px], r12d
+    mov dword [rsi + effects.BlurGaussRectSpec.flags], effects.BLUR_FLAG_OPAQUE
+    lea rax, [rip + pyr_scratch]
+    mov qword [rsi + effects.BlurGaussRectSpec.scratch_ptr], rax
+    mov qword [rsi + effects.BlurGaussRectSpec.scratch_bytes], 512 * 1024
+    mov dword [rsi + effects.BlurGaussRectSpec.src_x0], 0
+    mov dword [rsi + effects.BlurGaussRectSpec.src_y0], 0
+    mov dword [rsi + effects.BlurGaussRectSpec.src_w], 0
+    mov dword [rsi + effects.BlurGaussRectSpec.src_h], 0
+
+    lea rdi, [rip + pyr_surf]
+    call effects.blur_gaussian_css_rect
+
+    // Compare all 128*128 pixels across R, G, B channels (49152 samples)
+    lea rbx, [rip + acc_ref_buf]
+    lea r13, [rip + acc_pyr_buf]
+    xor r14, r14                // sum_sq
+    xor r15d, r15d              // max_err
+    mov ecx, 128 * 128
+.cmp_loop:
+    mov eax, dword [rbx]
+    mov edx, dword [r13]
+
+    // B
+    mov esi, eax
+    and esi, 0xFF
+    mov edi, edx
+    and edi, 0xFF
+    sub esi, edi
+    jge .b_pos
+    neg esi
+.b_pos:
+    cmp esi, r15d
+    cmova r15d, esi
+    imul esi, esi
+    add r14, rsi
+
+    // G
+    mov esi, eax
+    shr esi, 8
+    and esi, 0xFF
+    mov edi, edx
+    shr edi, 8
+    and edi, 0xFF
+    sub esi, edi
+    jge .g_pos
+    neg esi
+.g_pos:
+    cmp esi, r15d
+    cmova r15d, esi
+    imul esi, esi
+    add r14, rsi
+
+    // R
+    mov esi, eax
+    shr esi, 16
+    and esi, 0xFF
+    mov edi, edx
+    shr edi, 16
+    and edi, 0xFF
+    sub esi, edi
+    jge .r_pos
+    neg esi
+.r_pos:
+    cmp esi, r15d
+    cmova r15d, esi
+    imul esi, esi
+    add r14, rsi
+
+    add rbx, 4
+    add r13, 4
+    dec rcx
+    jnz .cmp_loop
+
+    // Print [ACC] sigma=X rms_x100=Y max_lsb=Z
+    lea rdi, [rip + s_acc_pfx]
+    mov esi, s_acc_pfx_e - s_acc_pfx
+    call harness.write_stdout
+    mov edi, r12d
+    call harness.print_u64
+
+    lea rdi, [rip + s_acc_rms]
+    mov esi, s_acc_rms_e - s_acc_rms
+    call harness.write_stdout
+    // rms_x100 = isqrt_64(sum_sq * 10000 / 49152)
+    mov rax, r14
+    imul rax, rax, 10000
+    xor rdx, rdx
+    mov rcx, 49152
+    div rcx
+    mov rdi, rax
+    call math.isqrt_64
+    mov rdi, rax
+    call harness.print_u64
+
+    lea rdi, [rip + s_acc_max]
+    mov esi, s_acc_max_e - s_acc_max
+    call harness.write_stdout
+    mov edi, r15d
+    call harness.print_u64
+
+    lea rdi, [rip + s_nl]
+    mov esi, s_nl_e - s_nl
+    call harness.write_stdout
+
+    // Check max_err <= 4 and sum_sq <= 4 * 49152 (RMS <= 2.0 LSB)
+    cmp r15d, 4
+    ja .acc_bad
+    cmp r14, 4 * 49152
+    ja .acc_bad
+    mov eax, 1
+    jmp .acc_ret
+.acc_bad:
+    xor eax, eax
+.acc_ret:
+    pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop rbx
+    ret
+
+// bench_880x580(edi=sigma, rsi=label_ptr, rdx=label_len)
+bench_880x580:
+    push rbx
+    push r12
+    push r13
+    push r14
+    push r15
+    mov r12d, edi               // sigma
+    mov r13, rsi                // label_ptr
+    mov r14, rdx                // label_len
+
+    // Fill 880x580 with pattern
+    lea rdi, [rip + bench_buf]
+    mov ecx, 880 * 580
+.b_fill1:
+    mov eax, ecx
+    imul eax, eax, 0x010101
+    or eax, 0xFF000000
+    mov dword [rdi], eax
+    add rdi, 4
+    dec rcx
+    jnz .b_fill1
+
+    // Time full-res blur_gaussian_css
+    call now_ns
+    mov rbx, rax
+    lea rdi, [rip + bench_buf]
+    mov esi, 880
+    mov edx, 580
+    mov ecx, 880
+    mov r8d, r12d
+    lea r9, [rip + bench_row_scr]
+    call effects.blur_gaussian_css
+    call now_ns
+    sub rax, rbx
+    xor rdx, rdx
+    mov rcx, 1000
+    div rcx
+    mov rbx, rax                // css_us
+
+    // Refill 880x580
+    lea rdi, [rip + bench_buf]
+    mov ecx, 880 * 580
+.b_fill2:
+    mov eax, ecx
+    imul eax, eax, 0x010101
+    or eax, 0xFF000000
+    mov dword [rdi], eax
+    add rdi, 4
+    dec rcx
+    jnz .b_fill2
+
+    lea rdi, [rip + pyr_surf]
+    lea rsi, [rip + bench_buf]
+    mov edx, 880
+    mov ecx, 580
+    mov r8d, 880
+    call blit.surface_init
+
+    lea rsi, [rip + pyr_spec]
+    mov dword [rsi + effects.BlurGaussRectSpec.box_x0], 0
+    mov dword [rsi + effects.BlurGaussRectSpec.box_y0], 0
+    mov dword [rsi + effects.BlurGaussRectSpec.box_w], 880
+    mov dword [rsi + effects.BlurGaussRectSpec.box_h], 580
+    mov dword [rsi + effects.BlurGaussRectSpec.r_tl], 12
+    mov dword [rsi + effects.BlurGaussRectSpec.r_tr], 12
+    mov dword [rsi + effects.BlurGaussRectSpec.r_br], 12
+    mov dword [rsi + effects.BlurGaussRectSpec.r_bl], 12
+    mov dword [rsi + effects.BlurGaussRectSpec.sigma_px], r12d
+    mov dword [rsi + effects.BlurGaussRectSpec.flags], effects.BLUR_FLAG_OPAQUE
+    lea rax, [rip + pyr_scratch]
+    mov qword [rsi + effects.BlurGaussRectSpec.scratch_ptr], rax
+    mov qword [rsi + effects.BlurGaussRectSpec.scratch_bytes], 512 * 1024
+    mov dword [rsi + effects.BlurGaussRectSpec.src_x0], 0
+    mov dword [rsi + effects.BlurGaussRectSpec.src_y0], 0
+    mov dword [rsi + effects.BlurGaussRectSpec.src_w], 0
+    mov dword [rsi + effects.BlurGaussRectSpec.src_h], 0
+
+    // Time blur_gaussian_css_rect
+    call now_ns
+    mov r15, rax
+    lea rdi, [rip + pyr_surf]
+    lea rsi, [rip + pyr_spec]
+    call effects.blur_gaussian_css_rect
+    call now_ns
+    sub rax, r15
+    xor rdx, rdx
+    mov rcx, 1000
+    div rcx
+    mov r15, rax                // rect_us
+
+    // Print benchmark line
+    mov rdi, r13
+    mov rsi, r14
+    call harness.write_stdout
+    mov rdi, rbx
+    call harness.print_u64
+
+    lea rdi, [rip + s_bench_rect]
+    mov esi, s_bench_rect_e - s_bench_rect
+    call harness.write_stdout
+    mov rdi, r15
+    call harness.print_u64
+
+    lea rdi, [rip + s_bench_spd]
+    mov esi, s_bench_spd_e - s_bench_spd
+    call harness.write_stdout
+    mov rax, rbx
+    imul rax, rax, 10
+    mov rcx, r15
+    test rcx, rcx
+    jnz .div_ok
+    mov rcx, 1
+.div_ok:
+    xor rdx, rdx
+    div rcx
+    mov rdi, rax
+    call harness.print_u64
+
+    lea rdi, [rip + s_nl]
+    mov esi, s_nl_e - s_nl
+    call harness.write_stdout
+
+    pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop rbx
+    ret
+
+test_blur_gaussian_css_rect:
+    push rbx
+    push r12
+
+    // 1. Accuracy tests: 128x128 high-contrast pattern at sigma = 3, 7, 14 (RMS <= 2.0 LSB, max <= 4 LSB)
+    mov edi, 3
+    call verify_pyr_accuracy
+    test eax, eax
+    jz .fail
+    mov edi, 7
+    call verify_pyr_accuracy
+    test eax, eax
+    jz .fail
+    mov edi, 14
+    call verify_pyr_accuracy
+    test eax, eax
+    jz .fail
+
+    // 2. Adversarial edge cases: w=0, h=0, sigma=0 -> no-op
+    mov edi, 0xFF112233
+    call clear_canvas
+    call init_canvas_surf
+
+    lea rsi, [rip + pyr_spec]
+    mov dword [rsi + effects.BlurGaussRectSpec.box_x0], 0
+    mov dword [rsi + effects.BlurGaussRectSpec.box_y0], 0
+    mov dword [rsi + effects.BlurGaussRectSpec.box_w], 0
+    mov dword [rsi + effects.BlurGaussRectSpec.box_h], 10
+    mov dword [rsi + effects.BlurGaussRectSpec.r_tl], 0
+    mov dword [rsi + effects.BlurGaussRectSpec.r_tr], 0
+    mov dword [rsi + effects.BlurGaussRectSpec.r_br], 0
+    mov dword [rsi + effects.BlurGaussRectSpec.r_bl], 0
+    mov dword [rsi + effects.BlurGaussRectSpec.sigma_px], 14
+    mov dword [rsi + effects.BlurGaussRectSpec.flags], effects.BLUR_FLAG_OPAQUE
+    lea rax, [rip + pyr_scratch]
+    mov qword [rsi + effects.BlurGaussRectSpec.scratch_ptr], rax
+    mov qword [rsi + effects.BlurGaussRectSpec.scratch_bytes], 512 * 1024
+    mov dword [rsi + effects.BlurGaussRectSpec.src_w], 0
+    mov dword [rsi + effects.BlurGaussRectSpec.src_h], 0
+    lea rdi, [rip + canvas_surf]
+    call effects.blur_gaussian_css_rect
+
+    lea rsi, [rip + pyr_spec]
+    mov dword [rsi + effects.BlurGaussRectSpec.box_w], 10
+    mov dword [rsi + effects.BlurGaussRectSpec.box_h], 0
+    lea rdi, [rip + canvas_surf]
+    call effects.blur_gaussian_css_rect
+
+    lea rsi, [rip + pyr_spec]
+    mov dword [rsi + effects.BlurGaussRectSpec.box_w], 10
+    mov dword [rsi + effects.BlurGaussRectSpec.box_h], 10
+    mov dword [rsi + effects.BlurGaussRectSpec.sigma_px], 0
+    lea rdi, [rip + canvas_surf]
+    call effects.blur_gaussian_css_rect
+
+    mov edi, 0
+    mov esi, 0
+    call get_pixel
+    cmp eax, 0xFF112233
+    jne .fail
+
+    // 3. Tiny rects: 1x1 (sigma=14) and 5x3 (sigma=28, D=8 -> dw=1, dh=1) preserve uniform color
+    mov edi, 0xFF55AA77
+    call clear_canvas
+    call init_canvas_surf
+    lea rsi, [rip + pyr_spec]
+    mov dword [rsi + effects.BlurGaussRectSpec.box_w], 1
+    mov dword [rsi + effects.BlurGaussRectSpec.box_h], 1
+    mov dword [rsi + effects.BlurGaussRectSpec.sigma_px], 14
+    lea rdi, [rip + canvas_surf]
+    call effects.blur_gaussian_css_rect
+    mov edi, 0
+    mov esi, 0
+    call get_pixel
+    cmp eax, 0xFF55AA77
+    jne .fail
+
+    lea rsi, [rip + pyr_spec]
+    mov dword [rsi + effects.BlurGaussRectSpec.box_w], 5
+    mov dword [rsi + effects.BlurGaussRectSpec.box_h], 3
+    mov dword [rsi + effects.BlurGaussRectSpec.sigma_px], 28
+    lea rdi, [rip + canvas_surf]
+    call effects.blur_gaussian_css_rect
+    mov edi, 4
+    mov esi, 2
+    call get_pixel
+    cmp eax, 0xFF55AA77
+    jne .fail
+
+    // 4. Odd non-multiple dimensions 67x53 (sigma=14) on uniform #FF80A0C0: zero right/bottom darkening vignette
+    lea rdi, [rip + acc_pyr_buf]
+    mov ecx, 67 * 53
+.odd_fill:
+    mov dword [rdi], 0xFF80A0C0
+    add rdi, 4
+    dec rcx
+    jnz .odd_fill
+
+    lea rdi, [rip + pyr_surf]
+    lea rsi, [rip + acc_pyr_buf]
+    mov edx, 67
+    mov ecx, 53
+    mov r8d, 67
+    call blit.surface_init
+
+    lea rsi, [rip + pyr_spec]
+    mov dword [rsi + effects.BlurGaussRectSpec.box_x0], 0
+    mov dword [rsi + effects.BlurGaussRectSpec.box_y0], 0
+    mov dword [rsi + effects.BlurGaussRectSpec.box_w], 67
+    mov dword [rsi + effects.BlurGaussRectSpec.box_h], 53
+    mov dword [rsi + effects.BlurGaussRectSpec.sigma_px], 14
+    lea rdi, [rip + pyr_surf]
+    call effects.blur_gaussian_css_rect
+
+    // Rightmost (66, 26) and bottommost (33, 52) and bottom-right (66, 52) MUST be exact #FF80A0C0
+    lea rbx, [rip + acc_pyr_buf]
+    cmp dword [rbx + (26 * 67 + 66) * 4], 0xFF80A0C0
+    jne .fail
+    cmp dword [rbx + (52 * 67 + 33) * 4], 0xFF80A0C0
+    jne .fail
+    cmp dword [rbx + (52 * 67 + 66) * 4], 0xFF80A0C0
+    jne .fail
+
+    // 5. sigma=1, sigma=28, sigma=64 preserve uniform #FF50A0E0
+    mov edi, 0xFF50A0E0
+    call clear_canvas
+    call init_canvas_surf
+    lea rsi, [rip + pyr_spec]
+    mov dword [rsi + effects.BlurGaussRectSpec.box_w], 64
+    mov dword [rsi + effects.BlurGaussRectSpec.box_h], 64
+    mov dword [rsi + effects.BlurGaussRectSpec.sigma_px], 1
+    lea rdi, [rip + canvas_surf]
+    call effects.blur_gaussian_css_rect
+    mov edi, 32
+    mov esi, 32
+    call get_pixel
+    cmp eax, 0xFF50A0E0
+    jne .fail
+
+    lea rsi, [rip + pyr_spec]
+    mov dword [rsi + effects.BlurGaussRectSpec.sigma_px], 64
+    lea rdi, [rip + canvas_surf]
+    call effects.blur_gaussian_css_rect
+    mov edi, 32
+    mov esi, 32
+    call get_pixel
+    cmp eax, 0xFF50A0E0
+    jne .fail
+
+    // 6. Huge corner radius r=9999 (CSS proportional pill clamping on 40x20 box)
+    //    Canvas = #FF112233, inner [10..50) x [10..30) = #FFFFFFFF
+    mov edi, 0xFF112233
+    call clear_canvas
+    call init_canvas_surf
+    lea rbx, [rip + canvas_buf]
+    mov ecx, 10
+.pill_y:
+    mov edx, 10
+.pill_x:
+    mov eax, ecx
+    imul eax, CANVAS_W
+    add eax, edx
+    mov dword [rbx + rax * 4], 0xFFFFFFFF
+    inc edx
+    cmp edx, 50
+    jb .pill_x
+    inc ecx
+    cmp ecx, 30
+    jb .pill_y
+    // Restore (10, 10) to sentinel #FF112233 to confirm outer corner isn't overwritten
+    mov dword [rbx + (10 * CANVAS_W + 10) * 4], 0xFF112233
+
+    lea rsi, [rip + pyr_spec]
+    mov dword [rsi + effects.BlurGaussRectSpec.box_x0], 10
+    mov dword [rsi + effects.BlurGaussRectSpec.box_y0], 10
+    mov dword [rsi + effects.BlurGaussRectSpec.box_w], 40
+    mov dword [rsi + effects.BlurGaussRectSpec.box_h], 20
+    mov dword [rsi + effects.BlurGaussRectSpec.r_tl], 9999
+    mov dword [rsi + effects.BlurGaussRectSpec.r_tr], 9999
+    mov dword [rsi + effects.BlurGaussRectSpec.r_br], 9999
+    mov dword [rsi + effects.BlurGaussRectSpec.r_bl], 9999
+    mov dword [rsi + effects.BlurGaussRectSpec.sigma_px], 4
+    lea rdi, [rip + canvas_surf]
+    call effects.blur_gaussian_css_rect
+
+    // Outer corner (10, 10) untouched sentinel #FF112233
+    mov edi, 10
+    mov esi, 10
+    call get_pixel
+    cmp eax, 0xFF112233
+    jne .fail
+    // Center (30, 20) is bright white (near 0xFFFFFFFF)
+    mov edi, 30
+    mov esi, 20
+    call get_pixel
+    and eax, 0xFF
+    cmp eax, 0xE0
+    jb .fail
+
+    // 7. Partial clip (clip_x0 = box_x0 + 20): NO phantom corner carved at x = 28!
+    //    Canvas = #FF112233, box = [8, 8, 48, 48] filled #FFFFFFFF except (55, 8) = #FF112233
+    mov edi, 0xFF112233
+    call clear_canvas
+    call init_canvas_surf
+    lea rbx, [rip + canvas_buf]
+    mov ecx, 8
+.clip_y:
+    mov edx, 8
+.clip_x:
+    mov eax, ecx
+    imul eax, CANVAS_W
+    add eax, edx
+    mov dword [rbx + rax * 4], 0xFFFFFFFF
+    inc edx
+    cmp edx, 56
+    jb .clip_x
+    inc ecx
+    cmp ecx, 56
+    jb .clip_y
+    // Sentinel at (55, 8) (real outer TR corner) and (27, 8) (outside clip_x0=28)
+    mov dword [rbx + (8 * CANVAS_W + 55) * 4], 0xFF112233
+    mov dword [rbx + (8 * CANVAS_W + 27) * 4], 0xFF112233
+    // Put distinct #FF222222 at (28, 8) so we verify it DOES get overwritten by blurred white
+    mov dword [rbx + (8 * CANVAS_W + 28) * 4], 0xFF222222
+
+    lea rdi, [rip + canvas_surf]
+    mov dword [rdi + blit.BlitSurface.clip_x0], 28
+    lea rsi, [rip + pyr_spec]
+    mov dword [rsi + effects.BlurGaussRectSpec.box_x0], 8
+    mov dword [rsi + effects.BlurGaussRectSpec.box_y0], 8
+    mov dword [rsi + effects.BlurGaussRectSpec.box_w], 48
+    mov dword [rsi + effects.BlurGaussRectSpec.box_h], 48
+    mov dword [rsi + effects.BlurGaussRectSpec.r_tl], 12
+    mov dword [rsi + effects.BlurGaussRectSpec.r_tr], 12
+    mov dword [rsi + effects.BlurGaussRectSpec.r_br], 12
+    mov dword [rsi + effects.BlurGaussRectSpec.r_bl], 12
+    mov dword [rsi + effects.BlurGaussRectSpec.sigma_px], 4
+    call effects.blur_gaussian_css_rect
+
+    // (27, 8) outside clip -> untouched #FF112233
+    mov edi, 27
+    mov esi, 8
+    call get_pixel
+    cmp eax, 0xFF112233
+    jne .fail
+    // (28, 8) inside clip and lx=20 >= r_tl=12 -> MUST be blurred bright white (> 0xD0), NOT phantom-clipped!
+    mov edi, 28
+    mov esi, 8
+    call get_pixel
+    and eax, 0xFF
+    cmp eax, 0xD0
+    jb .fail
+    // (55, 8) real outer TR corner -> untouched #FF112233
+    mov edi, 55
+    mov esi, 8
+    call get_pixel
+    cmp eax, 0xFF112233
+    jne .fail
+
+    // 8. Translucent alpha (flags=0): 0x00000000 left half + 0xFFFFFFFF right half -> smooth 0 < A < 255 & no dark moat!
+    call init_canvas_surf
+    lea rbx, [rip + canvas_buf]
+    xor ecx, ecx
+.tr_y:
+    xor edx, edx
+.tr_x:
+    mov eax, ecx
+    imul eax, CANVAS_W
+    add eax, edx
+    cmp edx, 16
+    jb .tr_zero
+    mov dword [rbx + rax * 4], 0xFFFFFFFF
+    jmp .tr_next
+.tr_zero:
+    mov dword [rbx + rax * 4], 0x00000000
+.tr_next:
+    inc edx
+    cmp edx, 32
+    jb .tr_x
+    inc ecx
+    cmp ecx, 32
+    jb .tr_y
+
+    lea rsi, [rip + pyr_spec]
+    mov dword [rsi + effects.BlurGaussRectSpec.box_x0], 0
+    mov dword [rsi + effects.BlurGaussRectSpec.box_y0], 0
+    mov dword [rsi + effects.BlurGaussRectSpec.box_w], 32
+    mov dword [rsi + effects.BlurGaussRectSpec.box_h], 32
+    mov dword [rsi + effects.BlurGaussRectSpec.r_tl], 0
+    mov dword [rsi + effects.BlurGaussRectSpec.r_tr], 0
+    mov dword [rsi + effects.BlurGaussRectSpec.r_br], 0
+    mov dword [rsi + effects.BlurGaussRectSpec.r_bl], 0
+    mov dword [rsi + effects.BlurGaussRectSpec.sigma_px], 4
+    mov dword [rsi + effects.BlurGaussRectSpec.flags], 0
+    lea rdi, [rip + canvas_surf]
+    call effects.blur_gaussian_css_rect
+
+    // Check boundary pixel (15, 16): 0 < A < 255 AND R, G, B >= 0xFA (zero dark moat!)
+    mov edi, 15
+    mov esi, 16
+    call get_pixel
+    mov ebx, eax
+    mov ecx, ebx
+    shr ecx, 24
+    test ecx, ecx
+    jz .fail
+    cmp ecx, 255
+    jae .fail
+    mov ecx, ebx
+    and ecx, 0xFF
+    cmp ecx, 0xFA
+    jb .fail
+    mov ecx, ebx
+    shr ecx, 8
+    and ecx, 0xFF
+    cmp ecx, 0xFA
+    jb .fail
+    mov ecx, ebx
+    shr ecx, 16
+    and ecx, 0xFF
+    cmp ecx, 0xFA
+    jb .fail
+
+    // 9. Tiny-scratch zero-cap fallback (scratch_bytes = 64 on 64x64 rect) preserves uniform #FF4080C0
+    mov edi, 0xFF4080C0
+    call clear_canvas
+    call init_canvas_surf
+    lea rsi, [rip + pyr_spec]
+    mov dword [rsi + effects.BlurGaussRectSpec.box_w], 64
+    mov dword [rsi + effects.BlurGaussRectSpec.box_h], 64
+    mov dword [rsi + effects.BlurGaussRectSpec.sigma_px], 14
+    mov dword [rsi + effects.BlurGaussRectSpec.flags], effects.BLUR_FLAG_OPAQUE
+    mov qword [rsi + effects.BlurGaussRectSpec.scratch_bytes], 64
+    lea rdi, [rip + canvas_surf]
+    call effects.blur_gaussian_css_rect
+    mov edi, 32
+    mov esi, 32
+    call get_pixel
+    cmp eax, 0xFF4080C0
+    jne .fail
+
+    // 10. Real wall-clock benchmarks on 880x580 at sigma=14 and sigma=28
+    mov edi, 14
+    lea rsi, [rip + s_bench_14]
+    mov edx, s_bench_14_e - s_bench_14
+    call bench_880x580
+
+    mov edi, 28
+    lea rsi, [rip + s_bench_28]
+    mov edx, s_bench_28_e - s_bench_28
+    call bench_880x580
+
+    lea rdi, [rip + tn_blur_pyr]
+    mov rsi, tn_blur_pyr_e - tn_blur_pyr
+    call record_pass
+    pop r12
+    pop rbx
+    ret
+.fail:
+    lea rdi, [rip + tn_blur_pyr]
+    mov rsi, tn_blur_pyr_e - tn_blur_pyr
+    call record_fail
+    pop r12
+    pop rbx
+    ret
+
+// ============================================================================
 // Entry Point
 // ============================================================================
 
@@ -3632,6 +4342,7 @@ _start:
     call test_motion_overlay_scrollbar
     call test_motion_tween
     call test_motion_appearance_morph
+    call test_blur_gaussian_css_rect
 
     mov rax, [rip + n_fail]
     test rax, rax
@@ -3686,7 +4397,7 @@ expected_accents:
 
 s_banner:       byte "=== Emerald Graphics Foundation (user/lib/gfx/*) Host Verification ===\n"
 s_banner_e:
-s_all_ok:       byte "=== ALL 24 GFX HOST TESTS PASSED ===\n"
+s_all_ok:       byte "=== ALL 25 GFX HOST TESTS PASSED ===\n"
 s_all_ok_e:
 s_some_fail:    byte "=== SOME GFX HOST TESTS FAILED ===\n"
 s_some_fail_e:
@@ -3739,6 +4450,25 @@ tn_motion_tween: byte "23. motion: Tween open/seed/step/alpha_u8/close/snap & re
 tn_motion_tween_e:
 tn_motion_morph: byte "24. motion: AppearanceMorph init/set/no-op/step/dark_q16 & snap"
 tn_motion_morph_e:
+tn_blur_pyr:    byte "25. blur_shadow: blur_gaussian_css_rect (accuracy, edge cases, clip, alpha, bench)"
+tn_blur_pyr_e:
+
+s_acc_pfx:      byte "    [ACC] sigma="
+s_acc_pfx_e:
+s_acc_rms:      byte " rms_x100="
+s_acc_rms_e:
+s_acc_max:      byte " max_lsb="
+s_acc_max_e:
+s_bench_14:     byte "    [BENCH 880x580 sigma=14] css_us="
+s_bench_14_e:
+s_bench_28:     byte "    [BENCH 880x580 sigma=28] css_us="
+s_bench_28_e:
+s_bench_rect:   byte " rect_us="
+s_bench_rect_e:
+s_bench_spd:    byte " speedup_x10="
+s_bench_spd_e:
+s_nl:           byte "\n"
+s_nl_e:
 
 align 4096
 text_end:
@@ -3770,4 +4500,13 @@ xfade_prev     = xfade_spec + 64
 xfade_next     = xfade_prev + CANVAS_W * CANVAS_H * 4
 n_pass         = xfade_next + CANVAS_W * CANVAS_H * 4
 n_fail         = n_pass + 8
-mem_end        = n_fail + 4096
+pyr_surf       = n_fail + 64
+pyr_spec       = pyr_surf + 64
+ts_start       = pyr_spec + 128
+ts_end         = ts_start + 32
+bench_row_scr  = ts_end + 32
+acc_ref_buf    = bench_row_scr + 2048 * 4
+acc_pyr_buf    = acc_ref_buf + 128 * 128 * 4
+pyr_scratch    = acc_pyr_buf + 128 * 128 * 4
+bench_buf      = pyr_scratch + 512 * 1024
+mem_end        = bench_buf + 880 * 580 * 4 + 4096
