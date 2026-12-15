@@ -8,13 +8,14 @@ This document is the authoritative visual, token, layout, and interaction specif
 
 Ruby pairs **tactile matte desktop craft** (12-bit linear-light bevels, subtle vertical surface gradients, crisp 1px translucent hairlines, recessed troughs, and calibrated two-layer elevation shadows) with **direct-manipulation HIG ergonomics** (release-inside button tracking, forgiving dialogs, plain-English copy, predictable keyboard focus).
 
-### Default Material vs. Opt-In Frosted Glass
-1. **Universal App Default — Opaque Matte Aluminum (Light) / Tactile Charcoal (Dark):**
-   - Standard application windows, header bars, sidebars, cards, and views are **opaque** surfaces drawn from semantic `@color` tokens.
-   - Surfaces communicate hierarchy through subtle vertical gradients (`@window-bg-top → @window-bg-bottom`, `@card-bg-top → @card-bg-bottom`, `@header-bg-top → @header-bg-bottom`), 4-sided outset bevels (`@inner-highlight`), recessed inset rims (`@entry-inset-shadow` + `@catch-light`), and two-layer contact/ambient shadows (`@shadow-subtle`, `@shadow-elevated`).
-2. **Opt-In Frosted Glass (`backdrop-blur`):**
-   - Real CSS `backdrop-blur` (W3C linear-light Gaussian pyramid, cached in Porygon) is **opt-in** for floating shell chrome (**Pelipper** dock), HUDs, and deliberate translucent panels/windows.
-   - Apps must **never** silently override default `window`/`header-bar`/`.card` chrome with hardcoded light/dark RGBA glass or manual `.dark` class hacks.
+### Semantic Material Hierarchy (Opaque Matte vs. Translucent Context)
+Translucency (`backdrop-blur`) is a **semantic material indicating hierarchy and context**, never a decorative visual effect:
+1. **Primary Document & App Content — Opaque Matte Aluminum (Light) / Tactile Charcoal (Dark):**
+   - Standard application windows, header bars, cards, and primary content views are **opaque** surfaces drawn from semantic `@color` tokens to protect text legibility and visual grounding.
+   - Surfaces communicate elevation through subtle vertical gradients (`@window-bg-top → @window-bg-bottom`, `@card-bg-top → @card-bg-bottom`, `@header-bg-top → @header-bg-bottom`), 4-sided outset bevels (`@inner-highlight`), recessed inset rims (`@entry-inset-shadow` + `@catch-light`), and two-layer contact/ambient shadows (`@shadow-subtle`, `@shadow-elevated`).
+2. **Contextual & Transient Chrome — Behind-Window Translucency (`backdrop-blur`):**
+   - Real CSS `backdrop-blur` (W3C linear-light Gaussian pyramid, cached in Porygon) communicates **desktop context, navigation chrome, or transient elevation**: floating shell chrome (**Pelipper** dock, **Wingull** popovers/HUDs) and opt-in contextual sidebars or secondary utility panels.
+   - Apps must **never** apply translucency decoratively over primary document text or silently override default chrome with hardcoded light/dark RGBA glass or manual `.dark` class hacks.
 3. **12-Bit Linear-Light Blending & 160 ms Theme Morphing:**
    - All built-in `@color` tokens interpolate smoothly in 12-bit linear light over `160 ms` (`ANIM_APPEAR_NS`) when switching Light ↔ Dark mode or changing Aqua accents.
    - Hardcoded RGB/RGBA literals break linear-light transitions and Dark Mode contrast and are forbidden for semantic UI surfaces, borders, and text.
@@ -208,10 +209,33 @@ Apps must reuse built-in `system.css` primitives before adding local CSS:
 
 ---
 
-## 9. Agent & App Compliance Checklist
+## 9. Interaction Ergonomics & Executable HIG Contracts (VAPOR-Enforced)
+
+Ruby's HIG rules are not advisory prose — they are **executable interaction contracts** continuously perturbed and proven by **`make test-vapor-hig`** (`tools/vapor/vapor_hig.hydro`) across focus changes, pointer movement, display reconfiguration, process termination, and input timing:
+
+### 9.1 Architectural Interaction Rules
+- **Activation-Only Click-Through by Default:** Clicking an unfocused window activates it without firing interior controls (`POINTER_FLAG_ACTIVATING`). Window chrome (`<header-bar>` drag, traffic lights) and explicitly designated safe controls (`first-click="true"` / `WFLAG_FIRST_CLICK`) may accept the activating click. Destructive controls (`.destructive` / `.destructive-action`) **never** accept an activating click.
+- **Window-Scoped Sheets vs. App/System Alerts:** Window/document-scoped decisions (`DIALOG_SCOPE_WINDOW`, including `OverlayFileChooser`) present as **titlebar-attached sheets** flush below `<header-bar>` (`0pt` top / `8pt` bottom radius, un-scrimmed header bar). Application-wide (`DIALOG_SCOPE_APP`) and system-wide (`DIALOG_SCOPE_SYSTEM`) alerts remain distinct centered dialogs.
+- **Spatial Memory by `(app_id, window_role)`:** Porygon remembers window geometry independently per `(app_id, window_role)` (distinguishing main windows, documents, utility/inspector panels, and dialogs) and clamps every restored or post-hotplug window to intersect the accessible work area.
+- **Centralized Editing in Milotic:** Undo/Redo (`Ctrl+Z` / `Ctrl+Shift+Z`), word-boundary double-click, triple-click Select All, `Alt`/`Ctrl + Left/Right` word navigation, clipboard actions, and `ListBox`/`FileChooser` arrow + type-ahead navigation live centrally in `user/lib/milotic/` so every application inherits mature editing automatically.
+
+### 9.2 The 7 Executable HIG Contracts (VAPOR Invariants)
+| ID | Contract | Enforcement Point |
+| :--- | :--- | :--- |
+| **C1** | **An activating click cannot invoke a destructive command** (and non-opted-in interior controls absorb activation). | `porygon/input.asm` (`POINTER_FLAG_ACTIVATING`) + `milotic.hydro` (`on_pointer_down_ex`) |
+| **C2** | **An unmodified `Enter` cannot implicitly confirm a destructive dialog** (`Cancel` is default focus when `destructive != 0`). | `milotic.hydro` (`OverlayDialog` key handler) |
+| **C3** | **A canceled pointer gesture cannot mutate application state** (drag-off release, `POINTER_CANCEL`, or `Esc` during drag). | `milotic.hydro` (`on_pointer_up` / `on_pointer_cancel`) + `wingull_core.hydro` |
+| **C4** | **Disabled menu items cannot dispatch commands** (pointer click, keyboard `Enter`, or shortcut). | `milotic.hydro` (`OverlayMenu`) + `wingull_core.hydro` |
+| **C5** | **Restored and post-reconfiguration windows must intersect the accessible work area** (`y >= work_y`, reachable header strip). | `porygon/state.asm` & `porygon/porygon.asm` (`clamp_window_to_work_area`) |
+| **C6** | **Modal input cannot leak into the underlying window** (pointer, wheel, and keyboard trapped while modal dialog/sheet/chooser active). | `porygon/input.asm` + `milotic.hydro` |
+| **C7** | **Keyboard navigation (`Esc`) must always permit escaping transient UI** (menus, popovers, dialogs, sheets, file choosers, tooltips, active drags). | `porygon/input.asm` + `milotic.hydro` + `wingull_core.hydro` |
+
+---
+
+## 10. Agent & App Compliance Checklist
 
 Before merging any UI change across Ruby, Emerald, Milotic, or any `.app`:
-1. **Inherit `system.css` first.** Do not override `window`, `header-bar`, `.sidebar`, or `.card` chrome unless a design spec explicitly requires an opt-in surface (such as frosted glass).
+1. **Inherit `system.css` first.** Do not override `window`, `header-bar`, `.sidebar`, or `.card` chrome unless a design spec explicitly requires semantic translucency.
 2. **Zero hardcoded Light/Dark hex colors** and zero manual `.dark` class toggles for standard surfaces, borders, text, or status pills — use `@color` tokens so 160 ms morphing and all 8 Aqua accents work automatically.
 3. **Stick to the ladders:** `28pt` controls, `44pt` (`38pt` `.compact`) header bars, `3/4/6/8/pill` radii, `24/18/15/13/11pt` Inter + `12pt` Mono, `6pt`/`12pt` spacing.
-4. **Verify in `Showcase.app`:** Every built-in widget, token, and state must have a clean specimen in `user/apps/showcase/` and be visually verified in both **Light Mode** and **Dark Mode**.
+4. **Verify in `Showcase.app` & VAPOR:** Every built-in widget, token, and state must have a clean specimen in `user/apps/showcase/` (verified in Light & Dark Mode) and pass `make test-milotic` + `make test-vapor-hig`.
