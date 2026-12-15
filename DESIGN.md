@@ -8,13 +8,14 @@ This document is the authoritative visual, token, layout, and interaction specif
 
 Ruby pairs **tactile matte desktop craft** (12-bit linear-light bevels, subtle vertical surface gradients, crisp 1px translucent hairlines, recessed troughs, and calibrated two-layer elevation shadows) with **direct-manipulation HIG ergonomics** (release-inside button tracking, forgiving dialogs, plain-English copy, predictable keyboard focus).
 
-### Semantic Material Hierarchy (Opaque Matte vs. Translucent Context)
-Translucency (`backdrop-blur`) is a **semantic material indicating hierarchy and context**, never a decorative visual effect:
-1. **Primary Document & App Content — Opaque Matte Aluminum (Light) / Tactile Charcoal (Dark):**
+### Semantic Material Hierarchy (Tactile Opaque Matte vs. Flat Vibrant Glass)
+Translucency (`backdrop-filter`) is a **semantic material indicating hierarchy and context**, never a decorative visual effect — and Ruby maintains **one clean lighting model per material** (following OS X Yosemite HIG):
+1. **Primary Document & App Content — Tactile Opaque Matte Aluminum (Light) / Charcoal (Dark):**
    - Standard application windows, header bars, cards, and primary content views are **opaque** surfaces drawn from semantic `@color` tokens to protect text legibility and visual grounding.
-   - Surfaces communicate elevation through subtle vertical gradients (`@window-bg-top → @window-bg-bottom`, `@card-bg-top → @card-bg-bottom`, `@header-bg-top → @header-bg-bottom`), 4-sided outset bevels (`@inner-highlight`), recessed inset rims (`@entry-inset-shadow` + `@catch-light`), and two-layer contact/ambient shadows (`@shadow-subtle`, `@shadow-elevated`).
-2. **Contextual & Transient Chrome — Behind-Window Translucency (`backdrop-blur`):**
-   - Real CSS `backdrop-blur` (W3C linear-light Gaussian pyramid, cached in Porygon) communicates **desktop context, navigation chrome, or transient elevation**: floating shell chrome (**Pelipper** dock, **Wingull** popovers/HUDs) and opt-in contextual sidebars or secondary utility panels.
+   - Opaque surfaces communicate depth through subtle vertical gradients (`@window-bg-top → @window-bg-bottom`, `@card-bg-top → @card-bg-bottom`, `@header-bg-top → @header-bg-bottom`), 4-sided outset bevels (`@inner-highlight`), recessed inset rims (`@entry-inset-shadow` + `@catch-light`), and two-layer contact/ambient shadows (`@shadow-subtle`, `@shadow-elevated`).
+2. **Contextual & Transient Chrome — Flat Vibrant Optical Glass (`backdrop-filter`):**
+   - Real W3C CSS `backdrop-filter: blur(<pt>) saturate(<num|%>) brightness(<num|%>)` (linear-light Gaussian pyramid + BT.709 linear saturation/brightness grading, cached in Porygon) communicates **desktop context, floating navigation chrome, or transient elevation**: **Pelipper** dock, **Wingull** popovers/menus and maximized bar, and opt-in contextual sidebars or utility panels (`.glass`).
+   - **Flat Glass Rule (No Competing 3D Effects):** Because behind-window blur + vibrancy already supply real depth and ambient luminance variation, glass surfaces must stay **flat** — uniform translucent tint (`@glass-bg`, **zero** vertical gradients), modest corner rounding (`6pt`/`8pt`/`14pt`), whisper-thin 1px hairline (`@glass-border`), barely-there edge catch (`@glass-highlight`, **zero** bright opaque-style aluminum bevel bars), soft diffused shadow, and **flat translucent inner controls** (`@glass-control-bg` / `-hover` / `-active`, **zero** 3D beveled buttons or deep recessed inset wells inside glass).
    - Apps must **never** apply translucency decoratively over primary document text or silently override default chrome with hardcoded light/dark RGBA glass or manual `.dark` class hacks.
 3. **12-Bit Linear-Light Blending & 160 ms Theme Morphing:**
    - All built-in `@color` tokens interpolate smoothly in 12-bit linear light over `160 ms` (`ANIM_APPEAR_NS`) when switching Light ↔ Dark mode or changing Aqua accents.
@@ -90,6 +91,9 @@ Translucency (`backdrop-blur`) is a **semantic material indicating hierarchy and
 | | `@destructive-bg` / `@destructive-text` / `@destructive-border` | `0x42C6262E` / `#A10705` / `0xC0C6262E` | `0x38ED5353` / `#FF8C82` / `0xBFED5353` | Error info-bar, badge, inline validation |
 | **Warning** | `@warning-bg` / `@warning-text` / `@warning-border` | `0x4DF9C440` / `#7A4E00` / `0xA6D48E15` | `0x33F9C440` / `#FFE16B` / `0x99F9C440` | Warning info-bar & badge |
 | **Success** | `@success-bg` / `@success-text` / `@success-border` | `0x3D68B723` / `#206B00` / `0xA63A9104` | `0x3368B723` / `#D1FF82` / `0x999BDB4D` | Success info-bar, status pills & badges |
+| **Flat Glass** | `@glass-bg` | `rgba(244,245,248,0.74)` (`0xBD`) | `rgba(38,40,46,0.68)` (`0xAE`) | Uniform flat translucent glass surface (zero gradient) |
+| | `@glass-border` / `@glass-highlight` | `0x29000000` / `0x29FFFFFF` | `0x70000000` / `0x17FFFFFF` | Whisper-thin glass hairline & subtle optical rim |
+| | `@glass-control-bg` / `-hover` / `-active` | `0x10` / `0x1F` / `0x2E` black | `0x17` / `0x29` / `0x3D` white | Flat translucent controls & wells inside glass panels |
 
 ---
 

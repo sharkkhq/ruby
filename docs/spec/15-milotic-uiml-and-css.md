@@ -95,7 +95,7 @@ Milotic loads `system.css` (1:1 elementary OS 8 Light/Dark + 8 Aqua-named 5-shad
 @color window-bg     #FAFAFA;
 @color border-subtle rgba(0, 0, 0, 0.39); /* physical linear transmittance -> #C8C8C8 over #FAFAFA */
 ```
-All Milotic fills, `padding-box` borders, 4-sided bevels, gradients, shadows, icons, and text composite in **12-bit linear light** (`IEC 61966-2-1`, `user/lib/gfx/color.asm`). Alpha values represent physical linear transmittance ($\alpha_{\text{lin}} = 1 - (1 - \alpha_{\text{sRGB}})^{2.2}$ for dark occluders) rather than gamma-warped sRGB opacity. Apps should always prefer built-in semantic tokens (`@window-bg`, `@window-bg-top`, `@window-bg-bottom`, `@view-bg`, `@sidebar-bg`, `@sidebar-bg-top`, `@sidebar-bg-bottom`, `@card-bg-top`, `@card-bg-bottom`, `@header-bg`, `@header-bg-top`, `@header-bg-bottom`, `@header-backdrop-bg`, `@tab-well-bg`, `@tab-hover-bg`, `@border-subtle`, `@border-strong`, `@inner-highlight`, `@entry-inset-shadow`, `@catch-light`, `@hover-tint`, `@active-tint`, `@shadow-subtle`, `@shadow-elevated`, `@accent`, `@accent-strong` [opaque `SHADE_700` Light / `SHADE_300` Dark], `@accent-border`, `@accent-text`, `@accent-bg`, `@accent-focus`, `@accent-on-fill`, `@destructive-*`, `@warning-*`), which resolve dynamically against active Light/Dark mode and active Aqua accent (`Blue`, `Purple`, `Pink`, `Red`, `Orange`, `Yellow`, `Green`, `Graphite`).
+All Milotic fills, `padding-box` borders, 4-sided bevels, gradients, shadows, icons, and text composite in **12-bit linear light** (`IEC 61966-2-1`, `user/lib/gfx/color.asm`). Alpha values represent physical linear transmittance ($\alpha_{\text{lin}} = 1 - (1 - \alpha_{\text{sRGB}})^{2.2}$ for dark occluders) rather than gamma-warped sRGB opacity. Apps should always prefer built-in semantic tokens (`@window-bg`, `@window-bg-top`, `@window-bg-bottom`, `@view-bg`, `@sidebar-bg`, `@sidebar-bg-top`, `@sidebar-bg-bottom`, `@card-bg-top`, `@card-bg-bottom`, `@header-bg`, `@header-bg-top`, `@header-bg-bottom`, `@header-backdrop-bg`, `@tab-well-bg`, `@tab-hover-bg`, `@border-subtle`, `@border-strong`, `@inner-highlight`, `@entry-inset-shadow`, `@catch-light`, `@hover-tint`, `@active-tint`, `@shadow-subtle`, `@shadow-elevated`, `@glass-bg`, `@glass-border`, `@glass-highlight`, `@glass-control-bg`, `@glass-control-hover`, `@glass-control-active`, `@accent`, `@accent-strong` [opaque `SHADE_700` Light / `SHADE_300` Dark], `@accent-border`, `@accent-text`, `@accent-bg`, `@accent-focus`, `@accent-on-fill`, `@destructive-*`, `@warning-*`, `@success-*`), which resolve dynamically against active Light/Dark mode and active Aqua accent (`Blue`, `Purple`, `Pink`, `Red`, `Orange`, `Yellow`, `Green`, `Graphite`).
 
 ### 4.2 Finite Selector Grammar
 Only **single-compound** and **direct-child (`>`)** selectors are permitted:
@@ -112,7 +112,7 @@ state    = "hover" | "active" | "focus" | "checked" | "disabled" | "backdrop" | 
 
 ---
 
-## 5. Finite CSS Property Allowlist (26 Properties Total)
+## 5. Finite CSS Property Allowlist (27 Properties Total)
 
 Every element uses **`box-sizing: border-box`** unconditionally. Coordinates and lengths are logical points (`pt`) or percentages (`%`) scaled by Porygon's Q16.16 Retina factor.
 
@@ -132,7 +132,7 @@ Every element uses **`box-sizing: border-box`** unconditionally. Coordinates and
 | `padding`, `margin` | `1`..`4` `<pt>` values (margins NEVER collapse) |
 | `overflow` | `visible` \| `clip` \| `scroll` |
 
-### 5.2 Visual & Typography Properties (14)
+### 5.2 Visual & Typography Properties (15)
 | Property | Allowed Values |
 | :--- | :--- |
 | `background` | `none` \| `<color>` \| `linear-gradient(vertical\|horizontal, <color>, <color>)` |
@@ -141,7 +141,8 @@ Every element uses **`box-sizing: border-box`** unconditionally. Coordinates and
 | `border-radius` | `1`..`4` `<pt>` values |
 | `inner-highlight` | `none` \| `<pt> <color>` (Pantheon 4-sided specular bevel for bright colors or recessed inset rim for dark colors) |
 | `shadow` | `none` \| `<dx> <dy> <blur> <color>` (up to 2 stacked linear-light layers; `blur=0pt` renders crisp offset catch-lights/bevels in full RGB) |
-| `backdrop-blur` | `none` \| `<pt>` (layer/popover surfaces only) |
+| `backdrop-filter` | `none` \| space-separated W3C CSS Filter Effects Level 2 functions: `blur(<pt>)`, `saturate(<num\|%>)`, `brightness(<num\|%>)` (evaluated in 12-bit linear light on downsampled backdrop pyramid) |
+| `backdrop-blur` | `none` \| `<pt>` (shorthand alias for `backdrop-filter: blur(<pt>)`) |
 | `opacity` | `0.0`..`1.0` |
 | `font-family` | `sans` (Inter) \| `mono` (Roboto Mono) |
 | `font-size` | `<pt>` (`8`..`72`) |

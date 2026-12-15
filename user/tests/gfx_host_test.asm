@@ -4309,6 +4309,335 @@ test_blur_gaussian_css_rect:
     pop rbx
     ret
 
+test_blur_lin12_grade:
+    push rbx
+    push r12
+
+    // 1. saturate(100%), brightness(100%) is bit-exact identity
+    lea rbx, [rip + scratch_buf]
+    mov word [rbx + 0], 3000
+    mov word [rbx + 2], 1200
+    mov word [rbx + 4], 600
+    mov word [rbx + 6], 4095
+    mov word [rbx + 8], 1500
+    mov word [rbx + 10], 400
+    mov word [rbx + 12], 200
+    mov word [rbx + 14], 2048
+
+    mov rdi, rbx
+    mov esi, 2
+    mov edx, 1
+    mov ecx, 256
+    mov r8d, 256
+    call effects.blur_lin12_grade
+
+    cmp word [rbx + 0], 3000
+    jne .fail
+    cmp word [rbx + 2], 1200
+    jne .fail
+    cmp word [rbx + 4], 600
+    jne .fail
+    cmp word [rbx + 6], 4095
+    jne .fail
+    cmp word [rbx + 8], 1500
+    jne .fail
+    cmp word [rbx + 10], 400
+    jne .fail
+    cmp word [rbx + 12], 200
+    jne .fail
+    cmp word [rbx + 14], 2048
+    jne .fail
+
+    // 2. saturate(0%) produces exact BT.709 neutral gray (R == G == B) & preserves A
+    mov rdi, rbx
+    mov esi, 2
+    mov edx, 1
+    xor ecx, ecx                // sat_q8 = 0 (0%)
+    mov r8d, 256                // bri_q8 = 256 (100%)
+    call effects.blur_lin12_grade
+
+    // Texel 0: y = (54*3000 + 183*1200 + 19*600 + 128) >> 8 = 1535
+    movzx eax, word [rbx + 0]
+    cmp eax, 1535
+    jne .fail
+    movzx ecx, word [rbx + 2]
+    cmp ecx, eax
+    jne .fail
+    movzx edx, word [rbx + 4]
+    cmp edx, eax
+    jne .fail
+    cmp word [rbx + 6], 4095
+    jne .fail
+
+    // Texel 1: y = (54*1500 + 183*400 + 19*200 + 128) >> 8 = 617
+    movzx eax, word [rbx + 8]
+    cmp eax, 617
+    jne .fail
+    movzx ecx, word [rbx + 10]
+    cmp ecx, eax
+    jne .fail
+    movzx edx, word [rbx + 12]
+    cmp edx, eax
+    jne .fail
+    cmp word [rbx + 14], 2048
+    jne .fail
+
+    // 3. saturate(180%) (sat_q8 = 461) increases chroma, preserves A, and clamps to [0..A]
+    mov word [rbx + 0], 2400
+    mov word [rbx + 2], 1600
+    mov word [rbx + 4], 1000
+    mov word [rbx + 6], 4095
+    // Half-alpha premultiplied texel with high chroma -> clamps R to A=2048 and B to 0
+    mov word [rbx + 8], 1900
+    mov word [rbx + 10], 200
+    mov word [rbx + 12], 100
+    mov word [rbx + 14], 2048
+
+    mov rdi, rbx
+    mov esi, 2
+    mov edx, 1
+    mov ecx, 461                // 180%
+    mov r8d, 256                // 100%
+    call effects.blur_lin12_grade
+
+    // Texel 0: R > 2400, B < 1000, chroma (R - B) > 1400, all <= 4095, A == 4095
+    movzx eax, word [rbx + 0]
+    movzx ecx, word [rbx + 2]
+    movzx edx, word [rbx + 4]
+    cmp eax, 2400
+    jbe .fail
+    cmp eax, 4095
+    ja .fail
+    cmp ecx, 4095
+    ja .fail
+    cmp edx, 1000
+    jae .fail
+    sub eax, edx
+    cmp eax, 1400
+    jbe .fail
+    cmp word [rbx + 6], 4095
+    jne .fail
+
+    // Texel 1: R clamped to A=2048, G <= 2048, B clamped to 0, A == 2048
+    cmp word [rbx + 8], 2048
+    jne .fail
+    cmp word [rbx + 10], 2048
+    ja .fail
+    cmp word [rbx + 12], 0
+    jne .fail
+    cmp word [rbx + 14], 2048
+    jne .fail
+
+    // 4. brightness(50%) halves linear luminance & brightness(0%) -> black, preserving A
+    mov word [rbx + 0], 3000
+    mov word [rbx + 2], 1200
+    mov word [rbx + 4], 600
+    mov word [rbx + 6], 4095
+    mov word [rbx + 8], 1600
+    mov word [rbx + 10], 800
+    mov word [rbx + 12], 400
+    mov word [rbx + 14], 2048
+
+    mov rdi, rbx
+    mov esi, 2
+    mov edx, 1
+    mov ecx, 256                // 100%
+    mov r8d, 128                // 50%
+    call effects.blur_lin12_grade
+
+    cmp word [rbx + 0], 1500
+    jne .fail
+    cmp word [rbx + 2], 600
+    jne .fail
+    cmp word [rbx + 4], 300
+    jne .fail
+    cmp word [rbx + 6], 4095
+    jne .fail
+    cmp word [rbx + 8], 800
+    jne .fail
+    cmp word [rbx + 10], 400
+    jne .fail
+    cmp word [rbx + 12], 200
+    jne .fail
+    cmp word [rbx + 14], 2048
+    jne .fail
+
+    mov rdi, rbx
+    mov esi, 2
+    mov edx, 1
+    mov ecx, 256                // 100%
+    xor r8d, r8d                // 0%
+    call effects.blur_lin12_grade
+
+    cmp word [rbx + 0], 0
+    jne .fail
+    cmp word [rbx + 2], 0
+    jne .fail
+    cmp word [rbx + 4], 0
+    jne .fail
+    cmp word [rbx + 6], 4095
+    jne .fail
+    cmp word [rbx + 8], 0
+    jne .fail
+    cmp word [rbx + 10], 0
+    jne .fail
+    cmp word [rbx + 12], 0
+    jne .fail
+    cmp word [rbx + 14], 2048
+    jne .fail
+
+    // 5a. End-to-end blur_gaussian_css_rect: saturate(0%) -> neutral gray
+    mov edi, 0xFFCC4020
+    call clear_canvas
+    call init_canvas_surf
+    lea rsi, [rip + pyr_spec]
+    mov dword [rsi + effects.BlurGaussRectSpec.box_x0], 0
+    mov dword [rsi + effects.BlurGaussRectSpec.box_y0], 0
+    mov dword [rsi + effects.BlurGaussRectSpec.box_w], 64
+    mov dword [rsi + effects.BlurGaussRectSpec.box_h], 64
+    mov dword [rsi + effects.BlurGaussRectSpec.r_tl], 0
+    mov dword [rsi + effects.BlurGaussRectSpec.r_tr], 0
+    mov dword [rsi + effects.BlurGaussRectSpec.r_br], 0
+    mov dword [rsi + effects.BlurGaussRectSpec.r_bl], 0
+    mov dword [rsi + effects.BlurGaussRectSpec.sigma_px], 6
+    mov dword [rsi + effects.BlurGaussRectSpec.flags], effects.BLUR_FLAG_OPAQUE | effects.BLUR_FLAG_HAS_GRADE | (0 << effects.BLUR_SAT_SHIFT) | (256 << effects.BLUR_BRI_SHIFT)
+    lea rax, [rip + pyr_scratch]
+    mov qword [rsi + effects.BlurGaussRectSpec.scratch_ptr], rax
+    mov qword [rsi + effects.BlurGaussRectSpec.scratch_bytes], 65536
+    mov dword [rsi + effects.BlurGaussRectSpec.src_x0], 0
+    mov dword [rsi + effects.BlurGaussRectSpec.src_y0], 0
+    mov dword [rsi + effects.BlurGaussRectSpec.src_w], 0
+    mov dword [rsi + effects.BlurGaussRectSpec.src_h], 0
+    lea rdi, [rip + canvas_surf]
+    call effects.blur_gaussian_css_rect
+
+    mov edi, 32
+    mov esi, 32
+    call get_pixel
+    mov r12d, eax
+    mov ecx, r12d
+    shr ecx, 24
+    cmp ecx, 0xFF
+    jne .fail
+    mov eax, r12d
+    shr eax, 16
+    and eax, 0xFF               // R
+    mov ecx, r12d
+    shr ecx, 8
+    and ecx, 0xFF               // G
+    mov edx, r12d
+    and edx, 0xFF               // B
+    cmp eax, 0x40
+    jbe .fail
+    sub eax, ecx
+    cmp eax, 1
+    jg .fail
+    cmp eax, -1
+    jl .fail
+    sub ecx, edx
+    cmp ecx, 1
+    jg .fail
+    cmp ecx, -1
+    jl .fail
+
+    // 5b. End-to-end blur_gaussian_css_rect: saturate(180%) increases chroma
+    mov edi, 0xFFB06040
+    call clear_canvas
+    call init_canvas_surf
+    lea rsi, [rip + pyr_spec]
+    mov dword [rsi + effects.BlurGaussRectSpec.flags], effects.BLUR_FLAG_OPAQUE | effects.BLUR_FLAG_HAS_GRADE | (461 << effects.BLUR_SAT_SHIFT) | (256 << effects.BLUR_BRI_SHIFT)
+    lea rdi, [rip + canvas_surf]
+    call effects.blur_gaussian_css_rect
+
+    mov edi, 32
+    mov esi, 32
+    call get_pixel
+    mov r12d, eax
+    mov ecx, r12d
+    shr ecx, 24
+    cmp ecx, 0xFF
+    jne .fail
+    mov eax, r12d
+    shr eax, 16
+    and eax, 0xFF               // R > 0xB0
+    cmp eax, 0xB0
+    jbe .fail
+    mov edx, r12d
+    and edx, 0xFF               // B < 0x40
+    cmp edx, 0x40
+    jae .fail
+
+    // 5c. End-to-end blur_gaussian_css_rect: brightness(0%) -> opaque black
+    mov edi, 0xFFC08040
+    call clear_canvas
+    call init_canvas_surf
+    lea rsi, [rip + pyr_spec]
+    mov dword [rsi + effects.BlurGaussRectSpec.flags], effects.BLUR_FLAG_OPAQUE | effects.BLUR_FLAG_HAS_GRADE | (256 << effects.BLUR_SAT_SHIFT) | (0 << effects.BLUR_BRI_SHIFT)
+    lea rdi, [rip + canvas_surf]
+    call effects.blur_gaussian_css_rect
+
+    mov edi, 32
+    mov esi, 32
+    call get_pixel
+    cmp eax, 0xFF000000
+    jne .fail
+
+    // 5d. End-to-end 2D-tiled fallback (scratch_bytes = 64): saturate(0%) + brightness(50%)
+    mov edi, 0xFFCC4020
+    call clear_canvas
+    call init_canvas_surf
+    lea rsi, [rip + pyr_spec]
+    mov dword [rsi + effects.BlurGaussRectSpec.sigma_px], 14
+    mov dword [rsi + effects.BlurGaussRectSpec.flags], effects.BLUR_FLAG_OPAQUE | effects.BLUR_FLAG_HAS_GRADE | (0 << effects.BLUR_SAT_SHIFT) | (128 << effects.BLUR_BRI_SHIFT)
+    mov qword [rsi + effects.BlurGaussRectSpec.scratch_bytes], 64
+    lea rdi, [rip + canvas_surf]
+    call effects.blur_gaussian_css_rect
+
+    mov edi, 32
+    mov esi, 32
+    call get_pixel
+    mov r12d, eax
+    mov ecx, r12d
+    shr ecx, 24
+    cmp ecx, 0xFF
+    jne .fail
+    mov eax, r12d
+    shr eax, 16
+    and eax, 0xFF               // R
+    mov ecx, r12d
+    shr ecx, 8
+    and ecx, 0xFF               // G
+    mov edx, r12d
+    and edx, 0xFF               // B
+    cmp eax, 0x20
+    jbe .fail
+    cmp eax, 0x80
+    jae .fail
+    sub eax, ecx
+    cmp eax, 1
+    jg .fail
+    cmp eax, -1
+    jl .fail
+    sub ecx, edx
+    cmp ecx, 1
+    jg .fail
+    cmp ecx, -1
+    jl .fail
+
+    lea rdi, [rip + tn_blur_grade]
+    mov rsi, tn_blur_grade_e - tn_blur_grade
+    call record_pass
+    pop r12
+    pop rbx
+    ret
+.fail:
+    lea rdi, [rip + tn_blur_grade]
+    mov rsi, tn_blur_grade_e - tn_blur_grade
+    call record_fail
+    pop r12
+    pop rbx
+    ret
+
 // ============================================================================
 // Entry Point
 // ============================================================================
@@ -4343,6 +4672,7 @@ _start:
     call test_motion_tween
     call test_motion_appearance_morph
     call test_blur_gaussian_css_rect
+    call test_blur_lin12_grade
 
     mov rax, [rip + n_fail]
     test rax, rax
@@ -4397,7 +4727,7 @@ expected_accents:
 
 s_banner:       byte "=== Emerald Graphics Foundation (user/lib/gfx/*) Host Verification ===\n"
 s_banner_e:
-s_all_ok:       byte "=== ALL 25 GFX HOST TESTS PASSED ===\n"
+s_all_ok:       byte "=== ALL 26 GFX HOST TESTS PASSED ===\n"
 s_all_ok_e:
 s_some_fail:    byte "=== SOME GFX HOST TESTS FAILED ===\n"
 s_some_fail_e:
@@ -4452,6 +4782,8 @@ tn_motion_morph: byte "24. motion: AppearanceMorph init/set/no-op/step/dark_q16 
 tn_motion_morph_e:
 tn_blur_pyr:    byte "25. blur_shadow: blur_gaussian_css_rect (accuracy, edge cases, clip, alpha, bench)"
 tn_blur_pyr_e:
+tn_blur_grade:  byte "26. blur_shadow: blur_lin12_grade (W3C saturate/brightness & css_rect end-to-end)"
+tn_blur_grade_e:
 
 s_acc_pfx:      byte "    [ACC] sigma="
 s_acc_pfx_e:
