@@ -25,6 +25,8 @@ import "std/display/dpcd.asm" as dpcd
 import "user/lib/system_calls.asm" as usys
 import "user/lib/handover.asm" as handover
 import "user/lib/driver.asm" as drv
+import "user/lib/gfx/math.asm" as math
+import "user/lib/gfx/gpu_submit.asm" as gcmd
 import "user/drivers/disp_intel/disp_intel_core.asm" as intel
 
 if_arch x86
@@ -48,6 +50,9 @@ DRV_DSP_OP_RELEASE_SURFACE = 7
 DRV_DSP_OP_SET_CURSOR      = 8
 DRV_DSP_OP_MOVE_CURSOR     = 9
 DRV_DSP_OP_SET_NIGHT_LIGHT = 10
+DRV_DSP_OP_SUBMIT_GPU      = 11
+DRV_DSP_OP_WAIT_FENCE      = 12
+DRV_DSP_OP_QUERY_GPU       = 13
 
 // DrvDspReq.flags bits
 DSP_FLIP_F_SURFACE_ID   = 1 << 0                // FLIP: param is surface_id (syncs DmaBuf before PLANE_SURF!)
@@ -118,6 +123,14 @@ region bss, write, nobits, align=16
     g_cur_dma:      reserve u64
     g_cur_va:       reserve u64
     g_cur_ggtt:     reserve u64
+    g_rcs_ring_vmo: reserve u64
+    g_rcs_ring_dma: reserve u64
+    g_rcs_ring_va:  reserve u64
+    g_rcs_ring_ggtt: reserve u64
+    g_rcs_hwsp_vmo: reserve u64
+    g_rcs_hwsp_dma: reserve u64
+    g_rcs_hwsp_va:  reserve u64
+    g_rcs_hwsp_ggtt: reserve u64
     g_ops:          reserve u8[intel.IntelOps.SIZE]
     g_intel:        reserve u8[intel.IntelState.SIZE]
     g_ev:           reserve u8[ipc.PortEvent.SIZE]
@@ -128,6 +141,7 @@ region bss, write, nobits, align=16
     g_ho_h:         reserve u64[8]
     g_surfaces:     reserve u8[SurfaceEntry.SIZE * MAX_SURFACES]
     g_sg_buf:       reserve u8[devt.DmaSgEntry.SIZE * SG_MAX_ENTRIES]
+    g_gpu_cmd_scratch: reserve u8[gcmd.GPU_CMD_MAX_BYTES]
 end
 
 // ============================================================================
@@ -226,7 +240,15 @@ contract op_release_surface
     inputs    abi.arg0
     outputs   abi.ret0
     clobbers  abi.volatile_gp, flags
-    stack_max 384
+    stack_max 512
+    stack_net 0
+end
+
+contract release_all_surfaces
+    inputs    none
+    outputs   none
+    clobbers  abi.volatile_gp, flags
+    stack_max 640
     stack_net 0
 end
 
@@ -238,11 +260,35 @@ contract op_set_cursor
     stack_net 0
 end
 
+contract lookup_surface_cb
+    inputs    abi.arg0, abi.arg1
+    outputs   abi.ret0, abi.ret1
+    clobbers  abi.volatile_gp, flags
+    stack_max 64
+    stack_net 0
+end
+
+contract ensure_rcs_ready
+    inputs    none
+    outputs   abi.ret0
+    clobbers  abi.volatile_gp, flags
+    stack_max 512
+    stack_net 0
+end
+
+contract op_submit_gpu
+    inputs    abi.arg0, abi.arg1, abi.arg2
+    outputs   abi.ret0
+    clobbers  abi.volatile_gp, flags
+    stack_max 1280
+    stack_net 0
+end
+
 contract handle_client
     inputs    none
     outputs   abi.ret0
     clobbers  abi.volatile_gp, flags
-    stack_max 1280
+    stack_max 1536
     stack_net 0
 end
 
@@ -266,7 +312,7 @@ contract _start
     inputs    abi.arg0
     outputs   none
     clobbers  abi.volatile_gp, flags
-    stack_max 1408
+    stack_max 1664
     stack_net 0
 end
 
@@ -277,6 +323,7 @@ end
 region rodata, alloc, align=8
     emit edid.rodata
     emit crc32c.rodata
+    emit math.rodata
 end
 
 // ============================================================================
@@ -884,13 +931,14 @@ region text, exec, align=16
         end
 
     // op_release_surface(arg0=surface_id) -> ret0=err
-    // Unbinds GGTT PTEs (zero + readback flush + barrier), frees GGTT range, closes DmaBuf & VmObj.
+    // Drains any in-flight RCS0 GPU fence, unbinds GGTT PTEs (zero + readback flush + barrier),
+    // frees GGTT range, and closes DmaBuf & VmObj (zero physical DMA UAF!).
     align 4
     op_release_surface:
         do
             let ent_s @ abi.s0, dma_s @ abi.s1, vmo_s @ abi.s2
             let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
-            let r0 @ abi.ret0
+            let r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
 
             frame save abi.lr, abi.s0, abi.s1, abi.s2, align 16
                 invoke find_surface
@@ -901,6 +949,27 @@ region text, exec, align=16
                 ent_s := r0
                 dma_s = mem64[ent_s + SurfaceEntry.dmabuf_h]
                 vmo_s = mem64[ent_s + SurfaceEntry.vmo_h]
+
+                // 0. Drain any in-flight RCS0 submission BEFORE unbinding GGTT or closing DmaBuf
+                addr @t0, g_intel
+                t1:32 = mem32[t0 + intel.IntelState.rcs_ready]
+                if t1:32 ~= 0 then
+                    a1 = mem64[t0 + intel.IntelState.rcs_fence_seq]
+                    if a1 ~= 0 then
+                        addr @t1, g_rcs_hwsp_dma
+                        a0 = mem64[t1]
+                        if a0 ~= 0 then
+                            a1 = 0
+                            movi @a2, intel.RCS_HWSP_BYTES
+                            a3 = devt.DMA_SYNC_FOR_CPU
+                            invoke drv.dmabuf_sync
+                        end
+                        addr @a0, g_intel
+                        a1 = mem64[a0 + intel.IntelState.rcs_fence_seq]
+                        a2 = 200
+                        invoke intel.rcs_wait_fence
+                    end
+                end
 
                 // 1. Unbind GGTT PTEs (zeros PTEs + readback flush + frees GGTT range)
                 addr @a0, g_intel
@@ -934,6 +1003,183 @@ region text, exec, align=16
                 invoke mem.zero
                 r0 = err.OK
             .done:
+            end
+            ret
+        end
+
+    // release_all_surfaces() — drains GPU, releases every active SurfaceEntry plus cursor & RCS0
+    // GGTT/DmaBuf/VMO allocations before hw_init zeroes g_intel.ggtt_slots on HO_OP_RESUME_LOCAL.
+    align 4
+    release_all_surfaces:
+        do
+            let idx_s @ abi.s0, ent_s @ abi.s1
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let t0 @ abi.t0, t1 @ abi.t1
+
+            frame save abi.lr, abi.s0, abi.s1, align 16
+                // 1. Release all imported client surfaces (drains RCS0 fence, unbinds GGTT, closes handles)
+                idx_s = 0
+                addr @ent_s, g_surfaces
+                while idx_s <u MAX_SURFACES do
+                    a0:32 = mem32[ent_s + SurfaceEntry.surface_id]
+                    if a0:32 ~= 0 then
+                        invoke op_release_surface
+                    end
+                    ent_s += SurfaceEntry.SIZE
+                    idx_s += 1
+                end
+
+                // 2. Drain any remaining RCS0 fence before tearing down driver-owned ring/HWSP/cursor GGTT
+                addr @t0, g_intel
+                t1:32 = mem32[t0 + intel.IntelState.rcs_ready]
+                if t1:32 ~= 0 then
+                    a1 = mem64[t0 + intel.IntelState.rcs_fence_seq]
+                    if a1 ~= 0 then
+                        addr @a0, g_intel
+                        a2 = 200
+                        invoke intel.rcs_wait_fence
+                    end
+                end
+
+                // 3. Unbind & free dedicated cursor GGTT / VA / DmaBuf / VMO
+                addr @t0, g_cur_ggtt
+                a1 = mem64[t0]
+                if a1 ~= 0 then
+                    t1 = 0
+                    mem64[t0] = t1
+                    addr @a0, g_intel
+                    a2 = 4
+                    invoke intel.ggtt_unbind
+                end
+                addr @t0, g_cur_va
+                a2 = mem64[t0]
+                if a2 ~= 0 then
+                    t1 = 0
+                    mem64[t0] = t1
+                    a0 = sc.SYS_VM_UNMAP
+                    movi @a1, drv.H_DRV_SELF_SPACE
+                    movi @a3, intel.CUR_FB_BYTES
+                    a4 = 0
+                    a5 = 0
+                    invoke usys.u_syscall5
+                end
+                addr @t0, g_cur_dma
+                a1 = mem64[t0]
+                if a1 ~= 0 then
+                    t1 = 0
+                    mem64[t0] = t1
+                    a0 = sc.SYS_HANDLE_CLOSE
+                    a2 = 0
+                    a3 = 0
+                    a4 = 0
+                    a5 = 0
+                    invoke usys.u_syscall5
+                end
+                addr @t0, g_cur_vmo
+                a1 = mem64[t0]
+                if a1 ~= 0 then
+                    t1 = 0
+                    mem64[t0] = t1
+                    a0 = sc.SYS_HANDLE_CLOSE
+                    a2 = 0
+                    a3 = 0
+                    a4 = 0
+                    a5 = 0
+                    invoke usys.u_syscall5
+                end
+
+                // 4. Unbind & free driver-owned RCS0 ringbuffer & HWSP GGTT / VA / DmaBuf / VMO
+                addr @t0, g_rcs_ring_ggtt
+                a1 = mem64[t0]
+                if a1 ~= 0 then
+                    t1 = 0
+                    mem64[t0] = t1
+                    addr @a0, g_intel
+                    a2 = 4
+                    invoke intel.ggtt_unbind
+                end
+                addr @t0, g_rcs_ring_va
+                a2 = mem64[t0]
+                if a2 ~= 0 then
+                    t1 = 0
+                    mem64[t0] = t1
+                    a0 = sc.SYS_VM_UNMAP
+                    movi @a1, drv.H_DRV_SELF_SPACE
+                    movi @a3, intel.RCS_RING_BYTES
+                    a4 = 0
+                    a5 = 0
+                    invoke usys.u_syscall5
+                end
+                addr @t0, g_rcs_ring_dma
+                a1 = mem64[t0]
+                if a1 ~= 0 then
+                    t1 = 0
+                    mem64[t0] = t1
+                    a0 = sc.SYS_HANDLE_CLOSE
+                    a2 = 0
+                    a3 = 0
+                    a4 = 0
+                    a5 = 0
+                    invoke usys.u_syscall5
+                end
+                addr @t0, g_rcs_ring_vmo
+                a1 = mem64[t0]
+                if a1 ~= 0 then
+                    t1 = 0
+                    mem64[t0] = t1
+                    a0 = sc.SYS_HANDLE_CLOSE
+                    a2 = 0
+                    a3 = 0
+                    a4 = 0
+                    a5 = 0
+                    invoke usys.u_syscall5
+                end
+
+                addr @t0, g_rcs_hwsp_ggtt
+                a1 = mem64[t0]
+                if a1 ~= 0 then
+                    t1 = 0
+                    mem64[t0] = t1
+                    addr @a0, g_intel
+                    a2 = 1
+                    invoke intel.ggtt_unbind
+                end
+                addr @t0, g_rcs_hwsp_va
+                a2 = mem64[t0]
+                if a2 ~= 0 then
+                    t1 = 0
+                    mem64[t0] = t1
+                    a0 = sc.SYS_VM_UNMAP
+                    movi @a1, drv.H_DRV_SELF_SPACE
+                    movi @a3, intel.RCS_HWSP_BYTES
+                    a4 = 0
+                    a5 = 0
+                    invoke usys.u_syscall5
+                end
+                addr @t0, g_rcs_hwsp_dma
+                a1 = mem64[t0]
+                if a1 ~= 0 then
+                    t1 = 0
+                    mem64[t0] = t1
+                    a0 = sc.SYS_HANDLE_CLOSE
+                    a2 = 0
+                    a3 = 0
+                    a4 = 0
+                    a5 = 0
+                    invoke usys.u_syscall5
+                end
+                addr @t0, g_rcs_hwsp_vmo
+                a1 = mem64[t0]
+                if a1 ~= 0 then
+                    t1 = 0
+                    mem64[t0] = t1
+                    a0 = sc.SYS_HANDLE_CLOSE
+                    a2 = 0
+                    a3 = 0
+                    a4 = 0
+                    a5 = 0
+                    invoke usys.u_syscall5
+                end
             end
             ret
         end
@@ -1169,6 +1415,286 @@ region text, exec, align=16
                     invoke usys.u_syscall5
                 end
                 r0 = mem64[stack + frame.tmp_iova]
+            .done:
+            end
+            ret
+        end
+
+    // ========================================================================
+    // Forward+ / Bindless GPU1 Command-Buffer Submission (Zero-Trust, TOCTOU-Proof)
+    // ========================================================================
+
+    // lookup_surface_cb(ctx, surface_id) -> (ret0=size_bytes (0 if missing), ret1=ggtt_addr)
+    // Used by gcmd.validate_cmd_buf and intel.rcs_submit_gpu1 to strictly isolate client
+    // bindless accesses to imported SurfaceEntry entries (never Porygon's scanout/cursor!).
+    align 4
+    lookup_surface_cb:
+        do
+            let a0 @ abi.arg0, a1 @ abi.arg1, r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0
+            frame save abi.lr, align 16
+                a0 := a1
+                invoke find_surface
+                t0 := r0
+                if t0 == 0 then
+                    r0 = 0
+                    r1 = 0
+                else
+                    r0 = mem64[t0 + SurfaceEntry.size_bytes]
+                    r1:32 = mem32[t0 + SurfaceEntry.ggtt_addr]
+                end
+            end
+            ret
+        end
+
+    // ensure_rcs_ready() -> ret0=err
+    // Lazily allocates & GGTT-binds driver-owned 16 KiB RCS0 ringbuffer + 4 KiB HWSP and initializes RCS0.
+    align 4
+    ensure_rcs_ready:
+        do
+            let rva_s @ abi.s0, rgg_s @ abi.s1, hva_s @ abi.s2, hgg_s @ abi.s3
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0
+
+            addr @t0, g_intel
+            t0:32 = mem32[t0 + intel.IntelState.rcs_ready]
+            if t0:32 ~= 0 then
+                r0 = err.OK
+                ret
+            end
+
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(tmp_iova: u64, sg_cnt: u64), align 16
+                addr @t0, g_ggtt_va
+                t0 = mem64[t0]
+                if t0 == 0 then
+                    r0 = err.ERR_UNSUPPORTED
+                    goto .done
+                end
+
+                // 1. Allocate 16 KiB driver-owned RCS0 ringbuffer DmaBuf & bind into GGTT
+                movi @a0, drv.H_DRV_PCI
+                movi @a1, intel.RCS_RING_BYTES
+                a2 = devt.DMA_DIR_TO_DEV
+                addr @a3, g_rcs_ring_vmo
+                addr @a4, g_rcs_ring_dma
+                addr_stack @a5, frame.tmp_iova
+                invoke drv.dmabuf_alloc
+                if r1 ~= err.OK then
+                    r0 := r1
+                    goto .done
+                end
+                rva_s := r0
+                addr @t0, g_rcs_ring_va
+                mem64[t0] = rva_s
+
+                movi @a0, drv.H_DRV_PCI
+                addr @t0, g_rcs_ring_dma
+                a1 = mem64[t0]
+                addr @a2, g_sg_buf
+                a3 = 16
+                invoke drv.dmabuf_get_sg
+                if r1 ~= err.OK then
+                    r0 := r1
+                    goto .done
+                end
+                mem64[stack + frame.sg_cnt] = r0
+
+                addr @a0, g_intel
+                a1 = 4                              // 16 KiB = 4 pages
+                invoke intel.ggtt_alloc
+                if r1 ~= err.OK then
+                    r0 := r1
+                    goto .done
+                end
+                rgg_s := r0
+
+                addr @a0, g_intel
+                a1 := rgg_s
+                addr @a2, g_sg_buf
+                a3 = mem64[stack + frame.sg_cnt]
+                invoke intel.ggtt_bind_sg
+                if r1 ~= err.OK then
+                    r0 := r1
+                    goto .done
+                end
+                addr @t0, g_rcs_ring_ggtt
+                mem64[t0] = rgg_s
+
+                // 2. Allocate 4 KiB driver-owned Hardware Status Page (bidirectional for GPU write + CPU read)
+                movi @a0, drv.H_DRV_PCI
+                movi @a1, intel.RCS_HWSP_BYTES
+                a2 = devt.DMA_DIR_BIDIR
+                addr @a3, g_rcs_hwsp_vmo
+                addr @a4, g_rcs_hwsp_dma
+                addr_stack @a5, frame.tmp_iova
+                invoke drv.dmabuf_alloc
+                if r1 ~= err.OK then
+                    r0 := r1
+                    goto .done
+                end
+                hva_s := r0
+                addr @t0, g_rcs_hwsp_va
+                mem64[t0] = hva_s
+
+                movi @a0, drv.H_DRV_PCI
+                addr @t0, g_rcs_hwsp_dma
+                a1 = mem64[t0]
+                addr @a2, g_sg_buf
+                a3 = 16
+                invoke drv.dmabuf_get_sg
+                if r1 ~= err.OK then
+                    r0 := r1
+                    goto .done
+                end
+                mem64[stack + frame.sg_cnt] = r0
+
+                addr @a0, g_intel
+                a1 = 1                              // 4 KiB = 1 page
+                invoke intel.ggtt_alloc
+                if r1 ~= err.OK then
+                    r0 := r1
+                    goto .done
+                end
+                hgg_s := r0
+
+                addr @a0, g_intel
+                a1 := hgg_s
+                addr @a2, g_sg_buf
+                a3 = mem64[stack + frame.sg_cnt]
+                invoke intel.ggtt_bind_sg
+                if r1 ~= err.OK then
+                    r0 := r1
+                    goto .done
+                end
+                addr @t0, g_rcs_hwsp_ggtt
+                mem64[t0] = hgg_s
+
+                // 3. Program RCS0 ringbuffer MMIO registers
+                addr @a0, g_intel
+                a1 := rva_s
+                a2 := rgg_s
+                a3 := hva_s
+                a4 := hgg_s
+                invoke intel.rcs_init
+            .done:
+            end
+            ret
+        end
+
+    // op_submit_gpu(vmo_h, cmd_bytes, out_fence_ptr*) -> ret0=err
+    // TOCTOU-proof zero-trust submission:
+    //   1. Maps client VMO RO, copies cmd_bytes into driver-private g_gpu_cmd_scratch, unmaps & closes VMO!
+    //   2. Validates every GPU1 packet against g_surfaces via lookup_surface_cb BEFORE touching RCS0 ring!
+    //   3. Emits RCS0 MI packets, syncs ringbuffer cachelines FOR_DEV, and writes RCS_RING_TAIL!
+    align 4
+    op_submit_gpu:
+        do
+            let vmo_s @ abi.s0, len_s @ abi.s1, outf_s @ abi.s2, map_s @ abi.s3, mlen_s @ abi.s4
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0
+
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(err_s: u64), align 16
+                vmo_s := a0
+                len_s := a1
+                outf_s := a2
+                map_s = 0
+                mlen_s = 0
+
+                if vmo_s == 0 then
+                    r0 = err.ERR_INVAL
+                    goto .done
+                end
+                if len_s <u gcmd.GpuCmdHeader.SIZE then
+                    r0 = err.ERR_INVAL
+                    goto .close_vmo
+                end
+                movi @t0, gcmd.GPU_CMD_MAX_BYTES
+                if len_s >u t0 then
+                    r0 = err.ERR_RANGE
+                    goto .close_vmo
+                end
+
+                invoke ensure_rcs_ready
+                if r0 ~= err.OK then
+                    goto .close_vmo
+                end
+
+                // Map client VMO RO with page-rounded byte length
+                mlen_s := len_s
+                mlen_s += typ.PAGE_OFFSET_MASK
+                movi @t0, typ.PAGE_MASK
+                mlen_s &= t0
+
+                movi @a0, drv.H_DRV_SELF_SPACE
+                a1 = 0
+                a2 := vmo_s
+                a3 = 0
+                a4 := mlen_s
+                a5 = mm.VM_PROT_READ
+                invoke usys.u_sys_vm_map
+                if r1 ~= err.OK then
+                    r0 := r1
+                    goto .close_vmo
+                end
+                map_s := r0
+
+                // Snapshot into driver-private g_gpu_cmd_scratch BEFORE validation (TOCTOU-proof!)
+                addr @a0, g_gpu_cmd_scratch
+                a1 := map_s
+                a2 := len_s
+                invoke mem.copy
+
+                // Immediately unmap & close client VMO so client can never mutate scratch!
+                a0 = sc.SYS_VM_UNMAP
+                movi @a1, drv.H_DRV_SELF_SPACE
+                a2 := map_s
+                a3 := mlen_s
+                a4 = 0
+                a5 = 0
+                invoke usys.u_syscall5
+
+                a0 = sc.SYS_HANDLE_CLOSE
+                a1 := vmo_s
+                a2 = 0
+                a3 = 0
+                a4 = 0
+                a5 = 0
+                invoke usys.u_syscall5
+                vmo_s = 0
+
+                // Validate private scratch & emit real RCS0 MI ring packets + advance RCS_RING_TAIL
+                addr @a0, g_intel
+                addr @a1, g_gpu_cmd_scratch
+                a2 := len_s
+                addr @a3, lookup_surface_cb
+                a4 = 0
+                a5 := outf_s
+                invoke intel.rcs_submit_gpu1
+                if r0 == err.OK then
+                    // Flush RCS0 ringbuffer cachelines to device PoC
+                    addr @t0, g_rcs_ring_dma
+                    a0 = mem64[t0]
+                    if a0 ~= 0 then
+                        a1 = 0
+                        movi @a2, intel.RCS_RING_BYTES
+                        a3 = devt.DMA_SYNC_FOR_DEV
+                        invoke drv.dmabuf_sync
+                    end
+                    r0 = err.OK
+                end
+                goto .done
+
+            .close_vmo:
+                mem64[stack + frame.err_s] = r0
+                if vmo_s ~= 0 then
+                    a0 = sc.SYS_HANDLE_CLOSE
+                    a1 := vmo_s
+                    a2 = 0
+                    a3 = 0
+                    a4 = 0
+                    a5 = 0
+                    invoke usys.u_syscall5
+                end
+                r0 = mem64[stack + frame.err_s]
             .done:
             end
             ret
@@ -1533,6 +2059,76 @@ region text, exec, align=16
                         a0 += 1
                         mem64[t1] = a0
                     end
+                elseif op_s == DRV_DSP_OP_SUBMIT_GPU then
+                    if hcnt_s == 0 then
+                        a0 = err.ERR_INVAL
+                        mem32[t0 + DrvDspResp.status] = a0:32
+                    else
+                        a0 = 0
+                        mem64[stack + frame.out_id] = a0
+                        addr @t1, g_req_h
+                        a0 = mem64[t1 + 0]
+                        a1 = 0
+                        mem64[t1 + 0] = a1          // consume handle[0]
+                        a1 := param_s               // cmd_bytes
+                        addr_stack @a2, frame.out_id
+                        invoke op_submit_gpu
+                        addr @t0, g_resp_buf
+                        mem32[t0 + DrvDspResp.status] = r0:32
+                        if r0 == err.OK then
+                            a0 = mem64[stack + frame.out_id]
+                            mem32[t0 + DrvDspResp.param0] = a0:32
+                            a0 >>= 32
+                            mem32[t0 + DrvDspResp.param1] = a0:32
+                            addr @t1, g_reqs
+                            a0 = mem64[t1]
+                            a0 += 1
+                            mem64[t1] = a0
+                        end
+                    end
+                elseif op_s == DRV_DSP_OP_WAIT_FENCE then
+                    // Sync driver-owned HWSP FOR_CPU before polling fence completion
+                    addr @t1, g_rcs_hwsp_dma
+                    a0 = mem64[t1]
+                    if a0 ~= 0 then
+                        a1 = 0
+                        movi @a2, intel.RCS_HWSP_BYTES
+                        a3 = devt.DMA_SYNC_FOR_CPU
+                        invoke drv.dmabuf_sync
+                    end
+                    addr @a0, g_intel
+                    a1 := param_s                   // target fence_seq
+                    a2 = intel.RCS_FENCE_MAX_POLLS  // bounded hang timeout (never wedges Port/RHO1!)
+                    invoke intel.rcs_wait_fence
+                    addr @t0, g_resp_buf
+                    mem32[t0 + DrvDspResp.status] = r1:32
+                    mem32[t0 + DrvDspResp.param0] = r0:32
+                    a0 := r0
+                    a0 >>= 32
+                    mem32[t0 + DrvDspResp.param1] = a0:32
+                    if r1 == err.OK then
+                        addr @t1, g_reqs
+                        a0 = mem64[t1]
+                        a0 += 1
+                        mem64[t1] = a0
+                    end
+                elseif op_s == DRV_DSP_OP_QUERY_GPU then
+                    a0 = err.OK
+                    mem32[t0 + DrvDspResp.status] = a0:32
+                    a0 = intel.GPU_CAP_FORWARD_PLUS | intel.GPU_CAP_RGBA16F
+                    addr @t1, g_ggtt_va
+                    a1 = mem64[t1]
+                    if a1 ~= 0 then
+                        a0 |= intel.GPU_CAP_RCS0
+                    end
+                    mem32[t0 + DrvDspResp.param0] = a0:32
+                    addr @t1, g_intel
+                    a0 = mem64[t1 + intel.IntelState.rcs_submits]
+                    mem32[t0 + DrvDspResp.param1] = a0:32
+                    addr @t1, g_reqs
+                    a0 = mem64[t1]
+                    a0 += 1
+                    mem64[t1] = a0
                 else
                     a0 = err.ERR_UNSUPPORTED
                     mem32[t0 + DrvDspResp.status] = a0:32
@@ -1713,6 +2309,8 @@ region text, exec, align=16
                     goto .done
                 end
                 if op_s:32 == handover.HO_OP_RESUME_LOCAL then
+                    // Release all stale surfaces & GGTT-bound allocations before hw_init zeroes g_intel.ggtt_slots
+                    invoke release_all_surfaces
                     invoke hw_init
                     if r0 ~= err.OK then
                         a2 := r0
@@ -1973,6 +2571,8 @@ region text, exec, align=16
         end
 
     emit intel.text
+    emit gcmd.text
+    emit math.text
     emit edid.text
     emit dpcd.text
     emit drv.text

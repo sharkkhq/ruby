@@ -63,6 +63,15 @@ contract attach_buffers
     stack_net 0
 end
 
+// hydro: function attach_swapchain(channel: u64, vmo_handle: u64, attach_req: *proto.AttachSwapchainRequest): i64
+contract attach_swapchain
+    inputs    abi.arg0, abi.arg1, abi.arg2
+    outputs   abi.ret0
+    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, abi.syscall_clobbers, flags
+    stack_max 192
+    stack_net 0
+end
+
 // hydro: function present_damage(channel: u64, slot: u32, frame_serial: u32, config_serial: u32, damage_ptr: *const proto.DamageRect, damage_count: u32): i64
 contract present_damage
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5
@@ -446,6 +455,33 @@ region text, align=16
             a3 := a1
             a1 := a2
             a2 = proto.AttachBuffersRequest.SIZE
+            tail_invoke send_raw
+        end
+
+    // attach_swapchain(channel, vmo_handle, attach_req_ptr) -> err
+    // Stamps Header (MSG_ATTACH_SWAPCHAIN) into AttachSwapchainRequest and transfers an attenuated RO VmObj.
+    align 4
+    attach_swapchain:
+        do
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+            let r0 @ abi.ret0, t0 @ abi.t0
+            if a1 == 0 then
+                r0 = err.ERR_INVAL
+                ret
+            end
+            if a2 == 0 then
+                r0 = err.ERR_INVAL
+                ret
+            end
+            t0 = proto.MSG_ATTACH_SWAPCHAIN
+            mem16[a2 + proto.Header.kind] = t0
+            t0 = 0
+            mem16[a2 + proto.Header.flags] = t0
+            t0 = proto.AttachSwapchainRequest.SIZE
+            mem32[a2 + proto.Header.size] = t0:32
+            a3 := a1
+            a1 := a2
+            a2 = proto.AttachSwapchainRequest.SIZE
             tail_invoke send_raw
         end
 

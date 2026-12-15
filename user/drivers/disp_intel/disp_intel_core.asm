@@ -17,6 +17,8 @@ import "std/abi/pci.asm" as pci
 import "std/mem.asm" as mem
 import "std/display/edid.asm" as edid
 import "std/display/dpcd.asm" as dpcd
+import "std/gpu/intel/mi_regs.asm" as mi
+import "user/lib/gfx/gpu_submit.asm" as gcmd
 
 if_arch x86
     bits 64
@@ -173,6 +175,24 @@ DP_AUX_POLL_NS          = 100000                // 100 us
 DP_AUX_MAX_RETRIES      = 8
 DP_AUX_DEFER_NS         = 400000                // 400 us
 
+// Intel Gen9/Gen12/Xe Render Command Streamer (RCS0) Ringbuffer MMIO Registers
+RCS_RING_BASE           = 0x02030               // RCS0 ringbase
+RCS_RING_TAIL           = 0x02030               // Ring Tail byte offset (8B aligned)
+RCS_RING_HEAD           = 0x02034               // Ring Head byte offset
+RCS_RING_START          = 0x02038               // Ring GGTT base address (4 KiB aligned)
+RCS_RING_CTL            = 0x0203c               // bit0=ENABLE, bits[20:12]=((ring_bytes - 4096) & 0x1FF000)
+RCS_RING_CTL_ENABLE     = 0x00000001
+RCS_RING_BYTES          = 16384                 // 16 KiB driver-owned RCS0 ringbuffer (4 pages)
+RCS_RING_MASK           = RCS_RING_BYTES - 1    // 0x3FFF ring wrap mask
+RCS_HWSP_BYTES          = 4096                  // 4 KiB driver-owned Hardware Status Page (u64 fence at +0)
+RCS_FENCE_MAX_POLLS     = 200                   // Bounded wait polls (200 * 500 us = 100 ms hang timeout!)
+RCS_FENCE_POLL_NS       = 500000                // 500 us tickless sleep between fence polls
+
+// GPU Capability Bitmask (DRV_DSP_OP_QUERY_GPU param0)
+GPU_CAP_RCS0            = 1 << 0                // RCS0 ringbuffer submission active/supported
+GPU_CAP_FORWARD_PLUS    = 1 << 1                // Forward+ bindless multi-SSBO compute+render supported
+GPU_CAP_RGBA16F         = 1 << 2                // Linear RGBA16F HDR color targets supported
+
 // ============================================================================
 // Platform MMIO / Sleep Callback Vtable & Caller-Owned Controller State
 // ============================================================================
@@ -238,13 +258,24 @@ struct IntelState, layout=c
     nl_g_scale_q8:   u32                        // +0x210 Night Light green scale (0..256; 256=identity)
     nl_b_scale_q8:   u32                        // +0x214 Night Light blue scale (0..256; 256=identity)
     ggtt_slots:      u8[GgttSlot.SIZE * GGTT_MAX_SLOTS] // +0x218 active GGTT aperture allocations
+    // Render Command Streamer (RCS0) Forward+ GPU Submission State (APPEND-ONLY)
+    rcs_ring_va:     u64                        // +0x338 CPU VA of driver-owned 16 KiB RCS0 ringbuffer
+    rcs_hwsp_va:     u64                        // +0x340 CPU VA of driver-owned 4 KiB HWSP (u64 fence at +0)
+    rcs_ring_ggtt:   u32                        // +0x348 4 KiB-aligned GGTT base of RCS0 ringbuffer
+    rcs_hwsp_ggtt:   u32                        // +0x34C 4 KiB-aligned GGTT base of HWSP
+    rcs_tail:        u32                        // +0x350 software RCS0 ring tail byte offset (8B aligned)
+    rcs_ready:       u32                        // +0x354 1 once RCS0 ringbuffer + HWSP initialized
+    rcs_fence_seq:   u64                        // +0x358 monotonic last submitted fence sequence
+    rcs_submits:     u64                        // +0x360 total validated GPU1 submissions emitted
 end
 assert IntelState.edid_info == 0x70
 assert IntelState.edid_raw == 0xc8
 assert IntelState.bl_kind == 0x1c8
 assert IntelState.ggtt_va == 0x1f0
 assert IntelState.ggtt_slots == 0x218
-assert IntelState.SIZE == 824
+assert IntelState.rcs_ring_va == 0x338
+assert IntelState.rcs_fence_seq == 0x358
+assert IntelState.SIZE == 872
 
 // ============================================================================
 // Typed Callback Contracts & Public Engine Contracts
@@ -547,6 +578,46 @@ contract intel_set_night_light
     outputs   abi.ret0
     clobbers  abi.volatile_gp, flags
     stack_max 320
+    stack_net 0
+end
+
+contract _rcs_emit_dw
+    inputs    abi.arg0, abi.arg1
+    outputs   none
+    clobbers  abi.arg0, abi.arg1, abi.t0, abi.t1, flags
+    stack_max 0
+    stack_net 0
+end
+
+contract _rcs_emit_pipe_control
+    inputs    abi.arg0, abi.arg1
+    outputs   none
+    clobbers  abi.volatile_gp, flags
+    stack_max 64
+    stack_net 0
+end
+
+contract rcs_init
+    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
+    outputs   abi.ret0
+    clobbers  abi.volatile_gp, flags
+    stack_max 320
+    stack_net 0
+end
+
+contract rcs_submit_gpu1
+    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5
+    outputs   abi.ret0
+    clobbers  abi.volatile_gp, flags
+    stack_max 1024
+    stack_net 0
+end
+
+contract rcs_wait_fence
+    inputs    abi.arg0, abi.arg1, abi.arg2
+    outputs   abi.ret0, abi.ret1
+    clobbers  abi.volatile_gp, flags
+    stack_max 384
     stack_net 0
 end
 
@@ -3510,6 +3581,490 @@ region text, align=16
                 invoke _op_barrier
 
                 r0 = err.OK
+            .done:
+            end
+            ret
+        end
+
+    // ---- 16. Intel Gen9/Gen12/Xe RCS0 Ringbuffer & Zero-Trust Forward+ GPU1 Submission ----
+
+    // _rcs_emit_dw(state*, dword) — appends 1 dword to driver-owned RCS0 ringbuffer with wrap mask
+    align 4
+    _rcs_emit_dw:
+        do
+            let st @ abi.arg0, dw @ abi.arg1, t0 @ abi.t0, t1 @ abi.t1
+            t0 = mem64[st + IntelState.rcs_ring_va]
+            t1:32 = mem32[st + IntelState.rcs_tail]
+            mem32[t0 + t1] = dw:32
+            t1 += 4
+            movi @t0, RCS_RING_MASK
+            t1 &= t0
+            mem32[st + IntelState.rcs_tail] = t1:32
+            ret
+        end
+
+    // _rcs_emit_pipe_control(state*, pc_flags) — emits 6-dword Intel Gen9/Gen12/Xe PIPE_CONTROL
+    align 4
+    _rcs_emit_pipe_control:
+        do
+            let st_s @ abi.s0, flg_s @ abi.s1
+            let a0 @ abi.arg0, a1 @ abi.arg1
+            frame save abi.lr, abi.s0, abi.s1, align 16
+                st_s := a0
+                flg_s:32 := a1:32
+
+                a0 := st_s
+                movi @a1, mi.CMD_PIPE_CONTROL_HDR
+                invoke _rcs_emit_dw
+
+                a0 := st_s
+                a1 := flg_s
+                invoke _rcs_emit_dw
+
+                a0 := st_s
+                a1 = 0
+                invoke _rcs_emit_dw
+                a0 := st_s
+                a1 = 0
+                invoke _rcs_emit_dw
+                a0 := st_s
+                a1 = 0
+                invoke _rcs_emit_dw
+                a0 := st_s
+                a1 = 0
+                invoke _rcs_emit_dw
+            end
+            ret
+        end
+
+    // rcs_init(state*, ring_va, ring_ggtt, hwsp_va, hwsp_ggtt) -> err
+    // Initializes driver-owned 16 KiB RCS0 ringbuffer & 4 KiB Hardware Status Page via MMIO.
+    align 4
+    rcs_init:
+        do
+            let st_s @ abi.s0, rva_s @ abi.s1, rgg_s @ abi.s2, hva_s @ abi.s3, hgg_s @ abi.s4
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4
+            let r0 @ abi.ret0, t0 @ abi.t0
+
+            if a0 == 0 then
+                r0 = err.ERR_INVAL
+                ret
+            end
+            if a1 == 0 then
+                r0 = err.ERR_INVAL
+                ret
+            end
+            if a3 == 0 then
+                r0 = err.ERR_INVAL
+                ret
+            end
+            t0 := a2
+            t0 &= 0xfff
+            if t0 ~= 0 then
+                r0 = err.ERR_INVAL
+                ret
+            end
+            t0 := a4
+            t0 &= 0xfff
+            if t0 ~= 0 then
+                r0 = err.ERR_INVAL
+                ret
+            end
+
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, align 16
+                st_s := a0
+                rva_s := a1
+                rgg_s:32 := a2:32
+                hva_s := a3
+                hgg_s:32 := a4:32
+
+                // Zero ringbuffer & HWSP cleanly
+                a0 := rva_s
+                movi @a1, RCS_RING_BYTES
+                invoke mem.zero
+
+                a0 := hva_s
+                movi @a1, RCS_HWSP_BYTES
+                invoke mem.zero
+
+                // Program RCS0 ring MMIO sequence: disable -> HEAD=0 -> TAIL=0 -> START -> CTL(ENABLE)
+                a0 := st_s
+                movi @a1, RCS_RING_CTL
+                a2 = 0
+                invoke _op_wr32
+
+                a0 := st_s
+                movi @a1, RCS_RING_HEAD
+                a2 = 0
+                invoke _op_wr32
+
+                a0 := st_s
+                movi @a1, RCS_RING_TAIL
+                a2 = 0
+                invoke _op_wr32
+
+                a0 := st_s
+                movi @a1, RCS_RING_START
+                a2 := rgg_s
+                invoke _op_wr32
+
+                a0 := st_s
+                movi @a1, RCS_RING_CTL
+                movi @a2, ((RCS_RING_BYTES - 4096) & 0x001ff000) | RCS_RING_CTL_ENABLE
+                invoke _op_wr32
+
+                a0 := st_s
+                invoke _op_barrier
+
+                mem64[st_s + IntelState.rcs_ring_va] = rva_s
+                mem64[st_s + IntelState.rcs_hwsp_va] = hva_s
+                mem32[st_s + IntelState.rcs_ring_ggtt] = rgg_s:32
+                mem32[st_s + IntelState.rcs_hwsp_ggtt] = hgg_s:32
+                t0 = 0
+                mem32[st_s + IntelState.rcs_tail] = t0:32
+                mem64[st_s + IntelState.rcs_fence_seq] = t0
+                mem64[st_s + IntelState.rcs_submits] = t0
+                t0 = 1
+                mem32[st_s + IntelState.rcs_ready] = t0:32
+
+                r0 = err.OK
+            end
+            ret
+        end
+
+    // rcs_submit_gpu1(state*, scratch_buf*, cmd_len, lookup_fn, lookup_ctx, out_fence_ptr*) -> err
+    // Zero-trust submission:
+    //   1. Runs `gcmd.validate_cmd_buf` over driver-private `scratch_buf` BEFORE touching a single
+    //      word of `rcs_ring_va` or writing `RCS_RING_TAIL`!
+    //   2. Emits real Intel Gen9/Gen12/Xe RCS0 MI packets (`MI_BATCH_BUFFER_START`, `PIPE_CONTROL`
+    //      CS stall + DC flush, 64-bit `MI_STORE_DATA_IMM` writing monotonic `fence_seq` to
+    //      driver-owned `rcs_hwsp_ggtt`), 8B-aligns tail, issues barrier, and writes `RCS_RING_TAIL`!
+    align 4
+    rcs_submit_gpu1:
+        do
+            let st_s @ abi.s0, buf_s @ abi.s1, cur_s @ abi.s2, rem_s @ abi.s3, pkt_s @ abi.s4
+            let fseq_s @ abi.s5
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
+
+            if a0 == 0 then
+                r0 = err.ERR_INVAL
+                ret
+            end
+            if a1 == 0 then
+                r0 = err.ERR_INVAL
+                ret
+            end
+
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, abi.s5, locals(fn_lk: u64, ctx_lk: u64, out_fp: u64, req_bytes: u64, sum: u8[gcmd.GpuValidateSummary.SIZE], bind_ggtt: u32[gcmd.GPU_BINDLESS_MAX_SLOTS]), align 16
+                st_s := a0
+                buf_s := a1
+                mem64[stack + frame.fn_lk] = a3
+                mem64[stack + frame.ctx_lk] = a4
+                mem64[stack + frame.out_fp] = a5
+
+                t0:32 = mem32[st_s + IntelState.rcs_ready]
+                if t0 == 0 then
+                    r0 = err.ERR_UNSUPPORTED
+                    goto .done
+                end
+
+                // Step 1: Adversarial zero-trust validation BEFORE emitting a single ring dword!
+                a0 := buf_s
+                a1 := a2                        // cmd_len
+                a2 := a3                        // lookup_fn
+                a3 := a4                        // lookup_ctx
+                addr_stack @a4, frame.sum
+                invoke gcmd.validate_cmd_buf
+                if r0 ~= err.OK then
+                    goto .done
+                end
+
+                // Step 1b: Exact RCS0 16 KiB ringbuffer free-space check (+ 64-byte head/tail guard).
+                // Per-packet exact byte budget:
+                //   compute_dispatch: MI_BATCH_BUFFER_START (12B) + PIPE_CONTROL (24B) = 36B
+                //   render_pass:      MI_BATCH_BUFFER_START (12B) + PIPE_CONTROL (24B) = 36B
+                //   barrier:          PIPE_CONTROL (24B)                               = 24B
+                //   epilogue:         PIPE_CONTROL (24B) + MI_STORE_DATA_IMM (20B) + MI_NOOP (4B) = 48B
+                addr_stack @a0, frame.sum
+                t0:32 = mem32[a0 + gcmd.GpuValidateSummary.compute_count]
+                t1:32 = mem32[a0 + gcmd.GpuValidateSummary.render_count]
+                t0 += t1
+                a1 = 36
+                t0 *= a1
+                t1:32 = mem32[a0 + gcmd.GpuValidateSummary.barrier_count]
+                a1 = 24
+                t1 *= a1
+                t0 += t1
+                t0 += 48 + 64                   // exact needed bytes + 64-byte head/tail guard
+                mem64[stack + frame.req_bytes] = t0
+
+                // Read RCS_RING_HEAD (0x2034) and compute free = (head - tail - 1) & (RCS_RING_BYTES - 1)
+                a0 := st_s
+                movi @a1, RCS_RING_HEAD
+                invoke _op_rd32
+                t0 := r0
+                t1:32 = mem32[st_s + IntelState.rcs_tail]
+                t0 -= t1
+                t0 -= 1
+                movi @a0, RCS_RING_MASK
+                t0 &= a0
+                t1 = mem64[stack + frame.req_bytes]
+                if t0 <u t1 then
+                    // Backpressure: wait bounded timeout on last submitted fence, then re-check RCS_RING_HEAD!
+                    a1 = mem64[st_s + IntelState.rcs_fence_seq]
+                    if a1 ~= 0 then
+                        a0 := st_s
+                        a2 = RCS_FENCE_MAX_POLLS
+                        invoke rcs_wait_fence
+                    end
+                    a0 := st_s
+                    movi @a1, RCS_RING_HEAD
+                    invoke _op_rd32
+                    t0 := r0
+                    t1:32 = mem32[st_s + IntelState.rcs_tail]
+                    t0 -= t1
+                    t0 -= 1
+                    movi @a0, RCS_RING_MASK
+                    t0 &= a0
+                    t1 = mem64[stack + frame.req_bytes]
+                    if t0 <u t1 then
+                        r0 = err.ERR_AGAIN
+                        goto .done
+                    end
+                end
+
+                // Zero local bindless GGTT table
+                addr_stack @a0, frame.bind_ggtt
+                movi @a1, gcmd.GPU_BINDLESS_MAX_SLOTS * 4
+                invoke mem.zero
+
+                // Step 2: Walk validated packets and emit real RCS0 MI commands
+                rem_s:32 = mem32[buf_s + gcmd.GpuCmdHeader.packet_count]
+                cur_s = gcmd.GpuCmdHeader.SIZE
+                while rem_s ~= 0 do
+                    pkt_s := buf_s
+                    pkt_s += cur_s
+                    t0 = mem16[pkt_s + gcmd.GpuPacketHdr.opcode]
+
+                    if t0 == gcmd.GPU_CMD_BIND_TABLE then
+                        a0 = mem64[stack + frame.fn_lk]
+                        if a0 ~= 0 then
+                            a1 = mem64[stack + frame.ctx_lk]
+                            a2:32 = mem32[pkt_s + gcmd.GpuBindTableEntry.surface_id]
+                            invoke gcmd._call_lookup
+                            // Store validated (ggtt_addr + offset) & ~63 in bind_ggtt[bind_slot]
+                            t0 = mem64[pkt_s + gcmd.GpuBindTableEntry.offset]
+                            r1 += t0
+                            movi @t0, ~63
+                            r1 &= t0
+                            t1:32 = mem32[pkt_s + gcmd.GpuBindTableEntry.bind_slot]
+                            t1 <<= 2
+                            addr_stack @a0, frame.bind_ggtt
+                            mem32[a0 + t1] = r1:32
+                        end
+
+                    elseif t0 == gcmd.GPU_CMD_COMPUTE_DISPATCH then
+                        // Resolve compute shader surface GGTT addr and emit MI_BATCH_BUFFER_START + PIPE_CONTROL
+                        a2 = 0
+                        a0 = mem64[stack + frame.fn_lk]
+                        if a0 ~= 0 then
+                            a1 = mem64[stack + frame.ctx_lk]
+                            a2:32 = mem32[pkt_s + gcmd.GpuComputePacket.shader_sid]
+                            invoke gcmd._call_lookup
+                            a2 := r1
+                        end
+                        // Defensively mask batch address to 64-byte alignment (zero low privilege/PPGTT bits!)
+                        movi @t0, ~63
+                        a2 &= t0
+                        a0 := st_s
+                        movi @a1, mi.MI_BB_START_HDR
+                        invoke _rcs_emit_dw
+                        a0 := st_s
+                        a1 := a2
+                        invoke _rcs_emit_dw
+                        a0 := st_s
+                        a1 = 0
+                        invoke _rcs_emit_dw
+
+                        a0 := st_s
+                        movi @a1, mi.PC_COMPUTE_FLUSH_FLAGS
+                        invoke _rcs_emit_pipe_control
+
+                    elseif t0 == gcmd.GPU_CMD_BARRIER then
+                        a0 := st_s
+                        movi @a1, mi.PC_COMPUTE_FLUSH_FLAGS | mi.PC_TEXTURE_CACHE_INV | mi.PC_RENDER_TARGET_FLUSH
+                        invoke _rcs_emit_pipe_control
+
+                    elseif t0 == gcmd.GPU_CMD_RENDER_PASS then
+                        // Resolve validated VS shader GGTT batch address from bind_ggtt[vs_slot]
+                        t1:32 = mem32[pkt_s + gcmd.GpuRenderPassPacket.vs_slot]
+                        t1 <<= 2
+                        addr_stack @a0, frame.bind_ggtt
+                        a2:32 = mem32[a0 + t1]
+                        // Defensively mask batch address to 64-byte alignment (zero low privilege/PPGTT bits!)
+                        movi @t0, ~63
+                        a2 &= t0
+
+                        a0 := st_s
+                        movi @a1, mi.MI_BB_START_HDR
+                        invoke _rcs_emit_dw
+                        a0 := st_s
+                        a1 := a2
+                        invoke _rcs_emit_dw
+                        a0 := st_s
+                        a1 = 0
+                        invoke _rcs_emit_dw
+
+                        a0 := st_s
+                        movi @a1, mi.PC_GFX_FLUSH_FLAGS
+                        invoke _rcs_emit_pipe_control
+                    end
+
+                    t0:32 = mem32[pkt_s + gcmd.GpuPacketHdr.byte_len]
+                    cur_s += t0
+                    rem_s -= 1
+                end
+
+                // Step 3: Compute strictly monotonic fence_seq and emit PIPE_CONTROL + MI_STORE_DATA_IMM
+                // targeting DRIVER-OWNED rcs_hwsp_ggtt (never client-controlled!)
+                fseq_s = mem64[st_s + IntelState.rcs_fence_seq]
+                fseq_s += 1
+                addr_stack @t0, frame.sum
+                t1 = mem64[t0 + gcmd.GpuValidateSummary.last_fence_val]
+                if t1 >u fseq_s then
+                    fseq_s := t1
+                end
+
+                a0 := st_s
+                movi @a1, mi.PC_CS_STALL | mi.PC_DC_FLUSH_ENABLE | mi.PC_RENDER_TARGET_FLUSH
+                invoke _rcs_emit_pipe_control
+
+                // 64-bit MI_STORE_DATA_IMM (5 dwords): HDR64|FORCE_WC, hwsp_ggtt_lo, 0, fence_lo, fence_hi
+                a0 := st_s
+                movi @a1, mi.MI_STORE_DATA_IMM_HDR64 | mi.MI_STORE_DATA_IMM_FORCE_WC
+                invoke _rcs_emit_dw
+                a0 := st_s
+                a1:32 = mem32[st_s + IntelState.rcs_hwsp_ggtt]
+                invoke _rcs_emit_dw
+                a0 := st_s
+                a1 = 0
+                invoke _rcs_emit_dw
+                a0 := st_s
+                a1 := fseq_s
+                movi @t0, 0xffffffff
+                a1 &= t0
+                invoke _rcs_emit_dw
+                a0 := st_s
+                a1 := fseq_s
+                a1 >>= 32
+                invoke _rcs_emit_dw
+
+                // Enforce Intel 8-byte alignment on RCS_RING_TAIL (pad with MI_NOOP if odd dword)
+                t0:32 = mem32[st_s + IntelState.rcs_tail]
+                t0 &= 7
+                if t0 ~= 0 then
+                    a0 := st_s
+                    movi @a1, mi.MI_NOOP_HDR
+                    invoke _rcs_emit_dw
+                end
+
+                // Barrier + MMIO doorbell write to RCS_RING_TAIL (0x2030)
+                a0 := st_s
+                invoke _op_barrier
+
+                a0 := st_s
+                movi @a1, RCS_RING_TAIL
+                a2:32 = mem32[st_s + IntelState.rcs_tail]
+                invoke _op_wr32
+
+                mem64[st_s + IntelState.rcs_fence_seq] = fseq_s
+                t0 = mem64[st_s + IntelState.rcs_submits]
+                t0 += 1
+                mem64[st_s + IntelState.rcs_submits] = t0
+
+                t0 = mem64[stack + frame.out_fp]
+                if t0 ~= 0 then
+                    mem64[t0] = fseq_s
+                end
+                r0 = err.OK
+            .done:
+            end
+            ret
+        end
+
+    // rcs_wait_fence(state*, target_fence: u64, max_polls: u32) -> (ret0=completed_fence, ret1=err)
+    // Bounded tickless wait on driver-owned HWSP fence with hang detection (never wedges Port/RHO1!).
+    align 4
+    rcs_wait_fence:
+        do
+            let st_s @ abi.s0, tgt_s @ abi.s1, polls_s @ abi.s2, hva_s @ abi.s3, comp_s @ abi.s4
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0
+
+            if a0 == 0 then
+                r0 = 0
+                r1 = err.ERR_INVAL
+                ret
+            end
+            if a1 == 0 then
+                r0 = 0
+                r1 = err.ERR_INVAL
+                ret
+            end
+
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, align 16
+                st_s := a0
+                tgt_s := a1
+                polls_s:32 := a2:32
+                if polls_s == 0 then
+                    polls_s = RCS_FENCE_MAX_POLLS
+                end
+                movi @t0, RCS_FENCE_MAX_POLLS * 4
+                if polls_s >u t0 then
+                    polls_s := t0
+                end
+
+                t0:32 = mem32[st_s + IntelState.rcs_ready]
+                if t0 == 0 then
+                    r0 = 0
+                    r1 = err.ERR_UNSUPPORTED
+                    goto .done
+                end
+                hva_s = mem64[st_s + IntelState.rcs_hwsp_va]
+                if hva_s == 0 then
+                    r0 = 0
+                    r1 = err.ERR_UNSUPPORTED
+                    goto .done
+                end
+
+                comp_s = 0
+                while polls_s ~= 0 do
+                    a0 := st_s
+                    invoke _op_barrier
+
+                    // Read RCS_RING_HEAD (0x2034) to observe hardware progress
+                    a0 := st_s
+                    movi @a1, RCS_RING_HEAD
+                    invoke _op_rd32
+
+                    comp_s = mem64[hva_s]
+                    if comp_s >=u tgt_s then
+                        r0 := comp_s
+                        r1 = err.OK
+                        goto .done
+                    end
+
+                    polls_s -= 1
+                    if polls_s ~= 0 then
+                        a0 := st_s
+                        movi @a1, RCS_FENCE_POLL_NS
+                        invoke _op_sleep
+                    end
+                end
+
+                r0 := comp_s
+                r1 = err.ERR_TIMED_OUT
             .done:
             end
             ret

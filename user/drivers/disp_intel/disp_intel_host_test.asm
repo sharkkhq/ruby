@@ -26,6 +26,10 @@ import "std/abi/pci.asm" as pci
 import "std/mem.asm" as mem
 import "std/display/edid.asm" as edid
 import "std/display/dpcd.asm" as dpcd
+import "std/gpu/types.asm" as gtypes
+import "std/gpu/intel/mi_regs.asm" as mi
+import "user/lib/gfx/math.asm" as math
+import "user/lib/gfx/gpu_submit.asm" as gcmd
 import "user/drivers/disp_intel/disp_intel_core.asm" as intel
 
 if_arch x86
@@ -105,23 +109,40 @@ struct SimDisp, layout=c
 
     // Legacy 8-bit Pipe Gamma LUTs (Pipes A, B, C: 256 dwords each = 3072 bytes)
     lgc_palette:        u32[768]                // +0x3A0 LGC_PALETTE_A/B/C (0x4A000 + pipe*0x800)
+
+    // Simulated Intel Gen9/Gen12/Xe RCS0 Ringbuffer MMIO State
+    rcs_tail:           u32                     // +0xFA0 RCS_RING_TAIL (0x2030)
+    rcs_head:           u32                     // +0xFA4 RCS_RING_HEAD (0x2034)
+    rcs_start:          u32                     // +0xFA8 RCS_RING_START (0x2038)
+    rcs_ctl:            u32                     // +0xFAC RCS_RING_CTL (0x203C)
+    rcs_tail_writes:    u32                     // +0xFB0 total RCS_RING_TAIL MMIO doorbell writes
+    rcs_auto_complete:  u32                     // +0xFB4 1=execute ring MI packets on TAIL write, 0=simulate hang
+    rcs_mi_bb_cnt:      u32                     // +0xFB8 count of MI_BATCH_BUFFER_START executed
+    rcs_mi_pc_cnt:      u32                     // +0xFBC count of PIPE_CONTROL executed
+    rcs_mi_sdi_cnt:     u32                     // +0xFC0 count of MI_STORE_DATA_IMM executed
+    _pad_fc4:           u32                     // +0xFC4
+    rcs_ring_va:        u64                     // +0xFC8 pointer to SimArena.sim_ring_buf
+    rcs_hwsp_va:        u64                     // +0xFD0 pointer to SimArena.sim_hwsp_buf
 end
-assert SimDisp.SIZE == 0xfa0
+assert SimDisp.SIZE == 0xfd8
 
 struct SimArena, layout=c
     ops:                u8[intel.IntelOps.SIZE]     // +0x000
     state:              u8[intel.IntelState.SIZE]   // +0x020
-    sim:                u8[SimDisp.SIZE]            // +0x358
+    sim:                u8[SimDisp.SIZE]
     edid_buf:           u8[256]
     edid_info:          u8[edid.EdidInfo.SIZE]
     dpcd_buf:           u8[16]
     fail_buf:           u8[16]
     sg_entries:         u8[devt.DmaSgEntry.SIZE * 8]
     ggtt_ptes:          u64[SIM_GGTT_PTES]          // 256 KiB simulated GGTT PTE table
+    sim_ring_buf:       u8[intel.RCS_RING_BYTES]    // 16 KiB simulated RCS0 ringbuffer
+    sim_hwsp_buf:       u8[intel.RCS_HWSP_BYTES]    // 4 KiB simulated Hardware Status Page
+    sim_cmd_buf:        u8[4096]                    // 4 KiB GPU1 command buffer scratch
 end
 
 BSS_SIZE = SimArena.SIZE
-MSG_PASS_LEN = 165
+MSG_PASS_LEN = 184
 MSG_FAIL_LEN = 36
 
 // ============================================================================
@@ -308,11 +329,27 @@ contract test_night_light_gamma_lut
     stack_net 0
 end
 
+contract sim_lookup_surface
+    inputs    abi.arg0, abi.arg1
+    outputs   abi.ret0, abi.ret1
+    clobbers  abi.volatile_gp, flags
+    stack_max 0
+    stack_net 0
+end
+
+contract test_forward_plus_rcs0_submission
+    inputs    abi.arg0
+    outputs   none
+    clobbers  abi.volatile_gp, flags
+    stack_max 1664
+    stack_net 0
+end
+
 contract run_all_tests
     inputs    none
     outputs   abi.ret0
     clobbers  abi.volatile_gp, flags
-    stack_max 1408
+    stack_max 1792
     stack_net 0
 end
 
@@ -669,6 +706,28 @@ sim_read32:
             ret
         end
 
+        // ---- 5. RCS0 Ringbuffer MMIO Registers (0x2030..0x203C) ----
+        movi @t0, intel.RCS_RING_TAIL
+        if off == t0 then
+            r0:32 = mem32[sim + SimDisp.rcs_tail]
+            ret
+        end
+        movi @t0, intel.RCS_RING_HEAD
+        if off == t0 then
+            r0:32 = mem32[sim + SimDisp.rcs_head]
+            ret
+        end
+        movi @t0, intel.RCS_RING_START
+        if off == t0 then
+            r0:32 = mem32[sim + SimDisp.rcs_start]
+            ret
+        end
+        movi @t0, intel.RCS_RING_CTL
+        if off == t0 then
+            r0:32 = mem32[sim + SimDisp.rcs_ctl]
+            ret
+        end
+
         r0 = 0
         ret
     end
@@ -929,7 +988,7 @@ sim_write32:
     do
         let sim_s @ abi.s0
         let sim @ abi.arg0, off @ abi.arg1, val @ abi.arg2
-        let a3 @ abi.arg3, t0 @ abi.t0, t1 @ abi.t1
+        let a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5, t0 @ abi.t0, t1 @ abi.t1
 
         frame save abi.lr, abi.s0, align 16
             sim_s := sim
@@ -1096,6 +1155,85 @@ sim_write32:
             movi @t0, intel.REG_BLC_PWM_DUTY
             if off == t0 then
                 mem32[sim_s + SimDisp.blc_duty] = val:32
+                goto .done
+            end
+
+            // ---- 1c. RCS0 Ringbuffer MMIO Writes (0x2030..0x203C) ----
+            movi @t0, intel.RCS_RING_CTL
+            if off == t0 then
+                mem32[sim_s + SimDisp.rcs_ctl] = val:32
+                goto .done
+            end
+            movi @t0, intel.RCS_RING_START
+            if off == t0 then
+                mem32[sim_s + SimDisp.rcs_start] = val:32
+                goto .done
+            end
+            movi @t0, intel.RCS_RING_HEAD
+            if off == t0 then
+                mem32[sim_s + SimDisp.rcs_head] = val:32
+                goto .done
+            end
+            movi @t0, intel.RCS_RING_TAIL
+            if off == t0 then
+                mem32[sim_s + SimDisp.rcs_tail] = val:32
+                t0:32 = mem32[sim_s + SimDisp.rcs_tail_writes]
+                t0 += 1
+                mem32[sim_s + SimDisp.rcs_tail_writes] = t0:32
+                t0:32 = mem32[sim_s + SimDisp.rcs_auto_complete]
+                if t0 ~= 0 then
+                    a4 = mem64[sim_s + SimDisp.rcs_ring_va]
+                    a5 = mem64[sim_s + SimDisp.rcs_hwsp_va]
+                    if a4 ~= 0 then
+                        a3:32 = mem32[sim_s + SimDisp.rcs_head]
+                        while a3:32 ~= val:32 do
+                            t0:32 = mem32[a4 + a3]
+                            movi @t1, mi.MI_BB_START_HDR
+                            if t0:32 == t1:32 then
+                                t1:32 = mem32[sim_s + SimDisp.rcs_mi_bb_cnt]
+                                t1 += 1
+                                mem32[sim_s + SimDisp.rcs_mi_bb_cnt] = t1:32
+                                a3 += 12
+                            else
+                                movi @t1, mi.CMD_PIPE_CONTROL_HDR
+                                if t0:32 == t1:32 then
+                                    t1:32 = mem32[sim_s + SimDisp.rcs_mi_pc_cnt]
+                                    t1 += 1
+                                    mem32[sim_s + SimDisp.rcs_mi_pc_cnt] = t1:32
+                                    a3 += 24
+                                else
+                                    movi @t1, mi.MI_STORE_DATA_IMM_HDR64 | mi.MI_STORE_DATA_IMM_FORCE_WC
+                                    if t0:32 == t1:32 then
+                                        t1:32 = mem32[sim_s + SimDisp.rcs_mi_sdi_cnt]
+                                        t1 += 1
+                                        mem32[sim_s + SimDisp.rcs_mi_sdi_cnt] = t1:32
+                                        // Execute 64-bit MI_STORE_DATA_IMM into sim_hwsp_buf[0]
+                                        if a5 ~= 0 then
+                                            off := a3
+                                            off += 12
+                                            movi @t1, intel.RCS_RING_MASK
+                                            off &= t1
+                                            t0:32 = mem32[a4 + off]
+                                            off := a3
+                                            off += 16
+                                            off &= t1
+                                            t1:32 = mem32[a4 + off]
+                                            t1 <<= 32
+                                            t0 |= t1
+                                            mem64[a5] = t0
+                                        end
+                                        a3 += 20
+                                    else
+                                        a3 += 4
+                                    end
+                                end
+                            end
+                            movi @t1, intel.RCS_RING_MASK
+                            a3 &= t1
+                        end
+                        mem32[sim_s + SimDisp.rcs_head] = a3:32
+                    end
+                end
                 goto .done
             end
 
@@ -3242,6 +3380,594 @@ test_night_light_gamma_lut:
     end
 
 // ============================================================================
+// Suite 11: Forward+ Bindless GPU1 Submission & Adversarial Security Rejection
+// ============================================================================
+
+// sim_lookup_surface(ctx, surface_id) -> (ret0=size_bytes, ret1=ggtt_addr)
+// Simulated imported surface table: IDs 1..7 exist (size = 65536 B, GGTT = 0x08000000 + id*0x10000).
+// Any other ID (e.g. 0, 999, or Porygon's scanout/cursor) returns (0, 0) -> REJECTED!
+align 4
+sim_lookup_surface:
+    do
+        let sid @ abi.arg1, r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0
+        if sid:32 >=u 1 then
+            if sid:32 <=u 7 then
+                movi @r0, 65536
+                r1:32 := sid:32
+                r1 <<= 16
+                movi @t0, 0x08000000
+                r1 += t0
+                ret
+            end
+        end
+        r0 = 0
+        r1 = 0
+        ret
+    end
+
+align 4
+test_forward_plus_rcs0_submission:
+    do
+        let arena_s @ abi.s0, st_s @ abi.s1, sim_s @ abi.s2, cmd_s @ abi.s3, len_s @ abi.s4
+        let tail0_s @ abi.s5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
+
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, abi.s5, locals(enc: u8[gcmd.GpuCmdEncoder.SIZE], disp: u8[gtypes.GpuDispatch.SIZE], rpass: u8[gcmd.GpuRenderPassPacket.SIZE], bslots: u32[4], out_fence: u64), align 16
+            arena_s := a0
+            st_s := arena_s
+            movi @t0, SimArena.state
+            st_s += t0
+            sim_s := arena_s
+            movi @t0, SimArena.sim
+            sim_s += t0
+            cmd_s := arena_s
+            movi @t0, SimArena.sim_cmd_buf
+            cmd_s += t0
+
+            // Initialize Xe Meteor Lake 0x7D55
+            a0 := arena_s
+            movi @a1, 0x7d55
+            invoke sim_init_arena
+
+            // Wire simulated 16 KiB RCS0 ringbuffer & 4 KiB HWSP into SimDisp and init RCS0
+            a1 := arena_s
+            movi @t0, SimArena.sim_ring_buf
+            a1 += t0
+            mem64[sim_s + SimDisp.rcs_ring_va] = a1
+
+            a3 := arena_s
+            movi @t0, SimArena.sim_hwsp_buf
+            a3 += t0
+            mem64[sim_s + SimDisp.rcs_hwsp_va] = a3
+
+            t0 = 1
+            mem32[sim_s + SimDisp.rcs_auto_complete] = t0:32
+
+            a0 := st_s
+            movi @a2, 0x06000000                // ring GGTT
+            movi @a4, 0x06010000                // HWSP GGTT
+            invoke intel.rcs_init
+            if r0 ~= err.OK then
+                a0 = 960
+                invoke fail_step
+            end
+
+            // Verify RCS_RING_START and RCS_RING_CTL were programmed via MMIO
+            t0:32 = mem32[sim_s + SimDisp.rcs_start]
+            movi @t1, 0x06000000
+            if t0 ~= t1 then
+                a0 = 961
+                invoke fail_step
+            end
+            t0:32 = mem32[sim_s + SimDisp.rcs_ctl]
+            t0 &= intel.RCS_RING_CTL_ENABLE
+            if t0 == 0 then
+                a0 = 962
+                invoke fail_step
+            end
+
+            // ---- Test 1: Valid Forward+ Pipeline (Bind x7 + Compute Light-Cull + Barrier + Multi-SSBO RenderPass + Fence) ----
+            addr_stack @a0, frame.enc
+            a1 := cmd_s
+            movi @a2, 4096
+            a3 = 1
+            invoke gcmd.cmd_begin
+            if r0 ~= err.OK then
+                a0 = 963
+                invoke fail_step
+            end
+
+            // Bind slots 0..6 to imported surfaces 1..7:
+            //   slot 0 (sid=1): light-grid SSBO, slot 1 (sid=2): light-list SSBO,
+            //   slot 2 (sid=3): VS shader, slot 3 (sid=4): FS shader,
+            //   slot 4 (sid=5): vertex buffer, slot 5 (sid=6): RGBA16F color RT,
+            //   slot 6 (sid=7): depth Z32F RT
+            a4 = 0
+            while a4 <u 7 do
+                addr_stack @a0, frame.enc
+                a1 := a4
+                a2 := a4
+                a2 += 1
+                a3 = 0
+                movi @t0, 65536
+                mem64[stack + frame.out_fence] = a4
+                a4 := t0
+                invoke gcmd.cmd_bind_surface
+                if r0 ~= err.OK then
+                    a0 = 964
+                    invoke fail_step
+                end
+                a4 = mem64[stack + frame.out_fence]
+                a4 += 1
+            end
+
+            // Forward+ Light-Cull Compute Dispatch (grid 16x9x1, 2 SSBOs: slots 0 & 1)
+            addr_stack @a0, frame.disp
+            a1 = gtypes.GpuDispatch.SIZE
+            invoke mem.zero
+            addr_stack @t0, frame.disp
+            t1 = 16
+            mem32[t0 + gtypes.GpuDispatch.grid_x] = t1:32
+            t1 = 9
+            mem32[t0 + gtypes.GpuDispatch.grid_y] = t1:32
+            t1 = 1
+            mem32[t0 + gtypes.GpuDispatch.grid_z] = t1:32
+            t1 = 4
+            mem32[t0 + gtypes.GpuDispatch.num_uniforms] = t1:32
+            addr_stack @t1, frame.bslots
+            a0 = 0
+            mem32[t1 + 0] = a0:32
+            a0 = 1
+            mem32[t1 + 4] = a0:32
+
+            addr_stack @a0, frame.enc
+            a1 = 1                              // compute shader surface_id = 1
+            addr_stack @a2, frame.bslots
+            a3 = 2
+            addr_stack @a4, frame.disp
+            invoke gcmd.cmd_compute_dispatch
+            if r0 ~= err.OK then
+                a0 = 965
+                invoke fail_step
+            end
+
+            // Compute-to-Gfx Barrier
+            addr_stack @a0, frame.enc
+            a1 = gtypes.GPU_BARRIER_COMPUTE_TO_COMPUTE | gtypes.GPU_BARRIER_COMPUTE_TO_INDIRECT
+            invoke gcmd.cmd_barrier
+            if r0 ~= err.OK then
+                a0 = 966
+                invoke fail_step
+            end
+
+            // Forward+ Render Pass with GPU_PASS_PS_MULTI_BUF (2 PS SSBOs: light grid + light list)
+            addr_stack @a0, frame.rpass
+            a1 = gcmd.GpuRenderPassPacket.SIZE
+            invoke mem.zero
+            addr_stack @t0, frame.rpass
+            t1 = 5
+            mem32[t0 + gcmd.GpuRenderPassPacket.color_slot] = t1:32
+            t1 = 6
+            mem32[t0 + gcmd.GpuRenderPassPacket.depth_slot] = t1:32
+            t1 = 2
+            mem32[t0 + gcmd.GpuRenderPassPacket.vs_slot] = t1:32
+            t1 = 3
+            mem32[t0 + gcmd.GpuRenderPassPacket.fs_slot] = t1:32
+            t1 = 4
+            mem32[t0 + gcmd.GpuRenderPassPacket.vb_slot] = t1:32
+            movi @t1, gcmd.GPU_SLOT_NONE
+            mem32[t0 + gcmd.GpuRenderPassPacket.idx_slot] = t1:32
+            t1 = 2
+            mem32[t0 + gcmd.GpuRenderPassPacket.ssbo_count] = t1:32
+            t1 = 0
+            mem32[t0 + gcmd.GpuRenderPassPacket.ssbo_slots + 0] = t1:32
+            t1 = 1
+            mem32[t0 + gcmd.GpuRenderPassPacket.ssbo_slots + 4] = t1:32
+            movi @t1, 1280
+            mem32[t0 + gcmd.GpuRenderPassPacket.pass + gtypes.GpuRenderPass.width] = t1:32
+            mem32[t0 + gcmd.GpuRenderPassPacket.viewport + gtypes.GpuViewport.w] = t1:32
+            movi @t1, 720
+            mem32[t0 + gcmd.GpuRenderPassPacket.pass + gtypes.GpuRenderPass.height] = t1:32
+            mem32[t0 + gcmd.GpuRenderPassPacket.viewport + gtypes.GpuViewport.h] = t1:32
+            t1 = gtypes.GPU_COLOR_RGBA16F
+            mem32[t0 + gcmd.GpuRenderPassPacket.pass + gtypes.GpuRenderPass.color_swap] = t1:32
+            movi @t1, gtypes.GPU_PASS_CLEAR_COLOR | gtypes.GPU_PASS_CLEAR_DEPTH | gtypes.GPU_PASS_PS_MULTI_BUF
+            mem32[t0 + gcmd.GpuRenderPassPacket.pass + gtypes.GpuRenderPass.pass_flags] = t1:32
+
+            addr_stack @a0, frame.enc
+            addr_stack @a1, frame.rpass
+            invoke gcmd.cmd_render_pass
+            if r0 ~= err.OK then
+                a0 = 967
+                invoke fail_step
+            end
+
+            // Signal timeline fence 42
+            addr_stack @a0, frame.enc
+            a1 = 42
+            invoke gcmd.cmd_signal_fence
+            if r0 ~= err.OK then
+                a0 = 968
+                invoke fail_step
+            end
+
+            addr_stack @a0, frame.enc
+            invoke gcmd.cmd_end
+            if r1 ~= err.OK then
+                a0 = 969
+                invoke fail_step
+            end
+            len_s := r0
+
+            // Submit validated GPU1 buffer to RCS0 ring!
+            a0 := st_s
+            a1 := cmd_s
+            a2 := len_s
+            addr @a3, sim_lookup_surface
+            a4 = 0
+            addr_stack @a5, frame.out_fence
+            invoke intel.rcs_submit_gpu1
+            if r0 ~= err.OK then
+                a0 = 970
+                invoke fail_step
+            end
+
+            // Verify real MI packets executed, RCS_RING_TAIL advanced & 8B aligned, fence == 42 completed!
+            t0 = mem64[stack + frame.out_fence]
+            if t0 ~= 42 then
+                a0 = 971
+                invoke fail_step
+            end
+            t0:32 = mem32[sim_s + SimDisp.rcs_tail]
+            if t0 == 0 then
+                a0 = 972
+                invoke fail_step
+            end
+            t1 := t0
+            t1 &= 7
+            if t1 ~= 0 then
+                a0 = 973
+                invoke fail_step
+            end
+            t0:32 = mem32[sim_s + SimDisp.rcs_mi_bb_cnt]
+            if t0 ~= 2 then
+                a0 = 974
+                invoke fail_step
+            end
+            t0:32 = mem32[sim_s + SimDisp.rcs_mi_pc_cnt]
+            if t0 ~= 4 then
+                a0 = 975
+                invoke fail_step
+            end
+            t0:32 = mem32[sim_s + SimDisp.rcs_mi_sdi_cnt]
+            if t0 ~= 1 then
+                a0 = 976
+                invoke fail_step
+            end
+
+            a0 := st_s
+            a1 = 42
+            a2 = 8
+            invoke intel.rcs_wait_fence
+            if r1 ~= err.OK then
+                a0 = 977
+                invoke fail_step
+            end
+            if r0 ~= 42 then
+                a0 = 978
+                invoke fail_step
+            end
+
+            // Snapshot rcs_tail & rcs_tail_writes before adversarial tests (MUST remain unchanged!)
+            tail0_s:32 = mem32[sim_s + SimDisp.rcs_tail]
+            t0:32 = mem32[sim_s + SimDisp.rcs_tail_writes]
+            mem64[stack + frame.out_fence] = t0
+
+            // ---- Test 2: Hostile OOB Surface Offset (64B-aligned offset + length > 65536) -> ERR_RANGE, 0 ring writes! ----
+            addr_stack @a0, frame.enc
+            a1 := cmd_s
+            movi @a2, 4096
+            a3 = 0
+            invoke gcmd.cmd_begin
+            addr_stack @a0, frame.enc
+            a1 = 0
+            a2 = 1
+            movi @a3, 60032
+            movi @a4, 8192                      // 60032 + 8192 = 68224 > 65536!
+            invoke gcmd.cmd_bind_surface
+            addr_stack @a0, frame.enc
+            invoke gcmd.cmd_end
+            a2 := r0
+
+            a0 := st_s
+            a1 := cmd_s
+            addr @a3, sim_lookup_surface
+            a4 = 0
+            a5 = 0
+            invoke intel.rcs_submit_gpu1
+            t0 = err.ERR_RANGE
+            if r0 ~= t0 then
+                a0 = 979
+                invoke fail_step
+            end
+            t0:32 = mem32[sim_s + SimDisp.rcs_tail]
+            if t0 ~= tail0_s then
+                a0 = 980
+                invoke fail_step
+            end
+
+            // ---- Test 3: Hostile Unknown Surface ID (999 -> Porygon scanout isolation) -> ERR_INVAL, 0 ring writes! ----
+            addr_stack @a0, frame.enc
+            a1 := cmd_s
+            movi @a2, 4096
+            a3 = 0
+            invoke gcmd.cmd_begin
+            addr_stack @a0, frame.enc
+            a1 = 0
+            movi @a2, 999
+            a3 = 0
+            a4 = 4096
+            invoke gcmd.cmd_bind_surface
+            addr_stack @a0, frame.enc
+            invoke gcmd.cmd_end
+            a2 := r0
+
+            a0 := st_s
+            a1 := cmd_s
+            addr @a3, sim_lookup_surface
+            a4 = 0
+            a5 = 0
+            invoke intel.rcs_submit_gpu1
+            t0 = err.ERR_INVAL
+            if r0 ~= t0 then
+                a0 = 981
+                invoke fail_step
+            end
+
+            // ---- Test 4: Hostile u64 Integer Wraparound (crafted raw packet bypassing encoder!) -> ERR_RANGE ----
+            addr_stack @a0, frame.enc
+            a1 := cmd_s
+            movi @a2, 4096
+            a3 = 0
+            invoke gcmd.cmd_begin
+            addr_stack @a0, frame.enc
+            a1 = 0
+            a2 = 1
+            a3 = 0
+            a4 = 4096
+            invoke gcmd.cmd_bind_surface
+            addr_stack @a0, frame.enc
+            invoke gcmd.cmd_end
+            a2 := r0
+            // Corrupt offset + length in raw buffer to wrap u64!
+            movi @t0, 0xfffffffffffff000
+            mem64[cmd_s + gcmd.GpuCmdHeader.SIZE + gcmd.GpuBindTableEntry.offset] = t0
+            movi @t0, 0x2000
+            mem64[cmd_s + gcmd.GpuCmdHeader.SIZE + gcmd.GpuBindTableEntry.length] = t0
+
+            a0 := st_s
+            a1 := cmd_s
+            addr @a3, sim_lookup_surface
+            a4 = 0
+            a5 = 0
+            invoke intel.rcs_submit_gpu1
+            t0 = err.ERR_RANGE
+            if r0 ~= t0 then
+                a0 = 982
+                invoke fail_step
+            end
+
+            // ---- Test 5: Hostile Malformed Packet Length -> ERR_INVAL, 0 ring writes! ----
+            t0 = 12                             // not 8B aligned & wrong size
+            mem32[cmd_s + gcmd.GpuCmdHeader.SIZE + gcmd.GpuPacketHdr.byte_len] = t0:32
+            a0 := st_s
+            a1 := cmd_s
+            a2 = gcmd.GpuCmdHeader.SIZE + gcmd.GpuBindTableEntry.SIZE
+            addr @a3, sim_lookup_surface
+            a4 = 0
+            a5 = 0
+            invoke intel.rcs_submit_gpu1
+            t0 = err.ERR_INVAL
+            if r0 ~= t0 then
+                a0 = 983
+                invoke fail_step
+            end
+
+            // ---- Test 5b: Hostile Unaligned Offset = 4 (MI_BATCH_BUFFER_START low-bit injection) -> ERR_INVAL, 0 ring writes! ----
+            t0 = gcmd.GpuBindTableEntry.SIZE
+            mem32[cmd_s + gcmd.GpuCmdHeader.SIZE + gcmd.GpuPacketHdr.byte_len] = t0:32
+            t0 = 4
+            mem64[cmd_s + gcmd.GpuCmdHeader.SIZE + gcmd.GpuBindTableEntry.offset] = t0
+            movi @t0, 4096
+            mem64[cmd_s + gcmd.GpuCmdHeader.SIZE + gcmd.GpuBindTableEntry.length] = t0
+            a0 := st_s
+            a1 := cmd_s
+            a2 = gcmd.GpuCmdHeader.SIZE + gcmd.GpuBindTableEntry.SIZE
+            addr @a3, sim_lookup_surface
+            a4 = 0
+            a5 = 0
+            invoke intel.rcs_submit_gpu1
+            t0 = err.ERR_INVAL
+            if r0 ~= t0 then
+                a0 = 987
+                invoke fail_step
+            end
+
+            // Confirm NOT A SINGLE WORD was written to RCS0 ring across all 5 hostile rejections!
+            t0:32 = mem32[sim_s + SimDisp.rcs_tail]
+            if t0 ~= tail0_s then
+                a0 = 984
+                invoke fail_step
+            end
+            t0:32 = mem32[sim_s + SimDisp.rcs_tail_writes]
+            t1 = mem64[stack + frame.out_fence]
+            if t0 ~= t1 then
+                a0 = 985
+                invoke fail_step
+            end
+
+            // ---- Test 6: Bounded Hang Detection Timeout (rcs_auto_complete = 0) -> ERR_TIMED_OUT ----
+            t0 = 0
+            mem32[sim_s + SimDisp.rcs_auto_complete] = t0:32
+            a0 := st_s
+            a1 = 999                            // never written to HWSP
+            a2 = 4                              // bounded 4 polls
+            invoke intel.rcs_wait_fence
+            t0 = err.ERR_TIMED_OUT
+            if r1 ~= t0 then
+                a0 = 986
+                invoke fail_step
+            end
+
+            // ---- Test 7: RCS0 16 KiB Ring Wraparound & Backpressure Protection ----
+            // Encode a valid GPU1 submission (bind + compute + barrier = 108 B -> 112 B aligned in ring)
+            addr_stack @a0, frame.enc
+            a1 := cmd_s
+            movi @a2, 4096
+            a3 = 0
+            invoke gcmd.cmd_begin
+            addr_stack @a0, frame.enc
+            a1 = 0
+            a2 = 1
+            a3 = 0
+            movi @a4, 4096
+            invoke gcmd.cmd_bind_surface
+            addr_stack @t1, frame.bslots
+            a0 = 0
+            mem32[t1 + 0] = a0:32
+            addr_stack @a0, frame.enc
+            a1 = 1
+            addr_stack @a2, frame.bslots
+            a3 = 1
+            addr_stack @a4, frame.disp
+            invoke gcmd.cmd_compute_dispatch
+            addr_stack @a0, frame.enc
+            a1 = gtypes.GPU_BARRIER_COMPUTE_TO_COMPUTE
+            invoke gcmd.cmd_barrier
+            addr_stack @a0, frame.enc
+            invoke gcmd.cmd_end
+            len_s := r0
+
+            // 7a. Submit 200 times with rcs_auto_complete=1 (> 22 KiB > 16 KiB ring: wraps cleanly!)
+            t0 = 1
+            mem32[sim_s + SimDisp.rcs_auto_complete] = t0:32
+            tail0_s = 0
+            while tail0_s <u 200 do
+                a0 := st_s
+                a1 := cmd_s
+                a2 := len_s
+                addr @a3, sim_lookup_surface
+                a4 = 0
+                a5 = 0
+                invoke intel.rcs_submit_gpu1
+                if r0 ~= err.OK then
+                    a0 = 988
+                    invoke fail_step
+                end
+                tail0_s += 1
+            end
+            t0:32 = mem32[sim_s + SimDisp.rcs_tail]
+            t1:32 = mem32[sim_s + SimDisp.rcs_head]
+            if t0 ~= t1 then
+                a0 = 989
+                invoke fail_step
+            end
+
+            // 7b. Stall GPU (rcs_auto_complete=0), fill ring near RCS_RING_BYTES, and verify
+            //     backpressure returns ERR_AGAIN WITHOUT overwriting unread commands at rcs_head!
+            t0 = 0
+            mem32[sim_s + SimDisp.rcs_auto_complete] = t0:32
+
+            // Submit first stalled batch and snapshot unread dword at sim_ring_buf[rcs_head]
+            a0 := st_s
+            a1 := cmd_s
+            a2 := len_s
+            addr @a3, sim_lookup_surface
+            a4 = 0
+            a5 = 0
+            invoke intel.rcs_submit_gpu1
+            if r0 ~= err.OK then
+                a0 = 990
+                invoke fail_step
+            end
+            t0:32 = mem32[sim_s + SimDisp.rcs_head]
+            t1 = mem64[sim_s + SimDisp.rcs_ring_va]
+            t0:32 = mem32[t1 + t0]
+            mem64[stack + frame.out_fence] = t0         // saved unread dword at rcs_head
+
+            // Keep submitting until ring free-space check triggers ERR_AGAIN
+            tail0_s = 0
+            t0 = 0
+            mem64[stack + frame.bslots + 8] = t0        // hit_backpressure = 0
+            while tail0_s <u 256 do
+                t0:32 = mem32[st_s + intel.IntelState.rcs_tail]
+                mem64[stack + frame.bslots + 0] = t0    // snapshot tail before submit
+                a0 := st_s
+                a1 := cmd_s
+                a2 := len_s
+                addr @a3, sim_lookup_surface
+                a4 = 0
+                a5 = 0
+                invoke intel.rcs_submit_gpu1
+                t1 = err.ERR_AGAIN
+                if r0 == t1 then
+                    t0 = 1
+                    mem64[stack + frame.bslots + 8] = t0
+                    break
+                end
+                if r0 ~= err.OK then
+                    a0 = 991
+                    invoke fail_step
+                end
+                tail0_s += 1
+            end
+            t0 = mem64[stack + frame.bslots + 8]
+            if t0 == 0 then
+                a0 = 992
+                invoke fail_step
+            end
+            // Verify tail did NOT move on ERR_AGAIN and unread command at rcs_head was NOT overwritten!
+            t0:32 = mem32[st_s + intel.IntelState.rcs_tail]
+            t1 = mem64[stack + frame.bslots + 0]
+            if t0 ~= t1 then
+                a0 = 993
+                invoke fail_step
+            end
+            t0:32 = mem32[sim_s + SimDisp.rcs_head]
+            t1 = mem64[sim_s + SimDisp.rcs_ring_va]
+            t0:32 = mem32[t1 + t0]
+            t1 = mem64[stack + frame.out_fence]
+            if t0 ~= t1 then
+                a0 = 994
+                invoke fail_step
+            end
+
+            // 7c. Simulate GPU draining head up to tail -> next submit MUST immediately succeed!
+            t0:32 = mem32[sim_s + SimDisp.rcs_tail]
+            mem32[sim_s + SimDisp.rcs_head] = t0:32
+            t0 = mem64[st_s + intel.IntelState.rcs_fence_seq]
+            t1 = mem64[sim_s + SimDisp.rcs_hwsp_va]
+            mem64[t1] = t0
+            t0 = 1
+            mem32[sim_s + SimDisp.rcs_auto_complete] = t0:32
+
+            a0 := st_s
+            a1 := cmd_s
+            a2 := len_s
+            addr @a3, sim_lookup_surface
+            a4 = 0
+            a5 = 0
+            invoke intel.rcs_submit_gpu1
+            if r0 ~= err.OK then
+                a0 = 995
+                invoke fail_step
+            end
+        end
+        ret
+    end
+
+// ============================================================================
 // Top-Level Test Runner
 // ============================================================================
 
@@ -3286,6 +4012,9 @@ run_all_tests:
             a0 := arena_s
             invoke test_night_light_gamma_lut
 
+            a0 := arena_s
+            invoke test_forward_plus_rcs0_submission
+
             a0 = 1
             addr @a1, msg_pass
             a2 = MSG_PASS_LEN
@@ -3301,12 +4030,15 @@ run_all_tests:
 // ============================================================================
 
 emit intel.text
+emit gcmd.text
+emit math.text
 emit edid.text
 emit dpcd.text
 emit mem.text
 
 align 16
 emit edid.rodata
+emit math.rodata
 
 align 4
 // (u16 device_id, u16 expected_gen) x 15
@@ -3384,7 +4116,7 @@ name_dpaux:
     byte "RUBY-DPAUX", 0
 
 msg_pass:
-    byte "[DISP_INTEL HOST TEST] ALL 11 SUITES PASSED (PCI_ID, GOP/Flip, GMBUS, DP AUX/DPCD, Gen9 PWM, Split PWM, eDP AUX, Safe DPMS, GGTT/SG, HW Cursor/DDB, Night Light LUT)\n"
+    byte "[DISP_INTEL HOST TEST] ALL 12 SUITES PASSED (PCI_ID, GOP/Flip, GMBUS, DP AUX/DPCD, Gen9 PWM, Split PWM, eDP AUX, Safe DPMS, GGTT/SG, HW Cursor/DDB, Night Light LUT, Forward+ RCS0 GPU)\n"
 msg_pass_end:
 assert (msg_pass_end - msg_pass) == MSG_PASS_LEN
 

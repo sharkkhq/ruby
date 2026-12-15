@@ -3,7 +3,7 @@
 // Run:   ./build/milotic_host_test
 //
 // Verifies:
-//   1. UIML Positive (all 24 Spec 15 tags, comments, entities, dynamic tree ops) & Negative (BOM, bare CR,
+//   1. UIML Positive (all 25 Spec 15 tags, comments, entities, dynamic tree ops) & Negative (BOM, bare CR,
 //      unknown tag, unclosed tag, mismatched tag, unquoted attr, duplicate attr, text in <box>, depth > 32)
 //   2. CSS Positive (real assets/emerald/styles/system.css + app override, states, >, Light/Dark, all 8 Aqua accents)
 //      & Negative (descendant, +, :has, @media, unknown prop)
@@ -190,7 +190,7 @@ test_uiml_suite:
     push r12
     push r13
 
-    // 1A: Positive parse of full 24-tag Pantheon window
+    // 1A: Positive parse of full 25-tag Pantheon window
     call reset_tree_arena
     lea rdi, [rip + ui_tree]
     lea rsi, [rip + uiml_pantheon]
@@ -6962,7 +6962,7 @@ test_gpu_quad_batch_suite:
 
     // Compile-time struct size proofs
     assert mtypes.UiQuadInstance.SIZE == 64
-    assert mtypes.UiQuadBatch.SIZE == 640
+    assert mtypes.UiQuadBatch.SIZE == 1096
     assert mtypes.PaintContext.SIZE == 120
 
     // 1. Load real Pantheon UIML + real system.css + app override and layout with REAL FontService
@@ -7235,7 +7235,7 @@ test_gpu_quad_batch_suite:
     cmp dword [rip + gpu_quad_batch + mtypes.UiQuadBatch.overflow_count], 0
     jne .fail
 
-    // Full paint into cap=4 batch must saturate count==4, overflow_count>0, and clamp clip_x1/y1 == 32767
+    // Full paint into cap=4 batch must saturate count<=4, overflow_count>0, keep balanced clips & clamp clip_x1/y1 == 32767
     lea rdi, [rip + ui_tree]
     lea rsi, [rip + paint_ctx]
     call milotic.paint
@@ -7243,11 +7243,138 @@ test_gpu_quad_batch_suite:
     jne .fail
     cmp dword [rip + gpu_quad_batch + mtypes.UiQuadBatch.overflow_count], 0
     jle .fail
+    cmp dword [rip + gpu_quad_batch + mtypes.UiQuadBatch.clip_depth], 0
+    jne .fail
+    cmp dword [rip + gpu_quad_batch + mtypes.UiQuadBatch.emitted_clip_depth], 0
+    jne .fail
     lea rcx, [rip + gpu_quad_buf]
     cmp word [rcx + mtypes.UiQuadInstance.clip_x1], 32767
     jne .fail
     cmp word [rcx + mtypes.UiQuadInstance.clip_y1], 32767
     jne .fail
+
+    // 5. Overflow during active nested clips (cap = 16) MUST keep QUAD_CLIP_PUSH == QUAD_CLIP_POP
+    lea rdi, [rip + gpu_quad_batch]
+    lea rsi, [rip + gpu_quad_buf]
+    mov edx, 16
+    mov ecx, WIN_W
+    mov r8d, WIN_H
+    call mtypes.quad_batch_init
+    lea rdi, [rip + ui_tree]
+    lea rsi, [rip + paint_ctx]
+    call milotic.paint
+    mov r12d, dword [rip + gpu_quad_batch + mtypes.UiQuadBatch.count]
+    cmp r12d, 16
+    ja .fail
+    cmp dword [rip + gpu_quad_batch + mtypes.UiQuadBatch.overflow_count], 0
+    jle .fail
+    cmp dword [rip + gpu_quad_batch + mtypes.UiQuadBatch.clip_depth], 0
+    jne .fail
+    cmp dword [rip + gpu_quad_batch + mtypes.UiQuadBatch.emitted_clip_depth], 0
+    jne .fail
+    xor r13d, r13d  // n_push
+    xor r14d, r14d  // n_pop
+    xor ebx, ebx
+    lea rcx, [rip + gpu_quad_buf]
+.ovf_scan:
+    cmp ebx, r12d
+    jge .ovf_scan_done
+    mov rax, rbx
+    shl rax, 6
+    mov eax, dword [rcx + rax + mtypes.UiQuadInstance.kind]
+    cmp eax, mtypes.QUAD_CLIP_PUSH
+    jne .ovf_chk_pop
+    inc r13d
+    jmp .ovf_next
+.ovf_chk_pop:
+    cmp eax, mtypes.QUAD_CLIP_POP
+    jne .ovf_next
+    inc r14d
+    cmp r14d, r13d
+    ja .fail
+.ovf_next:
+    inc ebx
+    jmp .ovf_scan
+.ovf_scan_done:
+    cmp r13d, r14d
+    jne .fail
+
+    // 6. Strict UTF-8 validation (overlong, surrogate, >U+10FFFF -> U+FFFD) & ppem_q6 >= 0x10000 clamp
+    lea rdi, [rip + gpu_quad_batch]
+    lea rsi, [rip + gpu_quad_buf]
+    mov edx, 64
+    mov ecx, 800
+    mov r8d, 600
+    call mtypes.quad_batch_init
+
+    lea rbx, [rsp + 96]
+    mov dword [rbx + font.DrawParams.face], font.FACE_SANS_REGULAR
+    mov dword [rbx + font.DrawParams.ppem_q6], 14 * 64
+    mov dword [rbx + font.DrawParams.x_q6], 10 * 64
+    mov dword [rbx + font.DrawParams.base_y], 120
+    mov dword [rbx + font.DrawParams.fg_argb], 0xFF1E2025
+    mov dword [rbx + font.DrawParams.flags], 0
+    mov dword [rbx + font.DrawParams.cell_w], 0
+    mov dword [rbx + font.DrawParams._pad], 0
+
+    // Temporarily clear ctx.fonts so we test the pure GPU UTF-8 decoder directly
+    mov qword [rip + paint_ctx + mtypes.PaintContext.fonts], 0
+    lea rdi, [rip + paint_ctx]
+    mov rsi, rbx
+    lea rdx, [rip + s_s18_bad_utf8]
+    mov rcx, s_s18_bad_utf8_end - s_s18_bad_utf8
+    call msink.draw_text
+
+    // 9 invalid bytes (2-byte overlong + 3-byte surrogate + 4-byte >U+10FFFF) -> 9 U+FFFD glyph quads
+    mov r12d, dword [rip + gpu_quad_batch + mtypes.UiQuadBatch.count]
+    cmp r12d, 9
+    jne .fail_restore_fonts
+    xor ebx, ebx
+    lea rcx, [rip + gpu_quad_buf]
+.utf8_chk:
+    cmp ebx, r12d
+    jge .utf8_ok
+    mov rax, rbx
+    shl rax, 6
+    lea rdx, [rcx + rax]
+    cmp dword [rdx + mtypes.UiQuadInstance.kind], mtypes.QUAD_GLYPH
+    jne .fail_restore_fonts
+    cmp dword [rdx + mtypes.UiQuadInstance.aux], 0xFFFD
+    jne .fail_restore_fonts
+    inc ebx
+    jmp .utf8_chk
+.utf8_ok:
+    // ppem_q6 = 65536 (1024px) MUST clamp to 0xFFFF in color2_argb high 16 bits, never wrap to 0!
+    lea rdi, [rip + gpu_quad_batch]
+    lea rsi, [rip + gpu_quad_buf]
+    mov edx, 64
+    mov ecx, 2000
+    mov r8d, 2000
+    call mtypes.quad_batch_init
+    lea rbx, [rsp + 96]
+    mov dword [rbx + font.DrawParams.ppem_q6], 65536
+    mov dword [rbx + font.DrawParams.x_q6], 10 * 64
+    mov dword [rbx + font.DrawParams.base_y], 1100
+    lea rdi, [rip + paint_ctx]
+    mov rsi, rbx
+    lea rdx, [rip + s_s18_sample]
+    mov rcx, 1
+    call msink.draw_text
+    lea rax, [rip + font_svc]
+    mov qword [rip + paint_ctx + mtypes.PaintContext.fonts], rax
+    cmp dword [rip + gpu_quad_batch + mtypes.UiQuadBatch.count], 1
+    jne .fail
+    lea rcx, [rip + gpu_quad_buf]
+    mov eax, dword [rcx + mtypes.UiQuadInstance.color2_argb]
+    shr eax, 16
+    cmp eax, 0xFFFF
+    jne .fail
+    jmp .s18_pass
+.fail_restore_fonts:
+    lea rax, [rip + font_svc]
+    mov qword [rip + paint_ctx + mtypes.PaintContext.fonts], rax
+    jmp .fail
+.s18_pass:
 
     lea rdi, [rip + t_s18_suite]
     mov rsi, t_s18_suite_end - t_s18_suite
@@ -7256,6 +7383,422 @@ test_gpu_quad_batch_suite:
 .fail:
     lea rdi, [rip + t_s18_suite]
     mov rsi, t_s18_suite_end - t_s18_suite
+    call record_fail
+.done:
+    add rsp, 192
+    pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop rbx
+    ret
+
+// ============================================================================
+// Suite 19: <viewport-3d> Tag #25 (Parsing, Layout, get_viewport_rect, CPU Punch-Through & GPU QUAD_VIEWPORT_3D)
+// ============================================================================
+
+test_viewport_3d_suite:
+    push rbx
+    push r12
+    push r13
+    push r14
+    push r15
+    sub rsp, 192
+
+    // 1. Strict UIML rejection: unknown attribute on <viewport-3d> -> ERR_SYNTAX
+    call reset_tree_arena
+    lea rdi, [rip + ui_tree]
+    lea rsi, [rip + uiml_vp3d_bad_attr]
+    mov rdx, uiml_vp3d_bad_attr_end - uiml_vp3d_bad_attr
+    lea rcx, [rip + diag_buf]
+    call milotic.load_uiml
+    cmp eax, mtypes.ERR_SYNTAX
+    jne .fail
+
+    // 2. Load system.css + viewport-3d override CSS + valid UIML
+    call reset_sheet_arena
+    lea rdi, [rip + ui_sheet]
+    lea rsi, [rip + css_file_buf]
+    mov rdx, qword [rip + css_file_len]
+    lea rcx, [rip + diag_buf]
+    call milotic.load_css
+    test eax, eax
+    jnz .fail
+
+    lea rdi, [rip + ui_sheet]
+    lea rsi, [rip + css_vp3d_override]
+    mov rdx, css_vp3d_override_end - css_vp3d_override
+    lea rcx, [rip + diag_buf]
+    call milotic.append_css
+    test eax, eax
+    jnz .fail
+
+    call reset_tree_arena
+    lea rdi, [rip + ui_tree]
+    lea rsi, [rip + uiml_vp3d_scene]
+    mov rdx, uiml_vp3d_scene_end - uiml_vp3d_scene
+    lea rcx, [rip + diag_buf]
+    call milotic.load_uiml
+    test eax, eax
+    jnz .fail
+
+    lea rdi, [rip + ui_tree]
+    mov esi, 1
+    call milotic.set_reduce_motion
+
+    lea rdi, [rip + ui_tree]
+    lea rsi, [rip + ui_sheet]
+    mov edx, color.THEME_LIGHT
+    mov ecx, color.ACCENT_BLUE
+    call milotic.resolve
+
+    // 3. Layout at 1.0x and verify milotic.get_viewport_rect
+    lea rdi, [rip + ui_tree]
+    mov esi, 640
+    mov edx, 400
+    mov ecx, math.SCALE_ONE
+    lea r8, [rip + font_svc]
+    call milotic.layout
+
+    // Non-existent ID must return 0
+    lea rdi, [rip + ui_tree]
+    lea rsi, [rip + id_main_switch]
+    mov edx, 11
+    lea rcx, [rsp + 0]
+    call milotic.get_viewport_rect
+    test eax, eax
+    jnz .fail
+
+    // Query #vp-scene: width=320, aspect-ratio=16:9 -> 320x180 outer; 2pt border -> 316x176 content, radius 8-2=6
+    lea rdi, [rip + ui_tree]
+    lea rsi, [rip + id_vp_scene]
+    mov edx, 8
+    lea rcx, [rsp + 0]
+    call milotic.get_viewport_rect
+    cmp eax, 1
+    jne .fail
+    cmp dword [rsp + mtypes.Viewport3DRect.w], 316
+    jne .fail
+    cmp dword [rsp + mtypes.Viewport3DRect.h], 176
+    jne .fail
+    cmp dword [rsp + mtypes.Viewport3DRect.viewport_id], 55
+    jne .fail
+    cmp dword [rsp + mtypes.Viewport3DRect.present_mode], mtypes.PRESENT_MODE_MAILBOX
+    jne .fail
+    cmp dword [rsp + mtypes.Viewport3DRect.visible], 1
+    jne .fail
+    cmp dword [rsp + mtypes.Viewport3DRect.radius_px], 6
+    jne .fail
+
+    mov r12d, dword [rsp + mtypes.Viewport3DRect.x]
+    mov r13d, dword [rsp + mtypes.Viewport3DRect.y]
+    mov r14d, dword [rsp + mtypes.Viewport3DRect.w]
+    mov r15d, dword [rsp + mtypes.Viewport3DRect.h]
+
+    // 4. CPU BlitSurface underlay punch-through verification
+    lea rdi, [rip + fb_surf]
+    lea rsi, [rip + fb_pixels]
+    mov edx, 640
+    mov ecx, 400
+    mov r8d, 640
+    call blit.surface_init
+
+    lea rdi, [rip + paint_ctx]
+    lea rax, [rip + fb_surf]
+    mov qword [rdi + mtypes.PaintContext.surface], rax
+    lea rax, [rip + font_svc]
+    mov qword [rdi + mtypes.PaintContext.fonts], rax
+    mov qword [rdi + mtypes.PaintContext.icons_pack], 0
+    mov qword [rdi + mtypes.PaintContext.icons_len], 0
+    mov qword [rdi + mtypes.PaintContext.scratch], 0
+    mov qword [rdi + mtypes.PaintContext.scratch_len], 0
+    mov qword [rdi + mtypes.PaintContext.vector_src], 0
+    mov qword [rdi + mtypes.PaintContext.vector_len], 0
+    mov qword [rdi + mtypes.PaintContext.media_data], 0
+    mov qword [rdi + mtypes.PaintContext.media_len], 0
+    mov dword [rdi + mtypes.PaintContext.media_kind], 0
+    mov dword [rdi + mtypes.PaintContext.media_w], 0
+    mov dword [rdi + mtypes.PaintContext.media_h], 0
+    mov dword [rdi + mtypes.PaintContext.media_node], -1
+    mov qword [rdi + mtypes.PaintContext.media_slots], 0
+    mov dword [rdi + mtypes.PaintContext.media_slot_count], 0
+    mov dword [rdi + mtypes.PaintContext.backend_kind], mtypes.RENDER_BACKEND_CPU
+    mov qword [rdi + mtypes.PaintContext.quad_batch], 0
+
+    lea rdi, [rip + ui_tree]
+    lea rsi, [rip + paint_ctx]
+    call milotic.paint
+
+    // Interior center pixel of #vp-scene MUST be punched through to 0x00000000
+    mov eax, r15d
+    shr eax, 1
+    add eax, r13d
+    imul eax, 640
+    mov ecx, r14d
+    shr ecx, 1
+    add ecx, r12d
+    add eax, ecx
+    lea rdx, [rip + fb_pixels]
+    cmp dword [rdx + rax * 4], 0
+    jne .fail
+
+    // CSS border pixel just left of content rect (x - 1, cy) MUST remain opaque
+    mov eax, r15d
+    shr eax, 1
+    add eax, r13d
+    imul eax, 640
+    mov ecx, r12d
+    dec ecx
+    add eax, ecx
+    mov eax, dword [rdx + rax * 4]
+    shr eax, 24
+    cmp eax, 0xFF
+    jne .fail
+
+    // Modal dialog painted ON TOP of punched-through <viewport-3d> must composite opaque center pixel
+    lea rsi, [rsp + 64]
+    lea rax, [rip + s_dlg_title]
+    mov qword [rsi + mtypes.DialogSpec.title_ptr], rax
+    mov qword [rsi + mtypes.DialogSpec.title_len], 11
+    lea rax, [rip + s_dlg_body]
+    mov qword [rsi + mtypes.DialogSpec.body_ptr], rax
+    mov qword [rsi + mtypes.DialogSpec.body_len], 23
+    mov qword [rsi + mtypes.DialogSpec.icon_ptr], 0
+    mov qword [rsi + mtypes.DialogSpec.icon_len], 0
+    mov qword [rsi + mtypes.DialogSpec.cancel_ptr], 0
+    mov qword [rsi + mtypes.DialogSpec.cancel_len], 0
+    mov qword [rsi + mtypes.DialogSpec.confirm_ptr], 0
+    mov qword [rsi + mtypes.DialogSpec.confirm_len], 0
+    mov qword [rsi + mtypes.DialogSpec.cb_ptr], 0
+    mov qword [rsi + mtypes.DialogSpec.cb_len], 0
+    mov dword [rsi + mtypes.DialogSpec.destructive], 0
+    mov dword [rsi + mtypes.DialogSpec._pad0], 0
+    lea rdi, [rip + ui_tree]
+    call milotic.dialog_show
+
+    lea rdi, [rip + ui_tree]
+    lea rsi, [rip + paint_ctx]
+    call milotic.paint
+
+    lea rdx, [rip + fb_pixels]
+    mov eax, dword [rdx + (200 * 640 + 320) * 4]
+    shr eax, 24
+    cmp eax, 0xFF
+    jne .fail
+
+    lea rdi, [rip + ui_tree]
+    call milotic.dialog_dismiss
+
+    // 5. GPU Quad-Batch QUAD_VIEWPORT_3D emission verification
+    lea rdi, [rip + gpu_quad_batch]
+    lea rsi, [rip + gpu_quad_buf]
+    mov edx, 1024
+    mov ecx, 640
+    mov r8d, 400
+    call mtypes.quad_batch_init
+
+    lea rdi, [rip + paint_ctx]
+    mov qword [rdi + mtypes.PaintContext.surface], 0
+    mov dword [rdi + mtypes.PaintContext.backend_kind], mtypes.RENDER_BACKEND_GPU_QUADS
+    lea rax, [rip + gpu_quad_batch]
+    mov qword [rdi + mtypes.PaintContext.quad_batch], rax
+
+    lea rdi, [rip + ui_tree]
+    lea rsi, [rip + paint_ctx]
+    call milotic.paint
+
+    mov ebx, dword [rip + gpu_quad_batch + mtypes.UiQuadBatch.count]
+    test ebx, ebx
+    jle .fail
+    xor ecx, ecx
+    xor eax, eax    // found_vp3d
+    lea rdx, [rip + gpu_quad_buf]
+.vp_scan:
+    cmp ecx, ebx
+    jge .vp_scan_done
+    mov rsi, rcx
+    shl rsi, 6
+    lea r8, [rdx + rsi]
+    cmp dword [r8 + mtypes.UiQuadInstance.kind], mtypes.QUAD_VIEWPORT_3D
+    jne .vp_next
+    cmp dword [r8 + mtypes.UiQuadInstance.tex_id], 55
+    jne .fail
+    cmp dword [r8 + mtypes.UiQuadInstance.aux], mtypes.PRESENT_MODE_MAILBOX
+    jne .fail
+    cmp dword [r8 + mtypes.UiQuadInstance.dst_x], r12d
+    jne .fail
+    cmp dword [r8 + mtypes.UiQuadInstance.dst_y], r13d
+    jne .fail
+    cmp dword [r8 + mtypes.UiQuadInstance.dst_w], r14d
+    jne .fail
+    cmp dword [r8 + mtypes.UiQuadInstance.dst_h], r15d
+    jne .fail
+    cmp dword [r8 + mtypes.UiQuadInstance.radius_px], 0x06060606
+    jne .fail
+    mov eax, 1
+.vp_next:
+    inc ecx
+    jmp .vp_scan
+.vp_scan_done:
+    cmp eax, 1
+    jne .fail
+
+    // 6. Verify 2.0x Retina scaling on get_viewport_rect
+    lea rdi, [rip + ui_tree]
+    mov esi, 640
+    mov edx, 400
+    mov ecx, math.SCALE_ONE * 2
+    lea r8, [rip + font_svc]
+    call milotic.layout
+
+    lea rdi, [rip + ui_tree]
+    lea rsi, [rip + id_vp_scene]
+    mov edx, 8
+    lea rcx, [rsp + 0]
+    call milotic.get_viewport_rect
+    cmp eax, 1
+    jne .fail
+    cmp dword [rsp + mtypes.Viewport3DRect.w], 632
+    jne .fail
+    cmp dword [rsp + mtypes.Viewport3DRect.h], 352
+    jne .fail
+    cmp dword [rsp + mtypes.Viewport3DRect.radius_px], 12
+    jne .fail
+
+    // 7. Adversarial visibility & clipping: opacity: 0 on self & ancestor, plus scrolled-off-screen clipping
+    lea rdi, [rip + ui_tree]
+    lea rsi, [rip + id_vp_scene]
+    mov edx, 8
+    call milotic.find_by_id
+    test eax, eax
+    js .fail
+    mov r12d, eax       // #vp-scene
+
+    lea rdi, [rip + ui_tree]
+    lea rsi, [rip + id_vp_wrap]
+    mov edx, 7
+    call milotic.find_by_id
+    test eax, eax
+    js .fail
+    mov r13d, eax       // #vp-wrap
+
+    // opacity: 0 on #vp-scene itself -> visible == 0
+    lea rdi, [rip + ui_tree]
+    mov esi, r12d
+    lea rdx, [rip + s_vp_op0]
+    mov ecx, 3
+    call milotic.add_class
+    lea rdi, [rip + ui_tree]
+    lea rsi, [rip + ui_sheet]
+    mov edx, color.THEME_LIGHT
+    mov ecx, color.ACCENT_BLUE
+    call milotic.resolve
+    lea rdi, [rip + ui_tree]
+    lea rsi, [rip + id_vp_scene]
+    mov edx, 8
+    lea rcx, [rsp + 0]
+    call milotic.get_viewport_rect
+    cmp eax, 1
+    jne .fail
+    cmp dword [rsp + mtypes.Viewport3DRect.visible], 0
+    jne .fail
+
+    // Remove .op0 from #vp-scene, add .op0 to ancestor #vp-wrap -> visible == 0
+    lea rdi, [rip + ui_tree]
+    mov esi, r12d
+    lea rdx, [rip + s_vp_op0]
+    mov ecx, 3
+    call milotic.remove_class
+    lea rdi, [rip + ui_tree]
+    mov esi, r13d
+    lea rdx, [rip + s_vp_op0]
+    mov ecx, 3
+    call milotic.add_class
+    lea rdi, [rip + ui_tree]
+    lea rsi, [rip + ui_sheet]
+    mov edx, color.THEME_LIGHT
+    mov ecx, color.ACCENT_BLUE
+    call milotic.resolve
+    lea rdi, [rip + ui_tree]
+    lea rsi, [rip + id_vp_scene]
+    mov edx, 8
+    lea rcx, [rsp + 0]
+    call milotic.get_viewport_rect
+    cmp eax, 1
+    jne .fail
+    cmp dword [rsp + mtypes.Viewport3DRect.visible], 0
+    jne .fail
+
+    // Remove .op0 from #vp-wrap and layout at 1.0x -> check #vp-scrolled inside #vp-sv (height 80pt, spacer 200pt)
+    lea rdi, [rip + ui_tree]
+    mov esi, r13d
+    lea rdx, [rip + s_vp_op0]
+    mov ecx, 3
+    call milotic.remove_class
+    lea rdi, [rip + ui_tree]
+    lea rsi, [rip + ui_sheet]
+    mov edx, color.THEME_LIGHT
+    mov ecx, color.ACCENT_BLUE
+    call milotic.resolve
+    lea rdi, [rip + ui_tree]
+    mov esi, 640
+    mov edx, 400
+    mov ecx, math.SCALE_ONE
+    lea r8, [rip + font_svc]
+    call milotic.layout
+
+    // At scroll_y == 0, #vp-scrolled is completely below #vp-sv -> visible == 0, w == 0, h == 0
+    lea rdi, [rip + ui_tree]
+    lea rsi, [rip + id_vp_scrolled]
+    mov edx, 11
+    lea rcx, [rsp + 0]
+    call milotic.get_viewport_rect
+    cmp eax, 1
+    jne .fail
+    cmp dword [rsp + mtypes.Viewport3DRect.visible], 0
+    jne .fail
+    cmp dword [rsp + mtypes.Viewport3DRect.w], 0
+    jne .fail
+    cmp dword [rsp + mtypes.Viewport3DRect.h], 0
+    jne .fail
+
+    // Scroll #vp-sv to y = 160 -> top 40px of #vp-scrolled visible inside 80px scroll-view (visible == 1, h == 40)
+    lea rdi, [rip + ui_tree]
+    lea rsi, [rip + id_vp_sv]
+    mov edx, 5
+    call milotic.find_by_id
+    test eax, eax
+    js .fail
+    mov r14d, eax
+    lea rdi, [rip + ui_tree]
+    mov esi, r14d
+    mov edx, 160
+    call milotic.scroll_to
+    lea rdi, [rip + ui_tree]
+    mov esi, 640
+    mov edx, 400
+    mov ecx, math.SCALE_ONE
+    lea r8, [rip + font_svc]
+    call milotic.layout
+    lea rdi, [rip + ui_tree]
+    lea rsi, [rip + id_vp_scrolled]
+    mov edx, 11
+    lea rcx, [rsp + 0]
+    call milotic.get_viewport_rect
+    cmp eax, 1
+    jne .fail
+    cmp dword [rsp + mtypes.Viewport3DRect.visible], 1
+    jne .fail
+    cmp dword [rsp + mtypes.Viewport3DRect.h], 40
+    jne .fail
+
+    lea rdi, [rip + t_s19_suite]
+    mov rsi, t_s19_suite_end - t_s19_suite
+    call record_pass
+    jmp .done
+.fail:
+    lea rdi, [rip + t_s19_suite]
+    mov rsi, t_s19_suite_end - t_s19_suite
     call record_fail
 .done:
     add rsp, 192
@@ -7307,6 +7850,7 @@ _start:
     call test_mem_m3_suite
     call test_host_policy_suite
     call test_gpu_quad_batch_suite
+    call test_viewport_3d_suite
 
     // Summary line
     lea rdi, [rip + s_sum_pre]
@@ -7399,6 +7943,38 @@ s_sum_end:      byte " failed", 10
 s_sum_end_end:
 t_s18_suite:    byte "18. GPU Quad-Batch Backend (NULL Surface, Real GLYF end_x_q6 Parity, 9-Slice/3D/GradH/Line, >32767px Clamp & Overflow)"
 t_s18_suite_end:
+t_s19_suite:    byte "19. <viewport-3d> Tag #25 (Strict UIML, Aspect-Ratio Layout, get_viewport_rect, CPU Underlay Punch-Through & GPU QUAD_VIEWPORT_3D)"
+t_s19_suite_end:
+id_vp_scene:    byte "vp-scene"
+id_vp_wrap:     byte "vp-wrap"
+id_vp_sv:       byte "vp-sv"
+id_vp_scrolled: byte "vp-scrolled"
+s_vp_op0:       byte "op0"
+s_s18_bad_utf8: byte 0xC0, 0xAF, 0xED, 0xA0, 0x80, 0xF4, 0x90, 0x80, 0x80
+s_s18_bad_utf8_end:
+uiml_vp3d_bad_attr:
+    byte "<window><viewport-3d unknown=\"1\"/></window>", 10
+uiml_vp3d_bad_attr_end:
+uiml_vp3d_scene:
+    byte "<window title=\"3D Test\" width=\"640\" height=\"400\">", 10
+    byte "  <header-bar><label slot=\"center\">3D</label></header-bar>", 10
+    byte "  <box id=\"vp-wrap\" class=\"content-area\">", 10
+    byte "    <viewport-3d id=\"vp-scene\" viewport-id=\"55\" present-mode=\"mailbox\" aspect-ratio=\"16:9\" width=\"320\"/>", 10
+    byte "    <scroll-view id=\"vp-sv\">", 10
+    byte "      <box id=\"vp-sv-inner\">", 10
+    byte "        <box id=\"vp-sp\"/>", 10
+    byte "        <viewport-3d id=\"vp-scrolled\" viewport-id=\"56\" width=\"120\" height=\"80\"/>", 10
+    byte "      </box>", 10
+    byte "    </scroll-view>", 10
+    byte "  </box>", 10
+    byte "</window>", 10
+uiml_vp3d_scene_end:
+css_vp3d_override:
+    byte "#vp-scene { border: 2pt #3689E6; border-radius: 8pt; }", 10
+    byte ".op0 { opacity: 0; }", 10
+    byte "#vp-sv { height: 80pt; grow: 0; }", 10
+    byte "#vp-sp { height: 200pt; }", 10
+css_vp3d_override_end:
 s_s18_sample:   byte "Hello, GPU Quads!"
 s_s18_sample_end:
 s_fatal_assets: byte "[FATAL] Failed to load fonts.glyf!", 10
@@ -7410,7 +7986,7 @@ s_syscss_path:  byte "user/lib/milotic/styles/system.css", 0
 s_ppm_light:    byte "/tmp/opencode/milotic_light.ppm", 0
 s_ppm_dark:     byte "/tmp/opencode/milotic_dark.ppm", 0
 
-t_uiml_pos:     byte "1A. UIML Positive (all 24 Spec 15 tags, comments, entities, dynamic tree ops)"
+t_uiml_pos:     byte "1A. UIML Positive (all 25 Spec 15 tags, comments, entities, dynamic tree ops)"
 t_uiml_pos_end:
 t_uiml_neg:     byte "1B. UIML Negative (BOM, bare CR, <marquee>, unclosed, mismatch, unquoted, dup-attr, text-in-box, depth>32)"
 t_uiml_neg_end:
@@ -7520,9 +8096,9 @@ id_stk:         byte "stk"
 s_dyn_text:     byte "Dynamic"
 cls_badge:      byte "badge"
 
-// Full 24-tag Pantheon Showcase UIML document
+// Full 25-tag Pantheon Showcase UIML document
 uiml_pantheon:
-    byte "<!-- Emerald / Milotic 24-Tag Pantheon Showcase -->", 10
+    byte "<!-- Emerald / Milotic 25-Tag Pantheon Showcase -->", 10
     byte "<window title=\"System Settings\" width=\"800\" height=\"520\" resizable=\"true\">", 10
     byte "  <header-bar>", 10
     byte "    <back-button slot=\"start\" label=\"All Settings\" on-click=\"on_back\"/>", 10
@@ -7572,6 +8148,7 @@ uiml_pantheon:
     byte "              <box class=\"row spaced\">", 10
     byte "                <vector src=\"logo.vex\" width=\"24\" height=\"24\"/>", 10
     byte "                <canvas width=\"24\" height=\"24\"/>", 10
+    byte "                <viewport-3d id=\"vp-showcase\" viewport-id=\"3\" present-mode=\"mailbox\" width=\"24\" height=\"24\"/>", 10
     byte "                <box id=\"dyn-box\" class=\"linked\">", 10
     byte "                  <button>Back</button>", 10
     byte "                  <button>Forward</button>", 10

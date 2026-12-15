@@ -111,6 +111,22 @@ WP_AUX_SOLID_RGB_MASK     = 0xFF000000          // when (aux & 0xFF000000) == 0x
 // ---- Pixel Formats ----
 PIXEL_XRGB8888         = 0
 PIXEL_ARGB8888_PREMUL  = 1
+PIXEL_RGBA8888         = 2
+PIXEL_BGRA8888         = 3
+PIXEL_RGBA16F          = 4
+
+// ---- 3D Swapchain Present Modes, Limits & Flags ----
+PRESENT_MODE_VSYNC         = 0
+PRESENT_MODE_MAILBOX       = 1
+SWAP_MAX_SLOTS             = 4
+
+SWAP_FLAG_ZERO_COPY        = 1
+SWAP_FLAG_HDR_TONEMAP      = 2
+SWAP_FLAG_SUBSURFACE_3D    = 4
+
+// PresentRequest.header.aux bit 31 routes MSG_PRESENT to the underlay 3D subsurface
+// without colliding with 31-bit config_serial values.
+PRESENT_FLAG_SUBSURFACE_3D = 0x80000000
 
 // ---- Resize Edge Bitmask (MSG_BEGIN_RESIZE header.aux) ----
 EDGE_TOP               = 0x01
@@ -154,6 +170,7 @@ MSG_DATA_OFFER         = 16                     // DataOfferRequest (aux = OFFER
 MSG_DATA_REQUEST       = 17                     // DataRequest + moved attenuated tx_end OBJ_CHANNEL_END
 MSG_CREATE_WINDOW      = 18                     // Header + 1 moved OBJ_CHANNEL_END (same-process multi-window)
 MSG_SET_MENU           = 19                     // Header (aux = gmnu_bytes) + inline GMNU (<= 3840 B) OR 1 moved RO VmObj (0 clears)
+MSG_ATTACH_SWAPCHAIN   = 20                     // AttachSwapchainRequest + RO VmObj handle (GRANT_MOVE)
 
 // ---- Dynamic VEX Cursor Kinds (MSG_SET_CURSOR header.aux) ----
 CURSOR_DEFAULT         = 0
@@ -347,6 +364,27 @@ struct AttachBuffersRequest, layout=c
     pool_generation:   u32                      // +0x2C monotonic client pool generation
 end
 assert AttachBuffersRequest.SIZE == 48
+
+struct AttachSwapchainRequest, layout=c
+    header:            Header                   // +0x00 (16 B)
+    width:             u32                      // +0x10 backing physical pixel width
+    height:            u32                      // +0x14 backing physical pixel height
+    stride_bytes:      u32                      // +0x18 bytes per row (>= width * bpp)
+    slot_count:        u32                      // +0x1C 2..SWAP_MAX_SLOTS (4) slots inside attached VmObj
+    slot_stride:       u64                      // +0x20 byte stride between consecutive slots
+    pixel_format:      u32                      // +0x28 PIXEL_* (0..4)
+    present_mode:      u32                      // +0x2C PRESENT_MODE_VSYNC (0) / PRESENT_MODE_MAILBOX (1)
+    pool_generation:   u32                      // +0x30 monotonic client pool generation
+    swap_flags:        u32                      // +0x34 SWAP_FLAG_* bitmask
+    viewport_x:        i32                      // +0x38 underlay 3D viewport X (relative to window origin)
+    viewport_y:        i32                      // +0x3C underlay 3D viewport Y (relative to window origin)
+    viewport_w:        u32                      // +0x40 underlay 3D viewport width (px)
+    viewport_h:        u32                      // +0x44 underlay 3D viewport height (px)
+end
+assert AttachSwapchainRequest.SIZE == 72
+assert AttachSwapchainRequest.ALIGN == 8
+assert AttachSwapchainRequest.slot_stride == 0x20
+assert AttachSwapchainRequest.viewport_x == 0x38
 
 struct PresentRequest, layout=c
     header:            Header                   // +0x00 (16 B; serial=frame_id, aux=config_serial)

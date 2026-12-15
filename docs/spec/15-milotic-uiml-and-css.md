@@ -36,7 +36,7 @@ ident      = lower, { lower | digit | "-" } ;
 
 ---
 
-## 3. Finite UIML Tag Set (24 Tags Total)
+## 3. Finite UIML Tag Set (25 Tags Total)
 
 Every tag has a single, unambiguous role. Unknown tags are parse errors.
 
@@ -71,7 +71,7 @@ Every tag has a single, unambiguous role. Unknown tags are parse errors.
 | `<slider>` | Continuous or stepped slider (`min`, `max`, `value`, `on-change`) |
 | `<spin-button>` | Numeric stepper field (`min`, `max`, `step`, `value`, `on-change`) |
 
-### 3.4 Display, Media & Transient Overlays (5)
+### 3.4 Display, Media & Transient Overlays (6)
 | Tag | Role |
 | :--- | :--- |
 | `<label>` | Styled wrapped or single-line text leaf (rendered via `FontService`) |
@@ -79,6 +79,7 @@ Every tag has a single, unambiguous role. Unknown tags are parse errors.
 | `<icon>` | System symbolic or full-color icon from `icons.vpk` (`name`, `size`) |
 | `<vector>` | Direct VEX v1 artwork from the `.app` bundle (`src`, `width`, `height`) |
 | `<canvas>` | Raw client pixel buffer / custom drawing hook (`width`, `height`) |
+| `<viewport-3d>` | Zero-copy native `std/gfx` 3D GPU swapchain surface (`viewport-id`, `present-mode` `"vsync"\|"mailbox"`, `aspect-ratio`, `width`, `height`) via Porygon underlay punch-through or `QUAD_VIEWPORT_3D` |
 
 *(Transient `<popover>`, `<toast>`, and `<dialog>` surfaces are created either declaratively inside `<overlay>` or via Milotic API calls such as `win:show_popover(...)` / `win:show_toast(...)` / `win:show_dialog(...)`, backed by `role.popover` surfaces in Porygon.)*
 
@@ -171,3 +172,4 @@ Checked before allocation on every `.uiml` / `.css` load:
 1. **No HTML5 compatibility or Web DOM:** No `innerHTML`, `document`, `window.location`, tag-soup recovery, `<script>`, `<iframe>`, `<form>` HTTP submission, or `<table>` layout.
 2. **No CSS Box-Model Quirks:** No `content-box`, no collapsing margins, no floats/clearfix, no inline-vs-block flow interleaving, no `z-index` stacking-context trees, no CSS animations/keyframes engine (animations live in explicit bounded transitions only), no `@font-face` network loads, no `calc()` expression parser.
 3. **No Ambient Resource Loading:** `.uiml` and `.css` can reference **only** system icon names (`icons.vpk`) and paths inside the app's own read-only `H_APP_BUNDLE`. Zero filesystem traversal and zero network URLs.
+4. **Amendment Justification — `<viewport-3d>` (Tag #25):** Admitted as a strict replaced leaf element solely to embed zero-copy native `std/gfx` 3D GPU swapchain surfaces via Porygon underlay punch-through (clearing the interior rect to `0x00000000` on CPU `BlitSurface` so Milotic popovers, menus, dialogs, and CSS borders composite on top, or emitting `QUAD_VIEWPORT_3D` on the GPU quad-batch backend). It exposes zero WebGL/DOM/browser `<canvas>` scripting APIs, zero shader compilation in UIML/CSS, and zero child elements.
