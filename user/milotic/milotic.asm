@@ -10068,6 +10068,13 @@ end
                             addr @a0, runner
                             addr_stack @a1, frame.pctx
                             invoke rcore.paint_toast_fallback
+
+                            addr @a0, runner
+                            invoke rcore.root_is_translucent
+                            if r0 ~= 0 then
+                                addr_stack @a0, frame.pctx
+                                invoke msink.premul_clip
+                            end
                         end
                     end
                     idx += 1
@@ -10112,6 +10119,13 @@ end
                 addr @a0, runner
                 addr_stack @a1, frame.pctx
                 invoke rcore.paint_toast_fallback
+
+                addr @a0, runner
+                invoke rcore.root_is_translucent
+                if r0 ~= 0 then
+                    addr_stack @a0, frame.pctx
+                    invoke msink.premul_clip
+                end
 
                 // Present full surface (damage_count = 0)
                 addr @a0, rstate

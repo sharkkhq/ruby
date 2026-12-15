@@ -1011,6 +1011,21 @@ region text
         return mtypes.span_ptr(&runner.tree, &rn.text) as u64, rn.text.len as u64
     end
 
+    export function root_is_translucent(runner: *const RunnerState): u32
+        if runner.tree.root < 0 then
+            return 0
+        end
+        local rn: *const mtypes.Node = mtypes.node_const(&runner.tree, runner.tree.root)
+        local rst: *const mtypes.ComputedStyle = &rn.style
+        if rst.bg_kind == mtypes.BG_NONE or rst.opacity < 255 or (((rst.bg_color0 >> 24) & 0xFF) < 255) then
+            return 1
+        end
+        if (rst.bg_kind == mtypes.BG_GRAD_V or rst.bg_kind == mtypes.BG_GRAD_H) and (((rst.bg_color1 >> 24) & 0xFF) < 255) then
+            return 1
+        end
+        return 0
+    end
+
     // ========================================================================
     // Event State Transitions, Scroll, Toast & Paint Preparation
     // ========================================================================
