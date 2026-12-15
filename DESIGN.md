@@ -61,20 +61,20 @@ Translucency (`backdrop-filter`) is a **semantic material indicating hierarchy a
 
 | Category | Token | Light Mode | Dark Mode | Usage |
 | :--- | :--- | :--- | :--- | :--- |
-| **Window** | `@window-bg` | `#E3E3E6` | `#333333` | Flat window fallback |
-| | `@window-bg-top` / `@window-bg-bottom` | `#E9E9EB` → `#DCDCE0` | `#363636` → `#2E2E2E` | Default `<window>` vertical gradient |
-| **Content** | `@view-bg` | `#FAFAFB` | `#282828` | Crisp document/entry/active-tab surface |
-| | `@sidebar-bg` | `#D6D7DB` | `#2D2D2D` | Recessed wells, neutral info-bars |
-| | `@sidebar-bg-top` / `@sidebar-bg-bottom` | `#DCDDE0` → `#CFD1D6` | `#303030` → `#2A2A2A` | `.sidebar` vertical gradient |
-| | `@card-bg-top` / `@card-bg-bottom` | `#F5F5F6` → `#ECECEE` | `#3A3A3A` → `#343434` | `.card`, menus, popovers, dialogs |
-| **Header** | `@header-bg` | `#D4D4D7` | `#2C2C2C` | Flat header fallback |
-| | `@header-bg-top` / `@header-bg-bottom` | `#E3E3E5` → `#C4C4C8` | `#333333` → `#2A2A2A` | `<header-bar>` active chrome |
-| | `@header-backdrop-bg` | `#ECECEE` | `#333333` | `<header-bar>:backdrop` unfocused chrome |
-| **Buttons** | `@button-bg-top` / `@button-bg-bottom` | `#FBFBFB` → `#DADCE0` | `#454545` → `#3B3B3B` | Resting tactile control gradient |
-| | `@button-hover-top` / `@button-hover-bottom` | `#EEEDF0` → `#C8CAD0` | `#4F4F4F` → `#434343` | Hovered tactile control gradient |
-| | `@button-active-bg` | `#BCBEC5` | `#292929` | Pressed recessed control fill |
-| **Tabs / Troughs** | `@tab-well-bg` / `@tab-hover-bg` | `#CECFD4` / `#C0C2C8` | `#262626` / `#2E2E2E` | `.tab-bar` recessed well & hover |
-| | `@trough-bg` | `#B4B5BA` | `#1E1E1E` | Canonical trough base (`switch`, `slider`, `progress-bar`) |
+| **Window** | `@window-bg` | `#E8E8EC` | `#2E3035` | Flat window fallback (cool-slate Aqua-Pantheon neutral) |
+| | `@window-bg-top` / `@window-bg-bottom` | `#ECECEF` → `#E4E4E8` | `#313338` → `#2A2C31` | Default `<window>` vertical gradient |
+| **Content** | `@view-bg` | `#FFFFFF` | `#232529` | Crisp document/entry/active-tab surface |
+| | `@sidebar-bg` | `#DCDDE2` | `#27292E` | Recessed wells, neutral info-bars |
+| | `@sidebar-bg-top` / `@sidebar-bg-bottom` | `#E2E3E7` → `#D8D9DF` | `#292B30` → `#25272C` | `.sidebar` vertical gradient |
+| | `@card-bg-top` / `@card-bg-bottom` | `#FAFAFC` → `#F2F2F5` | `#37393F` → `#32343A` | `.card` & opaque dialog surfaces |
+| **Header** | `@header-bg` | `#E2E2E6` | `#303237` | Flat header fallback |
+| | `@header-bg-top` / `@header-bg-bottom` | `#ECECEF` → `#DCDCE1` | `#35373C` → `#2C2E33` | `<header-bar>` active chrome |
+| | `@header-backdrop-bg` | `#F3F3F5` | `#323439` | `<header-bar>:backdrop` unfocused chrome |
+| **Buttons** | `@button-bg-top` / `@button-bg-bottom` | `#FFFFFF` → `#EFEFF2` | `#46484E` → `#3C3E44` | Resting tactile satin control gradient |
+| | `@button-hover-top` / `@button-hover-bottom` | `#F7F7F9` → `#E4E5EA` | `#505259` → `#45474E` | Hovered tactile control gradient |
+| | `@button-active-bg` | `#DCDDE2` | `#303238` | Pressed recessed control fill |
+| **Tabs / Troughs** | `@tab-well-bg` / `@tab-hover-bg` | `#D4D5DB` / `#C9CBD2` | `#222429` / `#2B2D33` | `.tab-bar` recessed well & hover |
+| | `@trough-bg` | `#C4C6CE` | `#1E2024` | Canonical borderless trough (`switch`, `slider`, `progress-bar`) |
 | **Borders & Depth** | `@border-subtle` | `rgba(0,0,0,0.220)` (`0x38`) | `rgba(0,0,0,0.329)` (`0x54`) | Default Yosemite 1pt hairline border, dividers, unchecked toggles |
 | | `@border-strong` | `rgba(0,0,0,0.337)` (`0x56`) | `rgba(0,0,0,0.471)` (`0x78`) | Hover/active border upgrade |
 | | `@inner-highlight` | `rgba(255,255,255,0.502)` (`0x80`) | `rgba(176,176,176,0.063)` (`0x10`) | Calm satin outset top/side bevel catch |
@@ -129,10 +129,9 @@ Every horizontal inline control sits on **one unified `28pt` baseline** so heade
 | Tier | Radius | Components |
 | :--- | :--- | :--- |
 | **Micro** | **`3pt`** | `check-box` 16pt indicator, `.keycap`, `progress-bar` (`h=6pt`) |
-| **Control** | **`4pt`** | `button`, `back-button`, `mode-buttons`, `text-field`, `search-field`, `spin-button`, `.icon-btn`, `.tab`, `list-box > box`, `.linked` outer ends, menu item hover |
-| **Surface** | **`6pt`** | `.card`, `<window>` default clip, context menus, popovers, tooltips, recessed `.code-well` |
-| **Modal** | **`8pt`** | Message dialogs, FileChooser modal sheets |
-| **Pill** | **`h / 2`** | `switch` (`12pt`), `radio-button` (`8pt`), `.badge` (`10pt`), `.toast` (`18pt`), scrollbars |
+| **Control** | **`5pt`** | `button`, `back-button`, `mode-buttons`, `text-field`, `search-field`, `spin-button`, `.icon-btn`, `.tab`, `list-box > box`, `.linked` outer ends, menu item hover, top-bar active pills |
+| **Surface** | **`6pt` / `8pt`** | `<window>` default clip & tooltips (`6pt`); `.card`, `.glass`, frosted context menus, Wingull popovers, dialogs & sheets (`8pt`) |
+| **Pill** | **`h / 2`** | `switch` (`12pt`, borderless pill trough), `radio-button` (`8pt`), `.badge` (`10pt`), `.toast` (`18pt`, borderless), scrollbars |
 | *Shell Dock* | *`14pt`* | *Pelipper floating frosted desktop dock capsule only* |
 
 ---

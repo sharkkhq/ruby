@@ -462,14 +462,14 @@ test_css_suite:
     mov ecx, color.ACCENT_BLUE
     call milotic.resolve
 
-    // Check root window vertical gradient == #E9E9EB -> #DCDCE0 (Light)
+    // Check root window vertical gradient == #ECECEF -> #E4E4E8 (Light)
     xor edi, edi
     call node_ptr_by_id
     mov ecx, dword [rax + mtypes.Node.style + mtypes.ComputedStyle.bg_color1]
     mov eax, dword [rax + mtypes.Node.style + mtypes.ComputedStyle.bg_color0]
-    cmp eax, 0xFFE9E9EB
+    cmp eax, 0xFFECECEF
     jne .t2a_fail
-    cmp ecx, 0xFFDCDCE0
+    cmp ecx, 0xFFE4E4E8
     jne .t2a_fail
 
     // Check child combinator `box > label.accent-chip` matched & resolved @accent-500 (Blue = 0xFF3689E6)
@@ -497,12 +497,12 @@ test_css_suite:
     mov ecx, ebx
     call milotic.resolve
 
-    // Root bg vertical gradient must be #363636 -> #2E2E2E in Dark mode
+    // Root bg vertical gradient must be #313338 -> #2A2C31 in Dark mode
     xor edi, edi
     call node_ptr_by_id
-    cmp dword [rax + mtypes.Node.style + mtypes.ComputedStyle.bg_color0], 0xFF363636
+    cmp dword [rax + mtypes.Node.style + mtypes.ComputedStyle.bg_color0], 0xFF313338
     jne .t2a_fail
-    cmp dword [rax + mtypes.Node.style + mtypes.ComputedStyle.bg_color1], 0xFF2E2E2E
+    cmp dword [rax + mtypes.Node.style + mtypes.ComputedStyle.bg_color1], 0xFF2A2C31
     jne .t2a_fail
 
     // accent_chip bg must equal color.accent_shade(ebx, SHADE_500)
@@ -519,7 +519,7 @@ test_css_suite:
     jmp .acc_lp
 .acc_ok:
 
-    // Verify :backdrop dims HeaderBar background to @header-backdrop-bg (0xFFECECEE in Light)
+    // Verify :backdrop dims HeaderBar background to @header-backdrop-bg (0xFFF3F3F5 in Light)
     lea rdi, [rip + ui_tree]
     mov esi, 1
     call milotic.set_backdrop
@@ -530,7 +530,7 @@ test_css_suite:
     call milotic.resolve
     mov edi, dword [rip + ui_tree + mtypes.Tree.header_id]
     call node_ptr_by_id
-    cmp dword [rax + mtypes.Node.style + mtypes.ComputedStyle.bg_color0], 0xFFECECEE
+    cmp dword [rax + mtypes.Node.style + mtypes.ComputedStyle.bg_color0], 0xFFF3F3F5
     jne .t2a_fail
     lea rdi, [rip + ui_tree]
     xor esi, esi
@@ -3204,11 +3204,11 @@ test_fix2a_suite:
     mov r12d, eax
     mov edi, r12d
     call node_ptr_by_id
-    cmp dword [rax + mtypes.Node.style + mtypes.ComputedStyle.radius + mtypes.Edges.top], 4
+    cmp dword [rax + mtypes.Node.style + mtypes.ComputedStyle.radius + mtypes.Edges.top], 5
     jne .fail
     cmp dword [rax + mtypes.Node.style + mtypes.ComputedStyle.radius + mtypes.Edges.right], 0
     jne .fail
-    cmp dword [rax + mtypes.Node.style + mtypes.ComputedStyle.radius + mtypes.Edges.left], 4
+    cmp dword [rax + mtypes.Node.style + mtypes.ComputedStyle.radius + mtypes.Edges.left], 5
     jne .fail
 
     lea rdi, [rip + ui_tree]
@@ -3222,9 +3222,9 @@ test_fix2a_suite:
     call node_ptr_by_id
     cmp dword [rax + mtypes.Node.style + mtypes.ComputedStyle.radius + mtypes.Edges.top], 0
     jne .fail
-    cmp dword [rax + mtypes.Node.style + mtypes.ComputedStyle.radius + mtypes.Edges.right], 4
+    cmp dword [rax + mtypes.Node.style + mtypes.ComputedStyle.radius + mtypes.Edges.right], 5
     jne .fail
-    cmp dword [rax + mtypes.Node.style + mtypes.ComputedStyle.radius + mtypes.Edges.bottom], 4
+    cmp dword [rax + mtypes.Node.style + mtypes.ComputedStyle.radius + mtypes.Edges.bottom], 5
     jne .fail
 
     // Render entire Fix 2A scene into fb_surf (also exercises UTF-8 ellipsis, icon: ModeButtons, .linked seams)
