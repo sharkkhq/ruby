@@ -1,5 +1,5 @@
-// tools/vopr/vopr_hooks.asm — Zero-Byte-On-Import Syscall Hook Bridge for VOPR-Emerald DST
-// Shared between `tools/vopr/shim/user/lib/system_calls.asm` (guest side) and `tools/vopr/sim_kernel.hydro` (host side).
+// tools/vapor/vapor_hooks.asm — Zero-Byte-On-Import Syscall Hook Bridge for VAPOR-Emerald DST
+// Shared between `tools/vapor/shim/user/lib/system_calls.asm` (guest side) and `tools/vapor/sim_kernel.hydro` (host side).
 // 100% PIC, supports `darwin_a64`, `sysv_x64`, `aapcs64`.
 
 if_arch x86

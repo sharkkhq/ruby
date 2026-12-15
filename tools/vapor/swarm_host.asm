@@ -1,4 +1,4 @@
-// tools/vopr/swarm_host.asm — Standalone Cross-OS Multi-Core QEMU Chaos Swarm Binary (`build/vopr-swarm`)
+// tools/vapor/swarm_host.asm — Standalone Cross-OS Multi-Core QEMU Chaos Swarm Binary (`build/vapor-swarm`)
 // Targets: `darwin_a64`, `sysv_x64`, `aapcs64`. Zero libc, zero linker, zero Python.
 
 if_abi darwin_a64
@@ -18,12 +18,12 @@ else
     import "std/os/time.asm" as ostime
 end
 import "std/crypto/sha256.asm" as sha
-import "tools/vopr/swarm_abi.asm" as sabi
-import "tools/vopr/swarm_core.asm" as swarm
+import "tools/vapor/swarm_abi.asm" as sabi
+import "tools/vapor/swarm_core.asm" as swarm
 
 ehdr:
 if_abi darwin_a64
-    emit mo_exe.hdr_minimal_bss(entry=host_start, file_end=file_end, bss_size=bss_end - bss_start, base=ehdr, text_end=file_end, uuid0=0x72706f76, uuid1=0x6177732d, uuid2=0x00006d72, uuid3=0x34366177)
+    emit mo_exe.hdr_minimal_bss(entry=host_start, file_end=file_end, bss_size=bss_end - bss_start, base=ehdr, text_end=file_end, uuid0=0x6f706176, uuid1=0x61777372, uuid2=0x00006d72, uuid3=0x34366177)
 else
     emit elf.elf64_wx_header(entry=host_start, base=ehdr, rx_size=text_end - ehdr, rw_off=text_end - ehdr, rw_vaddr=text_end, rw_filesz=0, rw_memsz=bss_end - bss_start)
 end
@@ -36,7 +36,7 @@ if_abi darwin_a64
         let a3 @ abi.arg3
         addr @a3, swarm_arena
     end
-    bl swarm.run_vopr_swarm
+    bl swarm.run_vapor_swarm
     b sabi.proc_exit
 elseif_arch aarch64
     ldr x0, [sp]
@@ -50,7 +50,7 @@ elseif_arch aarch64
         let a3 @ abi.arg3
         addr @a3, swarm_arena
     end
-    bl swarm.run_vopr_swarm
+    bl swarm.run_vapor_swarm
     b sabi.proc_exit
 elseif_arch x86
     mov rdi, qword [rsp]
@@ -58,7 +58,7 @@ elseif_arch x86
     lea rdx, [rsi + rdi * 8 + 8]
     and rsp, -16
     lea rcx, [rip + swarm_arena]
-    call swarm.run_vopr_swarm
+    call swarm.run_vapor_swarm
     mov rdi, rax
     call sabi.proc_exit
 end

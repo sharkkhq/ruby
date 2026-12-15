@@ -1,12 +1,12 @@
-// user/tests/vopr_udp_proto_test.asm — Standalone Dual-Arch EXE1 Reliable UDP + Storage Crash-Recovery Test
+// user/tests/vapor_udp_proto_test.asm — Standalone Dual-Arch EXE1 Reliable UDP + Storage Crash-Recovery Test
 // Pre-wired handles:
 //   Slot 0 = Self Proc, Slot 1 = Self VmSpace, Slot 2 = Owning Job,
-//   Slot 3 = H_NETD_CTL (OBJ_CHANNEL_END to netd / vopr-exe virtual UDP fabric),
+//   Slot 3 = H_NETD_CTL (OBJ_CHANNEL_END to netd / vapor-exe virtual UDP fabric),
 //   Slot 4 = optional H_OPT_LOG (OBJ_BYTE_STREAM),
-//   Slot 5 = optional H_SIM_STORAGE (OBJ_CHANNEL_END to vopr-exe crashable virtual storage)
+//   Slot 5 = optional H_SIM_STORAGE (OBJ_CHANNEL_END to vapor-exe crashable virtual storage)
 //
-// Proves end-to-end deterministic resilience under heavy VOPR fault injection
-// (--drop-pct 25 --reorder-pct 30 --dup-pct 20 --latency-ms 10 --clock-skew-ms 50 --crash-at-write 2):
+// Proves end-to-end deterministic resilience under heavy VAPOR fault injection
+// (--scenario vapor/examples/sandstorm_recovery.toml or --drop-pct 25 --reorder-pct 30 --dup-pct 20 --latency-ms 10 --clock-skew-ms 50 --crash-at-write 2):
 //   1. Pipelined reliable UDP (24 sequenced 64B messages, window=4) across 2 sockets using
 //      SYS_CLOCK_MONOTONIC / SYS_PORT_TIMER / SYS_PORT_WAIT — survives drops, reordering,
 //      duplication, latency, and clock skew cleanly; fails nonzero if delivery stalls (e.g. 100% drop).
@@ -58,15 +58,15 @@ VSTOR_REQ_SIZE  = 16
 VSTOR_RESP_SIZE = 24
 STOR_VAL_LEN    = 16
 
-MSG_PASS_LEN    = 74
-MSG_FAIL_LEN    = 32
+MSG_PASS_LEN    = 75
+MSG_FAIL_LEN    = 33
 
 region rodata, alloc, align=8
-    msg_pass:     byte "[VOPR_UDP_PROTO_TEST] PASS (24-msg reliable UDP + storage crash-recovery)\n"
-    msg_fail:     byte "[VOPR_UDP_PROTO_TEST] FAIL step="
-    val_durable:  byte "vopr-durable-v1", 0
-    val_unflush:  byte "vopr-unflushed!", 0
-    val_recover:  byte "vopr-recovered!", 0
+    msg_pass:     byte "[VAPOR_UDP_PROTO_TEST] PASS (24-msg reliable UDP + storage crash-recovery)\n"
+    msg_fail:     byte "[VAPOR_UDP_PROTO_TEST] FAIL step="
+    val_durable:  byte "vapor-durablev1", 0
+    val_unflush:  byte "vapor-unflushed", 0
+    val_recover:  byte "vapor-recovered", 0
 end
 
 region bss, write, nobits, align=16
@@ -1012,7 +1012,7 @@ _start:
             goto .all_pass
         end
 
-        // 2a. Write key=1 ("vopr-durable-v1") & SYNC to durable snapshot
+        // 2a. Write key=1 ("vapor-durablev1") & SYNC to durable snapshot
         a0 = VSTOR_OP_PUT
         a1 = 1
         addr @a2, val_durable
@@ -1035,7 +1035,7 @@ _start:
             invoke fail_exit
         end
 
-        // 2b. Write key=2 ("vopr-unflushed!") WITHOUT SYNC, then trigger/observe crash!
+        // 2b. Write key=2 ("vapor-unflushed") WITHOUT SYNC, then trigger/observe crash!
         a0 = VSTOR_OP_PUT
         a1 = 2
         addr @a2, val_unflush
@@ -1097,7 +1097,7 @@ _start:
             invoke fail_exit
         end
 
-        // 2d. Recovery replay: rewrite key=2 ("vopr-recovered!"), SYNC, and verify GET!
+        // 2d. Recovery replay: rewrite key=2 ("vapor-recovered"), SYNC, and verify GET!
         a0 = VSTOR_OP_PUT
         a1 = 2
         addr @a2, val_recover

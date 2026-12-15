@@ -1,4 +1,4 @@
-// tools/vopr/swarm_abi.asm — Cross-OS Process-Group Supervisor, APFS CoW clonefile & File I/O Helpers
+// tools/vapor/swarm_abi.asm — Cross-OS Process-Group Supervisor, APFS CoW clonefile & File I/O Helpers
 // Targets: `darwin_a64`, `sysv_x64`, `aapcs64`. Zero libc, zero Python, 0 bytes on import.
 
 if_abi darwin_a64

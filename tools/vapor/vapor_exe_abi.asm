@@ -1,4 +1,4 @@
-// tools/vopr/vopr_exe_abi.asm — Freestanding Native Linux x86_64 EXE1 Loader + Syscall User Dispatch Engine
+// tools/vapor/vapor_exe_abi.asm — Freestanding Native Linux x86_64 EXE1 Loader + Syscall User Dispatch Engine
 // Executes REAL UNMODIFIED Ruby `EXE1` binaries natively on host Linux x86_64 with:
 //   - Strict `exe/exe.asm` (`sgex.validate` + `EXE_VAL_F_CHECK_REL0`) validation & W^X `mprotect`
 //   - Guarded guest stack + synthetic RO `RubySysPage` at `SYSPAGE_VA = 0x7FFF_FFFF_0000` (ASLR-off safe!)
@@ -13,8 +13,8 @@ import "src/l0_abi/types.asm" as typ
 import "src/l0_abi/syspage.asm" as spg
 import "exe/abi/exe.asm" as exe
 import "exe/exe.asm" as sgex
-import "tools/vopr/vopr_hooks.asm" as vhooks
-import "tools/vopr/vopr_abi.asm" as vabi
+import "tools/vapor/vapor_hooks.asm" as vhooks
+import "tools/vapor/vapor_abi.asm" as vabi
 
 if_arch x86
     bits 64
@@ -107,7 +107,7 @@ assert ExeGuest.SIZE == 1008
 struct ExeHostPtrs, layout=c
     host_text_start: u64            // +0x00   ehdr (start of always_allow host .text)
     host_text_len:   u64            // +0x08   text_end - ehdr
-    fn_on_syscall:   u64            // +0x10   vopr_exe_on_syscall(guest, frame) -> yield_kind
+    fn_on_syscall:   u64            // +0x10   vapor_exe_on_syscall(guest, frame) -> yield_kind
 end
 assert ExeHostPtrs.SIZE == 24
 
@@ -194,7 +194,7 @@ if_arch x86
     // Synthetic RO RubySysPage Mapper at SYSPAGE_VA (ASLR-off / GDB Safe!)
     // ========================================================================
     // map_syspage() -> 0 on success, -errno on failure
-    // Caller (vopr_exe_host.asm) has already pivoted host RSP onto an mmap_anon stack
+    // Caller (vapor_exe_host.asm) has already pivoted host RSP onto an mmap_anon stack
     // and copied CLI args out of the initial Linux stack, so munmap(SYSPAGE_VA) on -EEXIST is 100% safe!
     align 4
     map_syspage:
@@ -688,7 +688,7 @@ if_arch x86
         mov qword [rsp + vhooks.SyscallFrame.ret0], 0
         mov qword [rsp + vhooks.SyscallFrame.ret1], 0
 
-        // Call Hydro callback: vopr_exe_on_syscall(rdi=guest, rsi=&frame) -> rax=yield_kind
+        // Call Hydro callback: vapor_exe_on_syscall(rdi=guest, rsi=&frame) -> rax=yield_kind
         mov rdi, rbx
         mov rsi, rsp
         mov r11, qword [rip + g_fn_dispatch]

@@ -1,5 +1,5 @@
-// tools/vopr/vopr_porygon.hydro — TigerBeetle-VOPR-Style Harsh Deterministic Compositor Simulator
-// Runs REAL unmodified `user/emerald/porygon/porygon.asm` inside `tools/vopr/sim_kernel.hydro`:
+// tools/vapor/vapor_porygon.hydro — VAPOR Deterministic Compositor Simulator
+// Runs REAL unmodified `user/emerald/porygon/porygon.asm` inside `tools/vapor/sim_kernel.hydro`:
 //   - 100% deterministic virtual time, virtual handles, 16 KiB-safe VMOs, async VBlank scanout
 //   - 22 combinatoric harsh chaos actions + OOM / ERR_AGAIN / PEER_CLOSED / hotplug / hostile client fuzz
 //   - 12 white-box + canary-pixel invariants checked at EVERY SYS_PORT_WAIT yield boundary
@@ -12,12 +12,12 @@ import "src/l0_abi/ipc_types.asm" as ipc
 import "user/lib/emerald/protocol.asm" as proto
 import "user/emerald/porygon/state.asm" as pstate
 import "user/emerald/porygon/anim.asm" as anim
-import "tools/vopr/vopr_hooks.asm" as vhooks
-import "tools/vopr/vopr_abi.asm" as vabi
-import "tools/vopr/sim_kernel.hydro" as sim
+import "tools/vapor/vapor_hooks.asm" as vhooks
+import "tools/vapor/vapor_abi.asm" as vabi
+import "tools/vapor/sim_kernel.hydro" as sim
 
 // ---- Static BSS Arena Layout (12 MiB zero-on-disk BSS per worker process) ----
-export const VOPR_ARENA_BYTES: u64 = 12582912
+export const VAPOR_ARENA_BYTES: u64 = 12582912
 
 const OFF_SIM_KERNEL:   u64 = 0
 const OFF_CHAN_POOL:    u64 = 262144        // 6 MiB ChanDir[80]
@@ -116,7 +116,7 @@ const MAX_SIM_CLIENTS:  u32 = 8
 const MAX_EV_OPS:       u32 = 512
 const MAX_DEDUP_SIGS:   u32 = 4096
 
-// ---- Verified CompositorState Field Offsets (asserted at assemble time in vopr_porygon_host.asm!) ----
+// ---- Verified CompositorState Field Offsets (asserted at assemble time in vapor_porygon_host.asm!) ----
 export const CS_SCANOUT_VA:           u64 = 0x010
 export const CS_PRESENT_SEQ:          u64 = 0x050
 export const CS_SCREEN_W:             u64 = 0x058
@@ -318,7 +318,7 @@ struct EpCtx
     shell_chan:        u32
     remote_chan:       i32
     remote_starve:     u32
-    profile:           u32     // Swarm chaos profile 0..4
+    profile:           u32     // VAPOR Move Swarm Profile: 0=Sandstorm, 1=ConfuseRay, 2=ThunderWave, 3=Toxic, 4=Whirlpool (verified by HealBell + Safeguard)
     baseline_vmos:     u32
     baseline_handles:  u32
     remote_attach_cnt: u32
@@ -1250,6 +1250,15 @@ region text
     // Deterministic Schedule Generator & Single-Episode Runner (Used by Burn & ddmin)
     // ========================================================================
 
+    function profile_move_name(profile: u32): *const u8
+        if profile == 1 then return "ConfuseRay"
+        elseif profile == 2 then return "ThunderWave"
+        elseif profile == 3 then return "Toxic"
+        elseif profile == 4 then return "Whirlpool"
+        end
+        return "Sandstorm"
+    end
+
     function gen_chaos_schedule(rng: *sim.Rng, ops: *EvOp, count: u32, enable_canary: u32, profile: u32)
         local i: u32 = 0
         while i < count do
@@ -1263,8 +1272,13 @@ region text
             elseif enable_canary ~= 0 and i == 4 then
                 ops[i].kind = EV_SCREENSHOT
             else
-                // Swarm-profile biased exploration (like TigerBeetle VOPR): each seed emphasizes
-                // high-value state x fault compound combinations while preserving full uniform coverage!
+                // VAPOR Move-biased swarm exploration:
+                //   profile 0 (Sandstorm)   : uniform compound chaos across all 33 compositor ops
+                //   profile 1 (ConfuseRay)  : targeted grab / snap / lock / peer-drop preemption
+                //   profile 2 (ThunderWave) : in-flight VBlank hotplug + OOM stall / resize_pending
+                //   profile 3 (Toxic)       : escalating DPMS lock cycle + Alt+Tab preempt + screenshot OOM
+                //   profile 4 (Whirlpool)   : remote stream partition / pool-swap / hotplug resync
+                // Every episode concludes with HealBell/Aromatherapy fault clearing + Safeguard invariant proof!
                 local bias: u64 = sim.rng_range(rng, 10)
                 if profile == 1 and bias < 4 then
                     ops[i].kind = EV_TARGETED_GRAB
@@ -2668,7 +2682,8 @@ region text
         local ob: OutBuf
         ob_init(&ob, arena_ptr(arena, OFF_OUT_BUF), CAP_OUT_BUF)
         ob_cstr(&ob, "signature = \""); ob_hex64(&ob, sig); ob_cstr(&ob, "\"\n")
-        ob_cstr(&ob, "target = \"vopr-porygon\"\n")
+        ob_cstr(&ob, "target = \"vapor-porygon\"\n")
+        ob_cstr(&ob, "move_profile = \""); ob_cstr(&ob, profile_move_name((seed % 5) as u32)); ob_cstr(&ob, "\"\n")
         ob_cstr(&ob, "seed = "); ob_u64(&ob, seed); ob_ch(&ob, 10)
         ob_cstr(&ob, "invariant_code = "); ob_u64(&ob, st.inv_code as u64); ob_ch(&ob, 10)
         ob_cstr(&ob, "invariant = \""); ob_cstr(&ob, inv_name(st.inv_code)); ob_cstr(&ob, "\"\n")
@@ -2677,7 +2692,7 @@ region text
         ob_cstr(&ob, "fail_op = \""); ob_cstr(&ob, ev_name(st.fail_ev_kind)); ob_cstr(&ob, "\"\n")
         ob_cstr(&ob, "orig_steps = "); ob_u64(&ob, op_count as u64); ob_ch(&ob, 10)
         ob_cstr(&ob, "min_steps = "); ob_u64(&ob, min_steps as u64); ob_ch(&ob, 10)
-        ob_cstr(&ob, "repro = \"./build/vopr-porygon --replay-seed "); ob_u64(&ob, seed)
+        ob_cstr(&ob, "repro = \"./build/vapor-porygon --replay-seed "); ob_u64(&ob, seed)
         if cfg.enable_canary ~= 0 then ob_cstr(&ob, " --canary") end
         ob_cstr(&ob, "\"\n")
         ob_cstr(&ob, "min_ops = [")
@@ -2726,7 +2741,7 @@ region text
 
         local ob: OutBuf
         ob_init(&ob, arena_ptr(arena, OFF_OUT_BUF), CAP_OUT_BUF)
-        ob_cstr(&ob, "target = \"vopr-porygon\"\n")
+        ob_cstr(&ob, "target = \"vapor-porygon\"\n")
         ob_cstr(&ob, "seeds = "); ob_u64(&ob, agg.seeds_run); ob_ch(&ob, 10)
         ob_cstr(&ob, "ops = "); ob_u64(&ob, agg.steps_total); ob_ch(&ob, 10)
         ob_cstr(&ob, "elapsed_ms = "); ob_u64(&ob, elapsed_ms); ob_ch(&ob, 10)
@@ -2850,14 +2865,14 @@ region text
         end
     end
 
-    export function run_vopr_porygon(argc: i64, argv: **const u8, arena: *u8, ptrs: *const PorygonPtrs): i64
+    export function run_vapor_porygon(argc: i64, argv: **const u8, arena: *u8, ptrs: *const PorygonPtrs): i64
         local cfg: CampaignCfg
         cfg.master_seed = 1337
         cfg.total_seeds = 200
         cfg.steps_per_seed = 80
         cfg.enable_canary = 0
         cfg.workers = 1
-        cfg.corpus_dir = "build/vopr"
+        cfg.corpus_dir = "build/vapor"
 
         local replay_mode: u32 = 0
         local replay_seed: u64 = 0
@@ -2910,7 +2925,7 @@ region text
             local ob: OutBuf
             ob_init(&ob, arena_ptr(arena, OFF_OUT_BUF), CAP_OUT_BUF)
             if inv == PINV_OK then
-                ob_cstr(&ob, "[VOPR-PORYGON REPLAY PASS] seed="); ob_u64(&ob, replay_seed)
+                ob_cstr(&ob, "[VAPOR-PORYGON REPLAY PASS] seed="); ob_u64(&ob, replay_seed)
                 ob_cstr(&ob, " steps="); ob_u64(&ob, orig_st.steps_run as u64)
                 ob_cstr(&ob, " frames="); ob_u64(&ob, orig_st.frames_composed)
                 ob_cstr(&ob, " combos="); ob_u64(&ob, popcount64(orig_st.combo_mask)); ob_ch(&ob, 47); ob_u64(&ob, PCOMBO_COUNT as u64); ob_ch(&ob, 10)
@@ -2920,7 +2935,7 @@ region text
             local min_s: u32 = minimize_failing_seed(&ctx, replay_seed, ops as *const EvOp, cfg.steps_per_seed, inv, orig_st.kviol_code)
             local sig: u64 = compute_sig_hash(inv, orig_st.kviol_code)
             write_bug_toml(arena, &cfg, sig, replay_seed, &orig_st, min_s)
-            ob_cstr(&ob, "[VOPR-PORYGON REPLAY FAIL] seed="); ob_u64(&ob, replay_seed)
+            ob_cstr(&ob, "[VAPOR-PORYGON REPLAY FAIL] seed="); ob_u64(&ob, replay_seed)
             ob_cstr(&ob, " sig="); ob_hex64(&ob, sig)
             ob_cstr(&ob, " inv="); ob_cstr(&ob, inv_name(inv))
             ob_cstr(&ob, " kviol="); ob_cstr(&ob, kviol_name(orig_st.kviol_code))
@@ -3075,11 +3090,11 @@ region text
         local ob: OutBuf
         ob_init(&ob, arena_ptr(arena, OFF_OUT_BUF), CAP_OUT_BUF)
         if agg.failures_total > 0 then
-            ob_cstr(&ob, "[VOPR-PORYGON FAIL] ")
+            ob_cstr(&ob, "[VAPOR-PORYGON FAIL] ")
         elseif cov_fail then
-            ob_cstr(&ob, "[VOPR-PORYGON COVERAGE FLOOR FAIL] ")
+            ob_cstr(&ob, "[VAPOR-PORYGON COVERAGE FLOOR FAIL] ")
         else
-            ob_cstr(&ob, "[VOPR-PORYGON PASS] ")
+            ob_cstr(&ob, "[VAPOR-PORYGON PASS] ")
         end
         ob_cstr(&ob, "seeds="); ob_u64(&ob, agg.seeds_run)
         ob_cstr(&ob, " workers="); ob_u64(&ob, cfg.workers as u64)

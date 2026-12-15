@@ -1,4 +1,4 @@
-// tools/vopr/sim_kernel.hydro — Freestanding Deterministic Virtual Kernel for VOPR-Emerald DST
+// tools/vapor/sim_kernel.hydro — Freestanding Deterministic Virtual Kernel for VAPOR-Emerald DST
 // Runs REAL unmodified Ruby userspace binaries (`porygon.asm`, `remote.asm`) on host CPU
 // (`darwin_a64`, `sysv_x64`, `aapcs64`) with 100% deterministic virtual time, virtual handles,
 // 16 KiB-safe mmap/mprotect VMOs, async VBlank scanout poisoning, OOM/ERR_AGAIN/TOCTOU faults,
@@ -11,8 +11,8 @@ import "src/l0_abi/ipc_types.asm" as ipc
 import "src/l0_abi/dev_types.asm" as devt
 import "src/l0_abi/syscalls.asm" as sc
 import "src/l0_abi/errors.asm" as err
-import "tools/vopr/vopr_hooks.asm" as vhooks
-import "tools/vopr/vopr_abi.asm" as vabi
+import "tools/vapor/vapor_hooks.asm" as vhooks
+import "tools/vapor/vapor_abi.asm" as vabi
 
 export const MAX_HANDLES:     u32 = 128
 export const MAX_VMOS:        u32 = 96
@@ -39,7 +39,7 @@ export const KVIOL_UNHANDLED_SYSCALL:  u32 = 6
 export const KVIOL_DOUBLE_FREE_BACK:   u32 = 7
 export const KVIOL_DEADLOCK:           u32 = 8
 
-// ---- SUD Deferred Yield Kinds (for tools/vopr/vopr_exe_abi.asm) ----
+// ---- SUD Deferred Yield Kinds (for tools/vapor/vapor_exe_abi.asm) ----
 export const YIELD_NONE:               u32 = 0
 export const YIELD_PORT_WAIT:          u32 = 1
 export const YIELD_THREAD_YIELD:       u32 = 2
@@ -248,7 +248,7 @@ export struct SimKernel
     backings:            [32]BackingSlot
     ios:                 [8]IoInFlight
 
-    // ---- Extended VOPR-EXE fields (strictly appended to preserve all existing offsets!) ----
+    // ---- Extended VAPOR-EXE fields (strictly appended to preserve all existing offsets!) ----
     allow_guest_exit:    u32        // 0 = daemon mode (KVIOL_GUEST_EXITED), 1 = clean EXE1 exit
     sud_mode:            u32        // 0 = direct coro_switch, 1 = SUD deferred trampoline yield
     yield_kind:          u32        // YIELD_* (0=none, 1=PORT_WAIT, 2=THREAD_YIELD, 3=EXIT)
@@ -260,6 +260,7 @@ export struct SimKernel
     reserved_vas:        [16]u64
     reserved_lens:       [16]u64
     wait_deadline_ns:    u64        // 0 = infinite PORT_WAIT; >0 = host now_ns deadline for timed PORT_WAIT
+    last_mono_ns:        u64        // monotonic floor preserving CLOCK_MONOTONIC across TrickRoom skew
 end
 
 // Arena requirements for ChanDir[80] + Stream[16]
@@ -599,7 +600,13 @@ region text
     function guest_mono_ns(sk: *SimKernel): u64
         local v: i64 = (sk.now_ns as i64) + sk.clock_skew_ns
         if v < 1000 then v = 1000 end
-        return v as u64
+        local uv: u64 = v as u64
+        if uv < sk.last_mono_ns then
+            uv = sk.last_mono_ns
+        else
+            sk.last_mono_ns = uv
+        end
+        return uv
     end
 
     export function sim_wire_exe_slots(sk: *SimKernel, netd_chan_idx: i32, log_stream_idx: i32, stor_chan_idx: i32)
@@ -1115,7 +1122,7 @@ region text
     end
 
     // ========================================================================
-    // Guest Syscall & Clock Dispatch (Called From tools/vopr/shim/user/lib/system_calls.asm)
+    // Guest Syscall & Clock Dispatch (Called From tools/vapor/shim/user/lib/system_calls.asm)
     // ========================================================================
 
     function check_tick_fuel(sk: *SimKernel, sys_num: u32): bool

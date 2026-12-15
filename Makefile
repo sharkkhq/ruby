@@ -72,10 +72,10 @@ HTTP_ARM64       := $(BUILD_DIR)/arm64/http.exe
 REMOTE_X64       := $(BUILD_DIR)/x64/remote.exe
 REMOTE_ARM64     := $(BUILD_DIR)/arm64/remote.exe
 REMOTE_TOOL      := $(BUILD_DIR)/remote-tool
-VOPR_PORYGON     := $(BUILD_DIR)/vopr-porygon
-VOPR_REMOTE      := $(BUILD_DIR)/vopr-remote
-VOPR_EXE         := $(BUILD_DIR)/vopr-exe
-VOPR_SWARM       := $(BUILD_DIR)/vopr-swarm
+VAPOR_PORYGON    := $(BUILD_DIR)/vapor-porygon
+VAPOR_REMOTE     := $(BUILD_DIR)/vapor-remote
+VAPOR_EXE        := $(BUILD_DIR)/vapor-exe
+VAPOR_SWARM      := $(BUILD_DIR)/vapor-swarm
 ROOTS_RPKI       := $(BUILD_DIR)/roots.rpki
 STORAGE_X64      := $(BUILD_DIR)/x64/storage.exe
 STORAGE_ARM64    := $(BUILD_DIR)/arm64/storage.exe
@@ -215,7 +215,7 @@ export SAPPHIRE KYOGRE HYDRO HOST_ABI OVMF_CODE OVMF_VARS AAVMF_CODE AAVMF_VARS 
 KAHLUA_SENTINEL  := user/kahlua/kahlua/lib.asm
 ESPRESSO_SENTINEL := user/espresso/espresso/lib.asm
 
-.PHONY: all doctor check-toolchain update-status kernel direct uefi pxe-stage test-pxe user initrd check lint wx run run-gui fonts icons test-gfx test-gpu-compositor test-font test-glyf test-gimg test-pack test-gcheck test-signer test-drivers test-baremetal-drivers test-igb test-r8169 test-xhci-usb test-disp-intel test-audio test-fat32 test-volumes test-fullstack-driver-swap test-iommu test-live-update test-vex test-phase1 test-milotic test-porygon test-emerald test-console test-kahlua test-espresso test-ai test-network test-http test-live-llm test-gfs test-gfs-unit test-gfs-exec test-remote-unit test-remote test-remote-diff test-emerald-fuzz test-vopr-fast test-vopr-exe vopr-burn test-vopr-swarm vopr-burn-all test-tls test-panes test-reclaim test-hw-stress test-sec test-update-kernel test-k3 test-k4-baremetal test-m0 test-m0-neg test-m1 test-m2 test-m3 test-m4 test-m5 test-m6 test-m7 clean
+.PHONY: all doctor check-toolchain update-status kernel direct uefi pxe-stage test-pxe user initrd check lint wx run run-gui fonts icons test-gfx test-gpu-compositor test-font test-glyf test-gimg test-pack test-gcheck test-signer test-drivers test-baremetal-drivers test-igb test-r8169 test-xhci-usb test-disp-intel test-audio test-fat32 test-volumes test-fullstack-driver-swap test-iommu test-live-update test-vex test-phase1 test-milotic test-porygon test-emerald test-console test-kahlua test-espresso test-ai test-network test-http test-live-llm test-gfs test-gfs-unit test-gfs-exec test-remote-unit test-remote test-remote-diff test-emerald-fuzz test-vapor-fast test-vapor-exe vapor-burn test-vapor-swarm vapor-burn-all test-tls test-panes test-reclaim test-hw-stress test-sec test-update-kernel test-k3 test-k4-baremetal test-m0 test-m0-neg test-m1 test-m2 test-m3 test-m4 test-m5 test-m6 test-m7 clean
 
 all: kernel direct uefi initrd $(HELLO_X64) $(HELLO_ARM64) $(INFO_X64) $(INFO_ARM64)
 
@@ -599,47 +599,47 @@ $(GFS_TOOL): user/gfs/cli/gfs_host.asm user/gfs/cli/host_io.asm user/gfs/cli/cli
 $(REMOTE_TOOL): user/remote/cli/remote_host.asm user/remote/cli/host_io.asm user/remote/cli/cli_core.asm user/remote/rdes_core.asm user/remote/rdes_proto.asm user/lib/emerald/protocol.asm $(KAHLUA_SENTINEL) $(wildcard user/kahlua/kahlua/*.asm) | $(BUILD_DIR)
 	$(BUILD_HOST_BIN)
 
-tools/vopr/sim_kernel.asm: tools/vopr/sim_kernel.hydro tools/vopr/vopr_hooks.asm tools/vopr/vopr_abi.asm $(wildcard src/l0_abi/*.asm)
+tools/vapor/sim_kernel.asm: tools/vapor/sim_kernel.hydro tools/vapor/vapor_hooks.asm tools/vapor/vapor_abi.asm $(wildcard src/l0_abi/*.asm)
 	$(HYDRO) compile -t portable -I . -I $(SAPPHIRE_ROOT) $< -o $@
 
-tools/vopr/vopr_porygon.asm: tools/vopr/vopr_porygon.hydro tools/vopr/sim_kernel.hydro tools/vopr/vopr_hooks.asm tools/vopr/vopr_abi.asm user/lib/emerald/protocol.asm user/emerald/porygon/state.asm user/emerald/porygon/anim.asm
+tools/vapor/vapor_porygon.asm: tools/vapor/vapor_porygon.hydro tools/vapor/sim_kernel.hydro tools/vapor/vapor_hooks.asm tools/vapor/vapor_abi.asm user/lib/emerald/protocol.asm user/emerald/porygon/state.asm user/emerald/porygon/anim.asm
 	$(HYDRO) compile -t portable -I . -I $(SAPPHIRE_ROOT) $< -o $@
 
-tools/vopr/vopr_remote.asm: tools/vopr/vopr_remote.hydro tools/vopr/sim_kernel.hydro tools/vopr/vopr_hooks.asm tools/vopr/vopr_abi.asm user/lib/network_messages.asm user/lib/emerald/protocol.asm user/remote/rdes_proto.asm user/remote/rdes_core.asm
+tools/vapor/vapor_remote.asm: tools/vapor/vapor_remote.hydro tools/vapor/sim_kernel.hydro tools/vapor/vapor_hooks.asm tools/vapor/vapor_abi.asm user/lib/network_messages.asm user/lib/emerald/protocol.asm user/remote/rdes_proto.asm user/remote/rdes_core.asm
 	$(HYDRO) compile -t portable -I . -I $(SAPPHIRE_ROOT) $< -o $@
 
-$(BUILD_DIR)/vopr_porygon_guest.asm: user/emerald/porygon/porygon.asm | $(BUILD_DIR)
+$(BUILD_DIR)/vapor_porygon_guest.asm: user/emerald/porygon/porygon.asm | $(BUILD_DIR)
 	sed -e '/^export _start$$/d' -e 's/^region rodata, alloc, align=8$$/region rodata, align=8/' -e 's/^region bss, write, nobits, align=16$$/region bss, nobits, align=16/' -e 's/^region text, exec, align=16$$/region text, align=16/' $< > $@
 
-$(BUILD_DIR)/vopr_remote_guest.asm: user/remote/remote.asm | $(BUILD_DIR)
+$(BUILD_DIR)/vapor_remote_guest.asm: user/remote/remote.asm | $(BUILD_DIR)
 	sed -e '/^export _start$$/d' $< > $@
 
-$(VOPR_PORYGON): tools/vopr/vopr_porygon_host.asm tools/vopr/vopr_porygon.asm tools/vopr/sim_kernel.asm tools/vopr/vopr_hooks.asm tools/vopr/vopr_abi.asm tools/vopr/shim/user/lib/system_calls.asm $(BUILD_DIR)/vopr_porygon_guest.asm $(wildcard user/emerald/porygon/*.asm) | $(BUILD_DIR)
-	$(KYOGRE) build --target $(HOST_ABI) -I tools/vopr/shim -I . -m $@.map -o $@ $<
+$(VAPOR_PORYGON): tools/vapor/vapor_porygon_host.asm tools/vapor/vapor_porygon.asm tools/vapor/sim_kernel.asm tools/vapor/vapor_hooks.asm tools/vapor/vapor_abi.asm tools/vapor/shim/user/lib/system_calls.asm $(BUILD_DIR)/vapor_porygon_guest.asm $(wildcard user/emerald/porygon/*.asm) | $(BUILD_DIR)
+	$(KYOGRE) build --target $(HOST_ABI) -I tools/vapor/shim -I . -m $@.map -o $@ $<
 	@if [ "$(HOST_ABI)" = "darwin_a64" ]; then codesign -s - -f -i $(notdir $@) $@ >/dev/null 2>&1; fi
 	@chmod +x $@
 
-$(VOPR_REMOTE): tools/vopr/vopr_remote_host.asm tools/vopr/vopr_remote.asm tools/vopr/sim_kernel.asm tools/vopr/vopr_hooks.asm tools/vopr/vopr_abi.asm tools/vopr/shim/user/lib/system_calls.asm $(BUILD_DIR)/vopr_remote_guest.asm user/remote/rdes_core.asm user/remote/rdes_proto.asm | $(BUILD_DIR)
-	$(KYOGRE) build --target $(HOST_ABI) -I tools/vopr/shim -I . -m $@.map -o $@ $<
+$(VAPOR_REMOTE): tools/vapor/vapor_remote_host.asm tools/vapor/vapor_remote.asm tools/vapor/sim_kernel.asm tools/vapor/vapor_hooks.asm tools/vapor/vapor_abi.asm tools/vapor/shim/user/lib/system_calls.asm $(BUILD_DIR)/vapor_remote_guest.asm user/remote/rdes_core.asm user/remote/rdes_proto.asm | $(BUILD_DIR)
+	$(KYOGRE) build --target $(HOST_ABI) -I tools/vapor/shim -I . -m $@.map -o $@ $<
 	@if [ "$(HOST_ABI)" = "darwin_a64" ]; then codesign -s - -f -i $(notdir $@) $@ >/dev/null 2>&1; fi
 	@chmod +x $@
 
-tools/vopr/vopr_exe.asm: tools/vopr/vopr_exe.hydro tools/vopr/sim_kernel.hydro tools/vopr/vopr_exe_abi.asm tools/vopr/vopr_abi.asm user/lib/network_messages.asm $(wildcard src/l0_abi/*.asm)
-	$(HYDRO) compile -t portable -I . -I $(SAPPHIRE_ROOT) $< -o $@
+tools/vapor/vapor_exe.asm: tools/vapor/vapor_exe.hydro tools/vapor/sim_kernel.hydro tools/vapor/vapor_exe_abi.asm tools/vapor/vapor_abi.asm user/lib/network_messages.asm $(wildcard vapor/vapor/*.asm) $(wildcard src/l0_abi/*.asm)
+	$(HYDRO) compile -t portable -I . -I vapor -I $(SAPPHIRE_ROOT) $< -o $@
 
-$(VOPR_EXE): tools/vopr/vopr_exe_host.asm tools/vopr/vopr_exe.asm tools/vopr/sim_kernel.asm tools/vopr/vopr_exe_abi.asm tools/vopr/vopr_abi.asm $(wildcard exe/*.asm exe/abi/*.asm) | $(BUILD_DIR)
+$(VAPOR_EXE): tools/vapor/vapor_exe_host.asm tools/vapor/vapor_exe.asm tools/vapor/sim_kernel.asm tools/vapor/vapor_exe_abi.asm tools/vapor/vapor_abi.asm $(wildcard vapor/vapor/*.asm) $(wildcard exe/*.asm exe/abi/*.asm) | $(BUILD_DIR)
 	$(BUILD_HOST_BIN)
 
-$(BUILD_DIR)/x64/vopr_udp_proto_test.exe: user/tests/vopr_udp_proto_test.asm user/lib/system_calls.asm user/lib/network_messages.asm $(wildcard src/l0_abi/*.asm) | $(BUILD_DIR)
+$(BUILD_DIR)/x64/vapor_udp_proto_test.exe: user/tests/vapor_udp_proto_test.asm user/lib/system_calls.asm user/lib/network_messages.asm $(wildcard src/l0_abi/*.asm) | $(BUILD_DIR)
 	$(BUILD_USER_X64)
 
-$(BUILD_DIR)/arm64/vopr_udp_proto_test.exe: user/tests/vopr_udp_proto_test.asm user/lib/system_calls.asm user/lib/network_messages.asm $(wildcard src/l0_abi/*.asm) | $(BUILD_DIR)
+$(BUILD_DIR)/arm64/vapor_udp_proto_test.exe: user/tests/vapor_udp_proto_test.asm user/lib/system_calls.asm user/lib/network_messages.asm $(wildcard src/l0_abi/*.asm) | $(BUILD_DIR)
 	$(BUILD_USER_ARM64)
 
-tools/vopr/swarm_core.asm: tools/vopr/swarm_core.hydro tools/vopr/swarm_abi.asm
+tools/vapor/swarm_core.asm: tools/vapor/swarm_core.hydro tools/vapor/swarm_abi.asm
 	$(HYDRO) compile -t portable -I . -I $(SAPPHIRE_ROOT) $< -o $@
 
-$(VOPR_SWARM): tools/vopr/swarm_host.asm tools/vopr/swarm_core.asm tools/vopr/swarm_abi.asm | $(BUILD_DIR)
+$(VAPOR_SWARM): tools/vapor/swarm_host.asm tools/vapor/swarm_core.asm tools/vapor/swarm_abi.asm | $(BUILD_DIR)
 	$(BUILD_HOST_BIN)
 
 $(SIGNER_X64): user/signer/signer.asm $(wildcard exe/*.asm exe/abi/*.asm) user/lib/system_calls.asm $(wildcard src/l0_abi/*.asm) $(GCHECK_TOOL) | $(BUILD_DIR)
@@ -1410,40 +1410,45 @@ test-emerald-fuzz: $(REMOTE_TOOL) direct initrd $(DISK_IMG_X64) $(DISK_IMG_ARM64
 	sleep 1.0; \
 	./$(REMOTE_TOOL) fuzz --seed $(FUZZ_SEED) --steps $(FUZZ_STEPS) --port 17076
 
-VOPR_WORKERS  ?= 10
-VOPR_SEEDS    ?= 1000
-VOPR_STEPS    ?= 100
-SWARM_SLOTS   ?= 4
+VAPOR_WORKERS  ?= 10
+VAPOR_SEEDS    ?= 1000
+VAPOR_STEPS    ?= 100
+SWARM_SLOTS    ?= 4
 SWARM_EPISODES ?= 8
-SWARM_STEPS   ?= 30
+SWARM_STEPS    ?= 30
 
-test-vopr-fast: $(VOPR_PORYGON) $(VOPR_REMOTE)
-	./$(VOPR_PORYGON) --seeds 100 --steps 80 --workers $(VOPR_WORKERS)
-	./$(VOPR_REMOTE)  --seeds 100 --steps 80 --workers $(VOPR_WORKERS)
+test-vapor-fast: $(VAPOR_PORYGON) $(VAPOR_REMOTE)
+	./$(VAPOR_PORYGON) --seeds 100 --steps 80 --workers $(VAPOR_WORKERS)
+	./$(VAPOR_REMOTE)  --seeds 100 --steps 80 --workers $(VAPOR_WORKERS)
 
-test-vopr-exe: $(VOPR_EXE) $(HELLO_X64) $(BUILD_DIR)/x64/udp_loopback_test.exe $(BUILD_DIR)/x64/vopr_udp_proto_test.exe $(BUILD_DIR)/arm64/vopr_udp_proto_test.exe $(GCHECK_TOOL)
-	./$(GCHECK_TOOL) exe --arch x86_64 --kind user $(BUILD_DIR)/x64/vopr_udp_proto_test.exe
-	./$(GCHECK_TOOL) exe --arch aarch64 --kind user $(BUILD_DIR)/arm64/vopr_udp_proto_test.exe
-	./$(VOPR_EXE) --bin $(HELLO_X64) --seed 1
-	./$(VOPR_EXE) --bin $(BUILD_DIR)/x64/udp_loopback_test.exe --seed 42
-	@H1=$$(./$(VOPR_EXE) --bin $(BUILD_DIR)/x64/vopr_udp_proto_test.exe --seed 1337 --drop-pct 25 --reorder-pct 30 --dup-pct 20 --latency-ms 10 --clock-skew-ms 50); \
+test-vapor-exe: $(VAPOR_EXE) $(HELLO_X64) $(BUILD_DIR)/x64/udp_loopback_test.exe $(BUILD_DIR)/x64/vapor_udp_proto_test.exe $(BUILD_DIR)/arm64/vapor_udp_proto_test.exe $(GCHECK_TOOL)
+	./$(GCHECK_TOOL) exe --arch x86_64 --kind user $(BUILD_DIR)/x64/vapor_udp_proto_test.exe
+	./$(GCHECK_TOOL) exe --arch aarch64 --kind user $(BUILD_DIR)/arm64/vapor_udp_proto_test.exe
+	./$(VAPOR_EXE) --bin $(HELLO_X64) --seed 1
+	./$(VAPOR_EXE) --bin $(BUILD_DIR)/x64/udp_loopback_test.exe --seed 42
+	@H1=$$(./$(VAPOR_EXE) --bin $(BUILD_DIR)/x64/vapor_udp_proto_test.exe --seed 1337 --drop-pct 25 --reorder-pct 30 --dup-pct 20 --latency-ms 10 --clock-skew-ms 50); \
 	echo "$$H1"; \
-	H2=$$(./$(VOPR_EXE) --bin $(BUILD_DIR)/x64/vopr_udp_proto_test.exe --seed 1337 --drop-pct 25 --reorder-pct 30 --dup-pct 20 --latency-ms 10 --clock-skew-ms 50); \
+	H2=$$(./$(VAPOR_EXE) --bin $(BUILD_DIR)/x64/vapor_udp_proto_test.exe --seed 1337 --drop-pct 25 --reorder-pct 30 --dup-pct 20 --latency-ms 10 --clock-skew-ms 50); \
 	test "$$H1" = "$$H2" || { echo "[FAIL] non-deterministic replay: $$H1 != $$H2"; exit 1; }
-	./$(VOPR_EXE) --bin $(BUILD_DIR)/x64/vopr_udp_proto_test.exe --seed 1 --seeds 20 --drop-pct 20 --reorder-pct 25 --dup-pct 15 --latency-ms 8 --clock-skew-ms 40
-	./$(VOPR_EXE) --bin $(BUILD_DIR)/x64/vopr_udp_proto_test.exe --seed 1337 --drop-pct 25 --reorder-pct 30 --dup-pct 20 --latency-ms 10 --clock-skew-ms 50 --crash-at-write 2
-	@if ./$(VOPR_EXE) --bin $(BUILD_DIR)/x64/vopr_udp_proto_test.exe --seed 1337 --expect-exit 99 >/dev/null 2>&1; then \
+	./$(VAPOR_EXE) --bin $(BUILD_DIR)/x64/vapor_udp_proto_test.exe --seed 1 --seeds 20 --drop-pct 20 --reorder-pct 25 --dup-pct 15 --latency-ms 8 --clock-skew-ms 40
+	./$(VAPOR_EXE) --bin $(BUILD_DIR)/x64/vapor_udp_proto_test.exe --seed 1337 --drop-pct 25 --reorder-pct 30 --dup-pct 20 --latency-ms 10 --clock-skew-ms 50 --crash-at-write 2
+	@S1=$$(./$(VAPOR_EXE) --bin $(BUILD_DIR)/x64/vapor_udp_proto_test.exe --scenario vapor/examples/sandstorm_recovery.toml); \
+	echo "$$S1"; \
+	S2=$$(setarch x86_64 -R ./$(VAPOR_EXE) --bin $(BUILD_DIR)/x64/vapor_udp_proto_test.exe --scenario vapor/examples/sandstorm_recovery.toml); \
+	test "$$S1" = "$$S2" || { echo "[FAIL] non-deterministic scenario replay across ASLR: $$S1 != $$S2"; exit 1; }
+	./$(VAPOR_EXE) --bin $(BUILD_DIR)/x64/vapor_udp_proto_test.exe --seed 777 --move Sandstorm --move TrickRoom --move HealBell
+	@if ./$(VAPOR_EXE) --bin $(BUILD_DIR)/x64/vapor_udp_proto_test.exe --seed 1337 --expect-exit 99 >/dev/null 2>&1; then \
 		echo "[FAIL] expected nonzero exit code on mismatch"; exit 1; \
 	fi
 
-vopr-burn: $(VOPR_PORYGON) $(VOPR_REMOTE)
-	./$(VOPR_PORYGON) --seeds $(VOPR_SEEDS) --steps $(VOPR_STEPS) --workers $(VOPR_WORKERS)
-	./$(VOPR_REMOTE)  --seeds $(VOPR_SEEDS) --steps $(VOPR_STEPS) --workers $(VOPR_WORKERS)
+vapor-burn: $(VAPOR_PORYGON) $(VAPOR_REMOTE)
+	./$(VAPOR_PORYGON) --seeds $(VAPOR_SEEDS) --steps $(VAPOR_STEPS) --workers $(VAPOR_WORKERS)
+	./$(VAPOR_REMOTE)  --seeds $(VAPOR_SEEDS) --steps $(VAPOR_STEPS) --workers $(VAPOR_WORKERS)
 
-test-vopr-swarm: $(VOPR_SWARM) $(REMOTE_TOOL) $(GFS_TOOL) direct initrd $(DISK_IMG_X64) $(DISK_IMG_ARM64)
-	./$(VOPR_SWARM) --slots $(SWARM_SLOTS) --episodes $(SWARM_EPISODES) --steps $(SWARM_STEPS)
+test-vapor-swarm: $(VAPOR_SWARM) $(REMOTE_TOOL) $(GFS_TOOL) direct initrd $(DISK_IMG_X64) $(DISK_IMG_ARM64)
+	./$(VAPOR_SWARM) --slots $(SWARM_SLOTS) --episodes $(SWARM_EPISODES) --steps $(SWARM_STEPS)
 
-vopr-burn-all: vopr-burn test-vopr-swarm
+vapor-burn-all: vapor-burn test-vapor-swarm
 
 test-tls: check direct initrd
 	$(PYTHON) tools/ci/test_tls_host.py

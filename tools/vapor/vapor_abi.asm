@@ -1,5 +1,5 @@
-// tools/vopr/vopr_abi.asm — Cross-OS Cooperative Coroutines, 16 KiB-Safe mmap/mprotect,
-// Multi-Core Process Pool Helpers & SHA-256 for VOPR-Emerald DST
+// tools/vapor/vapor_abi.asm — Cross-OS Cooperative Coroutines, 16 KiB-Safe mmap/mprotect,
+// Multi-Core Process Pool Helpers & SHA-256 for VAPOR-Emerald DST
 // Targets: `darwin_a64`, `sysv_x64`, `aapcs64`. Zero libc, zero linker, 0 bytes on import.
 
 if_abi darwin_a64

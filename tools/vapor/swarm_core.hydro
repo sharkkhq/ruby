@@ -1,11 +1,11 @@
-// tools/vopr/swarm_core.hydro — Zero-Python Multi-Core QEMU Chaos Swarm Orchestrator (Tier 2 VOPR-Emerald)
+// tools/vapor/swarm_core.hydro — Zero-Python Multi-Core QEMU Chaos Swarm Orchestrator (Tier 2 VAPOR-Emerald)
 // Runs parallel QEMU VMs (`aarch64` HVF + `x86_64` TCG) on APFS CoW `clonefile` scratch GFS disks,
-// drives full-stack Kahlua chaos scenarios (`vopr_desktop_chaos.lua`, `vopr_idle_audit.lua`,
-// `vopr_transport_faults.lua`, `remote-tool fuzz`), tests sudden `SIGKILL` GFS crash-consistency
+// drives full-stack Kahlua chaos scenarios (`vapor_desktop_chaos.lua`, `vapor_idle_audit.lua`,
+// `vapor_transport_faults.lua`, `remote-tool fuzz`), tests sudden `SIGKILL` GFS crash-consistency
 // (`gfs-tool verify` + cold reboot survival), scans serial logs for panics, enforces zero-orphan
 // process-group cleanup (`kill(-pgid, SIGKILL)`), and writes unified atomic `status.toml` + `bugs/<sig>/bug.toml`.
 
-import "tools/vopr/swarm_abi.asm" as sabi
+import "tools/vapor/swarm_abi.asm" as sabi
 
 export const SWARM_ARENA_BYTES: u64 = 4194304 // 4 MiB BSS arena
 
@@ -195,9 +195,9 @@ region text
     end
 
     function scen_name(s: u32): *const u8
-        if s == SCEN_DESKTOP then return "vopr_desktop_chaos"
-        elseif s == SCEN_IDLE then return "vopr_idle_audit"
-        elseif s == SCEN_FAULTS then return "vopr_transport_faults"
+        if s == SCEN_DESKTOP then return "vapor_desktop_chaos"
+        elseif s == SCEN_IDLE then return "vapor_idle_audit"
+        elseif s == SCEN_FAULTS then return "vapor_transport_faults"
         end
         return "remote_fuzz"
     end
@@ -380,11 +380,11 @@ region text
         else
             argv[ac] = "run"; ac += 1
             if st.scen == SCEN_DESKTOP then
-                argv[ac] = "user/remote/scenarios/vopr_desktop_chaos.lua"; ac += 1
+                argv[ac] = "user/remote/scenarios/vapor_desktop_chaos.lua"; ac += 1
             elseif st.scen == SCEN_IDLE then
-                argv[ac] = "user/remote/scenarios/vopr_idle_audit.lua"; ac += 1
+                argv[ac] = "user/remote/scenarios/vapor_idle_audit.lua"; ac += 1
             else
-                argv[ac] = "user/remote/scenarios/vopr_transport_faults.lua"; ac += 1
+                argv[ac] = "user/remote/scenarios/vapor_transport_faults.lua"; ac += 1
             end
         end
         argv[ac] = "--port"; ac += 1
@@ -624,7 +624,7 @@ region text
         st.phase = 0
     end
 
-    export function run_vopr_swarm(argc: i64, argv: **const u8, envp: **const u8, arena: *u8): i64
+    export function run_vapor_swarm(argc: i64, argv: **const u8, envp: **const u8, arena: *u8): i64
         local cfg: SwarmCfg
         cfg.master_seed = 1337
         cfg.total_episodes = 4
@@ -633,7 +633,7 @@ region text
         cfg.arch_mode = 0
         cfg.crash_gfs = 1
         cfg.base_port = 17100
-        cfg.out_dir = "build/vopr/swarm"
+        cfg.out_dir = "build/vapor/swarm"
         cfg.qemu_a64 = "/opt/homebrew/bin/qemu-system-aarch64"
         cfg.qemu_x64 = "/opt/homebrew/bin/qemu-system-x86_64"
         if not sabi.file_exists(cfg.qemu_a64) then cfg.qemu_a64 = "/usr/bin/qemu-system-aarch64" end
@@ -672,7 +672,7 @@ region text
         end
 
         // Ensure output & per-slot directories exist
-        sabi.mkdir_one("build/vopr")
+        sabi.mkdir_one("build/vapor")
         sabi.mkdir_one(cfg.out_dir)
 
         local s: u32 = 0
@@ -830,7 +830,7 @@ region text
 
         local ob: OutBuf
         ob_init(&ob, arena_ptr(arena, OFF_OUT_BUF), CAP_OUT_BUF)
-        if totals.episodes_failed > 0 then ob_cstr(&ob, "[VOPR-SWARM FAIL] ") else ob_cstr(&ob, "[VOPR-SWARM PASS] ") end
+        if totals.episodes_failed > 0 then ob_cstr(&ob, "[VAPOR-SWARM FAIL] ") else ob_cstr(&ob, "[VAPOR-SWARM PASS] ") end
         ob_cstr(&ob, "episodes="); ob_u64(&ob, totals.episodes_done as u64)
         ob_cstr(&ob, " passed="); ob_u64(&ob, totals.episodes_passed as u64)
         ob_cstr(&ob, " failed="); ob_u64(&ob, totals.episodes_failed as u64)

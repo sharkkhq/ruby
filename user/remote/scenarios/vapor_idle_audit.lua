@@ -1,5 +1,5 @@
--- user/remote/scenarios/vopr_idle_audit.lua
--- Live bare-metal 0% Idle CPU proof for Tier 2 VOPR-Swarm.
+-- user/remote/scenarios/vapor_idle_audit.lua
+-- Live bare-metal 0% Idle CPU proof for Tier 2 VAPOR-Swarm.
 -- Triggers animations + popover + screenshot, waits for idle, sleeps 1.5s quietly,
 -- and asserts that Porygon emits ZERO spurious frames during quiet idle (no runaway timers!).
 
@@ -30,4 +30,4 @@ local delta = st_q1.frame_seq - st_q0.frame_seq
 assert(delta <= 2, "0% IDLE CPU BREACH: frame_seq advanced by " .. tostring(delta) .. " during 1.5s quiet idle!")
 desktop.assert_invariants()
 desktop.close()
-print("[VOPR-IDLE-AUDIT PASS] quiet_1500ms_frames=" .. tostring(delta) .. " anim_active=false")
+print("[VAPOR-IDLE-AUDIT PASS] quiet_1500ms_frames=" .. tostring(delta) .. " anim_active=false")

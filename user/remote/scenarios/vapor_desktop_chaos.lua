@@ -1,5 +1,5 @@
--- user/remote/scenarios/vopr_desktop_chaos.lua
--- Harsh full-stack Emerald desktop chaos scenario for Tier 2 VOPR-Swarm.
+-- user/remote/scenarios/vapor_desktop_chaos.lua
+-- Harsh full-stack Emerald desktop chaos scenario for Tier 2 VAPOR-Swarm.
 -- Works on ANY exotic VirtIO-GPU geometry (640x480 .. 1920x1080) and exercises:
 --   Wingull Applications launcher, Overview (Super+S), Alt+Tab, Super+Shift+S clean screenshot,
 --   Super+Shift+Space keymap cycle, window dragging, edge tiling, clipboard round-trip, and invariants.
@@ -82,7 +82,7 @@ if target ~= nil then
 end
 
 -- 6. Deterministic clipboard set/get round-trip
-local token = "VOPR-SWARM-" .. tostring(w) .. "x" .. tostring(h)
+local token = "VAPOR-SWARM-" .. tostring(w) .. "x" .. tostring(h)
 assert(desktop.clipboard_set(token), "clipboard_set failed")
 local got = assert(desktop.clipboard_get(), "clipboard_get failed")
 assert(got == token, "clipboard mismatch: got=" .. tostring(got) .. " want=" .. token)
@@ -91,4 +91,4 @@ assert(got == token, "clipboard mismatch: got=" .. tostring(got) .. " want=" .. 
 local st_end = assert(desktop.state())
 desktop.assert_invariants()
 desktop.close()
-print("[VOPR-DESKTOP-CHAOS PASS] geom=" .. tostring(w) .. "x" .. tostring(h) .. " wins=" .. tostring(#st_end.windows) .. " hash=" .. string.sub(st_end.state_hash, 1, 16))
+print("[VAPOR-DESKTOP-CHAOS PASS] geom=" .. tostring(w) .. "x" .. tostring(h) .. " wins=" .. tostring(#st_end.windows) .. " hash=" .. string.sub(st_end.state_hash, 1, 16))

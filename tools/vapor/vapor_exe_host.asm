@@ -1,5 +1,6 @@
-// tools/vopr/vopr_exe_host.asm — Standalone Native Host Executable Spine for VOPR-EXE (Issue #7)
-// Assembles `vopr_exe.asm`, `sim_kernel.asm`, `vopr_exe_abi.asm`, `vopr_abi.asm`, `exe/exe.asm` -> `build/vopr-exe`.
+// tools/vapor/vapor_exe_host.asm — Standalone Native Host Executable Spine for VAPOR-EXE
+// Assembles `vapor_exe.asm`, `sim_kernel.asm`, `vapor_exe_abi.asm`, `vapor_abi.asm`,
+// `vapor/lib.asm` (`sharkkhq/vapor`), `exe/exe.asm` -> `build/vapor-exe`.
 // Zero libc, zero external linker, strict W^X ELF64 host executable with ASLR-off stack pivot safety.
 
 org 0x400000
@@ -12,17 +13,18 @@ import "std/os/time.asm" as ostime
 import "std/crypto/sha256.asm" as sha
 import "std/hash/crc32c.asm" as crc
 import "exe/exe.asm" as sgex
-import "tools/vopr/vopr_hooks.asm" as vhooks
-import "tools/vopr/vopr_abi.asm" as vabi
-import "tools/vopr/vopr_exe_abi.asm" as vexe_abi
-import "tools/vopr/sim_kernel.asm" as sim
-import "tools/vopr/vopr_exe.asm" as vexe_core
+import "vapor/lib.asm" as vapor
+import "tools/vapor/vapor_hooks.asm" as vhooks
+import "tools/vapor/vapor_abi.asm" as vabi
+import "tools/vapor/vapor_exe_abi.asm" as vexe_abi
+import "tools/vapor/sim_kernel.asm" as sim
+import "tools/vapor/vapor_exe.asm" as vexe_core
 
 if_arch x86
     bits 64
 end
 
-assert vexe_core.VOPR_EXE_STATE_BYTES >= vexe_core.RunnerState.SIZE
+assert vexe_core.VAPOR_EXE_STATE_BYTES >= vexe_core.RunnerState.SIZE
 
 HOST_PIVOT_STACK_BYTES = 262144         // 256 KiB private mmap host stack (safe off 0x7fffffff0000!)
 
@@ -54,14 +56,14 @@ if_arch x86
     lea rax, [rip + text_end]
     sub rax, r11
     mov qword [r10 + vexe_abi.ExeHostPtrs.host_text_len], rax
-    lea rax, [rip + vexe_core.vopr_exe_on_syscall]
+    lea rax, [rip + vexe_core.vapor_exe_on_syscall]
     mov qword [r10 + vexe_abi.ExeHostPtrs.fn_on_syscall], rax
 
     mov rdi, rbx                        // argc
     mov rsi, r12                        // argv
-    lea rdx, [rip + vopr_exe_state]     // state_buf
+    lea rdx, [rip + vapor_exe_state]    // state_buf
     mov rcx, r10                        // ptrs
-    call vexe_core.run_vopr_exe
+    call vexe_core.run_vapor_exe
     mov rdi, rax
     call vabi.proc_exit
 elseif_arch aarch64
@@ -80,6 +82,7 @@ emit ostime.text
 emit sha.text
 emit crc.text
 emit sgex.text
+emit vapor.text
 emit vhooks.text
 emit vabi.text
 emit vexe_abi.text
@@ -88,6 +91,8 @@ emit vexe_core.text
 
 align 16
 emit crc.rodata
+align 8
+emit vapor.rodata
 align 8
 emit vexe_core.rodata
 
@@ -99,9 +104,9 @@ text_end:
 // ============================================================================
 
 region host_bss, nobits, align=16
-    exe_host_ptrs:  reserve u8[vexe_abi.ExeHostPtrs.SIZE]
+    exe_host_ptrs:   reserve u8[vexe_abi.ExeHostPtrs.SIZE]
     align 16
-    vopr_exe_state: reserve u8[vexe_core.VOPR_EXE_STATE_BYTES]
+    vapor_exe_state: reserve u8[vexe_core.VAPOR_EXE_STATE_BYTES]
 end
 
 bss_start:

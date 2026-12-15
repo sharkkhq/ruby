@@ -1,5 +1,5 @@
-// tools/vopr/vopr_remote.hydro — TigerBeetle-VOPR-Style Harsh Deterministic RDES1 Remote Server Simulator
-// Runs REAL unmodified `user/remote/remote.asm` inside `tools/vopr/sim_kernel.hydro`:
+// tools/vapor/vapor_remote.hydro — VAPOR Deterministic RDES1 Remote Server Simulator
+// Runs REAL unmodified `user/remote/remote.asm` inside `tools/vapor/sim_kernel.hydro`:
 //   - Genuine Noise_IK_25519_ChaChaPoly_SHA256 handshakes + AEAD encrypted RDES1 frames
 //   - Slow-reader stream backpressure (`tx_chunk_cap = 1..4096` + `ERR_AGAIN` storms)
 //   - Rapid Porygon `REMOTE_FRAME_DAMAGE` bursts -> tests 1 MiB tile-paced TX ring + coalescer + 2-credit ACK conservation
@@ -15,11 +15,11 @@ import "user/lib/network_messages.asm" as pnet
 import "user/lib/emerald/protocol.asm" as proto
 import "user/remote/rdes_proto.asm" as rdes
 import "user/remote/rdes_core.asm" as core
-import "tools/vopr/vopr_hooks.asm" as vhooks
-import "tools/vopr/vopr_abi.asm" as vabi
-import "tools/vopr/sim_kernel.hydro" as sim
+import "tools/vapor/vapor_hooks.asm" as vhooks
+import "tools/vapor/vapor_abi.asm" as vabi
+import "tools/vapor/sim_kernel.hydro" as sim
 
-export const VOPR_REMOTE_ARENA_BYTES: u64 = 12582912
+export const VAPOR_REMOTE_ARENA_BYTES: u64 = 12582912
 
 const OFF_SIM_KERNEL:   u64 = 0
 const OFF_CHAN_POOL:    u64 = 262144        // 6 MiB ChanDir[80]
@@ -774,7 +774,12 @@ region text
                 local mlen: u32 = (rbuf[0] as u32) | ((rbuf[1] as u32) << 8)
                 if (2 + mlen) > ctx.cli_rx_len then break end
                 local dummy_pt: [64]u8
-                local pt_out: usize, ok: bool = noise.read_message(&ctx.cli_ns, ((rbuf as usize) + 2) as *const u8, mlen as usize, &dummy_pt[0], 64)
+                local mp: noise.MessageParams
+                mp.src = ((rbuf as usize) + 2) as u64
+                mp.src_len = mlen as u64
+                mp.dst = (&dummy_pt[0] as usize) as u64
+                mp.dst_cap = 64
+                local pt_out: usize, ok: bool = noise.read_message(&ctx.cli_ns, &mp)
                 local rem: u32 = ctx.cli_rx_len - (2 + mlen)
                 if rem > 0 then sim.sk_copy(rbuf, ((rbuf as usize) + ((2 + mlen) as usize)) as *const u8, rem as u64) end
                 ctx.cli_rx_len = rem
@@ -1008,7 +1013,12 @@ region text
         local msg1: [160]u8
         local dummy: [1]u8
         dummy[0] = 0
-        local m1_len: usize, m1_ok: bool = noise.write_message(&ctx.cli_ns, &dummy[0], 0, &msg1[0], 160)
+        local mp1: noise.MessageParams
+        mp1.src = (&dummy[0] as usize) as u64
+        mp1.src_len = 0
+        mp1.dst = (&msg1[0] as usize) as u64
+        mp1.dst_cap = 160
+        local m1_len: usize, m1_ok: bool = noise.write_message(&ctx.cli_ns, &mp1)
         if m1_ok then
             local hello: rdes.RdesHelloHdr
             hello.magic_lo = rdes.RDES_MAGIC_LO as u32
@@ -1227,7 +1237,19 @@ region text
         end
     end
 
+    function rem_profile_move_name(profile: u32): *const u8
+        if profile == 1 then return "ThunderWave"
+        elseif profile == 2 then return "WillOWisp"
+        end
+        return "Sandstorm"
+    end
+
     function gen_rem_schedule(rng: *sim.Rng, ops: *RemOp, count: u32, profile: u32)
+        // VAPOR Move-biased remote swarm profiles:
+        //   profile 0 (Sandstorm)   : uniform compound RDES1 chaos across all 12 remote ops
+        //   profile 1 (ThunderWave) : slow-reader backpressure & tile-TX congestion bursts
+        //   profile 2 (WillOWisp)   : AEAD tag bitflips, clock-jump handshake timeouts & abrupt drops
+        // Every episode concludes with Aromatherapy/HealBell quiescence + Safeguard pixel convergence!
         local i: u32 = 0
         while i < count do
             sim.sk_zero((&ops[i]) as *u8, sizeof(RemOp) as u64)
@@ -1706,7 +1728,8 @@ region text
         local ob: OutBuf
         ob_init(&ob, arena_ptr(arena, OFF_OUT_BUF), CAP_OUT_BUF)
         ob_cstr(&ob, "signature = \""); ob_hex64(&ob, sig); ob_cstr(&ob, "\"\n")
-        ob_cstr(&ob, "target = \"vopr-remote\"\n")
+        ob_cstr(&ob, "target = \"vapor-remote\"\n")
+        ob_cstr(&ob, "move_profile = \""); ob_cstr(&ob, rem_profile_move_name((seed % 3) as u32)); ob_cstr(&ob, "\"\n")
         ob_cstr(&ob, "seed = "); ob_u64(&ob, seed); ob_ch(&ob, 10)
         ob_cstr(&ob, "invariant = \""); ob_cstr(&ob, rinv_name(st.inv_code)); ob_cstr(&ob, "\"\n")
         ob_cstr(&ob, "kernel_viol = \""); ob_cstr(&ob, kviol_name(st.kviol_code)); ob_cstr(&ob, "\"\n")
@@ -1714,7 +1737,7 @@ region text
         ob_cstr(&ob, "fail_op = \""); ob_cstr(&ob, rev_name(st.fail_ev_kind)); ob_cstr(&ob, "\"\n")
         ob_cstr(&ob, "orig_steps = "); ob_u64(&ob, cfg.steps_per_seed as u64); ob_ch(&ob, 10)
         ob_cstr(&ob, "min_steps = "); ob_u64(&ob, min_s as u64); ob_ch(&ob, 10)
-        ob_cstr(&ob, "repro = \"./build/vopr-remote --replay-seed "); ob_u64(&ob, seed); ob_cstr(&ob, "\"\n")
+        ob_cstr(&ob, "repro = \"./build/vapor-remote --replay-seed "); ob_u64(&ob, seed); ob_cstr(&ob, "\"\n")
         ob_cstr(&ob, "min_ops = [")
         local mask: *const u8 = arena_ptr(arena, OFF_DD_MASK) as *const u8
         local first: bool = true
@@ -1755,7 +1778,7 @@ region text
 
         local ob: OutBuf
         ob_init(&ob, arena_ptr(arena, OFF_OUT_BUF), CAP_OUT_BUF)
-        ob_cstr(&ob, "target = \"vopr-remote\"\n")
+        ob_cstr(&ob, "target = \"vapor-remote\"\n")
         ob_cstr(&ob, "seeds = "); ob_u64(&ob, agg.seeds_run); ob_ch(&ob, 10)
         ob_cstr(&ob, "ops = "); ob_u64(&ob, agg.steps_total); ob_ch(&ob, 10)
         ob_cstr(&ob, "elapsed_ms = "); ob_u64(&ob, elapsed_ms); ob_ch(&ob, 10)
@@ -1871,13 +1894,13 @@ region text
         end
     end
 
-    export function run_vopr_remote(argc: i64, argv: **const u8, arena: *u8, ptrs: *const RemotePtrs): i64
+    export function run_vapor_remote(argc: i64, argv: **const u8, arena: *u8, ptrs: *const RemotePtrs): i64
         local cfg: RemCfg
         cfg.master_seed = 4242
         cfg.total_seeds = 200
         cfg.steps_per_seed = 80
         cfg.workers = 1
-        cfg.corpus_dir = "build/vopr"
+        cfg.corpus_dir = "build/vapor"
 
         local replay_mode: u32 = 0
         local replay_seed: u64 = 0
@@ -1925,7 +1948,7 @@ region text
             local ob: OutBuf
             ob_init(&ob, arena_ptr(arena, OFF_OUT_BUF), CAP_OUT_BUF)
             if inv == RINV_OK then
-                ob_cstr(&ob, "[VOPR-REMOTE REPLAY PASS] seed="); ob_u64(&ob, replay_seed)
+                ob_cstr(&ob, "[VAPOR-REMOTE REPLAY PASS] seed="); ob_u64(&ob, replay_seed)
                 ob_cstr(&ob, " hs="); ob_u64(&ob, orig_st.handshakes_ok)
                 ob_cstr(&ob, " dec="); ob_u64(&ob, orig_st.frames_dec_cli); ob_ch(&ob, 10)
                 vabi.write_stdout(ob.buf as *const u8, ob.len)
@@ -1934,7 +1957,7 @@ region text
             local min_s: u32 = minimize_rem_seed(&ctx, replay_seed, ops as *const RemOp, cfg.steps_per_seed, inv, orig_st.kviol_code)
             local sig: u64 = compute_sig(inv, orig_st.kviol_code)
             write_rem_bug(arena, &cfg, sig, replay_seed, &orig_st, min_s)
-            ob_cstr(&ob, "[VOPR-REMOTE REPLAY FAIL] seed="); ob_u64(&ob, replay_seed)
+            ob_cstr(&ob, "[VAPOR-REMOTE REPLAY FAIL] seed="); ob_u64(&ob, replay_seed)
             ob_cstr(&ob, " sig="); ob_hex64(&ob, sig)
             ob_cstr(&ob, " inv="); ob_cstr(&ob, rinv_name(inv))
             ob_cstr(&ob, " kviol="); ob_cstr(&ob, kviol_name(orig_st.kviol_code))
@@ -2085,9 +2108,9 @@ region text
 
         local ob: OutBuf
         ob_init(&ob, arena_ptr(arena, OFF_OUT_BUF), CAP_OUT_BUF)
-        if agg.failures_total > 0 then ob_cstr(&ob, "[VOPR-REMOTE FAIL] ")
-        elseif cov_fail then ob_cstr(&ob, "[VOPR-REMOTE COVERAGE FLOOR FAIL] ")
-        else ob_cstr(&ob, "[VOPR-REMOTE PASS] ") end
+        if agg.failures_total > 0 then ob_cstr(&ob, "[VAPOR-REMOTE FAIL] ")
+        elseif cov_fail then ob_cstr(&ob, "[VAPOR-REMOTE COVERAGE FLOOR FAIL] ")
+        else ob_cstr(&ob, "[VAPOR-REMOTE PASS] ") end
         ob_cstr(&ob, "seeds="); ob_u64(&ob, agg.seeds_run)
         ob_cstr(&ob, " workers="); ob_u64(&ob, cfg.workers as u64)
         ob_cstr(&ob, " ops="); ob_u64(&ob, agg.steps_total)

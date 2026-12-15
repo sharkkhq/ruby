@@ -1,12 +1,12 @@
-// tools/vopr/shim/user/lib/system_calls.asm — Drop-In Virtual-Kernel Syscall Shim for VOPR-Emerald DST
-// Placed ahead of repo root via `-I tools/vopr/shim -I .` so unmodified `porygon.asm` and `remote.asm`
+// tools/vapor/shim/user/lib/system_calls.asm — Drop-In Virtual-Kernel Syscall Shim for VAPOR-Emerald DST
+// Placed ahead of repo root via `-I tools/vapor/shim -I .` so unmodified `porygon.asm` and `remote.asm`
 // route 100% of syscalls & clock reads into our deterministic virtual kernel (zero production-code changes!).
 
 import "l0/types.asm" as typ
 import "l0/syscalls.asm" as sc
 import "l0/syspage.asm" as spg
 import "l0/errors.asm" as err
-import "tools/vopr/vopr_hooks.asm" as vhooks
+import "tools/vapor/vapor_hooks.asm" as vhooks
 
 if_arch x86
     bits 64
@@ -150,7 +150,7 @@ else
         end
 end
 
-    // u_cpu_count() -> ret0=1 (deterministic single-core VOPR host stub; NEVER dereferences SYSPAGE_VA!)
+    // u_cpu_count() -> ret0=1 (deterministic single-core VAPOR host stub; NEVER dereferences SYSPAGE_VA!)
     align 4
     u_cpu_count:
         do

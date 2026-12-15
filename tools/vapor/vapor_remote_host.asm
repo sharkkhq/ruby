@@ -1,6 +1,6 @@
-// tools/vopr/vopr_remote_host.asm — Standalone Cross-OS VOPR-Remote Deterministic Simulator Binary
+// tools/vapor/vapor_remote_host.asm — Standalone Cross-OS VAPOR-Remote Deterministic Simulator Binary
 // Assembles REAL UNMODIFIED `user/remote/remote.asm` (stripped only of `export _start`)
-// with `-I tools/vopr/shim -I .` so 100% of remote.exe's syscalls route into `sim_kernel.asm`!
+// with `-I tools/vapor/shim -I .` so 100% of remote.exe's syscalls route into `sim_kernel.asm`!
 // Targets: `darwin_a64`, `sysv_x64`, `aapcs64`. Zero libc, zero linker, zero Python.
 
 if_abi darwin_a64
@@ -19,15 +19,15 @@ if_abi darwin_a64
 else
     import "std/os/time.asm" as ostime
 end
-import "tools/vopr/vopr_hooks.asm" as vhooks
-import "tools/vopr/vopr_abi.asm" as vabi
-import "tools/vopr/sim_kernel.asm" as sim
-import "tools/vopr/vopr_remote.asm" as vrem
-import "build/vopr_remote_guest.asm" as rem
+import "tools/vapor/vapor_hooks.asm" as vhooks
+import "tools/vapor/vapor_abi.asm" as vabi
+import "tools/vapor/sim_kernel.asm" as sim
+import "tools/vapor/vapor_remote.asm" as vrem
+import "build/vapor_remote_guest.asm" as rem
 
 ehdr:
 if_abi darwin_a64
-    emit mo_exe.hdr_minimal_bss(entry=host_start, file_end=file_end, bss_size=bss_end - bss_start, base=ehdr, text_end=file_end, uuid0=0x72706f76, uuid1=0x6f6d6572, uuid2=0x00006574, uuid3=0x34366177)
+    emit mo_exe.hdr_minimal_bss(entry=host_start, file_end=file_end, bss_size=bss_end - bss_start, base=ehdr, text_end=file_end, uuid0=0x6f706176, uuid1=0x6f6d6572, uuid2=0x00006574, uuid3=0x34366177)
 else
     emit elf.elf64_wx_header(entry=host_start, base=ehdr, rx_size=text_end - ehdr, rw_off=text_end - ehdr, rw_vaddr=text_end, rw_filesz=0, rw_memsz=bss_end - bss_start)
 end
@@ -97,17 +97,17 @@ if_arch aarch64
     mov x1, x20
     do
         let a2 @ abi.arg2, a3 @ abi.arg3
-        addr @a2, vopr_rem_arena
+        addr @a2, vapor_rem_arena
         addr @a3, rem_ptrs_buf
     end
-    bl vrem.run_vopr_remote
+    bl vrem.run_vapor_remote
     b vabi.proc_exit
 elseif_arch x86
     mov rdi, rbx
     mov rsi, r12
-    lea rdx, [rip + vopr_rem_arena]
+    lea rdx, [rip + vapor_rem_arena]
     lea rcx, [rip + rem_ptrs_buf]
-    call vrem.run_vopr_remote
+    call vrem.run_vapor_remote
     mov rdi, rax
     call vabi.proc_exit
 end
@@ -137,9 +137,9 @@ text_end:
 end
 
 region host_bss, nobits, align=16
-    rem_ptrs_buf:   reserve u8[vrem.RemotePtrs.SIZE]
+    rem_ptrs_buf:    reserve u8[vrem.RemotePtrs.SIZE]
     align 16
-    vopr_rem_arena: reserve u8[vrem.VOPR_REMOTE_ARENA_BYTES]
+    vapor_rem_arena: reserve u8[vrem.VAPOR_REMOTE_ARENA_BYTES]
 end
 
 bss_start:

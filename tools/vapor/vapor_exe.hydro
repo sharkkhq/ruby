@@ -1,24 +1,30 @@
-// tools/vopr/vopr_exe.hydro — Deterministic Headless EXE1 Userspace Simulation Runner (Issue #7)
-// Executes REAL UNMODIFIED Ruby `EXE1` binaries natively on Linux x86_64 via `vopr_exe_abi.asm`
-// (`PR_SET_SYSCALL_USER_DISPATCH` + `SIGSYS` on `sigaltstack` + zero-guest-stack-touch trampolines):
+// tools/vapor/vapor_exe.hydro — Deterministic Headless EXE1 Userspace Simulation Runner (VAPOR-EXE)
+// Executes REAL UNMODIFIED Ruby `EXE1` binaries natively on Linux x86_64 via `vapor_exe_abi.asm`
+// (`PR_SET_SYSCALL_USER_DISPATCH` + `SIGSYS` on `sigaltstack` + zero-guest-stack-touch trampolines),
+// wired directly onto the `sharkkhq/vapor` submodule (`vapor/types.asm`, `vapor/scenario.asm`):
 //   - Single or multi-process execution (up to 4 concurrent `EXE1` guest processes)
-//   - Deterministic virtual clock + configurable per-process clock skew (`--clock-skew-ms`)
+//   - Declarative Pokemon Move scenarios (`--scenario <file.toml>`) parsed via `vapor/scenario.asm`
+//   - Repeatable `--move <Name>` CLI fault & cure scheduling via `vapor/scenario.asm:move_from_name`
+//   - Deterministic virtual clock + per-process clock skew (`TrickRoom` / `--clock-skew-ms`)
 //   - Virtual `netd` v2 UDP fabric speaking exact `user/lib/network_messages.asm` (both control-channel
-//     AND lock-free shared `VmObj` datagram ring modes) with deterministic drop/reorder/dup/latency faults
-//   - Deterministic crashable virtual storage service on Slot 5 (`H_SIM_STORAGE`) with `--crash-at-write`
+//     AND lock-free shared `VmObj` datagram ring modes) with dynamic Pokemon Move fault injection
+//   - Deterministic crashable virtual storage service on Slot 5 (`H_SIM_STORAGE`) (`WillOWisp` / `Recover`)
 //   - ASLR-independent deterministic `trace_hash` proving 100% reproducible seed replay!
 
 import "src/l0_abi/types.asm" as typ
 import "src/l0_abi/errors.asm" as err
 import "src/l0_abi/syscalls.asm" as sc
 import "user/lib/network_messages.asm" as pnet
-import "tools/vopr/vopr_hooks.asm" as vhooks
-import "tools/vopr/vopr_abi.asm" as vabi
-import "tools/vopr/vopr_exe_abi.asm" as vexe
-import "tools/vopr/sim_kernel.hydro" as sim
+import "vapor/types.asm" as vt
+import "vapor/scenario.asm" as vscen
+import "tools/vapor/vapor_hooks.asm" as vhooks
+import "tools/vapor/vapor_abi.asm" as vabi
+import "tools/vapor/vapor_exe_abi.asm" as vexe
+import "tools/vapor/sim_kernel.hydro" as sim
 
 export const MAX_PROCS:          u32 = 4
 const MAX_PATH_BYTES:            u32 = 512
+const MAX_SCENARIO_MOVES:        u32 = 64
 const MAX_UDP_SOCKS:             u32 = 32
 const SOCK_RX_DEPTH:             u32 = 32
 const RING_CAP:                  u32 = pnet.NETD_UDP_RING_DEFAULT_CAP as u32
@@ -27,6 +33,10 @@ const VSTOR_MAX_KEYS:            u32 = 32
 const VSTOR_MAX_VAL:             u32 = 1024
 const TRAMP_STACK_BYTES:         u64 = 65536
 const OUT_BUF_BYTES:             u64 = 32768
+const BASE_TIME_NS:              u64 = 1000000000
+
+// Internal move flag distinguishing legacy --clock-skew-ms drift mode from explicit TrickRoom step skew
+const MOVE_FLAG_CLI_SKEW:        u32 = 0x100
 
 // Virtual Storage Wire Protocol (Slot 5 H_SIM_STORAGE)
 const VSTOR_MAGIC:               u32 = 0x52545356 // "VSTR"
@@ -69,8 +79,66 @@ struct ExeCfg
     base_seed:      u64
     num_seeds:      u64
     verbose:        u32
-    pad0:           u32
+    has_cli_seed:   u32
+    has_cli_seeds:  u32
+    has_scenario:   u32
+    step_ms:        u32
+    scen_steps:     u32
+    cli_move_count: u32
+    num_moves:      u32
     bin_paths:      [2048]u8        // MAX_PROCS * MAX_PATH_BYTES
+    scenario_path:  [512]u8
+end
+
+struct ActiveFaults
+    cure_gen:        u32
+    safeguard_until: u32
+    drop_pct:        u32
+    drop_exp:        u32
+    drop_gen:        u32
+    reorder_pct:     u32
+    reorder_exp:     u32
+    reorder_gen:     u32
+    reorder_jit_ns:  u64
+    dup_pct:         u32
+    dup_copies:      u32
+    dup_exp:         u32
+    dup_gen:         u32
+    base_lat_ns:     u64
+    base_lat_exp:    u32
+    base_lat_gen:    u32
+    spike_pct:       u32
+    spike_exp:       u32
+    spike_gen:       u32
+    pad0:            u32
+    spike_ns:        u64
+    sandstorm_pct:   u32
+    sandstorm_exp:   u32
+    sandstorm_gen:   u32
+    pad1:            u32
+    sandstorm_lat:   u64
+    toxic_delta:     u32
+    toxic_accum:     u32
+    toxic_exp:       u32
+    toxic_gen:       u32
+    corrupt_pct:     u32
+    corrupt_exp:     u32
+    corrupt_gen:     u32
+    drift_skew_ms:   u32
+    crash_at_write:  [4]u32
+    skew_delta:      [4]i64
+    skew_exp:        [4]u32
+    skew_gen:        [4]u32
+    stalled_until:   [4]u32
+    stall_gen:       [4]u32
+    partition_mask:  [4]u64
+    part_exp:        [4]u32
+    part_gen:        [4]u32
+    disable_pct:     [4]u32
+    disable_exp:     [4]u32
+    disable_gen:     [4]u32
+    perish_at:       [4]u32
+    perish_gen:      [4]u32
 end
 
 struct TxDesc
@@ -177,6 +245,7 @@ struct EpStats
     dropped:       u64
     reordered:     u64
     duplicated:    u64
+    moves_applied: u64
     trace_hash:    u64
     passed:        u32
     pad0:          u32
@@ -189,27 +258,35 @@ struct OutBuf
 end
 
 struct RunnerState
-    host_coro:    [256]u8
-    guests:       [4]vexe.ExeGuest
-    sks:          [4]*sim.SimKernel
-    chan_pools:   [4]u64
-    stream_pools: [4]u64
-    tramp_stacks: [4]u64
-    netd_chans:   [4]i32
-    log_streams:  [4]i32
-    stor_chans:   [4]i32
-    bin_bufs:     [4]u64
-    bin_lens:     [4]u64
-    fabric:       *UdpFabric
-    storage:      *SimStorage
-    out_buf:      *u8
-    scratch_rx:   [4096]u8
-    scratch_tx:   [4096]u8
-    global_now:   u64
-    trace_hash:   u64
+    host_coro:      [256]u8
+    guests:         [4]vexe.ExeGuest
+    sks:            [4]*sim.SimKernel
+    chan_pools:     [4]u64
+    stream_pools:   [4]u64
+    tramp_stacks:   [4]u64
+    netd_chans:     [4]i32
+    log_streams:    [4]i32
+    stor_chans:     [4]i32
+    bin_bufs:       [4]u64
+    bin_lens:       [4]u64
+    fabric:         *UdpFabric
+    storage:        *SimStorage
+    out_buf:        *u8
+    scratch_rx:     [4096]u8
+    scratch_tx:     [4096]u8
+    global_now:     u64
+    step_dt_ns:     u64
+    trace_hash:     u64
+    applied_step:   u32
+    moves_applied:  u32
+    faults:         ActiveFaults
+    cfg:            ExeCfg
+    scen_cfg:       vscen.VaporScenarioConfig
+    cli_moves:      [64]vt.VaporMove
+    moves:          [64]vt.VaporMove
 end
 
-export const VOPR_EXE_STATE_BYTES: u64 = 16384
+export const VAPOR_EXE_STATE_BYTES: u64 = 32768
 
 region text
 
@@ -233,6 +310,14 @@ region text
     function ob_cstr(ob: *OutBuf, s: *const u8)
         local i: u64 = 0
         while s[i] ~= 0 do
+            ob_ch(ob, s[i])
+            i += 1
+        end
+    end
+
+    function ob_bytes(ob: *OutBuf, s: *const u8, len: u64)
+        local i: u64 = 0
+        while i < len do
             ob_ch(ob, s[i])
             i += 1
         end
@@ -280,6 +365,12 @@ region text
         end
     end
 
+    function cstr_len(s: *const u8): usize
+        local i: usize = 0
+        while s[i] ~= 0 do i += 1 end
+        return i
+    end
+
     function cstr_eq(a: *const u8, b: *const u8): bool
         local i: u64 = 0
         while true do
@@ -317,24 +408,18 @@ region text
     end
 
     function trace_mix(rs: *RunnerState, v: u64)
-        rs.trace_hash = sim.splitmix64(rs.trace_hash ^ v)
+        rs.trace_hash = vt.hash_mix_u64(rs.trace_hash, v)
     end
 
     function hash_bytes64(ptr: *const u8, len: u64): u64
-        local h: u64 = 0xCBF29CE484222325 ^ len
-        local i: u64 = 0
-        while i < len do
-            h = (h ^ (ptr[i] as u64)) * 0x100000001B3
-            i += 1
-        end
-        return sim.splitmix64(h)
+        return vt.hash_bytes(ptr, len as usize)
     end
 
     // ========================================================================
-    // SUD Syscall Callback (Invoked by tools/vopr/vopr_exe_abi.asm sigsys_handler)
+    // SUD Syscall Callback (Invoked by tools/vapor/vapor_exe_abi.asm sigsys_handler)
     // ========================================================================
 
-    export function vopr_exe_on_syscall(guest: *vexe.ExeGuest, frame: *vhooks.SyscallFrame): u64
+    export function vapor_exe_on_syscall(guest: *vexe.ExeGuest, frame: *vhooks.SyscallFrame): u64
         local sk: *sim.SimKernel = (guest.sk_ptr as usize) as *sim.SimKernel
         local sn: u32 = frame.sys_num as u32
         sim.sim_dispatch_syscall(sk, frame)
@@ -348,6 +433,496 @@ region text
         end
 
         return sk.yield_kind as u64
+    end
+
+    // ========================================================================
+    // Declarative Pokemon Move Engine (Driven by sharkkhq/vapor Types & TOML)
+    // ========================================================================
+
+    function init_cli_move_defaults(mv: *vt.VaporMove, kind: u32, at_step: u32, order_idx: u32)
+        vt.move_init(mv)
+        mv.kind = kind
+        mv.at_step = at_step
+        mv.order_idx = order_idx
+        mv.target_node = vt.NODE_ALL
+        if kind == vt.MOVE_SMOKESCREEN then
+            mv.intensity_pct = 25
+        elseif kind == vt.MOVE_CONFUSE_RAY then
+            mv.intensity_pct = 30
+            mv.param_i64 = 15000000
+        elseif kind == vt.MOVE_DOUBLE_TEAM then
+            mv.intensity_pct = 20
+            mv.param_u32 = 1
+        elseif kind == vt.MOVE_TRICK_ROOM then
+            mv.param_i64 = 50000000
+        elseif kind == vt.MOVE_SANDSTORM then
+            mv.intensity_pct = 35
+            mv.param_i64 = 8000000
+        elseif kind == vt.MOVE_SPIKES then
+            mv.intensity_pct = 35
+            mv.param_i64 = 15000000
+        elseif kind == vt.MOVE_THUNDER_WAVE then
+            mv.duration_steps = 4
+        elseif kind == vt.MOVE_TOXIC then
+            mv.intensity_pct = 6
+            mv.duration_steps = 10
+        elseif kind == vt.MOVE_WILL_O_WISP then
+            mv.param_u32 = 2
+        elseif kind == vt.MOVE_WHIRLPOOL then
+            mv.target_node = 0
+            mv.param_i64 = 2
+            mv.duration_steps = 8
+        elseif kind == vt.MOVE_DISABLE then
+            mv.intensity_pct = 15
+            mv.param_i64 = err.ERR_AGAIN as i64
+            mv.duration_steps = 4
+        elseif kind == vt.MOVE_PERISH_SONG then
+            mv.duration_steps = 12
+        elseif kind == vt.MOVE_SAFEGUARD then
+            mv.duration_steps = 10
+        end
+    end
+
+    function vstor_rollback_to_durable(st: *SimStorage)
+        local i: u32 = 0
+        while i < VSTOR_MAX_KEYS do
+            sim.sk_copy((&st.vol[i]) as *u8, (&st.dur[i]) as *const u8, sizeof(VstorEntry) as u64)
+            i += 1
+        end
+        st.unflushed_puts = 0
+        st.crashes_injected = st.crashes_injected + 1
+    end
+
+    function clear_node_faults(rs: *RunnerState, p: u32)
+        local f: *ActiveFaults = &rs.faults
+        if f.skew_delta[p] ~= 0 then
+            rs.sks[p].clock_skew_ns = rs.sks[p].clock_skew_ns - f.skew_delta[p]
+            f.skew_delta[p] = 0
+        end
+        f.skew_exp[p] = 0
+        f.stalled_until[p] = 0
+        f.partition_mask[p] = 0
+        f.part_exp[p] = 0
+        f.disable_pct[p] = 0
+        f.disable_exp[p] = 0
+        f.perish_at[p] = 0
+    end
+
+    function clear_env_faults(rs: *RunnerState)
+        local f: *ActiveFaults = &rs.faults
+        f.drop_pct = 0; f.drop_exp = 0
+        f.reorder_pct = 0; f.reorder_exp = 0; f.reorder_jit_ns = 0
+        f.dup_pct = 0; f.dup_copies = 0; f.dup_exp = 0
+        f.base_lat_ns = 0; f.base_lat_exp = 0
+        f.spike_pct = 0; f.spike_ns = 0; f.spike_exp = 0
+        f.sandstorm_pct = 0; f.sandstorm_lat = 0; f.sandstorm_exp = 0
+        f.toxic_delta = 0; f.toxic_accum = 0; f.toxic_exp = 0
+        f.corrupt_pct = 0; f.corrupt_exp = 0
+        f.drift_skew_ms = 0
+    end
+
+    function compute_mist_snapshot(rs: *RunnerState, num_bins: u32): u64
+        local h: u64 = 0x5641504D49535431 // "VAPMIST1"
+        local p: u32 = 0
+        while p < num_bins do
+            h = vt.hash_mix_u64(h, rs.sks[p].trace_hash)
+            p += 1
+        end
+        h = vt.hash_mix_u64(h, rs.fabric.tx_count ^ (rs.fabric.rx_count << 32))
+        h = vt.hash_mix_u64(h, rs.fabric.dropped ^ (rs.fabric.reordered << 32))
+        h = vt.hash_mix_u64(h, (rs.storage.total_puts as u64) ^ ((rs.storage.crashes_injected as u64) << 32))
+        return h
+    end
+
+    function flush_inflight_packets_now(rs: *RunnerState)
+        local fab: *UdpFabric = rs.fabric
+        local i: u32 = 0
+        while i < MAX_INFLIGHT_PKTS do
+            if fab.inflight[i].used ~= 0 and fab.inflight[i].deliver_ns > rs.global_now then
+                fab.inflight[i].deliver_ns = rs.global_now
+            end
+            i += 1
+        end
+    end
+
+    function apply_single_move(rs: *RunnerState, cfg: *const ExeCfg, mv: *const vt.VaporMove, step: u32, out_viol: *u32, out_proc: *u32)
+        local f: *ActiveFaults = &rs.faults
+        local k: u32 = mv.kind
+
+        // Fold exact move descriptor into deterministic ASLR-independent trace_hash
+        trace_mix(rs, 0x564D4F5600000000 | ((step as u64) << 16) | (k as u64))
+        trace_mix(rs, ((mv.target_node as u64) << 32) | (mv.intensity_pct as u64))
+        trace_mix(rs, (mv.param_i64 as u64) ^ ((mv.param_u32 as u64) << 32))
+        rs.moves_applied = rs.moves_applied + 1
+
+        // Safeguard shield blocks adversarial cause moves while active!
+        if vt.move_is_cause(k) and f.safeguard_until > 0 and step < f.safeguard_until then
+            return
+        end
+
+        local exp: u32 = 0
+        if mv.duration_steps > 0 then
+            exp = vt.sat_add_u32(step, mv.duration_steps)
+        end
+
+        if k == vt.MOVE_SMOKESCREEN then
+            local pct: u32 = mv.intensity_pct
+            if pct > 100 then pct = 100 end
+            f.drop_pct = pct
+            f.drop_exp = exp
+            f.drop_gen = f.cure_gen
+
+        elseif k == vt.MOVE_CONFUSE_RAY then
+            local pct: u32 = mv.intensity_pct
+            if pct > 100 then pct = 100 end
+            f.reorder_pct = pct
+            if mv.param_i64 > 0 then f.reorder_jit_ns = mv.param_i64 as u64 else f.reorder_jit_ns = 25000000 end
+            f.reorder_exp = exp
+            f.reorder_gen = f.cure_gen
+
+        elseif k == vt.MOVE_DOUBLE_TEAM then
+            local pct: u32 = mv.intensity_pct
+            if pct > 100 then pct = 100 end
+            f.dup_pct = pct
+            local cp: u32 = mv.param_u32
+            if cp == 0 then cp = 1 end
+            if cp > 4 then cp = 4 end
+            f.dup_copies = cp
+            f.dup_exp = exp
+            f.dup_gen = f.cure_gen
+
+        elseif k == vt.MOVE_TRICK_ROOM then
+            if (mv.flags & MOVE_FLAG_CLI_SKEW) ~= 0 then
+                f.drift_skew_ms = (mv.param_i64 / 1000000) as u32
+            else
+                local p: u32 = 0
+                while p < cfg.num_bins do
+                    if mv.target_node == vt.NODE_ALL or mv.target_node == p then
+                        if f.skew_delta[p] ~= 0 then
+                            rs.sks[p].clock_skew_ns = rs.sks[p].clock_skew_ns - f.skew_delta[p]
+                        end
+                        rs.sks[p].clock_skew_ns = rs.sks[p].clock_skew_ns + mv.param_i64
+                        f.skew_delta[p] = mv.param_i64
+                        f.skew_exp[p] = exp
+                        f.skew_gen[p] = f.cure_gen
+                    end
+                    p += 1
+                end
+            end
+
+        elseif k == vt.MOVE_SANDSTORM then
+            local pct: u32 = mv.intensity_pct
+            if pct > 100 then pct = 100 end
+            f.sandstorm_pct = pct
+            if mv.param_i64 > 0 then f.sandstorm_lat = mv.param_i64 as u64 else f.sandstorm_lat = 5000000 end
+            f.sandstorm_exp = exp
+            f.sandstorm_gen = f.cure_gen
+
+        elseif k == vt.MOVE_SPIKES then
+            local lat: u64 = 0
+            if mv.param_i64 > 0 then lat = mv.param_i64 as u64 end
+            if mv.intensity_pct >= 100 then
+                f.base_lat_ns = lat
+                f.base_lat_exp = exp
+                f.base_lat_gen = f.cure_gen
+            else
+                f.spike_pct = mv.intensity_pct
+                f.spike_ns = lat
+                f.spike_exp = exp
+                f.spike_gen = f.cure_gen
+            end
+
+        elseif k == vt.MOVE_THUNDER_WAVE then
+            local dur: u32 = mv.duration_steps
+            if dur == 0 then dur = 4 end
+            local until_s: u32 = vt.sat_add_u32(step, dur)
+            local p: u32 = 0
+            while p < cfg.num_bins do
+                if mv.target_node == vt.NODE_ALL or mv.target_node == p then
+                    f.stalled_until[p] = until_s
+                    f.stall_gen[p] = f.cure_gen
+                end
+                p += 1
+            end
+
+        elseif k == vt.MOVE_TOXIC then
+            local d: u32 = mv.intensity_pct
+            if d == 0 then d = 5 end
+            f.toxic_delta = d
+            f.toxic_accum = f.toxic_accum + d
+            if f.toxic_accum > 75 then f.toxic_accum = 75 end
+            f.toxic_exp = exp
+            f.toxic_gen = f.cure_gen
+
+        elseif k == vt.MOVE_WILL_O_WISP then
+            if mv.param_u32 > 0 then
+                local p: u32 = 0
+                while p < cfg.num_bins do
+                    if mv.target_node == vt.NODE_ALL or mv.target_node == p then
+                        f.crash_at_write[p] = mv.param_u32
+                    end
+                    p += 1
+                end
+            else
+                local pct: u32 = mv.intensity_pct
+                if pct > 100 then pct = 100 end
+                f.corrupt_pct = pct
+                f.corrupt_exp = exp
+                f.corrupt_gen = f.cure_gen
+            end
+
+        elseif k == vt.MOVE_WHIRLPOOL then
+            local p: u32 = 0
+            while p < cfg.num_bins do
+                if mv.target_node == vt.NODE_ALL or mv.target_node == p then
+                    f.partition_mask[p] = mv.param_i64 as u64
+                    f.part_exp[p] = exp
+                    f.part_gen[p] = f.cure_gen
+                end
+                p += 1
+            end
+
+        elseif k == vt.MOVE_DISABLE then
+            local pct: u32 = mv.intensity_pct
+            if pct > 100 then pct = 100 end
+            local p: u32 = 0
+            while p < cfg.num_bins do
+                if mv.target_node == vt.NODE_ALL or mv.target_node == p then
+                    f.disable_pct[p] = pct
+                    f.disable_exp[p] = exp
+                    f.disable_gen[p] = f.cure_gen
+                end
+                p += 1
+            end
+
+        elseif k == vt.MOVE_PERISH_SONG then
+            if mv.duration_steps == 0 then
+                vstor_rollback_to_durable(rs.storage)
+                trace_mix(rs, 0x5045524953480001)
+            else
+                local p: u32 = 0
+                while p < cfg.num_bins do
+                    if mv.target_node == vt.NODE_ALL or mv.target_node == p then
+                        f.perish_at[p] = exp
+                        f.perish_gen[p] = f.cure_gen
+                    end
+                    p += 1
+                end
+            end
+
+        elseif k == vt.MOVE_REFRESH then
+            f.cure_gen = f.cure_gen + 1
+            local p: u32 = 0
+            while p < cfg.num_bins do
+                if mv.target_node == vt.NODE_ALL or mv.target_node == p then
+                    clear_node_faults(rs, p)
+                end
+                p += 1
+            end
+
+        elseif k == vt.MOVE_HEAL_BELL then
+            f.cure_gen = f.cure_gen + 1
+            clear_env_faults(rs)
+            local p: u32 = 0
+            while p < cfg.num_bins do
+                clear_node_faults(rs, p)
+                p += 1
+            end
+            flush_inflight_packets_now(rs)
+
+        elseif k == vt.MOVE_HAZE then
+            f.cure_gen = f.cure_gen + 1
+            clear_env_faults(rs)
+
+        elseif k == vt.MOVE_SAFEGUARD then
+            local dur: u32 = mv.duration_steps
+            if dur == 0 then dur = 10 end
+            f.safeguard_until = vt.sat_add_u32(step, dur)
+            // Enforce all runtime invariants immediately!
+            local p: u32 = 0
+            while p < cfg.num_bins do
+                local sk: *sim.SimKernel = rs.sks[p]
+                if sk.viol_code ~= sim.KVIOL_NONE then
+                    out_viol[0] = sk.viol_code
+                    out_proc[0] = p
+                    return
+                end
+                if not sim.sim_verify_ro_vmos(sk) then
+                    out_viol[0] = sk.viol_code
+                    out_proc[0] = p
+                    return
+                end
+                p += 1
+            end
+
+        elseif k == vt.MOVE_RECOVER then
+            f.cure_gen = f.cure_gen + 1
+            vstor_rollback_to_durable(rs.storage)
+            local p: u32 = 0
+            while p < cfg.num_bins do
+                if mv.target_node == vt.NODE_ALL or mv.target_node == p then
+                    f.perish_at[p] = 0
+                    f.stalled_until[p] = 0
+                end
+                p += 1
+            end
+            trace_mix(rs, 0x5245434F56455231)
+
+        elseif k == vt.MOVE_MIST then
+            local snap: u64 = compute_mist_snapshot(rs, cfg.num_bins)
+            trace_mix(rs, snap)
+        end
+    end
+
+    function process_step_expiries_and_toxic(rs: *RunnerState, cfg: *const ExeCfg, step: u32)
+        local f: *ActiveFaults = &rs.faults
+        if f.drop_exp > 0 and step >= f.drop_exp and f.drop_gen == f.cure_gen then
+            f.drop_pct = 0; f.drop_exp = 0
+        end
+        if f.reorder_exp > 0 and step >= f.reorder_exp and f.reorder_gen == f.cure_gen then
+            f.reorder_pct = 0; f.reorder_jit_ns = 0; f.reorder_exp = 0
+        end
+        if f.dup_exp > 0 and step >= f.dup_exp and f.dup_gen == f.cure_gen then
+            f.dup_pct = 0; f.dup_copies = 0; f.dup_exp = 0
+        end
+        if f.base_lat_exp > 0 and step >= f.base_lat_exp and f.base_lat_gen == f.cure_gen then
+            f.base_lat_ns = 0; f.base_lat_exp = 0
+        end
+        if f.spike_exp > 0 and step >= f.spike_exp and f.spike_gen == f.cure_gen then
+            f.spike_pct = 0; f.spike_ns = 0; f.spike_exp = 0
+        end
+        if f.sandstorm_exp > 0 and step >= f.sandstorm_exp and f.sandstorm_gen == f.cure_gen then
+            f.sandstorm_pct = 0; f.sandstorm_lat = 0; f.sandstorm_exp = 0
+        end
+        if f.corrupt_exp > 0 and step >= f.corrupt_exp and f.corrupt_gen == f.cure_gen then
+            f.corrupt_pct = 0; f.corrupt_exp = 0
+        end
+        if f.toxic_exp > 0 and step >= f.toxic_exp and f.toxic_gen == f.cure_gen then
+            f.toxic_delta = 0; f.toxic_accum = 0; f.toxic_exp = 0
+        elseif f.toxic_delta > 0 then
+            f.toxic_accum = f.toxic_accum + f.toxic_delta
+            if f.toxic_accum > 75 then f.toxic_accum = 75 end
+        end
+
+        local p: u32 = 0
+        while p < cfg.num_bins do
+            if f.skew_exp[p] > 0 and step >= f.skew_exp[p] and f.skew_gen[p] == f.cure_gen then
+                rs.sks[p].clock_skew_ns = rs.sks[p].clock_skew_ns - f.skew_delta[p]
+                f.skew_delta[p] = 0
+                f.skew_exp[p] = 0
+            end
+            if f.stalled_until[p] > 0 and step >= f.stalled_until[p] then
+                f.stalled_until[p] = 0
+            end
+            if f.part_exp[p] > 0 and step >= f.part_exp[p] and f.part_gen[p] == f.cure_gen then
+                f.partition_mask[p] = 0; f.part_exp[p] = 0
+            end
+            if f.disable_exp[p] > 0 and step >= f.disable_exp[p] and f.disable_gen[p] == f.cure_gen then
+                f.disable_pct[p] = 0; f.disable_exp[p] = 0
+            end
+            if f.perish_at[p] > 0 and step >= f.perish_at[p] and f.perish_gen[p] == f.cure_gen then
+                f.perish_at[p] = 0
+                vstor_rollback_to_durable(rs.storage)
+                trace_mix(rs, 0x5045524953480002 ^ (p as u64))
+            end
+            p += 1
+        end
+    end
+
+    function apply_moves_for_step(rs: *RunnerState, cfg: *const ExeCfg, step: u32, out_viol: *u32, out_proc: *u32)
+        if cfg.num_moves == 0 then return end
+        local has_prev: bool = false
+        local prev_ord: u32 = 0
+        local prev_idx: u32 = 0
+        while true do
+            local found: bool = false
+            local best_ord: u32 = 0xFFFFFFFF
+            local best_idx: u32 = 0xFFFFFFFF
+            local i: u32 = 0
+            while i < cfg.num_moves do
+                if rs.moves[i].at_step == step then
+                    local ord: u32 = rs.moves[i].order_idx
+                    local after_prev: bool = true
+                    if has_prev then
+                        if ord < prev_ord or (ord == prev_ord and i <= prev_idx) then
+                            after_prev = false
+                        end
+                    end
+                    if after_prev then
+                        if not found or ord < best_ord or (ord == best_ord and i < best_idx) then
+                            found = true
+                            best_ord = ord
+                            best_idx = i
+                        end
+                    end
+                end
+                i += 1
+            end
+            if not found then break end
+            apply_single_move(rs, cfg, &rs.moves[best_idx], step, out_viol, out_proc)
+            if out_viol[0] ~= sim.KVIOL_NONE then return end
+            has_prev = true
+            prev_ord = best_ord
+            prev_idx = best_idx
+        end
+    end
+
+    function next_move_or_expiry_step(rs: *const RunnerState, cfg: *const ExeCfg): u32
+        local cur: u32 = rs.applied_step
+        local best: u32 = 0xFFFFFFFF
+        local i: u32 = 0
+        while i < cfg.num_moves do
+            local st: u32 = rs.moves[i].at_step
+            if st > cur and st < best then best = st end
+            i += 1
+        end
+        local f: *const ActiveFaults = &rs.faults
+        if f.drop_exp > cur and f.drop_exp < best then best = f.drop_exp end
+        if f.reorder_exp > cur and f.reorder_exp < best then best = f.reorder_exp end
+        if f.dup_exp > cur and f.dup_exp < best then best = f.dup_exp end
+        if f.base_lat_exp > cur and f.base_lat_exp < best then best = f.base_lat_exp end
+        if f.spike_exp > cur and f.spike_exp < best then best = f.spike_exp end
+        if f.sandstorm_exp > cur and f.sandstorm_exp < best then best = f.sandstorm_exp end
+        if f.toxic_exp > cur and f.toxic_exp < best then best = f.toxic_exp end
+        if f.corrupt_exp > cur and f.corrupt_exp < best then best = f.corrupt_exp end
+        if f.toxic_delta > 0 and (cur + 1) < best then best = cur + 1 end
+        local p: u32 = 0
+        while p < cfg.num_bins do
+            if f.skew_exp[p] > cur and f.skew_exp[p] < best then best = f.skew_exp[p] end
+            if f.stalled_until[p] > cur and f.stalled_until[p] < best then best = f.stalled_until[p] end
+            if f.part_exp[p] > cur and f.part_exp[p] < best then best = f.part_exp[p] end
+            if f.disable_exp[p] > cur and f.disable_exp[p] < best then best = f.disable_exp[p] end
+            if f.perish_at[p] > cur and f.perish_at[p] < best then best = f.perish_at[p] end
+            p += 1
+        end
+        return best
+    end
+
+    function advance_vapor_moves(rs: *RunnerState, cfg: *const ExeCfg, out_viol: *u32, out_proc: *u32)
+        if rs.global_now < BASE_TIME_NS or rs.step_dt_ns == 0 then return end
+        local cur_step: u32 = ((rs.global_now - BASE_TIME_NS) / rs.step_dt_ns) as u32
+        while rs.applied_step < cur_step do
+            local nxt: u32 = next_move_or_expiry_step(rs, cfg)
+            if nxt == 0xFFFFFFFF or nxt > cur_step then
+                rs.applied_step = cur_step
+                break
+            end
+            rs.applied_step = nxt
+            process_step_expiries_and_toxic(rs, cfg, nxt)
+            apply_moves_for_step(rs, cfg, nxt, out_viol, out_proc)
+            if out_viol[0] ~= sim.KVIOL_NONE then return end
+        end
+    end
+
+    function any_proc_stalled(rs: *const RunnerState, num_bins: u32): bool
+        local p: u32 = 0
+        while p < num_bins do
+            if rs.guests[p].running ~= 0 and rs.faults.stalled_until[p] > rs.applied_step then
+                return true
+            end
+            p += 1
+        end
+        return false
     end
 
     // ========================================================================
@@ -453,7 +1028,7 @@ region text
         return (op as u64) | (((status as u32) as u64) << 32)
     end
 
-    function fabric_enqueue_inflight(fab: *UdpFabric, deliver_ns: u64, tx: *const TxDesc)
+    function fabric_enqueue_inflight(fab: *UdpFabric, deliver_ns: u64, tx: *const TxDesc, corrupt_bit: bool)
         local i: u32 = 0
         while i < MAX_INFLIGHT_PKTS do
             if fab.inflight[i].used == 0 then
@@ -469,6 +1044,11 @@ region text
                 fab.inflight[i].pay_len = tx.pay_len
                 if tx.pay_len > 0 then
                     sim.sk_copy(&fab.inflight[i].payload[0], tx.pay, tx.pay_len as u64)
+                    if corrupt_bit then
+                        local bidx: u64 = sim.rng_range(&fab.rng, tx.pay_len as u64)
+                        local bit: u8 = (1 << ((sim.rng_range(&fab.rng, 8)) as u8)) as u8
+                        fab.inflight[i].payload[bidx] = fab.inflight[i].payload[bidx] ^ bit
+                    end
                 end
                 return
             end
@@ -478,45 +1058,72 @@ region text
         fab.dropped = fab.dropped + 1
     end
 
-    function fabric_tx_datagram(rs: *RunnerState, cfg: *const ExeCfg, tx: *const TxDesc)
+    function fabric_tx_datagram(rs: *RunnerState, tx: *const TxDesc)
         local fab: *UdpFabric = rs.fabric
+        local f: *const ActiveFaults = &rs.faults
         fab.tx_count = fab.tx_count + 1
         local ph: u64 = hash_bytes64(tx.pay, tx.pay_len as u64)
         trace_mix(rs, 0x5544505400000000 | ((tx.src_port as u64) << 16) | (tx.dst_port as u64))
         trace_mix(rs, ph ^ (tx.pay_len as u64))
 
-        // 1. Packet drop fault injection
-        if sim.rng_pct(&fab.rng, cfg.drop_pct) then
+        // 1. Packet drop fault injection (Smokescreen + Sandstorm + escalating Toxic)
+        local eff_drop: u32 = f.drop_pct
+        if eff_drop < 100 then
+            eff_drop = eff_drop + (f.sandstorm_pct / 2) + f.toxic_accum
+            if eff_drop > 90 then eff_drop = 90 end
+        end
+        if sim.rng_pct(&fab.rng, eff_drop) then
             fab.dropped = fab.dropped + 1
             trace_mix(rs, 0x44524F5000000001 ^ fab.dropped)
             return
         end
 
-        // 2. Base latency + jitter
+        // 2. Base latency + Sandstorm latency + Spikes tail latency
         local deliver_ns: u64 = rs.global_now
-        if cfg.latency_ms > 0 then
-            local base_ns: u64 = (cfg.latency_ms as u64) * 1000000
-            local jit_ms: u64 = ((cfg.latency_ms as u64) / 2) + 1
-            local jit_ns: u64 = sim.rng_range(&fab.rng, jit_ms * 1000000)
+        local base_ns: u64 = f.base_lat_ns + f.sandstorm_lat
+        if base_ns > 0 then
+            local jit_ns: u64 = sim.rng_range(&fab.rng, (base_ns / 2) + 1000000)
             deliver_ns = deliver_ns + base_ns + jit_ns
         end
+        if f.spike_pct > 0 and f.spike_ns > 0 and sim.rng_pct(&fab.rng, f.spike_pct) then
+            deliver_ns = deliver_ns + f.spike_ns
+            trace_mix(rs, 0x5350494B00000001 ^ deliver_ns)
+        end
 
-        // 3. Reorder fault injection (extra out-of-order delay so later packets overtake!)
-        if sim.rng_pct(&fab.rng, cfg.reorder_pct) then
-            local extra_ms: u64 = 5 + sim.rng_range(&fab.rng, 25)
-            deliver_ns = deliver_ns + (extra_ms * 1000000)
+        // 3. Reorder fault injection (ConfuseRay + Sandstorm)
+        local eff_reord: u32 = f.reorder_pct + f.sandstorm_pct
+        if eff_reord > 100 then eff_reord = 100 end
+        if sim.rng_pct(&fab.rng, eff_reord) then
+            local max_jit: u64 = f.reorder_jit_ns
+            if max_jit == 0 then max_jit = 25000000 end
+            local extra_ns: u64 = 5000000 + sim.rng_range(&fab.rng, max_jit)
+            deliver_ns = deliver_ns + extra_ns
             fab.reordered = fab.reordered + 1
             trace_mix(rs, 0x52454F5200000002 ^ fab.reordered)
         end
 
-        fabric_enqueue_inflight(fab, deliver_ns, tx)
+        local do_corrupt: bool = false
+        if f.corrupt_pct > 0 and sim.rng_pct(&fab.rng, f.corrupt_pct) then
+            do_corrupt = true
+            trace_mix(rs, 0x5749535000000001 ^ fab.tx_count)
+        end
 
-        // 4. Duplication fault injection
-        if sim.rng_pct(&fab.rng, cfg.dup_pct) then
-            local dup_extra: u64 = (1 + sim.rng_range(&fab.rng, 10)) * 1000000
-            fabric_enqueue_inflight(fab, deliver_ns + dup_extra, tx)
-            fab.duplicated = fab.duplicated + 1
-            trace_mix(rs, 0x4455504C00000003 ^ fab.duplicated)
+        fabric_enqueue_inflight(fab, deliver_ns, tx, do_corrupt)
+
+        // 4. Duplication fault injection (DoubleTeam + Sandstorm)
+        local eff_dup: u32 = f.dup_pct + (f.sandstorm_pct / 2)
+        if eff_dup > 100 then eff_dup = 100 end
+        if sim.rng_pct(&fab.rng, eff_dup) then
+            local copies: u32 = f.dup_copies
+            if copies == 0 then copies = 1 end
+            local c: u32 = 0
+            while c < copies do
+                local dup_extra: u64 = (1 + sim.rng_range(&fab.rng, 10)) * 1000000
+                fabric_enqueue_inflight(fab, deliver_ns + dup_extra, tx, false)
+                fab.duplicated = fab.duplicated + 1
+                trace_mix(rs, 0x4455504C00000003 ^ fab.duplicated)
+                c += 1
+            end
         end
     end
 
@@ -536,6 +1143,14 @@ region text
         end
         local s: u32 = si as u32
         local op: u32 = fab.socks[s].owner_proc
+
+        // Enforce Whirlpool asymmetric network partition across distinct guest processes
+        if src_proc ~= op and (rs.faults.partition_mask[src_proc] & ((1 as u64) << (op as u64))) ~= 0 then
+            fab.dropped = fab.dropped + 1
+            trace_mix(rs, 0x5748524C00000001 ^ fab.dropped)
+            fab.inflight[idx].used = 0
+            return
+        end
 
         if fab.socks[s].use_ring ~= 0 and fab.procs[op].has_ring ~= 0 then
             // Deliver directly into lock-free shared RX ring VmObj using host-trusted rx_write_idx & RING_CAP!
@@ -639,7 +1254,7 @@ region text
         return best
     end
 
-    function handle_netd_requests(rs: *RunnerState, cfg: *const ExeCfg, p: u32)
+    function handle_netd_requests(rs: *RunnerState, p: u32)
         local sk: *sim.SimKernel = rs.sks[p]
         local cidx: u32 = rs.netd_chans[p] as u32
         local fab: *UdpFabric = rs.fabric
@@ -659,7 +1274,7 @@ region text
 
             if op == (pnet.NETD_OP_STATUS as u16) then
                 local stp: *pnet.NetStatusPayload = (&rs.scratch_tx[24]) as *pnet.NetStatusPayload
-                stp.mac[0] = 0x02; stp.mac[1] = 0x56; stp.mac[2] = 0x4F
+                stp.mac[0] = 0x02; stp.mac[1] = 0x56; stp.mac[2] = 0x41
                 stp.mac[3] = 0x50; stp.mac[4] = 0x52; stp.mac[5] = (p + 1) as u8
                 stp.link_up = 1
                 stp.active_tcp = 0
@@ -784,7 +1399,14 @@ region text
                 txd.dst_port = req.port
                 txd.pay_len = plen as u16
                 txd.pay = ((&rs.scratch_rx[0] as usize) + 24) as *const u8
-                fabric_tx_datagram(rs, cfg, &txd)
+                // Disable move can deterministically drop SENDTO datagrams without breaking guest RPC protocol
+                if rs.faults.disable_pct[p] > 0 and sim.rng_pct(&fab.rng, rs.faults.disable_pct[p]) then
+                    fab.tx_count = fab.tx_count + 1
+                    fab.dropped = fab.dropped + 1
+                    trace_mix(rs, 0x4449534100000001 ^ fab.dropped)
+                else
+                    fabric_tx_datagram(rs, &txd)
+                end
                 fabric_deliver_due(rs)
                 netd_send_resp(rs, p, pack_op_st(op, err.OK as i32), rid, plen as u64, 0)
 
@@ -887,7 +1509,7 @@ region text
                             txd.dst_port = dst_port
                             txd.pay_len = plen
                             txd.pay = &sp.payload[0]
-                            fabric_tx_datagram(rs, cfg, &txd)
+                            fabric_tx_datagram(rs, &txd)
                         end
                         host_rd = host_rd + 1
                         drained += 1
@@ -922,17 +1544,7 @@ region text
         sim.sim_host_send_chan(sk, cidx, &rs.scratch_tx[0], 24 + extra_len, 0, 0)
     end
 
-    function vstor_rollback_to_durable(st: *SimStorage)
-        local i: u32 = 0
-        while i < VSTOR_MAX_KEYS do
-            sim.sk_copy((&st.vol[i]) as *u8, (&st.dur[i]) as *const u8, sizeof(VstorEntry) as u64)
-            i += 1
-        end
-        st.unflushed_puts = 0
-        st.crashes_injected = st.crashes_injected + 1
-    end
-
-    function handle_storage_requests(rs: *RunnerState, cfg: *const ExeCfg, p: u32)
+    function handle_storage_requests(rs: *RunnerState, p: u32)
         local sk: *sim.SimKernel = rs.sks[p]
         local cidx: u32 = rs.stor_chans[p] as u32
         local st: *SimStorage = rs.storage
@@ -959,8 +1571,8 @@ region text
                 st.total_puts = st.total_puts + 1
                 trace_mix(rs, 0x5653505500000000 | ((kid as u64) << 16) | (vlen as u64))
 
-                // Deterministic power-loss crash injection at write N!
-                if cfg.crash_at_write > 0 and st.total_puts == cfg.crash_at_write then
+                // Deterministic power-loss crash injection at write N (WillOWisp / --crash-at-write)!
+                if rs.faults.crash_at_write[p] > 0 and st.total_puts == rs.faults.crash_at_write[p] then
                     vstor_rollback_to_durable(st)
                     trace_mix(rs, 0x5653435200000001 ^ (st.total_puts as u64))
                     vstor_send_resp(rs, p, pack_op_st(op, err.ERR_IO as i32), rid, 0, 0)
@@ -1059,18 +1671,24 @@ region text
         sim.sk_zero(out as *u8, sizeof(EpStats) as u64)
         out.seed = seed
 
-        // 1. Reset virtual fabric, virtual storage, global clock & trace hash
+        // 1. Reset virtual fabric, virtual storage, active Pokemon Moves, global clock & trace hash
         sim.sk_zero(rs.fabric as *u8, sizeof(UdpFabric) as u64)
-        sim.rng_seed(&rs.fabric.rng, seed ^ 0x4E455444564F5052)
+        sim.rng_seed(&rs.fabric.rng, seed ^ vt.DOMAIN_NET)
         sim.sk_zero(rs.storage as *u8, sizeof(SimStorage) as u64)
-        rs.global_now = 1000000000
-        rs.trace_hash = sim.splitmix64(seed ^ 0x564F505245584531)
+        sim.sk_zero((&rs.faults) as *u8, sizeof(ActiveFaults) as u64)
+        rs.global_now = BASE_TIME_NS
+        local sms: u64 = cfg.step_ms as u64
+        if sms == 0 then sms = 1 end
+        rs.step_dt_ns = sms * 1000000
+        rs.applied_step = 0
+        rs.moves_applied = 0
+        rs.trace_hash = vt.splitmix64_mix(seed ^ vt.DOMAIN_ENGINE)
 
         // 2. Initialize each guest process's SimKernel, pre-wired slots 3..5, clock skew & load EXE1!
         local p: u32 = 0
         while p < cfg.num_bins do
             local sk: *sim.SimKernel = rs.sks[p]
-            sim.sim_init(sk, sim.splitmix64(seed ^ ((p as u64) + 1) * 0x9E3779B97F4A7C15), rs.chan_pools[p], rs.stream_pools[p], 1280, 720)
+            sim.sim_init(sk, vt.splitmix64_mix(seed ^ (((p as u64) + 1) * 0x9E3779B97F4A7C15)), rs.chan_pools[p], rs.stream_pools[p], 1280, 720)
             sk.allow_guest_exit = 1
             sk.sud_mode = 1
             sk.max_syscalls_cap = cfg.max_syscalls
@@ -1101,7 +1719,6 @@ region text
                 out.viol_code = 99
                 out.viol_proc = p
                 out.exit_code = lrc
-                // Unload any previously loaded guests
                 local u: u32 = 0
                 while u < p do
                     vexe.exe_unload(&rs.guests[u])
@@ -1113,6 +1730,11 @@ region text
             end
             p += 1
         end
+
+        // Apply any step-0 Pokemon Moves (and CLI flag moves) before entering guest execution!
+        local mv_viol: u32 = sim.KVIOL_NONE
+        local mv_proc: u32 = 0
+        apply_moves_for_step(rs, cfg, 0, &mv_viol, &mv_proc)
 
         // 3. Arm PR_SET_SYSCALL_USER_DISPATCH covering all host .text as always_allow
         local src: i64 = vexe.sud_enable(ptrs.host_text_start, ptrs.host_text_len, ptrs.fn_on_syscall)
@@ -1130,16 +1752,29 @@ region text
 
         // 4. Deterministic Cooperative Multi-Process Event Loop
         local rr_cur: u32 = 0
-        local abort_viol: bool = false
+        local abort_viol: bool = (mv_viol ~= sim.KVIOL_NONE)
+        if abort_viol then
+            out.viol_code = mv_viol
+            out.viol_proc = mv_proc
+        end
 
         while not abort_viol do
+            // Advance declarative VAPOR Pokemon Move schedule up to current virtual tick!
+            advance_vapor_moves(rs, cfg, &mv_viol, &mv_proc)
+            if mv_viol ~= sim.KVIOL_NONE then
+                out.viol_code = mv_viol
+                out.viol_proc = mv_proc
+                abort_viol = true
+                break
+            end
+
             // Count live guests & service host endpoints (logs, virtual netd, virtual storage)
             local alive: u32 = 0
             p = 0
             while p < cfg.num_bins do
                 drain_guest_logs(rs, cfg, p)
-                handle_netd_requests(rs, cfg, p)
-                handle_storage_requests(rs, cfg, p)
+                handle_netd_requests(rs, p)
+                handle_storage_requests(rs, p)
                 if rs.guests[p].running ~= 0 then alive += 1 end
                 p += 1
             end
@@ -1148,13 +1783,13 @@ region text
             // Deliver all due UDP packets in deterministic (deliver_ns, seq_id) order
             fabric_deliver_due(rs)
 
-            // Pick next runnable guest (round-robin)
+            // Pick next runnable (non-stalled) guest (round-robin)
             local picked: i32 = -1
             local picked_timed_out: bool = false
             local tries: u32 = 0
             while tries < cfg.num_bins do
                 local cand: u32 = (rr_cur + tries) % cfg.num_bins
-                if rs.guests[cand].running ~= 0 then
+                if rs.guests[cand].running ~= 0 and rs.faults.stalled_until[cand] <= rs.applied_step then
                     local sk: *sim.SimKernel = rs.sks[cand]
                     sk.now_ns = rs.global_now
                     if rs.guests[cand].started == 0 or sk.waiting_port == 0 then
@@ -1181,9 +1816,9 @@ region text
                 local sk: *sim.SimKernel = rs.sks[gp]
                 sk.now_ns = rs.global_now
 
-                // Apply bounded strictly-monotonic forward clock skew perturbation if --clock-skew-ms > 0
-                if cfg.clock_skew_ms > 0 and rs.guests[gp].started ~= 0 and sim.rng_pct(&rs.fabric.rng, 25) then
-                    local drift_us: u64 = 100 + sim.rng_range(&rs.fabric.rng, ((cfg.clock_skew_ms as u64) * 250) + 1)
+                // Apply bounded strictly-monotonic forward clock skew perturbation if drift_skew_ms > 0
+                if rs.faults.drift_skew_ms > 0 and rs.guests[gp].started ~= 0 and sim.rng_pct(&rs.fabric.rng, 25) then
+                    local drift_us: u64 = 100 + sim.rng_range(&rs.fabric.rng, ((rs.faults.drift_skew_ms as u64) * 250) + 1)
                     sk.clock_skew_ns = sk.clock_skew_ns + ((drift_us as i64) * 1000)
                 end
 
@@ -1212,7 +1847,7 @@ region text
                     abort_viol = true
                 end
             else
-                // No guest immediately runnable -> jump virtual clock to earliest timer / IO / UDP delivery!
+                // No guest immediately runnable -> jump virtual clock to earliest timer / IO / UDP / Move boundary!
                 local next_ns: u64 = fabric_next_delivery_ns(rs.fabric)
                 p = 0
                 while p < cfg.num_bins do
@@ -1224,6 +1859,16 @@ region text
                     end
                     p += 1
                 end
+
+                // Check next scheduled Pokemon Move / expiry step boundary so moves fire on exact tick!
+                local nxt_step: u32 = next_move_or_expiry_step(rs, cfg)
+                if nxt_step ~= 0xFFFFFFFF then
+                    local move_ns: u64 = BASE_TIME_NS + ((nxt_step as u64) * rs.step_dt_ns)
+                    if (next_ns ~= 0 and move_ns < next_ns) or (next_ns == 0 and any_proc_stalled(rs, cfg.num_bins)) then
+                        next_ns = move_ns
+                    end
+                end
+
                 if next_ns == 0 then
                     // Deterministic deadlock: all live guests parked in PORT_WAIT with zero timers or in-flight packets!
                     out.viol_code = sim.KVIOL_DEADLOCK
@@ -1270,6 +1915,7 @@ region text
         out.dropped = rs.fabric.dropped
         out.reordered = rs.fabric.reordered
         out.duplicated = rs.fabric.duplicated
+        out.moves_applied = rs.moves_applied as u64
         out.trace_hash = rs.trace_hash
         if all_exited_ok then out.passed = 1 else out.passed = 0 end
     end
@@ -1279,17 +1925,20 @@ region text
     // ========================================================================
 
     function print_usage()
-        local msg: *const u8 = "Usage: vopr-exe --bin <path.exe> [--bin <path2.exe> ...] [--seed <u64>] [--seeds <N>] [--drop-pct <0..100>] [--reorder-pct <0..100>] [--dup-pct <0..100>] [--latency-ms <N>] [--clock-skew-ms <N>] [--crash-at-write <N>] [--max-syscalls <N>] [--expect-exit <N>] [--verbose]\n"
-        local i: u64 = 0
-        while msg[i] ~= 0 do i += 1 end
-        vabi.write_stderr(msg, i)
+        local msg: *const u8 = "Usage: vapor-exe --bin <path.exe> [--bin <path2.exe> ...] [--scenario <file.toml>] [--move <Name> ...] [--seed <u64>] [--seeds <N>] [--drop-pct <0..100>] [--reorder-pct <0..100>] [--dup-pct <0..100>] [--latency-ms <N>] [--clock-skew-ms <N>] [--crash-at-write <N>] [--max-syscalls <N>] [--expect-exit <N>] [--verbose]\n"
+        vabi.write_stderr(msg, cstr_len(msg) as u64)
     end
 
-    function format_ep_line(ob: *OutBuf, st: *const EpStats, cfg: *const ExeCfg, is_sweep: bool, passed_cnt: u64, total_cnt: u64)
+    function format_ep_line(ob: *OutBuf, st: *const EpStats, rs: *const RunnerState, is_sweep: bool, passed_cnt: u64, total_cnt: u64)
+        local cfg: *const ExeCfg = &rs.cfg
         if st.passed ~= 0 then
-            ob_cstr(ob, "[VOPR-EXE PASS]")
+            ob_cstr(ob, "[VAPOR-EXE PASS]")
         else
-            ob_cstr(ob, "[VOPR-EXE FAIL]")
+            ob_cstr(ob, "[VAPOR-EXE FAIL]")
+        end
+        if cfg.has_scenario ~= 0 and rs.scen_cfg.name_len > 0 then
+            ob_cstr(ob, " scenario=")
+            ob_bytes(ob, &rs.scen_cfg.name[0] as *const u8, rs.scen_cfg.name_len as u64)
         end
         if is_sweep then
             ob_cstr(ob, " seeds="); ob_u64(ob, passed_cnt); ob_ch(ob, 47); ob_u64(ob, total_cnt)
@@ -1308,19 +1957,34 @@ region text
         ob_cstr(ob, " dropped="); ob_u64(ob, st.dropped)
         ob_cstr(ob, " reordered="); ob_u64(ob, st.reordered)
         ob_cstr(ob, " duplicated="); ob_u64(ob, st.duplicated)
+        if cfg.num_moves > 0 then
+            ob_cstr(ob, " moves="); ob_u64(ob, st.moves_applied)
+        end
         ob_cstr(ob, " trace_hash="); ob_hex64(ob, st.trace_hash)
         ob_ch(ob, 10)
     end
 
-    export function run_vopr_exe(argc: i64, argv: *const *const u8, state_buf: *u8, ptrs: *const vexe.ExeHostPtrs): i64
-        local cfg: ExeCfg
-        sim.sk_zero((&cfg) as *u8, sizeof(ExeCfg) as u64)
+    function append_move(rs: *RunnerState, mv: *const vt.VaporMove)
+        if rs.cfg.num_moves >= MAX_SCENARIO_MOVES then return end
+        local idx: u32 = rs.cfg.num_moves
+        sim.sk_copy((&rs.moves[idx]) as *u8, mv as *const u8, sizeof(vt.VaporMove) as u64)
+        rs.moves[idx].order_idx = idx
+        rs.cfg.num_moves = idx + 1
+    end
+
+    export function run_vapor_exe(argc: i64, argv: *const *const u8, state_buf: *u8, ptrs: *const vexe.ExeHostPtrs): i64
+        local rs: *RunnerState = state_buf as *RunnerState
+        sim.sk_zero(rs as *u8, sizeof(RunnerState) as u64)
+        local cfg: *ExeCfg = &rs.cfg
         cfg.base_seed = 1
         cfg.num_seeds = 1
         cfg.max_syscalls = 200000
         cfg.expect_exit = 0
+        cfg.step_ms = 2
 
-        // 1. Parse CLI arguments & copy --bin path strings out of initial Linux stack BEFORE map_syspage()!
+        // 1. Parse CLI arguments & copy all paths out of initial Linux stack BEFORE map_syspage()!
+        local saw_cli_cause: bool = false
+        local cli_cure_idx: u32 = 0
         local i: i64 = 1
         while i < argc do
             local arg: *const u8 = argv[i]
@@ -1331,10 +1995,38 @@ region text
                     cstr_copy_bounded(dst, argv[i], MAX_PATH_BYTES as u64)
                     cfg.num_bins = cfg.num_bins + 1
                 end
+            elseif cstr_eq(arg, "--scenario") and (i + 1) < argc then
+                i += 1
+                cstr_copy_bounded(&cfg.scenario_path[0], argv[i], MAX_PATH_BYTES as u64)
+                cfg.has_scenario = 1
+            elseif cstr_eq(arg, "--move") and (i + 1) < argc then
+                i += 1
+                local mname: *const u8 = argv[i]
+                local mlen: usize = cstr_len(mname)
+                local mk: u32 = vscen.move_from_name(mname, mlen)
+                if mk == vt.MOVE_NONE then
+                    local emsg: *const u8 = "[VAPOR-EXE FAIL] unknown Pokemon Move: "
+                    vabi.write_stderr(emsg, cstr_len(emsg) as u64)
+                    vabi.write_stderr(mname, mlen as u64)
+                    local nl: u8 = 10
+                    vabi.write_stderr(&nl, 1)
+                    return 2
+                end
+                if cfg.cli_move_count < MAX_SCENARIO_MOVES then
+                    local at_s: u32 = 0
+                    if vt.move_is_cure(mk) and saw_cli_cause then
+                        at_s = 10 + (cli_cure_idx * 4)
+                        cli_cure_idx += 1
+                    elseif vt.move_is_cause(mk) then
+                        saw_cli_cause = true
+                    end
+                    init_cli_move_defaults(&rs.cli_moves[cfg.cli_move_count], mk, at_s, cfg.cli_move_count)
+                    cfg.cli_move_count = cfg.cli_move_count + 1
+                end
             elseif cstr_eq(arg, "--seed") and (i + 1) < argc then
-                i += 1; cfg.base_seed = parse_u64(argv[i])
+                i += 1; cfg.base_seed = parse_u64(argv[i]); cfg.has_cli_seed = 1
             elseif cstr_eq(arg, "--seeds") and (i + 1) < argc then
-                i += 1; cfg.num_seeds = parse_u64(argv[i])
+                i += 1; cfg.num_seeds = parse_u64(argv[i]); cfg.has_cli_seeds = 1
                 if cfg.num_seeds == 0 then cfg.num_seeds = 1 end
             elseif cstr_eq(arg, "--drop-pct") and (i + 1) < argc then
                 i += 1; cfg.drop_pct = parse_u64(argv[i]) as u32
@@ -1375,15 +2067,12 @@ region text
         // 2. Map synthetic RO RubySysPage at SYSPAGE_VA (safe now that RSP is pivoted & argv copied!)
         local sprc: i64 = vexe.map_syspage()
         if sprc ~= 0 then
-            local emsg: *const u8 = "[VOPR-EXE FAIL] failed to map RubySysPage at 0x7fffffff0000\n"
-            vabi.write_stderr(emsg, 60)
+            local emsg: *const u8 = "[VAPOR-EXE FAIL] failed to map RubySysPage at 0x7fffffff0000\n"
+            vabi.write_stderr(emsg, cstr_len(emsg) as u64)
             return 2
         end
 
         // 3. Allocate reusable host pools once across all seeds
-        local rs: *RunnerState = state_buf as *RunnerState
-        sim.sk_zero(rs as *u8, sizeof(RunnerState) as u64)
-
         local fab_sz: u64 = ((sizeof(UdpFabric) as u64) + 16383) & (~(16383 as u64))
         rs.fabric = (vabi.mmap_anon(fab_sz) as usize) as *UdpFabric
         local st_sz: u64 = ((sizeof(SimStorage) as u64) + 16383) & (~(16383 as u64))
@@ -1391,6 +2080,92 @@ region text
         rs.out_buf = (vabi.mmap_anon(OUT_BUF_BYTES) as usize) as *u8
         if rs.fabric == (0 as *UdpFabric) or rs.storage == (0 as *SimStorage) or rs.out_buf == (0 as *u8) then
             return 3
+        end
+
+        // 3a. Parse optional declarative `--scenario <file.toml>` via `vapor/scenario.asm`!
+        if cfg.has_scenario ~= 0 then
+            local slen: u64 = 0
+            local sbuf: u64 = vexe.read_file_mmap(&cfg.scenario_path[0], &slen)
+            if sbuf == 0 or slen == 0 then
+                local ob: OutBuf
+                ob_init(&ob, rs.out_buf, OUT_BUF_BYTES)
+                ob_cstr(&ob, "[VAPOR-EXE FAIL] cannot read scenario TOML: ")
+                ob_cstr(&ob, &cfg.scenario_path[0])
+                ob_ch(&ob, 10)
+                vabi.write_stderr(ob.buf as *const u8, ob.len)
+                return 2
+            end
+            local prc: i32 = vscen.scenario_parse_toml((sbuf as usize) as *const u8, slen as usize, &rs.scen_cfg, &rs.moves[0], MAX_SCENARIO_MOVES)
+            vabi.munmap_pages(sbuf, (slen + 4095) & (~(4095 as u64)))
+            if prc ~= vt.VAPOR_OK then
+                local ob: OutBuf
+                ob_init(&ob, rs.out_buf, OUT_BUF_BYTES)
+                ob_cstr(&ob, "[VAPOR-EXE FAIL] invalid scenario TOML (err=")
+                ob_i64(&ob, prc as i64)
+                ob_cstr(&ob, "): ")
+                ob_cstr(&ob, &cfg.scenario_path[0])
+                ob_ch(&ob, 10)
+                vabi.write_stderr(ob.buf as *const u8, ob.len)
+                return 2
+            end
+            cfg.num_moves = rs.scen_cfg.move_count
+            if cfg.has_cli_seed == 0 then cfg.base_seed = rs.scen_cfg.seed end
+            if cfg.has_cli_seeds == 0 and rs.scen_cfg.seeds > 0 then cfg.num_seeds = rs.scen_cfg.seeds as u64 end
+            if rs.scen_cfg.step_ms > 0 then cfg.step_ms = rs.scen_cfg.step_ms end
+            cfg.scen_steps = rs.scen_cfg.steps
+        end
+
+        // 3b. Append CLI `--move <Name>` moves & map legacy fault flags onto VAPOR Pokemon Moves!
+        local cm: u32 = 0
+        while cm < cfg.cli_move_count do
+            append_move(rs, &rs.cli_moves[cm])
+            cm += 1
+        end
+        if cfg.drop_pct > 0 then
+            local mv: vt.VaporMove
+            vt.move_init(&mv)
+            mv.kind = vt.MOVE_SMOKESCREEN
+            mv.intensity_pct = cfg.drop_pct
+            append_move(rs, &mv)
+        end
+        if cfg.reorder_pct > 0 then
+            local mv: vt.VaporMove
+            vt.move_init(&mv)
+            mv.kind = vt.MOVE_CONFUSE_RAY
+            mv.intensity_pct = cfg.reorder_pct
+            mv.param_i64 = 25000000
+            append_move(rs, &mv)
+        end
+        if cfg.dup_pct > 0 then
+            local mv: vt.VaporMove
+            vt.move_init(&mv)
+            mv.kind = vt.MOVE_DOUBLE_TEAM
+            mv.intensity_pct = cfg.dup_pct
+            mv.param_u32 = 1
+            append_move(rs, &mv)
+        end
+        if cfg.latency_ms > 0 then
+            local mv: vt.VaporMove
+            vt.move_init(&mv)
+            mv.kind = vt.MOVE_SPIKES
+            mv.intensity_pct = 100
+            mv.param_i64 = (cfg.latency_ms as i64) * 1000000
+            append_move(rs, &mv)
+        end
+        if cfg.clock_skew_ms > 0 then
+            local mv: vt.VaporMove
+            vt.move_init(&mv)
+            mv.kind = vt.MOVE_TRICK_ROOM
+            mv.param_i64 = (cfg.clock_skew_ms as i64) * 1000000
+            mv.flags = MOVE_FLAG_CLI_SKEW
+            append_move(rs, &mv)
+        end
+        if cfg.crash_at_write > 0 then
+            local mv: vt.VaporMove
+            vt.move_init(&mv)
+            mv.kind = vt.MOVE_WILL_O_WISP
+            mv.param_u32 = cfg.crash_at_write
+            append_move(rs, &mv)
         end
 
         local p: u32 = 0
@@ -1401,7 +2176,7 @@ region text
             if fbuf == 0 or flen == 0 then
                 local ob: OutBuf
                 ob_init(&ob, rs.out_buf, OUT_BUF_BYTES)
-                ob_cstr(&ob, "[VOPR-EXE FAIL] cannot read EXE1 binary: ")
+                ob_cstr(&ob, "[VAPOR-EXE FAIL] cannot read EXE1 binary: ")
                 ob_cstr(&ob, path)
                 ob_ch(&ob, 10)
                 vabi.write_stderr(ob.buf as *const u8, ob.len)
@@ -1425,7 +2200,7 @@ region text
         local agg: EpStats
         sim.sk_zero((&agg) as *u8, sizeof(EpStats) as u64)
         agg.seed = cfg.base_seed
-        agg.trace_hash = 0x564F505253574550
+        agg.trace_hash = 0x5641504F52535750
         local passed_cnt: u64 = 0
         local failed_cnt: u64 = 0
 
@@ -1433,7 +2208,7 @@ region text
         while s_idx < cfg.num_seeds do
             local cur_seed: u64 = cfg.base_seed + s_idx
             local st: EpStats
-            run_episode(rs, ptrs, &cfg, cur_seed, &st)
+            run_episode(rs, ptrs, cfg, cur_seed, &st)
 
             agg.syscalls += st.syscalls
             agg.udp_tx += st.udp_tx
@@ -1441,14 +2216,15 @@ region text
             agg.dropped += st.dropped
             agg.reordered += st.reordered
             agg.duplicated += st.duplicated
-            agg.trace_hash = sim.splitmix64(agg.trace_hash ^ st.trace_hash)
+            agg.moves_applied += st.moves_applied
+            agg.trace_hash = vt.hash_mix_u64(agg.trace_hash, st.trace_hash)
 
             if st.passed ~= 0 then
                 passed_cnt += 1
                 if cfg.num_seeds == 1 then
                     local ob: OutBuf
                     ob_init(&ob, rs.out_buf, OUT_BUF_BYTES)
-                    format_ep_line(&ob, &st, &cfg, false, 1, 1)
+                    format_ep_line(&ob, &st, rs, false, 1, 1)
                     vabi.write_stdout(ob.buf as *const u8, ob.len)
                 end
             else
@@ -1459,7 +2235,7 @@ region text
                 end
                 local ob: OutBuf
                 ob_init(&ob, rs.out_buf, OUT_BUF_BYTES)
-                format_ep_line(&ob, &st, &cfg, false, passed_cnt, cfg.num_seeds)
+                format_ep_line(&ob, &st, rs, false, passed_cnt, cfg.num_seeds)
                 vabi.write_stdout(ob.buf as *const u8, ob.len)
             end
             s_idx += 1
@@ -1474,7 +2250,7 @@ region text
             end
             local ob: OutBuf
             ob_init(&ob, rs.out_buf, OUT_BUF_BYTES)
-            format_ep_line(&ob, &agg, &cfg, true, passed_cnt, cfg.num_seeds)
+            format_ep_line(&ob, &agg, rs, true, passed_cnt, cfg.num_seeds)
             vabi.write_stdout(ob.buf as *const u8, ob.len)
         end
 

@@ -1,5 +1,5 @@
--- user/remote/scenarios/vopr_transport_faults.lua
--- Harsh RDES1 transport & reconnect resilience test for Tier 2 VOPR-Swarm.
+-- user/remote/scenarios/vapor_transport_faults.lua
+-- Harsh RDES1 transport & reconnect resilience test for Tier 2 VAPOR-Swarm.
 -- Hammers live remote.exe + porygon.exe across slow-reader pacing, ACK starvation,
 -- abrupt mid-drag TCP drop (verifying REMOTE_INPUT_RELEASE_ALL!), and reconnect storms.
 
@@ -55,8 +55,8 @@ for i = 1, 4 do
     assert(s:reconnect(), "reconnect storm failed at iter " .. tostring(i))
 end
 assert(s:wait_idle())
-assert(s:clipboard_set("VOPR-POST-FAULT-OK"), "post-fault clipboard_set failed")
-assert(s:clipboard_get() == "VOPR-POST-FAULT-OK", "post-fault clipboard_get mismatch")
+assert(s:clipboard_set("VAPOR-POST-FAULT-OK"), "post-fault clipboard_set failed")
+assert(s:clipboard_get() == "VAPOR-POST-FAULT-OK", "post-fault clipboard_get mismatch")
 s:assert_invariants()
 s:close()
-print("[VOPR-TRANSPORT-FAULTS PASS] chunks=" .. tostring(st1.fault_recv_chunks) .. " capture=0 storm=4/4")
+print("[VAPOR-TRANSPORT-FAULTS PASS] chunks=" .. tostring(st1.fault_recv_chunks) .. " capture=0 storm=4/4")
