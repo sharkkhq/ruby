@@ -11564,6 +11564,8 @@ end
     emit window.text
     emit gmenu.text
     emit rt.text
+    emit klua.text
+    // Keep Hydro modules & std/compress/gfx (which use addr.near -> AArch64 +/-1 MiB adr) adjacent to SEG_RO!
     emit mtypes.text
     emit msink.text
     emit muiml.text
@@ -11574,10 +11576,8 @@ end
     emit milotic.text
     emit mbridge.text
     emit rcore.text
-    emit klua.text
     emit pui.text
     emit fpick.text
-    // Keep std/compress & std/gfx (which use addr.near -> AArch64 +/-1 MiB adr) adjacent to SEG_RO!
     emit deflate.text
     emit codec.text
     emit png.text

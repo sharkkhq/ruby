@@ -6966,7 +6966,7 @@ test_gpu_quad_batch_suite:
     // Compile-time struct size proofs
     assert mtypes.UiQuadInstance.SIZE == 64
     assert mtypes.UiQuadBatch.SIZE == 1096
-    assert mtypes.PaintContext.SIZE == 120
+    assert mtypes.PaintContext.SIZE == 152
 
     // 1. Load real Pantheon UIML + real system.css + app override and layout with REAL FontService
     call reset_tree_arena
