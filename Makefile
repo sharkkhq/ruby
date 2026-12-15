@@ -413,6 +413,9 @@ user/apps/code/plugins.asm: user/apps/code/plugins.hydro user/apps/code/themes.h
 user/apps/code/code_core.asm: user/apps/code/code_core.hydro user/apps/code/themes.hydro user/apps/code/grammar.hydro user/apps/code/intel.hydro user/apps/code/plugins.hydro user/lib/emerald/protocol.asm $(wildcard user/lib/gfx/*.asm) $(wildcard user/vex/*.asm) $(KAHLUA_SENTINEL)
 	$(HYDRO) compile -t portable -I . -I user/kahlua -I $(SAPPHIRE_ROOT) $< -o $@
 
+user/apps/code/code_chrome.asm: user/apps/code/code_chrome.hydro user/apps/code/code_core.hydro $(wildcard user/lib/milotic/*.hydro) user/lib/emerald/protocol.asm
+	$(HYDRO) compile -t portable -I . -I user/kahlua -I $(SAPPHIRE_ROOT) $< -o $@
+
 user/apps/code/tests/test_core.asm: user/apps/code/tests/test_core.hydro user/apps/code/code_core.hydro user/apps/code/themes.hydro user/apps/code/grammar.hydro user/apps/code/intel.hydro user/apps/code/plugins.hydro $(KAHLUA_SENTINEL)
 	$(HYDRO) compile -t portable -I . -I user/kahlua -I $(SAPPHIRE_ROOT) $< -o $@
 
@@ -806,10 +809,10 @@ $(TERMINAL_X64): user/apps/terminal/terminal.asm user/apps/terminal/terminal_cor
 $(TERMINAL_ARM64): user/apps/terminal/terminal.asm user/apps/terminal/terminal_core.asm user/apps/terminal/term_chrome.asm user/apps/terminal/config.asm user/apps/terminal/view.uiml user/apps/terminal/style.css user/lib/milotic/styles/system.css $(wildcard user/lib/milotic/*.asm) user/lib/shell_config.asm user/lib/storage.asm user/gfs/protocol/storage_protocol.asm $(wildcard user/lib/gfx/*.asm) $(wildcard user/vex/*.asm) $(wildcard user/lib/emerald/*.asm) user/lib/system_calls.asm $(wildcard src/l0_abi/*.asm) | $(BUILD_DIR)
 	$(BUILD_USER_ARM64)
 
-$(CODE_X64): user/apps/code/code.asm user/apps/code/code_core.asm user/apps/code/themes.asm user/apps/code/grammar.asm user/apps/code/intel.asm user/apps/code/plugins.asm $(KAHLUA_SENTINEL) $(wildcard user/kahlua/kahlua/*.asm) $(wildcard user/lib/gfx/*.asm) $(wildcard user/vex/*.asm) $(wildcard user/lib/emerald/*.asm) user/lib/storage.asm user/gfs/protocol/storage_protocol.asm user/lib/system_calls.asm $(wildcard src/l0_abi/*.asm) | $(BUILD_DIR)
+$(CODE_X64): user/apps/code/code.asm user/apps/code/code_core.asm user/apps/code/code_chrome.asm user/apps/code/view.uiml user/apps/code/style.css user/lib/milotic/styles/system.css $(wildcard user/lib/milotic/*.asm) user/apps/code/themes.asm user/apps/code/grammar.asm user/apps/code/intel.asm user/apps/code/plugins.asm $(KAHLUA_SENTINEL) $(wildcard user/kahlua/kahlua/*.asm) $(wildcard user/lib/gfx/*.asm) $(wildcard user/vex/*.asm) $(wildcard user/lib/emerald/*.asm) user/lib/storage.asm user/gfs/protocol/storage_protocol.asm user/lib/system_calls.asm $(wildcard src/l0_abi/*.asm) | $(BUILD_DIR)
 	$(BUILD_USER_X64)
 
-$(CODE_ARM64): user/apps/code/code.asm user/apps/code/code_core.asm user/apps/code/themes.asm user/apps/code/grammar.asm user/apps/code/intel.asm user/apps/code/plugins.asm $(KAHLUA_SENTINEL) $(wildcard user/kahlua/kahlua/*.asm) $(wildcard user/lib/gfx/*.asm) $(wildcard user/vex/*.asm) $(wildcard user/lib/emerald/*.asm) user/lib/storage.asm user/gfs/protocol/storage_protocol.asm user/lib/system_calls.asm $(wildcard src/l0_abi/*.asm) | $(BUILD_DIR)
+$(CODE_ARM64): user/apps/code/code.asm user/apps/code/code_core.asm user/apps/code/code_chrome.asm user/apps/code/view.uiml user/apps/code/style.css user/lib/milotic/styles/system.css $(wildcard user/lib/milotic/*.asm) user/apps/code/themes.asm user/apps/code/grammar.asm user/apps/code/intel.asm user/apps/code/plugins.asm $(KAHLUA_SENTINEL) $(wildcard user/kahlua/kahlua/*.asm) $(wildcard user/lib/gfx/*.asm) $(wildcard user/vex/*.asm) $(wildcard user/lib/emerald/*.asm) user/lib/storage.asm user/gfs/protocol/storage_protocol.asm user/lib/system_calls.asm $(wildcard src/l0_abi/*.asm) | $(BUILD_DIR)
 	$(BUILD_USER_ARM64)
 
 # ---- Emerald Desktop Asset Archive & Self-Contained .app Bundles ----
