@@ -975,8 +975,9 @@ region text
             if rn.style.backdrop_blur > 0 then
                 out_req.surface_flags |= (proto.FLAG_BACKDROP_BLUR as u32)
                 local aux_blur: u32 = (rn.style.backdrop_blur as u32) & 0xFF
-                if rn.style.backdrop_sat_q8 ~= 256 then
+                if rn.style.backdrop_sat_q8 ~= 256 or rn.style.backdrop_bri_q8 ~= 256 then
                     aux_blur |= (((rn.style.backdrop_sat_q8 as u32) & 0xFFF) << 8)
+                    aux_blur |= (((rn.style.backdrop_bri_q8 as u32) & 0xFFF) << 20)
                 end
                 out_req.header.aux = aux_blur
             end
