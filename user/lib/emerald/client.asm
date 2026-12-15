@@ -144,6 +144,15 @@ contract set_cursor
     stack_net 0
 end
 
+// hydro: function set_blur_rects(channel: u64, req_ptr: *proto.BlurRectsRequest): i64
+contract set_blur_rects
+    inputs    abi.arg0, abi.arg1
+    outputs   abi.ret0
+    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, abi.syscall_clobbers, flags
+    stack_max 256
+    stack_net 0
+end
+
 // hydro: function clipboard_set(channel: u64, text_ptr: *const u8, text_len: u64): i64
 contract clipboard_set
     inputs    abi.arg0, abi.arg1, abi.arg2
@@ -482,6 +491,31 @@ region text, align=16
             a3 := a1
             a1 := a2
             a2 = proto.AttachSwapchainRequest.SIZE
+            tail_invoke send_raw
+        end
+
+    // set_blur_rects(channel, req_ptr) -> err
+    // Stamps Header (MSG_SET_BLUR_RECTS, BlurRectsRequest.SIZE) and sends caller-owned BlurRectsRequest.
+    align 4
+    set_blur_rects:
+        do
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+            let r0 @ abi.ret0, t0 @ abi.t0
+            if a1 == 0 then
+                r0 = err.ERR_INVAL
+                ret
+            end
+            t0 = proto.MSG_SET_BLUR_RECTS
+            mem16[a1 + proto.Header.kind] = t0
+            t0 = 0
+            mem16[a1 + proto.Header.flags] = t0
+            t0 = proto.BlurRectsRequest.SIZE
+            mem32[a1 + proto.Header.size] = t0:32
+            t0 = 0
+            mem32[a1 + proto.Header.serial] = t0:32
+            mem32[a1 + proto.Header.aux] = t0:32
+            a2 = proto.BlurRectsRequest.SIZE
+            a3 = 0
             tail_invoke send_raw
         end
 
