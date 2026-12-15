@@ -4639,6 +4639,338 @@ test_blur_lin12_grade:
     ret
 
 // ============================================================================
+// Test 27: Analytic Rounded-Corner Interior Clipping (corner_clip_*)
+// ============================================================================
+
+// Helper: count pixels in [x0..x0+sz) x [y0..y0+sz) strictly blended between
+// exterior 0xFF224466 (R=0x22, G=0x44, B=0x66) and interior 0xFFFF8800 (R=0xFF, G=0x88, B=0x00).
+// _count_clip_aa_pixels(edi=x0, esi=y0, edx=sz) -> eax=count
+_count_clip_aa_pixels:
+    push rbx
+    push r12
+    push r13
+    push r14
+    push r15
+    mov r12d, edi           // x0
+    mov r13d, esi           // y0
+    mov r14d, edx           // sz
+    xor r15d, r15d          // count
+    xor ebx, ebx            // ly
+.cy_loop:
+    cmp ebx, r14d
+    jae .cy_done
+    xor ecx, ecx            // lx
+.cx_loop:
+    cmp ecx, r14d
+    jae .cx_done
+    push rcx
+    lea edi, [r12d + ecx]
+    lea esi, [r13d + ebx]
+    call get_pixel
+    pop rcx
+    // Check A == 0xFF
+    mov edx, eax
+    shr edx, 24
+    cmp edx, 0xFF
+    jne .cx_next
+    // Check 0x22 < R < 0xFF
+    mov edx, eax
+    shr edx, 16
+    and edx, 0xFF
+    cmp edx, 0x22
+    jbe .cx_next
+    cmp edx, 0xFF
+    jae .cx_next
+    // Check 0x44 < G < 0x88
+    mov edx, eax
+    shr edx, 8
+    and edx, 0xFF
+    cmp edx, 0x44
+    jbe .cx_next
+    cmp edx, 0x88
+    jae .cx_next
+    // Check 0x00 < B < 0x66
+    mov edx, eax
+    and edx, 0xFF
+    test edx, edx
+    jz .cx_next
+    cmp edx, 0x66
+    jae .cx_next
+    inc r15d
+.cx_next:
+    inc ecx
+    jmp .cx_loop
+.cx_done:
+    inc ebx
+    jmp .cy_loop
+.cy_done:
+    mov eax, r15d
+    pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop rbx
+    ret
+
+test_corner_clip_rounded:
+    // 1. corner_clip_bytes checks (null, non-positive dims, exact sum, clamping)
+    xor edi, edi
+    call surface.corner_clip_bytes
+    test rax, rax
+    jnz .fail
+
+    lea rdi, [rip + clip_spec]
+    mov dword [rdi + surface.CornerClipSpec.x], 8
+    mov dword [rdi + surface.CornerClipSpec.y], 8
+    mov dword [rdi + surface.CornerClipSpec.width], 0
+    mov dword [rdi + surface.CornerClipSpec.height], 48
+    mov dword [rdi + surface.CornerClipSpec.radius_tl], 10
+    mov dword [rdi + surface.CornerClipSpec.radius_tr], 8
+    mov dword [rdi + surface.CornerClipSpec.radius_br], 12
+    mov dword [rdi + surface.CornerClipSpec.radius_bl], 6
+    lea rax, [rip + clip_buf]
+    mov qword [rdi + surface.CornerClipSpec.buf], rax
+    call surface.corner_clip_bytes
+    test rax, rax
+    jnz .fail
+
+    // Clamping test: 20x12 -> half_min = 6; radii (10,8,12,4) -> (6,6,6,4) -> (36+36+36+16)*4 = 496
+    lea rdi, [rip + clip_spec]
+    mov dword [rdi + surface.CornerClipSpec.width], 20
+    mov dword [rdi + surface.CornerClipSpec.height], 12
+    mov dword [rdi + surface.CornerClipSpec.radius_bl], 4
+    call surface.corner_clip_bytes
+    cmp rax, 496
+    jne .fail
+
+    // Main spec: (8, 8, 48, 48), r = (10, 8, 12, 6) -> (100+64+144+36)*4 = 1376
+    lea rdi, [rip + clip_spec]
+    mov dword [rdi + surface.CornerClipSpec.width], 48
+    mov dword [rdi + surface.CornerClipSpec.height], 48
+    mov dword [rdi + surface.CornerClipSpec.radius_tl], 10
+    mov dword [rdi + surface.CornerClipSpec.radius_tr], 8
+    mov dword [rdi + surface.CornerClipSpec.radius_br], 12
+    mov dword [rdi + surface.CornerClipSpec.radius_bl], 6
+    call surface.corner_clip_bytes
+    cmp rax, 1376
+    jne .fail
+
+    // 2. Full 4-corner save -> interior bleed paint -> restore
+    mov edi, 0xFF224466
+    call clear_canvas
+    call init_canvas_surf
+
+    lea rdi, [rip + canvas_surf]
+    lea rsi, [rip + clip_spec]
+    call surface.corner_clip_save
+
+    // Paint bright interior 0xFFFF8800 across entire (8, 8, 48, 48) square
+    lea rdi, [rip + canvas_surf]
+    mov esi, 8
+    mov edx, 8
+    mov ecx, 48
+    mov r8d, 48
+    mov r9d, 0xFFFF8800
+    call blit.fill_rect
+
+    lea rdi, [rip + canvas_surf]
+    lea rsi, [rip + clip_spec]
+    call surface.corner_clip_restore
+
+    // 2a. All 4 outer corner pixels restored bit-exact to 0xFF224466
+    mov edi, 8
+    mov esi, 8
+    call get_pixel
+    cmp eax, 0xFF224466
+    jne .fail
+
+    mov edi, 55
+    mov esi, 8
+    call get_pixel
+    cmp eax, 0xFF224466
+    jne .fail
+
+    mov edi, 55
+    mov esi, 55
+    call get_pixel
+    cmp eax, 0xFF224466
+    jne .fail
+
+    mov edi, 8
+    mov esi, 55
+    call get_pixel
+    cmp eax, 0xFF224466
+    jne .fail
+
+    // 2b. Interior pixels inside the arc remain bit-exact 0xFFFF8800
+    mov edi, 32
+    mov esi, 32
+    call get_pixel
+    cmp eax, 0xFFFF8800
+    jne .fail
+
+    mov edi, 16
+    mov esi, 16
+    call get_pixel
+    cmp eax, 0xFFFF8800
+    jne .fail
+
+    // 2c. At least one pixel on the 1px AA annulus of EACH corner is strictly blended
+    // TL: (8, 8), sz=10
+    mov edi, 8
+    mov esi, 8
+    mov edx, 10
+    call _count_clip_aa_pixels
+    test eax, eax
+    jz .fail
+
+    // TR: (48, 8), sz=8
+    mov edi, 48
+    mov esi, 8
+    mov edx, 8
+    call _count_clip_aa_pixels
+    test eax, eax
+    jz .fail
+
+    // BR: (44, 44), sz=12
+    mov edi, 44
+    mov esi, 44
+    mov edx, 12
+    call _count_clip_aa_pixels
+    test eax, eax
+    jz .fail
+
+    // BL: (8, 50), sz=6
+    mov edi, 8
+    mov esi, 50
+    mov edx, 6
+    call _count_clip_aa_pixels
+    test eax, eax
+    jz .fail
+
+    // 3. Zero-radius corner test: r = (0, 8, 0, 6) -> bytes = (0+64+0+36)*4 = 400
+    mov edi, 0xFF224466
+    call clear_canvas
+    call init_canvas_surf
+
+    lea rdi, [rip + clip_spec]
+    mov dword [rdi + surface.CornerClipSpec.radius_tl], 0
+    mov dword [rdi + surface.CornerClipSpec.radius_tr], 8
+    mov dword [rdi + surface.CornerClipSpec.radius_br], 0
+    mov dword [rdi + surface.CornerClipSpec.radius_bl], 6
+    call surface.corner_clip_bytes
+    cmp rax, 400
+    jne .fail
+
+    lea rdi, [rip + canvas_surf]
+    lea rsi, [rip + clip_spec]
+    call surface.corner_clip_save
+
+    lea rdi, [rip + canvas_surf]
+    mov esi, 8
+    mov edx, 8
+    mov ecx, 48
+    mov r8d, 48
+    mov r9d, 0xFFFF8800
+    call blit.fill_rect
+
+    lea rdi, [rip + canvas_surf]
+    lea rsi, [rip + clip_spec]
+    call surface.corner_clip_restore
+
+    // TL (r=0) and BR (r=0) remain 0xFFFF8800; TR (r=8) and BL (r=6) restored to 0xFF224466
+    mov edi, 8
+    mov esi, 8
+    call get_pixel
+    cmp eax, 0xFFFF8800
+    jne .fail
+
+    mov edi, 55
+    mov esi, 55
+    call get_pixel
+    cmp eax, 0xFFFF8800
+    jne .fail
+
+    mov edi, 55
+    mov esi, 8
+    call get_pixel
+    cmp eax, 0xFF224466
+    jne .fail
+
+    mov edi, 8
+    mov esi, 55
+    call get_pixel
+    cmp eax, 0xFF224466
+    jne .fail
+
+    // 4. Partial clip rect test: clip to [0, 0, 32, 32) so only TL restores
+    mov edi, 0xFF224466
+    call clear_canvas
+    call init_canvas_surf
+
+    lea rdi, [rip + clip_spec]
+    mov dword [rdi + surface.CornerClipSpec.radius_tl], 10
+    mov dword [rdi + surface.CornerClipSpec.radius_tr], 8
+    mov dword [rdi + surface.CornerClipSpec.radius_br], 12
+    mov dword [rdi + surface.CornerClipSpec.radius_bl], 6
+
+    lea rdi, [rip + canvas_surf]
+    lea rsi, [rip + clip_spec]
+    call surface.corner_clip_save
+
+    lea rdi, [rip + canvas_surf]
+    mov esi, 8
+    mov edx, 8
+    mov ecx, 48
+    mov r8d, 48
+    mov r9d, 0xFFFF8800
+    call blit.fill_rect
+
+    lea rdi, [rip + canvas_surf]
+    xor esi, esi
+    xor edx, edx
+    mov ecx, 32
+    mov r8d, 32
+    call blit.set_clip
+
+    lea rdi, [rip + canvas_surf]
+    lea rsi, [rip + clip_spec]
+    call surface.corner_clip_restore
+
+    // TL (8,8) restored; TR (55,8), BR (55,55), BL (8,55) stay 0xFFFF8800
+    mov edi, 8
+    mov esi, 8
+    call get_pixel
+    cmp eax, 0xFF224466
+    jne .fail
+
+    mov edi, 55
+    mov esi, 8
+    call get_pixel
+    cmp eax, 0xFFFF8800
+    jne .fail
+
+    mov edi, 55
+    mov esi, 55
+    call get_pixel
+    cmp eax, 0xFFFF8800
+    jne .fail
+
+    mov edi, 8
+    mov esi, 55
+    call get_pixel
+    cmp eax, 0xFFFF8800
+    jne .fail
+
+    lea rdi, [rip + tn_corner_clip]
+    mov esi, tn_corner_clip_e - tn_corner_clip
+    jmp record_pass
+.fail:
+    lea rdi, [rip + tn_corner_clip]
+    mov esi, tn_corner_clip_e - tn_corner_clip
+    jmp record_fail
+
+// ============================================================================
 // Entry Point
 // ============================================================================
 
@@ -4673,6 +5005,7 @@ _start:
     call test_motion_appearance_morph
     call test_blur_gaussian_css_rect
     call test_blur_lin12_grade
+    call test_corner_clip_rounded
 
     mov rax, [rip + n_fail]
     test rax, rax
@@ -4727,7 +5060,7 @@ expected_accents:
 
 s_banner:       byte "=== Emerald Graphics Foundation (user/lib/gfx/*) Host Verification ===\n"
 s_banner_e:
-s_all_ok:       byte "=== ALL 26 GFX HOST TESTS PASSED ===\n"
+s_all_ok:       byte "=== ALL 27 GFX HOST TESTS PASSED ===\n"
 s_all_ok_e:
 s_some_fail:    byte "=== SOME GFX HOST TESTS FAILED ===\n"
 s_some_fail_e:
@@ -4784,6 +5117,8 @@ tn_blur_pyr:    byte "25. blur_shadow: blur_gaussian_css_rect (accuracy, edge ca
 tn_blur_pyr_e:
 tn_blur_grade:  byte "26. blur_shadow: blur_lin12_grade (W3C saturate/brightness & css_rect end-to-end)"
 tn_blur_grade_e:
+tn_corner_clip: byte "27. surface: corner_clip_bytes/save/restore (4 corners, 1px linear AA, r=0, clip)"
+tn_corner_clip_e:
 
 s_acc_pfx:      byte "    [ACC] sigma="
 s_acc_pfx_e:
@@ -4841,4 +5176,6 @@ acc_ref_buf    = bench_row_scr + 2048 * 4
 acc_pyr_buf    = acc_ref_buf + 128 * 128 * 4
 pyr_scratch    = acc_pyr_buf + 128 * 128 * 4
 bench_buf      = pyr_scratch + 512 * 1024
-mem_end        = bench_buf + 880 * 580 * 4 + 4096
+clip_spec      = bench_buf + 880 * 580 * 4
+clip_buf       = clip_spec + 64
+mem_end        = clip_buf + 4096 + 4096
