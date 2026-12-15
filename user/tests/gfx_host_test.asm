@@ -1630,18 +1630,18 @@ test_linear_blur_and_shadow_ex:
     lea rdx, [rip + elev_con]
     call effects.resolve_elevation_layers
     lea rsi, [rip + elev_amb]
-    cmp dword [rsi + effects.ShadowSpec.offset_y], 10
+    cmp dword [rsi + effects.ShadowSpec.offset_y], 16
     jne .fail
-    cmp dword [rsi + effects.ShadowSpec.spread], 36
+    cmp dword [rsi + effects.ShadowSpec.spread], 44
     jne .fail
-    cmp dword [rsi + effects.ShadowSpec.alpha], 70
+    cmp dword [rsi + effects.ShadowSpec.alpha], 46
     jne .fail
     lea rdx, [rip + elev_con]
     cmp dword [rdx + effects.ShadowSpec.offset_y], 2
     jne .fail
     cmp dword [rdx + effects.ShadowSpec.spread], 6
     jne .fail
-    cmp dword [rdx + effects.ShadowSpec.alpha], 36
+    cmp dword [rdx + effects.ShadowSpec.alpha], 18
     jne .fail
 
     // 5. resolve_elevation_layers: WINDOW_UNFOCUSED midpoint focus_q16=32768 at 1x, alpha=255
@@ -1653,12 +1653,12 @@ test_linear_blur_and_shadow_ex:
     lea rdx, [rip + elev_con]
     call effects.resolve_elevation_layers
     lea rsi, [rip + elev_amb]
-    cmp dword [rsi + effects.ShadowSpec.spread], 19
+    cmp dword [rsi + effects.ShadowSpec.spread], 24
     jne .fail
-    cmp dword [rsi + effects.ShadowSpec.alpha], 67
+    cmp dword [rsi + effects.ShadowSpec.alpha], 42
     jne .fail
     lea rdx, [rip + elev_con]
-    cmp dword [rdx + effects.ShadowSpec.alpha], 32
+    cmp dword [rdx + effects.ShadowSpec.alpha], 16
     jne .fail
 
     // 6. draw_elevation_tier: two-layer POPOVER shadow leaves interior untouched & darkens below caster

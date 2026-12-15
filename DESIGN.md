@@ -75,13 +75,13 @@ Translucency (`backdrop-filter`) is a **semantic material indicating hierarchy a
 | | `@button-active-bg` | `#BCBEC5` | `#292929` | Pressed recessed control fill |
 | **Tabs / Troughs** | `@tab-well-bg` / `@tab-hover-bg` | `#CECFD4` / `#C0C2C8` | `#262626` / `#2E2E2E` | `.tab-bar` recessed well & hover |
 | | `@trough-bg` | `#B4B5BA` | `#1E1E1E` | Canonical trough base (`switch`, `slider`, `progress-bar`) |
-| **Borders & Depth** | `@border-subtle` | `rgba(0,0,0,0.384)` (`0x62`) | `rgba(0,0,0,0.549)` (`0x8C`) | Default 1pt border, dividers, unchecked toggles |
-| | `@border-strong` | `rgba(0,0,0,0.565)` (`0x90`) | `rgba(0,0,0,0.722)` (`0xB8`) | Hover/active border upgrade |
-| | `@inner-highlight` | `rgba(255,255,255,0.65)` (`0xA6`) | `rgba(176,176,176,0.071)` (`0x12`) | Outset top/side bevel catch |
+| **Borders & Depth** | `@border-subtle` | `rgba(0,0,0,0.220)` (`0x38`) | `rgba(0,0,0,0.329)` (`0x54`) | Default Yosemite 1pt hairline border, dividers, unchecked toggles |
+| | `@border-strong` | `rgba(0,0,0,0.337)` (`0x56`) | `rgba(0,0,0,0.471)` (`0x78`) | Hover/active border upgrade |
+| | `@inner-highlight` | `rgba(255,255,255,0.502)` (`0x80`) | `rgba(176,176,176,0.063)` (`0x10`) | Calm satin outset top/side bevel catch |
 | | `@fill-highlight` | `rgba(255,255,255,0.094)` (`0x18`) | `rgba(176,176,176,0.063)` (`0x10`) | Subtle top glint on colored fills |
-| | `@entry-inset-shadow` | `rgba(0,0,0,0.282)` (`0x48`) | `rgba(0,0,0,0.345)` (`0x58`) | Inset top rim on entries, troughs, pressed controls |
-| | `@catch-light` | `rgba(255,255,255,0.69)` (`0xB0`) | `rgba(176,176,176,0.063)` (`0x10`) | Outer bottom catch-light under recessed wells/separators |
-| | `@shadow-subtle` / `@shadow-elevated` | `0x42000000` / `0x64000000` | `0x44000000` / `0x6C000000` | Contact and ambient elevation layers |
+| | `@entry-inset-shadow` | `rgba(0,0,0,0.149)` (`0x26`) | `rgba(0,0,0,0.220)` (`0x38`) | Delicate inset top rim on entries, troughs, pressed controls |
+| | `@catch-light` | `rgba(255,255,255,0.439)` (`0x70`) | `rgba(176,176,176,0.043)` (`0x0B`) | Subtle outer bottom catch-light under recessed wells/separators |
+| | `@shadow-subtle` / `@shadow-elevated` | `0x1C000000` / `0x38000000` | `0x24000000` / `0x44000000` | Whisper Yosemite control contact and airy elevation layers |
 | **Interaction** | `@hover-tint` / `@active-tint` | `0x3E000000` / `0x5C000000` | `0x14B0B0B0` / `0x24B0B0B0` | Flat button & list-row hover/press tints |
 | **Text** | `@text-primary` | `#1E1F22` | `#F0F0F0` | Primary ink (WCAG AAA) |
 | | `@text-secondary` | `#4E5056` | `#B0B0B0` | Captions, placeholders, secondary metadata |
@@ -94,7 +94,7 @@ Translucency (`backdrop-filter`) is a **semantic material indicating hierarchy a
 | **Warning** | `@warning-bg` / `@warning-text` / `@warning-border` | `0x4DF9C440` / `#7A4E00` / `0xA6D48E15` | `0x33F9C440` / `#FFE16B` / `0x99F9C440` | Warning info-bar & badge |
 | **Success** | `@success-bg` / `@success-text` / `@success-border` | `0x3D68B723` / `#206B00` / `0xA63A9104` | `0x3368B723` / `#D1FF82` / `0x999BDB4D` | Success info-bar, status pills & badges |
 | **Flat Glass** | `@glass-bg` | `rgba(244,245,248,0.44)` (`0x70`) | `rgba(30,32,38,0.53)` (`0x88`) | Uniform flat translucent glass surface (linear-light Yosemite calibration) |
-| | `@glass-border` / `@glass-highlight` | `0x29000000` / `0x29FFFFFF` | `0x70000000` / `0x17FFFFFF` | Whisper-thin glass hairline & subtle optical rim |
+| | `@glass-border` / `@glass-highlight` | `0x22000000` / `0x26FFFFFF` | `0x4A000000` / `0x14FFFFFF` | Whisper-thin glass hairline & subtle optical rim |
 | | `@glass-control-bg` / `-hover` / `-active` | `0x10` / `0x1F` / `0x2E` black | `0x17` / `0x29` / `0x3D` white | Flat translucent controls & wells inside glass panels |
 
 ---
@@ -181,7 +181,7 @@ All interactive widgets share **one consistent physical language**:
 
 | Layer | Component | Owns |
 | :--- | :--- | :--- |
-| **Compositor** | **Porygon** | Window rounded clip (`6pt` floating, `0pt` maximized/tiled), focus-interpolated two-layer window elevation shadow, `1px` outer hairline border (`0xA6000000` Dark; `0x62000000 → 0x84000000` Light), opt-in cached `backdrop-blur` pyramid. |
+| **Compositor** | **Porygon** | Window rounded clip (`6pt` floating, `0pt` maximized/tiled), Yosemite-calibrated focus-interpolated two-layer window elevation shadow (`SHADOW_MARGIN_PT = 48`), `1px` outer hairline border (`0x5C000000` + `0x0CB0B0B0` inner rim Dark; `0x32000000 → 0x46000000` Light), opt-in cached `backdrop-blur` pyramid. |
 | **Client Chrome** | **Milotic** | Client-side `<header-bar>` (`44pt` default / `38pt` `.compact` / `.flat`), traffic-light window controls (`#FF5F57`, `#FEBC2E`, `#28C840`, respecting user layout preference), `:backdrop` dimming, all in-window widgets & overlays. |
 | **Top Panel** | **Wingull** | `28pt` dynamic transparent-scrim → solid-black top bar, `13pt` Inter SemiBold labels, `10pt` popover shell panels sharing canonical `css.hydro` Light/Dark palette, `44×24pt` switches, and unified hover tints. |
 | **Dock** | **Pelipper** | `14pt` floating frosted-glass capsule, `6pt` tooltips, `6pt` context menus, running dots, intellihide. |
