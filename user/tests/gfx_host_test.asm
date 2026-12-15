@@ -1357,6 +1357,115 @@ test_surface_padding_box_and_bevel:
     cmp eax, 0xFF               // side darker than #FF interior
     jae .fail
 
+    // 4. Transparent-fill rounded border inner-curve AA (radius=8, bw=1, fill=0 over #FFFFFFFF)
+    //    Pixel (4, 2) has in_h=15 (1/16 border) — MUST be softly AA'd (>= 0xF0), NEVER 100% solid 0x00!
+    mov edi, 0xFFFFFFFF
+    call clear_canvas
+    call init_canvas_surf
+    lea rsi, [rip + corner_spec]
+    mov dword [rsi + surface.CornerBoxSpec.x], 0
+    mov dword [rsi + surface.CornerBoxSpec.y], 0
+    mov dword [rsi + surface.CornerBoxSpec.width], 24
+    mov dword [rsi + surface.CornerBoxSpec.height], 24
+    mov dword [rsi + surface.CornerBoxSpec.radius_tl], 8
+    mov dword [rsi + surface.CornerBoxSpec.radius_tr], 8
+    mov dword [rsi + surface.CornerBoxSpec.radius_br], 8
+    mov dword [rsi + surface.CornerBoxSpec.radius_bl], 8
+    mov dword [rsi + surface.CornerBoxSpec.fill_top_argb], 0
+    mov dword [rsi + surface.CornerBoxSpec.fill_bottom_argb], 0
+    mov dword [rsi + surface.CornerBoxSpec.border_argb], 0xFF000000
+    mov dword [rsi + surface.CornerBoxSpec.border_width_px], 1
+    mov dword [rsi + surface.CornerBoxSpec.border_sides_mask], surface.BORDER_SIDE_ALL
+    mov dword [rsi + surface.CornerBoxSpec.inner_highlight_argb], 0
+    lea rdi, [rip + canvas_surf]
+    call surface.draw_bordered_box_ex
+
+    mov edi, 4
+    mov esi, 2
+    call get_pixel
+    and eax, 0xFF
+    cmp eax, 0xF0
+    jb .fail
+    cmp eax, 0xFE
+    ja .fail
+    mov edi, 3
+    mov esi, 2
+    call get_pixel
+    and eax, 0xFF
+    cmp eax, 0x70
+    jb .fail
+    cmp eax, 0xD0
+    ja .fail
+    mov edi, 3
+    mov esi, 3
+    call get_pixel
+    cmp eax, 0xFFFFFFFF
+    jne .fail
+
+    // 5. Transparent-fill circular selection ring (28x28, radius=14, bw=2, fill=0 over #FFFFFFFF)
+    //    Inner edge (12, 2) has in_h=15 (1/16 border) — MUST be smooth AA (>= 0xF0), NOT solid staircase!
+    mov edi, 0xFFFFFFFF
+    call clear_canvas
+    call init_canvas_surf
+    lea rsi, [rip + corner_spec]
+    mov dword [rsi + surface.CornerBoxSpec.x], 0
+    mov dword [rsi + surface.CornerBoxSpec.y], 0
+    mov dword [rsi + surface.CornerBoxSpec.width], 28
+    mov dword [rsi + surface.CornerBoxSpec.height], 28
+    mov dword [rsi + surface.CornerBoxSpec.radius_tl], 14
+    mov dword [rsi + surface.CornerBoxSpec.radius_tr], 14
+    mov dword [rsi + surface.CornerBoxSpec.radius_br], 14
+    mov dword [rsi + surface.CornerBoxSpec.radius_bl], 14
+    mov dword [rsi + surface.CornerBoxSpec.fill_top_argb], 0
+    mov dword [rsi + surface.CornerBoxSpec.fill_bottom_argb], 0
+    mov dword [rsi + surface.CornerBoxSpec.border_argb], 0xFF000000
+    mov dword [rsi + surface.CornerBoxSpec.border_width_px], 2
+    mov dword [rsi + surface.CornerBoxSpec.border_sides_mask], surface.BORDER_SIDE_ALL
+    mov dword [rsi + surface.CornerBoxSpec.inner_highlight_argb], 0
+    lea rdi, [rip + canvas_surf]
+    call surface.draw_bordered_box_ex
+
+    mov edi, 12
+    mov esi, 2
+    call get_pixel
+    and eax, 0xFF
+    cmp eax, 0xF0
+    jb .fail
+    cmp eax, 0xFE
+    ja .fail
+
+    // 6. Semi-transparent fill inner-curve AA (radius=8, bw=1, fill=0x40FFFFFF over #FFFFFFFF)
+    //    Pixel (4, 2) (in_h=15) MUST NOT inflate border leak (must stay >= 0xF0)!
+    mov edi, 0xFFFFFFFF
+    call clear_canvas
+    call init_canvas_surf
+    lea rsi, [rip + corner_spec]
+    mov dword [rsi + surface.CornerBoxSpec.x], 0
+    mov dword [rsi + surface.CornerBoxSpec.y], 0
+    mov dword [rsi + surface.CornerBoxSpec.width], 24
+    mov dword [rsi + surface.CornerBoxSpec.height], 24
+    mov dword [rsi + surface.CornerBoxSpec.radius_tl], 8
+    mov dword [rsi + surface.CornerBoxSpec.radius_tr], 8
+    mov dword [rsi + surface.CornerBoxSpec.radius_br], 8
+    mov dword [rsi + surface.CornerBoxSpec.radius_bl], 8
+    mov dword [rsi + surface.CornerBoxSpec.fill_top_argb], 0x40FFFFFF
+    mov dword [rsi + surface.CornerBoxSpec.fill_bottom_argb], 0x40FFFFFF
+    mov dword [rsi + surface.CornerBoxSpec.border_argb], 0xFF000000
+    mov dword [rsi + surface.CornerBoxSpec.border_width_px], 1
+    mov dword [rsi + surface.CornerBoxSpec.border_sides_mask], surface.BORDER_SIDE_ALL
+    mov dword [rsi + surface.CornerBoxSpec.inner_highlight_argb], 0
+    lea rdi, [rip + canvas_surf]
+    call surface.draw_bordered_box_ex
+
+    mov edi, 4
+    mov esi, 2
+    call get_pixel
+    and eax, 0xFF
+    cmp eax, 0xF0
+    jb .fail
+    cmp eax, 0xFE
+    ja .fail
+
     lea rdi, [rip + tn_surf_bevel]
     mov rsi, tn_surf_bevel_e - tn_surf_bevel
     call record_pass
