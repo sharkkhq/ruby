@@ -88,10 +88,10 @@ struct MiloticClientArena, layout=c
     nodes: mtypes.Node[96] // hydro: [96]mtypes.Node
     strings: u8[8192] // hydro: [8192]u8
 end
-assert MiloticClientArena.SIZE == 78944
+assert MiloticClientArena.SIZE == 79712
 assert MiloticClientArena.tree == 0
 assert MiloticClientArena.nodes == 11616
-assert MiloticClientArena.strings == 70752
+assert MiloticClientArena.strings == 71520
 
 struct MiloticBssPool, layout=c
     sheet: mtypes.Stylesheet
@@ -100,7 +100,7 @@ struct MiloticBssPool, layout=c
     tracks: mtypes.GridTrack[256] // hydro: [256]mtypes.GridTrack
     clients: MiloticClientArena[3] // hydro: [3]MiloticClientArena
 end
-assert MiloticBssPool.SIZE == 482656
+assert MiloticBssPool.SIZE == 484960
 assert MiloticBssPool.sheet == 0
 assert MiloticBssPool.rules == 2112
 assert MiloticBssPool.decls == 96320
@@ -1768,7 +1768,7 @@ client_tree:
             t0 += t1
             mem64[stack + frame.e0] = t0
             t0 := r_s1
-            movi @t1, 78944
+            movi @t1, 79712
             t0 *= t1
             t1 = mem64[stack + frame.e0]
             t0 += t1
@@ -1812,7 +1812,7 @@ init_milotic_client_tree:
             t0 += t1
             mem64[stack + frame.e0] = t0
             t0 := r_s4
-            movi @t1, 78944
+            movi @t1, 79712
             t0 *= t1
             t1 = mem64[stack + frame.e0]
             t0 += t1
@@ -1827,14 +1827,14 @@ init_milotic_client_tree:
             t0 += t1
             mem64[stack + frame.e0] = t0
             t0 = 0
-            t1 = 616
+            t1 = 624
             t0 *= t1
             t1 = mem64[stack + frame.e0]
             t0 += t1
             a1 := t0
             a2 = 96
             t0 := r_s3
-            movi @t1, 70752
+            movi @t1, 71520
             t0 += t1
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -12985,7 +12985,7 @@ end
 // @hydro-input kind=asm path=std/compress/deflate.asm ver=1.0.0 blake3=16c935687b53547d24bfe4bc9b273b8ec3a05d8821a9e9f5df9da35b25ba85af
 // @hydro-input kind=asm path=std/crypto/sha256.asm ver=1.0.0 blake3=211ac8ebb9ff1f2524b28f859dd51f2d34f477c8dc05dfa68db90a7e2e1b56df
 // @hydro-input kind=asm path=std/enc/codec.asm ver=1.0.0 blake3=2f81331ad9060f63d790cb1e2a501cff905f5846e617666b3fea2cc41ba6aa1f
-// @hydro-input kind=asm path=std/gfx/blit.asm ver=1.0.0 blake3=1ae2085474e6adaa3b72d65d270acd69e525884ef5a93e2cc4bfb4c55d1a55e0
+// @hydro-input kind=asm path=std/gfx/blit.asm ver=1.0.0 blake3=028d70e5b112ae5bba9ef8102e43eab1cfcc50bc358c873015b5c6186f26ebdf
 // @hydro-input kind=asm path=std/gfx/png.asm ver=1.0.0 blake3=7c2cace90717e871aad783673b60a63000ce7302427e246c302f980be409a4bc
 // @hydro-input kind=asm path=std/mem.asm ver=1.0.0 blake3=fd1f6813a4ebc53f61a3d3b344443c6f9a4699fafd712cd1757ffbb641b735e3
 // @hydro-input kind=asm path=std/os/fs.asm ver=1.0.0 blake3=7e4f19bc586ed5a05194c4cd3a29ea493e8b8e27c799cec6ecbecd34157cd743
@@ -12995,24 +12995,24 @@ end
 // @hydro-input kind=asm path=std/os/linux_proc.asm ver=1.0.0 blake3=f69f864e2e4c1115ec0cabb51e7c65bdaf67a1c2e1a19a6188dbdb3cf4925e09
 // @hydro-input kind=asm path=std/os/proc.asm ver=1.0.0 blake3=7c93c92aca3dc86490c9e255621aae1a5a5ecdc2aa0601f5aa6e2fbbdd90c2c8
 // @hydro-input kind=asm path=std/os/time.asm ver=1.0.0 blake3=ecb84335738fd1eb7579a1fd08569134a370a7f2726ea99d308095035ce58670
-// @hydro-input kind=asm path=user/emerald/porygon/state.asm ver=0.0.0 blake3=8f7fa22e2e40f6de0e7ec1b0b7913035eeece7718a602d12a43c67cf40c2568e
+// @hydro-input kind=asm path=user/emerald/porygon/state.asm ver=0.0.0 blake3=d33c23400f07e8ba823b9a799d7fc9aa4eea322abfbf29550c387da31f7a284e
 // @hydro-input kind=asm path=user/lib/emerald/client.asm ver=0.0.0 blake3=b8a8ca2be23f2d445febd721e6e96c64d61358b4a2b1d029fed2032e000aafe3
-// @hydro-input kind=asm path=user/lib/emerald/protocol.asm ver=0.0.0 blake3=a65b4a474cd4ba28245d41311d1b8be655b3d57049530ed479110f2a674187a1
+// @hydro-input kind=asm path=user/lib/emerald/protocol.asm ver=0.0.0 blake3=0e92c20a0e0c3e27125df8b34a09747e54ac2d483558108d57dac23937ce31a9
 // @hydro-input kind=asm path=user/lib/emerald/runtime.asm ver=0.0.0 blake3=408c5b15a2e80a40fe9036aef2d216a157bd7c7f66bd0a161ac408f96c86977c
-// @hydro-input kind=asm path=user/lib/gfx/blur_shadow.asm ver=0.0.0 blake3=90ab9d65af546356bd67808bedc0a1be3fccca75d461a1d570c319ac4f8d7a5b
-// @hydro-input kind=asm path=user/lib/gfx/color.asm ver=0.0.0 blake3=88e5d5078bf52fed8b46c583985ea821d07b67608d165fe8b3f6a44c9e9bd539
-// @hydro-input kind=asm path=user/lib/gfx/font.asm ver=0.0.0 blake3=34faa10490a8e286482044c35e29e247234a54261602f4d6b5c58bd9727f6200
+// @hydro-input kind=asm path=user/lib/gfx/blur_shadow.asm ver=0.0.0 blake3=e3ac5880a333d55ca19c534f2937d5b31ab8db14cdc3352361938ef82829a859
+// @hydro-input kind=asm path=user/lib/gfx/color.asm ver=0.0.0 blake3=d968bd30acff7a3c0dc7e14e8107184c9615a702db902d432a6e776aac3ed09a
+// @hydro-input kind=asm path=user/lib/gfx/font.asm ver=0.0.0 blake3=06ec7e96295bd105b5487da9c46f256827eb9d55b546c13355992a3e30bdf0a3
 // @hydro-input kind=asm path=user/lib/gfx/math.asm ver=0.0.0 blake3=06535cec65054152e8645d41987e6302074632b601c580d33adbff3872dd6da3
 // @hydro-input kind=asm path=user/lib/gfx/motion.asm ver=0.0.0 blake3=53509cf421746ace410e17a41fa2b452b9f24dd21963e1bc7a0b4ab565e3d53d
-// @hydro-input kind=asm path=user/lib/gfx/surface.asm ver=0.0.0 blake3=ca076531d2a65f4cbca9cb89cca9a0c21caaa7617e7de05265335a2aa6ed5d4b
-// @hydro-input kind=hydro path=user/lib/milotic/css.hydro ver=0.0.0 blake3=f125280551c2c4ab73f81db9002d54f79228f5a113d3904998dc7332f802c72a
-// @hydro-input kind=hydro path=user/lib/milotic/desktop_preview.hydro ver=0.0.0 blake3=871e9bffe5b0248610eff137aa9b8101aa68c3ec47a95f8ce9e431bf8df72898
-// @hydro-input kind=hydro path=user/lib/milotic/layout.hydro ver=0.0.0 blake3=1729e9e793aee2a3c77d95cff4b35c46660c370d898626eddd3828ff08a2941b
-// @hydro-input kind=hydro path=user/lib/milotic/milotic.hydro ver=0.0.0 blake3=44d0032c8f378e655ddee5269432286c30a04159d499d5c263066694e69599d9
-// @hydro-input kind=hydro path=user/lib/milotic/render.hydro ver=0.0.0 blake3=5ba2cdb64d6117c5a7aeb5453b71807bcc73ea6bccf9c8b744730a0f729829fb
-// @hydro-input kind=hydro path=user/lib/milotic/render_sink.hydro ver=0.0.0 blake3=a26522445e2efd4f9bbf1c6c5931741a9517494df5469ba604a5bdfda797aa75
-// @hydro-input kind=hydro path=user/lib/milotic/types.hydro ver=0.0.0 blake3=f6161e98aa3d48ac96de86d446e8b5cf6cdaf052b07365a9939b682e4dd7dc78
-// @hydro-input kind=hydro path=user/lib/milotic/uiml.hydro ver=0.0.0 blake3=1860e7f3d9b62803f5d3b5c3282b4f73da74054d970fd0e1e59528ca873e9070
+// @hydro-input kind=asm path=user/lib/gfx/surface.asm ver=0.0.0 blake3=37a7a6f53426cab11dc4ceef7db71af17e3ccb9a142aeb039b6cd1c749dd126e
+// @hydro-input kind=hydro path=user/lib/milotic/css.hydro ver=0.0.0 blake3=ce1a38beb05e2463d831f594d238daaf00879f68c1c8648d82c6f403d77188c7
+// @hydro-input kind=hydro path=user/lib/milotic/desktop_preview.hydro ver=0.0.0 blake3=4ab193b8dc9d4fb4ca75f5388ac9a9005a5a94e2e3db64cd63b935ca8423ccaa
+// @hydro-input kind=hydro path=user/lib/milotic/layout.hydro ver=0.0.0 blake3=33bee7d8c4f4fb7d5c55d29b8fd8809d4dc9867ea3254f121c6d1bbfbe5ffb7d
+// @hydro-input kind=hydro path=user/lib/milotic/milotic.hydro ver=0.0.0 blake3=aff4fb31329e3a1a647ca9ce4194fafe1e331ce4ac246f55113e448c5a7ea294
+// @hydro-input kind=hydro path=user/lib/milotic/render.hydro ver=0.0.0 blake3=6f1b011250f62ccec80f1b8bd63426cfc005f5be44f9054ef8f9f7e99aa4331b
+// @hydro-input kind=hydro path=user/lib/milotic/render_sink.hydro ver=0.0.0 blake3=511c075339de5706fd3f39bbaf7d011eb848697f01f23e661a7c8cee350f547c
+// @hydro-input kind=hydro path=user/lib/milotic/types.hydro ver=0.0.0 blake3=1caf2dda1a05cf76793ceb6941bda1263f1b1f7a3f7f92179b8f433fa628d4d3
+// @hydro-input kind=hydro path=user/lib/milotic/uiml.hydro ver=0.0.0 blake3=9d82d99849f387b0b007dc4ba3f05e4b24f22d7114b99aae0284327313cebc52
 // @hydro-input kind=asm path=user/lib/system_calls.asm ver=0.0.0 blake3=6fd5de8a060ec6c74f3c5a46ef2399bc0207025f5d7dabc583a853ac20d0990d
 // @hydro-input kind=asm path=user/lib/workers.asm ver=0.0.0 blake3=d6149c0527fb4bcb72296f3f391e0a72d5c326cfb95c5d6d820dcf5d540405de
 // @hydro-input kind=asm path=user/vex/vector.asm ver=0.0.0 blake3=6bc4714d9961e08b85fc8934ec81744999faac86757fb0e5f4c78c02babdf5ec
