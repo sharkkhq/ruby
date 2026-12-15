@@ -238,7 +238,13 @@ region text
         end
 
         local ct_dst: *u8 = ((out_record as usize) + 4) as *u8
-        local ct_len: usize, ok: bool = noise.cipher_encrypt(tx, pt_scratch as *const u8, 0, pt_scratch as *const u8, plain_len as usize, ct_dst)
+        local cp: noise.CipherParams
+        cp.ad = (pt_scratch as usize) as u64
+        cp.ad_len = 0
+        cp.src = (pt_scratch as usize) as u64
+        cp.src_len = plain_len as u64
+        cp.dst = (ct_dst as usize) as u64
+        local ct_len: usize, ok: bool = noise.cipher_encrypt(tx, &cp)
         if not ok then
             return 0
         end
@@ -272,7 +278,13 @@ region text
             return -1
         end
 
-        local pt_len: usize, ok: bool = noise.cipher_decrypt(rx, ct, 0, ct, ct_len as usize, out_pt)
+        local cp: noise.CipherParams
+        cp.ad = (ct as usize) as u64
+        cp.ad_len = 0
+        cp.src = (ct as usize) as u64
+        cp.src_len = ct_len as u64
+        cp.dst = (out_pt as usize) as u64
+        local pt_len: usize, ok: bool = noise.cipher_decrypt(rx, &cp)
         if not ok then
             return -1
         end

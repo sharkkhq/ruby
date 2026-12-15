@@ -1707,7 +1707,7 @@ region text, align=16
             let sh @ abi.s0, st @ abi.s1, have @ abi.s2, need @ abi.s3, mlen @ abi.s4
             let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
             let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
-            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(peer_pk: u8[32], fhdr: u8[rdes.RdesFrameHdr.SIZE]), align 16
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(peer_pk: u8[32], fhdr: u8[rdes.RdesFrameHdr.SIZE], mp: u8[noise.MessageParams.SIZE]), align 16
             .read_loop:
                 addr @t0, cli_stream_h
                 sh = mem64[t0]
@@ -1838,11 +1838,15 @@ region text, align=16
                             goto .done
                         end
 
+                        addr_stack @a1, frame.mp
+                        addr @t0, rx_buf
+                        mem64[a1 + noise.MessageParams.src] = t0
+                        mem64[a1 + noise.MessageParams.src_len] = need
+                        addr @t0, pt_buf
+                        mem64[a1 + noise.MessageParams.dst] = t0
+                        movi @t0, rdes.RDES_MAX_PLAIN_LEN
+                        mem64[a1 + noise.MessageParams.dst_cap] = t0
                         addr @a0, noise_st
-                        addr @a1, rx_buf
-                        a2 := need
-                        addr @a3, pt_buf
-                        movi @a4, rdes.RDES_MAX_PLAIN_LEN
                         invoke noise.read_message
                         if r1 == 0 then
                             invoke disconnect_client
@@ -1872,12 +1876,17 @@ region text, align=16
                         end
 
                         // Write IK msg2 -> [msg2_len: u16 LE][msg2]
+                        addr_stack @a1, frame.mp
+                        addr @t0, pt_buf
+                        mem64[a1 + noise.MessageParams.src] = t0
+                        t0 = 0
+                        mem64[a1 + noise.MessageParams.src_len] = t0
+                        addr @t0, tx_rec_buf
+                        t0 += 2
+                        mem64[a1 + noise.MessageParams.dst] = t0
+                        t0 = 256
+                        mem64[a1 + noise.MessageParams.dst_cap] = t0
                         addr @a0, noise_st
-                        addr @a1, pt_buf
-                        a2 = 0
-                        addr @a3, tx_rec_buf
-                        a3 += 2
-                        a4 = 256
                         invoke noise.write_message
                         if r1 == 0 then
                             invoke disconnect_client
@@ -1924,23 +1933,32 @@ region text, align=16
                             goto .done
                         end
 
+                        addr_stack @a1, frame.mp
+                        addr @t0, rx_buf
+                        mem64[a1 + noise.MessageParams.src] = t0
+                        mem64[a1 + noise.MessageParams.src_len] = need
+                        addr @t0, pt_buf
+                        mem64[a1 + noise.MessageParams.dst] = t0
+                        movi @t0, rdes.RDES_MAX_PLAIN_LEN
+                        mem64[a1 + noise.MessageParams.dst_cap] = t0
                         addr @a0, noise_st
-                        addr @a1, rx_buf
-                        a2 := need
-                        addr @a3, pt_buf
-                        movi @a4, rdes.RDES_MAX_PLAIN_LEN
                         invoke noise.read_message
                         if r1 == 0 then
                             invoke disconnect_client
                             goto .done
                         end
 
+                        addr_stack @a1, frame.mp
+                        addr @t0, pt_buf
+                        mem64[a1 + noise.MessageParams.src] = t0
+                        t0 = 0
+                        mem64[a1 + noise.MessageParams.src_len] = t0
+                        addr @t0, tx_rec_buf
+                        t0 += 2
+                        mem64[a1 + noise.MessageParams.dst] = t0
+                        t0 = 256
+                        mem64[a1 + noise.MessageParams.dst_cap] = t0
                         addr @a0, noise_st
-                        addr @a1, pt_buf
-                        a2 = 0
-                        addr @a3, tx_rec_buf
-                        a3 += 2
-                        a4 = 256
                         invoke noise.write_message
                         if r1 == 0 then
                             invoke disconnect_client
@@ -1992,11 +2010,15 @@ region text, align=16
                     goto .read_loop
 
                 when CLI_ST_HS_XX_MSG3 then
+                    addr_stack @a1, frame.mp
+                    addr @t0, rx_buf
+                    mem64[a1 + noise.MessageParams.src] = t0
+                    mem64[a1 + noise.MessageParams.src_len] = need
+                    addr @t0, pt_buf
+                    mem64[a1 + noise.MessageParams.dst] = t0
+                    movi @t0, rdes.RDES_MAX_PLAIN_LEN
+                    mem64[a1 + noise.MessageParams.dst_cap] = t0
                     addr @a0, noise_st
-                    addr @a1, rx_buf
-                    a2 := need
-                    addr @a3, pt_buf
-                    movi @a4, rdes.RDES_MAX_PLAIN_LEN
                     invoke noise.read_message
                     if r1 == 0 then
                         invoke disconnect_client

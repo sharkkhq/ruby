@@ -28,37 +28,82 @@ assert SealFrameArgs.flags == 33
 assert SealFrameArgs.seq == 34
 assert SealFrameArgs.pad0 == 36
 
+if_abi win64_x64
+    contract ct_eq32
+        inputs    abi.arg0, abi.arg1
+        outputs   abi.ret0
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
 contract ct_eq32
     inputs    abi.arg0, abi.arg1
     outputs   abi.ret0
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
     stack_net 0
 end
+end
+if_abi win64_x64
+    contract is_zero32
+        inputs    abi.arg0
+        outputs   abi.ret0
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
 contract is_zero32
     inputs    abi.arg0
     outputs   abi.ret0
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
     stack_net 0
 end
+end
+if_abi win64_x64
+    contract copy_bytes
+        inputs    abi.arg0, abi.arg1, abi.arg2
+        outputs   none
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
 contract copy_bytes
     inputs    abi.arg0, abi.arg1, abi.arg2
     outputs   none
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
     stack_net 0
 end
+end
 // hydro: function fill_dev_key(out32: *u8, seed: u32)
+if_abi win64_x64
+    contract fill_dev_key
+        inputs    abi.arg0, abi.arg1
+        outputs   none
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
 contract fill_dev_key
     inputs    abi.arg0, abi.arg1
     outputs   none
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
     stack_net 0
 end
+end
 // hydro: function fill_prologue(out8: *u8)
+if_abi win64_x64
+    contract fill_prologue
+        inputs    abi.arg0
+        outputs   none
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
 contract fill_prologue
     inputs    abi.arg0
     outputs   none
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
     stack_net 0
+end
 end
 // hydro: function init_noise_server_ik(ns: *noise.NoiseState, srv_sk: *const u8, e_priv: *const u8): bool
 contract init_noise_server_ik
@@ -82,11 +127,20 @@ contract init_noise_xx
     stack_net 0
 end
 // hydro: function verify_peer_key_allowed(peer_pk32: *const u8, dev_mode: u32, expected_dev_cli_pk: *const u8, paired_keys: *const u8, paired_count: u32): bool
+if_abi win64_x64
+    contract verify_peer_key_allowed
+        inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+        outputs   abi.ret0
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
 contract verify_peer_key_allowed
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
     outputs   abi.ret0
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
     stack_net 0
+end
 end
 // hydro: function seal_frame(tx: *noise.NoiseCipher, args: *const SealFrameArgs): u32
 contract seal_frame
@@ -96,25 +150,52 @@ contract seal_frame
     stack_net 0
 end
 // hydro: function open_frame(rx: *noise.NoiseCipher, ct: *const u8, ct_len: u32, out_pt: *u8, out_cap: u32, out_hdr: *rdes.RdesFrameHdr): i32
+if_abi win64_x64
+    contract open_frame
+        inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+        outputs   abi.ret0
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
 contract open_frame
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5
     outputs   abi.ret0
     clobbers  abi.volatile_gp, flags
     stack_net 0
 end
+end
 // hydro: function swizzle_bgrx_tile_to_rgba(scanout: *const u8, stride_bytes: u32, rect: *const proto.DamageRect, dst_rgba: *u8)
+if_abi win64_x64
+    contract swizzle_bgrx_tile_to_rgba
+        inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+        outputs   none
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
 contract swizzle_bgrx_tile_to_rgba
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
     outputs   none
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
     stack_net 0
 end
+end
 // hydro: function encode_tile(rgba: *const u8, tw: u32, th: u32, out_buf: *u8, out_cap: u32, out_codec: *u8): u32
+if_abi win64_x64
+    contract encode_tile
+        inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+        outputs   abi.ret0
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
 contract encode_tile
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5
     outputs   abi.ret0
     clobbers  abi.volatile_gp, flags
     stack_net 0
+end
 end
 // hydro: function decode_tile_to_rgba(hdr: *const rdes.RdesTileHdr, data: *const u8, dst_rgba: *u8, dst_cap: u32): bool
 contract decode_tile_to_rgba
@@ -124,68 +205,71 @@ contract decode_tile_to_rgba
     stack_net 0
 end
 // hydro: function blit_rgba_tile_to_fb(src_rgba: *const u8, rect: *const proto.DamageRect, fb_rgba: *u8, fb_w: u32, fb_h: u32)
+if_abi win64_x64
+    contract blit_rgba_tile_to_fb
+        inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+        outputs   none
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
 contract blit_rgba_tile_to_fb
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
     outputs   none
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
     stack_net 0
 end
+end
 // hydro: function count_subtiles_for_rects(rects: *const proto.DamageRect, rect_count: u32, max_w: u32, max_h: u32): u32
+if_abi win64_x64
+    contract count_subtiles_for_rects
+        inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+        outputs   abi.ret0
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
 contract count_subtiles_for_rects
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
     outputs   abi.ret0
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
     stack_net 0
 end
+end
 region text
 align 4
 ct_eq32:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
         frame save abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l1: u64, e0: u64), align 16
             r_s4 := a0
             mem64[stack + frame.l1] = a1
-            t0 = 0
-            r_s1 := t0
-            t0 = 0
-            r_s0 := t0
+            r_s1 = 0
+            r_s0 = 0
             .L0:
-            t0 := r_s0
-            if t0 >=u 32 then
+            if r_s0 >=u 32 then
                 goto .L1
             end
-            t0 := r_s4
-            mem64[stack + frame.e0] = t0
-            t0 := r_s0
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            t0 = mem8[t0]
+            t0 = mem8[r_s4 + r_s0]
             t0:32 := t0:32
             r_s2 := t0
-            t0 = mem64[stack + frame.l1]
-            mem64[stack + frame.e0] = t0
-            t0 := r_s0
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            t0 = mem8[t0]
+            t1 = mem64[stack + frame.l1]
+            t0 = mem8[t1 + r_s0]
             t0:32 := t0:32
             r_s3 := t0
             t0 := r_s1
             mem64[stack + frame.e0] = t0
             t0 := r_s2
-            t1 := r_s3
-            t0 ~= t1
+            t0 ~= r_s3
             t1 := t0
             t0 = mem64[stack + frame.e0]
             t0 |= t1
             r_s1 := t0
-            t0 := r_s0
-            t0 += 1
-            t0:32 := t0:32
-            r_s0 := t0
+            r_s0 += 1
+            r_s0:32 := r_s0:32
             goto .L0
             .L1:
             t0 := r_s1
@@ -204,38 +288,28 @@ ct_eq32:
 align 4
 is_zero32:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
-        frame save abi.s0, abi.s1, abi.s2, locals(e0: u64, e1: u64), align 16
+        frame save abi.s0, abi.s1, abi.s2, locals(e0: u64), align 16
             r_s2 := a0
-            t0 = 0
-            r_s1 := t0
-            t0 = 0
-            r_s0 := t0
+            r_s1 = 0
+            r_s0 = 0
             .L2:
-            t0 := r_s0
-            if t0 >=u 32 then
+            if r_s0 >=u 32 then
                 goto .L3
             end
             t0 := r_s1
             mem64[stack + frame.e0] = t0
-            t0 := r_s2
-            mem64[stack + frame.e1] = t0
-            t0 := r_s0
-            t1 = mem64[stack + frame.e1]
-            t0 += t1
-            t0 = mem8[t0]
+            t0 = mem8[r_s2 + r_s0]
             t0:32 := t0:32
             t1 := t0
             t0 = mem64[stack + frame.e0]
             t0 |= t1
             r_s1 := t0
-            t0 := r_s0
-            t0 += 1
-            t0:32 := t0:32
-            r_s0 := t0
+            r_s0 += 1
+            r_s0:32 := r_s0:32
             goto .L2
             .L3:
             t0 := r_s1
@@ -254,40 +328,24 @@ is_zero32:
 align 4
 copy_bytes:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3
-        frame save abi.s0, abi.s1, abi.s2, abi.s3, locals(e0: u64, e1: u64), align 16
+        frame save abi.s0, abi.s1, abi.s2, abi.s3, align 16
             r_s1 := a0
             r_s2 := a1
             r_s3 := a2
-            t0 = 0
-            r_s0 := t0
+            r_s3:32 := r_s3:32
+            r_s0 = 0
             .L4:
-            t0 := r_s0
-            t1 := r_s3
-            if t0 >=u t1 then
+            if r_s0 >=u r_s3 then
                 goto .L5
             end
-            t0 := r_s1
-            mem64[stack + frame.e0] = t0
-            t0 := r_s0
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            mem64[stack + frame.e0] = t0
-            t0 := r_s2
-            mem64[stack + frame.e1] = t0
-            t0 := r_s0
-            t1 = mem64[stack + frame.e1]
-            t0 += t1
-            t0 = mem8[t0]
-            t1 = mem64[stack + frame.e0]
-            mem8[t1] = t0
-            t0 := r_s0
-            t0 += 1
-            t0:32 := t0:32
-            r_s0 := t0
+            t0 = mem8[r_s2 + r_s0]
+            mem8[r_s1 + r_s0] = t0
+            r_s0 += 1
+            r_s0:32 := r_s0:32
             goto .L4
             .L5:
         .ret:
@@ -298,33 +356,25 @@ copy_bytes:
 align 4
 fill_dev_key:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64), align 16
+        frame save abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64), align 16
             r_s2 := a0
             r_s4 := a1
-            t0 := r_s2
-            mem64[stack + frame.e0] = t0
+            r_s4:32 := r_s4:32
             t0 = 0
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            if t0 == t1 then
+            if r_s2 == t0 then
             goto .ret
             end
-            t0 := r_s4
-            r_s0 := t0
-            t0 := r_s0
-            if t0 == 0 then
-            movi @t0, 1380205907
-            r_s0 := t0
+            r_s0 := r_s4
+            if r_s0 == 0 then
+            movi @r_s0, 1380205907
             end
-            t0 = 0
-            r_s1 := t0
+            r_s1 = 0
             .L6:
-            t0 := r_s1
-            if t0 >=u 32 then
+            if r_s1 >=u 32 then
                 goto .L7
             end
             t0 := r_s0
@@ -366,23 +416,14 @@ fill_dev_key:
             t0 += t1
             t0:32 := t0:32
             r_s3 := t0
-            t0 := r_s2
-            mem64[stack + frame.e0] = t0
-            t0 := r_s1
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            mem64[stack + frame.e0] = t0
             t0 := r_s3
             t0 >>= 16
             t1 = 255
             t0 &= t1
             t0 = zext8(t0)
-            t1 = mem64[stack + frame.e0]
-            mem8[t1] = t0
-            t0 := r_s1
-            t0 += 1
-            t0:32 := t0:32
-            r_s1 := t0
+            mem8[r_s2 + r_s1] = t0
+            r_s1 += 1
+            r_s1:32 := r_s1:32
             goto .L6
             .L7:
             t0 = mem8[r_s2]
@@ -405,18 +446,14 @@ fill_dev_key:
 align 4
 fill_prologue:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0
         frame save abi.s0, locals(e0: u64), align 16
             r_s0 := a0
-            t0 := r_s0
-            mem64[stack + frame.e0] = t0
             t0 = 0
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            if t0 == t1 then
+            if r_s0 == t0 then
             goto .ret
             end
             t0 = 82
@@ -443,7 +480,7 @@ fill_prologue:
 align 4
 init_noise_server_ik:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
@@ -451,28 +488,16 @@ init_noise_server_ik:
             r_s0 := a0
             r_s1 := a1
             r_s2 := a2
-            t0 := r_s0
-            mem64[stack + frame.e0] = t0
             t0 = 0
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            if t0 == t1 then
+            if r_s0 == t0 then
                 goto .L9
             end
-            t0 := r_s1
-            mem64[stack + frame.e0] = t0
             t0 = 0
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            if t0 == t1 then
+            if r_s1 == t0 then
                 goto .L9
             end
-            t0 := r_s2
-            mem64[stack + frame.e0] = t0
             t0 = 0
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            if t0 ~= t1 then
+            if r_s2 ~= t0 then
                 goto .L8
             end
             .L9:
@@ -552,7 +577,7 @@ init_noise_server_ik:
 align 4
 init_noise_client_ik:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3
@@ -561,36 +586,20 @@ init_noise_client_ik:
             r_s1 := a1
             r_s2 := a2
             r_s3 := a3
-            t0 := r_s0
-            mem64[stack + frame.e0] = t0
             t0 = 0
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            if t0 == t1 then
+            if r_s0 == t0 then
                 goto .L11
             end
-            t0 := r_s1
-            mem64[stack + frame.e0] = t0
             t0 = 0
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            if t0 == t1 then
+            if r_s1 == t0 then
                 goto .L11
             end
-            t0 := r_s2
-            mem64[stack + frame.e0] = t0
             t0 = 0
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            if t0 == t1 then
+            if r_s2 == t0 then
                 goto .L11
             end
-            t0 := r_s3
-            mem64[stack + frame.e0] = t0
             t0 = 0
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            if t0 ~= t1 then
+            if r_s3 ~= t0 then
                 goto .L10
             end
             .L11:
@@ -670,37 +679,26 @@ init_noise_client_ik:
 align 4
 init_noise_xx:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3
         frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(l4: u64, l5: u8[56], e0: u64, e1: u64), align 16
             r_s0 := a0
             r_s1 := a1
+            r_s1:32 := r_s1:32
             r_s2 := a2
             r_s3 := a3
-            t0 := r_s0
-            mem64[stack + frame.e0] = t0
             t0 = 0
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            if t0 == t1 then
+            if r_s0 == t0 then
                 goto .L13
             end
-            t0 := r_s2
-            mem64[stack + frame.e0] = t0
             t0 = 0
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            if t0 == t1 then
+            if r_s2 == t0 then
                 goto .L13
             end
-            t0 := r_s3
-            mem64[stack + frame.e0] = t0
             t0 = 0
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            if t0 ~= t1 then
+            if r_s3 ~= t0 then
                 goto .L12
             end
             .L13:
@@ -708,8 +706,7 @@ init_noise_xx:
             r0 := t0
             goto .ret
             .L12:
-            t0 := r_s1
-            if t0 >u 1 then
+            if r_s1 >u 1 then
             t0 = 0
             r0 := t0
             goto .ret
@@ -785,22 +782,28 @@ init_noise_xx:
 align 4
 verify_peer_key_allowed:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
+        if_abi win64_x64
+            mov @t0, [rsp + 40]
+        elseif_arch x86_64
+            mov @t0, r8
+        elseif_arch aarch64
+            mov @t0, x4
+        end
         frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l1: u64, l2: u64, l4: u64, e0: u64), align 16
+            t0:32 := t0:32
+            mem64[stack + frame.l4] = t0
             r_s2 := a0
-            mem64[stack + frame.l1] = a1
+            t0 := a1
+            t0:32 := t0:32
+            mem64[stack + frame.l1] = t0
             mem64[stack + frame.l2] = a2
             r_s4 := a3
-            mem64[stack + frame.l4] = a4
-            t0 := r_s2
-            mem64[stack + frame.e0] = t0
             t0 = 0
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            if t0 == t1 then
+            if r_s2 == t0 then
             t0 = 0
             r0 := t0
             goto .ret
@@ -842,38 +845,27 @@ verify_peer_key_allowed:
             end
             .L15:
             .L14:
-            t0 := r_s4
-            mem64[stack + frame.e0] = t0
             t0 = 0
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            if t0 == t1 then
+            if r_s4 == t0 then
                 goto .L16
             end
             t0 = mem64[stack + frame.l4]
             if t0 <=u 0 then
                 goto .L16
             end
-            t0 = mem64[stack + frame.l4]
-            r_s3 := t0
-            t0 := r_s3
-            if t0 >u 4 then
-            t0 = 4
-            r_s3 := t0
+            r_s3 = mem64[stack + frame.l4]
+            if r_s3 >u 4 then
+            r_s3 = 4
             end
-            t0 = 0
-            r_s0 := t0
+            r_s0 = 0
             .L17:
-            t0 := r_s0
-            t1 := r_s3
-            if t0 >=u t1 then
+            if r_s0 >=u r_s3 then
                 goto .L18
             end
             t0 := r_s4
             mem64[stack + frame.e0] = t0
             t0 := r_s0
-            t1 = 32
-            t0 *= t1
+            t0 <<= 5
             t0:32 := t0:32
             t1 := t0
             t0 = mem64[stack + frame.e0]
@@ -895,10 +887,8 @@ verify_peer_key_allowed:
             goto .ret
             end
             .L19:
-            t0 := r_s0
-            t0 += 1
-            t0:32 := t0:32
-            r_s0 := t0
+            r_s0 += 1
+            r_s0:32 := r_s0:32
             goto .L17
             .L18:
             .L16:
@@ -912,11 +902,11 @@ verify_peer_key_allowed:
 align 4
 seal_frame:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l0: u64, l2: u64, l6: u64, l7: u64, l8: u64, l9: u64, l10: u64, l11: u64, l12: u64, l13: u64, l14: u64, e0: u64), align 16
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l0: u64, l2: u64, l6: u64, l7: u64, l8: u64, l9: u64, l10: u64, l11: u64, l12: u64, l13: u8[40], l14: u64, l15: u64, e0: u64), align 16
             mem64[stack + frame.l0] = a0
             r_s0 := a1
             t0 = mem64[stack + frame.l0]
@@ -927,12 +917,8 @@ seal_frame:
             if t0 == t1 then
                 goto .L21
             end
-            t0 := r_s0
-            mem64[stack + frame.e0] = t0
             t0 = 0
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            if t0 ~= t1 then
+            if r_s0 ~= t0 then
                 goto .L20
             end
             .L21:
@@ -950,20 +936,12 @@ seal_frame:
             r_s4 := t0
             t0 = mem32[r_s0 + 28]
             mem64[stack + frame.l6] = t0
-            t0 := r_s1
-            mem64[stack + frame.e0] = t0
             t0 = 0
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            if t0 == t1 then
+            if r_s1 == t0 then
                 goto .L23
             end
-            t0 := r_s2
-            mem64[stack + frame.e0] = t0
             t0 = 0
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            if t0 ~= t1 then
+            if r_s2 ~= t0 then
                 goto .L22
             end
             .L23:
@@ -971,8 +949,7 @@ seal_frame:
             r0 := t0
             goto .ret
             .L22:
-            t0 := r_s4
-            if t0 <=u 0 then
+            if r_s4 <=u 0 then
                 goto .L24
             end
             t0 = mem64[stack + frame.l2]
@@ -992,9 +969,8 @@ seal_frame:
             t0 -= 4
             t0:32 := t0:32
             mem64[stack + frame.l7] = t0
-            t0 := r_s4
-            t1 = mem64[stack + frame.l7]
-            if t0 >u t1 then
+            t0 = mem64[stack + frame.l7]
+            if r_s4 >u t0 then
             t0 = 0
             r0 := t0
             goto .ret
@@ -1047,8 +1023,7 @@ seal_frame:
             t0 &= t1
             t0 = zext8(t0)
             mem8[r_s1 + 3] = t0
-            t0 := r_s4
-            if t0 >u 0 then
+            if r_s4 >u 0 then
             t0 := r_s1
             t0 += 4
             mem64[stack + frame.l11] = t0
@@ -1060,19 +1035,42 @@ seal_frame:
             t0 := r_s2
             t0 += 4
             mem64[stack + frame.l12] = t0
-            a0 = mem64[stack + frame.l0]
+            addr_stack @t0, frame.l13
+            mem64[stack + frame.e0] = t0
             t0 := r_s1
-            a1 := t0
-            a2 = 0
+            t1 = mem64[stack + frame.e0]
+            mem64[t1] = t0
+            addr_stack @t0, frame.l13
+            t0 += 8
+            mem64[stack + frame.e0] = t0
+            t0 = 0
+            t1 = mem64[stack + frame.e0]
+            mem64[t1] = t0
+            addr_stack @t0, frame.l13
+            t0 += 16
+            mem64[stack + frame.e0] = t0
             t0 := r_s1
-            a3 := t0
+            t1 = mem64[stack + frame.e0]
+            mem64[t1] = t0
+            addr_stack @t0, frame.l13
+            t0 += 24
+            mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l8]
-            a4 := t0
-            a5 = mem64[stack + frame.l12]
+            t1 = mem64[stack + frame.e0]
+            mem64[t1] = t0
+            addr_stack @t0, frame.l13
+            t0 += 32
+            mem64[stack + frame.e0] = t0
+            t0 = mem64[stack + frame.l12]
+            t1 = mem64[stack + frame.e0]
+            mem64[t1] = t0
+            a0 = mem64[stack + frame.l0]
+            addr_stack @t0, frame.l13
+            a1 := t0
             invoke noise.cipher_encrypt
-            mem64[stack + frame.l13] = r0
-            mem64[stack + frame.l14] = r1
-            t0 = mem64[stack + frame.l14]
+            mem64[stack + frame.l14] = r0
+            mem64[stack + frame.l15] = r1
+            t0 = mem64[stack + frame.l15]
             if t0 ~= 0 then
                 goto .L25
             end
@@ -1080,7 +1078,7 @@ seal_frame:
             r0 := t0
             goto .ret
             .L25:
-            t0 = mem64[stack + frame.l13]
+            t0 = mem64[stack + frame.l14]
             mem64[stack + frame.e0] = t0
             movi @t0, 327680
             t1 := t0
@@ -1090,7 +1088,7 @@ seal_frame:
             r0 := t0
             goto .ret
             end
-            t0 = mem64[stack + frame.l13]
+            t0 = mem64[stack + frame.l14]
             t0:32 := t0:32
             r_s3 := t0
             t0 = mem64[stack + frame.l6]
@@ -1140,17 +1138,30 @@ seal_frame:
 align 4
 open_frame:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l0: u64, l4: u64, l6: u64, l8: u64, l9: u64, l10: u64, e0: u64, e1: u64), align 16
+        if_abi win64_x64
+            mov @t0, [rsp + 40]
+            mov @t1, [rsp + 48]
+        elseif_arch x86_64
+            mov @t0, r8
+            mov @t1, r9
+        elseif_arch aarch64
+            mov @t0, x4
+            mov @t1, x5
+        end
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l0: u64, l4: u64, l6: u64, l7: u8[40], l9: u64, l10: u64, l11: u64, e0: u64), align 16
+            t0:32 := t0:32
+            mem64[stack + frame.l4] = t0
+            t0 := t1
+            r_s2 := t0
             mem64[stack + frame.l0] = a0
             r_s3 := a1
             r_s1 := a2
+            r_s1:32 := r_s1:32
             r_s0 := a3
-            mem64[stack + frame.l4] = a4
-            r_s2 := a5
             t0 = mem64[stack + frame.l0]
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -1159,28 +1170,16 @@ open_frame:
             if t0 == t1 then
                 goto .L27
             end
-            t0 := r_s3
-            mem64[stack + frame.e0] = t0
             t0 = 0
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            if t0 == t1 then
+            if r_s3 == t0 then
                 goto .L27
             end
-            t0 := r_s0
-            mem64[stack + frame.e0] = t0
             t0 = 0
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            if t0 == t1 then
+            if r_s0 == t0 then
                 goto .L27
             end
-            t0 := r_s2
-            mem64[stack + frame.e0] = t0
             t0 = 0
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            if t0 ~= t1 then
+            if r_s2 ~= t0 then
                 goto .L26
             end
             .L27:
@@ -1190,17 +1189,12 @@ open_frame:
             r0 := t0
             goto .ret
             .L26:
-            t0 := r_s1
-            if t0 <u 20 then
+            if r_s1 <u 20 then
                 goto .L29
             end
-            t0 := r_s1
-            mem64[stack + frame.e0] = t0
             movi @t0, 327680
             t0:32 := t0:32
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            if t0 <=u t1 then
+            if r_s1 <=u t0 then
                 goto .L28
             end
             .L29:
@@ -1223,17 +1217,42 @@ open_frame:
             r0 := t0
             goto .ret
             end
-            a0 = mem64[stack + frame.l0]
-            a1 := r_s3
-            a2 = 0
-            a3 := r_s3
+            addr_stack @t0, frame.l7
+            mem64[stack + frame.e0] = t0
+            t0 := r_s3
+            t1 = mem64[stack + frame.e0]
+            mem64[t1] = t0
+            addr_stack @t0, frame.l7
+            t0 += 8
+            mem64[stack + frame.e0] = t0
+            t0 = 0
+            t1 = mem64[stack + frame.e0]
+            mem64[t1] = t0
+            addr_stack @t0, frame.l7
+            t0 += 16
+            mem64[stack + frame.e0] = t0
+            t0 := r_s3
+            t1 = mem64[stack + frame.e0]
+            mem64[t1] = t0
+            addr_stack @t0, frame.l7
+            t0 += 24
+            mem64[stack + frame.e0] = t0
             t0 := r_s1
-            a4 := t0
-            a5 := r_s0
+            t1 = mem64[stack + frame.e0]
+            mem64[t1] = t0
+            addr_stack @t0, frame.l7
+            t0 += 32
+            mem64[stack + frame.e0] = t0
+            t0 := r_s0
+            t1 = mem64[stack + frame.e0]
+            mem64[t1] = t0
+            a0 = mem64[stack + frame.l0]
+            addr_stack @t0, frame.l7
+            a1 := t0
             invoke noise.cipher_decrypt
             r_s4 := r0
-            mem64[stack + frame.l8] = r1
-            t0 = mem64[stack + frame.l8]
+            mem64[stack + frame.l9] = r1
+            t0 = mem64[stack + frame.l9]
             if t0 ~= 0 then
                 goto .L30
             end
@@ -1243,16 +1262,11 @@ open_frame:
             r0 := t0
             goto .ret
             .L30:
-            t0 := r_s4
-            if t0 <u 4 then
+            if r_s4 <u 4 then
                 goto .L32
             end
-            t0 := r_s4
-            mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l4]
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            if t0 <=u t1 then
+            if r_s4 <=u t0 then
                 goto .L31
             end
             .L32:
@@ -1268,14 +1282,14 @@ open_frame:
             mem8[r_s2 + 1] = t0
             t0 = mem8[r_s0 + 2]
             t0 = zext16(t0)
-            mem64[stack + frame.l9] = t0
+            mem64[stack + frame.l10] = t0
             t0 = mem8[r_s0 + 3]
             t0 = zext16(t0)
             t0 <<= 8
             t0 = zext16(t0)
-            mem64[stack + frame.l10] = t0
-            t0 = mem64[stack + frame.l9]
-            t1 = mem64[stack + frame.l10]
+            mem64[stack + frame.l11] = t0
+            t0 = mem64[stack + frame.l10]
+            t1 = mem64[stack + frame.l11]
             t0 |= t1
             mem16[r_s2 + 2] = t0
             t0 := r_s4
@@ -1290,13 +1304,15 @@ open_frame:
 align 4
 swizzle_bgrx_tile_to_rgba:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
         frame save abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l0: u64, l1: u64, l2: u64, l3: u64, l4: u64, l5: u64, l6: u64, l7: u64, l8: u64, l9: u64, l10: u64, l16: u64, l17: u64, e0: u64), align 16
             mem64[stack + frame.l0] = a0
-            mem64[stack + frame.l1] = a1
+            t0 := a1
+            t0:32 := t0:32
+            mem64[stack + frame.l1] = t0
             mem64[stack + frame.l2] = a2
             mem64[stack + frame.l3] = a3
             t0 = mem64[stack + frame.l0]
@@ -1376,8 +1392,7 @@ swizzle_bgrx_tile_to_rgba:
             t0 *= t1
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l4]
-            t1 = 4
-            t0 *= t1
+            t0 <<= 2
             t1 := t0
             t0 = mem64[stack + frame.e0]
             t0 += t1
@@ -1388,8 +1403,7 @@ swizzle_bgrx_tile_to_rgba:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             t0 *= t1
-            t1 = 4
-            t0 *= t1
+            t0 <<= 2
             mem64[stack + frame.l10] = t0
             t0 = mem64[stack + frame.l0]
             t1 = mem64[stack + frame.l9]
@@ -1399,84 +1413,47 @@ swizzle_bgrx_tile_to_rgba:
             t1 = mem64[stack + frame.l10]
             t0 += t1
             r_s1 := t0
-            t0 = 0
-            r_s2 := t0
+            r_s2 = 0
             .L39:
-            t0 := r_s2
-            t1 = mem64[stack + frame.l6]
-            if t0 >=u t1 then
+            t0 = mem64[stack + frame.l6]
+            if r_s2 >=u t0 then
                 goto .L40
             end
             t0 := r_s2
-            t1 = 4
-            t0 *= t1
+            t0 <<= 2
             r_s0 := t0
-            t0 := r_s3
-            mem64[stack + frame.e0] = t0
             t0 := r_s0
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            t0 = mem8[t0]
+            t0 = mem8[r_s3 + t0]
             r_s4 := t0
-            t0 := r_s3
-            mem64[stack + frame.e0] = t0
             t0 := r_s0
             t0 += 1
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            t0 = mem8[t0]
+            t0 = mem8[r_s3 + t0]
             mem64[stack + frame.l16] = t0
-            t0 := r_s3
-            mem64[stack + frame.e0] = t0
             t0 := r_s0
             t0 += 2
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            t0 = mem8[t0]
+            t0 = mem8[r_s3 + t0]
             mem64[stack + frame.l17] = t0
-            t0 := r_s1
-            mem64[stack + frame.e0] = t0
             t0 := r_s0
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = mem64[stack + frame.l17]
-            t1 = mem64[stack + frame.e0]
-            mem8[t1] = t0
-            t0 := r_s1
-            mem64[stack + frame.e0] = t0
+            mem8[r_s1 + t1] = t0
             t0 := r_s0
             t0 += 1
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = mem64[stack + frame.l16]
-            t1 = mem64[stack + frame.e0]
-            mem8[t1] = t0
-            t0 := r_s1
-            mem64[stack + frame.e0] = t0
+            mem8[r_s1 + t1] = t0
             t0 := r_s0
             t0 += 2
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 := r_s4
-            t1 = mem64[stack + frame.e0]
-            mem8[t1] = t0
-            t0 := r_s1
-            mem64[stack + frame.e0] = t0
+            mem8[r_s1 + t1] = t0
             t0 := r_s0
             t0 += 3
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = 255
-            t1 = mem64[stack + frame.e0]
-            mem8[t1] = t0
-            t0 := r_s2
-            t0 += 1
-            t0:32 := t0:32
-            r_s2 := t0
+            mem8[r_s1 + t1] = t0
+            r_s2 += 1
+            r_s2:32 := r_s2:32
             goto .L39
             .L40:
             t0 = mem64[stack + frame.l8]
@@ -1493,31 +1470,37 @@ swizzle_bgrx_tile_to_rgba:
 align 4
 encode_tile:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l4: u64, l5: u64, l7: u64, l8: u64, e0: u64), align 16
+        if_abi win64_x64
+            mov @t0, [rsp + 40]
+            mov @t1, [rsp + 48]
+        elseif_arch x86_64
+            mov @t0, r8
+            mov @t1, r9
+        elseif_arch aarch64
+            mov @t0, x4
+            mov @t1, x5
+        end
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l4: u64, l5: u64, l7: u64, l8: u64, e0: u64), outargs 48, align 16
+            t0:32 := t0:32
+            mem64[stack + frame.l4] = t0
+            t0 := t1
+            mem64[stack + frame.l5] = t0
             r_s3 := a0
             r_s0 := a1
+            r_s0:32 := r_s0:32
             r_s1 := a2
+            r_s1:32 := r_s1:32
             r_s4 := a3
-            mem64[stack + frame.l4] = a4
-            mem64[stack + frame.l5] = a5
-            t0 := r_s3
-            mem64[stack + frame.e0] = t0
             t0 = 0
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            if t0 == t1 then
+            if r_s3 == t0 then
                 goto .L42
             end
-            t0 := r_s4
-            mem64[stack + frame.e0] = t0
             t0 = 0
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            if t0 == t1 then
+            if r_s4 == t0 then
                 goto .L42
             end
             t0 = mem64[stack + frame.l5]
@@ -1533,20 +1516,16 @@ encode_tile:
             r0 := t0
             goto .ret
             .L41:
-            t0 := r_s0
-            if t0 == 0 then
+            if r_s0 == 0 then
                 goto .L44
             end
-            t0 := r_s1
-            if t0 == 0 then
+            if r_s1 == 0 then
                 goto .L44
             end
-            t0 := r_s0
-            if t0 >u 256 then
+            if r_s0 >u 256 then
                 goto .L44
             end
-            t0 := r_s1
-            if t0 <=u 256 then
+            if r_s1 <=u 256 then
                 goto .L43
             end
             .L44:
@@ -1555,11 +1534,9 @@ encode_tile:
             goto .ret
             .L43:
             t0 := r_s0
-            t1 := r_s1
-            t0 *= t1
+            t0 *= r_s1
             t0:32 := t0:32
-            t1 = 4
-            t0 *= t1
+            t0 <<= 2
             t0:32 := t0:32
             r_s2 := t0
             a0 := r_s3
@@ -1567,7 +1544,13 @@ encode_tile:
             a2 := r_s1
             a3 := r_s4
             t0 = mem64[stack + frame.l4]
-            a4 := t0
+            if_abi win64_x64
+                mov [rsp + 32], @t0
+            elseif_arch x86_64
+                mov r8, @t0
+            elseif_arch aarch64
+                mov x4, @t0
+            end
             invoke qoi.encode_rgba8
             mem64[stack + frame.l7] = r0
             mem64[stack + frame.l8] = r1
@@ -1603,8 +1586,7 @@ encode_tile:
             goto .ret
             .L45:
             t0 = mem64[stack + frame.l4]
-            t1 := r_s2
-            if t0 <u t1 then
+            if t0 <u r_s2 then
             t0 = 0
             r0 := t0
             goto .ret
@@ -1633,37 +1615,27 @@ encode_tile:
 align 4
 decode_tile_to_rgba:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l3: u64, l5: u64, l6: u64, l7: u64, l9: u8[16], l10: u64, l11: u64, l12: u64, e0: u64), align 16
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l3: u64, l5: u64, l6: u64, l7: u64, l9: u8[16], l10: u64, l11: u64, l12: u64, e0: u64), outargs 48, align 16
             r_s0 := a0
             r_s2 := a1
             r_s3 := a2
-            mem64[stack + frame.l3] = a3
-            t0 := r_s0
-            mem64[stack + frame.e0] = t0
+            t0 := a3
+            t0:32 := t0:32
+            mem64[stack + frame.l3] = t0
             t0 = 0
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            if t0 == t1 then
+            if r_s0 == t0 then
                 goto .L47
             end
-            t0 := r_s2
-            mem64[stack + frame.e0] = t0
             t0 = 0
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            if t0 == t1 then
+            if r_s2 == t0 then
                 goto .L47
             end
-            t0 := r_s3
-            mem64[stack + frame.e0] = t0
             t0 = 0
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            if t0 ~= t1 then
+            if r_s3 ~= t0 then
                 goto .L46
             end
             .L47:
@@ -1681,16 +1653,14 @@ decode_tile_to_rgba:
             mem64[stack + frame.l6] = t0
             t0 = mem32[r_s0 + 12]
             mem64[stack + frame.l7] = t0
-            t0 := r_s4
-            if t0 == 0 then
+            if r_s4 == 0 then
                 goto .L49
             end
             t0 = mem64[stack + frame.l5]
             if t0 == 0 then
                 goto .L49
             end
-            t0 := r_s4
-            if t0 >u 256 then
+            if r_s4 >u 256 then
                 goto .L49
             end
             t0 = mem64[stack + frame.l5]
@@ -1706,13 +1676,11 @@ decode_tile_to_rgba:
             t1 = mem64[stack + frame.l5]
             t0 *= t1
             t0:32 := t0:32
-            t1 = 4
-            t0 *= t1
+            t0 <<= 2
             t0:32 := t0:32
             r_s1 := t0
             t0 = mem64[stack + frame.l3]
-            t1 := r_s1
-            if t0 <u t1 then
+            if t0 <u r_s1 then
             t0 = 0
             r0 := t0
             goto .ret
@@ -1731,7 +1699,13 @@ decode_tile_to_rgba:
             t0 = mem64[stack + frame.l3]
             a3 := t0
             addr_stack @t0, frame.l9
-            a4 := t0
+            if_abi win64_x64
+                mov [rsp + 32], @t0
+            elseif_arch x86_64
+                mov r8, @t0
+            elseif_arch aarch64
+                mov x4, @t0
+            end
             invoke qoi.decode_rgba8
             t0 := r0
             mem64[stack + frame.l10] = t0
@@ -1745,8 +1719,7 @@ decode_tile_to_rgba:
             .L50:
             addr_stack @t0, frame.l9
             t0 = mem32[t0]
-            t1 := r_s4
-            if t0 ~= t1 then
+            if t0 ~= r_s4 then
                 goto .L52
             end
             addr_stack @t0, frame.l9
@@ -1806,8 +1779,7 @@ decode_tile_to_rgba:
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
             t0 = mem64[stack + frame.l7]
-            t1 := r_s1
-            if t0 ~= t1 then
+            if t0 ~= r_s1 then
             t0 = 0
             r0 := t0
             goto .ret
@@ -1832,16 +1804,25 @@ decode_tile_to_rgba:
 align 4
 blit_rgba_tile_to_fb:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
+        if_abi win64_x64
+            mov @t0, [rsp + 40]
+        elseif_arch x86_64
+            mov @t0, r8
+        elseif_arch aarch64
+            mov @t0, x4
+        end
         frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l0: u64, l1: u64, l2: u64, l4: u64, l7: u64, l8: u64, l9: u64, l10: u64, l11: u64, l14: u64, l15: u64, l16: u64, e0: u64), align 16
+            t0:32 := t0:32
+            mem64[stack + frame.l4] = t0
             mem64[stack + frame.l0] = a0
             mem64[stack + frame.l1] = a1
             mem64[stack + frame.l2] = a2
             r_s1 := a3
-            mem64[stack + frame.l4] = a4
+            r_s1:32 := r_s1:32
             t0 = mem64[stack + frame.l0]
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -1889,8 +1870,7 @@ blit_rgba_tile_to_fb:
             if t0 == 0 then
                 goto .L57
             end
-            t0 := r_s1
-            if t0 == 0 then
+            if r_s1 == 0 then
                 goto .L57
             end
             t0 = mem64[stack + frame.l4]
@@ -1900,14 +1880,11 @@ blit_rgba_tile_to_fb:
             .L57:
             goto .ret
             .L56:
-            t0 := r_s2
-            t1 := r_s1
-            if t0 >=u t1 then
+            if r_s2 >=u r_s1 then
                 goto .L59
             end
-            t0 := r_s3
-            t1 = mem64[stack + frame.l4]
-            if t0 <u t1 then
+            t0 = mem64[stack + frame.l4]
+            if r_s3 <u t0 then
                 goto .L58
             end
             .L59:
@@ -1918,15 +1895,13 @@ blit_rgba_tile_to_fb:
             t0 = mem64[stack + frame.l9]
             mem64[stack + frame.e0] = t0
             t0 := r_s1
-            t1 := r_s2
-            t0 -= t1
+            t0 -= r_s2
             t0:32 := t0:32
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >u t1 then
             t0 := r_s1
-            t1 := r_s2
-            t0 -= t1
+            t0 -= r_s2
             t0:32 := t0:32
             mem64[stack + frame.l9] = t0
             end
@@ -1935,29 +1910,24 @@ blit_rgba_tile_to_fb:
             t0 = mem64[stack + frame.l10]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l4]
-            t1 := r_s3
-            t0 -= t1
+            t0 -= r_s3
             t0:32 := t0:32
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >u t1 then
             t0 = mem64[stack + frame.l4]
-            t1 := r_s3
-            t0 -= t1
+            t0 -= r_s3
             t0:32 := t0:32
             mem64[stack + frame.l10] = t0
             end
             t0 = mem64[stack + frame.l9]
-            t1 = 4
-            t0 *= t1
+            t0 <<= 2
             t0:32 := t0:32
             mem64[stack + frame.l11] = t0
-            t0 = 0
-            r_s0 := t0
+            r_s0 = 0
             .L60:
-            t0 := r_s0
-            t1 = mem64[stack + frame.l10]
-            if t0 >=u t1 then
+            t0 = mem64[stack + frame.l10]
+            if r_s0 >=u t0 then
                 goto .L61
             end
             t0 := r_s0
@@ -1966,12 +1936,10 @@ blit_rgba_tile_to_fb:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             t0 *= t1
-            t1 = 4
-            t0 *= t1
+            t0 <<= 2
             r_s4 := t0
             t0 := r_s3
-            t1 := r_s0
-            t0 += t1
+            t0 += r_s0
             t0:32 := t0:32
             mem64[stack + frame.e0] = t0
             t0 := r_s1
@@ -1983,12 +1951,10 @@ blit_rgba_tile_to_fb:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             t0 += t1
-            t1 = 4
-            t0 *= t1
+            t0 <<= 2
             mem64[stack + frame.l14] = t0
             t0 = mem64[stack + frame.l0]
-            t1 := r_s4
-            t0 += t1
+            t0 += r_s4
             mem64[stack + frame.l15] = t0
             t0 = mem64[stack + frame.l2]
             t1 = mem64[stack + frame.l14]
@@ -1998,10 +1964,8 @@ blit_rgba_tile_to_fb:
             a1 = mem64[stack + frame.l15]
             a2 = mem64[stack + frame.l11]
             invoke copy_bytes
-            t0 := r_s0
-            t0 += 1
-            t0:32 := t0:32
-            r_s0 := t0
+            r_s0 += 1
+            r_s0:32 := r_s0:32
             goto .L60
             .L61:
         .ret:
@@ -2012,15 +1976,21 @@ blit_rgba_tile_to_fb:
 align 4
 count_subtiles_for_rects:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
         frame save abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l0: u64, l1: u64, l2: u64, l3: u64, l4: u64, l8: u64, l11: u64, l12: u64, e0: u64), align 16
             mem64[stack + frame.l0] = a0
-            mem64[stack + frame.l1] = a1
-            mem64[stack + frame.l2] = a2
-            mem64[stack + frame.l3] = a3
+            t0 := a1
+            t0:32 := t0:32
+            mem64[stack + frame.l1] = t0
+            t0 := a2
+            t0:32 := t0:32
+            mem64[stack + frame.l2] = t0
+            t0 := a3
+            t0:32 := t0:32
+            mem64[stack + frame.l3] = t0
             t0 = mem64[stack + frame.l0]
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -2048,19 +2018,16 @@ count_subtiles_for_rects:
             .L62:
             t0 = 0
             mem64[stack + frame.l4] = t0
-            t0 = 0
-            r_s3 := t0
+            r_s3 = 0
             .L64:
-            t0 := r_s3
-            t1 = mem64[stack + frame.l1]
-            if t0 >=u t1 then
+            t0 = mem64[stack + frame.l1]
+            if r_s3 >=u t0 then
                 goto .L65
             end
             t0 = mem64[stack + frame.l0]
             mem64[stack + frame.e0] = t0
             t0 := r_s3
-            t1 = 16
-            t0 *= t1
+            t0 <<= 4
             t1 := t0
             t0 = mem64[stack + frame.e0]
             t0 += t1
@@ -2073,9 +2040,8 @@ count_subtiles_for_rects:
             r_s1 := t0
             t0 = mem32[r_s0 + 12]
             r_s2 := t0
-            t0 := r_s4
-            t1 = mem64[stack + frame.l2]
-            if t0 >=u t1 then
+            t0 = mem64[stack + frame.l2]
+            if r_s4 >=u t0 then
                 goto .L66
             end
             t0 = mem64[stack + frame.l8]
@@ -2083,38 +2049,26 @@ count_subtiles_for_rects:
             if t0 >=u t1 then
                 goto .L66
             end
-            t0 := r_s1
-            if t0 <=u 0 then
+            if r_s1 <=u 0 then
                 goto .L66
             end
-            t0 := r_s2
-            if t0 <=u 0 then
+            if r_s2 <=u 0 then
                 goto .L66
             end
-            t0 := r_s1
-            mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l2]
-            t1 := r_s4
-            t0 -= t1
+            t0 -= r_s4
             t0:32 := t0:32
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            if t0 >u t1 then
+            if r_s1 >u t0 then
             t0 = mem64[stack + frame.l2]
-            t1 := r_s4
-            t0 -= t1
+            t0 -= r_s4
             t0:32 := t0:32
             r_s1 := t0
             end
-            t0 := r_s2
-            mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l3]
             t1 = mem64[stack + frame.l8]
             t0 -= t1
             t0:32 := t0:32
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            if t0 >u t1 then
+            if r_s2 >u t0 then
             t0 = mem64[stack + frame.l3]
             t1 = mem64[stack + frame.l8]
             t0 -= t1
@@ -2141,10 +2095,8 @@ count_subtiles_for_rects:
             t0:32 := t0:32
             mem64[stack + frame.l4] = t0
             .L66:
-            t0 := r_s3
-            t0 += 1
-            t0:32 := t0:32
-            r_s3 := t0
+            r_s3 += 1
+            r_s3:32 := r_s3:32
             goto .L64
             .L65:
             t0 = mem64[stack + frame.l4]
@@ -2157,15 +2109,15 @@ count_subtiles_for_rects:
 end
 
 // @hydro-provenance v1
-// @hydro-tool ver=0.1.0 commit=dev blake3=093009a670e35a191771dbd6ba48376bcc6e4447fb4bc3d044946c72b5cf6d6b target=portable
-// @hydro-input kind=hydro path=rdes_core.hydro ver=0.0.0 blake3=54eb50d23e8f79f14d2a1a76fe30934c9f752cca54204cb68b78f77184b39193
+// @hydro-tool ver=0.1.0 commit=dev blake3=024b90b6494dadaa1be9c7f33903112b389714fe58ca94911afd88de667a25ad target=portable
+// @hydro-input kind=hydro path=rdes_core.hydro ver=0.0.0 blake3=e04f9470d47bb86135fb351606ee73cae0a7216c85caa9bebb1315bd67da3250
 // @hydro-input kind=asm path=rdes_proto.asm ver=0.0.0 blake3=bef65ce5565d9e018ea6e1417c813271cd398104451f77d2402ac52d00c51829
-// @hydro-input kind=asm path=std/compress/lz4.asm ver=1.0.0 blake3=e507909f360dc5dcfa5e8bb5d6b422c20e42d4ab1ccc5232acfe9b162cf45481
-// @hydro-input kind=asm path=std/crypto/chacha20_poly1305.asm ver=1.0.0 blake3=d511885932369f649cd0013cc4253471544e770cc1de747747add19d6c3cf2e4
-// @hydro-input kind=asm path=std/crypto/fe25519.asm ver=1.0.0 blake3=f1f871f5c4a609040f98739b8d64c108a8e97da0af570a47dfa4e63c12985234
-// @hydro-input kind=asm path=std/crypto/noise.asm ver=1.0.0 blake3=25eb24fede3683206d90aa2a5cf3114b07907a7e80485e2efbb349fa966fd4ca
-// @hydro-input kind=asm path=std/crypto/sha256.asm ver=1.0.0 blake3=6271befdc61be5c340b57a627dac22360611d8428a9c379b95ea75990b3875f4
-// @hydro-input kind=asm path=std/crypto/x25519.asm ver=1.0.0 blake3=05732cdcd027479dc99c06d96979e84d71859774618574a55643a4c78f04db72
+// @hydro-input kind=asm path=std/compress/lz4.asm ver=1.0.0 blake3=a53fade1cd8616be51b51c6ebafe0648fee1efe5c06cfdb7648f856ea47544a4
+// @hydro-input kind=asm path=std/crypto/chacha20_poly1305.asm ver=1.0.0 blake3=515375f0d0d78fd95996944bc4244294e7ad106f6a57c47e160fb68925a4e19a
+// @hydro-input kind=asm path=std/crypto/fe25519.asm ver=1.0.0 blake3=b642e3131dad5d731bf7352f37d087b6a3c6a66d6865006f0a9c287d3f03ab8e
+// @hydro-input kind=asm path=std/crypto/noise.asm ver=1.0.0 blake3=1c32b638125c600e0203055c4a2e3d88256403ac1a718e2b6c10aadc9b583272
+// @hydro-input kind=asm path=std/crypto/sha256.asm ver=1.0.0 blake3=211ac8ebb9ff1f2524b28f859dd51f2d34f477c8dc05dfa68db90a7e2e1b56df
+// @hydro-input kind=asm path=std/crypto/x25519.asm ver=1.0.0 blake3=9ef592ab9c35aa741d82fc019183993bb20631e30b5f052a8150cfe8b45d1790
 // @hydro-input kind=asm path=std/gfx/qoi.asm ver=1.0.0 blake3=c04087594e54807317b1d39bea268360f0e34a040235fd5d88f879856b7db2c1
-// @hydro-input kind=asm path=user/lib/emerald/protocol.asm ver=0.0.0 blake3=6a7708e7092e270a4f155a083b5eb1add8c96bdba5750015c9450be589620360
+// @hydro-input kind=asm path=user/lib/emerald/protocol.asm ver=0.0.0 blake3=694aad0ac77694e059264c7f581fdf20ccba297fe5dd5edd6bd9a8055005b85e
 // @hydro-provenance-end

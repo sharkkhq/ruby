@@ -725,7 +725,12 @@ region text
         local empty: [1]u8
         empty[0] = 0
         local msg1_dst: *u8 = ((&hs_pkt[0] as usize) + 12) as *u8
-        local msg1_len: usize, ok1: bool = noise.write_message(&ns, &empty[0], 0, msg1_dst, 256)
+        local mp1: noise.MessageParams
+        mp1.src = (&empty[0] as usize) as u64
+        mp1.src_len = 0
+        mp1.dst = (msg1_dst as usize) as u64
+        mp1.dst_cap = 256
+        local msg1_len: usize, ok1: bool = noise.write_message(&ns, &mp1)
         if not ok1 or msg1_len < 32 or msg1_len > 256 then
             client_close(conn)
             return false
@@ -760,7 +765,12 @@ region text
             return false
         end
         local pt_dummy: [64]u8
-        local pt_len: usize, ok2: bool = noise.read_message(&ns, &msg2_buf[0], msg2_len as usize, &pt_dummy[0], 64)
+        local mp2: noise.MessageParams
+        mp2.src = (&msg2_buf[0] as usize) as u64
+        mp2.src_len = msg2_len as u64
+        mp2.dst = (&pt_dummy[0] as usize) as u64
+        mp2.dst_cap = 64
+        local pt_len: usize, ok2: bool = noise.read_message(&ns, &mp2)
         if not ok2 then
             client_close(conn)
             return false
@@ -1465,12 +1475,22 @@ region text
         local pt_tmp: [64]u8
         local empty: [1]u8
         empty[0] = 0
-        local m1_len: usize, ok1: bool = noise.write_message(&ns_cli, &empty[0], 0, &msg1[0], 256)
+        local mp_u1: noise.MessageParams
+        mp_u1.src = (&empty[0] as usize) as u64
+        mp_u1.src_len = 0
+        mp_u1.dst = (&msg1[0] as usize) as u64
+        mp_u1.dst_cap = 256
+        local m1_len: usize, ok1: bool = noise.write_message(&ns_cli, &mp_u1)
         if not ok1 or m1_len < 32 then
             print_stderr("[REMOTE UNIT FAIL] Noise_IK write msg1\n")
             return 1
         end
-        local p1_len: usize, ok2: bool = noise.read_message(&ns_srv, &msg1[0], m1_len, &pt_tmp[0], 64)
+        local mp_u2: noise.MessageParams
+        mp_u2.src = (&msg1[0] as usize) as u64
+        mp_u2.src_len = m1_len as u64
+        mp_u2.dst = (&pt_tmp[0] as usize) as u64
+        mp_u2.dst_cap = 64
+        local p1_len: usize, ok2: bool = noise.read_message(&ns_srv, &mp_u2)
         if not ok2 then
             print_stderr("[REMOTE UNIT FAIL] Noise_IK read msg1\n")
             return 1
@@ -1480,12 +1500,22 @@ region text
             print_stderr("[REMOTE UNIT FAIL] remote_static\n")
             return 1
         end
-        local m2_len: usize, ok3: bool = noise.write_message(&ns_srv, &empty[0], 0, &msg2[0], 256)
+        local mp_u3: noise.MessageParams
+        mp_u3.src = (&empty[0] as usize) as u64
+        mp_u3.src_len = 0
+        mp_u3.dst = (&msg2[0] as usize) as u64
+        mp_u3.dst_cap = 256
+        local m2_len: usize, ok3: bool = noise.write_message(&ns_srv, &mp_u3)
         if not ok3 or m2_len < 32 then
             print_stderr("[REMOTE UNIT FAIL] Noise_IK write msg2\n")
             return 1
         end
-        local p2_len: usize, ok4: bool = noise.read_message(&ns_cli, &msg2[0], m2_len, &pt_tmp[0], 64)
+        local mp_u4: noise.MessageParams
+        mp_u4.src = (&msg2[0] as usize) as u64
+        mp_u4.src_len = m2_len as u64
+        mp_u4.dst = (&pt_tmp[0] as usize) as u64
+        mp_u4.dst_cap = 64
+        local p2_len: usize, ok4: bool = noise.read_message(&ns_cli, &mp_u4)
         if not ok4 then
             print_stderr("[REMOTE UNIT FAIL] Noise_IK read msg2\n")
             return 1
