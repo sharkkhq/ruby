@@ -1506,6 +1506,88 @@ test_linear_blur_and_shadow_ex:
     cmp eax, 0xFFFFFFFF
     jne .fail
 
+    // 4. resolve_elevation_layers: SHADOW_TIER_POPOVER at 2x scale, full alpha
+    lea rdi, [rip + elev_spec]
+    mov dword [rdi + effects.ElevationSpec.x], 16
+    mov dword [rdi + effects.ElevationSpec.y], 12
+    mov dword [rdi + effects.ElevationSpec.width], 24
+    mov dword [rdi + effects.ElevationSpec.height], 18
+    mov dword [rdi + effects.ElevationSpec.corner_radius], 6
+    mov dword [rdi + effects.ElevationSpec.tier], effects.SHADOW_TIER_POPOVER
+    mov dword [rdi + effects.ElevationSpec.scale_q16], 131072
+    mov dword [rdi + effects.ElevationSpec.alpha_u8], 255
+    mov dword [rdi + effects.ElevationSpec.focus_q16], 0
+    lea rsi, [rip + elev_amb]
+    lea rdx, [rip + elev_con]
+    call effects.resolve_elevation_layers
+    lea rsi, [rip + elev_amb]
+    cmp dword [rsi + effects.ShadowSpec.offset_y], 10
+    jne .fail
+    cmp dword [rsi + effects.ShadowSpec.spread], 36
+    jne .fail
+    cmp dword [rsi + effects.ShadowSpec.alpha], 70
+    jne .fail
+    lea rdx, [rip + elev_con]
+    cmp dword [rdx + effects.ShadowSpec.offset_y], 2
+    jne .fail
+    cmp dword [rdx + effects.ShadowSpec.spread], 6
+    jne .fail
+    cmp dword [rdx + effects.ShadowSpec.alpha], 36
+    jne .fail
+
+    // 5. resolve_elevation_layers: WINDOW_UNFOCUSED midpoint focus_q16=32768 at 1x, alpha=255
+    lea rdi, [rip + elev_spec]
+    mov dword [rdi + effects.ElevationSpec.tier], effects.SHADOW_TIER_WINDOW_UNFOCUSED
+    mov dword [rdi + effects.ElevationSpec.scale_q16], 65536
+    mov dword [rdi + effects.ElevationSpec.focus_q16], 32768
+    lea rsi, [rip + elev_amb]
+    lea rdx, [rip + elev_con]
+    call effects.resolve_elevation_layers
+    lea rsi, [rip + elev_amb]
+    cmp dword [rsi + effects.ShadowSpec.spread], 19
+    jne .fail
+    cmp dword [rsi + effects.ShadowSpec.alpha], 67
+    jne .fail
+    lea rdx, [rip + elev_con]
+    cmp dword [rdx + effects.ShadowSpec.alpha], 32
+    jne .fail
+
+    // 6. draw_elevation_tier: two-layer POPOVER shadow leaves interior untouched & darkens below caster
+    mov edi, 0xFFFFFFFF
+    call clear_canvas
+    call init_canvas_surf
+    lea rsi, [rip + elev_spec]
+    mov dword [rsi + effects.ElevationSpec.x], 18
+    mov dword [rsi + effects.ElevationSpec.y], 12
+    mov dword [rsi + effects.ElevationSpec.width], 24
+    mov dword [rsi + effects.ElevationSpec.height], 18
+    mov dword [rsi + effects.ElevationSpec.corner_radius], 4
+    mov dword [rsi + effects.ElevationSpec.tier], effects.SHADOW_TIER_POPOVER
+    mov dword [rsi + effects.ElevationSpec.scale_q16], 65536
+    mov dword [rsi + effects.ElevationSpec.alpha_u8], 255
+    mov dword [rsi + effects.ElevationSpec.focus_q16], 0
+    lea rdi, [rip + canvas_surf]
+    call effects.draw_elevation_tier
+    mov edi, 30
+    mov esi, 20
+    call get_pixel
+    cmp eax, 0xFFFFFFFF
+    jne .fail
+    // 1px directly below caster (30, 30) darkened by both ambient + contact
+    mov edi, 30
+    mov esi, 30
+    call get_pixel
+    and eax, 0xFF
+    cmp eax, 0xEC
+    jae .fail
+    // Further below (30, 44) still softly darkened by 18pt ambient spread
+    mov edi, 30
+    mov esi, 44
+    call get_pixel
+    and eax, 0xFF
+    cmp eax, 0xFF
+    jae .fail
+
     lea rdi, [rip + tn_shadow_ex]
     mov rsi, tn_shadow_ex_e - tn_shadow_ex
     call record_pass
@@ -3531,7 +3613,10 @@ corner_spec    = box_spec + 64
 blit_spec      = corner_spec + 64
 shadow_spec    = blit_spec + 64
 shadow_ex_spec = shadow_spec + 64
-scroller_state = shadow_ex_spec + 64
+elev_spec      = shadow_ex_spec + 64
+elev_amb       = elev_spec + 64
+elev_con       = elev_amb + 64
+scroller_state = elev_con + 64
 sb_spec        = scroller_state + 64
 sb_state       = sb_spec + 64
 tween_state    = sb_state + 64
