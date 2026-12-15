@@ -461,14 +461,14 @@ test_css_suite:
     mov ecx, color.ACCENT_BLUE
     call milotic.resolve
 
-    // Check root window vertical gradient == #F7F8FA -> #EFF1F5 (Light)
+    // Check root window vertical gradient == #F2F4F8 -> #E2E6EE (Light)
     xor edi, edi
     call node_ptr_by_id
     mov ecx, dword [rax + mtypes.Node.style + mtypes.ComputedStyle.bg_color1]
     mov eax, dword [rax + mtypes.Node.style + mtypes.ComputedStyle.bg_color0]
-    cmp eax, 0xFFF7F8FA
+    cmp eax, 0xFFF2F4F8
     jne .t2a_fail
-    cmp ecx, 0xFFEFF1F5
+    cmp ecx, 0xFFE2E6EE
     jne .t2a_fail
 
     // Check child combinator `box > label.accent-chip` matched & resolved @accent-500 (Blue = 0xFF3689E6)
@@ -1267,7 +1267,7 @@ test_render_suite:
     call milotic.paint
 
     // Check rich non-empty pixels in Light mode (> 100,000 non-window-bg pixels)
-    mov edi, 0xFFF2F3F5
+    mov edi, 0xFFEAEEF5
     call count_non_bg_pixels
     cmp eax, 80000
     jb .fail
