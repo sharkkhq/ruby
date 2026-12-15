@@ -315,6 +315,9 @@ user/remote/cli/cli_core.asm: user/remote/cli/cli_core.hydro user/remote/rdes_co
 user/drivers/audio/audio_core.asm: user/drivers/audio/audio_core.hydro
 	$(HYDRO) compile -t portable -I . -I $(SAPPHIRE_ROOT) $< -o $@
 
+user/drivers/audio/spatial_mixer.asm: user/drivers/audio/spatial_mixer.hydro user/drivers/audio/atomic_ops.asm
+	$(HYDRO) compile -t portable -I . -I $(SAPPHIRE_ROOT) $< -o $@
+
 user/gfs/service/volumes_core.asm: user/gfs/service/volumes_core.hydro user/gfs/core/format.hydro user/gfs/core/crypto.asm user/gfs/protocol/storage_protocol.hydro user/gfs/shim/shim_sdk.hydro
 	$(HYDRO) compile -t portable -I . -I $(SAPPHIRE_ROOT) $< -o $@
 
@@ -348,13 +351,16 @@ user/lib/milotic/css.asm: user/lib/milotic/css.hydro user/lib/milotic/types.hydr
 user/lib/milotic/layout.asm: user/lib/milotic/layout.hydro user/lib/milotic/types.hydro
 	$(HYDRO) compile -t portable -I . -I $(SAPPHIRE_ROOT) $< -o $@
 
-user/lib/milotic/desktop_preview.asm: user/lib/milotic/desktop_preview.hydro user/lib/milotic/types.hydro $(wildcard user/lib/gfx/*.asm) $(wildcard user/vex/*.asm)
+user/lib/milotic/render_sink.asm: user/lib/milotic/render_sink.hydro user/lib/milotic/types.hydro $(wildcard user/lib/gfx/*.asm) $(wildcard user/vex/*.asm)
 	$(HYDRO) compile -t portable -I . -I $(SAPPHIRE_ROOT) $< -o $@
 
-user/lib/milotic/render.asm: user/lib/milotic/render.hydro user/lib/milotic/types.hydro user/lib/milotic/css.hydro user/lib/milotic/desktop_preview.hydro $(wildcard user/vex/*.asm)
+user/lib/milotic/desktop_preview.asm: user/lib/milotic/desktop_preview.hydro user/lib/milotic/types.hydro user/lib/milotic/render_sink.hydro $(wildcard user/lib/gfx/*.asm) $(wildcard user/vex/*.asm)
 	$(HYDRO) compile -t portable -I . -I $(SAPPHIRE_ROOT) $< -o $@
 
-user/lib/milotic/milotic.asm: user/lib/milotic/milotic.hydro user/lib/milotic/types.hydro user/lib/milotic/uiml.hydro user/lib/milotic/css.hydro user/lib/milotic/layout.hydro user/lib/milotic/desktop_preview.hydro user/lib/milotic/render.hydro
+user/lib/milotic/render.asm: user/lib/milotic/render.hydro user/lib/milotic/types.hydro user/lib/milotic/css.hydro user/lib/milotic/render_sink.hydro user/lib/milotic/desktop_preview.hydro $(wildcard user/vex/*.asm)
+	$(HYDRO) compile -t portable -I . -I $(SAPPHIRE_ROOT) $< -o $@
+
+user/lib/milotic/milotic.asm: user/lib/milotic/milotic.hydro user/lib/milotic/types.hydro user/lib/milotic/uiml.hydro user/lib/milotic/css.hydro user/lib/milotic/layout.hydro user/lib/milotic/render_sink.hydro user/lib/milotic/desktop_preview.hydro user/lib/milotic/render.hydro
 	$(HYDRO) compile -t portable -I . -I $(SAPPHIRE_ROOT) $< -o $@
 
 user/lib/milotic/kahlua/bridge.asm: user/lib/milotic/kahlua/bridge.hydro $(wildcard user/lib/milotic/*.hydro) $(KAHLUA_SENTINEL)
@@ -1178,7 +1184,15 @@ test-ai: check direct initrd
 	./$(BUILD_DIR)/agent_host_test
 	$(PYTHON) tools/ci/test_ai_e2e.py
 
-test-network: check direct initrd
+$(BUILD_DIR)/x64/udp_loopback_test.exe: user/tests/udp_loopback_test.asm user/lib/system_calls.asm user/lib/network_messages.asm $(wildcard src/l0_abi/*.asm) | $(BUILD_DIR)
+	$(BUILD_USER_X64)
+
+$(BUILD_DIR)/arm64/udp_loopback_test.exe: user/tests/udp_loopback_test.asm user/lib/system_calls.asm user/lib/network_messages.asm $(wildcard src/l0_abi/*.asm) | $(BUILD_DIR)
+	$(BUILD_USER_ARM64)
+
+test-network: check direct initrd $(BUILD_DIR)/x64/udp_loopback_test.exe $(BUILD_DIR)/arm64/udp_loopback_test.exe
+	./$(GCHECK_TOOL) exe --arch x86_64 --kind user $(BUILD_DIR)/x64/udp_loopback_test.exe
+	./$(GCHECK_TOOL) exe --arch aarch64 --kind user $(BUILD_DIR)/arm64/udp_loopback_test.exe
 	$(call BUILD_HOST_TEST,$(BUILD_DIR)/net_listen_host_test,user/network/listen_host_test.asm)
 	./$(BUILD_DIR)/net_listen_host_test
 	@if [ "$(HOST_ABI)" = "sysv_x64" ]; then \
@@ -1412,8 +1426,9 @@ test-http: user/http/http_core.asm | $(BUILD_DIR)
 	$(call BUILD_HOST_TEST,$(BUILD_DIR)/http_host_test,user/http/host_test.asm)
 	./$(BUILD_DIR)/http_host_test
 
-test-audio: user/drivers/audio/audio_core.asm | $(BUILD_DIR)
+test-audio: user/drivers/audio/audio_core.asm user/drivers/audio/spatial_mixer.asm | $(BUILD_DIR)
 	$(KYOGRE) check --emit exe --no-simd --contracts --target sysv_x64,aapcs64 -I . user/drivers/audio/audio.asm
+	$(KYOGRE) check --no-simd --contracts --target sysv_x64,aapcs64 -I . user/drivers/audio/host_test.asm
 	$(call BUILD_HOST_TEST,$(BUILD_DIR)/audio_host_test,user/drivers/audio/host_test.asm)
 	./$(BUILD_DIR)/audio_host_test
 
@@ -1505,7 +1520,7 @@ test-phase1: $(GLYF_TOOL) $(VEX_TOOL) $(PACK_TOOL) test-gfx test-glyf test-gimg 
 	./$(GLYF_TOOL) verify assets/emerald/fonts/fonts.glyf
 	./$(VEX_TOOL) verify assets/emerald/icons/core_icons.vpk assets/emerald/icons/icons.vpk
 
-test-milotic: user/lib/milotic/desktop_preview.asm $(wildcard user/lib/milotic/*.asm) user/lib/milotic/kahlua/bridge.asm user/lib/milotic/kahlua/c_kahlua_api.asm | $(BUILD_DIR)
+test-milotic: user/lib/milotic/render_sink.asm user/lib/milotic/desktop_preview.asm $(wildcard user/lib/milotic/*.asm) user/lib/milotic/kahlua/bridge.asm user/lib/milotic/kahlua/c_kahlua_api.asm | $(BUILD_DIR)
 	$(KYOGRE) build --target sysv_x64 -I . -o $(BUILD_DIR)/milotic_host_test user/tests/milotic_host_test.asm
 	@chmod +x $(BUILD_DIR)/milotic_host_test
 	./$(BUILD_DIR)/milotic_host_test

@@ -32,6 +32,7 @@ import "user/lib/gfx/font.asm" as font
 import "user/vex/vector.asm" as vec
 import "user/lib/emerald/protocol.asm" as proto
 import "user/lib/milotic/types.asm" as mtypes
+import "user/lib/milotic/render_sink.asm" as msink
 import "user/lib/milotic/uiml.asm" as muiml
 import "user/lib/milotic/css.asm" as mcss
 import "user/lib/milotic/layout.asm" as mlay
@@ -1206,6 +1207,8 @@ test_render_suite:
     mov qword [rdi + mtypes.PaintContext.scratch_len], SCRATCH_CAP
     mov qword [rdi + mtypes.PaintContext.vector_src], 0
     mov qword [rdi + mtypes.PaintContext.vector_len], 0
+    mov dword [rdi + mtypes.PaintContext.backend_kind], 0
+    mov qword [rdi + mtypes.PaintContext.quad_batch], 0
 
     // Re-load Pantheon UIML + real system.css + app override
     call reset_tree_arena
@@ -6913,6 +6916,10 @@ test_host_policy_suite:
     mov dword [rdi + mtypes.PaintContext.media_w], 0
     mov dword [rdi + mtypes.PaintContext.media_h], 0
     mov dword [rdi + mtypes.PaintContext.media_node], -1
+    mov qword [rdi + mtypes.PaintContext.media_slots], 0
+    mov dword [rdi + mtypes.PaintContext.media_slot_count], 0
+    mov dword [rdi + mtypes.PaintContext.backend_kind], 0
+    mov qword [rdi + mtypes.PaintContext.quad_batch], 0
     lea rdi, [rip + ui_tree]
     lea rsi, [rip + paint_ctx]
     call milotic.paint
@@ -6934,6 +6941,324 @@ test_host_policy_suite:
     call record_fail
 .done:
     add rsp, 128
+    pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop rbx
+    ret
+
+// ============================================================================
+// Suite 18: GPU Quad-Batch Emission Backend (Zero-Alloc, NULL Surface, Parity)
+// ============================================================================
+
+test_gpu_quad_batch_suite:
+    push rbx
+    push r12
+    push r13
+    push r14
+    push r15
+    sub rsp, 192
+
+    // Compile-time struct size proofs
+    assert mtypes.UiQuadInstance.SIZE == 64
+    assert mtypes.UiQuadBatch.SIZE == 640
+    assert mtypes.PaintContext.SIZE == 120
+
+    // 1. Load real Pantheon UIML + real system.css + app override and layout with REAL FontService
+    call reset_tree_arena
+    call reset_sheet_arena
+    lea rdi, [rip + ui_tree]
+    lea rsi, [rip + uiml_pantheon]
+    mov rdx, uiml_pantheon_end - uiml_pantheon
+    lea rcx, [rip + diag_buf]
+    call milotic.load_uiml
+    test eax, eax
+    jnz .fail
+
+    lea rdi, [rip + ui_sheet]
+    lea rsi, [rip + css_file_buf]
+    mov rdx, qword [rip + css_file_len]
+    lea rcx, [rip + diag_buf]
+    call milotic.load_css
+    test eax, eax
+    jnz .fail
+
+    lea rdi, [rip + ui_sheet]
+    lea rsi, [rip + css_app_override]
+    mov rdx, css_app_override_end - css_app_override
+    lea rcx, [rip + diag_buf]
+    call milotic.append_css
+    test eax, eax
+    jnz .fail
+
+    lea rdi, [rip + ui_tree]
+    lea rsi, [rip + ui_sheet]
+    mov edx, color.THEME_LIGHT
+    mov ecx, color.ACCENT_BLUE
+    call milotic.resolve
+
+    lea rdi, [rip + ui_tree]
+    mov esi, WIN_W
+    mov edx, WIN_H
+    mov ecx, math.SCALE_ONE
+    lea r8, [rip + font_svc]
+    call milotic.layout
+
+    // 2. Initialize GPU UiQuadBatch & PaintContext with surface == NULL!
+    lea rdi, [rip + gpu_quad_batch]
+    lea rsi, [rip + gpu_quad_buf]
+    mov edx, 1024
+    mov ecx, WIN_W
+    mov r8d, WIN_H
+    call mtypes.quad_batch_init
+
+    lea rdi, [rip + paint_ctx]
+    mov qword [rdi + mtypes.PaintContext.surface], 0
+    lea rax, [rip + font_svc]
+    mov qword [rdi + mtypes.PaintContext.fonts], rax
+    mov qword [rdi + mtypes.PaintContext.icons_pack], 0
+    mov qword [rdi + mtypes.PaintContext.icons_len], 0
+    mov qword [rdi + mtypes.PaintContext.scratch], 0
+    mov qword [rdi + mtypes.PaintContext.scratch_len], 0
+    mov qword [rdi + mtypes.PaintContext.vector_src], 0
+    mov qword [rdi + mtypes.PaintContext.vector_len], 0
+    mov qword [rdi + mtypes.PaintContext.media_data], 0
+    mov qword [rdi + mtypes.PaintContext.media_len], 0
+    mov dword [rdi + mtypes.PaintContext.media_kind], 0
+    mov dword [rdi + mtypes.PaintContext.media_w], 0
+    mov dword [rdi + mtypes.PaintContext.media_h], 0
+    mov dword [rdi + mtypes.PaintContext.media_node], -1
+    mov qword [rdi + mtypes.PaintContext.media_slots], 0
+    mov dword [rdi + mtypes.PaintContext.media_slot_count], 0
+    mov dword [rdi + mtypes.PaintContext.backend_kind], mtypes.RENDER_BACKEND_GPU_QUADS
+    lea rax, [rip + gpu_quad_batch]
+    mov qword [rdi + mtypes.PaintContext.quad_batch], rax
+
+    lea rdi, [rip + ui_tree]
+    lea rsi, [rip + paint_ctx]
+    call milotic.paint
+
+    // Verify healthy count, zero overflow, clip_depth restored to 0
+    mov r12d, dword [rip + gpu_quad_batch + mtypes.UiQuadBatch.count]
+    cmp r12d, 40
+    jl .fail
+    cmp dword [rip + gpu_quad_batch + mtypes.UiQuadBatch.overflow_count], 0
+    jne .fail
+    cmp dword [rip + gpu_quad_batch + mtypes.UiQuadBatch.clip_depth], 0
+    jne .fail
+
+    // Scan emitted quads: check rounded boxes, shadows, glyphs, icons, balanced clips
+    xor r13d, r13d  // n_rbox
+    xor r14d, r14d  // n_shadow
+    xor r15d, r15d  // n_glyph
+    mov dword [rsp + 0], 0  // n_tex
+    mov dword [rsp + 4], 0  // n_push
+    mov dword [rsp + 8], 0  // n_pop
+    xor ebx, ebx
+    lea rcx, [rip + gpu_quad_buf]
+.scan_loop:
+    cmp ebx, r12d
+    jge .scan_done
+    mov rax, rbx
+    shl rax, 6
+    lea rdx, [rcx + rax]
+    mov eax, dword [rdx + mtypes.UiQuadInstance.kind]
+    cmp eax, mtypes.QUAD_ROUNDED_BOX
+    jne .chk_sh
+    inc r13d
+    jmp .scan_next
+.chk_sh:
+    cmp eax, mtypes.QUAD_SHADOW
+    jne .chk_gl
+    inc r14d
+    jmp .scan_next
+.chk_gl:
+    cmp eax, mtypes.QUAD_GLYPH
+    jne .chk_tx
+    inc r15d
+    cmp dword [rdx + mtypes.UiQuadInstance.tex_id], 0
+    je .fail
+    cmp dword [rdx + mtypes.UiQuadInstance.aux], 0x20
+    jbe .fail
+    jmp .scan_next
+.chk_tx:
+    cmp eax, mtypes.QUAD_TEXTURED
+    jne .chk_cp
+    inc dword [rsp + 0]
+    jmp .scan_next
+.chk_cp:
+    cmp eax, mtypes.QUAD_CLIP_PUSH
+    jne .chk_cpop
+    inc dword [rsp + 4]
+    jmp .scan_next
+.chk_cpop:
+    cmp eax, mtypes.QUAD_CLIP_POP
+    jne .scan_next
+    inc dword [rsp + 8]
+.scan_next:
+    inc ebx
+    jmp .scan_loop
+.scan_done:
+    test r13d, r13d
+    jz .fail
+    test r14d, r14d
+    jz .fail
+    test r15d, r15d
+    jz .fail
+    cmp dword [rsp + 0], 0
+    je .fail
+    mov eax, dword [rsp + 4]
+    test eax, eax
+    jz .fail
+    cmp eax, dword [rsp + 8]
+    jne .fail
+
+    // 3. Direct sink checks: 9-slice, viewport_3d, gradient_h, line, exact draw_text end_x_q6 parity
+    lea rdi, [rip + gpu_quad_batch]
+    lea rsi, [rip + gpu_quad_buf]
+    mov edx, 64
+    mov ecx, 800
+    mov r8d, 600
+    call mtypes.quad_batch_init
+
+    // 9-slice
+    lea rsi, [rsp + 32]
+    mov dword [rsi + msink.NineSliceSpec.x], 10
+    mov dword [rsi + msink.NineSliceSpec.y], 20
+    mov dword [rsi + msink.NineSliceSpec.w], 120
+    mov dword [rsi + msink.NineSliceSpec.h], 40
+    mov dword [rsi + msink.NineSliceSpec.tex_id], 77
+    mov dword [rsi + msink.NineSliceSpec.tint_argb], 0xFFFFFFFF
+    mov word [rsi + msink.NineSliceSpec.inset_l], 8
+    mov word [rsi + msink.NineSliceSpec.inset_t], 6
+    mov word [rsi + msink.NineSliceSpec.inset_r], 8
+    mov word [rsi + msink.NineSliceSpec.inset_b], 6
+    lea rdi, [rip + paint_ctx]
+    call msink.draw_nine_slice
+
+    // viewport_3d
+    lea rsi, [rsp + 32]
+    mov dword [rsi + mtypes.Rect.x], 40
+    mov dword [rsi + mtypes.Rect.y], 50
+    mov dword [rsi + mtypes.Rect.w], 320
+    mov dword [rsi + mtypes.Rect.h], 240
+    lea rdi, [rip + paint_ctx]
+    mov edx, 0x06060606
+    mov ecx, 99
+    mov r8d, 1
+    call msink.draw_viewport_3d
+
+    // gradient_h
+    lea rdi, [rip + paint_ctx]
+    lea rsi, [rsp + 32]
+    mov edx, 0xFF3689E6
+    mov ecx, 0xFF7A36B1
+    mov r8d, 0x04040404
+    call msink.draw_gradient_h
+
+    // line
+    lea rsi, [rsp + 64]
+    mov dword [rsi + msink.LineSpec.x0], 10
+    mov dword [rsi + msink.LineSpec.y0], 200
+    mov dword [rsi + msink.LineSpec.x1], 300
+    mov dword [rsi + msink.LineSpec.y1], 120
+    mov dword [rsi + msink.LineSpec.width], 2
+    mov dword [rsi + msink.LineSpec.color_argb], 0xFF3689E6
+    lea rdi, [rip + paint_ctx]
+    call msink.draw_line
+
+    // Verify the 4 direct quads landed in exact order with expected kinds
+    cmp dword [rip + gpu_quad_batch + mtypes.UiQuadBatch.count], 4
+    jne .fail
+    lea rcx, [rip + gpu_quad_buf]
+    cmp dword [rcx + 0 * 64 + mtypes.UiQuadInstance.kind], mtypes.QUAD_NINE_SLICE
+    jne .fail
+    cmp word [rcx + 0 * 64 + mtypes.UiQuadInstance.uv_x0], 8
+    jne .fail
+    cmp dword [rcx + 1 * 64 + mtypes.UiQuadInstance.kind], mtypes.QUAD_VIEWPORT_3D
+    jne .fail
+    cmp dword [rcx + 1 * 64 + mtypes.UiQuadInstance.tex_id], 99
+    jne .fail
+    cmp dword [rcx + 2 * 64 + mtypes.UiQuadInstance.kind], mtypes.QUAD_GRADIENT_H
+    jne .fail
+    cmp dword [rcx + 3 * 64 + mtypes.UiQuadInstance.kind], mtypes.QUAD_LINE
+    jne .fail
+
+    // Verify msink.draw_text returns EXACT end_x_q6 == x_q6 + font.measure_text(...)
+    lea rbx, [rsp + 96]
+    mov dword [rbx + font.DrawParams.face], font.FACE_SANS_REGULAR
+    mov dword [rbx + font.DrawParams.ppem_q6], 14 * 64
+    mov dword [rbx + font.DrawParams.x_q6], 100 * 64
+    mov dword [rbx + font.DrawParams.base_y], 120
+    mov dword [rbx + font.DrawParams.fg_argb], 0xFF1E2025
+    mov dword [rbx + font.DrawParams.flags], 0
+    mov dword [rbx + font.DrawParams.cell_w], 0
+    mov dword [rbx + font.DrawParams._pad], 0
+
+    lea rdi, [rip + font_svc]
+    mov rsi, rbx
+    lea rdx, [rip + s_s18_sample]
+    mov rcx, s_s18_sample_end - s_s18_sample
+    call font.measure_text
+    lea r12d, [eax + 100 * 64]
+
+    lea rdi, [rip + paint_ctx]
+    mov rsi, rbx
+    lea rdx, [rip + s_s18_sample]
+    mov rcx, s_s18_sample_end - s_s18_sample
+    call msink.draw_text
+    cmp eax, r12d
+    jne .fail
+
+    // 4. Verify >32767px off-screen culling and bounded overflow (cap = 4)
+    lea rdi, [rip + gpu_quad_batch]
+    lea rsi, [rip + gpu_quad_buf]
+    mov edx, 4
+    mov ecx, 40000
+    mov r8d, 40000
+    call mtypes.quad_batch_init
+
+    // Off-screen quad at y = 50000 must be culled (count == 0, overflow == 0)
+    lea rsi, [rsp + 32]
+    mov dword [rsi + mtypes.Rect.x], 10
+    mov dword [rsi + mtypes.Rect.y], 50000
+    mov dword [rsi + mtypes.Rect.w], 100
+    mov dword [rsi + mtypes.Rect.h], 20
+    lea rdi, [rip + paint_ctx]
+    mov edx, 0xFF112233
+    mov ecx, 0xFF445566
+    xor r8d, r8d
+    call msink.draw_gradient_h
+    cmp dword [rip + gpu_quad_batch + mtypes.UiQuadBatch.count], 0
+    jne .fail
+    cmp dword [rip + gpu_quad_batch + mtypes.UiQuadBatch.overflow_count], 0
+    jne .fail
+
+    // Full paint into cap=4 batch must saturate count==4, overflow_count>0, and clamp clip_x1/y1 == 32767
+    lea rdi, [rip + ui_tree]
+    lea rsi, [rip + paint_ctx]
+    call milotic.paint
+    cmp dword [rip + gpu_quad_batch + mtypes.UiQuadBatch.count], 4
+    jne .fail
+    cmp dword [rip + gpu_quad_batch + mtypes.UiQuadBatch.overflow_count], 0
+    jle .fail
+    lea rcx, [rip + gpu_quad_buf]
+    cmp word [rcx + mtypes.UiQuadInstance.clip_x1], 32767
+    jne .fail
+    cmp word [rcx + mtypes.UiQuadInstance.clip_y1], 32767
+    jne .fail
+
+    lea rdi, [rip + t_s18_suite]
+    mov rsi, t_s18_suite_end - t_s18_suite
+    call record_pass
+    jmp .done
+.fail:
+    lea rdi, [rip + t_s18_suite]
+    mov rsi, t_s18_suite_end - t_s18_suite
+    call record_fail
+.done:
+    add rsp, 192
     pop r15
     pop r14
     pop r13
@@ -6981,6 +7306,7 @@ _start:
     call test_m6a_suite
     call test_mem_m3_suite
     call test_host_policy_suite
+    call test_gpu_quad_batch_suite
 
     // Summary line
     lea rdi, [rip + s_sum_pre]
@@ -7031,6 +7357,7 @@ emit effects.text
 emit font.text
 emit vec.text
 emit mtypes.text
+emit msink.text
 emit muiml.text
 emit mcss.text
 emit mlay.text
@@ -7047,6 +7374,7 @@ emit math.rodata
 emit color.rodata
 emit vec.rodata
 emit mtypes.rodata
+emit msink.rodata
 emit muiml.rodata
 emit mcss.rodata
 emit mlay.rodata
@@ -7069,6 +7397,10 @@ s_sum_mid:      byte " passed, "
 s_sum_mid_end:
 s_sum_end:      byte " failed", 10
 s_sum_end_end:
+t_s18_suite:    byte "18. GPU Quad-Batch Backend (NULL Surface, Real GLYF end_x_q6 Parity, 9-Slice/3D/GradH/Line, >32767px Clamp & Overflow)"
+t_s18_suite_end:
+s_s18_sample:   byte "Hello, GPU Quads!"
+s_s18_sample_end:
 s_fatal_assets: byte "[FATAL] Failed to load fonts.glyf!", 10
 s_fatal_assets_end:
 
@@ -7757,4 +8089,6 @@ font_cache_buf = font_pack_buf + FONT_CAP
 icons_buf      = font_cache_buf + CACHE_CAP
 vec_scratch    = icons_buf + ICONS_CAP
 ppm_buf        = vec_scratch + SCRATCH_CAP
-mem_end        = ppm_buf + PPM_CAP + 4096
+gpu_quad_batch = ppm_buf + ((PPM_CAP + 15) & ~15)
+gpu_quad_buf   = gpu_quad_batch + ((mtypes.UiQuadBatch.SIZE + 15) & ~15)
+mem_end        = gpu_quad_buf + (1024 * mtypes.UiQuadInstance.SIZE) + 4096

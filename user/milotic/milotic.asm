@@ -50,6 +50,7 @@ import "user/lib/emerald/runtime.asm" as rt
 import "user/emerald/common/panel_ui.asm" as pui
 import "user/lib/emerald/file_picker.asm" as fpick
 import "user/lib/milotic/types.asm" as mtypes
+import "user/lib/milotic/render_sink.asm" as msink
 import "user/lib/milotic/uiml.asm" as muiml
 import "user/lib/milotic/css.asm" as mcss
 import "user/lib/milotic/layout.asm" as mlay
@@ -1044,6 +1045,7 @@ region rodata, alloc, align=16
     emit color.rodata
     emit vec.rodata
     emit mtypes.rodata
+    emit msink.rodata
     emit muiml.rodata
     emit mcss.rodata
     emit mlay.rodata
@@ -9931,7 +9933,8 @@ end
                 t1 = MAX_MEDIA_SLOTS
                 mem32[a0 + mtypes.PaintContext.media_slot_count] = t1:32
                 t1 = 0
-                mem32[a0 + mtypes.PaintContext._pad_ms] = t1:32
+                mem32[a0 + mtypes.PaintContext.backend_kind] = t1:32
+                mem64[a0 + mtypes.PaintContext.quad_batch] = t1
 
                 addr @t0, rstate
                 nw:32 = mem32[t0 + RuntimeState.pool + rt.SurfacePool.native_w]
@@ -11549,6 +11552,7 @@ end
     emit gmenu.text
     emit rt.text
     emit mtypes.text
+    emit msink.text
     emit muiml.text
     emit mcss.text
     emit mlay.text
