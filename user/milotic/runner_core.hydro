@@ -760,7 +760,7 @@ region text
         runner.live_dnd = 0
         runner.live_dock_icon_size = 48
         runner.live_text_scale = 0
-        runner.live_natural_scroll = 1
+        runner.live_natural_scroll = 0
         runner.live_reduce_motion = 0
         runner.live_dim_wallpaper = 0
         runner.live_win_ctrl_side = 0
@@ -873,6 +873,7 @@ region text
         end
 
         milotic.init_tree(&runner.tree, nodes_ptr, NODE_CAP, strings_ptr, STR_CAP)
+        runner.tree.host.resize_border_pt = 4
         milotic.set_window_controls(&runner.tree, 0, 0, 1)
         milotic.set_tree_graphs(&runner.tree, graphs_ptr, mtypes.MAX_GRAPHS)
         milotic.set_tree_previews(&runner.tree, previews_ptr, mtypes.MAX_PREVIEWS)
