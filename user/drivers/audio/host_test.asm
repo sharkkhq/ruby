@@ -2262,12 +2262,22 @@ run_spatial_tests_10_12:
                 invoke fail_step
             end
 
-            // 12d. Hostile TOCTOU attack: write_idx = 0xFFFFFFFF with read_idx = 0 + OOB voice/bus IDs!
-            // Fill all 8 slots with hostile OOB commands (voice_idx=9999, bus_id=99, pcm_ptr=0)
+            // 12d. Hostile TOCTOU attack: write_idx = 0xFFFFFFFF with read_idx = 0!
+            // Place a valid CMD_SET_BUS (bus 0 -> gain 12345) in slot 0 and hostile OOB cmds in slots 1..7.
+            // On overrun ((w - r) > cap), drain_cmds MUST snap read_idx = 0xFFFFFFFF and execute 0 stale cmds!
             sv_p := arena
             movi @t0, TestArena.cmds
             sv_p += t0
-            idx = 0
+            a0 := sv_p
+            a1 = smix.VoiceCmd.SIZE
+            invoke mem.zero
+            a0 = smix.CMD_SET_BUS
+            mem32[sv_p + smix.VoiceCmd.opcode] = a0:32
+            a0 = 0
+            mem32[sv_p + smix.VoiceCmd.target_idx] = a0:32
+            movi @a0, 12345
+            mem32[sv_p + smix.VoiceCmd.gain_q16] = a0:32
+            idx = 1
             while idx <u 8 do
                 t0 := idx
                 t0 <<= 6                                // * 64B VoiceCmd
@@ -2289,21 +2299,124 @@ run_spatial_tests_10_12:
 
             a0 := mix_p
             invoke smix.spatial_mixer_drain_cmds
-            // Must clamp count strictly to cap == 8, advance read_idx to 8, zero OOB writes!
-            if r0 ~= 8 then
+            // Must execute 0 stale commands and snap read_idx == 0xFFFFFFFF!
+            if r0 ~= 0 then
                 a0 = 963
                 invoke fail_step
             end
             t0:32 = mem32[mix_p + smix.VoiceCmdRing.read_idx]
-            if t0 ~= 8 then
+            movi @t1, 0xffffffff
+            if t0:32 ~= t1:32 then
                 a0 = 964
                 invoke fail_step
             end
-            // Bus 0 gain (50007) must remain untouched!
+            // Bus 0 gain (50007) must remain untouched (slot 0 stale CMD_SET_BUS was NOT executed)!
             t0:32 = mem32[mix_p + smix.SpatialMixer.buses + 0 + smix.AudioBus.gain_q16]
             movi @t1, 50007
             if t0 ~= t1 then
                 a0 = 965
+                invoke fail_step
+            end
+
+            // 12e. Hostile Q16.16 gain clamping (0xFFFFFFFF -> MAX_GAIN_Q16 = 0x00040000, zero wrap/phase-invert!)
+            // Re-init clean mixer
+            a0 := mix_p
+            a1 := arena
+            movi @t0, TestArena.voices
+            a1 += t0
+            a2 = 16
+            a3 := arena
+            movi @t0, TestArena.cmds
+            a3 += t0
+            a4 = 8
+            invoke smix.spatial_mixer_init
+
+            // Set bus 0 gain = 0xFFFFFFFF via CMD_SET_BUS -> must clamp to MAX_GAIN_Q16!
+            a0 := cmd_p
+            a1 = smix.VoiceCmd.SIZE
+            invoke mem.zero
+            t0 = smix.CMD_SET_BUS
+            mem32[cmd_p + smix.VoiceCmd.opcode] = t0:32
+            t0 = 0
+            mem32[cmd_p + smix.VoiceCmd.target_idx] = t0:32
+            movi @t0, 0xffffffff
+            mem32[cmd_p + smix.VoiceCmd.gain_q16] = t0:32
+            a0 := mix_p
+            a1 := cmd_p
+            invoke smix.voice_ring_push
+
+            // Set listener master_gain_q16 = 0xFFFFFFFF via CMD_SET_LISTENER -> must clamp to MAX_GAIN_Q16!
+            a0 := cmd_p
+            a1 = smix.VoiceCmd.SIZE
+            invoke mem.zero
+            t0 = smix.CMD_SET_LISTENER
+            mem32[cmd_p + smix.VoiceCmd.opcode] = t0:32
+            movi @t0, 0xffffffff
+            mem32[cmd_p + smix.VoiceCmd.frame_count] = t0:32    // master_gain_q16
+            movi @t0, smix.FIXED_ONE
+            mem32[cmd_p + smix.VoiceCmd.gain_q16] = t0:32       // right.x = +1.0
+            a0 := mix_p
+            a1 := cmd_p
+            invoke smix.voice_ring_push
+
+            // Play voice 0 on bus 0 with gain_q16 = 0xFFFFFFFF and positive DC (+16000) -> must clamp & saturate to +32767!
+            a0 := cmd_p
+            a1 = smix.VoiceCmd.SIZE
+            invoke mem.zero
+            t0 = smix.CMD_PLAY_VOICE
+            mem32[cmd_p + smix.VoiceCmd.opcode] = t0:32
+            t0 := arena
+            movi @t1, TestArena.pcm_dc
+            t0 += t1
+            mem64[cmd_p + smix.VoiceCmd.pcm_ptr] = t0
+            t0 = 64
+            mem32[cmd_p + smix.VoiceCmd.frame_count] = t0:32
+            t0 = smix.VOICE_FLAG_LOOP
+            mem32[cmd_p + smix.VoiceCmd.flags] = t0:32
+            movi @t0, 0xffffffff
+            mem32[cmd_p + smix.VoiceCmd.gain_q16] = t0:32
+            a0 := mix_p
+            a1 := cmd_p
+            invoke smix.voice_ring_push
+
+            a0 := mix_p
+            a1 := out_p
+            a2 = 4
+            invoke smix.spatial_mixer_process
+            if r0 ~= 1 then
+                a0 = 966
+                invoke fail_step
+            end
+            // Verify bus 0, master, and voice 0 gains all clamped cleanly to MAX_GAIN_Q16 (0x00040000)
+            movi @t1, smix.MAX_GAIN_Q16
+            t0:32 = mem32[mix_p + smix.SpatialMixer.buses + 0 + smix.AudioBus.gain_q16]
+            if t0:32 ~= t1:32 then
+                a0 = 967
+                invoke fail_step
+            end
+            t0:32 = mem32[mix_p + smix.SpatialMixer.listener + smix.AudioListener.master_gain_q16]
+            if t0:32 ~= t1:32 then
+                a0 = 968
+                invoke fail_step
+            end
+            sv_p := arena
+            movi @t0, TestArena.voices
+            sv_p += t0
+            t0:32 = mem32[sv_p + smix.SpatialVoice.gain_q16]
+            if t0:32 ~= t1:32 then
+                a0 = 969
+                invoke fail_step
+            end
+            // Rendered stereo samples MUST be exact +32767 (0x7FFF), zero wrap to 0 or negative phase-inversion!
+            t0 = mem16[out_p + 0]
+            movi @t1, 0x7fff
+            if t0 ~= t1 then
+                a0 = 970
+                invoke fail_step
+            end
+            t0 = mem16[out_p + 2]
+            if t0 ~= t1 then
+                a0 = 971
                 invoke fail_step
             end
         end

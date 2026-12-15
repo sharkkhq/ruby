@@ -3,6 +3,8 @@
 import "user/drivers/audio/atomic_ops.asm" as atom
 FIXED_ONE = 65536
 FIXED_HALF = 32768
+MAX_GAIN_Q16 = 262144
+MAX_FRAME_COUNT = 536870911
 MAX_BUSES = 8
 SPEED_OF_SOUND_Q16 = 22478848
 ROLLOFF_INVERSE = 0
@@ -188,6 +190,18 @@ end
 // hydro: function saturate_i64_to_i16(sample: i64): i16
 contract saturate_i64_to_i16
     inputs    abi.arg0
+    outputs   abi.ret0
+    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
+    stack_net 0
+end
+contract clamp_gain_q16
+    inputs    abi.arg0
+    outputs   abi.ret0
+    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
+    stack_net 0
+end
+contract lpf_step_q16
+    inputs    abi.arg0, abi.arg1
     outputs   abi.ret0
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
     stack_net 0
@@ -396,6 +410,66 @@ saturate_i64_to_i16:
             end
             t0 := r_s0
             t0 = sext16(t0)
+            r0 := t0
+        .ret:
+        end
+        ret
+    end
+
+align 4
+clamp_gain_q16:
+    do
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let r0 @ abi.ret0, r1 @ abi.ret1
+        let t0 @ abi.t0, t1 @ abi.t1
+        let r_s0 @ abi.s0
+        frame save abi.s0, align 16
+            r_s0 := a0
+            r_s0:32 := r_s0:32
+            movi @t0, 262144
+            if r_s0 >u t0 then
+            movi @t0, 262144
+            r0 := t0
+            goto .ret
+            end
+            t0 := r_s0
+            r0 := t0
+        .ret:
+        end
+        ret
+    end
+
+align 4
+lpf_step_q16:
+    do
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let r0 @ abi.ret0, r1 @ abi.ret1
+        let t0 @ abi.t0, t1 @ abi.t1
+        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
+        frame save abi.s0, abi.s1, abi.s2, locals(e0: u64), align 16
+            r_s1 := a0
+            r_s2 := a1
+            t0 := r_s1
+            t0 *= r_s2
+            r_s0 := t0
+            if r_s0 >=s 0 then
+            t0 := r_s0
+            t1 = 32768
+            t0 += t1
+            t0 >>>= 16
+            r0 := t0
+            goto .ret
+            end
+            t0 = 0
+            mem64[stack + frame.e0] = t0
+            t0 = 0
+            t0 -= r_s0
+            t1 = 32768
+            t0 += t1
+            t0 >>>= 16
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
+            t0 -= t1
             r0 := t0
         .ret:
         end
@@ -1251,20 +1325,24 @@ spatial_rolloff_q16:
             t0:32 := t0:32
             mem64[stack + frame.l4] = t0
             t0 = mem64[stack + frame.l1]
-            r_s2 := t0
-            if r_s2 == 0 then
-            r_s2 = 1
+            r_s0 := t0
+            if r_s0 == 0 then
+            r_s0 = 1
+            end
+            movi @t0, 4294967294
+            if r_s0 >=u t0 then
+            movi @r_s0, 4294967294
             end
             t0 = mem64[stack + frame.l2]
             mem64[stack + frame.l6] = t0
             t0 = mem64[stack + frame.l6]
-            if t0 <=u r_s2 then
-            t0 := r_s2
+            if t0 <=u r_s0 then
+            t0 := r_s0
             t0 += 1
             mem64[stack + frame.l6] = t0
             end
             t0 = mem64[stack + frame.l0]
-            if t0 <=u r_s2 then
+            if t0 <=u r_s0 then
             movi @t0, 65536
             r0 := t0
             goto .ret
@@ -1293,10 +1371,10 @@ spatial_rolloff_q16:
             goto .ret
             end
             t0 = mem64[stack + frame.l6]
-            t0 -= r_s2
+            t0 -= r_s0
             mem64[stack + frame.l8] = t0
             t0 = mem64[stack + frame.l0]
-            t0 -= r_s2
+            t0 -= r_s0
             mem64[stack + frame.l9] = t0
             t0 = mem64[stack + frame.l9]
             t0 <<= 16
@@ -1336,7 +1414,7 @@ spatial_rolloff_q16:
             if t0 == 2 then
             t0 = mem64[stack + frame.l0]
             t0 <<= 16
-            t1 := r_s2
+            t1 := r_s0
             if t1 == 0 then
                 t0 = 0
             else
@@ -1358,17 +1436,17 @@ spatial_rolloff_q16:
             goto .ret
             end
             r_s4 = 0
-            r_s0 = mem64[stack + frame.l12]
+            r_s1 = mem64[stack + frame.l12]
             .L76:
             movi @t0, 131072
-            if r_s0 <u t0 then
+            if r_s1 <u t0 then
                 goto .L77
             end
-            r_s0 >>= 1
+            r_s1 >>= 1
             r_s4 += 1
             goto .L76
             .L77:
-            t0 := r_s0
+            t0 := r_s1
             movi @t1, 65536
             t0 -= t1
             mem64[stack + frame.l15] = t0
@@ -1402,8 +1480,8 @@ spatial_rolloff_q16:
             mem64[stack + frame.l18] = t0
             t0 = mem64[stack + frame.l18]
             t0 >>= 16
-            r_s1 := t0
-            if r_s1 >=u 16 then
+            r_s2 := t0
+            if r_s2 >=u 16 then
             t0 = 0
             r0 := t0
             goto .ret
@@ -1437,11 +1515,11 @@ spatial_rolloff_q16:
             t0 -= t1
             r_s3 := t0
             .L78:
-            if r_s1 <=u 0 then
+            if r_s2 <=u 0 then
                 goto .L79
             end
             r_s3 >>= 1
-            r_s1 -= 1
+            r_s2 -= 1
             goto .L78
             .L79:
             movi @t0, 65536
@@ -1453,7 +1531,7 @@ spatial_rolloff_q16:
             r0 := t0
             else
             t0 = mem64[stack + frame.l0]
-            t0 -= r_s2
+            t0 -= r_s0
             mem64[stack + frame.l22] = t0
             t0 = 0
             mem64[stack + frame.l23] = t0
@@ -1472,7 +1550,7 @@ spatial_rolloff_q16:
             t0 >>= 16
             mem64[stack + frame.l23] = t0
             end
-            t0 := r_s2
+            t0 := r_s0
             t1 = mem64[stack + frame.l23]
             t0 += t1
             mem64[stack + frame.l24] = t0
@@ -1482,7 +1560,7 @@ spatial_rolloff_q16:
             r0 := t0
             goto .ret
             end
-            t0 := r_s2
+            t0 := r_s0
             t0 <<= 16
             t1 = mem64[stack + frame.l24]
             if t1 == 0 then
@@ -2516,7 +2594,7 @@ spatial_mixer_set_listener:
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1
-        frame save abi.s0, abi.s1, locals(e0: u64), align 16
+        frame save abi.lr, abi.s0, abi.s1, locals(e0: u64), align 16
             r_s0 := a0
             r_s1 := a1
             t0 := r_s0
@@ -2645,6 +2723,10 @@ spatial_mixer_set_listener:
             t0 += 48
             mem64[stack + frame.e0] = t0
             t0 = mem32[r_s1 + 48]
+            a0 := t0
+            invoke clamp_gain_q16
+            t0 := r0
+            t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             t0 := r_s0
@@ -2680,7 +2762,7 @@ spatial_mixer_set_bus:
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3
-        frame save abi.s0, abi.s1, abi.s2, abi.s3, locals(e0: u64), align 16
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(e0: u64), align 16
             r_s0 := a0
             r_s1 := a1
             r_s1:32 := r_s1:32
@@ -2706,7 +2788,10 @@ spatial_mixer_set_bus:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.e0] = t0
-            t0 := r_s2
+            a0 := r_s2
+            invoke clamp_gain_q16
+            t0 := r0
+            t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             if r_s3 ~= 0 then
@@ -2790,8 +2875,14 @@ spatial_mixer_drain_cmds:
             t0 = mem64[stack + frame.l4]
             t1 = mem64[stack + frame.l1]
             if t0 >u t1 then
-            t0 = mem64[stack + frame.l1]
-            mem64[stack + frame.l4] = t0
+            t0 := r_s1
+            t0 += 64
+            a0 := t0
+            a1 = mem64[stack + frame.l2]
+            invoke atom.atomic_store_rel_u32
+            t0 = 0
+            r0 := t0
+            goto .ret
             end
             t0 = mem64[stack + frame.l4]
             if t0 == 0 then
@@ -2868,6 +2959,12 @@ spatial_mixer_drain_cmds:
                 goto .L114
             end
             addr_stack @t0, frame.l10
+            t0 = mem32[t0 + 16]
+            movi @t1, 536870911
+            if t0 >u t1 then
+                goto .L114
+            end
+            addr_stack @t0, frame.l10
             t0 = mem32[t0 + 24]
             if t0 >=u 8 then
                 goto .L114
@@ -2886,6 +2983,10 @@ spatial_mixer_drain_cmds:
             r_s4 := t0
             if r_s4 == 0 then
             movi @r_s4, 65536
+            end
+            movi @t0, 4294967294
+            if r_s4 >=u t0 then
+            movi @r_s4, 4294967294
             end
             addr_stack @t0, frame.l10
             t0 = mem32[t0 + 44]
@@ -2944,6 +3045,10 @@ spatial_mixer_drain_cmds:
             mem32[r_s0 + 28] = t0
             addr_stack @t0, frame.l10
             t0 = mem32[t0 + 28]
+            a0 := t0
+            invoke clamp_gain_q16
+            t0 := r0
+            t0:32 := t0:32
             mem32[r_s0 + 32] = t0
             t0 = mem64[stack + frame.l16]
             mem32[r_s0 + 36] = t0
@@ -3135,6 +3240,10 @@ spatial_mixer_drain_cmds:
             if t0 ~= t1 then
             addr_stack @t0, frame.l10
             t0 = mem32[t0 + 28]
+            a0 := t0
+            invoke clamp_gain_q16
+            t0 := r0
+            t0:32 := t0:32
             mem32[r_s2 + 32] = t0
             end
             addr_stack @t0, frame.l10
@@ -3272,6 +3381,10 @@ spatial_mixer_drain_cmds:
             mem64[stack + frame.e1] = t0
             addr_stack @t0, frame.l10
             t0 = mem32[t0 + 16]
+            a0 := t0
+            invoke clamp_gain_q16
+            t0 := r0
+            t0:32 := t0:32
             t1 = mem64[stack + frame.e1]
             mem32[t1] = t0
             addr_stack @t0, frame.l10
@@ -3329,6 +3442,10 @@ spatial_mixer_drain_cmds:
             mem64[stack + frame.e1] = t0
             addr_stack @t0, frame.l10
             t0 = mem32[t0 + 28]
+            a0 := t0
+            invoke clamp_gain_q16
+            t0 := r0
+            t0:32 := t0:32
             t1 = mem64[stack + frame.e1]
             mem32[t1] = t0
             addr_stack @t0, frame.l10
@@ -3396,34 +3513,39 @@ mix_voice_chunk:
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l0: u64, l2: u64, l3: u64, l4: u64, l5: u64, l6: u64, l7: u64, l8: u64, l9: u64, l10: u64, l11: u8[16], l12: u64, l13: u64, l14: u64, l15: u64, l16: u64, l17: u64, l18: u64, l19: u64, l20: u64, l21: u64, l22: u64, l23: u64, l24: u64, l25: u64, l26: u64, l27: u64, l28: u64, l29: u64, l30: u64, l31: u64, l32: u64, l33: u64, l34: u64, l36: u64, l37: u64, l38: u64, l39: u64, l41: u64, l42: u64, l44: u64, l45: u64, l47: u64, l48: u64, l49: u64, l50: u64, l51: u64, l52: u64, l53: u64, l54: u64, l55: u64, l56: u64, l57: u64, l58: u64, l59: u64, l60: u64, e0: u64, e1: u64, e2: u64), align 16
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l0: u64, l2: u64, l3: u64, l4: u64, l5: u64, l6: u64, l7: u64, l8: u64, l9: u64, l10: u64, l11: u8[16], l12: u64, l13: u64, l14: u64, l15: u64, l16: u64, l17: u64, l18: u64, l19: u64, l20: u64, l21: u64, l22: u64, l23: u64, l24: u64, l25: u64, l26: u64, l27: u64, l28: u64, l29: u64, l30: u64, l31: u64, l32: u64, l33: u64, l34: u64, l36: u64, l37: u64, l38: u64, l39: u64, l42: u64, l43: u64, l44: u64, l45: u64, l46: u64, l48: u64, l49: u64, l50: u64, l51: u64, l52: u64, l53: u64, l54: u64, l55: u64, l56: u64, l57: u64, l58: u64, l59: u64, l60: u64, l61: u64, l62: u64, l63: u64, e0: u64, e1: u64, e2: u64), align 16
             mem64[stack + frame.l0] = a0
-            r_s1 := a1
+            r_s0 := a1
             mem64[stack + frame.l2] = a2
             mem64[stack + frame.l3] = a3
             t0 := a4
             t0:32 := t0:32
             mem64[stack + frame.l4] = t0
-            t0 = mem32[r_s1 + 20]
+            t0 = mem32[r_s0 + 20]
             if t0 == 0 then
                 goto .L119
             end
-            t0 = mem32[r_s1 + 16]
+            t0 = mem32[r_s0 + 16]
             if t0 == 0 then
                 goto .L119
             end
-            t0 = mem64[r_s1]
+            t0 = mem32[r_s0 + 16]
+            movi @t1, 536870911
+            if t0 >u t1 then
+                goto .L119
+            end
+            t0 = mem64[r_s0]
             if t0 ~= 0 then
                 goto .L118
             end
             .L119:
             t0 = 0
-            mem32[r_s1 + 20] = t0
+            mem32[r_s0 + 20] = t0
             t0 = 0
             r0 := t0
             goto .ret
             .L118:
-            t0 = mem32[r_s1 + 28]
+            t0 = mem32[r_s0 + 28]
             mem64[stack + frame.l5] = t0
             t0 = mem64[stack + frame.l5]
             if t0 >=u 8 then
@@ -3449,6 +3571,10 @@ mix_voice_chunk:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             t0 = mem32[t0]
+            a0 := t0
+            invoke clamp_gain_q16
+            t0 := r0
+            t0:32 := t0:32
             mem64[stack + frame.l6] = t0
             end
             movi @t0, 65536
@@ -3459,11 +3585,11 @@ mix_voice_chunk:
             mem64[stack + frame.l9] = t0
             movi @t0, 65536
             mem64[stack + frame.l10] = t0
-            t0 = mem32[r_s1 + 24]
+            t0 = mem32[r_s0 + 24]
             t1 = 2
             t0 &= t1
             if t0 ~= 0 then
-            t0 := r_s1
+            t0 := r_s0
             t0 += 40
             a0 := t0
             t0 = mem64[stack + frame.l0]
@@ -3492,13 +3618,13 @@ mix_voice_chunk:
             mem64[stack + frame.l7] = t0
             else
             a0 = mem64[stack + frame.l12]
-            t0 = mem32[r_s1 + 64]
+            t0 = mem32[r_s0 + 64]
             a1 := t0
-            t0 = mem32[r_s1 + 68]
+            t0 = mem32[r_s0 + 68]
             a2 := t0
-            t0 = mem32[r_s1 + 72]
+            t0 = mem32[r_s0 + 72]
             a3 := t0
-            t0 = mem32[r_s1 + 76]
+            t0 = mem32[r_s0 + 76]
             a4 := t0
             invoke spatial_rolloff_q16
             t0 := r0
@@ -3581,11 +3707,11 @@ mix_voice_chunk:
             mem64[stack + frame.l8] = t0
             t0 = mem64[stack + frame.l18]
             mem64[stack + frame.l9] = t0
-            t0 = mem32[r_s1 + 24]
+            t0 = mem32[r_s0 + 24]
             t1 = 4
             t0 &= t1
             if t0 ~= 0 then
-            t0 := r_s1
+            t0 := r_s0
             t0 += 52
             a0 := t0
             t0 = mem64[stack + frame.l0]
@@ -3609,7 +3735,7 @@ mix_voice_chunk:
             end
             end
             end
-            t0 = mem32[r_s1 + 36]
+            t0 = mem32[r_s0 + 36]
             mem64[stack + frame.l19] = t0
             t0 = mem64[stack + frame.l19]
             if t0 == 0 then
@@ -3639,7 +3765,7 @@ mix_voice_chunk:
             movi @t0, 262144
             mem64[stack + frame.l20] = t0
             end
-            t0 = mem32[r_s1 + 80]
+            t0 = mem32[r_s0 + 80]
             mem64[stack + frame.l21] = t0
             t0 = mem64[stack + frame.l21]
             movi @t1, 65536
@@ -3671,7 +3797,11 @@ mix_voice_chunk:
             t0 -= t1
             t0:32 := t0:32
             mem64[stack + frame.l23] = t0
-            t0 = mem32[r_s1 + 32]
+            t0 = mem32[r_s0 + 32]
+            a0 := t0
+            invoke clamp_gain_q16
+            t0 := r0
+            t0:32 := t0:32
             mem64[stack + frame.l24] = t0
             t0 = mem64[stack + frame.l24]
             t1 = mem64[stack + frame.l6]
@@ -3708,7 +3838,7 @@ mix_voice_chunk:
             mem64[stack + frame.l29] = t0
             t0 = 0
             mem64[stack + frame.l30] = t0
-            t0 = mem32[r_s1 + 92]
+            t0 = mem32[r_s0 + 92]
             if t0 == 0 then
                 goto .L121
             end
@@ -3718,11 +3848,11 @@ mix_voice_chunk:
             end
             .L121:
             t0 = mem64[stack + frame.l25]
-            mem32[r_s1 + 84] = t0
+            mem32[r_s0 + 84] = t0
             t0 = mem64[stack + frame.l26]
-            mem32[r_s1 + 88] = t0
+            mem32[r_s0 + 88] = t0
             t0 = 1
-            mem32[r_s1 + 92] = t0
+            mem32[r_s0 + 92] = t0
             t0 = mem64[stack + frame.l25]
             t0 <<= 16
             mem64[stack + frame.l27] = t0
@@ -3731,9 +3861,9 @@ mix_voice_chunk:
             mem64[stack + frame.l28] = t0
             goto .L122
             .L120:
-            t0 = mem32[r_s1 + 84]
+            t0 = mem32[r_s0 + 84]
             mem64[stack + frame.l31] = t0
-            t0 = mem32[r_s1 + 88]
+            t0 = mem32[r_s0 + 88]
             mem64[stack + frame.l32] = t0
             t0 = mem64[stack + frame.l31]
             t0 <<= 16
@@ -3796,14 +3926,14 @@ mix_voice_chunk:
             end
             mem64[stack + frame.l30] = t0
             .L122:
-            t0 = mem32[r_s1 + 16]
+            t0 = mem32[r_s0 + 16]
             mem64[stack + frame.l33] = t0
             t0 = mem64[stack + frame.l33]
             t0 <<= 16
             mem64[stack + frame.l34] = t0
-            t0 = mem64[r_s1 + 8]
-            r_s0 := t0
-            t0 = mem32[r_s1 + 24]
+            t0 = mem64[r_s0 + 8]
+            r_s1 := t0
+            t0 = mem32[r_s0 + 24]
             t1 = 1
             t0 &= t1
             t1 = 0
@@ -3813,7 +3943,7 @@ mix_voice_chunk:
                 t0 = 0
             end
             mem64[stack + frame.l36] = t0
-            t0 = mem32[r_s1 + 24]
+            t0 = mem32[r_s0 + 24]
             t1 = 8
             t0 &= t1
             t1 = 0
@@ -3831,11 +3961,11 @@ mix_voice_chunk:
             if t0 ~= 0 then
                 goto .L127
             end
-            t0 = mem32[r_s1 + 84]
+            t0 = mem32[r_s0 + 84]
             if t0 ~= 0 then
                 goto .L127
             end
-            t0 = mem32[r_s1 + 88]
+            t0 = mem32[r_s0 + 88]
             if t0 ~= 0 then
                 goto .L127
             end
@@ -3845,12 +3975,12 @@ mix_voice_chunk:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             t0 *= t1
-            r_s0 += t0
+            r_s1 += t0
             t0 = mem64[stack + frame.l34]
-            if r_s0 >=u t0 then
+            if r_s1 >=u t0 then
             t0 = mem64[stack + frame.l36]
             if t0 ~= 0 then
-            t0 := r_s0
+            t0 := r_s1
             t0 >>= 16
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l33]
@@ -3873,35 +4003,35 @@ mix_voice_chunk:
             t0 = mem64[stack + frame.l38]
             t0 <<= 16
             mem64[stack + frame.e0] = t0
-            t0 := r_s0
+            t0 := r_s1
             t1 = 65535
             t0 &= t1
             t1 := t0
             t0 = mem64[stack + frame.e0]
             t0 |= t1
-            r_s0 := t0
+            r_s1 := t0
             else
             t0 = 0
-            mem32[r_s1 + 20] = t0
-            r_s0 = mem64[stack + frame.l34]
+            mem32[r_s0 + 20] = t0
+            r_s1 = mem64[stack + frame.l34]
             end
             end
-            t0 := r_s0
-            mem64[r_s1 + 8] = t0
+            t0 := r_s1
+            mem64[r_s0 + 8] = t0
             t0 = 0
-            mem64[r_s1 + 96] = t0
+            mem64[r_s0 + 96] = t0
             t0 = 0
-            mem64[r_s1 + 104] = t0
+            mem64[r_s0 + 104] = t0
             t0 = 0
             r0 := t0
             goto .ret
             .L127:
-            t0 = mem64[r_s1]
+            t0 = mem64[r_s0]
             mem64[stack + frame.l39] = t0
-            t0 = mem64[r_s1 + 96]
+            t0 = mem64[r_s0 + 96]
+            r_s3 := t0
+            t0 = mem64[r_s0 + 104]
             r_s4 := t0
-            t0 = mem64[r_s1 + 104]
-            mem64[stack + frame.l41] = t0
             t0 = 0
             mem64[stack + frame.l42] = t0
             t0 = mem64[stack + frame.l4]
@@ -3912,16 +4042,22 @@ mix_voice_chunk:
             if t0 >=u t1 then
                 goto .L130
             end
-            t0 := r_s0
+            t0 := r_s1
             t0 >>= 16
-            t0:32 := t0:32
-            r_s2 := t0
+            mem64[stack + frame.l43] = t0
+            t0 = mem64[stack + frame.l43]
+            mem64[stack + frame.e1] = t0
             t0 = mem64[stack + frame.l33]
-            if r_s2 >=u t0 then
+            t1 := t0
+            t0 = mem64[stack + frame.e1]
+            if t0 >=u t1 then
             t0 = mem64[stack + frame.l36]
             if t0 ~= 0 then
-            t0 := r_s2
-            t1 = mem64[stack + frame.l33]
+            t0 = mem64[stack + frame.l43]
+            mem64[stack + frame.e1] = t0
+            t0 = mem64[stack + frame.l33]
+            t1 := t0
+            t0 = mem64[stack + frame.e1]
             if t1 == 0 then
                 t0 = 0
             else
@@ -3935,72 +4071,60 @@ mix_voice_chunk:
                     msub @t0, @r0, @t1, @t0
                 end
             end
-            t0:32 := t0:32
-            r_s2 := t0
-            t0 := r_s2
+            mem64[stack + frame.l43] = t0
+            t0 = mem64[stack + frame.l43]
             t0 <<= 16
             mem64[stack + frame.e1] = t0
-            t0 := r_s0
+            t0 := r_s1
             t1 = 65535
             t0 &= t1
             t1 := t0
             t0 = mem64[stack + frame.e1]
             t0 |= t1
-            r_s0 := t0
+            r_s1 := t0
             else
             t0 = 0
-            mem32[r_s1 + 20] = t0
+            mem32[r_s0 + 20] = t0
             goto .L130
             end
             end
-            t0 := r_s0
+            t0 = mem64[stack + frame.l43]
+            t0:32 := t0:32
+            mem64[stack + frame.l44] = t0
+            t0 := r_s1
             t1 = 65535
             t0 &= t1
-            mem64[stack + frame.l44] = t0
-            t0 := r_s2
+            mem64[stack + frame.l45] = t0
+            t0 = mem64[stack + frame.l44]
             t0 += 1
             t0:32 := t0:32
-            mem64[stack + frame.l45] = t0
-            t0 = mem64[stack + frame.l45]
+            mem64[stack + frame.l46] = t0
+            t0 = mem64[stack + frame.l46]
             t1 = mem64[stack + frame.l33]
             if t0 >=u t1 then
             t0 = mem64[stack + frame.l36]
             if t0 ~= 0 then
             t0 = 0
-            mem64[stack + frame.l45] = t0
+            mem64[stack + frame.l46] = t0
             else
-            t0 := r_s2
-            mem64[stack + frame.l45] = t0
+            t0 = mem64[stack + frame.l44]
+            mem64[stack + frame.l46] = t0
             end
             end
-            r_s3 = 0
+            r_s2 = 0
             t0 = 0
-            mem64[stack + frame.l47] = t0
+            mem64[stack + frame.l48] = t0
             t0 = mem64[stack + frame.l37]
             if t0 ~= 0 then
-            t0 := r_s2
+            t0 = mem64[stack + frame.l44]
             t0 <<= 2
-            t0:32 := t0:32
-            mem64[stack + frame.l48] = t0
-            t0 = mem64[stack + frame.l45]
-            t0 <<= 2
-            t0:32 := t0:32
             mem64[stack + frame.l49] = t0
-            t0 = mem64[stack + frame.l39]
-            mem64[stack + frame.e1] = t0
-            t0 = mem64[stack + frame.l48]
-            t1 = mem64[stack + frame.e1]
-            t0 += t1
-            a0 := t0
-            invoke rd_le_i16
-            t0 := r0
-            t0 = sext32(t0)
+            t0 = mem64[stack + frame.l46]
+            t0 <<= 2
             mem64[stack + frame.l50] = t0
             t0 = mem64[stack + frame.l39]
             mem64[stack + frame.e1] = t0
-            t0 = mem64[stack + frame.l48]
-            t0 += 2
-            t0:32 := t0:32
+            t0 = mem64[stack + frame.l49]
             t1 = mem64[stack + frame.e1]
             t0 += t1
             a0 := t0
@@ -4011,6 +4135,7 @@ mix_voice_chunk:
             t0 = mem64[stack + frame.l39]
             mem64[stack + frame.e1] = t0
             t0 = mem64[stack + frame.l49]
+            t0 += 2
             t1 = mem64[stack + frame.e1]
             t0 += t1
             a0 := t0
@@ -4020,9 +4145,7 @@ mix_voice_chunk:
             mem64[stack + frame.l52] = t0
             t0 = mem64[stack + frame.l39]
             mem64[stack + frame.e1] = t0
-            t0 = mem64[stack + frame.l49]
-            t0 += 2
-            t0:32 := t0:32
+            t0 = mem64[stack + frame.l50]
             t1 = mem64[stack + frame.e1]
             t0 += t1
             a0 := t0
@@ -4030,36 +4153,10 @@ mix_voice_chunk:
             t0 := r0
             t0 = sext32(t0)
             mem64[stack + frame.l53] = t0
-            t0 = mem64[stack + frame.l50]
-            mem64[stack + frame.e1] = t0
-            t0 = mem64[stack + frame.l52]
-            t1 = mem64[stack + frame.l50]
-            t0 -= t1
-            t1 = mem64[stack + frame.l44]
-            t0 *= t1
-            t0 >>>= 16
-            t1 := t0
-            t0 = mem64[stack + frame.e1]
-            t0 += t1
-            r_s3 := t0
-            t0 = mem64[stack + frame.l51]
-            mem64[stack + frame.e1] = t0
-            t0 = mem64[stack + frame.l53]
-            t1 = mem64[stack + frame.l51]
-            t0 -= t1
-            t1 = mem64[stack + frame.l44]
-            t0 *= t1
-            t0 >>>= 16
-            t1 := t0
-            t0 = mem64[stack + frame.e1]
-            t0 += t1
-            mem64[stack + frame.l47] = t0
-            else
             t0 = mem64[stack + frame.l39]
             mem64[stack + frame.e1] = t0
-            t0 := r_s2
-            t0 <<= 1
-            t0:32 := t0:32
+            t0 = mem64[stack + frame.l50]
+            t0 += 2
             t1 = mem64[stack + frame.e1]
             t0 += t1
             a0 := t0
@@ -4067,103 +4164,134 @@ mix_voice_chunk:
             t0 := r0
             t0 = sext32(t0)
             mem64[stack + frame.l54] = t0
+            t0 = mem64[stack + frame.l51]
+            mem64[stack + frame.e1] = t0
+            t0 = mem64[stack + frame.l53]
+            t1 = mem64[stack + frame.l51]
+            t0 -= t1
+            t1 = mem64[stack + frame.l45]
+            t0 *= t1
+            t0 >>>= 16
+            t1 := t0
+            t0 = mem64[stack + frame.e1]
+            t0 += t1
+            r_s2 := t0
+            t0 = mem64[stack + frame.l52]
+            mem64[stack + frame.e1] = t0
+            t0 = mem64[stack + frame.l54]
+            t1 = mem64[stack + frame.l52]
+            t0 -= t1
+            t1 = mem64[stack + frame.l45]
+            t0 *= t1
+            t0 >>>= 16
+            t1 := t0
+            t0 = mem64[stack + frame.e1]
+            t0 += t1
+            mem64[stack + frame.l48] = t0
+            else
+            t0 = mem64[stack + frame.l44]
+            t0 <<= 1
+            mem64[stack + frame.l55] = t0
+            t0 = mem64[stack + frame.l46]
+            t0 <<= 1
+            mem64[stack + frame.l56] = t0
             t0 = mem64[stack + frame.l39]
             mem64[stack + frame.e1] = t0
-            t0 = mem64[stack + frame.l45]
-            t0 <<= 1
-            t0:32 := t0:32
+            t0 = mem64[stack + frame.l55]
             t1 = mem64[stack + frame.e1]
             t0 += t1
             a0 := t0
             invoke rd_le_i16
             t0 := r0
             t0 = sext32(t0)
-            mem64[stack + frame.l55] = t0
-            t0 = mem64[stack + frame.l54]
+            mem64[stack + frame.l57] = t0
+            t0 = mem64[stack + frame.l39]
             mem64[stack + frame.e1] = t0
-            t0 = mem64[stack + frame.l55]
-            t1 = mem64[stack + frame.l54]
+            t0 = mem64[stack + frame.l56]
+            t1 = mem64[stack + frame.e1]
+            t0 += t1
+            a0 := t0
+            invoke rd_le_i16
+            t0 := r0
+            t0 = sext32(t0)
+            mem64[stack + frame.l58] = t0
+            t0 = mem64[stack + frame.l57]
+            mem64[stack + frame.e1] = t0
+            t0 = mem64[stack + frame.l58]
+            t1 = mem64[stack + frame.l57]
             t0 -= t1
-            t1 = mem64[stack + frame.l44]
+            t1 = mem64[stack + frame.l45]
             t0 *= t1
             t0 >>>= 16
             t1 := t0
             t0 = mem64[stack + frame.e1]
             t0 += t1
-            r_s3 := t0
-            t0 := r_s3
-            mem64[stack + frame.l47] = t0
+            r_s2 := t0
+            t0 := r_s2
+            mem64[stack + frame.l48] = t0
             end
             t0 = mem64[stack + frame.l21]
             if t0 >u 0 then
-            t0 := r_s3
+            t0 := r_s2
             t0 <<= 8
-            mem64[stack + frame.l56] = t0
-            t0 = mem64[stack + frame.l56]
-            t0 -= r_s4
-            t1 = mem64[stack + frame.l23]
-            t0 *= t1
-            t0 >>>= 16
-            r_s4 += t0
-            if r_s3 ~= 0 then
+            mem64[stack + frame.l59] = t0
+            t0 = mem64[stack + frame.l59]
+            t0 -= r_s3
+            a0 := t0
+            a1 = mem64[stack + frame.l23]
+            invoke lpf_step_q16
+            t0 := r0
+            r_s3 += t0
+            if r_s2 ~= 0 then
                 goto .L131
+            end
+            t0 = 256
+            t0 = -t0
+            if r_s3 <=s t0 then
+                goto .L131
+            end
+            if r_s3 >=s 256 then
+                goto .L131
+            end
+            r_s3 = 0
+            .L131:
+            t0 := r_s3
+            t0 >>>= 8
+            r_s2 := t0
+            t0 = mem64[stack + frame.l48]
+            t0 <<= 8
+            mem64[stack + frame.l60] = t0
+            t0 = mem64[stack + frame.l60]
+            t0 -= r_s4
+            a0 := t0
+            a1 = mem64[stack + frame.l23]
+            invoke lpf_step_q16
+            t0 := r0
+            r_s4 += t0
+            t0 = mem64[stack + frame.l48]
+            if t0 ~= 0 then
+                goto .L132
             end
             t0 = 256
             t0 = -t0
             if r_s4 <=s t0 then
-                goto .L131
+                goto .L132
             end
             if r_s4 >=s 256 then
-                goto .L131
+                goto .L132
             end
             r_s4 = 0
-            .L131:
+            .L132:
             t0 := r_s4
             t0 >>>= 8
-            r_s3 := t0
-            t0 = mem64[stack + frame.l47]
-            t0 <<= 8
-            mem64[stack + frame.l57] = t0
-            t0 = mem64[stack + frame.l57]
-            t1 = mem64[stack + frame.l41]
-            t0 -= t1
-            t1 = mem64[stack + frame.l23]
-            t0 *= t1
-            t0 >>>= 16
-            t1 := t0
-            t0 = mem64[stack + frame.l41]
-            t0 += t1
-            mem64[stack + frame.l41] = t0
-            t0 = mem64[stack + frame.l47]
-            if t0 ~= 0 then
-                goto .L132
-            end
-            t0 = mem64[stack + frame.l41]
-            mem64[stack + frame.e1] = t0
-            t0 = 256
-            t0 = -t0
-            t1 := t0
-            t0 = mem64[stack + frame.e1]
-            if t0 <=s t1 then
-                goto .L132
-            end
-            t0 = mem64[stack + frame.l41]
-            if t0 >=s 256 then
-                goto .L132
-            end
-            t0 = 0
-            mem64[stack + frame.l41] = t0
-            .L132:
-            t0 = mem64[stack + frame.l41]
-            t0 >>>= 8
-            mem64[stack + frame.l47] = t0
+            mem64[stack + frame.l48] = t0
             else
-            t0 := r_s3
+            t0 := r_s2
+            t0 <<= 8
+            r_s3 := t0
+            t0 = mem64[stack + frame.l48]
             t0 <<= 8
             r_s4 := t0
-            t0 = mem64[stack + frame.l47]
-            t0 <<= 8
-            mem64[stack + frame.l41] = t0
             end
             t0 = mem64[stack + frame.l27]
             t1 = mem64[stack + frame.l29]
@@ -4175,19 +4303,19 @@ mix_voice_chunk:
             mem64[stack + frame.l28] = t0
             t0 = mem64[stack + frame.l27]
             t0 >>>= 16
-            mem64[stack + frame.l58] = t0
-            t0 = mem64[stack + frame.l58]
+            mem64[stack + frame.l61] = t0
+            t0 = mem64[stack + frame.l61]
             if t0 <s 0 then
             t0 = 0
-            mem64[stack + frame.l58] = t0
+            mem64[stack + frame.l61] = t0
             end
             t0 = mem64[stack + frame.l28]
             t0 >>>= 16
-            mem64[stack + frame.l59] = t0
-            t0 = mem64[stack + frame.l59]
+            mem64[stack + frame.l62] = t0
+            t0 = mem64[stack + frame.l62]
             if t0 <s 0 then
             t0 = 0
-            mem64[stack + frame.l59] = t0
+            mem64[stack + frame.l62] = t0
             end
             t0 = mem64[stack + frame.l2]
             mem64[stack + frame.e1] = t0
@@ -4196,8 +4324,8 @@ mix_voice_chunk:
             t1 = mem64[stack + frame.e1]
             t0 += t1
             mem64[stack + frame.e1] = t0
-            t0 := r_s3
-            t1 = mem64[stack + frame.l58]
+            t0 := r_s2
+            t1 = mem64[stack + frame.l61]
             t0 *= t1
             t0 >>>= 16
             mem64[stack + frame.e2] = t0
@@ -4214,8 +4342,8 @@ mix_voice_chunk:
             t1 = mem64[stack + frame.e1]
             t0 += t1
             mem64[stack + frame.e1] = t0
-            t0 = mem64[stack + frame.l47]
-            t1 = mem64[stack + frame.l59]
+            t0 = mem64[stack + frame.l48]
+            t1 = mem64[stack + frame.l62]
             t0 *= t1
             t0 >>>= 16
             mem64[stack + frame.e2] = t0
@@ -4226,12 +4354,12 @@ mix_voice_chunk:
             t1 = mem64[stack + frame.e1]
             mem64[t1] = t0
             t0 = mem64[stack + frame.l20]
-            r_s0 += t0
+            r_s1 += t0
             t0 = mem64[stack + frame.l34]
-            if r_s0 >=u t0 then
+            if r_s1 >=u t0 then
             t0 = mem64[stack + frame.l36]
             if t0 ~= 0 then
-            t0 := r_s0
+            t0 := r_s1
             t0 >>= 16
             mem64[stack + frame.e1] = t0
             t0 = mem64[stack + frame.l33]
@@ -4250,20 +4378,20 @@ mix_voice_chunk:
                     msub @t0, @r0, @t1, @t0
                 end
             end
-            mem64[stack + frame.l60] = t0
-            t0 = mem64[stack + frame.l60]
+            mem64[stack + frame.l63] = t0
+            t0 = mem64[stack + frame.l63]
             t0 <<= 16
             mem64[stack + frame.e1] = t0
-            t0 := r_s0
+            t0 := r_s1
             t1 = 65535
             t0 &= t1
             t1 := t0
             t0 = mem64[stack + frame.e1]
             t0 |= t1
-            r_s0 := t0
+            r_s1 := t0
             else
             t0 = 0
-            mem32[r_s1 + 20] = t0
+            mem32[r_s0 + 20] = t0
             goto .L130
             end
             end
@@ -4274,16 +4402,16 @@ mix_voice_chunk:
             mem64[stack + frame.l42] = t0
             goto .L128
             .L130:
-            t0 := r_s0
-            mem64[r_s1 + 8] = t0
+            t0 := r_s1
+            mem64[r_s0 + 8] = t0
+            t0 := r_s3
+            mem64[r_s0 + 96] = t0
             t0 := r_s4
-            mem64[r_s1 + 96] = t0
-            t0 = mem64[stack + frame.l41]
-            mem64[r_s1 + 104] = t0
+            mem64[r_s0 + 104] = t0
             t0 = mem64[stack + frame.l25]
-            mem32[r_s1 + 84] = t0
+            mem32[r_s0 + 84] = t0
             t0 = mem64[stack + frame.l26]
-            mem32[r_s1 + 88] = t0
+            mem32[r_s0 + 88] = t0
             t0 = 1
             r0 := t0
         .ret:
@@ -4336,6 +4464,10 @@ spatial_mixer_process:
             t0 = mem64[stack + frame.l0]
             t0 += 128
             t0 = mem32[t0 + 48]
+            a0 := t0
+            invoke clamp_gain_q16
+            t0 := r0
+            t0:32 := t0:32
             r_s3 := t0
             end
             t0 = mem64[stack + frame.l0]
@@ -4479,10 +4611,12 @@ spatial_mixer_process:
             t0 = sext16(t0)
             mem64[stack + frame.l19] = t0
             t0 = mem64[stack + frame.l10]
-            t0 += r_s0
-            t0:32 := t0:32
+            mem64[stack + frame.e1] = t0
+            t0 := r_s0
+            t1 := t0
+            t0 = mem64[stack + frame.e1]
+            t0 += t1
             t0 <<= 2
-            t0:32 := t0:32
             r_s4 := t0
             t0 = mem64[stack + frame.l1]
             mem64[stack + frame.e1] = t0
@@ -4496,7 +4630,6 @@ spatial_mixer_process:
             mem64[stack + frame.e1] = t0
             t0 := r_s4
             t0 += 2
-            t0:32 := t0:32
             t1 = mem64[stack + frame.e1]
             t0 += t1
             a0 := t0
@@ -4526,5 +4659,5 @@ end
 // @hydro-provenance v1
 // @hydro-tool ver=0.1.0 commit=dev blake3=45a017bd0603e800f146b9c6170423da863959fc0b9df90770bb87f3f770a6eb target=portable
 // @hydro-input kind=asm path=atomic_ops.asm ver=0.0.0 blake3=3d00f8faf16bc737231e8740cde62f2366bbaf545339d2527cf823103cd49b34
-// @hydro-input kind=hydro path=spatial_mixer.hydro ver=0.0.0 blake3=7003a9b1c2ea85aa25db9183793bb1c875203dbad8488d7c98b1a1e20a01a37b
+// @hydro-input kind=hydro path=spatial_mixer.hydro ver=0.0.0 blake3=c7e2dc0599e93972ac8fba10f740e98a8e117b0127a673df6240e0b8961c5a53
 // @hydro-provenance-end

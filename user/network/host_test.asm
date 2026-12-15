@@ -1044,12 +1044,28 @@ _start:
     cmp eax, 16
     jne .t19_fail
 
-    // Hostile tx_write_idx jumping ahead by 99999 -> MUST clamp to cap (32)!
-    mov edi, 99999
+    // Exact full ring: diff == cap (32) -> returns 32
+    mov edi, 32
     mov esi, 0
     mov edx, 32
     call tcp.udp_ring_tx_avail
     cmp eax, 32
+    jne .t19_fail
+
+    // Hostile tx_write_idx jumping ahead by 99999 -> MUST return protocol-violation sentinel UDP_RING_TX_OVERRUN (0xFFFFFFFF, 0 replay)!
+    mov edi, 99999
+    mov esi, 0
+    mov edx, 32
+    call tcp.udp_ring_tx_avail
+    cmp eax, tcp.UDP_RING_TX_OVERRUN
+    jne .t19_fail
+
+    // Hostile tx_write_idx wraparound backwards (0xFFFFFFFF with srv_tx_rd=0) -> MUST return UDP_RING_TX_OVERRUN (0xFFFFFFFF, 0 replay)!
+    mov edi, 0xFFFFFFFF
+    mov esi, 0
+    mov edx, 32
+    call tcp.udp_ring_tx_avail
+    cmp eax, tcp.UDP_RING_TX_OVERRUN
     jne .t19_fail
 
     // Wrap-safe rx_has_space: used = 31 -> 1; used = 32 -> 0

@@ -70,6 +70,7 @@ export const UDP_SOCK_FLAG_ACTIVE: u8   = 1
 export const UDP_SOCK_FLAG_RING: u8     = 2
 export const UDP_SOCK_FLAG_NONBLOCK: u8 = 4
 export const UDP_RX_NONE: u32          = 0xFFFFFFFF
+export const UDP_RING_TX_OVERRUN: u32  = 0xFFFFFFFF
 export const UDP_ARP_STAGE_CAP: u32    = 8
 
 // ---- EtherType Constants (internal) ----
@@ -1006,11 +1007,12 @@ region text
         hdr.slot_stride = UDP_RING_SLOT_STRIDE
     end
 
-    // Computes wrap-safe available TX ring slots clamped to [0..cap] (TOCTOU-proof against hostile tx_write_idx).
+    // Computes wrap-safe available TX ring slots in [0..cap], or UDP_RING_TX_OVERRUN (0xFFFFFFFF)
+    // on protocol-violating hostile tx_write_idx wraparound/overrun (prevents stale slot replay!).
     export function udp_ring_tx_avail(snap_tx_wr: u32, srv_tx_rd: u32, cap: u32): u32
         local diff: u32 = snap_tx_wr - srv_tx_rd
         if diff > cap then
-            return cap
+            return UDP_RING_TX_OVERRUN
         end
         return diff
     end

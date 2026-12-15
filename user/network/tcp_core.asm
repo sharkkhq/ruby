@@ -56,6 +56,7 @@ UDP_SOCK_FLAG_ACTIVE = 1
 UDP_SOCK_FLAG_RING = 2
 UDP_SOCK_FLAG_NONBLOCK = 4
 UDP_RX_NONE = 4294967295
+UDP_RING_TX_OVERRUN = 4294967295
 UDP_ARP_STAGE_CAP = 8
 ETH_TYPE_IPV4 = 2048
 ETH_TYPE_ARP = 2054
@@ -4068,22 +4069,22 @@ udp_ring_tx_avail:
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3
         frame save abi.s0, abi.s1, abi.s2, abi.s3, align 16
-            r_s2 := a0
+            r_s1 := a0
+            r_s1:32 := r_s1:32
+            r_s2 := a1
             r_s2:32 := r_s2:32
-            r_s3 := a1
+            r_s3 := a2
             r_s3:32 := r_s3:32
-            r_s0 := a2
-            r_s0:32 := r_s0:32
-            t0 := r_s2
-            t0 -= r_s3
+            t0 := r_s1
+            t0 -= r_s2
             t0:32 := t0:32
-            r_s1 := t0
-            if r_s1 >u r_s0 then
-            t0 := r_s0
+            r_s0 := t0
+            if r_s0 >u r_s3 then
+            movi @t0, 4294967295
             r0 := t0
             goto .ret
             end
-            t0 := r_s1
+            t0 := r_s0
             r0 := t0
         .ret:
         end
@@ -4404,5 +4405,5 @@ end
 
 // @hydro-provenance v1
 // @hydro-tool ver=0.1.0 commit=dev blake3=45a017bd0603e800f146b9c6170423da863959fc0b9df90770bb87f3f770a6eb target=portable
-// @hydro-input kind=hydro path=tcp_core.hydro ver=0.0.0 blake3=331961ec51459c5a9c40cf8a8c45f8ef78f18002e8ad096654896a582be353db
+// @hydro-input kind=hydro path=tcp_core.hydro ver=0.0.0 blake3=62648ceda3e7d612101e7d681f0b2bef5fcc0e5a1ebeec52231ca37276317e97
 // @hydro-provenance-end
