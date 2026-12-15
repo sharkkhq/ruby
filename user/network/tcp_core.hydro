@@ -56,6 +56,22 @@ export const DNS_TYPE_A: u16       = 1
 export const DNS_CLASS_IN: u16     = 1
 export const NTP_EPOCH_DIFF: u32   = 2208988800  // 1970 - 1900 in seconds (0x83AA7E80)
 
+// ---- General Userspace UDP Socket & Lock-Free Ring Constants ----
+export const LOOPBACK_IP_NBO: u32      = 0x0100007F  // 127.0.0.1 in NBO
+export const UDP_MAX_PAYLOAD: u32      = 1472        // 1500 MTU - 20 IPv4 - 8 UDP
+export const UDP_RING_MAGIC: u32       = 0x52504455  // "UDPR"
+export const UDP_RING_VERSION: u32     = 1
+export const UDP_RING_DEFAULT_CAP: u32 = 32
+export const UDP_RING_SLOT_STRIDE: u32 = 1536
+export const UDP_RING_TX_OFF: u32      = 128
+export const UDP_RING_RX_OFF: u32      = 49280
+export const UDP_RING_F_CLOSED: u32    = 1
+export const UDP_SOCK_FLAG_ACTIVE: u8   = 1
+export const UDP_SOCK_FLAG_RING: u8     = 2
+export const UDP_SOCK_FLAG_NONBLOCK: u8 = 4
+export const UDP_RX_NONE: u32          = 0xFFFFFFFF
+export const UDP_ARP_STAGE_CAP: u32    = 8
+
 // ---- EtherType Constants (internal) ----
 const ETH_TYPE_IPV4: u16 = 0x0800
 const ETH_TYPE_ARP: u16  = 0x0806
@@ -157,6 +173,82 @@ export struct UdpParsed
     dport:   u16
 end
 const assert(sizeof(UdpParsed) == 20)
+
+// General userspace UDP socket entry (stored in dynamically grown VmObj: 64 -> 128 -> ... -> 1024)
+export struct UdpSock
+    bind_ip:      u32       // +0x00  0 = INADDR_ANY, or explicit bind IPv4 (NBO)
+    rx_head:      u32       // +0x04  FIFO head index in UdpRxNode pool (UDP_RX_NONE if empty)
+    rx_tail:      u32       // +0x08  FIFO tail index in UdpRxNode pool (UDP_RX_NONE if empty)
+    recv_req_id:  u32       // +0x0C  parked NETD_OP_UDP_RECVFROM req_id
+    rx_queued:    u32       // +0x10  count of queued RX datagrams
+    local_port:   u16       // +0x14  bound local UDP port (host byte order)
+    owner_cli:    u8        // +0x16  owning client index (0..15)
+    flags:        u8        // +0x17  UDP_SOCK_FLAG_*
+    recv_waiting: u8        // +0x18  1 = async RECVFROM waiter parked
+    pad0:         u8        // +0x19
+    pad1:         u16       // +0x1A
+    generation:   u32       // +0x1C  monotonic slot generation
+end
+const assert(sizeof(UdpSock) == 32)
+
+// Pooled RX datagram node for control-channel RECVFROM queues (VMO-backed, 1536 B each)
+export struct UdpRxNode
+    next_idx:  u32          // +0x00  next index in per-socket FIFO or free list (UDP_RX_NONE = end)
+    src_ip_be: u32          // +0x04  source IPv4 (NBO)
+    src_port:  u16          // +0x08  source UDP port (HBO)
+    pay_len:   u16          // +0x0A  payload byte length (0..UDP_MAX_PAYLOAD)
+    in_use:    u32          // +0x0C  1 = queued in socket FIFO, 0 = on free list
+    payload:   [1472]u8     // +0x10..+0x5CF
+    pad:       [48]u8       // +0x5D0..+0x5FF
+end
+const assert(sizeof(UdpRxNode) == 1536)
+
+// RFC 1122 non-blocking ARP-miss staging entry (8-slot global BSS pool, 1536 B each)
+export struct UdpArpStage
+    expiry_ns: u64          // +0x00  monotonic expiry timestamp (0 = empty)
+    dst_ip_be: u32          // +0x08  destination IPv4 (NBO)
+    nh_ip_be:  u32          // +0x0C  next-hop IPv4 (NBO)
+    seq:       u32          // +0x10  monotonic insertion seq (newest-overwrites-oldest)
+    sport:     u16          // +0x14  source UDP port (HBO)
+    dport:     u16          // +0x16  destination UDP port (HBO)
+    pay_len:   u16          // +0x18  payload length (0..UDP_MAX_PAYLOAD)
+    pad0:      u16          // +0x1A
+    pad1:      u32          // +0x1C
+    payload:   [1472]u8     // +0x20..+0x5DF
+    pad2:      [32]u8       // +0x5E0..+0x5FF
+end
+const assert(sizeof(UdpArpStage) == 1536)
+
+// Lock-free per-client multiplexed UDP datagram ring header (matches NetUdpRingHdr 1:1)
+export struct UdpRingHdr
+    magic:        u32
+    version:      u32
+    tx_cap:       u32
+    rx_cap:       u32
+    slot_stride:  u32
+    flags:        u32
+    tx_write_idx: u32
+    rx_read_idx:  u32
+    reserved0:    [32]u8
+    tx_read_idx:  u32
+    rx_write_idx: u32
+    tx_drops:     u32
+    rx_drops:     u32
+    reserved1:    [48]u8
+end
+const assert(sizeof(UdpRingHdr) == 128)
+
+// Lock-free per-client UDP datagram ring slot (matches NetUdpRingSlot 1:1)
+export struct UdpRingSlot
+    sock_id:    u32
+    peer_ip_be: u32
+    peer_port:  u16
+    pay_len:    u16
+    flags:      u32
+    payload:    [1472]u8
+    pad:        [48]u8
+end
+const assert(sizeof(UdpRingSlot) == 1536)
 
 // Internal parsed Ethernet + IPv4 envelope shared by TCP & UDP frame parsers
 struct Ipv4Parsed
@@ -889,5 +981,108 @@ region text
             return 0
         end
         return (ntp_sec - NTP_EPOCH_DIFF) as u64
+    end
+
+    // ---- General Userspace UDP Socket, Loopback, Ring & ARP-Staging Helpers ----
+
+    // Returns 1 if dst_ip_nbo is loopback (127.0.0.0/8) or matches active local_ip_nbo, else 0.
+    export function udp_is_loopback_dst(dst_ip_nbo: u32, local_ip_nbo: u32): u32
+        if (dst_ip_nbo & 0xFF) == 127 then
+            return 1
+        end
+        if (local_ip_nbo ~= 0) and (dst_ip_nbo == local_ip_nbo) then
+            return 1
+        end
+        return 0
+    end
+
+    // Initializes a 128-byte UdpRingHdr in shared VmObj memory.
+    export function udp_ring_init(hdr: *UdpRingHdr, cap: u32)
+        zero_bytes(hdr as *u8, sizeof(UdpRingHdr) as u32)
+        hdr.magic = UDP_RING_MAGIC
+        hdr.version = UDP_RING_VERSION
+        hdr.tx_cap = cap
+        hdr.rx_cap = cap
+        hdr.slot_stride = UDP_RING_SLOT_STRIDE
+    end
+
+    // Computes wrap-safe available TX ring slots clamped to [0..cap] (TOCTOU-proof against hostile tx_write_idx).
+    export function udp_ring_tx_avail(snap_tx_wr: u32, srv_tx_rd: u32, cap: u32): u32
+        local diff: u32 = snap_tx_wr - srv_tx_rd
+        if diff > cap then
+            return cap
+        end
+        return diff
+    end
+
+    // Returns 1 if RX ring has space for at least one more slot, else 0 (wrap-safe).
+    export function udp_ring_rx_has_space(srv_rx_wr: u32, snap_rx_rd: u32, cap: u32): u32
+        local used: u32 = srv_rx_wr - snap_rx_rd
+        if used >= cap then
+            return 0
+        end
+        return 1
+    end
+
+    // Writes a validated datagram into a single UdpRingSlot; returns 1 on success, 0 if pay_len > UDP_MAX_PAYLOAD.
+    export function udp_ring_slot_write(slot: *UdpRingSlot, sock_id: u32, peer_ip_be: u32, peer_port: u16, pay: *const u8, pay_len: u32): u32
+        if pay_len > UDP_MAX_PAYLOAD then
+            return 0
+        end
+        slot.sock_id = sock_id
+        slot.peer_ip_be = peer_ip_be
+        slot.peer_port = peer_port
+        slot.pay_len = pay_len as u16
+        slot.flags = 0
+        if pay_len > 0 then
+            copy_bytes(&slot.payload[0], pay, pay_len)
+        end
+        return 1
+    end
+
+    // Returns 1 if any active UdpSock in socks[0..cap) is bound to port (HBO), else 0.
+    export function udp_sock_port_in_use(socks: *const UdpSock, cap: u32, port: u16): u32
+        for i in 0 ..< cap do
+            if ((socks[i].flags & UDP_SOCK_FLAG_ACTIVE) ~= 0) and (socks[i].local_port == port) then
+                return 1
+            end
+        end
+        return 0
+    end
+
+    // Finds best matching active UdpSock for incoming (dst_ip_be, dst_port):
+    // prefers exact bind_ip == dst_ip_be match over wildcard bind_ip == 0. Returns index or UDP_RX_NONE.
+    export function udp_sock_find_rx(socks: *const UdpSock, cap: u32, dst_ip_be: u32, dst_port: u16): u32
+        local wild_idx: u32 = UDP_RX_NONE
+        for i in 0 ..< cap do
+            if ((socks[i].flags & UDP_SOCK_FLAG_ACTIVE) ~= 0) and (socks[i].local_port == dst_port) then
+                local bip: u32 = socks[i].bind_ip
+                if bip == dst_ip_be then
+                    return i
+                end
+                if (bip == 0) and (wild_idx == UDP_RX_NONE) then
+                    wild_idx = i
+                end
+            end
+        end
+        return wild_idx
+    end
+
+    // Selects a slot in the RFC 1122 ARP-miss staging pool:
+    // prefers empty or expired (expiry_ns == 0 || now_ns >= expiry_ns), else evicts oldest seq.
+    export function udp_arp_stage_alloc(pool: *UdpArpStage, cap: u32, now_ns: u64): u32
+        local oldest_idx: u32 = 0
+        local oldest_seq: u32 = 0xFFFFFFFF
+        for i in 0 ..< cap do
+            local exp: u64 = pool[i].expiry_ns
+            if (exp == 0) or (now_ns >= exp) then
+                return i
+            end
+            if pool[i].seq < oldest_seq then
+                oldest_seq = pool[i].seq
+                oldest_idx = i
+            end
+        end
+        return oldest_idx
     end
 end

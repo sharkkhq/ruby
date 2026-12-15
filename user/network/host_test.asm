@@ -43,8 +43,9 @@ region rodata, alloc, align=8
         byte 0xc0, 0x0c, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0x00, 0x3c, 0x00, 0x04
         byte 93, 184, 216, 34
 
-    msg_pass: byte "[NETD HOST TEST] ALL 15 CHECKS PASSED (RFC1071, ARP, ARP_LRU, TCP, BACKPRESSURE, PROTO_V2, UDP, DNS, SNTP)\n"
-    MSG_PASS_LEN = 107
+    msg_pass: byte "[NETD HOST TEST] ALL 20 CHECKS PASSED (RFC1071, ARP, ARP_LRU, TCP, BACKPRESSURE, PROTO_V2, UDP, MTU, LOOPBACK, RING, ARP_STAGE, DNS, SNTP)\n"
+    msg_pass_end:
+    MSG_PASS_LEN = msg_pass_end - msg_pass
     msg_fail: byte "[NETD HOST TEST] FAIL at step: "
     MSG_FAIL_LEN = 31
 end
@@ -66,6 +67,11 @@ region bss, alloc, write, nobits, align=16
     req_hdr:    reserve u8[pnet.NetReqHdr.SIZE]
     resp_hdr:   reserve u8[pnet.NetRespHdr.SIZE]
     stat_pay:   reserve u8[pnet.NetStatusPayload.SIZE]
+    mtu_pay:    reserve u8[1536]
+    udp_socks_t: reserve u8[tcp.UdpSock.SIZE * 8]
+    ring_hdr_t: reserve u8[tcp.UdpRingHdr.SIZE]
+    ring_slot_t: reserve u8[tcp.UdpRingSlot.SIZE]
+    arp_stage_t: reserve u8[tcp.UdpArpStage.SIZE * tcp.UDP_ARP_STAGE_CAP]
     fail_ch:    reserve u8[4]
 end
 
@@ -792,9 +798,354 @@ _start:
     lea rdx, [rip + mac_out]
     call tcp.arp_lookup
     test eax, eax
-    jz .all_ok
+    jz .t16
 .t15_fail:
     mov edi, 'F'
+    jmp fail_step
+
+.t16:
+    // ---- Test 16: UDP v2 wire protocol & struct size invariants (TcpSock == 96 preserved!) ----
+    mov eax, tcp.TcpSock.SIZE
+    cmp eax, 96
+    jne .t16_fail
+    mov eax, pnet.NetUdpRingHdr.SIZE
+    cmp eax, 128
+    jne .t16_fail
+    mov eax, pnet.NetUdpRingHdr.tx_read_idx
+    cmp eax, 64
+    jne .t16_fail
+    mov eax, pnet.NetUdpRingSlot.SIZE
+    cmp eax, 1536
+    jne .t16_fail
+    mov eax, pnet.NetUdpRingSlot.payload
+    cmp eax, 16
+    jne .t16_fail
+    mov eax, tcp.UdpSock.SIZE
+    cmp eax, 32
+    jne .t16_fail
+    mov eax, tcp.UdpRxNode.SIZE
+    cmp eax, 1536
+    jne .t16_fail
+    mov eax, tcp.UdpArpStage.SIZE
+    cmp eax, 1536
+    jne .t16_fail
+    mov eax, pnet.NETD_OP_UDP_BIND
+    cmp eax, 10
+    jne .t16_fail
+    mov eax, pnet.NETD_OP_UDP_SENDTO
+    cmp eax, 11
+    jne .t16_fail
+    mov eax, pnet.NETD_OP_UDP_RECVFROM
+    cmp eax, 12
+    jne .t16_fail
+    mov eax, pnet.NETD_OP_UDP_CLOSE
+    cmp eax, 13
+    jne .t16_fail
+    mov eax, pnet.NETD_OP_UDP_KICK
+    cmp eax, 14
+    jne .t16_fail
+    mov eax, pnet.NETD_UDP_MAX_PAYLOAD
+    cmp eax, 1472
+    jne .t16_fail
+    mov eax, pnet.NETD_UDP_RING_VMO_SIZE
+    cmp eax, 102400
+    je .t17
+.t16_fail:
+    mov edi, 'G'
+    jmp fail_step
+
+.t17:
+    // ---- Test 17: Full-MTU (1400 B & 1472 B) UDP frame round-trip + tamper detection ----
+    lea rdi, [rip + mtu_pay]
+    xor ecx, ecx
+.t17_fill:
+    cmp ecx, 1472
+    jae .t17_filled
+    mov eax, ecx
+    imul eax, 37
+    xor eax, 0x5A
+    mov byte [rdi + rcx], al
+    inc ecx
+    jmp .t17_fill
+.t17_filled:
+    // 1472 B payload -> 14 + 20 + 8 + 1472 = 1514 B Ethernet frame
+    lea rdi, [rip + udp_args]
+    lea rax, [rip + mac_guest]
+    mov [rdi + tcp.UdpBuildArgs.my_mac], rax
+    lea rax, [rip + mac_gw]
+    mov [rdi + tcp.UdpBuildArgs.dst_mac], rax
+    lea rax, [rip + mtu_pay]
+    mov [rdi + tcp.UdpBuildArgs.payload], rax
+    mov dword [rdi + tcp.UdpBuildArgs.my_ip], tcp.GUEST_IP_NBO
+    mov dword [rdi + tcp.UdpBuildArgs.dst_ip], tcp.GATEWAY_IP_NBO
+    mov dword [rdi + tcp.UdpBuildArgs.plen], 1472
+    mov word [rdi + tcp.UdpBuildArgs.sport], 55000
+    mov word [rdi + tcp.UdpBuildArgs.dport], 4433
+    mov word [rdi + tcp.UdpBuildArgs.ip_id], 99
+
+    lea rdi, [rip + tx_buf]
+    lea rsi, [rip + udp_args]
+    call tcp.udp_build_frame
+    cmp eax, 1514
+    jne .t17_fail
+
+    lea rdi, [rip + tx_buf]
+    mov esi, 1514
+    mov edx, tcp.GATEWAY_IP_NBO
+    lea rcx, [rip + udp_parsed]
+    call tcp.udp_parse_frame
+    cmp eax, 1
+    jne .t17_fail
+    lea rdi, [rip + udp_parsed]
+    cmp dword [rdi + tcp.UdpParsed.pay_len], 1472
+    jne .t17_fail
+    cmp word [rdi + tcp.UdpParsed.sport], 55000
+    jne .t17_fail
+    cmp word [rdi + tcp.UdpParsed.dport], 4433
+    jne .t17_fail
+
+    // Verify last byte of 1472 B payload matches
+    mov ecx, dword [rdi + tcp.UdpParsed.pay_off]
+    lea rax, [rip + tx_buf]
+    movzx edx, byte [rax + rcx + 1471]
+    lea rsi, [rip + mtu_pay]
+    movzx eax, byte [rsi + 1471]
+    cmp edx, eax
+    jne .t17_fail
+
+    // Tamper 1 bit in last payload byte -> MUST fail UDP checksum!
+    lea rdi, [rip + tx_buf]
+    xor byte [rdi + 1513], 1
+    mov esi, 1514
+    mov edx, tcp.GATEWAY_IP_NBO
+    lea rcx, [rip + udp_parsed]
+    call tcp.udp_parse_frame
+    test eax, eax
+    jz .t18
+.t17_fail:
+    mov edi, 'H'
+    jmp fail_step
+
+.t18:
+    // ---- Test 18: Loopback classifier + UdpSock port-in-use & exact-over-wildcard RX matching ----
+    mov edi, tcp.LOOPBACK_IP_NBO    // 127.0.0.1
+    mov esi, tcp.GUEST_IP_NBO
+    call tcp.udp_is_loopback_dst
+    cmp eax, 1
+    jne .t18_fail
+
+    mov edi, 0x2A00007F             // 127.0.0.42
+    mov esi, tcp.GUEST_IP_NBO
+    call tcp.udp_is_loopback_dst
+    cmp eax, 1
+    jne .t18_fail
+
+    mov edi, tcp.GUEST_IP_NBO       // local IP -> loopback
+    mov esi, tcp.GUEST_IP_NBO
+    call tcp.udp_is_loopback_dst
+    cmp eax, 1
+    jne .t18_fail
+
+    mov edi, tcp.GATEWAY_IP_NBO     // external 10.0.2.2 -> not loopback
+    mov esi, tcp.GUEST_IP_NBO
+    call tcp.udp_is_loopback_dst
+    test eax, eax
+    jnz .t18_fail
+
+    // Populate udp_socks_t: slot 1 = wildcard 0.0.0.0:9000, slot 3 = exact 127.0.0.1:9000, slot 2 = inactive:9001
+    lea rdi, [rip + udp_socks_t]
+    mov esi, tcp.UdpSock.SIZE * 8
+    call tcp.zero_bytes
+
+    lea rdi, [rip + udp_socks_t]
+    // slot 1: wildcard port 9000
+    lea rax, [rdi + tcp.UdpSock.SIZE * 1]
+    mov dword [rax + tcp.UdpSock.bind_ip], 0
+    mov word [rax + tcp.UdpSock.local_port], 9000
+    mov byte [rax + tcp.UdpSock.flags], tcp.UDP_SOCK_FLAG_ACTIVE
+
+    // slot 2: inactive port 9001
+    lea rax, [rdi + tcp.UdpSock.SIZE * 2]
+    mov word [rax + tcp.UdpSock.local_port], 9001
+    mov byte [rax + tcp.UdpSock.flags], 0
+
+    // slot 3: exact 127.0.0.1:9000
+    lea rax, [rdi + tcp.UdpSock.SIZE * 3]
+    mov dword [rax + tcp.UdpSock.bind_ip], tcp.LOOPBACK_IP_NBO
+    mov word [rax + tcp.UdpSock.local_port], 9000
+    mov byte [rax + tcp.UdpSock.flags], tcp.UDP_SOCK_FLAG_ACTIVE
+
+    // port_in_use(9000) == 1, port_in_use(9001) == 0
+    lea rdi, [rip + udp_socks_t]
+    mov esi, 8
+    mov edx, 9000
+    call tcp.udp_sock_port_in_use
+    cmp eax, 1
+    jne .t18_fail
+    lea rdi, [rip + udp_socks_t]
+    mov esi, 8
+    mov edx, 9001
+    call tcp.udp_sock_port_in_use
+    test eax, eax
+    jnz .t18_fail
+
+    // find_rx(127.0.0.1, 9000) MUST prefer exact slot 3 over wildcard slot 1!
+    lea rdi, [rip + udp_socks_t]
+    mov esi, 8
+    mov edx, tcp.LOOPBACK_IP_NBO
+    mov ecx, 9000
+    call tcp.udp_sock_find_rx
+    cmp eax, 3
+    jne .t18_fail
+
+    // find_rx(10.0.2.15, 9000) falls back to wildcard slot 1!
+    lea rdi, [rip + udp_socks_t]
+    mov esi, 8
+    mov edx, tcp.GUEST_IP_NBO
+    mov ecx, 9000
+    call tcp.udp_sock_find_rx
+    cmp eax, 1
+    jne .t18_fail
+
+    // find_rx(127.0.0.1, 9001) -> UDP_RX_NONE (0xFFFFFFFF)
+    lea rdi, [rip + udp_socks_t]
+    mov esi, 8
+    mov edx, tcp.LOOPBACK_IP_NBO
+    mov ecx, 9001
+    call tcp.udp_sock_find_rx
+    cmp eax, tcp.UDP_RX_NONE
+    je .t19
+.t18_fail:
+    mov edi, 'I'
+    jmp fail_step
+
+.t19:
+    // ---- Test 19: Lock-free shared UDP ring init, wrap-safe avail/space, hostile clamp, slot write ----
+    lea rdi, [rip + ring_hdr_t]
+    mov esi, 32
+    call tcp.udp_ring_init
+    lea rdi, [rip + ring_hdr_t]
+    cmp dword [rdi + tcp.UdpRingHdr.magic], tcp.UDP_RING_MAGIC
+    jne .t19_fail
+    cmp dword [rdi + tcp.UdpRingHdr.version], tcp.UDP_RING_VERSION
+    jne .t19_fail
+    cmp dword [rdi + tcp.UdpRingHdr.tx_cap], 32
+    jne .t19_fail
+    cmp dword [rdi + tcp.UdpRingHdr.rx_cap], 32
+    jne .t19_fail
+    cmp dword [rdi + tcp.UdpRingHdr.slot_stride], 1536
+    jne .t19_fail
+
+    // Wrap-safe tx_avail: snap_tx_wr=5, srv_tx_rd=0xFFFFFFF5 -> diff = 16
+    mov edi, 5
+    mov esi, 0xFFFFFFF5
+    mov edx, 32
+    call tcp.udp_ring_tx_avail
+    cmp eax, 16
+    jne .t19_fail
+
+    // Hostile tx_write_idx jumping ahead by 99999 -> MUST clamp to cap (32)!
+    mov edi, 99999
+    mov esi, 0
+    mov edx, 32
+    call tcp.udp_ring_tx_avail
+    cmp eax, 32
+    jne .t19_fail
+
+    // Wrap-safe rx_has_space: used = 31 -> 1; used = 32 -> 0
+    mov edi, 15
+    mov esi, 0xFFFFFFF0             // 15 - (-16) = 31 < 32
+    mov edx, 32
+    call tcp.udp_ring_rx_has_space
+    cmp eax, 1
+    jne .t19_fail
+
+    mov edi, 16
+    mov esi, 0xFFFFFFF0             // 16 - (-16) = 32 >= 32 (full!)
+    mov edx, 32
+    call tcp.udp_ring_rx_has_space
+    test eax, eax
+    jnz .t19_fail
+
+    // udp_ring_slot_write: 1472 B succeeds, 1473 B rejected!
+    lea rdi, [rip + ring_slot_t]
+    mov esi, 7                      // sock_id
+    mov edx, tcp.LOOPBACK_IP_NBO
+    mov ecx, 12345
+    lea r8, [rip + mtu_pay]
+    mov r9d, 1472
+    call tcp.udp_ring_slot_write
+    cmp eax, 1
+    jne .t19_fail
+    lea rdi, [rip + ring_slot_t]
+    cmp dword [rdi + tcp.UdpRingSlot.sock_id], 7
+    jne .t19_fail
+    cmp word [rdi + tcp.UdpRingSlot.pay_len], 1472
+    jne .t19_fail
+    movzx eax, byte [rdi + tcp.UdpRingSlot.payload + 1471]
+    lea rsi, [rip + mtu_pay]
+    movzx edx, byte [rsi + 1471]
+    cmp eax, edx
+    jne .t19_fail
+
+    lea rdi, [rip + ring_slot_t]
+    mov esi, 7
+    mov edx, tcp.LOOPBACK_IP_NBO
+    mov ecx, 12345
+    lea r8, [rip + mtu_pay]
+    mov r9d, 1473
+    call tcp.udp_ring_slot_write
+    test eax, eax
+    jz .t20
+.t19_fail:
+    mov edi, 'J'
+    jmp fail_step
+
+.t20:
+    // ---- Test 20: RFC 1122 ARP-miss staging pool (8 slots, oldest-seq eviction, expired reuse) ----
+    lea rdi, [rip + arp_stage_t]
+    mov esi, tcp.UdpArpStage.SIZE * tcp.UDP_ARP_STAGE_CAP
+    call tcp.zero_bytes
+
+    // Fill all 8 slots with active future expiry (1000..1007) and seq (10..17), except slot 4 has oldest seq=5
+    xor r12d, r12d
+.t20_fill:
+    cmp r12d, tcp.UDP_ARP_STAGE_CAP
+    jae .t20_filled
+    mov eax, r12d
+    imul eax, tcp.UdpArpStage.SIZE
+    lea rdi, [rip + arp_stage_t]
+    add rdi, rax
+    mov qword [rdi + tcp.UdpArpStage.expiry_ns], 2000
+    lea eax, [r12d + 10]
+    cmp r12d, 4
+    jne .t20_seq_ok
+    mov eax, 5                      // slot 4 is oldest seq!
+.t20_seq_ok:
+    mov dword [rdi + tcp.UdpArpStage.seq], eax
+    inc r12d
+    jmp .t20_fill
+.t20_filled:
+    // At now_ns=1000 (none expired) -> MUST evict oldest seq (slot 4)!
+    lea rdi, [rip + arp_stage_t]
+    mov esi, tcp.UDP_ARP_STAGE_CAP
+    mov edx, 1000
+    call tcp.udp_arp_stage_alloc
+    cmp eax, 4
+    jne .t20_fail
+
+    // Mark slot 2 expired (expiry_ns=500 <= now_ns=1000) -> MUST reuse expired slot 2 before evicting live slots!
+    mov eax, 2
+    imul eax, tcp.UdpArpStage.SIZE
+    lea rdi, [rip + arp_stage_t]
+    mov qword [rdi + rax + tcp.UdpArpStage.expiry_ns], 500
+    mov esi, tcp.UDP_ARP_STAGE_CAP
+    mov edx, 1000
+    call tcp.udp_arp_stage_alloc
+    cmp eax, 2
+    je .all_ok
+.t20_fail:
+    mov edi, 'K'
     jmp fail_step
 
 .all_ok:
