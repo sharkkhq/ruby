@@ -16,7 +16,7 @@ Translucency (`backdrop-filter`) is a **semantic material indicating hierarchy a
 2. **Contextual & Transient Chrome — Flat Vibrant Optical Glass (`backdrop-filter`):**
    - Real W3C CSS `backdrop-filter: blur(<pt>) saturate(<num|%>) brightness(<num|%>)` (linear-light Gaussian pyramid + BT.709 linear saturation/brightness grading, cached in Porygon) communicates **desktop context, floating navigation chrome, or transient elevation**: **Pelipper** dock, **Wingull** popovers/menus and maximized bar, and opt-in contextual sidebars or utility panels (`.glass`).
    - **Borderless Flat Glass Rule (No Competing 3D Effects or Shadow Bleed):** Because behind-window blur + vibrancy already supply real depth and ambient luminance variation, glass surfaces must stay **flat and borderless** — uniform translucent tint (`@glass-bg`, **zero** vertical gradients), modest corner rounding (`6pt`/`8pt`/`14pt`), **zero** outer border or bevel bar (`@glass-border = transparent`, `@glass-highlight = transparent`), soft diffused shadow painted strictly **after** `backdrop-filter` blur (outside the rounded cutout so shadows never bleed into the blurred glass background), and **flat translucent inner controls** (`@glass-control-bg` / `-hover` / `-active`). On **Pelipper**, app icons cast soft 12-bit linear-light ambient pools of their dominant icon color onto the frosted glass capsule beneath them (brightening smoothly on running/focused/hover states).
-   - **Yosemite Linear-Light Calibration:** Because Ruby composites in 12-bit linear light (where white has ~60× the energy of dark surfaces), glass tint alpha must stay physically airy (`~44%` linear `0x70` Light ≈ `68%` sRGB; `~53%` linear `0x88` Dark) paired with a wide `22pt` Gaussian blur, `190%` BT.709 saturation boost, and subtle brightness lift (`108%` Light) / highlight roll-off (`78%` Dark).
+   - **Calm Mineral Linear-Light Glass Calibration:** Because Ruby composites in 12-bit linear light (where white carries ~60× the radiance of dark surfaces), Light glass uses a restrained, glare-free mineral frosted tint (`0x92E2E4EA`, `~57%` linear) with `22pt` Gaussian blur, gentle `128%` BT.709 saturation (zero neon energy spill), and `96%` brightness roll-off; Dark glass uses `0x8E1E2026` with `145%` saturation and `76%` brightness.
    - **Rounded Parent Interior Clipping:** Any rounded container (`border-radius > 0`) that clips children (`overflow: clip/scroll`, `<scroll-view>`, `.card`, Wingull popovers/menus, Pelipper dock/menus) must analytically mask all interior child elements to the parent's concentric inner rounded corners via `surface.corner_clip_save` / `surface.corner_clip_restore` so no child fill, hover strip, image, or text ever bleeds past parent rounding.
    - Apps must **never** apply translucency decoratively over primary document text or silently override default chrome with hardcoded light/dark RGBA glass or manual `.dark` class hacks.
 3. **12-Bit Linear-Light Blending & 160 ms Theme Morphing:**
@@ -61,28 +61,28 @@ Translucency (`backdrop-filter`) is a **semantic material indicating hierarchy a
 
 | Category | Token | Light Mode | Dark Mode | Usage |
 | :--- | :--- | :--- | :--- | :--- |
-| **Window** | `@window-bg` | `#E4E5EA` | `#2E3035` | Flat window fallback (cool-slate Aqua-Pantheon neutral) |
-| | `@window-bg-top` / `@window-bg-bottom` | `#E8E9ED` → `#DFDFE5` | `#313338` → `#2A2C31` | Default `<window>` vertical gradient |
-| **Content** | `@view-bg` | `#FFFFFF` | `#232529` | Crisp document/entry/active-tab surface |
-| | `@sidebar-bg` | `#D4D6DD` | `#27292E` | Recessed wells, neutral info-bars |
-| | `@sidebar-bg-top` / `@sidebar-bg-bottom` | `#DADCE2` → `#CFD2DA` | `#292B30` → `#25272C` | `.sidebar` vertical gradient |
-| | `@card-bg-top` / `@card-bg-bottom` | `#FCFCFD` → `#F4F4F7` | `#37393F` → `#32343A` | `.card` & opaque dialog surfaces |
-| **Header** | `@header-bg` | `#DFDFE6` | `#303237` | Flat header fallback |
-| | `@header-bg-top` / `@header-bg-bottom` | `#EAEBF0` → `#D5D7DE` | `#35373C` → `#2C2E33` | `<header-bar>` active chrome |
-| | `@header-backdrop-bg` | `#EFEFF3` | `#323439` | `<header-bar>:backdrop` unfocused chrome |
-| **Buttons** | `@button-bg-top` / `@button-bg-bottom` | `#FFFFFF` → `#E9EAEE` | `#46484E` → `#3C3E44` | Resting tactile satin control gradient |
-| | `@button-hover-top` / `@button-hover-bottom` | `#F4F5F8` → `#DDE0E6` | `#505259` → `#45474E` | Hovered tactile control gradient |
-| | `@button-active-bg` | `#D0D3DB` | `#303238` | Pressed recessed control fill |
-| **Tabs / Troughs** | `@tab-well-bg` / `@tab-hover-bg` | `#C9CBD3` / `#BDBFC9` | `#222429` / `#2B2D33` | `.tab-bar` recessed well & hover |
-| | `@trough-bg` | `#AEB1BC` | `#1E2024` | Canonical borderless trough (`switch`, `slider`, `progress-bar`) |
-| **Borders & Depth** | `@border-subtle` | `rgba(0,0,0,0.306)` (`0x4E`) | `rgba(0,0,0,0.329)` (`0x54`) | Default Yosemite 1pt hairline border, dividers, unchecked toggles |
-| | `@border-strong` | `rgba(0,0,0,0.439)` (`0x70`) | `rgba(0,0,0,0.471)` (`0x78`) | Hover/active border upgrade |
-| | `@inner-highlight` | `rgba(255,255,255,0.502)` (`0x80`) | `rgba(176,176,176,0.063)` (`0x10`) | Calm satin outset top/side bevel catch |
+| **Window** | `@window-bg` | `#D8DAE0` | `#2E3035` | Flat window fallback (calm brushed aluminum Light / charcoal Dark) |
+| | `@window-bg-top` / `@window-bg-bottom` | `#DCDEE4` → `#D3D5DC` | `#313338` → `#2A2C31` | Default `<window>` vertical gradient |
+| **Content** | `@view-bg` | `#F5F6F8` | `#232529` | Soft glare-free document/entry/active-tab surface |
+| | `@sidebar-bg` | `#C7CAD2` | `#27292E` | Recessed wells, neutral info-bars |
+| | `@sidebar-bg-top` / `@sidebar-bg-bottom` | `#CCCFD7` → `#C2C5CE` | `#292B30` → `#25272C` | `.sidebar` vertical gradient |
+| | `@card-bg-top` / `@card-bg-bottom` | `#ECEDF0` → `#E3E5EA` | `#37393F` → `#32343A` | `.card` & opaque dialog surfaces |
+| **Header** | `@header-bg` | `#D1D4DC` | `#303237` | Flat header fallback |
+| | `@header-bg-top` / `@header-bg-bottom` | `#DBDDE3` → `#C6C9D1` | `#35373C` → `#2C2E33` | `<header-bar>` active chrome |
+| | `@header-backdrop-bg` | `#E2E4EA` | `#323439` | `<header-bar>:backdrop` unfocused chrome |
+| **Buttons** | `@button-bg-top` / `@button-bg-bottom` | `#F2F3F6` → `#DDDFE5` | `#46484E` → `#3C3E44` | Resting tactile satin control gradient |
+| | `@button-hover-top` / `@button-hover-bottom` | `#E7E9EF` → `#D0D3DC` | `#505259` → `#45474E` | Hovered tactile control gradient |
+| | `@button-active-bg` | `#C5C8D2` | `#303238` | Pressed recessed control fill |
+| **Tabs / Troughs** | `@tab-well-bg` / `@tab-hover-bg` | `#BDC0C9` / `#B1B5C0` | `#222429` / `#2B2D33` | `.tab-bar` recessed well & hover |
+| | `@trough-bg` | `#A4A8B3` | `#1E2024` | Canonical borderless trough (`switch`, `slider`, `progress-bar`) |
+| **Borders & Depth** | `@border-subtle` | `rgba(0,0,0,0.290)` (`0x4A`) | `rgba(0,0,0,0.329)` (`0x54`) | Default Yosemite 1pt hairline border, dividers, unchecked toggles |
+| | `@border-strong` | `rgba(0,0,0,0.424)` (`0x6C`) | `rgba(0,0,0,0.471)` (`0x78`) | Hover/active border upgrade |
+| | `@inner-highlight` | `rgba(255,255,255,0.251)` (`0x40`) | `rgba(176,176,176,0.063)` (`0x10`) | Calm satin outset top/side bevel catch (zero white glare) |
 | | `@fill-highlight` | `rgba(255,255,255,0.094)` (`0x18`) | `rgba(176,176,176,0.063)` (`0x10`) | Subtle top glint on colored fills |
-| | `@entry-inset-shadow` | `rgba(0,0,0,0.235)` (`0x3C`) | `rgba(0,0,0,0.220)` (`0x38`) | Crisp recessed inset top rim on entries, troughs, pressed controls |
-| | `@catch-light` | `rgba(255,255,255,0.439)` (`0x70`) | `rgba(176,176,176,0.043)` (`0x0B`) | Subtle outer bottom catch-light under recessed wells/separators |
+| | `@entry-inset-shadow` | `rgba(0,0,0,0.220)` (`0x38`) | `rgba(0,0,0,0.220)` (`0x38`) | Crisp recessed inset top rim on entries, troughs, pressed controls |
+| | `@catch-light` | `rgba(255,255,255,0.220)` (`0x38`) | `rgba(176,176,176,0.043)` (`0x0B`) | Subtle outer bottom catch-light under recessed wells/separators |
 | | `@shadow-subtle` / `@shadow-elevated` | `0x26000000` / `0x3A000000` | `0x24000000` / `0x44000000` | Whisper Yosemite control contact and airy elevation layers |
-| **Interaction** | `@hover-tint` / `@active-tint` | `0x3E000000` / `0x5C000000` | `0x14B0B0B0` / `0x24B0B0B0` | Flat button & list-row hover/press tints |
+| **Interaction** | `@hover-tint` / `@active-tint` | `0x1A000000` / `0x2C000000` | `0x14B0B0B0` / `0x24B0B0B0` | Flat button & list-row hover/press tints |
 | **Text** | `@text-primary` | `#1E1F22` | `#F0F0F0` | Primary ink (WCAG AAA) |
 | | `@text-secondary` | `#4E5056` | `#B0B0B0` | Captions, placeholders, secondary metadata |
 | | `@text-backdrop` | `#63656C` | `#8F8F8F` | Unfocused window ink |
@@ -93,7 +93,7 @@ Translucency (`backdrop-filter`) is a **semantic material indicating hierarchy a
 | | `@destructive-bg` / `@destructive-text` / `@destructive-border` | `0x42C6262E` / `#A10705` / `0xC0C6262E` | `0x38ED5353` / `#FF8C82` / `0xBFED5353` | Error info-bar, badge, inline validation |
 | **Warning** | `@warning-bg` / `@warning-text` / `@warning-border` | `0x4DF9C440` / `#7A4E00` / `0xA6D48E15` | `0x33F9C440` / `#FFE16B` / `0x99F9C440` | Warning info-bar & badge |
 | **Success** | `@success-bg` / `@success-text` / `@success-border` | `0x3D68B723` / `#206B00` / `0xA63A9104` | `0x3368B723` / `#D1FF82` / `0x999BDB4D` | Success info-bar, status pills & badges |
-| **Flat Glass** | `@glass-bg` | `rgba(244,245,248,0.48)` (`0x7A`) | `rgba(30,32,38,0.53)` (`0x88`) | Uniform flat borderless translucent glass surface (linear-light Yosemite calibration) |
+| **Flat Glass** | `@glass-bg` | `rgba(226,228,234,0.573)` (`0x92`) | `rgba(30,32,38,0.557)` (`0x8E`) | Uniform flat borderless frosted mineral glass surface |
 | | `@glass-border` / `@glass-highlight` | `0x00000000` / `0x00000000` | `0x00000000` / `0x00000000` | Borderless glass (zero outer border or bevel rim) |
 | | `@glass-control-bg` / `-hover` / `-active` | `0x1C` / `0x2E` / `0x42` black | `0x17` / `0x29` / `0x3D` white | Flat translucent controls & wells inside glass panels |
 

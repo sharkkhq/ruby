@@ -462,14 +462,14 @@ test_css_suite:
     mov ecx, color.ACCENT_BLUE
     call milotic.resolve
 
-    // Check root window vertical gradient == #E8E9ED -> #DFDFE5 (Light)
+    // Check root window vertical gradient == #DCDEE4 -> #D3D5DC (Light)
     xor edi, edi
     call node_ptr_by_id
     mov ecx, dword [rax + mtypes.Node.style + mtypes.ComputedStyle.bg_color1]
     mov eax, dword [rax + mtypes.Node.style + mtypes.ComputedStyle.bg_color0]
-    cmp eax, 0xFFE8E9ED
+    cmp eax, 0xFFDCDEE4
     jne .t2a_fail
-    cmp ecx, 0xFFDFDFE5
+    cmp ecx, 0xFFD3D5DC
     jne .t2a_fail
 
     // Check child combinator `box > label.accent-chip` matched & resolved @accent-500 (Blue = 0xFF3689E6)
@@ -519,7 +519,7 @@ test_css_suite:
     jmp .acc_lp
 .acc_ok:
 
-    // Verify :backdrop dims HeaderBar background to @header-backdrop-bg (0xFFEFEFF3 in Light)
+    // Verify :backdrop dims HeaderBar background to @header-backdrop-bg (0xFFE2E4EA in Light)
     lea rdi, [rip + ui_tree]
     mov esi, 1
     call milotic.set_backdrop
@@ -530,7 +530,7 @@ test_css_suite:
     call milotic.resolve
     mov edi, dword [rip + ui_tree + mtypes.Tree.header_id]
     call node_ptr_by_id
-    cmp dword [rax + mtypes.Node.style + mtypes.ComputedStyle.bg_color0], 0xFFEFEFF3
+    cmp dword [rax + mtypes.Node.style + mtypes.ComputedStyle.bg_color0], 0xFFE2E4EA
     jne .t2a_fail
     lea rdi, [rip + ui_tree]
     xor esi, esi
