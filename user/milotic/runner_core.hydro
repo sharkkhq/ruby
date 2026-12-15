@@ -295,8 +295,6 @@ export struct RunnerState
     clip_get_pending:     u32
     clip_out_len:         u32
     clip_in_len:          u32
-    clip_out_buf:         [1024]u8
-    clip_in_buf:          [1024]u8
     launch_pending:       u32
     launch_len:           u32
     launch_buf:           [64]u8
@@ -394,6 +392,8 @@ export struct RunnerState
     _pad3:                u32
     clip_offer_id:        u64
     drop_offer_id:        u64
+    clip_out_buf:         [1024]u8
+    clip_in_buf:          [1024]u8
     launch_arg:           [256]u8
     launch_arg_out:       [256]u8
     clip_offer_types:     [264]u8
@@ -3472,6 +3472,16 @@ region text
             runner.press_y_pt = y_pt
             runner.press_node_id = milotic.hit_test(&runner.tree, x_pt, y_pt)
         end
+    end
+
+    export function on_pointer_down_ex(runner: *RunnerState, x_pt: i32, y_pt: i32, button: u32, now_ms: u64, flags: u32): u32
+        local ev: u32 = milotic.on_pointer_down_at(&runner.tree, x_pt, y_pt, button, now_ms, flags)
+        if (flags & mtypes.POINTER_FLAG_ACTIVATING) ~= 0 and runner.tree.pressed_id < 0 and runner.tree.chrome_press == mtypes.CHROME_NONE and ev == mtypes.EVENT_NONE then
+            runner.press_active = 0
+            runner.drag_fired = 0
+            runner.press_node_id = -1
+        end
+        return ev
     end
 
     export function on_pointer_up_clear(runner: *RunnerState)

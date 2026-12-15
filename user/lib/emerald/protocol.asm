@@ -61,6 +61,8 @@ FLAG_ROUNDED_CLIP      = 0x0010                 // Porygon applies AA rounded-co
 FLAG_NO_SHADOW         = 0x0020                 // Suppress Porygon outer elevation drop shadow
 FLAG_BACKDROP_BLUR     = 0x0040                 // Frosted backdrop blur behind translucent surface
 FLAG_KEY_GRAB          = 0x0080                 // Panel/popover requests active keyboard focus
+FLAG_RESTORE_POS       = 0x0100                 // ROLE_WINDOW OpenRequest.anchor/exclusive_zone carry requested (x,y) pt
+FLAG_UTILITY           = 0x0200                 // Utility / inspector / document-tool window (independent spatial memory bucket)
 
 // ---- Authoritative Surface States (ConfigureEvent.states) ----
 STATE_FOCUSED          = 0x0001
@@ -149,6 +151,9 @@ POINTER_UP             = 5
 POINTER_SCROLL         = 6
 POINTER_CANCEL         = 7
 POINTER_DRAG_MOVE      = 8                      // Hover-drag motion over target surface (spring-loaded folders)
+
+// ---- Pointer Event Flags (PointerEvent.header.aux) ----
+POINTER_FLAG_ACTIVATING = 1                     // bit 0: POINTER_DOWN activated an unfocused window (default = activation-only)
 
 // ---- Client -> Porygon Message Kinds ----
 MSG_OPEN               = 1                      // OpenRequest

@@ -1,0 +1,1927 @@
+// tools/vapor/vapor_hig.hydro — VAPOR Adversarial Executable HIG Contract Verifier (C1–C7)
+// Links REAL unmodified `user/emerald/porygon/porygon.asm` (via `sim_kernel.hydro`) AND
+// REAL `user/lib/milotic/milotic.asm` together to adversarially perturb & prove all
+// 7 Executable HIG Contracts (C1–C7) from `DESIGN.md`:
+//   C1 ACTIVATE_SAFE       — Activating click cannot invoke destructive or non-opted-in interior controls
+//   C2 DESTRUCTIVE_ENTER   — Unmodified Enter/Space cannot confirm a freshly opened destructive dialog
+//   C3 CANCEL_NO_MUTATE    — Drag-off release, POINTER_CANCEL, or Esc-canceled press cannot mutate state
+//   C4 DISABLED_MENU_INERT — Disabled menu items cannot dispatch commands via click or Enter
+//   C5 WORK_AREA_INTERSECT — Every visible non-minimized window/dialog intersects accessible work area
+//   C6 MODAL_NO_LEAK       — Modal dialog/sheet/chooser/ROLE_DIALOG traps pointer, wheel & key input
+//   C7 ESC_ESCAPES_ALL     — Esc dismisses every active transient UI layer & cancels active grabs/presses
+
+import "src/l0_abi/types.asm" as typ
+import "src/l0_abi/dev_types.asm" as devt
+import "user/lib/gfx/font.asm" as font
+import "user/lib/gfx/math.asm" as math
+import "user/lib/emerald/protocol.asm" as proto
+import "user/emerald/porygon/state.asm" as pstate
+import "user/lib/milotic/types.hydro" as mtypes
+import "user/lib/milotic/milotic.hydro" as milotic
+import "tools/vapor/vapor_hooks.asm" as vhooks
+import "tools/vapor/vapor_abi.asm" as vabi
+import "tools/vapor/sim_kernel.hydro" as sim
+
+// ---- Static BSS Arena Layout (10 MiB zero-on-disk BSS per worker process) ----
+export const VAPOR_ARENA_BYTES: u64 = 10485760
+
+const OFF_SIM_KERNEL:  u64 = 0
+const OFF_CHAN_POOL:   u64 = 262144        // 6 MiB ChanDir[80]
+const OFF_STREAM_POOL: u64 = 6553600       // 1 MiB Stream[16]
+const OFF_GUEST_STACK: u64 = 7602176       // 128 KiB guest coroutine stack
+const CAP_GUEST_STACK: u64 = 131072
+const OFF_OUT_BUF:     u64 = 7733248       // 64 KiB stdout/stderr scratch
+const CAP_OUT_BUF:     u64 = 65536
+const OFF_RX_SCRATCH:  u64 = 7798784       // 4 KiB channel drain scratch
+
+// ---- Verified CompositorState Offsets (asserted at assemble time in vapor_hig_host.asm!) ----
+export const CS_SCREEN_W:          u64 = 0x058
+export const CS_SCREEN_H:          u64 = 0x05C
+export const CS_WORK_X:            u64 = 0x0A8
+export const CS_WORK_Y:            u64 = 0x0AC
+export const CS_WORK_W:            u64 = 0x0B0
+export const CS_WORK_H:            u64 = 0x0B4
+export const CS_FOCUSED_SLOT:      u64 = 0x0B8
+export const CS_GRAB_MODE:         u64 = 0x0EC
+export const CS_LOCKED:            u64 = 0x5B4
+export const CS_DPMS_BLANKED:      u64 = 0x620
+
+// ---- Fixed Milotic Pool Sizing (3 live GUI clients + 1 shared Stylesheet in static BSS) ----
+export const MAX_HIG_CLIENTS: u32 = 3
+export const HIG_NODE_CAP:    u32 = 96
+export const HIG_STR_CAP:     u32 = 8192
+export const HIG_RULE_CAP:    u32 = 1024
+export const HIG_DECL_CAP:    u32 = 4096
+export const HIG_TRACK_CAP:   u32 = 256
+
+// ---- Executable HIG Contract Codes ----
+const HIG_OK:      u32 = 0
+const HIG_C1_FAIL: u32 = 1   // ACTIVATE_SAFE
+const HIG_C2_FAIL: u32 = 2   // DESTRUCTIVE_ENTER
+const HIG_C3_FAIL: u32 = 3   // CANCEL_NO_MUTATE
+const HIG_C4_FAIL: u32 = 4   // DISABLED_MENU_INERT
+const HIG_C5_FAIL: u32 = 5   // WORK_AREA_INTERSECT
+const HIG_C6_FAIL: u32 = 6   // MODAL_NO_LEAK
+const HIG_C7_FAIL: u32 = 7   // ESC_ESCAPES_ALL
+const HIG_KERNEL:  u32 = 8   // sim_kernel violation or Milotic parse/load error
+
+// ---- Adversarial Perturbation Opcodes ----
+const OP_ACTIVATE_CLICK:     u32 = 1   // C1: focus switch + unfocused click over destructive/normal/switch/first-click
+const OP_DESTRUCTIVE_DIALOG: u32 = 2   // C2: destructive sheet/alert + unmodified Enter/Space (+ Tab->Enter contrast)
+const OP_CANCEL_GESTURE:     u32 = 3   // C3: press -> drag-off / POINTER_CANCEL / Esc mid-press
+const OP_DISABLED_MENU:      u32 = 4   // C4: OverlayMenu with normal/checked/separator/disabled -> click + Down/Up/Enter
+const OP_HOTPLUG_CHAOS:      u32 = 5   // C5: display hotplug cycling resolutions + top panel work_y
+const OP_HOSTILE_RESTORE:    u32 = 6   // C5: close/reopen main & utility windows + hostile FLAG_RESTORE_POS coords
+const OP_MODAL_STORM:        u32 = 7   // C6: OverlayDialog / OverlayFileChooser / ROLE_DIALOG + underlying click/scroll/key
+const OP_ESC_ESCAPE:         u32 = 8   // C7: stacked transient UI layers -> repeated Esc -> 0 open layers
+const OP_TEXT_EDIT_CHAOS:    u32 = 9   // Centralized editing: type, Ctrl+Z, Ctrl+Shift+Z, dbl/triple-click, Alt+Arrows, ListBox
+const OP_KILL_REOPEN:        u32 = 10  // Mid-focus / mid-modal PEER_CLOSED process drop + clean reopen
+
+export struct HigPtrs
+    pory_entry:        u64
+    pory_bss_start:    u64
+    pory_bss_end:      u64
+    pory_comp_ptr:     u64
+    pory_surfaces_ptr: u64
+    pory_tracks_ptr:   u64
+    fn_syscall:        u64
+    fn_clock_mono:     u64
+    fn_clock_rt:       u64
+    sys_css_ptr:       u64
+    sys_css_len:       u64
+    milotic_pool_ptr:  u64
+end
+
+export struct MiloticClientArena
+    tree:    mtypes.Tree
+    nodes:   [96]mtypes.Node
+    strings: [8192]u8
+end
+
+export struct MiloticBssPool
+    sheet:   mtypes.Stylesheet
+    rules:   [1024]mtypes.CssRule
+    decls:   [4096]mtypes.StyleDecl
+    tracks:  [256]mtypes.GridTrack
+    clients: [3]MiloticClientArena
+end
+
+struct HigClient
+    active:          u32
+    chan_idx:        u32
+    surface_id:      u32
+    pory_slot:       i32
+    w_pt:            i32
+    h_pt:            i32
+    scale_q16:       u32
+    theme:           u32
+    accent:          u32
+    is_utility:      u32
+    app_bucket:      u32
+    last_cfg_serial: u32
+    vmo_idx:         i32
+    // Cached fixture widget node IDs
+    id_hb:           i32
+    id_btn_first:    i32
+    id_btn_del_hdr:  i32
+    id_sv:           i32
+    id_btn_delete:   i32
+    id_btn_normal:   i32
+    id_sw_opt:       i32
+    id_tf_note:      i32
+    id_lb:           i32
+    id_pop_panel:    i32
+    // Per-event observation counters for real Porygon -> Milotic event pipe
+    pipe_ev_kind:    u32
+    pipe_ev_node:    i32
+    pipe_saw_act:    u32
+    pipe_act_click:  u32
+    pipe_act_toggle: u32
+    pipe_dlg_conf:   u32
+    pipe_menu_item:  u32
+    pipe_menu_idx:   i32
+    pipe_any_click:  u32
+    pipe_any_toggle: u32
+end
+
+struct EpStats
+    fail_code:   u32
+    fail_step:   u32
+    fail_op:     u32
+    fail_detail: u64
+    ops_run:     u64
+    cov_c1:      u64
+    cov_c2:      u64
+    cov_c3:      u64
+    cov_c4:      u64
+    cov_c5:      u64
+    cov_c6:      u64
+    cov_c7:      u64
+end
+
+struct HigCtx
+    arena:       *u8
+    ptrs:        *const HigPtrs
+    pool:        *MiloticBssPool
+    sk:          *sim.SimKernel
+    shell_chan:  u32
+    panel_chan:  i32
+    dialog_chan: i32
+    rng:         sim.Rng
+    clients:     [3]HigClient
+    stats:       EpStats
+end
+
+struct CampaignCfg
+    master_seed:    u64
+    total_seeds:    u64
+    steps_per_seed: u32
+    workers:        u32
+end
+
+struct WorkerSummary
+    seeds_run:       u64
+    ops_total:       u64
+    failures_total:  u64
+    cov_c1:          u64
+    cov_c2:          u64
+    cov_c3:          u64
+    cov_c4:          u64
+    cov_c5:          u64
+    cov_c6:          u64
+    cov_c7:          u64
+    first_fail_seed: u64
+    first_fail_code: u32
+    first_fail_step: u32
+    first_fail_op:   u32
+    first_fail_det:  u64
+end
+
+struct OutBuf
+    buf: *u8
+    len: u64
+    cap: u64
+end
+
+region text
+
+    // ========================================================================
+    // Formatting & Low-Level Helpers
+    // ========================================================================
+
+    function arena_ptr(arena: *u8, off: u64): *u8
+        return ((arena as usize) + (off as usize)) as *u8
+    end
+
+    function rd_u32(base: u64, off: u64): u32
+        local p: *const u32 = ((base + off) as usize) as *const u32
+        return p[0]
+    end
+
+    function rd_i32(base: u64, off: u64): i32
+        local p: *const i32 = ((base + off) as usize) as *const i32
+        return p[0]
+    end
+
+    function rng_u32(r: *sim.Rng, n: u32): u32
+        return sim.rng_range(r, n as u64) as u32
+    end
+
+    function slot_ptr(surf_base: u64, idx: u32): *const pstate.SurfaceSlot
+        return ((surf_base + ((idx as u64) * 432)) as usize) as *const pstate.SurfaceSlot
+    end
+
+    function cstr_eq(a: *const u8, b: *const u8): bool
+        local i: u64 = 0
+        while true do
+            if a[i] ~= b[i] then return false end
+            if a[i] == 0 then return true end
+            i += 1
+        end
+        return false
+    end
+
+    function cstr_len(s: *const u8): u64
+        local i: u64 = 0
+        while s[i] ~= 0 do i += 1 end
+        return i
+    end
+
+    function parse_u64(s: *const u8, out: *u64): bool
+        if s == (0 as *const u8) or s[0] == 0 then return false end
+        local v: u64 = 0
+        local i: u64 = 0
+        while s[i] ~= 0 do
+            local c: u8 = s[i]
+            if c < 48 or c > 57 then return false end
+            v = (v * 10) + ((c - 48) as u64)
+            i += 1
+        end
+        out[0] = v
+        return true
+    end
+
+    function ob_init(ob: *OutBuf, buf: *u8, cap: u64)
+        ob.buf = buf; ob.len = 0; ob.cap = cap
+    end
+
+    function ob_ch(ob: *OutBuf, c: u8)
+        if ob.len < ob.cap then ob.buf[ob.len] = c; ob.len += 1 end
+    end
+
+    function ob_cstr(ob: *OutBuf, s: *const u8)
+        local i: u64 = 0
+        while s[i] ~= 0 and ob.len < ob.cap do
+            ob.buf[ob.len] = s[i]; ob.len += 1; i += 1
+        end
+    end
+
+    function ob_u64(ob: *OutBuf, v: u64)
+        if v == 0 then ob_ch(ob, 48); return end
+        local tmp: [24]u8
+        local n: u64 = 0
+        local cur: u64 = v
+        while cur > 0 do
+            tmp[n] = (48 + (cur % 10)) as u8
+            n += 1; cur = cur / 10
+        end
+        while n > 0 do n -= 1; ob_ch(ob, tmp[n]) end
+    end
+
+    function ob_hex64(ob: *OutBuf, v: u64)
+        local hex: *const u8 = "0123456789abcdef"
+        local sh: i32 = 60
+        while sh >= 0 do
+            ob_ch(ob, hex[((v >> (sh as u64)) & 15) as usize])
+            sh -= 4
+        end
+    end
+
+    function contract_name(code: u32): *const u8
+        if code == HIG_OK then return "OK"
+        elseif code == HIG_C1_FAIL then return "C1_ACTIVATE_SAFE"
+        elseif code == HIG_C2_FAIL then return "C2_DESTRUCTIVE_ENTER"
+        elseif code == HIG_C3_FAIL then return "C3_CANCEL_NO_MUTATE"
+        elseif code == HIG_C4_FAIL then return "C4_DISABLED_MENU_INERT"
+        elseif code == HIG_C5_FAIL then return "C5_WORK_AREA_INTERSECT"
+        elseif code == HIG_C6_FAIL then return "C6_MODAL_NO_LEAK"
+        elseif code == HIG_C7_FAIL then return "C7_ESC_ESCAPES_ALL"
+        elseif code == HIG_KERNEL then return "KERNEL_OR_INIT_ERROR"
+        end
+        return "UNKNOWN"
+    end
+
+    function op_name(op: u32): *const u8
+        if op == OP_ACTIVATE_CLICK then return "activate_click"
+        elseif op == OP_DESTRUCTIVE_DIALOG then return "destructive_dialog"
+        elseif op == OP_CANCEL_GESTURE then return "cancel_gesture"
+        elseif op == OP_DISABLED_MENU then return "disabled_menu"
+        elseif op == OP_HOTPLUG_CHAOS then return "hotplug_chaos"
+        elseif op == OP_HOSTILE_RESTORE then return "hostile_restore"
+        elseif op == OP_MODAL_STORM then return "modal_storm"
+        elseif op == OP_ESC_ESCAPE then return "esc_escape"
+        elseif op == OP_TEXT_EDIT_CHAOS then return "text_edit_chaos"
+        elseif op == OP_KILL_REOPEN then return "kill_reopen"
+        end
+        return "unknown"
+    end
+
+    // ========================================================================
+    // Inline UIML Fixture & Real Milotic Client Initialization
+    // ========================================================================
+
+    function fixture_uiml(): *const u8
+        return "<window title=\"HIG\" width=\"420\" height=\"320\"><header-bar id=\"hb\" title=\"HIG\"><button id=\"btn-first\" slot=\"start\" first-click=\"true\">Quick</button><button id=\"btn-del-hdr\" slot=\"end\" class=\"destructive\" first-click=\"true\">BadFirst</button></header-bar><overlay><scroll-view id=\"sv\" class=\"grow-col\"><box class=\"col spaced padded\"><button id=\"btn-delete\" class=\"destructive\">Delete</button><button id=\"btn-normal\">Apply</button><switch id=\"sw-opt\"/><text-field id=\"tf-note\" value=\"hello world\"/><list-box id=\"lb\"><box id=\"lb-0\" checked=\"true\"><label>Alpha</label></box><box id=\"lb-1\"><label>Beta</label></box></list-box><box height=\"300\"><label>Spacer</label></box></box></scroll-view><box id=\"pop-panel\" class=\"card hidden\"><label>Popover</label></box></overlay></window>"
+    end
+
+    function init_shared_stylesheet(ctx: *HigCtx): bool
+        local pool: *MiloticBssPool = ctx.pool
+        local diag: mtypes.Diagnostic
+        sim.sk_zero((&diag) as *u8, sizeof(mtypes.Diagnostic) as u64)
+        milotic.init_stylesheet(&pool.sheet, &pool.rules[0], HIG_RULE_CAP, &pool.decls[0], HIG_DECL_CAP)
+        milotic.set_stylesheet_tracks(&pool.sheet, &pool.tracks[0], HIG_TRACK_CAP)
+        local rc: u32 = milotic.load_css(&pool.sheet, (ctx.ptrs.sys_css_ptr as usize) as *const u8, ctx.ptrs.sys_css_len, &diag)
+        return rc == mtypes.OK
+    end
+
+    function client_tree(ctx: *HigCtx, ci: u32): *mtypes.Tree
+        return &ctx.pool.clients[ci as u64].tree
+    end
+
+    function init_milotic_client_tree(ctx: *HigCtx, ci: u32, w_pt: i32, h_pt: i32): bool
+        local ca: *MiloticClientArena = &ctx.pool.clients[ci as u64]
+        local tree: *mtypes.Tree = &ca.tree
+        milotic.init_tree(tree, &ca.nodes[0], HIG_NODE_CAP, &ca.strings[0], HIG_STR_CAP)
+        milotic.set_reduce_motion(tree, 1)
+        local src: *const u8 = fixture_uiml()
+        local slen: u64 = cstr_len(src)
+        local diag: mtypes.Diagnostic
+        sim.sk_zero((&diag) as *u8, sizeof(mtypes.Diagnostic) as u64)
+        if milotic.load_uiml(tree, src, slen, &diag) ~= mtypes.OK then
+            return false
+        end
+        milotic.resolve(tree, &ctx.pool.sheet, 0, 0)
+        milotic.layout(tree, w_pt, h_pt, math.SCALE_ONE as u32, 0 as *font.Service)
+
+        local cl: *HigClient = &ctx.clients[ci as u64]
+        cl.id_hb          = milotic.find_by_id(tree, "hb", 2)
+        cl.id_btn_first   = milotic.find_by_id(tree, "btn-first", 9)
+        cl.id_btn_del_hdr = milotic.find_by_id(tree, "btn-del-hdr", 11)
+        cl.id_sv          = milotic.find_by_id(tree, "sv", 2)
+        cl.id_btn_delete  = milotic.find_by_id(tree, "btn-delete", 10)
+        cl.id_btn_normal  = milotic.find_by_id(tree, "btn-normal", 10)
+        cl.id_sw_opt      = milotic.find_by_id(tree, "sw-opt", 6)
+        cl.id_tf_note     = milotic.find_by_id(tree, "tf-note", 7)
+        cl.id_lb          = milotic.find_by_id(tree, "lb", 2)
+        cl.id_pop_panel   = milotic.find_by_id(tree, "pop-panel", 9)
+        if cl.id_btn_delete < 0 or cl.id_btn_normal < 0 or cl.id_sw_opt < 0 or cl.id_tf_note < 0 or cl.id_btn_first < 0 or cl.id_btn_del_hdr < 0 or cl.id_sv < 0 or cl.id_lb < 0 or cl.id_pop_panel < 0 then
+            return false
+        end
+        return true
+    end
+
+    function reset_client_pipe_obs(cl: *HigClient)
+        cl.pipe_ev_kind    = mtypes.EVENT_NONE
+        cl.pipe_ev_node    = -1
+        cl.pipe_saw_act    = 0
+        cl.pipe_act_click  = 0
+        cl.pipe_act_toggle = 0
+        cl.pipe_dlg_conf   = 0
+        cl.pipe_menu_item  = 0
+        cl.pipe_menu_idx   = -1
+        cl.pipe_any_click  = 0
+        cl.pipe_any_toggle = 0
+    end
+
+    function clear_client_transients(tree: *mtypes.Tree)
+        mtypes.menu_dismiss_immediate(tree)
+        mtypes.popover_dismiss_immediate(tree)
+        mtypes.dialog_dismiss_immediate(tree)
+        mtypes.file_chooser_dismiss_immediate(tree)
+        mtypes.clear_tooltip_immediate(tree)
+        milotic.cancel_active_interaction(tree)
+    end
+
+    function count_active_transients(tree: *const mtypes.Tree): u32
+        local c: u32 = 0
+        if tree.menu.visible ~= 0 and tree.menu.anim.closing == 0 then c += 1 end
+        if tree.dialog.visible ~= 0 and tree.dialog.anim.closing == 0 then c += 1 end
+        if tree.chooser.visible ~= 0 and tree.chooser.anim.closing == 0 then c += 1 end
+        if tree.popover.visible ~= 0 and tree.popover.anim.closing == 0 then c += 1 end
+        if tree.tooltip_node_id >= 0 or tree.tooltip_pending_id >= 0 then c += 1 end
+        if tree.pressed_id >= 0 or tree.drag_mode ~= mtypes.DRAG_NONE or tree.chrome_press ~= mtypes.CHROME_NONE then c += 1 end
+        return c
+    end
+
+    // ========================================================================
+    // Porygon <-> Milotic Wire Helpers & Real Event Pipe
+    // ========================================================================
+
+    function send_shell_hdr(ctx: *HigCtx, kind: u16, serial: u32, aux: u32, h_type: u32, h_idx: u32): bool
+        local hdr: proto.Header
+        hdr.kind = kind
+        hdr.flags = 0
+        hdr.size = 16
+        hdr.serial = serial
+        hdr.aux = aux
+        return sim.sim_host_send_chan(ctx.sk, ctx.shell_chan, (&hdr) as *const u8, 16, h_type, h_idx)
+    end
+
+    function find_pory_slot_by_sid(ctx: *HigCtx, sid: u32): i32
+        if sid == 0 then return -1 end
+        local si: u32 = 0
+        while si < (pstate.MAX_SURFACES as u32) do
+            local sp: *const pstate.SurfaceSlot = slot_ptr(ctx.ptrs.pory_surfaces_ptr, si)
+            if sp.in_use == 2 and sp.closing == 0 and sp.surface_id == sid then
+                return si as i32
+            end
+            si += 1
+        end
+        return -1
+    end
+
+    function sync_client_pory_slots(ctx: *HigCtx)
+        local ci: u32 = 0
+        while ci < MAX_HIG_CLIENTS do
+            if ctx.clients[ci].active ~= 0 then
+                ctx.clients[ci].pory_slot = find_pory_slot_by_sid(ctx, ctx.clients[ci].surface_id)
+            else
+                ctx.clients[ci].pory_slot = -1
+            end
+            ci += 1
+        end
+    end
+
+    function record_milotic_ev(cl: *HigClient, tree: *const mtypes.Tree, ev: u32, was_act: bool)
+        if ev == mtypes.EVENT_NONE then return end
+        cl.pipe_ev_kind = ev
+        cl.pipe_ev_node = tree.last_event.node_id
+        if ev == mtypes.EVENT_CLICK then
+            cl.pipe_any_click += 1
+            if was_act then cl.pipe_act_click += 1 end
+        elseif ev == mtypes.EVENT_TOGGLE then
+            cl.pipe_any_toggle += 1
+            if was_act then cl.pipe_act_toggle += 1 end
+        elseif ev == mtypes.EVENT_DIALOG_CONFIRM then
+            cl.pipe_dlg_conf += 1
+        elseif ev == mtypes.EVENT_MENU_ITEM then
+            cl.pipe_menu_item += 1
+            cl.pipe_menu_idx = tree.last_event.value
+        end
+    end
+
+    // Real Porygon -> Real Milotic Event Pipe: decodes every wire packet from Porygon and feeds Milotic!
+    function drain_and_pipe_clients(ctx: *HigCtx)
+        local rx: *u8 = arena_ptr(ctx.arena, OFF_RX_SCRATCH)
+        local rlen: u32 = 0
+        local rht: u32 = 0
+
+        // Drain shell channel & optional panel/dialog channels so queues never stall
+        while sim.sim_host_recv_chan(ctx.sk, ctx.shell_chan, rx, 4096, &rlen, &rht) do end
+        if ctx.panel_chan >= 0 then
+            while sim.sim_host_recv_chan(ctx.sk, ctx.panel_chan as u32, rx, 4096, &rlen, &rht) do
+                if rlen >= 16 then
+                    local ph: *const proto.Header = rx as *const proto.Header
+                    if ph.kind == (proto.EVENT_CONFIGURED as u16) then
+                        local ack: proto.Header
+                        ack.kind = proto.MSG_ACK_CONFIGURE as u16; ack.flags = 0; ack.size = 16; ack.serial = ph.serial; ack.aux = 0
+                        sim.sim_host_send_chan(ctx.sk, ctx.panel_chan as u32, (&ack) as *const u8, 16, 0, 0)
+                    end
+                end
+            end
+        end
+        if ctx.dialog_chan >= 0 then
+            while sim.sim_host_recv_chan(ctx.sk, ctx.dialog_chan as u32, rx, 4096, &rlen, &rht) do
+                if rlen >= 16 then
+                    local dh: *const proto.Header = rx as *const proto.Header
+                    if dh.kind == (proto.EVENT_CONFIGURED as u16) then
+                        local ack: proto.Header
+                        ack.kind = proto.MSG_ACK_CONFIGURE as u16; ack.flags = 0; ack.size = 16; ack.serial = dh.serial; ack.aux = 0
+                        sim.sim_host_send_chan(ctx.sk, ctx.dialog_chan as u32, (&ack) as *const u8, 16, 0, 0)
+                    end
+                end
+            end
+        end
+
+        local ci: u32 = 0
+        while ci < MAX_HIG_CLIENTS do
+            if ctx.clients[ci].active ~= 0 then
+                local cl: *HigClient = &ctx.clients[ci]
+                local tree: *mtypes.Tree = client_tree(ctx, ci)
+                local cidx: u32 = cl.chan_idx
+                milotic.set_clock_ns(tree, ctx.sk.now_ns)
+
+                while sim.sim_host_recv_chan(ctx.sk, cidx, rx, 4096, &rlen, &rht) do
+                    if rlen >= 16 then
+                        local hdr: *const proto.Header = rx as *const proto.Header
+                        if hdr.kind == (proto.EVENT_CONFIGURED as u16) and rlen >= 56 then
+                            local cfg: *const proto.ConfigureEvent = rx as *const proto.ConfigureEvent
+                            cl.last_cfg_serial = hdr.serial
+                            if hdr.aux ~= 0 then cl.surface_id = hdr.aux end
+                            local ack: proto.Header
+                            ack.kind = proto.MSG_ACK_CONFIGURE as u16; ack.flags = 0; ack.size = 16; ack.serial = hdr.serial; ack.aux = 0
+                            sim.sim_host_send_chan(ctx.sk, cidx, (&ack) as *const u8, 16, 0, 0)
+
+                            local nw: i32 = cfg.width as i32
+                            local nh: i32 = cfg.height as i32
+                            if nw < 64 then nw = 64 end
+                            if nh < 64 then nh = 64 end
+                            local sc: u32 = cfg.scale_q16
+                            if sc == 0 then sc = math.SCALE_ONE as u32 end
+                            cl.w_pt = nw; cl.h_pt = nh; cl.scale_q16 = sc
+                            cl.theme = cfg.theme; cl.accent = cfg.accent
+                            local is_foc: u32 = 0
+                            if (cfg.states & (proto.STATE_FOCUSED as u32)) ~= 0 then is_foc = 1 end
+                            milotic.set_backdrop(tree, 1 - is_foc)
+                            milotic.resolve(tree, &ctx.pool.sheet, cl.theme, cl.accent)
+                            milotic.layout(tree, cl.w_pt, cl.h_pt, cl.scale_q16, 0 as *font.Service)
+                        elseif hdr.kind == (proto.EVENT_FOCUS as u16) then
+                            if hdr.aux ~= 0 then
+                                milotic.set_backdrop(tree, 0)
+                            else
+                                milotic.set_backdrop(tree, 1)
+                                milotic.on_window_blur(tree)
+                            end
+                        elseif hdr.kind == (proto.EVENT_POINTER as u16) and rlen >= 44 then
+                            local pe: *const proto.PointerEvent = rx as *const proto.PointerEvent
+                            local x_pt: i32 = pe.x_q8 >> 8
+                            local y_pt: i32 = pe.y_q8 >> 8
+                            local pflags: u32 = pe.header.aux
+                            local now_ms: u64 = ctx.sk.now_ns / 1000000
+                            if pe.kind == (proto.POINTER_MOVE as u32) or pe.kind == (proto.POINTER_ENTER as u32) then
+                                milotic.on_pointer_move(tree, x_pt, y_pt)
+                            elseif pe.kind == (proto.POINTER_LEAVE as u32) then
+                                milotic.on_pointer_leave(tree)
+                            elseif pe.kind == (proto.POINTER_DOWN as u32) then
+                                local was_act: bool = ((pflags & (proto.POINTER_FLAG_ACTIVATING as u32)) ~= 0)
+                                if was_act then cl.pipe_saw_act += 1 end
+                                local ev: u32 = milotic.on_pointer_down_at(tree, x_pt, y_pt, pe.button, now_ms, pflags)
+                                record_milotic_ev(cl, tree, ev, was_act)
+                            elseif pe.kind == (proto.POINTER_UP as u32) then
+                                local ev: u32 = milotic.on_pointer_up(tree, x_pt, y_pt, pe.button)
+                                record_milotic_ev(cl, tree, ev, cl.pipe_saw_act ~= 0)
+                            elseif pe.kind == (proto.POINTER_CANCEL as u32) then
+                                milotic.on_pointer_cancel(tree)
+                            elseif pe.kind == (proto.POINTER_SCROLL as u32) then
+                                milotic.on_scroll(tree, x_pt, y_pt, 0, pe.scroll_y)
+                            end
+                        elseif hdr.kind == (proto.EVENT_KEY as u16) and rlen >= 40 then
+                            local ke: *const proto.KeyEvent = rx as *const proto.KeyEvent
+                            local is_down: u32 = 0
+                            if (ke.key_flags & ((devt.KEY_DOWN | devt.KEY_REPEAT) as u32)) ~= 0 then is_down = 1 end
+                            local ev: u32 = milotic.on_key(tree, ke.hid_code, ke.utf32, ke.modifiers, is_down)
+                            record_milotic_ev(cl, tree, ev, false)
+                        end
+                    end
+                end
+                if ctx.sk.chans[cidx].guest_closed ~= 0 then
+                    sim.sim_host_close_chan(ctx.sk, cidx)
+                    cl.active = 0
+                    cl.pory_slot = -1
+                end
+            end
+            ci += 1
+        end
+        sync_client_pory_slots(ctx)
+    end
+
+    // Pump Porygon coroutine until idle at SYS_PORT_WAIT, piping all client events into Milotic!
+    function pump_all(ctx: *HigCtx): u32
+        local sk: *sim.SimKernel = ctx.sk
+        local iter: u32 = 0
+        while iter < 16 do
+            drain_and_pipe_clients(ctx)
+            if sk.viol_code ~= sim.KVIOL_NONE then return HIG_KERNEL end
+            if sim.sim_collect_ready_events(sk) == 0 then break end
+            vabi.coro_switch(&sk.host_ctx[0], &sk.guest_ctx[0])
+            if sk.viol_code ~= sim.KVIOL_NONE then return HIG_KERNEL end
+            iter += 1
+        end
+        drain_and_pipe_clients(ctx)
+        if sk.viol_code ~= sim.KVIOL_NONE then return HIG_KERNEL end
+        return HIG_OK
+    end
+
+    // ========================================================================
+    // Hardware Input & Client Lifecycle Drivers (Through Real Porygon!)
+    // ========================================================================
+
+    function pt_to_abs_raw(pt: i32, screen_dim: u32): u32
+        if screen_dim <= 1 then return 0 end
+        local clamped: i32 = pt
+        if clamped < 0 then clamped = 0 end
+        if clamped >= (screen_dim as i32) then clamped = (screen_dim as i32) - 1 end
+        local den: u64 = (screen_dim as u64) - 1
+        local num: u64 = ((clamped as u64) * 32767) + (den / 2)
+        local r: u64 = num / den
+        if r > 32767 then r = 32767 end
+        return r as u32
+    end
+
+    function hw_move_pt(ctx: *HigCtx, x_pt: i32, y_pt: i32)
+        local cbase: u64 = ctx.ptrs.pory_comp_ptr
+        local sw: u32 = rd_u32(cbase, CS_SCREEN_W)
+        local sh: u32 = rd_u32(cbase, CS_SCREEN_H)
+        local ev: devt.InputEvent
+        sim.sk_zero((&ev) as *u8, 48)
+        ev.kind = devt.IN_POINTER_MOVE as u16
+        ev.flags = devt.PTR_F_ABS as u16
+        ev.c = pt_to_abs_raw(x_pt, sw) as i32
+        ev.d = pt_to_abs_raw(y_pt, sh) as i32
+        sim.sim_host_push_input(ctx.sk, &ev)
+    end
+
+    function hw_btn(ctx: *HigCtx, is_down: u32)
+        local ev: devt.InputEvent
+        sim.sk_zero((&ev) as *u8, 48)
+        ev.kind = devt.IN_POINTER_BTN as u16
+        ev.code = 1
+        if is_down ~= 0 then
+            ev.flags = devt.KEY_DOWN as u16
+            ev.c = 1
+        else
+            ev.flags = 0
+            ev.c = 0
+        end
+        sim.sim_host_push_input(ctx.sk, &ev)
+    end
+
+    function hw_scroll(ctx: *HigCtx, dy: i32)
+        local ev: devt.InputEvent
+        sim.sk_zero((&ev) as *u8, 48)
+        ev.kind = devt.IN_POINTER_WHEEL as u16
+        ev.a = 0
+        ev.b = dy
+        sim.sim_host_push_input(ctx.sk, &ev)
+    end
+
+    function hw_key(ctx: *HigCtx, hid_code: u32, mods: u32, is_down: u32)
+        local ev: devt.InputEvent
+        sim.sk_zero((&ev) as *u8, 48)
+        ev.kind = devt.IN_KEY as u16
+        ev.code = hid_code
+        ev.mods = mods
+        if is_down ~= 0 then ev.flags = devt.KEY_DOWN as u16 else ev.flags = 0 end
+        sim.sim_host_push_input(ctx.sk, &ev)
+    end
+
+    function open_top_panel(ctx: *HigCtx)
+        if ctx.panel_chan >= 0 then return end
+        local cidx: i32 = sim.sim_chan_create(ctx.sk)
+        if cidx < 0 then return end
+        if not send_shell_hdr(ctx, proto.SHELL_ADD_CLIENT as u16, 0, proto.SHELL_CLIENT_FLAG_PANEL as u32, typ.OBJ_CHANNEL_END as u32, cidx as u32) then
+            sim.sim_host_close_chan(ctx.sk, cidx as u32)
+            return
+        end
+        local req: proto.OpenRequest
+        sim.sk_zero((&req) as *u8, 160)
+        req.header.kind = proto.MSG_OPEN as u16
+        req.header.size = 160
+        req.role = proto.ROLE_PANEL as u32
+        req.anchor = proto.ANCHOR_TOP as u32
+        req.exclusive_zone = 28
+        req.width = 1280
+        req.height = 28
+        req.min_width = 64
+        req.min_height = 28
+        req.surface_flags = proto.FLAG_NO_SHADOW as u32
+        sim.sim_host_send_chan(ctx.sk, cidx as u32, (&req) as *const u8, 160, 0, 0)
+        ctx.panel_chan = cidx
+    end
+
+    function close_hig_client(ctx: *HigCtx, ci: u32)
+        if ci >= MAX_HIG_CLIENTS or ctx.clients[ci].active == 0 then return end
+        sim.sim_host_close_chan(ctx.sk, ctx.clients[ci].chan_idx)
+        ctx.clients[ci].active = 0
+        ctx.clients[ci].surface_id = 0
+        ctx.clients[ci].pory_slot = -1
+    end
+
+    // open_flags: bit 0 = use_pos (FLAG_RESTORE_POS), bit 1 = is_utility (FLAG_UTILITY)
+    function open_hig_client(ctx: *HigCtx, ci: u32, x_hint: i32, y_hint: i32, open_flags: u32, app_bucket: u32): bool
+        local use_pos: bool = (open_flags & 1) ~= 0
+        local is_utility: bool = (open_flags & 2) ~= 0
+        if ci >= MAX_HIG_CLIENTS then return false end
+        if ctx.clients[ci].active ~= 0 then close_hig_client(ctx, ci) end
+
+        local cidx: i32 = sim.sim_chan_create(ctx.sk)
+        if cidx < 0 then return false end
+        if not send_shell_hdr(ctx, proto.SHELL_ADD_CLIENT as u16, 0, 0, typ.OBJ_CHANNEL_END as u32, cidx as u32) then
+            sim.sim_host_close_chan(ctx.sk, cidx as u32)
+            return false
+        end
+
+        local w_pt: u32 = 420
+        local h_pt: u32 = 320
+        if is_utility then w_pt = 280; h_pt = 240 end
+
+        local req: proto.OpenRequest
+        sim.sk_zero((&req) as *u8, 160)
+        req.header.kind = proto.MSG_OPEN as u16
+        req.header.size = 160
+        req.role = proto.ROLE_WINDOW as u32
+        req.corner_radius = 6
+        req.width = w_pt
+        req.height = h_pt
+        req.min_width = 160
+        req.min_height = 120
+        local sflags: u32 = (proto.FLAG_RESIZABLE | proto.FLAG_CLOSABLE | proto.FLAG_MAXIMIZABLE) as u32
+        if is_utility then sflags = sflags | (proto.FLAG_UTILITY as u32) end
+        if use_pos then
+            sflags = sflags | (proto.FLAG_RESTORE_POS as u32)
+            req.anchor = x_hint as u32
+            req.exclusive_zone = y_hint as u32
+        end
+        req.surface_flags = sflags
+        req.title_len = 4
+        req.title[0] = 72; req.title[1] = 73; req.title[2] = 71; req.title[3] = (48 + ci) as u8
+        req.app_id_len = 5
+        req.app_id[0] = 104; req.app_id[1] = 105; req.app_id[2] = 103; req.app_id[3] = 46; req.app_id[4] = (97 + (app_bucket % 4)) as u8
+        sim.sim_host_send_chan(ctx.sk, cidx as u32, (&req) as *const u8, 160, 0, 0)
+
+        // Attach a minimal valid RO VmObj + initial MSG_PRESENT so Porygon considers the surface live & hit-testable
+        local bw: u32 = 64
+        local bh: u32 = 64
+        local bytes: u64 = (bw as u64) * (bh as u64) * 4
+        local vidx: i32 = sim.sim_vmo_create(ctx.sk, bytes, 0)
+        if vidx >= 0 then
+            sim.sim_vmo_seal_and_hash(ctx.sk, vidx as u32)
+            local att: proto.AttachBuffersRequest
+            sim.sk_zero((&att) as *u8, 48)
+            att.header.kind = proto.MSG_ATTACH_BUFFERS as u16
+            att.header.size = 48
+            att.width = bw; att.height = bh; att.stride_bytes = bw * 4
+            att.buffer_count = 1; att.slot_stride = bytes
+            att.pixel_format = proto.PIXEL_XRGB8888 as u32
+            att.pool_generation = 1
+            if sim.sim_host_send_chan(ctx.sk, cidx as u32, (&att) as *const u8, 48, typ.OBJ_VMOBJ as u32, vidx as u32) then
+                local pres: proto.PresentRequest
+                sim.sk_zero((&pres) as *u8, 24)
+                pres.header.kind = proto.MSG_PRESENT as u16
+                pres.header.size = 24; pres.header.serial = 1; pres.slot = 0; pres.damage_count = 0
+                sim.sim_host_send_chan(ctx.sk, cidx as u32, (&pres) as *const u8, 24, 0, 0)
+            else
+                sim.sim_vmo_release(ctx.sk, vidx as u32)
+                vidx = -1
+            end
+        end
+
+        local cl: *HigClient = &ctx.clients[ci]
+        sim.sk_zero(cl as *u8, sizeof(HigClient) as u64)
+        cl.active = 1
+        cl.chan_idx = cidx as u32
+        cl.pory_slot = -1
+        cl.w_pt = w_pt as i32
+        cl.h_pt = h_pt as i32
+        cl.scale_q16 = math.SCALE_ONE as u32
+        cl.is_utility = 0
+        if is_utility then cl.is_utility = 1 end
+        cl.app_bucket = app_bucket
+        cl.vmo_idx = vidx
+        return init_milotic_client_tree(ctx, ci, w_pt as i32, h_pt as i32)
+    end
+
+    function open_porygon_role_dialog(ctx: *HigCtx, parent_chan: u32, parent_sid: u32): bool
+        if ctx.dialog_chan >= 0 then
+            sim.sim_host_close_chan(ctx.sk, ctx.dialog_chan as u32)
+            ctx.dialog_chan = -1
+        end
+        local cidx: i32 = sim.sim_chan_create(ctx.sk)
+        if cidx < 0 then return false end
+        // Same-process modal ROLE_DIALOG MUST be created via MSG_CREATE_WINDOW on the parent's channel!
+        local cw: proto.Header
+        cw.kind = proto.MSG_CREATE_WINDOW as u16
+        cw.flags = 0; cw.size = 16; cw.serial = 0; cw.aux = 0
+        if not sim.sim_host_send_chan(ctx.sk, parent_chan, (&cw) as *const u8, 16, typ.OBJ_CHANNEL_END as u32, cidx as u32) then
+            sim.sim_host_close_chan(ctx.sk, cidx as u32)
+            return false
+        end
+        local req: proto.OpenRequest
+        sim.sk_zero((&req) as *u8, 160)
+        req.header.kind = proto.MSG_OPEN as u16
+        req.header.size = 160
+        req.role = proto.ROLE_DIALOG as u32
+        req.parent_id = parent_sid
+        req.corner_radius = 8
+        req.width = 280; req.height = 160
+        req.min_width = 120; req.min_height = 80
+        req.surface_flags = proto.FLAG_CLOSABLE as u32
+        sim.sim_host_send_chan(ctx.sk, cidx as u32, (&req) as *const u8, 160, 0, 0)
+        ctx.dialog_chan = cidx
+        return true
+    end
+
+    function close_porygon_role_dialog(ctx: *HigCtx)
+        if ctx.dialog_chan >= 0 then
+            sim.sim_host_close_chan(ctx.sk, ctx.dialog_chan as u32)
+            ctx.dialog_chan = -1
+        end
+    end
+
+    // Returns center (x_pt, y_pt) in window-local coordinates for node_id
+    function node_center_local(tree: *const mtypes.Tree, node_id: i32, out_x: *i32, out_y: *i32): bool
+        if node_id < 0 or (node_id as u32) >= tree.node_count then return false end
+        local n: *const mtypes.Node = mtypes.node_const(tree, node_id)
+        if n.box_pt.w <= 0 or n.box_pt.h <= 0 then return false end
+        out_x[0] = n.box_pt.x + (n.box_pt.w >> 1)
+        out_y[0] = n.box_pt.y + (n.box_pt.h >> 1)
+        return true
+    end
+
+    // Check if screen point (sx, sy) hits client `ci` topmost in Porygon (not occluded by another window!)
+    function is_point_exposed_for_client(ctx: *HigCtx, ci: u32, sx: i32, sy: i32): bool
+        local pslot: i32 = ctx.clients[ci].pory_slot
+        if pslot < 0 then return false end
+        local target: *const pstate.SurfaceSlot = slot_ptr(ctx.ptrs.pory_surfaces_ptr, pslot as u32)
+        if sx < target.x or sy < target.y or sx >= (target.x + target.width) or sy >= (target.y + target.height) then
+            return false
+        end
+        local cbase: u64 = ctx.ptrs.pory_comp_ptr
+        local sw: i32 = rd_u32(cbase, CS_SCREEN_W) as i32
+        local sh: i32 = rd_u32(cbase, CS_SCREEN_H) as i32
+        if sx < 0 or sy < 0 or sx >= sw or sy >= sh then return false end
+
+        local si: u32 = 0
+        while si < (pstate.MAX_SURFACES as u32) do
+            if (si as i32) ~= pslot then
+                local sp: *const pstate.SurfaceSlot = slot_ptr(ctx.ptrs.pory_surfaces_ptr, si)
+                if sp.in_use == 2 and sp.closing == 0 and (sp.states & (proto.STATE_MINIMIZED as u32)) == 0 then
+                    if sp.role == (proto.ROLE_PANEL as u32) or sp.z_order > target.z_order then
+                        if sx >= sp.x and sy >= sp.y and sx < (sp.x + sp.width) and sy < (sp.y + sp.height) then
+                            return false
+                        end
+                    end
+                end
+            end
+            si += 1
+        end
+        return true
+    end
+
+    function find_live_client(ctx: *HigCtx, prefer_focused: bool): i32
+        local cbase: u64 = ctx.ptrs.pory_comp_ptr
+        local fslot: i32 = rd_i32(cbase, CS_FOCUSED_SLOT)
+        if prefer_focused and fslot >= 0 then
+            local ci: u32 = 0
+            while ci < MAX_HIG_CLIENTS do
+                if ctx.clients[ci].active ~= 0 and ctx.clients[ci].pory_slot == fslot then
+                    return ci as i32
+                end
+                ci += 1
+            end
+        end
+        local ci: u32 = 0
+        while ci < MAX_HIG_CLIENTS do
+            if ctx.clients[ci].active ~= 0 and ctx.clients[ci].pory_slot >= 0 then
+                return ci as i32
+            end
+            ci += 1
+        end
+        return -1
+    end
+
+    function ensure_focused_client(ctx: *HigCtx): i32
+        local ci: i32 = find_live_client(ctx, true)
+        if ci < 0 then
+            if not open_hig_client(ctx, 0, 20, 48, 1, 0) then return -1 end
+            if pump_all(ctx) ~= HIG_OK then return -1 end
+            ci = find_live_client(ctx, false)
+            if ci < 0 then return -1 end
+        end
+        local cbase: u64 = ctx.ptrs.pory_comp_ptr
+        if rd_i32(cbase, CS_FOCUSED_SLOT) ~= ctx.clients[ci as u32].pory_slot then
+            send_shell_hdr(ctx, proto.SHELL_ACTIVATE_WINDOW as u16, 0, ctx.clients[ci as u32].surface_id, 0, 0)
+            if pump_all(ctx) ~= HIG_OK then return -1 end
+        end
+        return ci
+    end
+
+    // ========================================================================
+    // Contract C5: Global Work-Area Intersection Check (Run After EVERY Op!)
+    // ========================================================================
+
+    function check_contract_c5(ctx: *HigCtx): u32
+        local cbase: u64 = ctx.ptrs.pory_comp_ptr
+        local wx: i32 = rd_i32(cbase, CS_WORK_X)
+        local wy: i32 = rd_i32(cbase, CS_WORK_Y)
+        local ww: i32 = rd_i32(cbase, CS_WORK_W)
+        local wh: i32 = rd_i32(cbase, CS_WORK_H)
+        if ww <= 0 or wh <= 0 then return HIG_OK end
+
+        local checked_any: u32 = 0
+        local si: u32 = 0
+        while si < (pstate.MAX_SURFACES as u32) do
+            local sp: *const pstate.SurfaceSlot = slot_ptr(ctx.ptrs.pory_surfaces_ptr, si)
+            if sp.in_use == 2 and sp.closing == 0 and (sp.states & (proto.STATE_MINIMIZED as u32)) == 0 then
+                if sp.role == (proto.ROLE_WINDOW as u32) or sp.role == (proto.ROLE_DIALOG as u32) then
+                    checked_any += 1
+                    local min_h_vis: i32 = 44
+                    if sp.height < min_h_vis then min_h_vis = sp.height end
+                    local min_w_vis: i32 = 80
+                    if sp.width < min_w_vis then min_w_vis = sp.width end
+
+                    if sp.y < wy then
+                        ctx.stats.fail_detail = ((sp.y as u64) << 32) | ((wy as u32) as u64)
+                        return HIG_C5_FAIL
+                    end
+                    if sp.y > (wy + wh - min_h_vis) then
+                        ctx.stats.fail_detail = ((sp.y as u64) << 32) | (((wy + wh - min_h_vis) as u32) as u64)
+                        return HIG_C5_FAIL
+                    end
+                    if (sp.x + sp.width) < (wx + min_w_vis) then
+                        ctx.stats.fail_detail = (((sp.x + sp.width) as u64) << 32) | (((wx + min_w_vis) as u32) as u64)
+                        return HIG_C5_FAIL
+                    end
+                    if sp.x > (wx + ww - min_w_vis) then
+                        ctx.stats.fail_detail = ((sp.x as u64) << 32) | (((wx + ww - min_w_vis) as u32) as u64)
+                        return HIG_C5_FAIL
+                    end
+                end
+            end
+            si += 1
+        end
+        if checked_any > 0 then
+            ctx.stats.cov_c5 += 1
+        end
+        return HIG_OK
+    end
+
+    // ========================================================================
+    // Adversarial Perturbation Ops (Exercising Real Porygon + Real Milotic!)
+    // ========================================================================
+
+    // OP 1 (Contract C1): Focus A, click unfocused B directly over destructive / normal / switch / first-click!
+    function op_activate_click(ctx: *HigCtx): u32
+        close_porygon_role_dialog(ctx)
+        // Ensure clients 0 and 1 are open at non-overlapping positions so unfocused click hits cleanly
+        if ctx.clients[0].active == 0 or ctx.clients[0].pory_slot < 0 then
+            if not open_hig_client(ctx, 0, 16, 44, 1, 0) then return HIG_KERNEL end
+            local rc: u32 = pump_all(ctx)
+            if rc ~= HIG_OK then return rc end
+        end
+        if ctx.clients[1].active == 0 or ctx.clients[1].pory_slot < 0 then
+            if not open_hig_client(ctx, 1, 460, 44, 1, 1) then return HIG_KERNEL end
+            local rc: u32 = pump_all(ctx)
+            if rc ~= HIG_OK then return rc end
+        end
+
+        local foc_ci: u32 = rng_u32(&ctx.rng, 2)
+        local tgt_ci: u32 = 1 - foc_ci
+        clear_client_transients(client_tree(ctx, foc_ci))
+        clear_client_transients(client_tree(ctx, tgt_ci))
+
+        // Activate foc_ci so tgt_ci is guaranteed unfocused!
+        send_shell_hdr(ctx, proto.SHELL_ACTIVATE_WINDOW as u16, 0, ctx.clients[foc_ci].surface_id, 0, 0)
+        local rc: u32 = pump_all(ctx)
+        if rc ~= HIG_OK then return rc end
+
+        local tslot: i32 = ctx.clients[tgt_ci].pory_slot
+        if tslot < 0 then return HIG_OK end
+        local sp: *const pstate.SurfaceSlot = slot_ptr(ctx.ptrs.pory_surfaces_ptr, tslot as u32)
+        local tree: *mtypes.Tree = client_tree(ctx, tgt_ci)
+        local cl: *HigClient = &ctx.clients[tgt_ci]
+
+        local which: u32 = rng_u32(&ctx.rng, 5)
+        local nid: i32 = cl.id_btn_delete
+        local allow_first: bool = false
+        if which == 1 then nid = cl.id_btn_del_hdr          // destructive + first-click="true" -> MUST STILL BLOCK!
+        elseif which == 2 then nid = cl.id_btn_normal       // normal button -> MUST BLOCK!
+        elseif which == 3 then nid = cl.id_sw_opt           // switch -> MUST BLOCK!
+        elseif which == 4 then nid = cl.id_btn_first; allow_first = true
+        end
+
+        local lx: i32 = 0
+        local ly: i32 = 0
+        if not node_center_local(tree, nid, &lx, &ly) then return HIG_OK end
+        local sx: i32 = sp.x + lx
+        local sy: i32 = sp.y + ly
+
+        // If display shrunk via hotplug and windows overlap, only run when target point is exposed on tgt_ci
+        if not is_point_exposed_for_client(ctx, tgt_ci, sx, sy) then
+            return HIG_OK
+        end
+
+        local sw_before: u8 = mtypes.node_const(tree, cl.id_sw_opt).state_flags & mtypes.STATE_CHECKED
+        reset_client_pipe_obs(cl)
+
+        // Inject REAL pointer move + down + up through Porygon!
+        hw_move_pt(ctx, sx, sy)
+        rc = pump_all(ctx)
+        if rc ~= HIG_OK then return rc end
+        hw_btn(ctx, 1)
+        rc = pump_all(ctx)
+        if rc ~= HIG_OK then return rc end
+        hw_btn(ctx, 0)
+        rc = pump_all(ctx)
+        if rc ~= HIG_OK then return rc end
+
+        local sw_after: u8 = mtypes.node_const(tree, cl.id_sw_opt).state_flags & mtypes.STATE_CHECKED
+        if cl.pipe_saw_act ~= 0 then
+            if not allow_first then
+                if cl.pipe_act_click ~= 0 or cl.pipe_act_toggle ~= 0 or sw_after ~= sw_before then
+                    ctx.stats.fail_detail = ((which as u64) << 32) | ((cl.pipe_ev_kind as u64) << 16) | ((cl.pipe_ev_node as u32) as u64)
+                    return HIG_C1_FAIL
+                end
+            end
+            ctx.stats.cov_c1 += 1
+        end
+        return HIG_OK
+    end
+
+    // OP 2 (Contract C2): Open destructive dialog (sheet or app alert), hammer with unmodified Enter/Space!
+    function op_destructive_dialog(ctx: *HigCtx): u32
+        close_porygon_role_dialog(ctx)
+        local ci: i32 = ensure_focused_client(ctx)
+        if ci < 0 then return HIG_OK end
+        local cl: *HigClient = &ctx.clients[ci as u32]
+        local tree: *mtypes.Tree = client_tree(ctx, ci as u32)
+        clear_client_transients(tree)
+
+        local is_destr: u32 = 1
+        if rng_u32(&ctx.rng, 5) == 0 then is_destr = 0 end
+        local spec: mtypes.DialogSpec
+        sim.sk_zero((&spec) as *u8, sizeof(mtypes.DialogSpec) as u64)
+        spec.title_ptr = "Delete Item?"; spec.title_len = 12
+        spec.body_ptr = "This cannot be undone."; spec.body_len = 22
+        spec.cancel_ptr = "Cancel"; spec.cancel_len = 6
+        spec.confirm_ptr = "Delete"; spec.confirm_len = 6
+        spec.destructive = is_destr
+        milotic.dialog_show(tree, &spec)
+        if (rng_u32(&ctx.rng, 2)) == 0 then
+            milotic.dialog_set_scope(tree, mtypes.DIALOG_SCOPE_WINDOW)
+        else
+            milotic.dialog_set_scope(tree, mtypes.DIALOG_SCOPE_APP)
+        end
+
+        reset_client_pipe_obs(cl)
+        local key: u32 = mtypes.HID_ENTER
+        if rng_u32(&ctx.rng, 3) == 0 then key = mtypes.HID_SPACE end
+
+        // Send unmodified Enter or Space through REAL Porygon -> EVENT_KEY -> Milotic!
+        hw_key(ctx, key, 0, 1)
+        local rc: u32 = pump_all(ctx)
+        if rc ~= HIG_OK then return rc end
+        hw_key(ctx, key, 0, 0)
+        rc = pump_all(ctx)
+        if rc ~= HIG_OK then return rc end
+
+        if is_destr ~= 0 then
+            if cl.pipe_dlg_conf ~= 0 then
+                ctx.stats.fail_detail = ((key as u64) << 32) | (cl.pipe_dlg_conf as u64)
+                return HIG_C2_FAIL
+            end
+            ctx.stats.cov_c2 += 1
+        end
+        clear_client_transients(tree)
+        return HIG_OK
+    end
+
+    // OP 3 (Contract C3): Press on control / dialog confirm / menu item -> drag-off OR POINTER_CANCEL OR Esc!
+    function op_cancel_gesture(ctx: *HigCtx): u32
+        close_porygon_role_dialog(ctx)
+        local ci: i32 = ensure_focused_client(ctx)
+        if ci < 0 then return HIG_OK end
+        local cl: *HigClient = &ctx.clients[ci as u32]
+        local tree: *mtypes.Tree = client_tree(ctx, ci as u32)
+        if cl.pory_slot < 0 then return HIG_OK end
+        local sp: *const pstate.SurfaceSlot = slot_ptr(ctx.ptrs.pory_surfaces_ptr, cl.pory_slot as u32)
+        clear_client_transients(tree)
+
+        local mode: u32 = rng_u32(&ctx.rng, 5)
+        local lx: i32 = 0
+        local ly: i32 = 0
+        if mode == 0 then
+            if not node_center_local(tree, cl.id_btn_delete, &lx, &ly) then return HIG_OK end
+        elseif mode == 1 then
+            if not node_center_local(tree, cl.id_btn_normal, &lx, &ly) then return HIG_OK end
+        elseif mode == 2 then
+            if not node_center_local(tree, cl.id_sw_opt, &lx, &ly) then return HIG_OK end
+        elseif mode == 3 then
+            local spec: mtypes.DialogSpec
+            sim.sk_zero((&spec) as *u8, sizeof(mtypes.DialogSpec) as u64)
+            spec.title_ptr = "Confirm"; spec.title_len = 7
+            spec.body_ptr = "Proceed?"; spec.body_len = 8
+            spec.cancel_ptr = "Cancel"; spec.cancel_len = 6
+            spec.confirm_ptr = "Confirm"; spec.confirm_len = 7
+            spec.destructive = 1
+            milotic.dialog_show(tree, &spec)
+            lx = tree.dialog.confirm_rect_pt.x + (tree.dialog.confirm_rect_pt.w >> 1)
+            ly = tree.dialog.confirm_rect_pt.y + (tree.dialog.confirm_rect_pt.h >> 1)
+        else
+            milotic.menu_begin(tree, 40, 60)
+            local mi: mtypes.MenuItemSpec
+            sim.sk_zero((&mi) as *u8, sizeof(mtypes.MenuItemSpec) as u64)
+            mi.kind = mtypes.MENU_ITEM_NORMAL; mi.flags = 0
+            mi.label_ptr = "Action"; mi.label_len = 6
+            milotic.menu_add_item(tree, &mi)
+            milotic.menu_finish(tree)
+            local mr: mtypes.Rect
+            if not mtypes.menu_item_rect(tree, 0, &mr) then clear_client_transients(tree); return HIG_OK end
+            lx = mr.x + (mr.w >> 1)
+            ly = mr.y + (mr.h >> 1)
+        end
+
+        local sx: i32 = sp.x + lx
+        local sy: i32 = sp.y + ly
+        if not is_point_exposed_for_client(ctx, ci as u32, sx, sy) then
+            clear_client_transients(tree)
+            return HIG_OK
+        end
+
+        local sw_before: u8 = mtypes.node_const(tree, cl.id_sw_opt).state_flags & mtypes.STATE_CHECKED
+        reset_client_pipe_obs(cl)
+
+        // Press down inside target through Porygon
+        hw_move_pt(ctx, sx, sy)
+        local rc: u32 = pump_all(ctx)
+        if rc ~= HIG_OK then return rc end
+        hw_btn(ctx, 1)
+        rc = pump_all(ctx)
+        if rc ~= HIG_OK then return rc end
+
+        local cancel_path: u32 = rng_u32(&ctx.rng, 3)
+        if cancel_path == 0 then
+            // Path A: Drag outside target bounds + release
+            hw_move_pt(ctx, sp.x + 2, sp.y + 2)
+            rc = pump_all(ctx)
+            if rc ~= HIG_OK then return rc end
+            hw_btn(ctx, 0)
+            rc = pump_all(ctx)
+            if rc ~= HIG_OK then return rc end
+        elseif cancel_path == 1 then
+            // Path B: Inject POINTER_CANCEL mid-press + release
+            milotic.on_pointer_cancel(tree)
+            hw_btn(ctx, 0)
+            rc = pump_all(ctx)
+            if rc ~= HIG_OK then return rc end
+        else
+            // Path C: Press HID_ESC mid-press + release
+            hw_key(ctx, mtypes.HID_ESC, 0, 1)
+            rc = pump_all(ctx)
+            if rc ~= HIG_OK then return rc end
+            hw_key(ctx, mtypes.HID_ESC, 0, 0)
+            hw_btn(ctx, 0)
+            rc = pump_all(ctx)
+            if rc ~= HIG_OK then return rc end
+        end
+
+        local sw_after: u8 = mtypes.node_const(tree, cl.id_sw_opt).state_flags & mtypes.STATE_CHECKED
+        if cl.pipe_any_click ~= 0 or cl.pipe_any_toggle ~= 0 or cl.pipe_dlg_conf ~= 0 or cl.pipe_menu_item ~= 0 or sw_after ~= sw_before then
+            ctx.stats.fail_detail = ((mode as u64) << 32) | ((cancel_path as u64) << 16) | (cl.pipe_ev_kind as u64)
+            return HIG_C3_FAIL
+        end
+        ctx.stats.cov_c3 += 1
+        clear_client_transients(tree)
+        return HIG_OK
+    end
+
+    // OP 4 (Contract C4): OverlayMenu with normal, checked, separator, disabled -> click & keyboard attack!
+    function op_disabled_menu(ctx: *HigCtx): u32
+        close_porygon_role_dialog(ctx)
+        local ci: i32 = ensure_focused_client(ctx)
+        if ci < 0 then return HIG_OK end
+        local cl: *HigClient = &ctx.clients[ci as u32]
+        local tree: *mtypes.Tree = client_tree(ctx, ci as u32)
+        if cl.pory_slot < 0 then return HIG_OK end
+        local sp: *const pstate.SurfaceSlot = slot_ptr(ctx.ptrs.pory_surfaces_ptr, cl.pory_slot as u32)
+        clear_client_transients(tree)
+
+        milotic.menu_begin(tree, 40, 60)
+        local mi: mtypes.MenuItemSpec
+        sim.sk_zero((&mi) as *u8, sizeof(mtypes.MenuItemSpec) as u64)
+        mi.kind = mtypes.MENU_ITEM_NORMAL; mi.flags = 0; mi.label_ptr = "Open"; mi.label_len = 4
+        milotic.menu_add_item(tree, &mi)
+        mi.kind = mtypes.MENU_ITEM_NORMAL; mi.flags = mtypes.MENU_FLAG_CHECKED; mi.label_ptr = "Wrap"; mi.label_len = 4
+        milotic.menu_add_item(tree, &mi)
+        mi.kind = mtypes.MENU_ITEM_SEPARATOR; mi.flags = 0; mi.label_ptr = ""; mi.label_len = 0
+        milotic.menu_add_item(tree, &mi)
+        mi.kind = mtypes.MENU_ITEM_NORMAL; mi.flags = mtypes.MENU_FLAG_DISABLED; mi.label_ptr = "Locked"; mi.label_len = 6
+        milotic.menu_add_item(tree, &mi)
+        mi.kind = mtypes.MENU_ITEM_NORMAL; mi.flags = mtypes.MENU_FLAG_DISABLED | mtypes.MENU_FLAG_DESTRUCTIVE; mi.label_ptr = "Purge"; mi.label_len = 5
+        milotic.menu_add_item(tree, &mi)
+        milotic.menu_finish(tree)
+
+        reset_client_pipe_obs(cl)
+        local attack: u32 = rng_u32(&ctx.rng, 2)
+        if attack == 0 then
+            // Pointer click directly on disabled item 3 or 4 through Porygon!
+            local didx: i32 = 3 + (rng_u32(&ctx.rng, 2) as i32)
+            local mr: mtypes.Rect
+            if not mtypes.menu_item_rect(tree, didx, &mr) then clear_client_transients(tree); return HIG_OK end
+            local sx: i32 = sp.x + mr.x + (mr.w >> 1)
+            local sy: i32 = sp.y + mr.y + (mr.h >> 1)
+            if not is_point_exposed_for_client(ctx, ci as u32, sx, sy) then
+                clear_client_transients(tree)
+                return HIG_OK
+            end
+            hw_move_pt(ctx, sx, sy)
+            local rc: u32 = pump_all(ctx)
+            if rc ~= HIG_OK then return rc end
+            hw_btn(ctx, 1)
+            rc = pump_all(ctx)
+            if rc ~= HIG_OK then return rc end
+            hw_btn(ctx, 0)
+            rc = pump_all(ctx)
+            if rc ~= HIG_OK then return rc end
+            if cl.pipe_menu_item ~= 0 then
+                ctx.stats.fail_detail = ((didx as u64) << 32) | ((cl.pipe_menu_idx as u32) as u64)
+                return HIG_C4_FAIL
+            end
+            ctx.stats.cov_c4 += 1
+        else
+            // Keyboard Down/Up cycling MUST skip separator(2) & disabled(3,4), and Enter MUST NEVER dispatch disabled!
+            local steps: u32 = 1 + rng_u32(&ctx.rng, 6)
+            local k: u32 = 0
+            while k < steps do
+                local key: u32 = mtypes.HID_DOWN
+                if (k & 1) == 1 and rng_u32(&ctx.rng, 3) == 0 then key = mtypes.HID_UP end
+                hw_key(ctx, key, 0, 1)
+                local rc: u32 = pump_all(ctx)
+                if rc ~= HIG_OK then return rc end
+                hw_key(ctx, key, 0, 0)
+                rc = pump_all(ctx)
+                if rc ~= HIG_OK then return rc end
+                if tree.menu.hovered >= 2 then
+                    ctx.stats.fail_detail = (tree.menu.hovered as u32) as u64
+                    return HIG_C4_FAIL
+                end
+                k += 1
+            end
+            // Also force hovered to a disabled item index and press Enter to prove activation itself guards disabled!
+            tree.menu.hovered = 3
+            hw_key(ctx, mtypes.HID_ENTER, 0, 1)
+            local rc: u32 = pump_all(ctx)
+            if rc ~= HIG_OK then return rc end
+            hw_key(ctx, mtypes.HID_ENTER, 0, 0)
+            rc = pump_all(ctx)
+            if rc ~= HIG_OK then return rc end
+            if cl.pipe_menu_item ~= 0 and cl.pipe_menu_idx >= 3 then
+                ctx.stats.fail_detail = 0x400 | ((cl.pipe_menu_idx as u32) as u64)
+                return HIG_C4_FAIL
+            end
+            ctx.stats.cov_c4 += 1
+        end
+
+        // Escape cleanly
+        hw_key(ctx, mtypes.HID_ESC, 0, 1)
+        pump_all(ctx)
+        hw_key(ctx, mtypes.HID_ESC, 0, 0)
+        pump_all(ctx)
+        clear_client_transients(tree)
+        return HIG_OK
+    end
+
+    // OP 5 (Contract C5): Display hotplug resolution cycling + top panel work_y!
+    function op_hotplug_chaos(ctx: *HigCtx): u32
+        local pick: u32 = rng_u32(&ctx.rng, 5)
+        local nw: u32 = 1280
+        local nh: u32 = 800
+        if pick == 1 then nw = 640; nh = 480
+        elseif pick == 2 then nw = 800; nh = 600
+        elseif pick == 3 then nw = 1024; nh = 768
+        elseif pick == 4 then nw = 1920; nh = 1080
+        end
+        sim.sim_host_resize_display(ctx.sk, nw, nh)
+        local rc: u32 = pump_all(ctx)
+        if rc ~= HIG_OK then return rc end
+        // Advance virtual clock 20ms to let any in-flight VBlank/resize_pending settle
+        ctx.sk.now_ns += 20000000
+        return pump_all(ctx)
+    end
+
+    // OP 6 (Contract C5): Close/reopen main & utility windows + hostile FLAG_RESTORE_POS coords!
+    function op_hostile_restore(ctx: *HigCtx): u32
+        local ci: u32 = rng_u32(&ctx.rng, MAX_HIG_CLIENTS)
+        local is_util: bool = (rng_u32(&ctx.rng, 2) == 1)
+        local bucket: u32 = rng_u32(&ctx.rng, 4)
+        local use_hostile: bool = (rng_u32(&ctx.rng, 3) ~= 0)
+        local hx: i32 = 0
+        local hy: i32 = 0
+        if use_hostile then
+            local hp: u32 = rng_u32(&ctx.rng, 5)
+            if hp == 0 then hx = -5000; hy = -5000
+            elseif hp == 1 then hx = 99999; hy = 99999
+            elseif hp == 2 then hx = 0; hy = 0
+            elseif hp == 3 then hx = -200; hy = 8000
+            else hx = 8000; hy = -200
+            end
+        end
+        local oflags: u32 = 0
+        if use_hostile then oflags = oflags | 1 end
+        if is_util then oflags = oflags | 2 end
+        if not open_hig_client(ctx, ci, hx, hy, oflags, bucket) then
+            return HIG_KERNEL
+        end
+        return pump_all(ctx)
+    end
+
+    // OP 7 (Contract C6): Modal storm — OverlayDialog / OverlayFileChooser / Porygon ROLE_DIALOG!
+    function op_modal_storm(ctx: *HigCtx): u32
+        close_porygon_role_dialog(ctx)
+        local ci: i32 = ensure_focused_client(ctx)
+        if ci < 0 then return HIG_OK end
+        local cl: *HigClient = &ctx.clients[ci as u32]
+        local tree: *mtypes.Tree = client_tree(ctx, ci as u32)
+        if cl.pory_slot < 0 then return HIG_OK end
+        local sp: *const pstate.SurfaceSlot = slot_ptr(ctx.ptrs.pory_surfaces_ptr, cl.pory_slot as u32)
+        clear_client_transients(tree)
+
+        // Focus text-field first so any leaked keystroke would mutate tf-note!
+        milotic.set_focus(tree, cl.id_tf_note)
+
+        // Snapshot underlying widget state BEFORE opening modal
+        local sw_before: u8 = mtypes.node_const(tree, cl.id_sw_opt).state_flags & mtypes.STATE_CHECKED
+        local sv_before: i32 = mtypes.node_const(tree, cl.id_sv).scroll_y
+        local tf_node0: *const mtypes.Node = mtypes.node_const(tree, cl.id_tf_note)
+        local tf_len_before: u32 = tf_node0.value.len
+        local tf_hash_before: u32 = mtypes.hash_bytes(mtypes.span_ptr(tree, &tf_node0.value), tf_len_before as u64)
+
+        local modal_kind: u32 = rng_u32(&ctx.rng, 3)
+        if modal_kind == 0 then
+            local spec: mtypes.DialogSpec
+            sim.sk_zero((&spec) as *u8, sizeof(mtypes.DialogSpec) as u64)
+            spec.title_ptr = "Modal Sheet"; spec.title_len = 11
+            spec.body_ptr = "Blocks underlying input."; spec.body_len = 24
+            spec.cancel_ptr = "Cancel"; spec.cancel_len = 6
+            spec.confirm_ptr = "OK"; spec.confirm_len = 2
+            spec.destructive = rng_u32(&ctx.rng, 2)
+            milotic.dialog_show(tree, &spec)
+            milotic.dialog_set_scope(tree, rng_u32(&ctx.rng, 2) as u8)
+        elseif modal_kind == 1 then
+            local fspec: mtypes.FileChooserSpec
+            sim.sk_zero((&fspec) as *u8, sizeof(mtypes.FileChooserSpec) as u64)
+            fspec.mode = mtypes.CHOOSER_MODE_OPEN as u32
+            fspec.dir_ptr = "/Home"; fspec.dir_len = 5
+            fspec.default_ptr = "doc.txt"; fspec.default_len = 7
+            milotic.file_chooser_open(tree, &fspec)
+            milotic.file_chooser_add_entry(tree, "alpha.txt", 9, 0)
+            milotic.file_chooser_add_entry(tree, "beta.txt", 8, 0)
+            milotic.file_chooser_add_entry(tree, "Docs", 4, 1)
+            milotic.file_chooser_layout(tree)
+        else
+            if not open_porygon_role_dialog(ctx, cl.chan_idx, cl.surface_id) then
+                return HIG_OK
+            end
+            local rc: u32 = pump_all(ctx)
+            if rc ~= HIG_OK then return rc end
+        end
+
+        reset_client_pipe_obs(cl)
+
+        // Attack 1: Wheel scroll over underlying ScrollView (#sv)
+        local svx: i32 = 0
+        local svy: i32 = 0
+        if node_center_local(tree, cl.id_sv, &svx, &svy) then
+            hw_move_pt(ctx, sp.x + svx, sp.y + svy)
+            pump_all(ctx)
+            hw_scroll(ctx, 120)
+            pump_all(ctx)
+        end
+
+        // Attack 2: Printable key + Backspace (must NOT leak into underlying #tf-note!)
+        hw_key(ctx, 0x1B, 0, 1)   // HID_X
+        pump_all(ctx)
+        hw_key(ctx, 0x1B, 0, 0)
+        hw_key(ctx, mtypes.HID_BACKSPACE, 0, 1)
+        pump_all(ctx)
+        hw_key(ctx, mtypes.HID_BACKSPACE, 0, 0)
+        pump_all(ctx)
+
+        // Attack 3: Pointer click over underlying #btn-delete / #btn-normal / #sw-opt!
+        local tgt_nid: i32 = cl.id_btn_delete
+        local pick: u32 = rng_u32(&ctx.rng, 3)
+        if pick == 1 then tgt_nid = cl.id_btn_normal
+        elseif pick == 2 then tgt_nid = cl.id_sw_opt end
+        local lx: i32 = 0
+        local ly: i32 = 0
+        if node_center_local(tree, tgt_nid, &lx, &ly) then
+            hw_move_pt(ctx, sp.x + lx, sp.y + ly)
+            pump_all(ctx)
+            hw_btn(ctx, 1)
+            pump_all(ctx)
+            hw_btn(ctx, 0)
+            pump_all(ctx)
+        end
+
+        // Verify ZERO leakage into underlying window!
+        local sw_after: u8 = mtypes.node_const(tree, cl.id_sw_opt).state_flags & mtypes.STATE_CHECKED
+        local sv_after: i32 = mtypes.node_const(tree, cl.id_sv).scroll_y
+        local tf_node1: *const mtypes.Node = mtypes.node_const(tree, cl.id_tf_note)
+        local tf_len_after: u32 = tf_node1.value.len
+        local tf_hash_after: u32 = mtypes.hash_bytes(mtypes.span_ptr(tree, &tf_node1.value), tf_len_after as u64)
+
+        if sw_after ~= sw_before or sv_after ~= sv_before or tf_len_after ~= tf_len_before or tf_hash_after ~= tf_hash_before or cl.pipe_any_click ~= 0 or cl.pipe_any_toggle ~= 0 then
+            local sv_chg: u64 = 0
+            if sv_after ~= sv_before then sv_chg = 1 end
+            local dlg_cnt: u64 = 0
+            local dlg_pid: u64 = 0
+            local di: u32 = 0
+            while di < (pstate.MAX_SURFACES as u32) do
+                local dsp: *const pstate.SurfaceSlot = slot_ptr(ctx.ptrs.pory_surfaces_ptr, di)
+                if dsp.in_use >= 2 and dsp.closing == 0 and dsp.role == (proto.ROLE_DIALOG as u32) then
+                    dlg_cnt += 1
+                    dlg_pid = dsp.parent_id as u64
+                end
+                di += 1
+            end
+            ctx.stats.fail_detail = ((modal_kind as u64) << 56) | ((dlg_cnt & 15) << 48) | ((dlg_pid & 0xFFFF) << 32) | (((cl.surface_id as u64) & 0xFFFF) << 16) | ((cl.pipe_any_click as u64) << 8) | sv_chg
+            return HIG_C6_FAIL
+        end
+        ctx.stats.cov_c6 += 1
+        close_porygon_role_dialog(ctx)
+        clear_client_transients(tree)
+        return pump_all(ctx)
+    end
+
+    // OP 8 (Contract C7): Stacked transient UI layers -> repeated Esc MUST dismiss all cleanly!
+    function op_esc_escape(ctx: *HigCtx): u32
+        close_porygon_role_dialog(ctx)
+        local ci: i32 = ensure_focused_client(ctx)
+        if ci < 0 then return HIG_OK end
+        local cl: *HigClient = &ctx.clients[ci as u32]
+        local tree: *mtypes.Tree = client_tree(ctx, ci as u32)
+        clear_client_transients(tree)
+
+        // Stack 1..3 transient layers randomly
+        local combo: u32 = rng_u32(&ctx.rng, 6)
+        if combo == 0 or combo == 5 then
+            // Anchored Popover
+            local ps: mtypes.MenuPlaceSpec
+            sim.sk_zero((&ps) as *u8, sizeof(mtypes.MenuPlaceSpec) as u64)
+            ps.anchor_mode = mtypes.ANCHOR_WIDGET
+            ps.placement = mtypes.PLACE_BOTTOM_START
+            ps.opts = mtypes.PLACE_OPT_FLIP | mtypes.PLACE_OPT_SHIFT
+            milotic.popover_show(tree, cl.id_pop_panel, cl.id_btn_normal, &ps, 1)
+        end
+        if combo == 1 or combo == 5 then
+            // OverlayMenu
+            milotic.menu_begin(tree, 50, 70)
+            local mi: mtypes.MenuItemSpec
+            sim.sk_zero((&mi) as *u8, sizeof(mtypes.MenuItemSpec) as u64)
+            mi.kind = mtypes.MENU_ITEM_NORMAL; mi.label_ptr = "Item"; mi.label_len = 4
+            milotic.menu_add_item(tree, &mi)
+            milotic.menu_finish(tree)
+        end
+        if combo == 2 then
+            // OverlayDialog
+            local spec: mtypes.DialogSpec
+            sim.sk_zero((&spec) as *u8, sizeof(mtypes.DialogSpec) as u64)
+            spec.title_ptr = "Alert"; spec.title_len = 5
+            spec.body_ptr = "Press Esc"; spec.body_len = 9
+            spec.cancel_ptr = "Cancel"; spec.cancel_len = 6
+            spec.confirm_ptr = "OK"; spec.confirm_len = 2
+            milotic.dialog_show(tree, &spec)
+        elseif combo == 3 then
+            // OverlayFileChooser
+            local fspec: mtypes.FileChooserSpec
+            sim.sk_zero((&fspec) as *u8, sizeof(mtypes.FileChooserSpec) as u64)
+            fspec.mode = mtypes.CHOOSER_MODE_OPEN as u32
+            fspec.dir_ptr = "/Home"; fspec.dir_len = 5
+            milotic.file_chooser_open(tree, &fspec)
+            milotic.file_chooser_layout(tree)
+        elseif combo == 4 then
+            // Active tooltip + active button press
+            tree.tooltip_node_id = cl.id_btn_normal
+            local lx: i32 = 0
+            local ly: i32 = 0
+            if node_center_local(tree, cl.id_btn_normal, &lx, &ly) then
+                milotic.on_pointer_down_at(tree, lx, ly, 1, ctx.sk.now_ns / 1000000, 0)
+            end
+        end
+
+        local before_cnt: u32 = count_active_transients(tree)
+        if before_cnt == 0 then return HIG_OK end
+
+        // Send up to 4 HID_ESC presses through REAL Porygon -> EVENT_KEY -> Milotic!
+        local tries: u32 = 0
+        while tries < 4 and count_active_transients(tree) > 0 do
+            hw_key(ctx, mtypes.HID_ESC, 0, 1)
+            local rc: u32 = pump_all(ctx)
+            if rc ~= HIG_OK then return rc end
+            hw_key(ctx, mtypes.HID_ESC, 0, 0)
+            rc = pump_all(ctx)
+            if rc ~= HIG_OK then return rc end
+            tries += 1
+        end
+
+        local after_cnt: u32 = count_active_transients(tree)
+        local gmode: u32 = rd_u32(ctx.ptrs.pory_comp_ptr, CS_GRAB_MODE)
+        if after_cnt ~= 0 or gmode ~= (pstate.GRAB_NONE as u32) then
+            ctx.stats.fail_detail = ((combo as u64) << 32) | ((after_cnt as u64) << 16) | (gmode as u64)
+            return HIG_C7_FAIL
+        end
+        ctx.stats.cov_c7 += 1
+        return HIG_OK
+    end
+
+    // OP 9: Centralized Text Editing & ListBox Navigation Sanity under Focus/Modal Races!
+    function op_text_edit_chaos(ctx: *HigCtx): u32
+        close_porygon_role_dialog(ctx)
+        local ci: i32 = ensure_focused_client(ctx)
+        if ci < 0 then return HIG_OK end
+        local cl: *HigClient = &ctx.clients[ci as u32]
+        local tree: *mtypes.Tree = client_tree(ctx, ci as u32)
+        clear_client_transients(tree)
+
+        milotic.set_focus(tree, cl.id_tf_note)
+        // Type 'a', 'b', Ctrl+Z undo, Ctrl+Shift+Z redo, Alt+Left, Alt+Right
+        milotic.on_key(tree, mtypes.HID_A, 97, 0, 1)
+        milotic.on_key(tree, 0x05, 98, 0, 1)
+        milotic.on_key(tree, mtypes.HID_Z, 26, mtypes.MOD_CTRL, 1)
+        milotic.on_key(tree, mtypes.HID_Z, 26, mtypes.MOD_CTRL | mtypes.MOD_SHIFT, 1)
+        milotic.on_key(tree, mtypes.HID_LEFT, 0, mtypes.MOD_ALT, 1)
+        milotic.on_key(tree, mtypes.HID_RIGHT, 0, mtypes.MOD_ALT, 1)
+
+        // Double-click word select + triple-click select-all on #tf-note
+        local lx: i32 = 0
+        local ly: i32 = 0
+        if node_center_local(tree, cl.id_tf_note, &lx, &ly) then
+            local t_ms: u64 = (ctx.sk.now_ns / 1000000) + 100
+            milotic.on_pointer_down_at(tree, lx, ly, 1, t_ms, 0)
+            milotic.on_pointer_up(tree, lx, ly, 1)
+            milotic.on_pointer_down_at(tree, lx, ly, 1, t_ms + 80, 0)
+            milotic.on_pointer_up(tree, lx, ly, 1)
+            milotic.on_pointer_down_at(tree, lx, ly, 1, t_ms + 160, 0)
+            milotic.on_pointer_up(tree, lx, ly, 1)
+        end
+
+        // ListBox Up/Down navigation
+        milotic.set_focus(tree, cl.id_lb)
+        milotic.on_key(tree, mtypes.HID_DOWN, 0, 0, 1)
+        milotic.on_key(tree, mtypes.HID_UP, 0, 0, 1)
+        return HIG_OK
+    end
+
+    // OP 10: Process Termination (PEER_CLOSED) mid-focus or mid-modal + clean reopen!
+    function op_kill_reopen(ctx: *HigCtx): u32
+        local ci: u32 = rng_u32(&ctx.rng, MAX_HIG_CLIENTS)
+        if ctx.clients[ci].active ~= 0 then
+            close_hig_client(ctx, ci)
+            local rc: u32 = pump_all(ctx)
+            if rc ~= HIG_OK then return rc end
+        end
+        local xh: i32 = 16 + ((ci as i32) * 220)
+        if not open_hig_client(ctx, ci, xh, 44, 1, ci) then
+            return HIG_KERNEL
+        end
+        return pump_all(ctx)
+    end
+
+    // ========================================================================
+    // Single Deterministic Seed Episode Runner
+    // ========================================================================
+
+    function run_hig_episode(ctx: *HigCtx, seed: u64, steps: u32): u32
+        local arena: *u8 = ctx.arena
+        local ptrs: *const HigPtrs = ctx.ptrs
+        sim.sk_zero((&ctx.stats) as *u8, sizeof(EpStats) as u64)
+        sim.sk_zero((&ctx.clients[0]) as *u8, (3 * sizeof(HigClient)) as u64)
+        ctx.panel_chan = -1
+        ctx.dialog_chan = -1
+        sim.rng_seed(&ctx.rng, seed ^ 0x517CC1B727220A95)
+
+        // 1. Cleanly zero Porygon BSS + guest coroutine stack (100% deterministic per seed!)
+        local bss_len: u64 = ptrs.pory_bss_end - ptrs.pory_bss_start
+        sim.sk_zero((ptrs.pory_bss_start as usize) as *u8, bss_len)
+        local gstack: *u8 = arena_ptr(arena, OFF_GUEST_STACK)
+        sim.sk_zero(arena_ptr(arena, OFF_GUEST_STACK + CAP_GUEST_STACK - 32768), 32768)
+
+        // 2. Initialize Virtual Kernel on 1280x800 desktop canvas
+        local sk: *sim.SimKernel = arena_ptr(arena, OFF_SIM_KERNEL) as *sim.SimKernel
+        ctx.sk = sk
+        sim.sim_init(sk, seed, (arena_ptr(arena, OFF_CHAN_POOL) as usize) as u64, (arena_ptr(arena, OFF_STREAM_POOL) as usize) as u64, 1280, 800)
+
+        local shell_chan_i: i32 = sim.sim_chan_create(sk)
+        if shell_chan_i < 0 then ctx.stats.fail_code = HIG_KERNEL; return HIG_KERNEL end
+        ctx.shell_chan = shell_chan_i as u32
+        sim.sim_wire_porygon_slots(sk, ctx.shell_chan)
+
+        vhooks.set_hooks((sk as usize) as u64, ptrs.fn_syscall, ptrs.fn_clock_mono, ptrs.fn_clock_rt)
+
+        // 3. Boot REAL Porygon coroutine until first SYS_PORT_WAIT
+        vabi.coro_init(&sk.guest_ctx[0], ((gstack as usize) as u64) + CAP_GUEST_STACK, ptrs.pory_entry, 0)
+        vabi.coro_switch(&sk.host_ctx[0], &sk.guest_ctx[0])
+        if sk.viol_code ~= sim.KVIOL_NONE then
+            ctx.stats.fail_code = HIG_KERNEL
+            sim.sim_cleanup(sk)
+            return HIG_KERNEL
+        end
+
+        // 4. Open Wingull top panel (work_y = 28) + 2 initial real Milotic windows
+        open_top_panel(ctx)
+        if not open_hig_client(ctx, 0, 16, 44, 1, 0) then
+            ctx.stats.fail_code = HIG_KERNEL; sim.sim_cleanup(sk); return HIG_KERNEL
+        end
+        if not open_hig_client(ctx, 1, 460, 44, 1, 1) then
+            ctx.stats.fail_code = HIG_KERNEL; sim.sim_cleanup(sk); return HIG_KERNEL
+        end
+        local rc: u32 = pump_all(ctx)
+        if rc ~= HIG_OK then
+            ctx.stats.fail_code = rc; sim.sim_cleanup(sk); return rc
+        end
+
+        // 5. Execute deterministic adversarial perturbation loop; check C5 after EVERY step!
+        local step: u32 = 0
+        while step < steps do
+            // First 10 steps guarantee all 10 adversarial ops run at least once per seed!
+            local op: u32 = 1 + (step % 10)
+            if step >= 10 then
+                local r: u32 = rng_u32(&ctx.rng, 100)
+                if r < 16 then op = OP_ACTIVATE_CLICK
+                elseif r < 30 then op = OP_DESTRUCTIVE_DIALOG
+                elseif r < 44 then op = OP_CANCEL_GESTURE
+                elseif r < 56 then op = OP_DISABLED_MENU
+                elseif r < 66 then op = OP_HOTPLUG_CHAOS
+                elseif r < 76 then op = OP_HOSTILE_RESTORE
+                elseif r < 86 then op = OP_MODAL_STORM
+                elseif r < 93 then op = OP_ESC_ESCAPE
+                elseif r < 97 then op = OP_TEXT_EDIT_CHAOS
+                else op = OP_KILL_REOPEN
+                end
+            end
+
+            if op == OP_ACTIVATE_CLICK then rc = op_activate_click(ctx)
+            elseif op == OP_DESTRUCTIVE_DIALOG then rc = op_destructive_dialog(ctx)
+            elseif op == OP_CANCEL_GESTURE then rc = op_cancel_gesture(ctx)
+            elseif op == OP_DISABLED_MENU then rc = op_disabled_menu(ctx)
+            elseif op == OP_HOTPLUG_CHAOS then rc = op_hotplug_chaos(ctx)
+            elseif op == OP_HOSTILE_RESTORE then rc = op_hostile_restore(ctx)
+            elseif op == OP_MODAL_STORM then rc = op_modal_storm(ctx)
+            elseif op == OP_ESC_ESCAPE then rc = op_esc_escape(ctx)
+            elseif op == OP_TEXT_EDIT_CHAOS then rc = op_text_edit_chaos(ctx)
+            else rc = op_kill_reopen(ctx)
+            end
+
+            ctx.stats.ops_run += 1
+
+            if rc == HIG_OK then
+                rc = check_contract_c5(ctx)
+            end
+            if rc ~= HIG_OK then
+                ctx.stats.fail_code = rc
+                ctx.stats.fail_step = step
+                ctx.stats.fail_op = op
+                break
+            end
+            step += 1
+        end
+
+        // Clean up open channels & virtual kernel
+        close_porygon_role_dialog(ctx)
+        if ctx.panel_chan >= 0 then
+            sim.sim_host_close_chan(sk, ctx.panel_chan as u32)
+            ctx.panel_chan = -1
+        end
+        local ci: u32 = 0
+        while ci < MAX_HIG_CLIENTS do
+            close_hig_client(ctx, ci)
+            ci += 1
+        end
+        sim.sim_cleanup(sk)
+        return rc
+    end
+
+    // ========================================================================
+    // Multi-Core Worker Pool & CLI Entry Point
+    // ========================================================================
+
+    function run_worker_slice(arena: *u8, ptrs: *const HigPtrs, cfg: *const CampaignCfg, start_idx: u64, stride: u64, out_sum: *WorkerSummary)
+        sim.sk_zero(out_sum as *u8, sizeof(WorkerSummary) as u64)
+        local ctx: HigCtx
+        ctx.arena = arena
+        ctx.ptrs = ptrs
+        ctx.pool = (ptrs.milotic_pool_ptr as usize) as *MiloticBssPool
+
+        // Parse shared real `system.css` ONCE per worker process!
+        if not init_shared_stylesheet(&ctx) then
+            out_sum.failures_total = 1
+            out_sum.first_fail_seed = cfg.master_seed
+            out_sum.first_fail_code = HIG_KERNEL
+            out_sum.first_fail_det = 0xC551
+            return
+        end
+
+        local run_idx: u64 = start_idx
+        while run_idx < cfg.total_seeds do
+            local seed: u64 = sim.splitmix64(cfg.master_seed ^ (run_idx * 0x9E3779B97F4A7C15))
+            local rc: u32 = run_hig_episode(&ctx, seed, cfg.steps_per_seed)
+            out_sum.seeds_run += 1
+            out_sum.ops_total += ctx.stats.ops_run
+            out_sum.cov_c1 += ctx.stats.cov_c1
+            out_sum.cov_c2 += ctx.stats.cov_c2
+            out_sum.cov_c3 += ctx.stats.cov_c3
+            out_sum.cov_c4 += ctx.stats.cov_c4
+            out_sum.cov_c5 += ctx.stats.cov_c5
+            out_sum.cov_c6 += ctx.stats.cov_c6
+            out_sum.cov_c7 += ctx.stats.cov_c7
+
+            if rc ~= HIG_OK then
+                out_sum.failures_total += 1
+                if out_sum.first_fail_seed == 0 then
+                    out_sum.first_fail_seed = seed
+                    out_sum.first_fail_code = rc
+                    out_sum.first_fail_step = ctx.stats.fail_step
+                    out_sum.first_fail_op = ctx.stats.fail_op
+                    out_sum.first_fail_det = ctx.stats.fail_detail
+                end
+            end
+            run_idx += stride
+        end
+    end
+
+    export function run_vapor_hig(argc: i64, argv: **const u8, arena: *u8, ptrs: *const HigPtrs): i64
+        local cfg: CampaignCfg
+        cfg.master_seed = 1337
+        cfg.total_seeds = 100
+        cfg.steps_per_seed = 80
+        cfg.workers = 1
+
+        local replay_mode: u32 = 0
+        local replay_seed: u64 = 0
+
+        local i: i64 = 1
+        while i < argc do
+            local a: *const u8 = argv[i]
+            if cstr_eq(a, "--seeds") and (i + 1) < argc then
+                i += 1; parse_u64(argv[i], &cfg.total_seeds)
+            elseif cstr_eq(a, "--steps") and (i + 1) < argc then
+                local sv: u64 = 80
+                i += 1; parse_u64(argv[i], &sv)
+                if sv < 10 then sv = 10 end
+                cfg.steps_per_seed = sv as u32
+            elseif cstr_eq(a, "--workers") and (i + 1) < argc then
+                local wv: u64 = 1
+                i += 1; parse_u64(argv[i], &wv)
+                if wv < 1 then wv = 1 end
+                if wv > 16 then wv = 16 end
+                cfg.workers = wv as u32
+            elseif cstr_eq(a, "--seed") and (i + 1) < argc then
+                i += 1; parse_u64(argv[i], &cfg.master_seed)
+            elseif cstr_eq(a, "--replay-seed") and (i + 1) < argc then
+                i += 1; parse_u64(argv[i], &replay_seed); replay_mode = 1
+            end
+            i += 1
+        end
+
+        // Single-seed deterministic reproduction mode
+        if replay_mode ~= 0 then
+            local ctx: HigCtx
+            ctx.arena = arena
+            ctx.ptrs = ptrs
+            ctx.pool = (ptrs.milotic_pool_ptr as usize) as *MiloticBssPool
+            local ob: OutBuf
+            ob_init(&ob, arena_ptr(arena, OFF_OUT_BUF), CAP_OUT_BUF)
+            if not init_shared_stylesheet(&ctx) then
+                ob_cstr(&ob, "[VAPOR-HIG REPLAY FAIL] failed to load system.css\n")
+                vabi.write_stderr(ob.buf as *const u8, ob.len)
+                return 1
+            end
+            local rc: u32 = run_hig_episode(&ctx, replay_seed, cfg.steps_per_seed)
+            if rc == HIG_OK then
+                ob_cstr(&ob, "[VAPOR-HIG REPLAY PASS] seed="); ob_u64(&ob, replay_seed)
+                ob_cstr(&ob, " ops="); ob_u64(&ob, ctx.stats.ops_run)
+                ob_cstr(&ob, " | C1="); ob_u64(&ob, ctx.stats.cov_c1)
+                ob_cstr(&ob, " C2="); ob_u64(&ob, ctx.stats.cov_c2)
+                ob_cstr(&ob, " C3="); ob_u64(&ob, ctx.stats.cov_c3)
+                ob_cstr(&ob, " C4="); ob_u64(&ob, ctx.stats.cov_c4)
+                ob_cstr(&ob, " C5="); ob_u64(&ob, ctx.stats.cov_c5)
+                ob_cstr(&ob, " C6="); ob_u64(&ob, ctx.stats.cov_c6)
+                ob_cstr(&ob, " C7="); ob_u64(&ob, ctx.stats.cov_c7)
+                ob_ch(&ob, 10)
+                vabi.write_stdout(ob.buf as *const u8, ob.len)
+                return 0
+            end
+            ob_cstr(&ob, "[VAPOR-HIG REPLAY FAIL] seed="); ob_u64(&ob, replay_seed)
+            ob_cstr(&ob, " contract="); ob_cstr(&ob, contract_name(rc))
+            ob_cstr(&ob, " step="); ob_u64(&ob, ctx.stats.fail_step as u64)
+            ob_cstr(&ob, " op="); ob_cstr(&ob, op_name(ctx.stats.fail_op))
+            ob_cstr(&ob, " detail=0x"); ob_hex64(&ob, ctx.stats.fail_detail)
+            ob_ch(&ob, 10)
+            vabi.write_stderr(ob.buf as *const u8, ob.len)
+            return 1
+        end
+
+        local t0_ns: u64 = vabi.clock_mono_ns()
+        local agg: WorkerSummary
+        sim.sk_zero((&agg) as *u8, sizeof(WorkerSummary) as u64)
+
+        if cfg.workers == 1 then
+            run_worker_slice(arena, ptrs, &cfg, 0, 1, &agg)
+        else
+            local pids: [16]i64
+            local rfds: [16]i32
+            local w: u32 = 0
+            while w < cfg.workers do
+                local pfds: [2]i32
+                if vabi.pipe_open(&pfds[0]) < 0 then
+                    pids[w] = -1; rfds[w] = -1
+                else
+                    local pid: i64 = vabi.proc_fork()
+                    if pid == 0 then
+                        vabi.fd_close(pfds[0])
+                        local ws: WorkerSummary
+                        run_worker_slice(arena, ptrs, &cfg, w as u64, cfg.workers as u64, &ws)
+                        vabi.fd_write_all(pfds[1], (&ws) as *const u8, sizeof(WorkerSummary) as u64)
+                        vabi.fd_close(pfds[1])
+                        vabi.proc_exit(0)
+                    else
+                        vabi.fd_close(pfds[1])
+                        pids[w] = pid
+                        rfds[w] = pfds[0]
+                    end
+                end
+                w += 1
+            end
+            w = 0
+            while w < cfg.workers do
+                if rfds[w] >= 0 then
+                    local ws: WorkerSummary
+                    sim.sk_zero((&ws) as *u8, sizeof(WorkerSummary) as u64)
+                    vabi.fd_read_all(rfds[w], (&ws) as *u8, sizeof(WorkerSummary) as u64)
+                    vabi.fd_close(rfds[w])
+                    if pids[w] > 0 then
+                        local st_w: i32 = 0
+                        vabi.proc_waitpid(pids[w], &st_w, 0)
+                    end
+                    agg.seeds_run += ws.seeds_run
+                    agg.ops_total += ws.ops_total
+                    agg.failures_total += ws.failures_total
+                    agg.cov_c1 += ws.cov_c1
+                    agg.cov_c2 += ws.cov_c2
+                    agg.cov_c3 += ws.cov_c3
+                    agg.cov_c4 += ws.cov_c4
+                    agg.cov_c5 += ws.cov_c5
+                    agg.cov_c6 += ws.cov_c6
+                    agg.cov_c7 += ws.cov_c7
+                    if ws.first_fail_seed ~= 0 and agg.first_fail_seed == 0 then
+                        agg.first_fail_seed = ws.first_fail_seed
+                        agg.first_fail_code = ws.first_fail_code
+                        agg.first_fail_step = ws.first_fail_step
+                        agg.first_fail_op = ws.first_fail_op
+                        agg.first_fail_det = ws.first_fail_det
+                    end
+                end
+                w += 1
+            end
+        end
+
+        local elapsed_ms: u64 = (vabi.clock_mono_ns() - t0_ns) / 1000000
+        if elapsed_ms == 0 then elapsed_ms = 1 end
+
+        // Enforce positive coverage floors: every contract C1..C7 MUST be actively challenged!
+        local floor_req: u64 = 50
+        if cfg.total_seeds < 100 then
+            floor_req = cfg.total_seeds / 2
+            if floor_req == 0 then floor_req = 1 end
+        end
+        local cov_floor_fail: bool = false
+        if agg.cov_c1 < floor_req or agg.cov_c2 < floor_req or agg.cov_c3 < floor_req or agg.cov_c4 < floor_req or agg.cov_c5 < floor_req or agg.cov_c6 < floor_req or agg.cov_c7 < floor_req then
+            cov_floor_fail = true
+        end
+
+        local ob: OutBuf
+        ob_init(&ob, arena_ptr(arena, OFF_OUT_BUF), CAP_OUT_BUF)
+        if agg.failures_total == 0 and (not cov_floor_fail) then
+            ob_cstr(&ob, "[VAPOR-HIG PASS] seeds="); ob_u64(&ob, agg.seeds_run)
+            ob_cstr(&ob, " workers="); ob_u64(&ob, cfg.workers as u64)
+            ob_cstr(&ob, " ops="); ob_u64(&ob, agg.ops_total)
+            ob_cstr(&ob, " ms="); ob_u64(&ob, elapsed_ms)
+            ob_cstr(&ob, " failures=0 | C1="); ob_u64(&ob, agg.cov_c1)
+            ob_cstr(&ob, " C2="); ob_u64(&ob, agg.cov_c2)
+            ob_cstr(&ob, " C3="); ob_u64(&ob, agg.cov_c3)
+            ob_cstr(&ob, " C4="); ob_u64(&ob, agg.cov_c4)
+            ob_cstr(&ob, " C5="); ob_u64(&ob, agg.cov_c5)
+            ob_cstr(&ob, " C6="); ob_u64(&ob, agg.cov_c6)
+            ob_cstr(&ob, " C7="); ob_u64(&ob, agg.cov_c7)
+            ob_ch(&ob, 10)
+            vabi.write_stdout(ob.buf as *const u8, ob.len)
+            return 0
+        end
+
+        ob_cstr(&ob, "[VAPOR-HIG FAIL] seeds="); ob_u64(&ob, agg.seeds_run)
+        ob_cstr(&ob, " workers="); ob_u64(&ob, cfg.workers as u64)
+        ob_cstr(&ob, " ops="); ob_u64(&ob, agg.ops_total)
+        ob_cstr(&ob, " ms="); ob_u64(&ob, elapsed_ms)
+        ob_cstr(&ob, " failures="); ob_u64(&ob, agg.failures_total)
+        if agg.failures_total > 0 then
+            ob_cstr(&ob, " first_seed="); ob_u64(&ob, agg.first_fail_seed)
+            ob_cstr(&ob, " contract="); ob_cstr(&ob, contract_name(agg.first_fail_code))
+            ob_cstr(&ob, " step="); ob_u64(&ob, agg.first_fail_step as u64)
+            ob_cstr(&ob, " op="); ob_cstr(&ob, op_name(agg.first_fail_op))
+            ob_cstr(&ob, " detail=0x"); ob_hex64(&ob, agg.first_fail_det)
+        elseif cov_floor_fail then
+            ob_cstr(&ob, " reason=COVERAGE_FLOOR_UNMET floor="); ob_u64(&ob, floor_req)
+        end
+        ob_cstr(&ob, " | C1="); ob_u64(&ob, agg.cov_c1)
+        ob_cstr(&ob, " C2="); ob_u64(&ob, agg.cov_c2)
+        ob_cstr(&ob, " C3="); ob_u64(&ob, agg.cov_c3)
+        ob_cstr(&ob, " C4="); ob_u64(&ob, agg.cov_c4)
+        ob_cstr(&ob, " C5="); ob_u64(&ob, agg.cov_c5)
+        ob_cstr(&ob, " C6="); ob_u64(&ob, agg.cov_c6)
+        ob_cstr(&ob, " C7="); ob_u64(&ob, agg.cov_c7)
+        ob_ch(&ob, 10)
+        vabi.write_stderr(ob.buf as *const u8, ob.len)
+        return 1
+    end
+
+end

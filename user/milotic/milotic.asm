@@ -10358,14 +10358,13 @@ end
                         a0 := r0
                         movi @a1, 1000000
                         invoke math.divide_signed_64
-                        a5 := r0
+                        a4 := r0
                         addr @a0, runner
-                        a0 += rcore.RunnerState.tree
                         a1 := lx
                         a2 := ly
                         a3:32 = mem32[bufp + proto.PointerEvent.button]
-                        a4 = 1
-                        invoke milotic.on_pointer_button_at
+                        a5:32 = mem32[bufp + proto.PointerEvent.header + proto.Header.aux]
+                        invoke rcore.on_pointer_down_ex
                         if r0 == mtypes.EVENT_BEGIN_MOVE then
                             addr @a0, runner
                             invoke rcore.on_pointer_up_clear

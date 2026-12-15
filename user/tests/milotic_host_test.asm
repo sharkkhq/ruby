@@ -2564,7 +2564,7 @@ test_plan03_suite:
     call milotic.on_pointer_button
     cmp byte [rip + ui_tree + mtypes.Tree.menu + mtypes.OverlayMenu.visible], 1
     jne .fail
-    cmp byte [rip + ui_tree + mtypes.Tree.menu + mtypes.OverlayMenu.item_count], 5
+    cmp byte [rip + ui_tree + mtypes.Tree.menu + mtypes.OverlayMenu.item_count], 6
     jne .fail
     cmp dword [rip + ui_tree + mtypes.Tree.focused_id], r12d
     jne .fail

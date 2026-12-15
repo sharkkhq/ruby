@@ -74,6 +74,7 @@ REMOTE_ARM64     := $(BUILD_DIR)/arm64/remote.exe
 REMOTE_TOOL      := $(BUILD_DIR)/remote-tool
 VAPOR_PORYGON    := $(BUILD_DIR)/vapor-porygon
 VAPOR_REMOTE     := $(BUILD_DIR)/vapor-remote
+VAPOR_HIG        := $(BUILD_DIR)/vapor-hig
 VAPOR_EXE        := $(BUILD_DIR)/vapor-exe
 VAPOR_SWARM      := $(BUILD_DIR)/vapor-swarm
 ROOTS_RPKI       := $(BUILD_DIR)/roots.rpki
@@ -215,7 +216,7 @@ export SAPPHIRE KYOGRE HYDRO HOST_ABI OVMF_CODE OVMF_VARS AAVMF_CODE AAVMF_VARS 
 KAHLUA_SENTINEL  := user/kahlua/kahlua/lib.asm
 ESPRESSO_SENTINEL := user/espresso/espresso/lib.asm
 
-.PHONY: all doctor check-toolchain update-status kernel direct uefi pxe-stage test-pxe user initrd check lint wx run run-gui fonts icons test-gfx test-gpu-compositor test-font test-glyf test-gimg test-pack test-gcheck test-signer test-drivers test-baremetal-drivers test-igb test-r8169 test-xhci-usb test-disp-intel test-audio test-fat32 test-volumes test-fullstack-driver-swap test-iommu test-live-update test-vex test-phase1 test-milotic test-porygon test-emerald test-console test-kahlua test-espresso test-ai test-network test-http test-live-llm test-gfs test-gfs-unit test-gfs-exec test-remote-unit test-remote test-remote-diff test-emerald-fuzz test-vapor-fast test-vapor-exe vapor-burn test-vapor-swarm vapor-burn-all test-tls test-panes test-reclaim test-hw-stress test-sec test-update-kernel test-k3 test-k4-baremetal test-m0 test-m0-neg test-m1 test-m2 test-m3 test-m4 test-m5 test-m6 test-m7 clean
+.PHONY: all doctor check-toolchain update-status kernel direct uefi pxe-stage test-pxe user initrd check lint wx run run-gui fonts icons test-gfx test-gpu-compositor test-font test-glyf test-gimg test-pack test-gcheck test-signer test-drivers test-baremetal-drivers test-igb test-r8169 test-xhci-usb test-disp-intel test-audio test-fat32 test-volumes test-fullstack-driver-swap test-iommu test-live-update test-vex test-phase1 test-milotic test-porygon test-emerald test-console test-kahlua test-espresso test-ai test-network test-http test-live-llm test-gfs test-gfs-unit test-gfs-exec test-remote-unit test-remote test-remote-diff test-emerald-fuzz test-vapor-fast test-vapor-hig test-vapor-exe vapor-burn test-vapor-swarm vapor-burn-all test-tls test-panes test-reclaim test-hw-stress test-sec test-update-kernel test-k3 test-k4-baremetal test-m0 test-m0-neg test-m1 test-m2 test-m3 test-m4 test-m5 test-m6 test-m7 clean
 
 all: kernel direct uefi initrd $(HELLO_X64) $(HELLO_ARM64) $(INFO_X64) $(INFO_ARM64)
 
@@ -608,6 +609,9 @@ tools/vapor/vapor_porygon.asm: tools/vapor/vapor_porygon.hydro tools/vapor/sim_k
 tools/vapor/vapor_remote.asm: tools/vapor/vapor_remote.hydro tools/vapor/sim_kernel.hydro tools/vapor/vapor_hooks.asm tools/vapor/vapor_abi.asm user/lib/network_messages.asm user/lib/emerald/protocol.asm user/remote/rdes_proto.asm user/remote/rdes_core.asm
 	$(HYDRO) compile -t portable -I . -I $(SAPPHIRE_ROOT) $< -o $@
 
+tools/vapor/vapor_hig.asm: tools/vapor/vapor_hig.hydro tools/vapor/sim_kernel.hydro tools/vapor/vapor_hooks.asm tools/vapor/vapor_abi.asm user/lib/emerald/protocol.asm user/emerald/porygon/state.asm user/lib/milotic/types.hydro user/lib/milotic/milotic.hydro
+	$(HYDRO) compile -t portable -I . -I $(SAPPHIRE_ROOT) $< -o $@
+
 $(BUILD_DIR)/vapor_porygon_guest.asm: user/emerald/porygon/porygon.asm | $(BUILD_DIR)
 	sed -e '/^export _start$$/d' -e 's/^region rodata, alloc, align=8$$/region rodata, align=8/' -e 's/^region bss, write, nobits, align=16$$/region bss, nobits, align=16/' -e 's/^region text, exec, align=16$$/region text, align=16/' $< > $@
 
@@ -620,6 +624,11 @@ $(VAPOR_PORYGON): tools/vapor/vapor_porygon_host.asm tools/vapor/vapor_porygon.a
 	@chmod +x $@
 
 $(VAPOR_REMOTE): tools/vapor/vapor_remote_host.asm tools/vapor/vapor_remote.asm tools/vapor/sim_kernel.asm tools/vapor/vapor_hooks.asm tools/vapor/vapor_abi.asm tools/vapor/shim/user/lib/system_calls.asm $(BUILD_DIR)/vapor_remote_guest.asm user/remote/rdes_core.asm user/remote/rdes_proto.asm | $(BUILD_DIR)
+	$(KYOGRE) build --target $(HOST_ABI) -I tools/vapor/shim -I . -m $@.map -o $@ $<
+	@if [ "$(HOST_ABI)" = "darwin_a64" ]; then codesign -s - -f -i $(notdir $@) $@ >/dev/null 2>&1; fi
+	@chmod +x $@
+
+$(VAPOR_HIG): tools/vapor/vapor_hig_host.asm tools/vapor/vapor_hig.asm tools/vapor/sim_kernel.asm tools/vapor/vapor_hooks.asm tools/vapor/vapor_abi.asm tools/vapor/shim/user/lib/system_calls.asm $(BUILD_DIR)/vapor_porygon_guest.asm $(wildcard user/emerald/porygon/*.asm) user/lib/milotic/types.asm user/lib/milotic/render_sink.asm user/lib/milotic/uiml.asm user/lib/milotic/css.asm user/lib/milotic/layout.asm user/lib/milotic/desktop_preview.asm user/lib/milotic/render.asm user/lib/milotic/milotic.asm user/lib/milotic/styles/system.css | $(BUILD_DIR)
 	$(KYOGRE) build --target $(HOST_ABI) -I tools/vapor/shim -I . -m $@.map -o $@ $<
 	@if [ "$(HOST_ABI)" = "darwin_a64" ]; then codesign -s - -f -i $(notdir $@) $@ >/dev/null 2>&1; fi
 	@chmod +x $@
@@ -1417,9 +1426,13 @@ SWARM_SLOTS    ?= 4
 SWARM_EPISODES ?= 8
 SWARM_STEPS    ?= 30
 
-test-vapor-fast: $(VAPOR_PORYGON) $(VAPOR_REMOTE)
+test-vapor-hig: $(VAPOR_HIG)
+	./$(VAPOR_HIG) --seeds 100 --steps 80 --workers $(VAPOR_WORKERS)
+
+test-vapor-fast: $(VAPOR_PORYGON) $(VAPOR_REMOTE) $(VAPOR_HIG)
 	./$(VAPOR_PORYGON) --seeds 100 --steps 80 --workers $(VAPOR_WORKERS)
 	./$(VAPOR_REMOTE)  --seeds 100 --steps 80 --workers $(VAPOR_WORKERS)
+	./$(VAPOR_HIG)     --seeds 100 --steps 80 --workers $(VAPOR_WORKERS)
 
 test-vapor-exe: $(VAPOR_EXE) $(HELLO_X64) $(BUILD_DIR)/x64/udp_loopback_test.exe $(BUILD_DIR)/x64/vapor_udp_proto_test.exe $(BUILD_DIR)/arm64/vapor_udp_proto_test.exe $(GCHECK_TOOL)
 	./$(GCHECK_TOOL) exe --arch x86_64 --kind user $(BUILD_DIR)/x64/vapor_udp_proto_test.exe
@@ -1441,9 +1454,10 @@ test-vapor-exe: $(VAPOR_EXE) $(HELLO_X64) $(BUILD_DIR)/x64/udp_loopback_test.exe
 		echo "[FAIL] expected nonzero exit code on mismatch"; exit 1; \
 	fi
 
-vapor-burn: $(VAPOR_PORYGON) $(VAPOR_REMOTE)
+vapor-burn: $(VAPOR_PORYGON) $(VAPOR_REMOTE) $(VAPOR_HIG)
 	./$(VAPOR_PORYGON) --seeds $(VAPOR_SEEDS) --steps $(VAPOR_STEPS) --workers $(VAPOR_WORKERS)
 	./$(VAPOR_REMOTE)  --seeds $(VAPOR_SEEDS) --steps $(VAPOR_STEPS) --workers $(VAPOR_WORKERS)
+	./$(VAPOR_HIG)     --seeds $(VAPOR_SEEDS) --steps $(VAPOR_STEPS) --workers $(VAPOR_WORKERS)
 
 test-vapor-swarm: $(VAPOR_SWARM) $(REMOTE_TOOL) $(GFS_TOOL) direct initrd $(DISK_IMG_X64) $(DISK_IMG_ARM64)
 	./$(VAPOR_SWARM) --slots $(SWARM_SLOTS) --episodes $(SWARM_EPISODES) --steps $(SWARM_STEPS)
