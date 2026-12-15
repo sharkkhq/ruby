@@ -1,6 +1,6 @@
 # DESIGN.md — Ruby Default Design System
 
-This document is the authoritative visual, token, layout, and interaction specification for **Ruby OS**, **Emerald** (`Porygon`, `Wingull`, `Pelipper`), **Milotic** (`user/lib/milotic/`), and every first-party and third-party `.app` bundle. All humans and coding agents must follow this contract and keep `user/lib/milotic/styles/system.css`, `user/lib/milotic/css.hydro`, `user/lib/milotic/render.hydro`, and `user/apps/showcase/` synchronized with it.
+This document is the authoritative visual, token, layout, and interaction specification for **Ruby OS**, **Emerald** (`Porygon`, `Wingull`, `Pelipper`), **Milotic** (`user/lib/milotic/`), and every first-party and third-party `.app` bundle. **Every Ruby GUI application must be built primarily on Milotic (UIML + CSS)** — escaping to native Hydro only for truly performance-critical hot-path canvas engines (`paint_tree` → native canvas → `paint_overlays`), never hand-painting bespoke window chrome. All humans and coding agents must follow this contract and keep `user/lib/milotic/styles/system.css`, `user/lib/milotic/css.hydro`, `user/lib/milotic/render.hydro`, and `user/apps/showcase/` synchronized with it.
 
 ---
 

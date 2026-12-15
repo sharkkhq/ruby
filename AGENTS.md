@@ -52,11 +52,13 @@ Every service, library, and `.app` uses **one consistent name** on disk, in mani
    - All core rendering & graphics (`user/lib/gfx/`: Retina Q16.16 math, 12-bit linear-light color, SDF/blur/shadow blitter, `FontService`, and **VEX v1**).
    - Desktop wire protocol & client surface transport (`user/lib/emerald/`).
    - **Porygon** compositor & window manager (`user/emerald/porygon/`).
-2. **Hydro (`.hydro` → portable `.asm`) — Userspace Framework & Hot-Path Services:**
+2. **Hydro (`.hydro` → portable `.asm`) — Userspace Framework & Hot-Path Engines:**
    - **Milotic** framework (UIML parser, Flex/Grid layout engine, scoped CSS engine, standard components, Kahlua bridge).
-   - **Emerald** session coordinator, **Wingull**, **Pelipper**, and hot-path native apps (`Terminal.app` VT500 grid, `Code.app` text buffer).
-3. **Kahlua (Lua 5.5) + UIML + CSS — General & Ergonomic Applications:**
-   - General standalone `.app` bundles (`Settings.app`, `Files.app`, `Showcase.app`, utilities, third-party apps), hosted on the shared `milotic.exe` runner with zero per-app runtime duplication.
+   - **Emerald** session coordinator, **Wingull**, **Pelipper**, and native hot-path engines inside **Milotic-hosted** apps (`Terminal.app` VT500 grid, `Code.app` text/syntax/preview canvas).
+3. **Milotic-First Application Mandate (Non-Negotiable Constant for Ruby):**
+   - **Every GUI application in Ruby MUST be built primarily on Milotic (UIML + CSS).**
+   - Default to **Kahlua (Lua 5.5) + UIML + CSS** on `milotic.exe` for all general applications (`Settings.app`, `Files.app`, `Showcase.app`, utilities, third-party apps).
+   - Escape to **native Hydro** ONLY for truly performance-critical hot-path engines that cannot be expressed cleanly in Kahlua (e.g., VT500 cell grid, syntax highlighter/editor buffer, 3D/media rasterizers) — and even those apps MUST embed **Milotic (UIML + CSS)** for all window chrome (`<header-bar>`, `.sidebar`, `.tab-bar`, toolbars, dialogs, popovers, context menus, status bars, and Preferences windows), painting their native hot-path surface between `milotic.paint_tree` and `milotic.paint_overlays`. Hand-painting bespoke window chrome is forbidden.
 
 ---
 
