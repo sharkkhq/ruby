@@ -1,0 +1,881 @@
+/* Music.app — Mac OS X iTunes-Inspired Pure-CSD Audio Player Stylesheet
+ * Strictly conforms to docs/spec/15-milotic-uiml-and-css.md (finite v1 scope):
+ * zero descendant combinators, zero px, zero margin: auto, zero :nth-child().
+ */
+
+/* ---- Sculpted 54pt iTunes Unified Pure-CSD HeaderBar ---- */
+
+.itunes-hdr {
+    min-height: 58pt;
+    height: 58pt;
+    padding: 0pt 12pt;
+    gap: 10pt;
+}
+
+.hdr-transport {
+    gap: 4pt;
+    align: center;
+}
+
+.transport-btn {
+    width: 28pt;
+    min-width: 28pt;
+    height: 28pt;
+    min-height: 28pt;
+    border-radius: 14pt;
+    padding: 4pt;
+}
+
+.transport-play-btn {
+    width: 34pt;
+    min-width: 34pt;
+    height: 34pt;
+    min-height: 34pt;
+    border-radius: 17pt;
+    padding: 5pt;
+    background: @hover-tint;
+    border: 1pt @border-subtle;
+    inner-highlight: 1pt @inner-highlight;
+}
+
+.hdr-vol-box {
+    gap: 4pt;
+    align: center;
+    margin: 0pt 0pt 0pt 6pt;
+}
+
+.vol-mute-btn {
+    width: 24pt;
+    min-width: 24pt;
+    height: 24pt;
+    min-height: 24pt;
+    padding: 3pt;
+    border-radius: 4pt;
+}
+
+.hdr-vol-slider {
+    width: 66pt;
+    min-width: 54pt;
+}
+
+/* ---- Iconic iTunes Recessed LCD "Now Playing" Well ---- */
+
+.lcd-well {
+    width: 380pt;
+    min-width: 214pt;
+    shrink: 1;
+    height: 48pt;
+    min-height: 48pt;
+    padding: 2pt 8pt 2pt 6pt;
+    gap: 8pt;
+    align: center;
+    border-radius: 6pt;
+    background: @view-bg;
+    border: 1pt @border-subtle;
+    inner-highlight: 1pt @entry-inset-shadow;
+    shadow: 0pt 1pt 0pt @catch-light;
+}
+
+.lcd-cover {
+    width: 34pt;
+    min-width: 34pt;
+    height: 34pt;
+    min-height: 34pt;
+    border-radius: 4pt;
+    border: 1pt @border-subtle;
+}
+
+.lcd-body {
+    display: flex;
+    direction: column;
+    grow: 1;
+    shrink: 1;
+    justify: center;
+    gap: 0pt;
+    overflow: clip;
+}
+
+.lcd-top-row {
+    gap: 4pt;
+    align: center;
+    justify: between;
+}
+
+.lcd-mode-btn {
+    width: 20pt;
+    min-width: 20pt;
+    height: 18pt;
+    min-height: 18pt;
+    padding: 2pt;
+    border-radius: 3pt;
+}
+
+.lcd-meta {
+    display: flex;
+    direction: column;
+    grow: 1;
+    shrink: 1;
+    align: center;
+    overflow: clip;
+}
+
+.lcd-title {
+    font-size: 11pt;
+    font-weight: semibold;
+    color: @text-primary;
+}
+
+.lcd-sub {
+    font-size: 9pt;
+    color: @text-secondary;
+}
+
+.lcd-scrub-row {
+    gap: 6pt;
+    align: center;
+}
+
+.lcd-time {
+    font-size: 9pt;
+    font-family: mono;
+    color: @text-secondary;
+    min-width: 28pt;
+}
+
+.lcd-scrub-slider {
+    grow: 1;
+    shrink: 1;
+    min-height: 12pt;
+}
+
+.hdr-end-box {
+    gap: 6pt;
+    align: center;
+}
+
+.hdr-tool-btn {
+    width: 28pt;
+    min-width: 28pt;
+    height: 28pt;
+    min-height: 28pt;
+    padding: 4pt;
+    border-radius: 5pt;
+}
+
+.hdr-search {
+    width: 148pt;
+    min-width: 112pt;
+    min-height: 26pt;
+    font-size: 11pt;
+    padding: 2pt 8pt;
+}
+
+.mode-active {
+    background: @accent-bg;
+    color: @accent-text;
+}
+
+/* ---- Root & MiniPlayer Compact Strip ---- */
+
+.music-root {
+    display: flex;
+    direction: column;
+    grow: 1;
+    background: @window-bg;
+}
+
+.mini-deck {
+    display: flex;
+    direction: column;
+    grow: 1;
+    padding: 8pt 14pt;
+    gap: 6pt;
+    justify: center;
+    background: linear-gradient(vertical, @window-bg-top, @window-bg-bottom);
+}
+
+.mini-scrub-row {
+    gap: 8pt;
+    align: center;
+}
+
+.mini-scrub-slider {
+    grow: 1;
+    shrink: 1;
+}
+
+.mini-time {
+    font-size: 10pt;
+    font-family: mono;
+    color: @text-secondary;
+    min-width: 34pt;
+}
+
+.mini-foot-row {
+    justify: between;
+    align: center;
+}
+
+.mini-vol-row {
+    gap: 6pt;
+    align: center;
+}
+
+.mini-vol-slider {
+    width: 110pt;
+}
+
+.hw-badge {
+    font-size: 10pt;
+    font-weight: semibold;
+    padding: 2pt 8pt;
+    border-radius: 10pt;
+    background: @tab-well-bg;
+    color: @text-secondary;
+}
+
+/* ---- Full Library Shell & 36pt Sub-Toolbar ---- */
+
+.library-shell {
+    display: flex;
+    direction: column;
+    grow: 1;
+}
+
+.sub-toolbar {
+    height: 36pt;
+    min-height: 36pt;
+    padding: 0pt 12pt;
+    justify: between;
+    align: center;
+    background: linear-gradient(vertical, @header-bg-top, @header-bg-bottom);
+    border-bottom: 1pt @border-subtle;
+}
+
+.sub-left {
+    align: center;
+}
+
+.sub-right {
+    align: center;
+}
+
+.sub-stats {
+    font-size: 11pt;
+    color: @text-secondary;
+    margin: 0pt 0pt 0pt 4pt;
+}
+
+.sub-tool-btn {
+    min-height: 26pt;
+    padding: 3pt 10pt;
+    font-size: 11pt;
+    border-radius: 5pt;
+}
+
+.sub-icon-btn {
+    width: 26pt;
+    min-width: 26pt;
+    height: 26pt;
+    min-height: 26pt;
+    padding: 4pt;
+    border-radius: 5pt;
+}
+
+.is-active {
+    background: @accent-bg;
+    color: @accent-text;
+    border: 1pt @accent-border;
+}
+
+.view-tabs {
+    min-height: 26pt;
+}
+
+.main-stack {
+    grow: 1;
+}
+
+.view-page {
+    display: flex;
+    direction: column;
+    grow: 1;
+    background: @view-bg;
+}
+
+/* ---- View 1: Columnar Songs Table ---- */
+
+.songs-col-hdr {
+    height: 26pt;
+    min-height: 26pt;
+    padding: 0pt 14pt;
+    gap: 8pt;
+    align: center;
+    background: linear-gradient(vertical, @card-bg-top, @card-bg-bottom);
+    border-bottom: 1pt @border-subtle;
+    font-size: 11pt;
+    font-weight: semibold;
+    color: @text-secondary;
+}
+
+.list-scroll {
+    grow: 1;
+}
+
+.songs-list {
+    display: flex;
+    direction: column;
+    padding: 4pt 0pt;
+}
+
+.song-row {
+    direction: row;
+    align: center;
+    min-height: 32pt;
+    padding: 4pt 14pt;
+    gap: 8pt;
+}
+
+.song-row:hover {
+    background: @hover-tint;
+}
+
+.row-even {
+    background: @view-bg;
+}
+
+.row-odd {
+    background: @card-bg-top;
+}
+
+.row-playing {
+    background: @accent-bg;
+    color: @accent-text;
+}
+
+.col-num {
+    width: 28pt;
+    min-width: 28pt;
+    font-size: 11pt;
+    font-family: mono;
+    color: @text-secondary;
+}
+
+.col-name {
+    width: 0pt;
+    grow: 1;
+    shrink: 1;
+    text-align: start;
+    text-overflow: ellipsis;
+    font-size: 12pt;
+    font-weight: semibold;
+}
+
+.col-artist {
+    width: 175pt;
+    min-width: 140pt;
+    shrink: 0;
+    text-align: start;
+    text-overflow: ellipsis;
+    font-size: 12pt;
+    color: @text-secondary;
+}
+
+.col-album {
+    width: 175pt;
+    min-width: 140pt;
+    shrink: 0;
+    text-align: start;
+    text-overflow: ellipsis;
+    font-size: 12pt;
+    color: @text-secondary;
+}
+
+.col-time {
+    width: 52pt;
+    min-width: 52pt;
+    shrink: 0;
+    text-align: end;
+    font-size: 11pt;
+    font-family: mono;
+    color: @text-secondary;
+}
+
+.col-love {
+    width: 32pt;
+    min-width: 32pt;
+}
+
+.love-btn {
+    width: 26pt;
+    min-width: 26pt;
+    height: 24pt;
+    min-height: 24pt;
+    padding: 2pt;
+    border-radius: 4pt;
+}
+
+.love-btn-on {
+    color: #E02462;
+}
+
+/* ---- View 2: Yosemite iTunes 12 Albums Grid + Color-Matched Inline Drawer ---- */
+
+.albums-scroll {
+    grow: 1;
+}
+
+.albums-content {
+    display: flex;
+    direction: column;
+    padding: 18pt;
+    gap: 16pt;
+}
+
+.albums-grid {
+    gap: 16pt;
+}
+
+.album-card {
+    display: flex;
+    direction: column;
+    gap: 6pt;
+    padding: 10pt;
+    border-radius: 8pt;
+    background: linear-gradient(vertical, @card-bg-top, @card-bg-bottom);
+    border: 1pt @border-subtle;
+    shadow: 0pt 2pt 6pt @shadow-subtle;
+}
+
+.album-card:hover {
+    border: 1pt @accent-border;
+}
+
+.album-card-selected {
+    border: 1pt @accent-border;
+    background: @accent-bg;
+}
+
+.album-art {
+    width: 152pt;
+    height: 152pt;
+    min-height: 152pt;
+    align: start;
+    justify: end;
+    padding: 12pt;
+    border-radius: 6pt;
+    border: 1pt @border-subtle;
+    shadow: 0pt 4pt 10pt @shadow-subtle;
+    color: rgba(255, 255, 255, 0.82);
+}
+
+.album-card-title {
+    font-size: 12pt;
+    font-weight: semibold;
+    color: @text-primary;
+}
+
+.album-card-artist {
+    font-size: 11pt;
+    color: @text-secondary;
+}
+
+.album-drawer {
+    padding: 16pt;
+    border-radius: 8pt;
+    border: 1pt @border-strong;
+    shadow: 0pt 6pt 18pt @shadow-elevated;
+    color: #FFFFFF;
+}
+
+.drawer-pal-1 {
+    background: linear-gradient(vertical, #163842, #0C222A);
+}
+
+.drawer-pal-2 {
+    background: linear-gradient(vertical, #251F42, #15122B);
+}
+
+.drawer-pal-3 {
+    background: linear-gradient(vertical, #451C2E, #290E1B);
+}
+
+.drawer-pal-4 {
+    background: linear-gradient(vertical, #2D323E, #1B1F28);
+}
+
+.drawer-inner {
+    gap: 18pt;
+    align: start;
+}
+
+.drawer-cover {
+    width: 112pt;
+    min-width: 112pt;
+    height: 112pt;
+    min-height: 112pt;
+    border-radius: 6pt;
+    border: 1pt rgba(255, 255, 255, 0.22);
+    shadow: 0pt 6pt 16pt rgba(0, 0, 0, 0.38);
+}
+
+.drawer-main {
+    display: flex;
+    direction: column;
+    grow: 1;
+    gap: 12pt;
+}
+
+.drawer-head {
+    justify: between;
+    align: center;
+    gap: 10pt;
+}
+
+.drawer-titles {
+    display: flex;
+    direction: column;
+    gap: 2pt;
+}
+
+.drawer-title {
+    font-size: 17pt;
+    font-weight: bold;
+    color: #FFFFFF;
+}
+
+.drawer-meta {
+    font-size: 11pt;
+    color: rgba(255, 255, 255, 0.78);
+}
+
+.drawer-action-btn {
+    min-height: 26pt;
+    padding: 3pt 10pt;
+    font-size: 11pt;
+    border-radius: 5pt;
+    background: rgba(255, 255, 255, 0.16);
+    color: #FFFFFF;
+    border: 1pt rgba(255, 255, 255, 0.25);
+}
+
+.drawer-close-btn {
+    width: 26pt;
+    min-width: 26pt;
+    height: 26pt;
+    min-height: 26pt;
+    color: #FFFFFF;
+}
+
+.drawer-tracks-grid {
+    gap: 6pt;
+}
+
+.drawer-track-row {
+    direction: row;
+    align: center;
+    justify: between;
+    padding: 6pt 10pt;
+    border-radius: 5pt;
+    background: rgba(255, 255, 255, 0.08);
+    color: #FFFFFF;
+}
+
+.drawer-track-row:hover {
+    background: rgba(255, 255, 255, 0.16);
+}
+
+.drawer-track-active {
+    background: rgba(255, 255, 255, 0.24);
+}
+
+.drawer-track-lbl {
+    font-size: 12pt;
+    color: #FFFFFF;
+}
+
+.drawer-track-time {
+    font-size: 11pt;
+    font-family: mono;
+    color: rgba(255, 255, 255, 0.75);
+}
+
+/* ---- View 3: Playlists Split-Pane ---- */
+
+.playlists-split {
+    grow: 1;
+}
+
+.pl-sidebar {
+    padding: 10pt 8pt;
+    gap: 6pt;
+    border-right: 1pt @border-subtle;
+}
+
+.pl-sidebar-hdr {
+    font-size: 10pt;
+    font-weight: bold;
+    color: @text-secondary;
+    padding: 4pt 8pt;
+}
+
+.pl-nav-list {
+    display: flex;
+    direction: column;
+    gap: 2pt;
+}
+
+.pl-nav-btn {
+    min-height: 30pt;
+    padding: 4pt 10pt;
+    border-radius: 5pt;
+    justify: start;
+    font-size: 12pt;
+}
+
+.pl-detail {
+    display: flex;
+    direction: column;
+    grow: 1;
+    background: @view-bg;
+}
+
+.pl-banner {
+    padding: 16pt;
+    gap: 14pt;
+    align: center;
+    background: linear-gradient(vertical, @card-bg-top, @card-bg-bottom);
+    border-bottom: 1pt @border-subtle;
+}
+
+.pl-banner-art {
+    width: 72pt;
+    min-width: 72pt;
+    height: 72pt;
+    min-height: 72pt;
+    border-radius: 8pt;
+    border: 1pt @border-subtle;
+}
+
+.pl-banner-meta {
+    display: flex;
+    direction: column;
+    gap: 4pt;
+}
+
+.pl-banner-title {
+    font-size: 17pt;
+    font-weight: bold;
+}
+
+.pl-banner-sub {
+    font-size: 11pt;
+    color: @text-secondary;
+}
+
+.pl-banner-actions {
+    margin: 4pt 0pt 0pt 0pt;
+}
+
+.pl-play-btn {
+    min-height: 26pt;
+    padding: 3pt 14pt;
+    font-size: 11pt;
+    border-radius: 5pt;
+}
+
+/* ---- View 4: Live Audio Visualizer ---- */
+
+.viz-scroll {
+    grow: 1;
+}
+
+.viz-content {
+    display: flex;
+    direction: column;
+    padding: 18pt;
+    gap: 14pt;
+}
+
+.viz-hero {
+    padding: 16pt;
+    gap: 18pt;
+    align: center;
+}
+
+.viz-cover {
+    width: 112pt;
+    min-width: 112pt;
+    height: 112pt;
+    min-height: 112pt;
+    align: start;
+    justify: end;
+    padding: 12pt;
+    border-radius: 8pt;
+    border: 1pt @border-subtle;
+    shadow: 0pt 6pt 16pt @shadow-elevated;
+    color: rgba(255, 255, 255, 0.85);
+}
+
+.viz-hero-meta {
+    display: flex;
+    direction: column;
+    gap: 4pt;
+    grow: 1;
+}
+
+.viz-kicker {
+    font-size: 10pt;
+    font-weight: bold;
+    color: @accent-text;
+}
+
+.viz-title {
+    font-size: 19pt;
+    font-weight: bold;
+}
+
+.viz-artist {
+    font-size: 13pt;
+    font-weight: semibold;
+    color: @text-secondary;
+}
+
+.viz-album {
+    font-size: 11pt;
+    color: @text-secondary;
+}
+
+.viz-badges {
+    margin: 6pt 0pt 0pt 0pt;
+}
+
+.viz-panel {
+    display: flex;
+    direction: column;
+    padding: 14pt;
+    gap: 10pt;
+}
+
+.viz-panel-title {
+    font-size: 12pt;
+    font-weight: semibold;
+}
+
+.viz-bars-row {
+    height: 92pt;
+    min-height: 92pt;
+    padding: 8pt 10pt;
+    gap: 8pt;
+    align: end;
+    border-radius: 6pt;
+    background: @window-bg;
+    border: 1pt @border-subtle;
+    inner-highlight: 1pt @entry-inset-shadow;
+}
+
+.eq-slot {
+    display: flex;
+    direction: column;
+    grow: 1;
+    height: 76pt;
+    justify: end;
+}
+
+.eq-bar {
+    border-radius: 3pt;
+    background: linear-gradient(vertical, #FF3B6B, #3689E6);
+}
+
+.eq-lvl-0  { height: 4pt;  min-height: 4pt;  }
+.eq-lvl-1  { height: 10pt; min-height: 10pt; }
+.eq-lvl-2  { height: 17pt; min-height: 17pt; }
+.eq-lvl-3  { height: 24pt; min-height: 24pt; }
+.eq-lvl-4  { height: 32pt; min-height: 32pt; }
+.eq-lvl-5  { height: 40pt; min-height: 40pt; }
+.eq-lvl-6  { height: 48pt; min-height: 48pt; }
+.eq-lvl-7  { height: 56pt; min-height: 56pt; }
+.eq-lvl-8  { height: 63pt; min-height: 63pt; }
+.eq-lvl-9  { height: 70pt; min-height: 70pt; }
+.eq-lvl-10 { height: 76pt; min-height: 76pt; }
+
+.viz-wave-graph {
+    height: 128pt;
+    min-height: 128pt;
+    border-radius: 6pt;
+    border: 1pt @border-subtle;
+}
+
+/* ---- 26pt Bottom Brushed-Metal Status Bar ---- */
+
+.status-bar {
+    height: 26pt;
+    min-height: 26pt;
+    padding: 0pt 14pt;
+    justify: between;
+    align: center;
+    background: linear-gradient(vertical, @header-bg-top, @header-bg-bottom);
+    border-top: 1pt @border-subtle;
+}
+
+.status-text {
+    font-size: 11pt;
+    color: @text-secondary;
+}
+
+/* ---- Up Next Queue Popover ---- */
+
+.queue-popover {
+    width: 288pt;
+    min-width: 240pt;
+    max-height: 340pt;
+    padding: 10pt;
+    gap: 8pt;
+    shadow: 0pt 8pt 24pt @shadow-elevated;
+}
+
+.queue-hdr {
+    align: center;
+    padding: 0pt 0pt 6pt 0pt;
+    border-bottom: 1pt @border-subtle;
+}
+
+.queue-title {
+    font-size: 12pt;
+    font-weight: bold;
+}
+
+.queue-clear-btn {
+    min-height: 22pt;
+    padding: 2pt 8pt;
+    font-size: 11pt;
+}
+
+.queue-scroll {
+    max-height: 270pt;
+}
+
+.queue-list {
+    display: flex;
+    direction: column;
+    gap: 4pt;
+}
+
+.queue-row {
+    direction: row;
+    align: center;
+    justify: between;
+    padding: 6pt 8pt;
+    border-radius: 5pt;
+    gap: 8pt;
+}
+
+.queue-row:hover {
+    background: @hover-tint;
+}
+
+.queue-empty {
+    font-size: 11pt;
+    color: @text-secondary;
+    padding: 14pt 8pt;
+}

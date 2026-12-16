@@ -1,0 +1,1285 @@
+// user/milotic/audio_engine.hydro — Freestanding 48 kHz Stereo PCM Audio Engine
+// Zero heap allocations, zero FP/SIMD (`--no-simd`), dual-arch (`sysv_x64` + `aapcs64`).
+// Provides:
+//   - 8 distinct polyphonic synth tracks (bass + 3-note chord pad + lead/arp + kick/snare/hat)
+//   - Strict overflow-safe RIFF/WAVE PCM decoder (8/16-bit, mono/stereo, 8..192 kHz -> 48 kHz)
+//   - Smoothed 16-band spectrum levels `bars[0..15]` (0..100, zeroed when paused/stopped)
+
+export const MODE_STOPPED: u32  = 0
+export const MODE_SYNTH: u32    = 1
+export const MODE_WAV: u32      = 2
+
+export const SAMPLE_RATE: u32   = 48000
+export const NUM_TRACKS: u32    = 8
+export const NUM_BARS: u32      = 16
+
+const TIMBRE_RHODES: u32        = 0
+const TIMBRE_SYNTHWAVE: u32     = 1
+const TIMBRE_AMBIENT: u32       = 2
+const TIMBRE_CHIPTUNE: u32      = 3
+
+const MIDI_BASE: u32            = 36    // C2
+const MIDI_COUNT: u32           = 64    // C2..D#7 (MIDI 36..99)
+
+export struct SynthVoice
+    phase:      u32     // Q32 phase accumulator
+    inc:        u32     // Q32 phase increment @ 48 kHz
+    env:        u32     // Q16 envelope level (0..65535)
+    decay:      u32     // per-block (64-frame) exponential decay factor (0..65535)
+    note:       u32     // MIDI note (0 = silent)
+    wave:       u32     // 0=sine, 1=triangle, 2=saw, 3=square25, 4=square50, 5=rhodes
+end
+
+export struct AudioEngine
+    mode:               u32             // 0=stopped, 1=synth, 2=wav
+    playing:            u32             // 0 | 1
+    hardware_active:    u32             // 0 | 1 (set by host when HANDLE_AUDIO is live)
+    track_id:           u32             // 0..7
+    volume_pct:         u32             // 0..100 (default 80)
+    initialized:        u32             // 1 once LUTs are populated
+    pos_frames:         u64             // 48 kHz frames elapsed in current track
+    dur_frames:         u64             // total duration in 48 kHz frames
+
+    // Synth sequencer & voice state
+    bpm:                u32
+    timbre:             u32
+    samples_per_step:   u32             // 16th-note length in 48 kHz frames
+    step_frames_rem:    u32             // remaining frames in current 16th-note step
+    step_idx:           u32             // current 16th-note index (wraps 0..63 = 4 bars)
+    lfsr:               u32             // 32-bit Galois LFSR for snare/hat noise
+    kick_phase:         u32
+    kick_inc:           u32
+    kick_env:           u32
+    snare_env:          u32
+    hat_env:            u32
+    env_sub_rem:        u32             // frames until next 64-frame envelope/spectrum tick
+    voices:             [5]SynthVoice   // 0=bass, 1=pad0, 2=pad1, 3=pad2, 4=lead/arp
+
+    // WAV decoder state (strict bounds-checked, zero-copy RO VMO pointer)
+    wav_ptr:            *const u8
+    wav_len:            u64
+    wav_data_off:       u64
+    wav_data_bytes:     u64
+    wav_rate:           u32
+    wav_ch:             u32
+    wav_bits:           u32
+    wav_block_align:    u32
+    wav_pos_q32:        u64
+    wav_step_q32:       u64
+
+    // WAV 4-band integer filter states for spectrum analysis
+    wav_lp0:            i32
+    wav_lp1:            i32
+    wav_lp2:            i32
+    wav_prev:           i32
+
+    // Smoothed 16-band spectrum levels (0..100; zeroed when paused/stopped)
+    bars_q8:            [16]u16
+    bars:               [16]u8
+
+    // Static integer lookup tables (initialized once in init())
+    sine_lut:           [256]i16
+    midi_inc:           [64]u32
+end
+
+region text
+
+    // ========================================================================
+    // Lookup Table Initialization (Zero FP/SIMD, Pure Integer)
+    // ========================================================================
+
+    function sine_quarter(i: u32): i16
+        match i
+        when 0  then return 0
+        when 1  then return 804
+        when 2  then return 1608
+        when 3  then return 2410
+        when 4  then return 3212
+        when 5  then return 4011
+        when 6  then return 4808
+        when 7  then return 5602
+        when 8  then return 6393
+        when 9  then return 7179
+        when 10 then return 7962
+        when 11 then return 8739
+        when 12 then return 9512
+        when 13 then return 10278
+        when 14 then return 11039
+        when 15 then return 11793
+        when 16 then return 12539
+        when 17 then return 13279
+        when 18 then return 14010
+        when 19 then return 14732
+        when 20 then return 15446
+        when 21 then return 16151
+        when 22 then return 16846
+        when 23 then return 17530
+        when 24 then return 18204
+        when 25 then return 18868
+        when 26 then return 19519
+        when 27 then return 20159
+        when 28 then return 20787
+        when 29 then return 21403
+        when 30 then return 22005
+        when 31 then return 22594
+        when 32 then return 23170
+        when 33 then return 23731
+        when 34 then return 24279
+        when 35 then return 24811
+        when 36 then return 25329
+        when 37 then return 25832
+        when 38 then return 26319
+        when 39 then return 26790
+        when 40 then return 27245
+        when 41 then return 27683
+        when 42 then return 28105
+        when 43 then return 28510
+        when 44 then return 28898
+        when 45 then return 29268
+        when 46 then return 29621
+        when 47 then return 29956
+        when 48 then return 30273
+        when 49 then return 30571
+        when 50 then return 30852
+        when 51 then return 31113
+        when 52 then return 31356
+        when 53 then return 31580
+        when 54 then return 31785
+        when 55 then return 31971
+        when 56 then return 32137
+        when 57 then return 32285
+        when 58 then return 32412
+        when 59 then return 32521
+        when 60 then return 32609
+        when 61 then return 32678
+        when 62 then return 32728
+        when 63 then return 32757
+        else         return 32767
+        end
+    end
+
+    function init_tables(eng: *AudioEngine)
+        for i in 0 ..< 64 do
+            local idx: u64 = i as u64
+            local v: i16 = sine_quarter(i as u32)
+            local nv: i16 = (0 - (v as i32)) as i16
+            eng.sine_lut[idx] = v
+            eng.sine_lut[(128 as u64) - idx] = v
+            eng.sine_lut[(128 as u64) + idx] = nv
+            if idx > 0 then
+                eng.sine_lut[(256 as u64) - idx] = nv
+            end
+        end
+        eng.sine_lut[64] = 32767
+        eng.sine_lut[192] = -32767
+
+        // Exact 48 kHz Q32 phase increments for MIDI 36 (C2) .. 99 (D#7)
+        eng.midi_inc[0]  = 5852465;   eng.midi_inc[1]  = 6200470;   eng.midi_inc[2]  = 6569170;   eng.midi_inc[3]  = 6959793
+        eng.midi_inc[4]  = 7373644;   eng.midi_inc[5]  = 7812103;   eng.midi_inc[6]  = 8276635;   eng.midi_inc[7]  = 8768789
+        eng.midi_inc[8]  = 9290209;   eng.midi_inc[9]  = 9842633;   eng.midi_inc[10] = 10427907;  eng.midi_inc[11] = 11047982
+        eng.midi_inc[12] = 11704930;  eng.midi_inc[13] = 12400941;  eng.midi_inc[14] = 13138339;  eng.midi_inc[15] = 13919586
+        eng.midi_inc[16] = 14747287;  eng.midi_inc[17] = 15624207;  eng.midi_inc[18] = 16553270;  eng.midi_inc[19] = 17537579
+        eng.midi_inc[20] = 18580418;  eng.midi_inc[21] = 19685267;  eng.midi_inc[22] = 20855814;  eng.midi_inc[23] = 22095965
+        eng.midi_inc[24] = 23409859;  eng.midi_inc[25] = 24801882;  eng.midi_inc[26] = 26276679;  eng.midi_inc[27] = 27839171
+        eng.midi_inc[28] = 29494575;  eng.midi_inc[29] = 31248413;  eng.midi_inc[30] = 33106541;  eng.midi_inc[31] = 35075158
+        eng.midi_inc[32] = 37160835;  eng.midi_inc[33] = 39370534;  eng.midi_inc[34] = 41711627;  eng.midi_inc[35] = 44191930
+        eng.midi_inc[36] = 46819719;  eng.midi_inc[37] = 49603764;  eng.midi_inc[38] = 52553357;  eng.midi_inc[39] = 55678342
+        eng.midi_inc[40] = 58989149;  eng.midi_inc[41] = 62496826;  eng.midi_inc[42] = 66213081;  eng.midi_inc[43] = 70150316
+        eng.midi_inc[44] = 74321671;  eng.midi_inc[45] = 78741067;  eng.midi_inc[46] = 83423255;  eng.midi_inc[47] = 88383859
+        eng.midi_inc[48] = 93639437;  eng.midi_inc[49] = 99207528;  eng.midi_inc[50] = 105106715; eng.midi_inc[51] = 111356685
+        eng.midi_inc[52] = 117978298; eng.midi_inc[53] = 124993653; eng.midi_inc[54] = 132426162; eng.midi_inc[55] = 140300631
+        eng.midi_inc[56] = 148643341; eng.midi_inc[57] = 157482134; eng.midi_inc[58] = 166846509; eng.midi_inc[59] = 176767719
+        eng.midi_inc[60] = 187278874; eng.midi_inc[61] = 198415056; eng.midi_inc[62] = 210213429; eng.midi_inc[63] = 222713370
+    end
+
+    function clear_bars(eng: *AudioEngine)
+        for i in 0 ..< 16 do
+            eng.bars_q8[i] = 0
+            eng.bars[i] = 0
+        end
+    end
+
+    function clear_voices(eng: *AudioEngine)
+        for i in 0 ..< 5 do
+            eng.voices[i].phase = 0
+            eng.voices[i].inc = 0
+            eng.voices[i].env = 0
+            eng.voices[i].decay = 65000
+            eng.voices[i].note = 0
+            eng.voices[i].wave = 0
+        end
+        eng.kick_phase = 0
+        eng.kick_inc = 0
+        eng.kick_env = 0
+        eng.snare_env = 0
+        eng.hat_env = 0
+        eng.env_sub_rem = 64
+        eng.lfsr = 0xACE1
+        eng.wav_lp0 = 0
+        eng.wav_lp1 = 0
+        eng.wav_lp2 = 0
+        eng.wav_prev = 0
+    end
+
+    function ensure_init(eng: *AudioEngine)
+        if eng.initialized == 0 then
+            init_tables(eng)
+            eng.volume_pct = 80
+            eng.lfsr = 0xACE1
+            eng.initialized = 1
+        end
+    end
+
+    export function init(eng: *AudioEngine)
+        eng.mode = MODE_STOPPED
+        eng.playing = 0
+        eng.hardware_active = 0
+        eng.track_id = 0
+        eng.volume_pct = 80
+        eng.pos_frames = 0
+        eng.dur_frames = 0
+        eng.wav_ptr = 0 as *const u8
+        eng.wav_len = 0
+        eng.wav_data_off = 0
+        eng.wav_data_bytes = 0
+        eng.wav_rate = 0
+        eng.wav_ch = 0
+        eng.wav_bits = 0
+        eng.wav_block_align = 0
+        eng.wav_pos_q32 = 0
+        eng.wav_step_q32 = 0
+        clear_voices(eng)
+        clear_bars(eng)
+        init_tables(eng)
+        eng.initialized = 1
+    end
+
+    function note_to_inc(eng: *const AudioEngine, midi: u32): u32
+        if midi < MIDI_BASE then return 0 end
+        local idx: u32 = midi - MIDI_BASE
+        if idx >= MIDI_COUNT then idx = MIDI_COUNT - 1 end
+        return eng.midi_inc[idx as u64]
+    end
+
+    // ========================================================================
+    // 8 Distinct Musical Synth Tracks (BPM, Duration, Chords, Melodies, Drums)
+    // ========================================================================
+
+    function track_bpm(tid: u32): u32
+        match tid & 7
+        when 0 then return 86       // Midnight Rhodes (Lo-Fi / Neo-Soul)
+        when 1 then return 118      // Neon Horizon (Synthwave)
+        when 2 then return 78       // Emerald Chimes (Ambient)
+        when 3 then return 136      // Pixel Quest (8-bit Chiptune)
+        when 4 then return 122      // Velvet Groove (Deep House)
+        when 5 then return 128      // Solar Flare (Electro-Pop)
+        when 6 then return 82       // Rainy Window (Piano Ballad)
+        else        return 134      // Hyperdrive (Cyberpunk Breakbeat)
+        end
+    end
+
+    function track_timbre(tid: u32): u32
+        match tid & 7
+        when 0 then return TIMBRE_RHODES
+        when 1 then return TIMBRE_SYNTHWAVE
+        when 2 then return TIMBRE_AMBIENT
+        when 3 then return TIMBRE_CHIPTUNE
+        when 4 then return TIMBRE_RHODES
+        when 5 then return TIMBRE_SYNTHWAVE
+        when 6 then return TIMBRE_AMBIENT
+        else        return TIMBRE_CHIPTUNE
+        end
+    end
+
+    function track_duration_sec(tid: u32): u64
+        match tid & 7
+        when 0 then return 192
+        when 1 then return 214
+        when 2 then return 235
+        when 3 then return 165
+        when 4 then return 204
+        when 5 then return 186
+        when 6 then return 222
+        else        return 178
+        end
+    end
+
+    // Returns packed chord notes: (bass << 24) | (n0 << 16) | (n1 << 8) | n2
+    // bar_idx is 0..3 (4-bar harmonic progression)
+    function track_chord(tid: u32, bar_idx: u32): u32
+        local k: u32 = ((tid & 7) << 2) | (bar_idx & 3)
+        match k
+        // Track 0: Fmaj7 - Em7 - Dm7 - Cmaj7
+        when 0  then return (41 << 24) | (53 << 16) | (57 << 8) | 60
+        when 1  then return (40 << 24) | (52 << 16) | (55 << 8) | 59
+        when 2  then return (38 << 24) | (50 << 16) | (53 << 8) | 57
+        when 3  then return (36 << 24) | (48 << 16) | (52 << 8) | 55
+        // Track 1: Am - F - C - G
+        when 4  then return (45 << 24) | (57 << 16) | (60 << 8) | 64
+        when 5  then return (41 << 24) | (53 << 16) | (57 << 8) | 60
+        when 6  then return (36 << 24) | (48 << 16) | (52 << 8) | 55
+        when 7  then return (43 << 24) | (55 << 16) | (59 << 8) | 62
+        // Track 2: Cmaj9 - Gmaj7 - Am7 - Fmaj7
+        when 8  then return (36 << 24) | (60 << 16) | (64 << 8) | 67
+        when 9  then return (43 << 24) | (59 << 16) | (62 << 8) | 66
+        when 10 then return (45 << 24) | (60 << 16) | (64 << 8) | 67
+        when 11 then return (41 << 24) | (57 << 16) | (60 << 8) | 64
+        // Track 3: C - G - Am - F (8-bit chiptune)
+        when 12 then return (48 << 24) | (60 << 16) | (64 << 8) | 67
+        when 13 then return (43 << 24) | (55 << 16) | (59 << 8) | 62
+        when 14 then return (45 << 24) | (57 << 16) | (60 << 8) | 64
+        when 15 then return (41 << 24) | (53 << 16) | (57 << 8) | 60
+        // Track 4: Dm7 - Gm7 - Bbmaj7 - A7
+        when 16 then return (38 << 24) | (50 << 16) | (53 << 8) | 57
+        when 17 then return (43 << 24) | (55 << 16) | (58 << 8) | 62
+        when 18 then return (46 << 24) | (58 << 16) | (62 << 8) | 65
+        when 19 then return (45 << 24) | (57 << 16) | (61 << 8) | 64
+        // Track 5: Em - C - G - D
+        when 20 then return (40 << 24) | (52 << 16) | (55 << 8) | 59
+        when 21 then return (36 << 24) | (48 << 16) | (52 << 8) | 55
+        when 22 then return (43 << 24) | (55 << 16) | (59 << 8) | 62
+        when 23 then return (38 << 24) | (50 << 16) | (54 << 8) | 57
+        // Track 6: Am - Dm - E7 - Am
+        when 24 then return (45 << 24) | (57 << 16) | (60 << 8) | 64
+        when 25 then return (38 << 24) | (50 << 16) | (53 << 8) | 57
+        when 26 then return (40 << 24) | (52 << 16) | (56 << 8) | 59
+        when 27 then return (45 << 24) | (57 << 16) | (60 << 8) | 64
+        // Track 7: Fm - Db - Eb - Cm
+        when 28 then return (41 << 24) | (53 << 16) | (56 << 8) | 60
+        when 29 then return (37 << 24) | (49 << 16) | (53 << 8) | 56
+        when 30 then return (39 << 24) | (51 << 16) | (55 << 8) | 58
+        else         return (36 << 24) | (48 << 16) | (51 << 8) | 55
+        end
+    end
+
+    // Returns 16-step drum bitmasks: (kick_mask << 32) | (snare_mask << 16) | hat_mask
+    function track_drums(tid: u32): u64
+        match tid & 7
+        when 0 then return ((0x0441 as u64) << 32) | ((0x1010 as u64) << 16) | 0x5555  // chill boom-bap
+        when 1 then return ((0x1111 as u64) << 32) | ((0x1010 as u64) << 16) | 0xAAAA  // synthwave 4-on-floor
+        when 2 then return ((0x0001 as u64) << 32) | ((0x0000 as u64) << 16) | 0x1010  // ambient soft pulse
+        when 3 then return ((0x1511 as u64) << 32) | ((0x1010 as u64) << 16) | 0xFFFF  // chiptune energetic
+        when 4 then return ((0x1111 as u64) << 32) | ((0x1010 as u64) << 16) | 0x4444  // deep house offbeat hat
+        when 5 then return ((0x1151 as u64) << 32) | ((0x1010 as u64) << 16) | 0xAAAA  // electro-pop dance
+        when 6 then return ((0x0101 as u64) << 32) | ((0x0010 as u64) << 16) | 0x1111  // ballad gentle brush
+        else        return ((0x2411 as u64) << 32) | ((0x1040 as u64) << 16) | 0xF7F7  // breakbeat cyberpunk
+        end
+    end
+
+    // Returns lead/arp note selector for step (0..15):
+    //   0 = rest, 1 = n0+12, 2 = n1+12, 3 = n2+12, 4 = n0+24, 5 = n1+24
+    function track_lead_step(tid: u32, step: u32): u32
+        local s: u32 = step & 15
+        match tid & 7
+        when 0 then
+            // Mellow syncopated Rhodes melody
+            if s == 0 then return 2 elseif s == 3 then return 3 elseif s == 6 then return 4
+            elseif s == 10 then return 3 elseif s == 12 then return 2 else return 0 end
+        when 1 then
+            // Driving synthwave 16th arp
+            local m: u32 = s & 3
+            if m == 0 then return 1 elseif m == 1 then return 2 elseif m == 2 then return 3 else return 4 end
+        when 2 then
+            // Sparse crystalline ambient chimes
+            if s == 0 then return 4 elseif s == 6 then return 5 elseif s == 10 then return 3 else return 0 end
+        when 3 then
+            // Fast bouncy chiptune arpeggio
+            local m: u32 = s & 7
+            if m == 0 then return 1 elseif m == 1 then return 3 elseif m == 2 then return 2 elseif m == 3 then return 4
+            elseif m == 4 then return 3 elseif m == 5 then return 4 elseif m == 6 then return 5 else return 3 end
+        when 4 then
+            // Deep house rhythmic chord/lead hook
+            if s == 0 then return 1 elseif s == 3 then return 3 elseif s == 6 then return 2
+            elseif s == 8 then return 4 elseif s == 11 then return 3 elseif s == 14 then return 2 else return 0 end
+        when 5 then
+            // Catchy electro-pop hook
+            if s == 0 then return 3 elseif s == 2 then return 4 elseif s == 4 then return 3 elseif s == 7 then return 2
+            elseif s == 8 then return 4 elseif s == 10 then return 5 elseif s == 12 then return 4 elseif s == 14 then return 3 else return 0 end
+        when 6 then
+            // Lyrical ballad melody
+            if s == 0 then return 3 elseif s == 4 then return 2 elseif s == 8 then return 4 elseif s == 12 then return 3 else return 0 end
+        else
+            // Rapid cyberpunk sequence
+            if (s & 1) == 0 then
+                local m: u32 = (s >> 1) & 3
+                if m == 0 then return 1 elseif m == 1 then return 4 elseif m == 2 then return 2 else return 5 end
+            else
+                if s == 3 or s == 11 or s == 15 then return 3 else return 0 end
+            end
+        end
+    end
+
+    function trigger_synth_step(eng: *AudioEngine)
+        local tid: u32 = eng.track_id & 7
+        local step_in_bar: u32 = eng.step_idx & 15
+        local bar_idx: u32 = (eng.step_idx >> 4) & 3
+        local chord: u32 = track_chord(tid, bar_idx)
+        local bass_n: u32 = (chord >> 24) & 0xFF
+        local n0: u32 = (chord >> 16) & 0xFF
+        local n1: u32 = (chord >> 8) & 0xFF
+        local n2: u32 = chord & 0xFF
+        local tim: u32 = eng.timbre
+
+        // Trigger chord pad on beat 0 of each bar (and soft re-trigger on beat 8 for house/pop)
+        if step_in_bar == 0 or (step_in_bar == 8 and (tid == 4 or tid == 5)) then
+            local pad_wave: u32 = 5     // rhodes
+            local pad_decay: u32 = 65150
+            if tim == TIMBRE_SYNTHWAVE then
+                pad_wave = 2            // saw
+                pad_decay = 65250
+            elseif tim == TIMBRE_AMBIENT then
+                pad_wave = 0            // pure sine
+                pad_decay = 65380
+            elseif tim == TIMBRE_CHIPTUNE then
+                pad_wave = 3            // 25% square
+                pad_decay = 64700
+            end
+
+            eng.voices[1].note = n0
+            eng.voices[1].inc = note_to_inc(eng, n0)
+            eng.voices[1].env = 44000
+            eng.voices[1].decay = pad_decay
+            eng.voices[1].wave = pad_wave
+
+            eng.voices[2].note = n1
+            eng.voices[2].inc = note_to_inc(eng, n1)
+            eng.voices[2].env = 40000
+            eng.voices[2].decay = pad_decay
+            eng.voices[2].wave = pad_wave
+
+            eng.voices[3].note = n2
+            eng.voices[3].inc = note_to_inc(eng, n2)
+            eng.voices[3].env = 38000
+            eng.voices[3].decay = pad_decay
+            eng.voices[3].wave = pad_wave
+        end
+
+        // Trigger bass according to groove
+        local do_bass: bool = false
+        local b_note: u32 = bass_n
+        if tim == TIMBRE_SYNTHWAVE or tim == TIMBRE_CHIPTUNE then
+            // Driving 8th-note octave bass
+            if (step_in_bar & 1) == 0 then
+                do_bass = true
+                if (step_in_bar & 2) ~= 0 then b_note = bass_n + 12 end
+            end
+        elseif tim == TIMBRE_AMBIENT then
+            if step_in_bar == 0 or step_in_bar == 8 then do_bass = true end
+        else
+            if step_in_bar == 0 or step_in_bar == 6 or step_in_bar == 8 or step_in_bar == 14 then
+                do_bass = true
+                if step_in_bar == 14 then b_note = bass_n + 7 end
+            end
+        end
+        if do_bass then
+            eng.voices[0].note = b_note
+            eng.voices[0].inc = note_to_inc(eng, b_note)
+            eng.voices[0].env = 56000
+            if tim == TIMBRE_SYNTHWAVE then
+                eng.voices[0].wave = 2
+                eng.voices[0].decay = 63600
+            elseif tim == TIMBRE_CHIPTUNE then
+                eng.voices[0].wave = 1
+                eng.voices[0].decay = 63800
+            else
+                eng.voices[0].wave = 1
+                eng.voices[0].decay = 64600
+            end
+        end
+
+        // Trigger lead / arpeggio voice
+        local lsel: u32 = track_lead_step(tid, step_in_bar)
+        if lsel ~= 0 then
+            local ln: u32 = n0 + 12
+            if lsel == 2 then ln = n1 + 12
+            elseif lsel == 3 then ln = n2 + 12
+            elseif lsel == 4 then ln = n0 + 24
+            elseif lsel == 5 then ln = n1 + 24
+            end
+            eng.voices[4].note = ln
+            eng.voices[4].inc = note_to_inc(eng, ln)
+            eng.voices[4].env = 52000
+            if tim == TIMBRE_CHIPTUNE then
+                eng.voices[4].wave = 4      // 50% square
+                eng.voices[4].decay = 63200
+            elseif tim == TIMBRE_SYNTHWAVE then
+                eng.voices[4].wave = 2      // saw
+                eng.voices[4].decay = 63800
+            elseif tim == TIMBRE_AMBIENT then
+                eng.voices[4].wave = 0      // bell sine
+                eng.voices[4].decay = 64800
+            else
+                eng.voices[4].wave = 5      // warm rhodes
+                eng.voices[4].decay = 64200
+            end
+        end
+
+        // Trigger percussion (kick, snare, hi-hat)
+        local dmask: u64 = track_drums(tid)
+        local bit: u32 = (1 as u32) << step_in_bar
+        if (((dmask >> 32) as u32) & bit) ~= 0 then
+            eng.kick_phase = 0
+            eng.kick_inc = 15200000         // ~170 Hz start, sweeps down to ~45 Hz
+            eng.kick_env = 60000
+        end
+        if (((dmask >> 16) as u32) & bit) ~= 0 then
+            eng.snare_env = 52000
+        end
+        if ((dmask as u32) & bit) ~= 0 then
+            eng.hat_env = 34000
+        end
+    end
+
+    // ========================================================================
+    // Oscillators & LFSR Noise (Pure Integer)
+    // ========================================================================
+
+    function osc_sample(eng: *const AudioEngine, phase: u32, wave: u32): i32
+        local idx: u64 = (phase >> 24) as u64
+        match wave
+        when 0 then
+            // Pure sine
+            return eng.sine_lut[idx] as i32
+        when 1 then
+            // Triangle: 4-segment linear
+            local p: i32 = (phase >> 16) as i32
+            if p < 16384 then
+                return p << 1
+            elseif p < 49152 then
+                return 65535 - (p << 1)
+            else
+                return (p << 1) - 131071
+            end
+        when 2 then
+            // Softened sawtooth (reduced aliasing harshness)
+            local s: i32 = ((phase >> 16) as i32) - 32768
+            local sin_v: i32 = eng.sine_lut[idx] as i32
+            return (s + sin_v) >> 1
+        when 3 then
+            // 25% pulse square (classic chiptune)
+            if (phase >> 30) == 0 then return 20000 else return -20000 end
+        when 4 then
+            // 50% square
+            if (phase >> 31) == 0 then return 20000 else return -20000 end
+        else
+            // Warm Rhodes electric piano (fundamental sine + soft 2nd & 3rd overtone)
+            local f1: i32 = eng.sine_lut[idx] as i32
+            local f2: i32 = eng.sine_lut[(idx << 1) & 255] as i32
+            local f3: i32 = eng.sine_lut[((idx * 3) & 255)] as i32
+            return ((f1 * 5) + (f2 * 2) + f3) >> 3
+        end
+    end
+
+    function next_noise(eng: *AudioEngine): i32
+        local x: u32 = eng.lfsr
+        if x == 0 then x = 0xACE1 end
+        local bit: u32 = x & 1
+        x = x >> 1
+        if bit ~= 0 then x = x ^ 0xB400 end
+        eng.lfsr = x
+        return ((x & 0xFFFF) as i32) - 32768
+    end
+
+    // ========================================================================
+    // Spectrum Smoothing (16 Bands, 0..100)
+    // ========================================================================
+
+    function smooth_bars_from_targets(eng: *AudioEngine, targets: *const u8)
+        for i in 0 ..< 16 do
+            local tgt_q8: u32 = (targets[i] as u32) << 8
+            if tgt_q8 > 25600 then tgt_q8 = 25600 end
+            local cur: u32 = eng.bars_q8[i] as u32
+            if tgt_q8 >= cur then
+                // Fast attack (50%)
+                cur = (cur + tgt_q8) >> 1
+            else
+                // Smooth exponential release (~88%)
+                cur = (cur * 7 + tgt_q8) >> 3
+            end
+            eng.bars_q8[i] = cur as u16
+            local b: u32 = cur >> 8
+            if b > 100 then b = 100 end
+            eng.bars[i] = b as u8
+        end
+    end
+
+    function add_band_energy(targets: *u8, band: u32, energy: u32)
+        if band < 16 then
+            local v: u32 = (targets[band as u64] as u32) + energy
+            if v > 100 then v = 100 end
+            targets[band as u64] = v as u8
+        end
+        if band > 0 then
+            local lo: u32 = band - 1
+            local v2: u32 = (targets[lo as u64] as u32) + (energy >> 2)
+            if v2 > 100 then v2 = 100 end
+            targets[lo as u64] = v2 as u8
+        end
+        if band + 1 < 16 then
+            local hi: u32 = band + 1
+            local v3: u32 = (targets[hi as u64] as u32) + (energy >> 2)
+            if v3 > 100 then v3 = 100 end
+            targets[hi as u64] = v3 as u8
+        end
+    end
+
+    function update_synth_spectrum(eng: *AudioEngine)
+        local tgt: [16]u8
+        for i in 0 ..< 16 do tgt[i] = 0 end
+
+        // Map each melodic/harmonic voice to its musical frequency band
+        for v in 0 ..< 5 do
+            local env: u32 = eng.voices[v].env
+            if env > 1024 and eng.voices[v].note >= MIDI_BASE then
+                local rel: u32 = eng.voices[v].note - MIDI_BASE
+                local band: u32 = (rel * 15) / 56
+                if band > 15 then band = 15 end
+                local e: u32 = (env * 88) >> 16
+                add_band_energy(&tgt[0], band, e)
+            end
+        end
+
+        // Percussion bands
+        if eng.kick_env > 1024 then
+            local ke: u32 = (eng.kick_env * 95) >> 16
+            add_band_energy(&tgt[0], 0, ke)
+            add_band_energy(&tgt[0], 1, (ke * 3) >> 2)
+        end
+        if eng.snare_env > 1024 then
+            local se: u32 = (eng.snare_env * 85) >> 16
+            add_band_energy(&tgt[0], 7, se)
+            add_band_energy(&tgt[0], 9, (se * 3) >> 2)
+        end
+        if eng.hat_env > 1024 then
+            local he: u32 = (eng.hat_env * 80) >> 16
+            add_band_energy(&tgt[0], 13, he)
+            add_band_energy(&tgt[0], 15, (he * 3) >> 2)
+        end
+
+        // Scale targets gently by volume_pct (keep subtle visual feedback even at low vol)
+        local vol: u32 = eng.volume_pct
+        if vol < 100 then
+            for i in 0 ..< 16 do
+                tgt[i] = (((tgt[i] as u32) * vol) / 100) as u8
+            end
+        end
+
+        smooth_bars_from_targets(eng, &tgt[0])
+    end
+
+    function tick_synth_envelopes(eng: *AudioEngine)
+        for v in 0 ..< 5 do
+            if eng.voices[v].env > 0 then
+                eng.voices[v].env = (((eng.voices[v].env as u64) * (eng.voices[v].decay as u64)) >> 16) as u32
+            end
+        end
+        if eng.kick_env > 0 then
+            eng.kick_env = (((eng.kick_env as u64) * 63200) >> 16) as u32
+            if eng.kick_inc > 4000000 then
+                eng.kick_inc = (((eng.kick_inc as u64) * 63800) >> 16) as u32
+            end
+        end
+        if eng.snare_env > 0 then
+            eng.snare_env = (((eng.snare_env as u64) * 62000) >> 16) as u32
+        end
+        if eng.hat_env > 0 then
+            eng.hat_env = (((eng.hat_env as u64) * 58500) >> 16) as u32
+        end
+    end
+
+    // ========================================================================
+    // Strict Overflow-Safe RIFF/WAVE Parser (PCM 8/16-bit, 1/2 ch, 8..192 kHz)
+    // ========================================================================
+
+    function read_le16(p: *const u8, off: u64): u32
+        return (p[off] as u32) | ((p[off + 1] as u32) << 8)
+    end
+
+    function read_le32(p: *const u8, off: u64): u32
+        return (p[off] as u32) |
+               ((p[off + 1] as u32) << 8) |
+               ((p[off + 2] as u32) << 16) |
+               ((p[off + 3] as u32) << 24)
+    end
+
+    export function load_wav(eng: *AudioEngine, buf_ptr: *const u8, buf_len: u64): u32
+        ensure_init(eng)
+        if (buf_ptr as u64) == 0 or buf_len < 12 then
+            return 0
+        end
+        // Verify "RIFF" (0x46464952) and "WAVE" (0x45564157)
+        if read_le32(buf_ptr, 0) ~= 0x46464952 then
+            return 0
+        end
+        if read_le32(buf_ptr, 8) ~= 0x45564157 then
+            return 0
+        end
+
+        local has_fmt: u32 = 0
+        local has_data: u32 = 0
+        local wav_rate: u32 = 0
+        local wav_ch: u32 = 0
+        local wav_bits: u32 = 0
+        local wav_align: u32 = 0
+        local data_off: u64 = 0
+        local data_bytes: u64 = 0
+
+        local off: u64 = 12
+        while off <= buf_len and (buf_len - off) >= 8 do
+            local cid: u32 = read_le32(buf_ptr, off)
+            local csz: u64 = read_le32(buf_ptr, off + 4) as u64
+            local payload_off: u64 = off + 8
+            if csz > (buf_len - payload_off) then
+                break
+            end
+
+            if cid == 0x20746D66 then
+                // "fmt " chunk
+                if csz < 16 then
+                    return 0
+                end
+                local audio_fmt: u32 = read_le16(buf_ptr, payload_off)
+                local ch: u32 = read_le16(buf_ptr, payload_off + 2)
+                local rate: u32 = read_le32(buf_ptr, payload_off + 4)
+                local align: u32 = read_le16(buf_ptr, payload_off + 12)
+                local bits: u32 = read_le16(buf_ptr, payload_off + 14)
+
+                if audio_fmt ~= 1 then return 0 end
+                if ch ~= 1 and ch ~= 2 then return 0 end
+                if rate < 8000 or rate > 192000 then return 0 end
+                if bits ~= 8 and bits ~= 16 then return 0 end
+                local min_align: u32 = ch * (bits >> 3)
+                if align < min_align then return 0 end
+
+                wav_rate = rate
+                wav_ch = ch
+                wav_bits = bits
+                wav_align = align
+                has_fmt = 1
+            elseif cid == 0x61746164 then
+                // "data" chunk
+                data_off = payload_off
+                data_bytes = csz
+                has_data = 1
+            end
+
+            local rem: u64 = buf_len - payload_off
+            local padded: u64 = csz
+            if (padded & 1) ~= 0 and padded < rem then
+                padded = padded + 1
+            end
+            off = payload_off + padded
+        end
+
+        if has_fmt == 0 or has_data == 0 or data_bytes < (wav_align as u64) then
+            return 0
+        end
+
+        local src_frames: u64 = data_bytes / (wav_align as u64)
+        local step_q32: u64 = ((wav_rate as u64) << 32) / (SAMPLE_RATE as u64)
+        // Overflow-safe duration in 48 kHz frames
+        local rate64: u64 = wav_rate as u64
+        local dur: u64 = (src_frames / rate64) * (SAMPLE_RATE as u64) + (((src_frames % rate64) * (SAMPLE_RATE as u64)) / rate64)
+        if dur == 0 then
+            return 0
+        end
+
+        clear_voices(eng)
+        clear_bars(eng)
+        eng.mode = MODE_WAV
+        eng.playing = 1
+        eng.pos_frames = 0
+        eng.dur_frames = dur
+        eng.wav_ptr = buf_ptr
+        eng.wav_len = buf_len
+        eng.wav_data_off = data_off
+        eng.wav_data_bytes = data_bytes
+        eng.wav_rate = wav_rate
+        eng.wav_ch = wav_ch
+        eng.wav_bits = wav_bits
+        eng.wav_block_align = wav_align
+        eng.wav_pos_q32 = 0
+        eng.wav_step_q32 = step_q32
+        return 1
+    end
+
+    // ========================================================================
+    // Playback Controls (Synth, Pause, Resume, Stop, Seek, Volume)
+    // ========================================================================
+
+    export function seek_ms(eng: *AudioEngine, pos_ms: u64)
+        ensure_init(eng)
+        if eng.mode == MODE_STOPPED or eng.dur_frames == 0 then
+            return
+        end
+        local target: u64 = (pos_ms / 1000) * (SAMPLE_RATE as u64) + (((pos_ms % 1000) * (SAMPLE_RATE as u64)) / 1000)
+        if target > eng.dur_frames then
+            target = eng.dur_frames
+        end
+        eng.pos_frames = target
+
+        if eng.mode == MODE_SYNTH then
+            local sps: u64 = eng.samples_per_step as u64
+            if sps == 0 then sps = 6000 end
+            local step_total: u64 = target / sps
+            local step_off: u64 = target % sps
+            eng.step_idx = (step_total & 63) as u32
+            eng.step_frames_rem = (sps - step_off) as u32
+            clear_voices(eng)
+            trigger_synth_step(eng)
+        elseif eng.mode == MODE_WAV then
+            local rate64: u64 = eng.wav_rate as u64
+            local sr64: u64 = SAMPLE_RATE as u64
+            local src_f: u64 = (target / sr64) * rate64 + (((target % sr64) * rate64) / sr64)
+            eng.wav_pos_q32 = src_f << 32
+        end
+    end
+
+    export function play_synth(eng: *AudioEngine, track_id: u32, start_ms: u64): u32
+        ensure_init(eng)
+        local tid: u32 = track_id & 7
+        local bpm: u32 = track_bpm(tid)
+        // 16th-note frames = (48000 * 60) / (bpm * 4) = 720000 / bpm
+        local sps: u32 = 720000 / bpm
+
+        clear_voices(eng)
+        clear_bars(eng)
+        eng.mode = MODE_SYNTH
+        eng.playing = 1
+        eng.track_id = tid
+        eng.bpm = bpm
+        eng.timbre = track_timbre(tid)
+        eng.samples_per_step = sps
+        eng.step_idx = 0
+        eng.step_frames_rem = sps
+        eng.pos_frames = 0
+        eng.dur_frames = track_duration_sec(tid) * (SAMPLE_RATE as u64)
+
+        if start_ms > 0 then
+            seek_ms(eng, start_ms)
+        else
+            trigger_synth_step(eng)
+        end
+        return 1
+    end
+
+    export function pause(eng: *AudioEngine)
+        eng.playing = 0
+        clear_bars(eng)
+    end
+
+    export function resume(eng: *AudioEngine)
+        if eng.mode ~= MODE_STOPPED and eng.pos_frames < eng.dur_frames then
+            eng.playing = 1
+        end
+    end
+
+    export function stop(eng: *AudioEngine)
+        eng.mode = MODE_STOPPED
+        eng.playing = 0
+        eng.pos_frames = 0
+        eng.dur_frames = 0
+        eng.wav_pos_q32 = 0
+        clear_voices(eng)
+        clear_bars(eng)
+    end
+
+    export function set_volume(eng: *AudioEngine, pct: u32)
+        if pct > 100 then
+            eng.volume_pct = 100
+        else
+            eng.volume_pct = pct
+        end
+    end
+
+    // ========================================================================
+    // PCM Frame Renderer (Stereo S16_LE + Headless Fallback when dst_s16 == 0)
+    // ========================================================================
+
+    function clamp_s16(v: i32): i16
+        if v > 32767 then return 32767 end
+        if v < -32768 then return -32768 end
+        return v as i16
+    end
+
+    function abs_i32(v: i32): u32
+        if v < 0 then return (-v) as u32 end
+        return v as u32
+    end
+
+    function read_wav_frame(eng: *const AudioEngine, src_frame: u64): (i32, i32)
+        local align: u64 = eng.wav_block_align as u64
+        local byte_off: u64 = src_frame * align
+        if byte_off + align > eng.wav_data_bytes then
+            return 0, 0
+        end
+        local off: u64 = eng.wav_data_off + byte_off
+        if off + align > eng.wav_len then
+            return 0, 0
+        end
+        local p: *const u8 = eng.wav_ptr
+        if eng.wav_bits == 16 then
+            local l16: i16 = read_le16(p, off) as i16
+            local l: i32 = l16 as i32
+            if eng.wav_ch == 2 then
+                local r16: i16 = read_le16(p, off + 2) as i16
+                return l, r16 as i32
+            end
+            return l, l
+        else
+            // 8-bit unsigned PCM [0..255] -> signed S16
+            local l8: i32 = ((p[off] as i32) - 128) << 8
+            if eng.wav_ch == 2 then
+                local r8: i32 = ((p[off + 1] as i32) - 128) << 8
+                return l8, r8
+            end
+            return l8, l8
+        end
+    end
+
+    function render_synth_frames(eng: *AudioEngine, dst_s16: *i16, nframes: u32)
+        local vol: i32 = eng.volume_pct as i32
+        local headless: bool = (dst_s16 as u64) == 0
+
+        if headless then
+            // Fast headless path: advance step sequencer + envelopes + spectrum without per-sample oscillators
+            local rem: u32 = nframes
+            while rem > 0 and eng.playing ~= 0 do
+                local chunk: u32 = 64
+                if chunk > rem then chunk = rem end
+                if chunk > eng.step_frames_rem then chunk = eng.step_frames_rem end
+                if (eng.pos_frames + (chunk as u64)) >= eng.dur_frames then
+                    chunk = (eng.dur_frames - eng.pos_frames) as u32
+                end
+                if chunk == 0 then
+                    eng.playing = 0
+                    clear_bars(eng)
+                    break
+                end
+
+                eng.pos_frames = eng.pos_frames + (chunk as u64)
+                eng.step_frames_rem = eng.step_frames_rem - chunk
+                rem = rem - chunk
+
+                if eng.env_sub_rem <= chunk then
+                    tick_synth_envelopes(eng)
+                    eng.env_sub_rem = 64
+                else
+                    eng.env_sub_rem = eng.env_sub_rem - chunk
+                end
+
+                if eng.step_frames_rem == 0 then
+                    eng.step_idx = (eng.step_idx + 1) & 63
+                    eng.step_frames_rem = eng.samples_per_step
+                    trigger_synth_step(eng)
+                end
+
+                if eng.pos_frames >= eng.dur_frames then
+                    eng.playing = 0
+                    clear_bars(eng)
+                    break
+                end
+            end
+            if eng.playing ~= 0 then
+                update_synth_spectrum(eng)
+            end
+            return
+        end
+
+        // Full 48 kHz stereo PCM synthesis
+        local i: u32 = 0
+        while i < nframes do
+            if eng.playing == 0 or eng.pos_frames >= eng.dur_frames then
+                eng.playing = 0
+                clear_bars(eng)
+                while i < nframes do
+                    local out_idx: u64 = (i as u64) << 1
+                    dst_s16[out_idx] = 0
+                    dst_s16[out_idx + 1] = 0
+                    i = i + 1
+                end
+                return
+            end
+
+            // Step sequencer boundary
+            if eng.step_frames_rem == 0 then
+                eng.step_idx = (eng.step_idx + 1) & 63
+                eng.step_frames_rem = eng.samples_per_step
+                trigger_synth_step(eng)
+            end
+            eng.step_frames_rem = eng.step_frames_rem - 1
+
+            // Envelope & spectrum tick every 64 frames (~1.33 ms)
+            if eng.env_sub_rem == 0 then
+                tick_synth_envelopes(eng)
+                eng.env_sub_rem = 64
+            end
+            eng.env_sub_rem = eng.env_sub_rem - 1
+
+            local mix_l: i32 = 0
+            local mix_r: i32 = 0
+
+            // Voice 0: Bass (centered)
+            if eng.voices[0].env > 256 then
+                local s0: i32 = osc_sample(eng, eng.voices[0].phase, eng.voices[0].wave)
+                eng.voices[0].phase = eng.voices[0].phase + eng.voices[0].inc
+                local g0: i32 = (s0 * ((eng.voices[0].env >> 6) as i32)) >> 12
+                mix_l = mix_l + g0
+                mix_r = mix_r + g0
+            end
+
+            // Voices 1..3: Stereo-spread 3-note chord pad
+            if eng.voices[1].env > 256 then
+                local s1: i32 = osc_sample(eng, eng.voices[1].phase, eng.voices[1].wave)
+                eng.voices[1].phase = eng.voices[1].phase + eng.voices[1].inc
+                local g1: i32 = (s1 * ((eng.voices[1].env >> 6) as i32)) >> 13
+                mix_l = mix_l + g1
+                mix_r = mix_r + ((g1 * 3) >> 2)
+            end
+            if eng.voices[2].env > 256 then
+                local s2: i32 = osc_sample(eng, eng.voices[2].phase, eng.voices[2].wave)
+                eng.voices[2].phase = eng.voices[2].phase + eng.voices[2].inc
+                local g2: i32 = (s2 * ((eng.voices[2].env >> 6) as i32)) >> 13
+                mix_l = mix_l + g2
+                mix_r = mix_r + g2
+            end
+            if eng.voices[3].env > 256 then
+                local s3: i32 = osc_sample(eng, eng.voices[3].phase, eng.voices[3].wave)
+                eng.voices[3].phase = eng.voices[3].phase + eng.voices[3].inc
+                local g3: i32 = (s3 * ((eng.voices[3].env >> 6) as i32)) >> 13
+                mix_l = mix_l + ((g3 * 3) >> 2)
+                mix_r = mix_r + g3
+            end
+
+            // Voice 4: Lead / Arp (subtle ping-pong stereo)
+            if eng.voices[4].env > 256 then
+                local s4: i32 = osc_sample(eng, eng.voices[4].phase, eng.voices[4].wave)
+                eng.voices[4].phase = eng.voices[4].phase + eng.voices[4].inc
+                local g4: i32 = (s4 * ((eng.voices[4].env >> 6) as i32)) >> 12
+                if (eng.step_idx & 1) == 0 then
+                    mix_l = mix_l + g4
+                    mix_r = mix_r + ((g4 * 3) >> 2)
+                else
+                    mix_l = mix_l + ((g4 * 3) >> 2)
+                    mix_r = mix_r + g4
+                end
+            end
+
+            // Percussion: Kick + Snare + Hi-Hat
+            if eng.kick_env > 256 then
+                local ks: i32 = eng.sine_lut[(eng.kick_phase >> 24) as u64] as i32
+                eng.kick_phase = eng.kick_phase + eng.kick_inc
+                local kg: i32 = (ks * ((eng.kick_env >> 6) as i32)) >> 12
+                mix_l = mix_l + kg
+                mix_r = mix_r + kg
+            end
+            if eng.snare_env > 256 or eng.hat_env > 256 then
+                local n: i32 = next_noise(eng)
+                if eng.snare_env > 256 then
+                    local sg: i32 = (n * ((eng.snare_env >> 6) as i32)) >> 13
+                    mix_l = mix_l + sg
+                    mix_r = mix_r + sg
+                end
+                if eng.hat_env > 256 then
+                    local hg: i32 = (n * ((eng.hat_env >> 6) as i32)) >> 14
+                    mix_l = mix_l + hg
+                    mix_r = mix_r + ((hg * 3) >> 2)
+                end
+            end
+
+            // Apply volume_pct (0..100) and clamp to S16_LE
+            mix_l = (mix_l * vol) / 100
+            mix_r = (mix_r * vol) / 100
+
+            local out_idx: u64 = (i as u64) << 1
+            dst_s16[out_idx] = clamp_s16(mix_l)
+            dst_s16[out_idx + 1] = clamp_s16(mix_r)
+
+            eng.pos_frames = eng.pos_frames + 1
+            i = i + 1
+        end
+
+        if eng.playing ~= 0 then
+            update_synth_spectrum(eng)
+        end
+    end
+
+    function render_wav_frames(eng: *AudioEngine, dst_s16: *i16, nframes: u32)
+        local vol: i32 = eng.volume_pct as i32
+        local headless: bool = (dst_s16 as u64) == 0
+        local e_sub: u64 = 0
+        local e_low: u64 = 0
+        local e_mid: u64 = 0
+        local e_hi: u64 = 0
+        local cnt: u32 = 0
+
+        local lp0: i32 = eng.wav_lp0
+        local lp1: i32 = eng.wav_lp1
+        local lp2: i32 = eng.wav_lp2
+        local prev: i32 = eng.wav_prev
+
+        local i: u32 = 0
+        while i < nframes do
+            if eng.playing == 0 or eng.pos_frames >= eng.dur_frames then
+                eng.playing = 0
+                clear_bars(eng)
+                if not headless then
+                    while i < nframes do
+                        local out_idx: u64 = (i as u64) << 1
+                        dst_s16[out_idx] = 0
+                        dst_s16[out_idx + 1] = 0
+                        i = i + 1
+                    end
+                end
+                return
+            end
+
+            if headless then
+                // Subsample every 16 frames in headless mode to minimize CPU while keeping accurate spectrum
+                local step_n: u32 = 16
+                if step_n > (nframes - i) then step_n = nframes - i end
+                if (eng.pos_frames + (step_n as u64)) > eng.dur_frames then
+                    step_n = (eng.dur_frames - eng.pos_frames) as u32
+                end
+                local sf: u64 = eng.wav_pos_q32 >> 32
+                local l, r = read_wav_frame(eng, sf)
+                local m: i32 = (l + r) >> 1
+                lp0 = lp0 + ((m - lp0) >> 4)
+                lp1 = lp1 + ((m - lp1) >> 2)
+                lp2 = lp2 + ((m - lp2) >> 1)
+                e_sub = e_sub + (abs_i32(lp0) as u64)
+                e_low = e_low + (abs_i32(lp1 - lp0) as u64)
+                e_mid = e_mid + (abs_i32(lp2 - lp1) as u64)
+                e_hi  = e_hi  + (abs_i32(m - prev) as u64)
+                prev = m
+                cnt = cnt + 1
+
+                eng.wav_pos_q32 = eng.wav_pos_q32 + (eng.wav_step_q32 * (step_n as u64))
+                eng.pos_frames = eng.pos_frames + (step_n as u64)
+                i = i + step_n
+            else
+                local sf: u64 = eng.wav_pos_q32 >> 32
+                local l, r = read_wav_frame(eng, sf)
+                local m: i32 = (l + r) >> 1
+
+                // 4-band integer energy split (sub, low-mid, upper-mid, treble)
+                if (i & 3) == 0 then
+                    lp0 = lp0 + ((m - lp0) >> 5)
+                    lp1 = lp1 + ((m - lp1) >> 3)
+                    lp2 = lp2 + ((m - lp2) >> 1)
+                    e_sub = e_sub + (abs_i32(lp0) as u64)
+                    e_low = e_low + (abs_i32(lp1 - lp0) as u64)
+                    e_mid = e_mid + (abs_i32(lp2 - lp1) as u64)
+                    e_hi  = e_hi  + (abs_i32(m - prev) as u64)
+                    prev = m
+                    cnt = cnt + 1
+                end
+
+                l = (l * vol) / 100
+                r = (r * vol) / 100
+                local out_idx: u64 = (i as u64) << 1
+                dst_s16[out_idx] = clamp_s16(l)
+                dst_s16[out_idx + 1] = clamp_s16(r)
+
+                eng.wav_pos_q32 = eng.wav_pos_q32 + eng.wav_step_q32
+                eng.pos_frames = eng.pos_frames + 1
+                i = i + 1
+            end
+        end
+
+        eng.wav_lp0 = lp0
+        eng.wav_lp1 = lp1
+        eng.wav_lp2 = lp2
+        eng.wav_prev = prev
+
+        if eng.pos_frames >= eng.dur_frames then
+            eng.playing = 0
+            clear_bars(eng)
+            return
+        end
+
+        if cnt > 0 then
+            local c64: u64 = cnt as u64
+            local b0: u32 = (((e_sub / c64) * (vol as u64)) / 14000) as u32
+            local b1: u32 = (((e_low / c64) * (vol as u64)) / 11000) as u32
+            local b2: u32 = (((e_mid / c64) * (vol as u64)) / 9000) as u32
+            local b3: u32 = (((e_hi  / c64) * (vol as u64)) / 8000) as u32
+            if b0 > 100 then b0 = 100 end
+            if b1 > 100 then b1 = 100 end
+            if b2 > 100 then b2 = 100 end
+            if b3 > 100 then b3 = 100 end
+
+            local tgt: [16]u8
+            tgt[0]  = b0 as u8
+            tgt[1]  = ((b0 * 7 + b1) >> 3) as u8
+            tgt[2]  = ((b0 * 5 + b1 * 3) >> 3) as u8
+            tgt[3]  = ((b0 * 2 + b1 * 6) >> 3) as u8
+            tgt[4]  = b1 as u8
+            tgt[5]  = ((b1 * 6 + b2 * 2) >> 3) as u8
+            tgt[6]  = ((b1 * 4 + b2 * 4) >> 3) as u8
+            tgt[7]  = ((b1 * 2 + b2 * 6) >> 3) as u8
+            tgt[8]  = b2 as u8
+            tgt[9]  = ((b2 * 6 + b3 * 2) >> 3) as u8
+            tgt[10] = ((b2 * 4 + b3 * 4) >> 3) as u8
+            tgt[11] = ((b2 * 2 + b3 * 6) >> 3) as u8
+            tgt[12] = b3 as u8
+            tgt[13] = ((b3 * 7) >> 3) as u8
+            tgt[14] = ((b3 * 6) >> 3) as u8
+            tgt[15] = ((b3 * 5) >> 3) as u8
+            smooth_bars_from_targets(eng, &tgt[0])
+        end
+    end
+
+    export function render_frames(eng: *AudioEngine, dst_s16: *i16, nframes: u32)
+        if nframes == 0 then return end
+        ensure_init(eng)
+        if eng.playing == 0 or eng.mode == MODE_STOPPED then
+            clear_bars(eng)
+            if (dst_s16 as u64) ~= 0 then
+                for i in 0 ..< nframes do
+                    local idx: u64 = (i as u64) << 1
+                    dst_s16[idx] = 0
+                    dst_s16[idx + 1] = 0
+                end
+            end
+            return
+        end
+
+        if eng.mode == MODE_SYNTH then
+            render_synth_frames(eng, dst_s16, nframes)
+        elseif eng.mode == MODE_WAV then
+            render_wav_frames(eng, dst_s16, nframes)
+        end
+    end
+
+    // Convenience helper for circular ring buffer writes (handles non-power-of-two ring_cap = 16368 cleanly)
+    // Returns updated monotonic write_idx (u32).
+    export function render_into_ring(eng: *AudioEngine, ring_frames: *i16, ring_cap: u32, write_idx: u32, nframes: u32): u32
+        if nframes == 0 or ring_cap == 0 or (ring_frames as u64) == 0 then
+            return write_idx
+        end
+        local rem: u32 = nframes
+        local cur_w: u32 = write_idx
+        while rem > 0 do
+            local pos: u32 = cur_w % ring_cap
+            local chunk: u32 = ring_cap - pos
+            if chunk > rem then chunk = rem end
+            local dst: *i16 = &ring_frames[(pos as u64) << 1]
+            render_frames(eng, dst, chunk)
+            cur_w = cur_w + chunk
+            rem = rem - chunk
+        end
+        return cur_w
+    end
+
+    // Advance headless playhead & 16-band spectrum by dt_ns nanoseconds (clamped to <= 250 ms)
+    export function advance_headless_ns(eng: *AudioEngine, dt_ns: u64)
+        local dt: u64 = dt_ns
+        if dt > 250000000 then dt = 250000000 end
+        local nframes: u32 = ((dt * 48) / 1000000) as u32
+        if nframes > 0 then
+            render_frames(eng, 0 as *i16, nframes)
+        end
+    end
+
+end

@@ -1,0 +1,134 @@
+vex 1
+canvas 64 64
+
+// Ground shadow matching elementary OS 8 icon style
+radial g_shadow 32 58.5 23
+    stop 0 #00000050
+    stop 0.65 #00000018
+    stop 1 #00000000
+end
+
+// Sleek crimson-to-magenta iTunes / Ruby Music squircle gradient
+linear g_body 32 5 32 59
+    stop 0 #FF3B6B
+    stop 0.48 #E02462
+    stop 1 #B81858
+end
+
+// Subtle radial bloom behind the note
+radial g_bloom 32 24 22
+    stop 0 #FF7EA355
+    stop 0.65 #FF3B6B16
+    stop 1 #B8185800
+end
+
+// Glossy top specular highlight sheen
+linear g_gloss 32 6 32 28
+    stop 0 #FFFFFF48
+    stop 0.55 #FFFFFF14
+    stop 1 #FFFFFF00
+end
+
+// Crisp 1px inner glass rim
+linear g_rim 32 6 32 58
+    stop 0 #FFFFFF5C
+    stop 0.25 #FFFFFF1C
+    stop 0.82 #FFFFFF08
+    stop 1 #FFFFFF28
+end
+
+// Crisp white note fill with subtle cool depth
+linear g_note 32 16 32 48
+    stop 0 #FFFFFF
+    stop 0.85 #FFF5F8
+    stop 1 #F5DCE6
+end
+
+// Ground shadow (elliptical via CTM squash)
+push
+translate 32 58.5
+scale 1 0.165
+translate -32 -58.5
+fill @g_shadow
+circle 32 58.5 23
+pop
+
+// Main rounded squircle body
+fill @g_body
+stroke #7A0E3A99
+width 1
+roundrect 6 5 52 52 13
+
+// Soft radial bloom
+fill @g_bloom
+stroke none
+roundrect 7 6 50 50 12
+
+// Subtle glossy top specular highlight
+fill @g_gloss
+stroke none
+roundrect 9 7 46 21 10
+
+// Crisp inner glass rim
+fill none
+stroke @g_rim
+width 1
+roundrect 7 6 50 50 12
+
+// Soft drop shadow beneath the beamed eighth-note
+fill #6B0A3248
+stroke none
+path
+    move 25.5 21.5
+    line 44.5 17.5
+    line 44.5 40.5
+    line 40.8 40.5
+    line 40.8 24.4
+    line 29.2 26.8
+    line 29.2 44.0
+    line 25.5 44.0
+    close
+end
+push
+translate 23.2 44.8
+scale 1 0.78
+translate -23.2 -44.8
+circle 23.2 44.8 6.0
+pop
+push
+translate 38.5 41.2
+scale 1 0.78
+translate -38.5 -41.2
+circle 38.5 41.2 6.0
+pop
+
+// Clean white beamed eighth-note silhouette
+fill @g_note
+stroke none
+path
+    move 25.5 20.0
+    line 44.5 16.0
+    line 44.5 39.2
+    line 40.8 39.2
+    line 40.8 22.8
+    line 29.2 25.3
+    line 29.2 42.6
+    line 25.5 42.6
+    close
+end
+
+// Left notehead (slightly tilted oval via CTM squash)
+push
+translate 23.2 43.3
+scale 1 0.78
+translate -23.2 -43.3
+circle 23.2 43.3 5.9
+pop
+
+// Right notehead
+push
+translate 38.5 39.7
+scale 1 0.78
+translate -38.5 -39.7
+circle 38.5 39.7 5.9
+pop

@@ -1,0 +1,10 @@
+name = "Music"
+identifier = "ruby.music"
+summary = "Play synthesized music and WAV audio files"
+category = "AudioVideo"
+runtime = "kahlua"
+entry = "main.lua"
+view = "view.uiml"
+style = "style.css"
+icon = "icon.vex"
+permissions = ["audio_stream", "storage_folder"]

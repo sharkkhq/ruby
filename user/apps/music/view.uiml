@@ -1,0 +1,233 @@
+<window id="music-window" title="Music" width="920" height="580" min-width="460" min-height="64" resizable="true">
+    <!-- Sculpted 54pt iTunes-inspired Unified Pure-CSD HeaderBar -->
+    <header-bar id="music-hdr" class="itunes-hdr">
+        <!-- Start: Circular Transport Controls + Inline Volume -->
+        <box slot="start" class="row hdr-transport">
+            <button id="btn-prev" class="flat transport-btn" icon="media-skip-backward-symbolic" tooltip="Previous Track (Left)" on-click="on_prev"/>
+            <button id="btn-play" class="flat transport-play-btn" icon="media-playback-start-symbolic" tooltip="Play / Pause (Space)" on-click="on_play_pause"/>
+            <button id="btn-next" class="flat transport-btn" icon="media-skip-forward-symbolic" tooltip="Next Track (Right)" on-click="on_next"/>
+            <box id="hdr-vol-box" class="row hdr-vol-box">
+                <button id="btn-mute" class="flat vol-mute-btn" icon="audio-volume-high-symbolic" tooltip="Mute / Unmute (M)" on-click="on_toggle_mute"/>
+                <slider id="vol-slider" class="hdr-vol-slider" min="0" max="100" value="80" on-change="on_volume_change"/>
+            </box>
+        </box>
+
+        <!-- Center: Iconic iTunes Recessed LCD Now Playing Well -->
+        <box id="lcd-well" slot="center" class="row lcd-well">
+            <box id="lcd-cover" class="lcd-cover"/>
+            <box class="lcd-body">
+                <box class="row lcd-top-row">
+                    <button id="btn-shuffle" class="flat lcd-mode-btn" icon="media-playlist-shuffle-symbolic" tooltip="Shuffle" on-click="on_toggle_shuffle"/>
+                    <box class="lcd-meta">
+                        <label id="lcd-title" class="lcd-title">Emerald Horizon</label>
+                        <label id="lcd-sub" class="lcd-sub">Devon Sound Team — Hoenn Sessions</label>
+                    </box>
+                    <button id="btn-repeat" class="flat lcd-mode-btn" icon="media-playlist-repeat-symbolic" tooltip="Repeat: Off" on-click="on_toggle_repeat"/>
+                </box>
+                <box id="lcd-scrub-row" class="row lcd-scrub-row">
+                    <label id="lcd-elapsed" class="lcd-time">0:00</label>
+                    <slider id="scrub-slider" class="lcd-scrub-slider" min="0" max="1000" value="0" on-change="on_scrub_change"/>
+                    <label id="lcd-remain" class="lcd-time">-3:12</label>
+                </box>
+            </box>
+        </box>
+
+        <!-- End: Queue Popover, MiniPlayer Morph, Search -->
+        <box slot="end" class="row hdr-end-box">
+            <button id="btn-queue" class="flat hdr-tool-btn" icon="playlist-queue-symbolic" tooltip="Up Next Queue (Ctrl+U)" on-click="on_toggle_queue"/>
+            <button id="btn-mini" class="flat hdr-tool-btn" icon="window-pop-out-symbolic" tooltip="Switch to MiniPlayer (Ctrl+M)" on-click="on_toggle_mini"/>
+            <search-field id="hdr-search" class="hdr-search" placeholder="Search Library" on-input="on_search_input" on-submit="on_search_submit"/>
+        </box>
+    </header-bar>
+
+    <overlay>
+        <box id="music-root" class="music-root">
+            <!-- Compact MiniPlayer Strip (visible only in 480x118 MiniPlayer mode) -->
+            <box id="mini-deck" class="mini-deck hidden">
+                <box class="row mini-scrub-row">
+                    <label id="mini-elapsed" class="mini-time">0:00</label>
+                    <slider id="mini-scrub-slider" class="mini-scrub-slider" min="0" max="1000" value="0" on-change="on_scrub_change"/>
+                    <label id="mini-remain" class="mini-time">-3:12</label>
+                </box>
+                <box class="row mini-foot-row">
+                    <box class="row mini-vol-row">
+                        <button id="mini-btn-mute" class="flat vol-mute-btn" icon="audio-volume-high-symbolic" tooltip="Mute (M)" on-click="on_toggle_mute"/>
+                        <slider id="mini-vol-slider" class="mini-vol-slider" min="0" max="100" value="80" on-change="on_volume_change"/>
+                    </box>
+                    <label id="mini-hw-badge" class="hw-badge">48 kHz Stereo</label>
+                </box>
+            </box>
+
+            <!-- Full Library Shell (hidden in MiniPlayer mode) -->
+            <box id="library-shell" class="library-shell">
+                <!-- 36pt Sub-Toolbar -->
+                <box class="row sub-toolbar">
+                    <box class="row tight sub-left">
+                        <button id="btn-open-wav" class="sub-tool-btn" icon="document-open-symbolic" tooltip="Open local .WAV file (Ctrl+O)" on-click="on_open_wav">Open .WAV…</button>
+                        <label id="library-stats" class="sub-stats">8 songs, 4 albums</label>
+                    </box>
+
+                    <mode-buttons id="view-tabs" class="view-tabs" items="Songs|Albums|Playlists|Visualizer" selected="1" on-change="on_view_tab"/>
+
+                    <box class="row tight sub-right">
+                        <button id="btn-tint-hdr" class="sub-tool-btn is-active" icon="preferences-color-symbolic" tooltip="Tint CSD Titlebar from Album Palette" on-click="on_toggle_tint">Tint Titlebar</button>
+                        <button id="btn-viz-shortcut" class="flat sub-icon-btn" icon="media-eq-symbolic" tooltip="Open Live Visualizer (Ctrl+4)" on-click="on_open_visualizer"/>
+                    </box>
+                </box>
+
+                <!-- 4-View Main Stack -->
+                <stack id="main-stack" active="view-albums" class="main-stack">
+                    <!-- View 1: Columnar iTunes Songs Table -->
+                    <box id="view-songs" class="view-page">
+                        <box class="row songs-col-hdr">
+                            <label class="col-num">#</label>
+                            <label class="col-name">Name</label>
+                            <label class="col-artist">Artist</label>
+                            <label class="col-album">Album</label>
+                            <label class="col-time">Time</label>
+                            <label class="col-love">Love</label>
+                        </box>
+                        <scroll-view id="songs-scroll" class="list-scroll">
+                            <box id="songs-list" class="songs-list"/>
+                        </scroll-view>
+                    </box>
+
+                    <!-- View 2: Yosemite iTunes 12 Albums Grid + Color-Matched Inline Drawer -->
+                    <box id="view-albums" class="view-page">
+                        <scroll-view id="albums-scroll" class="albums-scroll">
+                            <box class="albums-content">
+                                <grid id="albums-grid-top" class="albums-grid" columns="4" gap="16"/>
+
+                                <!-- Color-Matched Expanded Album Drawer -->
+                                <box id="album-drawer" class="album-drawer drawer-pal-1 hidden">
+                                    <box class="row drawer-inner">
+                                        <box id="drawer-cover" class="drawer-cover"/>
+                                        <box class="drawer-main">
+                                            <box class="row drawer-head">
+                                                <box class="drawer-titles">
+                                                    <label id="drawer-title" class="drawer-title">Hoenn Sessions</label>
+                                                    <label id="drawer-meta" class="drawer-meta">Devon Sound Team · 2026 · Chill Synth</label>
+                                                </box>
+                                                <box class="row tight">
+                                                    <button id="btn-drawer-play" class="drawer-action-btn" icon="media-playback-start-symbolic" on-click="on_drawer_play">Play Album</button>
+                                                    <button id="btn-drawer-shuffle" class="drawer-action-btn" icon="media-playlist-shuffle-symbolic" on-click="on_drawer_shuffle">Shuffle</button>
+                                                    <button id="btn-drawer-close" class="flat drawer-close-btn" icon="window-close-symbolic" tooltip="Close Album" on-click="on_drawer_close"/>
+                                                </box>
+                                            </box>
+                                            <grid id="drawer-tracks-grid" class="drawer-tracks-grid" columns="2" gap="6"/>
+                                        </box>
+                                    </box>
+                                </box>
+
+                                <grid id="albums-grid-bot" class="albums-grid" columns="4" gap="16"/>
+                            </box>
+                        </scroll-view>
+                    </box>
+
+                    <!-- View 3: Playlists Split-Pane -->
+                    <box id="view-playlists" class="view-page">
+                        <split-pane id="playlists-split" class="playlists-split" position="216">
+                            <box class="sidebar glass pl-sidebar">
+                                <label class="pl-sidebar-hdr">PLAYLISTS</label>
+                                <box id="playlist-nav-list" class="pl-nav-list"/>
+                            </box>
+                            <box class="pl-detail">
+                                <box class="row pl-banner">
+                                    <box id="pl-banner-art" class="pl-banner-art"/>
+                                    <box class="pl-banner-meta">
+                                        <label id="pl-banner-title" class="pl-banner-title">All Songs</label>
+                                        <label id="pl-banner-sub" class="pl-banner-sub">8 songs · 26:02</label>
+                                        <box class="row tight pl-banner-actions">
+                                            <button id="btn-pl-play" class="suggested pl-play-btn" icon="media-playback-start-symbolic" on-click="on_playlist_play">Play</button>
+                                            <button id="btn-pl-shuffle" class="sub-tool-btn" icon="media-playlist-shuffle-symbolic" on-click="on_playlist_shuffle">Shuffle</button>
+                                        </box>
+                                    </box>
+                                </box>
+                                <scroll-view class="list-scroll">
+                                    <box id="playlist-songs-list" class="songs-list"/>
+                                </scroll-view>
+                            </box>
+                        </split-pane>
+                    </box>
+
+                    <!-- View 4: Live Audio Visualizer (Hero Card + 16-Bar EQ + Stereo Waveform) -->
+                    <box id="view-visualizer" class="view-page">
+                        <scroll-view class="viz-scroll">
+                            <box class="viz-content">
+                                <!-- Hero Now Playing Card -->
+                                <box class="card row viz-hero">
+                                    <box id="viz-cover" class="viz-cover drawer-pal-1">
+                                        <icon name="media-optical-symbolic" size="34"/>
+                                    </box>
+                                    <box class="viz-hero-meta">
+                                        <label class="viz-kicker">NOW PLAYING</label>
+                                        <label id="viz-title" class="viz-title">Emerald Horizon</label>
+                                        <label id="viz-artist" class="viz-artist">Devon Sound Team</label>
+                                        <label id="viz-album" class="viz-album">Hoenn Sessions · 2026 · Chill Synth</label>
+                                        <box class="row tight viz-badges">
+                                            <label id="viz-backend" class="hw-badge">48 kHz 16-bit Stereo · Idle</label>
+                                            <label id="viz-source" class="hw-badge">Built-in Synth Engine</label>
+                                        </box>
+                                    </box>
+                                </box>
+
+                                <!-- 16-Bar Live EQ Spectrum Rack -->
+                                <box class="card viz-panel">
+                                    <box class="row between">
+                                        <label class="viz-panel-title">16-Band Spectrum Analyzer</label>
+                                        <label id="viz-eq-state" class="caption">Paused</label>
+                                    </box>
+                                    <box id="viz-bars-row" class="row viz-bars-row">
+                                        <box class="eq-slot"><box id="eq-bar-1" class="eq-bar eq-lvl-1"/></box>
+                                        <box class="eq-slot"><box id="eq-bar-2" class="eq-bar eq-lvl-1"/></box>
+                                        <box class="eq-slot"><box id="eq-bar-3" class="eq-bar eq-lvl-1"/></box>
+                                        <box class="eq-slot"><box id="eq-bar-4" class="eq-bar eq-lvl-1"/></box>
+                                        <box class="eq-slot"><box id="eq-bar-5" class="eq-bar eq-lvl-1"/></box>
+                                        <box class="eq-slot"><box id="eq-bar-6" class="eq-bar eq-lvl-1"/></box>
+                                        <box class="eq-slot"><box id="eq-bar-7" class="eq-bar eq-lvl-1"/></box>
+                                        <box class="eq-slot"><box id="eq-bar-8" class="eq-bar eq-lvl-1"/></box>
+                                        <box class="eq-slot"><box id="eq-bar-9" class="eq-bar eq-lvl-1"/></box>
+                                        <box class="eq-slot"><box id="eq-bar-10" class="eq-bar eq-lvl-1"/></box>
+                                        <box class="eq-slot"><box id="eq-bar-11" class="eq-bar eq-lvl-1"/></box>
+                                        <box class="eq-slot"><box id="eq-bar-12" class="eq-bar eq-lvl-1"/></box>
+                                        <box class="eq-slot"><box id="eq-bar-13" class="eq-bar eq-lvl-1"/></box>
+                                        <box class="eq-slot"><box id="eq-bar-14" class="eq-bar eq-lvl-1"/></box>
+                                        <box class="eq-slot"><box id="eq-bar-15" class="eq-bar eq-lvl-1"/></box>
+                                        <box class="eq-slot"><box id="eq-bar-16" class="eq-bar eq-lvl-1"/></box>
+                                    </box>
+                                </box>
+
+                                <!-- Live Stereo Waveform Canvas -->
+                                <box class="card viz-panel">
+                                    <box class="row between">
+                                        <label class="viz-panel-title">Stereo Oscilloscope</label>
+                                        <label class="caption">Left (Crimson) · Right (Aqua)</label>
+                                    </box>
+                                    <canvas id="viz-wave-graph" class="viz-wave-graph" height="128"/>
+                                </box>
+                            </box>
+                        </scroll-view>
+                    </box>
+                </stack>
+
+                <!-- 26pt Bottom Brushed-Metal Status Bar -->
+                <box class="row status-bar">
+                    <label id="status-left" class="status-text">Ready</label>
+                    <label id="status-center" class="status-text">8 songs, 26 minutes</label>
+                    <label id="status-right" class="status-text">48 kHz · 16-bit Stereo</label>
+                </box>
+            </box>
+        </box>
+
+        <!-- Direct Overlay Child: Up Next Queue Popover -->
+        <box id="queue-popover" class="card queue-popover hidden">
+            <box class="row between queue-hdr">
+                <label class="queue-title">Up Next</label>
+                <button id="btn-queue-clear" class="flat queue-clear-btn" on-click="on_queue_clear">Clear</button>
+            </box>
+            <scroll-view class="queue-scroll">
+                <box id="queue-list" class="queue-list"/>
+            </scroll-view>
+        </box>
+    </overlay>
+</window>

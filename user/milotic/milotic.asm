@@ -60,6 +60,8 @@ import "user/lib/milotic/milotic.asm" as milotic
 import "user/lib/milotic/kahlua/bridge.asm" as mbridge
 import "kahlua/lib.asm" as klua
 import "kahlua/vm.asm" as kvm
+import "user/lib/audio_messages.asm" as paud
+import "user/milotic/audio_engine.asm" as aeng
 import "user/milotic/runner_core.asm" as rcore
 
 export _start
@@ -69,6 +71,7 @@ KEY_TOAST_TIMER  = 2
 KEY_SETTINGS     = 3
 KEY_APP_TIMER    = 4
 KEY_ANIM_TIMER   = 5
+KEY_AUDIO_TIMER  = 6
 KEY_DATA_RX_0    = 10
 KEY_DATA_RX_1    = 11
 KEY_DATA_TO_0    = 12
@@ -107,6 +110,13 @@ WORKER_ARG_CAP          = 65536
 WORKER_RES_CAP          = 65536
 WORKER_DEFAULT_FUEL     = 50000000
 WORKER_MAX_FUEL         = 250000000
+
+AUDIO_TIMER_NS          = 40000000      // 40 ms ring refill / fallback tick (0% idle CPU when paused/stopped)
+AUDIO_RPC_TIMEOUT_NS    = 500000000     // 500 ms bounded synchronous AUD1 RPC timeout
+AUDIO_PREFILL_FRAMES    = 6144          // ~128 ms initial prefill @ 48 kHz
+AUDIO_REFILL_TARGET     = 8192          // ~170 ms steady-state target @ 48 kHz
+AUDIO_LOW_WATER         = 4096          // ~85 ms low-water mark for AUD_OP_KICK
+AUDIO_WAV_MAX_BYTES     = 4194304       // 4 MiB max .wav file mapped RO via storage
 
 // ============================================================================
 // OS Runtime State (small BSS; large arenas live in private RW VmObjs)
@@ -260,6 +270,26 @@ struct WorkerRuntime, layout=c
     tx_h:          u64                  // +0x30  doorbell ChannelEnd TX
 end
 assert WorkerRuntime.SIZE == 0x38
+
+struct AudioRuntime, layout=c
+    has_audio:       u32                // +0x00  1 if Slot 13 HANDLE_AUDIO responded to AUD_OP_GET_STATE
+    stream_open:     u32                // +0x04  1 if AUD_OP_OPEN_STREAM succeeded & ring_va mapped
+    stream_id:       u32                // +0x08  allocated stream ID from audio.exe
+    timer_armed:     u32                // +0x0C  1 if KEY_AUDIO_TIMER is armed
+    port_h:          u64                // +0x10  dedicated Port (cap 4) bound to HANDLE_AUDIO
+    req_seq:         u64                // +0x18  monotonic AudReq.seq counter
+    ring_vmo_h:      u64                // +0x20  moved 64 KiB PCM ring VmObj handle
+    ring_va:         u64                // +0x28  mapped RW VA of ring_vmo_h
+    local_write_idx: u32                // +0x30  monotonic client producer frame index
+    _pad0:           u32                // +0x34
+    timer_id:        u64                // +0x38  active KEY_AUDIO_TIMER req_id on rstate.port_h
+    last_tick_ns:    u64                // +0x40  monotonic timestamp for headless fallback
+    wav_vmo_h:       u64                // +0x48  mapped RO VmObj handle for active .wav file
+    wav_va:          u64                // +0x50  mapped RO VA of wav_vmo_h
+    wav_map_len:     u64                // +0x58  page-aligned mapped bytes of wav_vmo_h
+    wav_size:        u64                // +0x60  exact byte length of loaded .wav file
+end
+assert AudioRuntime.SIZE == 0x68
 
 // ============================================================================
 // Machine-Checked Dual-Arch Contracts (100% Local Routine Coverage)
@@ -864,6 +894,94 @@ contract drain_settings_channel
     stack_net 0
 end
 
+contract audio_rpc
+    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
+    outputs   abi.ret0
+    clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
+    stack_max 1024
+    stack_net 0
+end
+
+contract audio_probe_startup
+    inputs    none
+    outputs   none
+    clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
+    stack_max 1536
+    stack_net 0
+end
+
+contract audio_cancel_timer
+    inputs    none
+    outputs   none
+    clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
+    stack_max 256
+    stack_net 0
+end
+
+contract audio_arm_timer
+    inputs    none
+    outputs   none
+    clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
+    stack_max 512
+    stack_net 0
+end
+
+contract audio_open_stream_if_needed
+    inputs    none
+    outputs   abi.ret0
+    clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
+    stack_max 1536
+    stack_net 0
+end
+
+contract audio_close_stream
+    inputs    none
+    outputs   none
+    clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
+    stack_max 1536
+    stack_net 0
+end
+
+contract audio_free_wav_vmo
+    inputs    none
+    outputs   none
+    clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
+    stack_max 512
+    stack_net 0
+end
+
+contract audio_fill_ring
+    inputs    abi.arg0, abi.arg1
+    outputs   none
+    clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
+    stack_max 2048
+    stack_net 0
+end
+
+contract audio_play_wav_path
+    inputs    abi.arg0, abi.arg1, abi.arg2
+    outputs   abi.ret0
+    clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
+    stack_max 8192
+    stack_net 0
+end
+
+contract dispatch_audio_timer
+    inputs    abi.arg0
+    outputs   none
+    clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
+    stack_max 2560
+    stack_net 0
+end
+
+contract audio_shutdown
+    inputs    none
+    outputs   none
+    clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
+    stack_max 2048
+    stack_net 0
+end
+
 // ============================================================================
 // Read-Only Data (1:1 elementary system.css embedded ONCE — zero duplication!)
 // ============================================================================
@@ -935,6 +1053,8 @@ region rodata, alloc, align=16
     str_ui_hide_popover:      byte "ui_hide_popover"
     str_ui_is_popover_open:   byte "ui_is_popover_open"
     str_ui_set_class:         byte "ui_set_class"
+    str_ui_set_header_scheme: byte "ui_set_header_scheme"
+    str_ui_set_node_stripes:  byte "ui_set_node_stripes"
     str_ui_launch_args:       byte "ui_launch_args"
     str_fs_read:              byte "fs_read"
     str_fs_write:             byte "fs_write"
@@ -1036,6 +1156,14 @@ region rodata, alloc, align=16
     str_init_default_menu:    byte "if __sdk_init_default_menu then __sdk_init_default_menu() end"
     str_init_default_menu_end:
     str_picker_appid:         byte "ruby.picker"
+    str_audio_play_synth:     byte "audio_play_synth"
+    str_audio_play_wav:       byte "audio_play_wav"
+    str_audio_pause:          byte "audio_pause"
+    str_audio_resume:         byte "audio_resume"
+    str_audio_stop:           byte "audio_stop"
+    str_audio_seek:           byte "audio_seek"
+    str_audio_set_volume:     byte "audio_set_volume"
+    str_audio_status:         byte "audio_status"
 
     align 8
     emit deflate.rodata
@@ -1068,6 +1196,8 @@ region bss, write, nobits, align=16
     pstate:       reserve u8[PickerHostState.SIZE]
     picker_state: reserve u8[fpick.FilePickerState.SIZE]
     wstate:       reserve u8[WorkerRuntime.SIZE]
+    astate:       reserve u8[AudioRuntime.SIZE]
+    audio_eng:    reserve u8[aeng.AudioEngine.SIZE]
     worker_pool:  reserve u8[workers.WorkerPool.SIZE]
     runner:       reserve u8[rcore.RunnerState.SIZE]
     bfiles:       reserve u8[rcore.BundleFiles.SIZE]
@@ -8010,6 +8140,168 @@ region text, exec, align=16
                     invoke rcore.push_str_ret
                     nret := r0
 
+                elseif nid:32 == rcore.NAT_AUDIO_PLAY_SYNTH then
+                    // audio_play_synth(track_idx [, start_ms]) -> bool
+                    invoke audio_cancel_timer
+                    invoke audio_free_wav_vmo
+                    a0 := vmp
+                    a1 := nargs
+                    a2 = 0
+                    a3 = 0
+                    invoke rcore.extract_int_arg
+                    if r0 <s 0 then
+                        r0 = 0
+                    end
+                    addr @t1, audio_eng
+                    mem32[t1 + aeng.AudioEngine.track_id] = r0:32
+                    a0 := vmp
+                    a1 := nargs
+                    a2 = 1
+                    a3 = 0
+                    invoke rcore.extract_int_arg
+                    if r0 <s 0 then
+                        r0 = 0
+                    end
+                    a2 := r0
+                    addr @a0, audio_eng
+                    a1:32 = mem32[a0 + aeng.AudioEngine.track_id]
+                    invoke aeng.play_synth
+                    invoke audio_open_stream_if_needed
+                    if r0 ~= 0 then
+                        movi @a0, AUDIO_PREFILL_FRAMES
+                        a1 = 1
+                        invoke audio_fill_ring
+                    else
+                        invoke usys.u_clock_monotonic
+                        addr @t0, astate
+                        mem64[t0 + AudioRuntime.last_tick_ns] = r0
+                    end
+                    invoke audio_arm_timer
+                    a0 := vmp
+                    a1 := nargs
+                    a2 = 1
+                    invoke rcore.push_bool_ret
+                    nret := r0
+
+                elseif nid:32 == rcore.NAT_AUDIO_PLAY_WAV then
+                    // audio_play_wav(path [, start_ms]) -> bool
+                    a0 := vmp
+                    a1 := nargs
+                    a2 = 1
+                    a3 = 0
+                    invoke rcore.extract_int_arg
+                    if r0 <s 0 then
+                        r0 = 0
+                    end
+                    addr @t0, astate
+                    mem64[t0 + AudioRuntime.last_tick_ns] = r0     // temp stash start_ms
+                    a0 := vmp
+                    a1 := nargs
+                    a2 = 0
+                    invoke rcore.extract_str_span
+                    if r0 == 0 then
+                        a2 = 0
+                    elseif r1 == 0 then
+                        a2 = 0
+                    else
+                        a0 := r0
+                        a1 := r1
+                        addr @t0, astate
+                        a2 = mem64[t0 + AudioRuntime.last_tick_ns]
+                        invoke audio_play_wav_path
+                        a2 := r0
+                    end
+                    a0 := vmp
+                    a1 := nargs
+                    invoke rcore.push_bool_ret
+                    nret := r0
+
+                elseif nid:32 == rcore.NAT_AUDIO_PAUSE then
+                    invoke audio_cancel_timer
+                    addr @a0, audio_eng
+                    invoke aeng.pause
+                    a0 := vmp
+                    a1 := nargs
+                    invoke rcore.push_nil_ret
+                    nret := r0
+
+                elseif nid:32 == rcore.NAT_AUDIO_RESUME then
+                    addr @a0, audio_eng
+                    invoke aeng.resume
+                    addr @t0, audio_eng
+                    t1:32 = mem32[t0 + aeng.AudioEngine.playing]
+                    if t1:32 ~= 0 then
+                        invoke audio_open_stream_if_needed
+                        if r0 ~= 0 then
+                            movi @a0, AUDIO_PREFILL_FRAMES
+                            a1 = 1
+                            invoke audio_fill_ring
+                        else
+                            invoke usys.u_clock_monotonic
+                            addr @t0, astate
+                            mem64[t0 + AudioRuntime.last_tick_ns] = r0
+                        end
+                        invoke audio_arm_timer
+                    end
+                    a0 := vmp
+                    a1 := nargs
+                    invoke rcore.push_nil_ret
+                    nret := r0
+
+                elseif nid:32 == rcore.NAT_AUDIO_STOP then
+                    invoke audio_close_stream
+                    invoke audio_free_wav_vmo
+                    addr @a0, audio_eng
+                    invoke aeng.stop
+                    a0 := vmp
+                    a1 := nargs
+                    invoke rcore.push_nil_ret
+                    nret := r0
+
+                elseif nid:32 == rcore.NAT_AUDIO_SEEK then
+                    a0 := vmp
+                    a1 := nargs
+                    a2 = 0
+                    a3 = 0
+                    invoke rcore.extract_int_arg
+                    if r0 <s 0 then
+                        r0 = 0
+                    end
+                    a1 := r0
+                    addr @a0, audio_eng
+                    invoke aeng.seek_ms
+                    a0 := vmp
+                    a1 := nargs
+                    invoke rcore.push_nil_ret
+                    nret := r0
+
+                elseif nid:32 == rcore.NAT_AUDIO_SET_VOLUME then
+                    a0 := vmp
+                    a1 := nargs
+                    a2 = 0
+                    a3 = 80
+                    invoke rcore.extract_int_arg
+                    if r0 <s 0 then
+                        r0 = 0
+                    end
+                    if r0 >s 100 then
+                        r0 = 100
+                    end
+                    a1:32 := r0:32
+                    addr @a0, audio_eng
+                    invoke aeng.set_volume
+                    a0 := vmp
+                    a1 := nargs
+                    invoke rcore.push_nil_ret
+                    nret := r0
+
+                elseif nid:32 == rcore.NAT_AUDIO_STATUS then
+                    a0 := vmp
+                    a1 := nargs
+                    addr @a2, audio_eng
+                    invoke rcore.push_audio_status_result
+                    nret := r0
+
                 else
                     addr @a0, runner
                     a1 := vmp
@@ -8363,6 +8655,18 @@ region text, exec, align=16
                 invoke kvm.kahlua_vm_register_native
 
                 addr @a0, kahlua_vm
+                addr @a1, str_ui_set_header_scheme
+                a2 = 20
+                a3 = mbridge.NAT_UI_SET_HEADER_SCHEME
+                invoke kvm.kahlua_vm_register_native
+
+                addr @a0, kahlua_vm
+                addr @a1, str_ui_set_node_stripes
+                a2 = 19
+                a3 = mbridge.NAT_UI_SET_NODE_STRIPES
+                invoke kvm.kahlua_vm_register_native
+
+                addr @a0, kahlua_vm
                 addr @a1, str_fs_read
                 a2 = 7
                 a3 = rcore.NAT_FS_READ
@@ -8522,6 +8826,54 @@ region text, exec, align=16
                 addr @a1, str_win_bundle_view
                 a2 = 17
                 a3 = rcore.NAT_WIN_BUNDLE_VIEW
+                invoke kvm.kahlua_vm_register_native
+
+                addr @a0, kahlua_vm
+                addr @a1, str_audio_play_synth
+                a2 = 16
+                a3 = rcore.NAT_AUDIO_PLAY_SYNTH
+                invoke kvm.kahlua_vm_register_native
+
+                addr @a0, kahlua_vm
+                addr @a1, str_audio_play_wav
+                a2 = 14
+                a3 = rcore.NAT_AUDIO_PLAY_WAV
+                invoke kvm.kahlua_vm_register_native
+
+                addr @a0, kahlua_vm
+                addr @a1, str_audio_pause
+                a2 = 11
+                a3 = rcore.NAT_AUDIO_PAUSE
+                invoke kvm.kahlua_vm_register_native
+
+                addr @a0, kahlua_vm
+                addr @a1, str_audio_resume
+                a2 = 12
+                a3 = rcore.NAT_AUDIO_RESUME
+                invoke kvm.kahlua_vm_register_native
+
+                addr @a0, kahlua_vm
+                addr @a1, str_audio_stop
+                a2 = 10
+                a3 = rcore.NAT_AUDIO_STOP
+                invoke kvm.kahlua_vm_register_native
+
+                addr @a0, kahlua_vm
+                addr @a1, str_audio_seek
+                a2 = 10
+                a3 = rcore.NAT_AUDIO_SEEK
+                invoke kvm.kahlua_vm_register_native
+
+                addr @a0, kahlua_vm
+                addr @a1, str_audio_set_volume
+                a2 = 16
+                a3 = rcore.NAT_AUDIO_SET_VOLUME
+                invoke kvm.kahlua_vm_register_native
+
+                addr @a0, kahlua_vm
+                addr @a1, str_audio_status
+                a2 = 12
+                a3 = rcore.NAT_AUDIO_STATUS
                 invoke kvm.kahlua_vm_register_native
 
                 addr @a0, kahlua_vm
@@ -9532,6 +9884,863 @@ end
                 mem64[t0 + WorkerRuntime.arena_bytes] = t1
                 mem64[t0 + WorkerRuntime.rx_h] = t1
                 mem64[t0 + WorkerRuntime.tx_h] = t1
+            end
+            ret
+        end
+
+    // =========================================================================
+    // Audio Engine & AUD1 Hardware Stream Runtime (Slot 13 HANDLE_AUDIO)
+    // =========================================================================
+
+    // audio_rpc(op=arg0, arg0=arg1, arg1=arg2, out_resp=arg3, out_rxh=arg4) -> ret0 (err.OK or negative)
+    align 4
+    audio_rpc:
+        do
+            let op_v @ abi.s0, arg0_v @ abi.s1, arg1_v @ abi.s2, out_resp @ abi.s3, out_rxh @ abi.s4, seq_v @ abi.s5
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
+
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, abi.s5, locals(req: u8[paud.AudReq.SIZE], ev: u8[ipc.PortEvent.SIZE], rxh: u64, ddl: u64, pt: u64, discard: u8[paud.AudResp.SIZE]), align 16
+                op_v := a0
+                arg0_v := a1
+                arg1_v := a2
+                out_resp := a3
+                out_rxh := a4
+                if out_rxh ~= 0 then
+                    t0 = 0
+                    mem64[out_rxh] = t0
+                end
+
+                addr @t0, astate
+                t1 = mem64[t0 + AudioRuntime.port_h]
+                if t1 == 0 then
+                    r0 = err.ERR_NOT_FOUND
+                    goto .done
+                end
+                mem64[stack + frame.pt] = t1
+
+                // Drain any stale leftover replies before sending a synchronous request
+            .drain_stale:
+                t0 = 0
+                mem64[stack + frame.rxh] = t0
+                movi @a0, rcore.HANDLE_AUDIO
+                addr_stack @a1, frame.discard
+                a2 = paud.AudResp.SIZE
+                addr_stack @a3, frame.rxh
+                invoke window.receive_event
+                if r1 == err.OK then
+                    a1 = mem64[stack + frame.rxh]
+                    if a1 ~= 0 then
+                        a0 = sc.SYS_HANDLE_CLOSE
+                        a2 = 0
+                        a3 = 0
+                        a4 = 0
+                        a5 = 0
+                        invoke usys.u_syscall5
+                    end
+                    goto .drain_stale
+                end
+
+                addr @t0, astate
+                seq_v = mem64[t0 + AudioRuntime.req_seq]
+                seq_v += 1
+                mem64[t0 + AudioRuntime.req_seq] = seq_v
+
+                addr_stack @t0, frame.req
+                movi @t1, paud.AUD_MAGIC
+                mem32[t0 + paud.AudReq.magic] = t1:32
+                t1 = paud.AUD_PROTO_VERSION
+                mem16[t0 + paud.AudReq.version] = t1
+                mem16[t0 + paud.AudReq.op] = op_v
+                mem64[t0 + paud.AudReq.seq] = seq_v
+                mem32[t0 + paud.AudReq.arg0] = arg0_v:32
+                mem32[t0 + paud.AudReq.arg1] = arg1_v:32
+                t1 = 0
+                mem32[t0 + paud.AudReq.arg2] = t1:32
+                mem32[t0 + paud.AudReq.arg3] = t1:32
+
+                movi @a0, rcore.HANDLE_AUDIO
+                addr_stack @a1, frame.req
+                a2 = paud.AudReq.SIZE
+                a3 = 0
+                invoke window.send_raw
+                if r0 ~= err.OK then
+                    goto .done
+                end
+
+                invoke usys.u_clock_monotonic
+                movi @t0, AUDIO_RPC_TIMEOUT_NS
+                r0 += t0
+                mem64[stack + frame.ddl] = r0
+
+            .wait_reply:
+                a0 = sc.SYS_PORT_WAIT
+                a1 = mem64[stack + frame.pt]
+                addr_stack @a2, frame.ev
+                a3 = 1
+                a4 = mem64[stack + frame.ddl]
+                a5 = 0
+                invoke usys.u_syscall5
+                if r1 ~= err.OK then
+                    r0 := r1
+                    goto .done
+                end
+                if r0 == 0 then
+                    r0 = err.ERR_TIMED_OUT
+                    goto .done
+                end
+
+            .recv_reply:
+                t0 = 0
+                mem64[stack + frame.rxh] = t0
+                movi @a0, rcore.HANDLE_AUDIO
+                a1 := out_resp
+                a2 = paud.AudResp.SIZE
+                addr_stack @a3, frame.rxh
+                invoke window.receive_event
+                t0 = err.ERR_AGAIN
+                if r1 == t0 then
+                    goto .wait_reply
+                end
+                if r1 ~= err.OK then
+                    a1 = mem64[stack + frame.rxh]
+                    if a1 ~= 0 then
+                        a0 = sc.SYS_HANDLE_CLOSE
+                        a2 = 0
+                        a3 = 0
+                        a4 = 0
+                        a5 = 0
+                        invoke usys.u_syscall5
+                    end
+                    r0 := r1
+                    goto .done
+                end
+                if r0 <u paud.AudResp.SIZE then
+                    a1 = mem64[stack + frame.rxh]
+                    if a1 ~= 0 then
+                        a0 = sc.SYS_HANDLE_CLOSE
+                        a2 = 0
+                        a3 = 0
+                        a4 = 0
+                        a5 = 0
+                        invoke usys.u_syscall5
+                    end
+                    goto .recv_reply
+                end
+                t1:32 = mem32[out_resp + paud.AudResp.magic]
+                movi @t0, paud.AUD_MAGIC
+                if t1:32 ~= t0:32 then
+                    a1 = mem64[stack + frame.rxh]
+                    if a1 ~= 0 then
+                        a0 = sc.SYS_HANDLE_CLOSE
+                        a2 = 0
+                        a3 = 0
+                        a4 = 0
+                        a5 = 0
+                        invoke usys.u_syscall5
+                    end
+                    goto .recv_reply
+                end
+                t1 = mem64[out_resp + paud.AudResp.seq]
+                if t1 ~= seq_v then
+                    a1 = mem64[stack + frame.rxh]
+                    if a1 ~= 0 then
+                        a0 = sc.SYS_HANDLE_CLOSE
+                        a2 = 0
+                        a3 = 0
+                        a4 = 0
+                        a5 = 0
+                        invoke usys.u_syscall5
+                    end
+                    goto .recv_reply
+                end
+
+                a1 = mem64[stack + frame.rxh]
+                if out_rxh ~= 0 then
+                    mem64[out_rxh] = a1
+                elseif a1 ~= 0 then
+                    a0 = sc.SYS_HANDLE_CLOSE
+                    a2 = 0
+                    a3 = 0
+                    a4 = 0
+                    a5 = 0
+                    invoke usys.u_syscall5
+                end
+                r0 = err.OK
+            .done:
+            end
+            ret
+        end
+
+    // audio_probe_startup() — probes optional Slot 13 HANDLE_AUDIO without failing if absent
+    align 4
+    audio_probe_startup:
+        do
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
+
+            frame save abi.lr, locals(resp: u8[paud.AudResp.SIZE]), align 16
+                addr @a0, audio_eng
+                invoke aeng.init
+
+                a0 = sc.SYS_HANDLE_INSPECT
+                movi @a1, rcore.HANDLE_AUDIO
+                a2 = 0
+                a3 = 0
+                a4 = 0
+                a5 = 0
+                invoke usys.u_syscall5
+                if r1 ~= err.OK then
+                    goto .done
+                end
+                r0 &= 0xFFFF
+                if r0 ~= typ.OBJ_CHANNEL_END then
+                    goto .done
+                end
+
+                // Create small dedicated Port (cap 4) for synchronous bounded-timeout AUD1 RPC
+                a0 = sc.SYS_PORT_CREATE
+                movi @a1, proto.HANDLE_SELF_JOB
+                a2 = 4
+                a3 = 0
+                a4 = 0
+                a5 = 0
+                invoke usys.u_syscall5
+                if r1 ~= err.OK then
+                    goto .done
+                end
+                addr @t0, astate
+                mem64[t0 + AudioRuntime.port_h] = r0
+
+                a1 := r0
+                a0 = sc.SYS_PORT_BIND
+                movi @a2, rcore.HANDLE_AUDIO
+                a3 = ipc.SIG_READABLE | ipc.SIG_PEER_CLOSED
+                a4 = 1
+                a5 = 0
+                invoke usys.u_syscall5
+                if r1 ~= err.OK then
+                    goto .close_port
+                end
+
+                a0 = paud.AUD_OP_GET_STATE
+                a1 = 0
+                a2 = 0
+                addr_stack @a3, frame.resp
+                a4 = 0
+                invoke audio_rpc
+                if r0 ~= err.OK then
+                    goto .close_port
+                end
+                addr_stack @t0, frame.resp
+                t1 = smem32[t0 + paud.AudResp.status]
+                if t1 ~= err.OK then
+                    goto .close_port
+                end
+
+                addr @t0, astate
+                t1 = 1
+                mem32[t0 + AudioRuntime.has_audio] = t1:32
+                addr @t0, audio_eng
+                mem32[t0 + aeng.AudioEngine.hardware_active] = t1:32
+                goto .done
+
+            .close_port:
+                addr @t0, astate
+                a1 = mem64[t0 + AudioRuntime.port_h]
+                t1 = 0
+                mem64[t0 + AudioRuntime.port_h] = t1
+                if a1 ~= 0 then
+                    a0 = sc.SYS_HANDLE_CLOSE
+                    a2 = 0
+                    a3 = 0
+                    a4 = 0
+                    a5 = 0
+                    invoke usys.u_syscall5
+                end
+            .done:
+            end
+            ret
+        end
+
+    // audio_cancel_timer() — disarms KEY_AUDIO_TIMER for strict 0% idle CPU when paused/stopped
+    align 4
+    audio_cancel_timer:
+        do
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let t0 @ abi.t0, t1 @ abi.t1
+
+            addr @t0, astate
+            a2 = mem64[t0 + AudioRuntime.timer_id]
+            t1 = 0
+            mem64[t0 + AudioRuntime.timer_id] = t1
+            mem32[t0 + AudioRuntime.timer_armed] = t1:32
+            if a2 == 0 then
+                ret
+            end
+
+            frame save abi.lr, align 16
+                addr @t0, rstate
+                a1 = mem64[t0 + RuntimeState.port_h]
+                if a1 ~= 0 then
+                    a0 = sc.SYS_PORT_CANCEL
+                    a3 = 0
+                    a4 = 0
+                    a5 = 0
+                    invoke usys.u_syscall5
+                end
+            end
+            ret
+        end
+
+    // audio_arm_timer() — arms one-shot KEY_AUDIO_TIMER (+40 ms) on rstate.port_h
+    align 4
+    audio_arm_timer:
+        do
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
+
+            frame save abi.lr, align 16
+                invoke audio_cancel_timer
+                addr @t0, rstate
+                t1 = mem64[t0 + RuntimeState.port_h]
+                if t1 == 0 then
+                    goto .done
+                end
+                invoke usys.u_clock_monotonic
+                movi @t0, AUDIO_TIMER_NS
+                a2 := r0
+                a2 += t0
+
+                a0 = sc.SYS_PORT_TIMER
+                addr @t0, rstate
+                a1 = mem64[t0 + RuntimeState.port_h]
+                a3 = KEY_AUDIO_TIMER
+                a4 = 0
+                a5 = 0
+                invoke usys.u_syscall5
+                if r1 == err.OK then
+                    addr @t0, astate
+                    mem64[t0 + AudioRuntime.timer_id] = r0
+                    t1 = 1
+                    mem32[t0 + AudioRuntime.timer_armed] = t1:32
+                end
+            .done:
+            end
+            ret
+        end
+
+    // audio_open_stream_if_needed() -> ret0 (1 if hardware ring stream open, 0 for headless fallback)
+    align 4
+    audio_open_stream_if_needed:
+        do
+            let vmo_h @ abi.s0, rva @ abi.s1, sid @ abi.s2
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
+
+            addr @t0, astate
+            t1:32 = mem32[t0 + AudioRuntime.has_audio]
+            if t1:32 == 0 then
+                r0 = 0
+                ret
+            end
+            t1:32 = mem32[t0 + AudioRuntime.stream_open]
+            if t1:32 ~= 0 then
+                r0 = 1
+                ret
+            end
+
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, locals(resp: u8[paud.AudResp.SIZE], rxh: u64), align 16
+                vmo_h = 0
+                rva = 0
+                t0 = 0
+                mem64[stack + frame.rxh] = t0
+
+                a0 = paud.AUD_OP_OPEN_STREAM
+                a1 = 0
+                a2 = 0
+                addr_stack @a3, frame.resp
+                addr_stack @a4, frame.rxh
+                invoke audio_rpc
+                vmo_h = mem64[stack + frame.rxh]
+                if r0 ~= err.OK then
+                    goto .fail
+                end
+                addr_stack @t0, frame.resp
+                t1 = smem32[t0 + paud.AudResp.status]
+                if t1 ~= err.OK then
+                    goto .fail
+                end
+                sid:32 = mem32[t0 + paud.AudResp.stream_id]
+                if sid:32 == 0 then
+                    goto .fail
+                end
+                if vmo_h == 0 then
+                    goto .fail
+                end
+
+                // Map 64 KiB shared PCM ring VmObj RW
+                movi @a0, proto.HANDLE_SELF_SPACE
+                a1 = 0
+                a2 := vmo_h
+                a3 = 0
+                movi @a4, paud.AUD_RING_VMO_BYTES
+                a5 = mm.VM_PROT_READ | mm.VM_PROT_WRITE
+                invoke usys.u_sys_vm_map
+                if r1 ~= err.OK then
+                    goto .fail
+                end
+                rva := r0
+
+                // Verify AUD_RING_MAGIC ("AUDR")
+                t1:32 = mem32[rva + paud.AudRingHeader.magic]
+                movi @t0, paud.AUD_RING_MAGIC
+                if t1:32 ~= t0:32 then
+                    goto .fail
+                end
+
+                // Sync local_write_idx to server read_idx (acquire)
+                a0 := rva
+                a0 += paud.AudRingHeader.read_idx
+                invoke wrk_atomic_load_u32
+
+                addr @t0, astate
+                mem32[t0 + AudioRuntime.local_write_idx] = r0:32
+                mem32[t0 + AudioRuntime.stream_id] = sid:32
+                mem64[t0 + AudioRuntime.ring_vmo_h] = vmo_h
+                mem64[t0 + AudioRuntime.ring_va] = rva
+                t1 = 1
+                mem32[t0 + AudioRuntime.stream_open] = t1:32
+                addr @t0, audio_eng
+                mem32[t0 + aeng.AudioEngine.hardware_active] = t1:32
+                r0 = 1
+                goto .done
+
+            .fail:
+                if rva ~= 0 then
+                    a0 = sc.SYS_VM_UNMAP
+                    movi @a1, proto.HANDLE_SELF_SPACE
+                    a2 := rva
+                    movi @a3, paud.AUD_RING_VMO_BYTES
+                    a4 = 0
+                    a5 = 0
+                    invoke usys.u_syscall5
+                end
+                if vmo_h ~= 0 then
+                    a0 = sc.SYS_HANDLE_CLOSE
+                    a1 := vmo_h
+                    a2 = 0
+                    a3 = 0
+                    a4 = 0
+                    a5 = 0
+                    invoke usys.u_syscall5
+                end
+                r0 = 0
+            .done:
+            end
+            ret
+        end
+
+    // audio_close_stream() — cancels timer, sends AUD_OP_CLOSE_STREAM, unmaps & closes ring VmObj
+    align 4
+    audio_close_stream:
+        do
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4
+            let t0 @ abi.t0, t1 @ abi.t1
+
+            frame save abi.lr, locals(resp: u8[paud.AudResp.SIZE]), align 16
+                invoke audio_cancel_timer
+                addr @t0, astate
+                t1:32 = mem32[t0 + AudioRuntime.stream_open]
+                if t1:32 == 0 then
+                    goto .done
+                end
+
+                t1:32 = mem32[t0 + AudioRuntime.has_audio]
+                if t1:32 ~= 0 then
+                    a1:32 = mem32[t0 + AudioRuntime.stream_id]
+                    if a1:32 ~= 0 then
+                        a0 = paud.AUD_OP_CLOSE_STREAM
+                        a2 = 0
+                        addr_stack @a3, frame.resp
+                        a4 = 0
+                        invoke audio_rpc
+                    end
+                end
+
+                addr @t0, astate
+                a0 = mem64[t0 + AudioRuntime.ring_vmo_h]
+                a1 = mem64[t0 + AudioRuntime.ring_va]
+                movi @a2, paud.AUD_RING_VMO_BYTES
+                invoke rt.free_vmo
+
+                addr @t0, astate
+                t1 = 0
+                mem32[t0 + AudioRuntime.stream_open] = t1:32
+                mem32[t0 + AudioRuntime.stream_id] = t1:32
+                mem32[t0 + AudioRuntime.local_write_idx] = t1:32
+                mem64[t0 + AudioRuntime.ring_vmo_h] = t1
+                mem64[t0 + AudioRuntime.ring_va] = t1
+            .done:
+            end
+            ret
+        end
+
+    // audio_free_wav_vmo() — unmaps & closes any active RO .wav VmObj
+    align 4
+    audio_free_wav_vmo:
+        do
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2
+            let t0 @ abi.t0, t1 @ abi.t1
+
+            addr @t0, astate
+            a0 = mem64[t0 + AudioRuntime.wav_vmo_h]
+            if a0 == 0 then
+                ret
+            end
+
+            frame save abi.lr, align 16
+                addr @t0, astate
+                a0 = mem64[t0 + AudioRuntime.wav_vmo_h]
+                a1 = mem64[t0 + AudioRuntime.wav_va]
+                a2 = mem64[t0 + AudioRuntime.wav_map_len]
+                invoke rt.free_vmo
+
+                addr @t0, astate
+                t1 = 0
+                mem64[t0 + AudioRuntime.wav_vmo_h] = t1
+                mem64[t0 + AudioRuntime.wav_va] = t1
+                mem64[t0 + AudioRuntime.wav_map_len] = t1
+                mem64[t0 + AudioRuntime.wav_size] = t1
+
+                addr @t0, audio_eng
+                mem64[t0 + aeng.AudioEngine.wav_ptr] = t1
+                mem64[t0 + aeng.AudioEngine.wav_len] = t1
+            end
+            ret
+        end
+
+    // audio_fill_ring(target_frames=arg0, force_kick=arg1)
+    // Refills shared 64 KiB PCM ring up to target_frames, release-stores write_idx, and kicks DMA if needed.
+    align 4
+    audio_fill_ring:
+        do
+            let target @ abi.s0, do_kick @ abi.s1, rva @ abi.s2, widx @ abi.s3, ridx @ abi.s4, buf_f @ abi.s5
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4
+            let r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
+
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, abi.s5, locals(resp: u8[paud.AudResp.SIZE]), align 16
+                target:32 := a0:32
+                do_kick:32 := a1:32
+
+                addr @t0, astate
+                t1:32 = mem32[t0 + AudioRuntime.stream_open]
+                if t1:32 == 0 then
+                    goto .done
+                end
+                rva = mem64[t0 + AudioRuntime.ring_va]
+                if rva == 0 then
+                    goto .done
+                end
+                addr @t0, audio_eng
+                t1:32 = mem32[t0 + aeng.AudioEngine.playing]
+                if t1:32 == 0 then
+                    goto .done
+                end
+
+                // Acquire-load server read_idx
+                a0 := rva
+                a0 += paud.AudRingHeader.read_idx
+                invoke wrk_atomic_load_u32
+                ridx:32 := r0:32
+
+                addr @t0, astate
+                widx:32 = mem32[t0 + AudioRuntime.local_write_idx]
+                buf_f:32 := widx:32
+                buf_f:32 -= ridx:32
+                movi @t1, paud.AUD_RING_CAP_FRAMES
+                if buf_f:32 >u t1:32 then
+                    // Resync if server advanced past or ring reset
+                    widx:32 := ridx:32
+                    buf_f = 0
+                end
+
+                movi @t1, AUDIO_LOW_WATER
+                if buf_f:32 <u t1:32 then
+                    do_kick = 1
+                end
+
+                if buf_f:32 <u target:32 then
+                    a4:32 := target:32
+                    a4:32 -= buf_f:32
+                    movi @t1, paud.AUD_RING_CAP_FRAMES
+                    t1:32 -= buf_f:32
+                    if a4:32 >u t1:32 then
+                        a4:32 := t1:32
+                    end
+                    if a4:32 >u 0 then
+                        addr @a0, audio_eng
+                        a1 := rva
+                        a1 += paud.AUD_RING_HEADER_BYTES
+                        movi @a2, paud.AUD_RING_CAP_FRAMES
+                        a3:32 := widx:32
+                        invoke aeng.render_into_ring
+                        widx:32 := r0:32
+
+                        // Release-store producer write_idx so audio.exe observes completed PCM frames
+                        a0 := rva
+                        a0 += paud.AudRingHeader.write_idx
+                        a1:32 := widx:32
+                        invoke wrk_atomic_store_u32
+
+                        addr @t0, astate
+                        mem32[t0 + AudioRuntime.local_write_idx] = widx:32
+                    end
+                end
+
+                if do_kick:32 ~= 0 then
+                    addr @t0, astate
+                    a1:32 = mem32[t0 + AudioRuntime.stream_id]
+                    if a1:32 ~= 0 then
+                        a0 = paud.AUD_OP_KICK
+                        a2 = 0
+                        addr_stack @a3, frame.resp
+                        a4 = 0
+                        invoke audio_rpc
+                    end
+                end
+            .done:
+            end
+            ret
+        end
+
+    // audio_play_wav_path(path_ptr=arg0, path_len=arg1, start_ms=arg2) -> ret0 (1 ok, 0 fail)
+    // Maps .wav file RO via storage (capped at AUDIO_WAV_MAX_BYTES = 4 MiB) and starts playback.
+    align 4
+    audio_play_wav_path:
+        do
+            let p_ptr @ abi.s0, p_len @ abi.s1, start_ms @ abi.s2, fsize @ abi.s3, ok @ abi.s4
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
+
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(chan_h: u64, vmo_h: u64, map_va: u64, map_len: u64, info: u8[sproto.ObjectInfo.SIZE]), align 16
+                start_ms := a2
+                ok = 0
+                t0 = 0
+                mem64[stack + frame.chan_h] = t0
+                mem64[stack + frame.vmo_h] = t0
+                mem64[stack + frame.map_va] = t0
+                mem64[stack + frame.map_len] = t0
+
+                addr_stack @a2, frame.chan_h
+                invoke resolve_storage_target
+                p_ptr := r0
+                p_len := r1
+                a0 = mem64[stack + frame.chan_h]
+                if a0 == 0 then
+                    goto .fail
+                end
+                if p_len == 0 then
+                    goto .fail
+                end
+
+                addr @t0, rstate
+                a1 := t0
+                a1 += RuntimeState.fs_port_h
+                a2 = 0
+                a3 := p_ptr
+                a4 := p_len
+                addr_stack @a5, frame.info
+                invoke storage.open_path
+                if r0 ~= err.OK then
+                    goto .fail
+                end
+
+                addr_stack @t0, frame.info
+                t1 = mem16[t0 + sproto.ObjectInfo.kind]
+                if t1 ~= sproto.OBJECT_KIND_FILE then
+                    goto .fail
+                end
+                fsize = mem64[t0 + sproto.ObjectInfo.size_bytes]
+                if fsize <u 12 then
+                    goto .fail
+                end
+                movi @t1, AUDIO_WAV_MAX_BYTES
+                if fsize >u t1 then
+                    goto .fail
+                end
+
+                a2 = mem64[t0 + sproto.ObjectInfo.object_id]
+                addr @t1, rstate
+                a0 = mem64[stack + frame.chan_h]
+                a1 := t1
+                a1 += RuntimeState.fs_port_h
+                addr_stack @a3, frame.vmo_h
+                invoke storage.map_file_as_memory
+                if r0 ~= err.OK then
+                    goto .fail
+                end
+
+                t0 := fsize
+                t0 += 4095
+                movi @t1, typ.PAGE_MASK
+                t0 &= t1
+                mem64[stack + frame.map_len] = t0
+
+                movi @a0, proto.HANDLE_SELF_SPACE
+                a1 = 0
+                a2 = mem64[stack + frame.vmo_h]
+                a3 = 0
+                a4 := t0
+                a5 = mm.VM_PROT_READ
+                invoke usys.u_sys_vm_map
+                if r1 ~= err.OK then
+                    goto .fail
+                end
+                mem64[stack + frame.map_va] = r0
+
+                // Cancel prior playback timer & release old WAV before loading new WAV
+                invoke audio_cancel_timer
+                invoke audio_free_wav_vmo
+
+                addr @a0, audio_eng
+                a1 = mem64[stack + frame.map_va]
+                a2 := fsize
+                invoke aeng.load_wav
+                if r0 == 0 then
+                    goto .fail
+                end
+
+                // Transfer ownership of mapped RO VmObj to astate
+                addr @t0, astate
+                t1 = mem64[stack + frame.vmo_h]
+                mem64[t0 + AudioRuntime.wav_vmo_h] = t1
+                t1 = mem64[stack + frame.map_va]
+                mem64[t0 + AudioRuntime.wav_va] = t1
+                t1 = mem64[stack + frame.map_len]
+                mem64[t0 + AudioRuntime.wav_map_len] = t1
+                mem64[t0 + AudioRuntime.wav_size] = fsize
+
+                if start_ms >u 0 then
+                    addr @a0, audio_eng
+                    a1 := start_ms
+                    invoke aeng.seek_ms
+                end
+
+                invoke audio_open_stream_if_needed
+                if r0 ~= 0 then
+                    movi @a0, AUDIO_PREFILL_FRAMES
+                    a1 = 1
+                    invoke audio_fill_ring
+                else
+                    invoke usys.u_clock_monotonic
+                    addr @t0, astate
+                    mem64[t0 + AudioRuntime.last_tick_ns] = r0
+                end
+                invoke audio_arm_timer
+                ok = 1
+                goto .done
+
+            .fail:
+                a0 = mem64[stack + frame.vmo_h]
+                if a0 ~= 0 then
+                    a1 = mem64[stack + frame.map_va]
+                    a2 = mem64[stack + frame.map_len]
+                    invoke rt.free_vmo
+                end
+                ok = 0
+            .done:
+                r0 := ok
+            end
+            ret
+        end
+
+    // dispatch_audio_timer(req_id=arg0) — refills PCM ring or advances headless fallback every 40 ms
+    align 4
+    dispatch_audio_timer:
+        do
+            let dt_ns @ abi.s0, now_ns @ abi.s1
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2
+            let r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
+
+            addr @t0, astate
+            t1 = mem64[t0 + AudioRuntime.timer_id]
+            if t1 == 0 then
+                ret
+            end
+            if a0 ~= t1 then
+                ret
+            end
+
+            frame save abi.lr, abi.s0, abi.s1, align 16
+                addr @t0, astate
+                t1 = 0
+                mem64[t0 + AudioRuntime.timer_id] = t1
+                mem32[t0 + AudioRuntime.timer_armed] = t1:32
+
+                addr @t0, audio_eng
+                t1:32 = mem32[t0 + aeng.AudioEngine.playing]
+                if t1:32 == 0 then
+                    goto .done
+                end
+
+                addr @t0, astate
+                t1:32 = mem32[t0 + AudioRuntime.stream_open]
+                if t1:32 ~= 0 then
+                    movi @a0, AUDIO_REFILL_TARGET
+                    a1 = 0
+                    invoke audio_fill_ring
+                else
+                    // Headless fallback: advance playhead + compute bars[0..15] from monotonic clock
+                    invoke usys.u_clock_monotonic
+                    now_ns := r0
+                    addr @t0, astate
+                    t1 = mem64[t0 + AudioRuntime.last_tick_ns]
+                    mem64[t0 + AudioRuntime.last_tick_ns] = now_ns
+                    if now_ns >u t1 then
+                        dt_ns := now_ns
+                        dt_ns -= t1
+                    else
+                        movi @dt_ns, AUDIO_TIMER_NS
+                    end
+                    addr @a0, audio_eng
+                    a1 := dt_ns
+                    invoke aeng.advance_headless_ns
+                end
+
+                // Re-arm +40 ms ONLY if still playing (auto-disarms at end of track -> 0% idle CPU!)
+                addr @t0, audio_eng
+                t1:32 = mem32[t0 + aeng.AudioEngine.playing]
+                if t1:32 ~= 0 then
+                    invoke audio_arm_timer
+                end
+            .done:
+            end
+            ret
+        end
+
+    // audio_shutdown() — clean process exit: closes hardware stream, frees WAV VmObj, closes audio port
+    align 4
+    audio_shutdown:
+        do
+            let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+            let t0 @ abi.t0, t1 @ abi.t1
+
+            frame save abi.lr, align 16
+                invoke audio_close_stream
+                invoke audio_free_wav_vmo
+                addr @t0, astate
+                a1 = mem64[t0 + AudioRuntime.port_h]
+                t1 = 0
+                mem64[t0 + AudioRuntime.port_h] = t1
+                if a1 ~= 0 then
+                    a0 = sc.SYS_HANDLE_CLOSE
+                    a2 = 0
+                    a3 = 0
+                    a4 = 0
+                    a5 = 0
+                    invoke usys.u_syscall5
+                end
             end
             ret
         end
@@ -10971,6 +12180,9 @@ end
                 end
             end
 
+            // Probe optional Slot 13 HANDLE_AUDIO (zero failure if absent; falls back to headless playhead)
+            invoke audio_probe_startup
+
             // 2. Allocate private 1.50 MiB RW VmObj for Milotic arenas
             movi @a0, rcore.ARENA_TOTAL_BYTES
             invoke rt.alloc_rw_vmo
@@ -11418,6 +12630,9 @@ end
                 elseif key == KEY_APP_TIMER then
                     a0 = mem64[ev_ptr + ipc.PortEvent.req_id]
                     invoke dispatch_app_timer
+                elseif key == KEY_AUDIO_TIMER then
+                    a0 = mem64[ev_ptr + ipc.PortEvent.req_id]
+                    invoke dispatch_audio_timer
                 elseif key == KEY_SETTINGS then
                     invoke drain_settings_channel
                     if ev_closed ~= 0 then
@@ -11493,6 +12708,9 @@ end
 
             // Cleanly stop any lazy-initialized background workers before releasing VMOs
             invoke worker_shutdown_if_init
+
+            // Cleanly close active audio stream & release WAV/ring VMOs
+            invoke audio_shutdown
 
             // Cleanly close ALL remaining open windows & release per-window backing/arena/media VMOs
             addr @t0, rstate
@@ -11577,6 +12795,7 @@ end
     emit mren.text
     emit milotic.text
     emit mbridge.text
+    emit aeng.text
     emit rcore.text
     emit pui.text
     emit fpick.text

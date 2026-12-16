@@ -31,6 +31,7 @@ import "user/lib/milotic/milotic.hydro" as milotic
 import "user/lib/milotic/kahlua/bridge.hydro" as mbridge
 import "user/kahlua/kahlua/kahlua_rt.asm" as krt
 import "user/kahlua/kahlua/kahlua_core.asm" as kcore
+import "user/milotic/audio_engine.hydro" as aeng
 
 // ============================================================================
 // Runner Constants & Native Host Binding IDs
@@ -47,6 +48,7 @@ const assert(mtypes.EDGE_RIGHT == (proto.EDGE_RIGHT as u32))
 
 export const HANDLE_VOLUMES: u64       = (1 << 16) | 11  // Optional Slot 11 capability (/Volumes OSP v1 ChannelEnd)
 export const HANDLE_NETWORK: u64       = (1 << 16) | 12  // Optional Slot 12 capability (attenuated http.exe ChannelEnd)
+export const HANDLE_AUDIO: u64         = (1 << 16) | 13  // Optional Slot 13 capability (attenuated audio.exe AUD1 ChannelEnd)
 export const EXTRA_NONE: u32           = 0
 export const EXTRA_SETTINGS: u32       = 1               // ChannelEnd (system_settings)
 export const EXTRA_STORAGE: u32        = 2               // ChannelEnd (storage.exe Storage Protocol v1)
@@ -152,6 +154,14 @@ export const NAT_EDIT_ACTION: u32          = 177
 export const NAT_WIN_BUNDLE_VIEW: u32      = 178
 export const NAT_UI_SET_MEDIA_TILT: u32    = 179
 export const NAT_UI_LOAD_FOLDER_PEEK: u32  = 180
+export const NAT_AUDIO_PLAY_SYNTH: u32     = 220
+export const NAT_AUDIO_PLAY_WAV: u32       = 221
+export const NAT_AUDIO_PAUSE: u32          = 222
+export const NAT_AUDIO_RESUME: u32         = 223
+export const NAT_AUDIO_STOP: u32           = 224
+export const NAT_AUDIO_SEEK: u32           = 225
+export const NAT_AUDIO_SET_VOLUME: u32     = 226
+export const NAT_AUDIO_STATUS: u32         = 227
 
 // Kahlua value layout mirrors (verified against user/kahlua/kahlua/kahlua_core.hydro)
 const KVAL_NIL: u32   = 0
@@ -4420,6 +4430,47 @@ region text
             p = buf_append(out_buf, p, out_cap, "(nil) end", 9)
         end
         return p
+    end
+
+    export function push_audio_status_result(vm_ptr: *u8, nargs: u32, eng: *const aeng.AudioEngine): i64
+        local vm: *VmView = vm_ptr as *VmView
+        local tbl: *u8 = kcore.ktable_new(vm_ptr, 0, 8)
+        if (tbl as u64) == 0 then
+            kcore.kval_set_nil(arg_slot(vm, nargs, 0) as *u8)
+            return 1
+        end
+        kcore.gc_push_root(vm_ptr, tbl)
+
+        local sr: u64 = aeng.SAMPLE_RATE as u64
+        local pos_ms: i64 = (((eng.pos_frames / sr) * 1000) + (((eng.pos_frames % sr) * 1000) / sr)) as i64
+        local dur_ms: i64 = (((eng.dur_frames / sr) * 1000) + (((eng.dur_frames % sr) * 1000) / sr)) as i64
+
+        set_table_bool_field(vm_ptr, tbl, "playing", 7, eng.playing)
+        set_table_bool_field(vm_ptr, tbl, "hardware", 8, eng.hardware_active)
+        set_table_int_field(vm_ptr, tbl, "pos_ms", 6, pos_ms)
+        set_table_int_field(vm_ptr, tbl, "dur_ms", 6, dur_ms)
+        set_table_int_field(vm_ptr, tbl, "volume", 6, eng.volume_pct as i64)
+
+        local bars_tbl: *u8 = kcore.ktable_new(vm_ptr, 16, 0)
+        if (bars_tbl as u64) ~= 0 then
+            kcore.gc_push_root(vm_ptr, bars_tbl)
+            local iv: KValView
+            for i in 0 ..< 16 do
+                kcore.kval_set_int(&iv as *u8, eng.bars[i] as i64)
+                kcore.ktable_set_int(vm_ptr, bars_tbl, (i + 1) as i64, &iv as *u8)
+            end
+            local tv: KValView
+            kcore.kval_set_table(&tv as *u8, bars_tbl)
+            local ks: *u8 = kcore.kstr_new(vm_ptr, "bars", 4)
+            if (ks as u64) ~= 0 then
+                kcore.ktable_set_str(vm_ptr, tbl, ks, &tv as *u8)
+            end
+            kcore.gc_pop_roots(vm_ptr, 1)
+        end
+
+        kcore.kval_set_table(arg_slot(vm, nargs, 0) as *u8, tbl)
+        kcore.gc_pop_roots(vm_ptr, 1)
+        return 1
     end
 
 end

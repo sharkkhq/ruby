@@ -17,6 +17,9 @@ PERM_STORAGE_FOLDER = 2
 PERM_SHELL_CONTROL = 4
 PERM_SYSTEM_SETTINGS = 8
 PERM_SYSTEM_TELEMETRY = 16
+PERM_NETWORK_CLIENT = 32
+PERM_NETWORK_LAN = 64
+PERM_AUDIO_STREAM = 128
 MIN_SCRATCH_BYTES = 1048576
 MILOTIC_ARENA_MIN = 786432
 MEMBER_TABLE_BYTES = 16384
@@ -140,42 +143,96 @@ assert AppInfo.entry == 384
 assert AppInfo.view == 416
 assert AppInfo.style == 448
 
+if_abi win64_x64
+    contract align16
+        inputs    abi.arg0
+        outputs   abi.ret0
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
 contract align16
     inputs    abi.arg0
     outputs   abi.ret0
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
     stack_net 0
 end
+end
+if_abi win64_x64
+    contract is_alpha
+        inputs    abi.arg0
+        outputs   abi.ret0
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
 contract is_alpha
     inputs    abi.arg0
     outputs   abi.ret0
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
     stack_net 0
 end
+end
+if_abi win64_x64
+    contract is_digit
+        inputs    abi.arg0
+        outputs   abi.ret0
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
 contract is_digit
     inputs    abi.arg0
     outputs   abi.ret0
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
     stack_net 0
 end
+end
 // hydro: function validate_identifier(ptr: *const u8, len: u64): bool
+if_abi win64_x64
+    contract validate_identifier
+        inputs    abi.arg0, abi.arg1
+        outputs   abi.ret0
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
 contract validate_identifier
     inputs    abi.arg0, abi.arg1
     outputs   abi.ret0
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
     stack_net 0
 end
+end
+if_abi win64_x64
+    contract is_non_blank
+        inputs    abi.arg0, abi.arg1
+        outputs   abi.ret0
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
 contract is_non_blank
     inputs    abi.arg0, abi.arg1
     outputs   abi.ret0
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
     stack_net 0
 end
+end
+if_abi win64_x64
+    contract is_safe_template_text
+        inputs    abi.arg0, abi.arg1, abi.arg2
+        outputs   abi.ret0
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
 contract is_safe_template_text
     inputs    abi.arg0, abi.arg1, abi.arg2
     outputs   abi.ret0
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
     stack_net 0
+end
 end
 contract find_member
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
@@ -201,11 +258,20 @@ contract match_permission
     clobbers  abi.volatile_gp, flags
     stack_net 0
 end
+if_abi win64_x64
+    contract skip_comment_to_eol
+        inputs    abi.arg0, abi.arg1, abi.arg2
+        outputs   abi.ret0
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
 contract skip_comment_to_eol
     inputs    abi.arg0, abi.arg1, abi.arg2
     outputs   abi.ret0
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
     stack_net 0
+end
 end
 contract is_permissions_array_start
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
@@ -222,60 +288,114 @@ end
 contract parse_and_validate_manifest
     inputs    abi.arg0, abi.arg1, abi.arg2
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
+if_abi win64_x64
+    contract validate_uiml_with_scratch
+        inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+        outputs   abi.ret0
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
 contract validate_uiml_with_scratch
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
     outputs   abi.ret0
     clobbers  abi.volatile_gp, flags
     stack_net 0
 end
+end
+if_abi win64_x64
+    contract validate_css_with_scratch
+        inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+        outputs   abi.ret0
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
 contract validate_css_with_scratch
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
     outputs   abi.ret0
     clobbers  abi.volatile_gp, flags
     stack_net 0
 end
+end
 // hydro: function validate_app_members(members: *const grd1.MemberSlice, count: u32, out_info: *AppInfo, scratch: *u8, scratch_cap: u64): u32
+if_abi win64_x64
+    contract validate_app_members
+        inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+        outputs   abi.ret0
+        clobbers  abi.volatile, flags
+        stack_net 0
+    end
+else
 contract validate_app_members
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
+end
 // hydro: function verify_app_archive(buf: *const u8, len: u64, out_info: *AppInfo, scratch: *u8, scratch_cap: u64): u32
+if_abi win64_x64
+    contract verify_app_archive
+        inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+        outputs   abi.ret0
+        clobbers  abi.volatile, flags
+        stack_net 0
+    end
+else
 contract verify_app_archive
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
+end
+if_abi win64_x64
+    contract copy_member
+        inputs    abi.arg0, abi.arg1
+        outputs   none
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
 contract copy_member
     inputs    abi.arg0, abi.arg1
     outputs   none
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
     stack_net 0
 end
+end
 // hydro: function pack_app_bundle(params: *PackAppParams): u32
 contract pack_app_bundle
     inputs    abi.arg0
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 // hydro: function pack_app_from_grd1(in_buf: *const u8, in_len: u64, params: *PackAppParams): u32
 contract pack_app_from_grd1
     inputs    abi.arg0, abi.arg1, abi.arg2
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
+if_abi win64_x64
+    contract append_slice
+        inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+        outputs   abi.ret0
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
 contract append_slice
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
     outputs   abi.ret0
     clobbers  abi.volatile_gp, flags
     stack_net 0
+end
 end
 contract append_cstr
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
@@ -287,19 +407,22 @@ end
 contract scaffold_kahlua_app
     inputs    abi.arg0
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 region text
+// @hydro-local align16 v u64 app_bundle.hydro 125 1 0 0 8 7
+// @loc app_bundle.hydro:125
 align 4
 align16:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0
         frame save abi.s0, locals(e0: u64), align 16
             r_s0 := a0
+        // @loc app_bundle.hydro:126
             t0 := r_s0
             t0 += 15
             mem64[stack + frame.e0] = t0
@@ -314,15 +437,19 @@ align16:
         ret
     end
 
+// @hydro-local is_alpha c u8 app_bundle.hydro 129 1 0 0 1 7
+// @loc app_bundle.hydro:129
 align 4
 is_alpha:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0
         frame save abi.s0, align 16
             r_s0 := a0
+            r_s0 = zext8(r_s0)
+        // @loc app_bundle.hydro:130
             t0 := r_s0
             t1 = 65
             if t0 >=u t1 then
@@ -369,15 +496,19 @@ is_alpha:
         ret
     end
 
+// @hydro-local is_digit c u8 app_bundle.hydro 133 1 0 0 1 7
+// @loc app_bundle.hydro:133
 align 4
 is_digit:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0
         frame save abi.s0, align 16
             r_s0 := a0
+            r_s0 = zext8(r_s0)
+        // @loc app_bundle.hydro:134
             t0 := r_s0
             t1 = 48
             if t0 >=u t1 then
@@ -402,16 +533,22 @@ is_digit:
         ret
     end
 
+// @hydro-local validate_identifier ptr const*u8 app_bundle.hydro 138 1 2 0 8 7
+// @hydro-local validate_identifier len u64 app_bundle.hydro 138 1 3 0 8 7
+// @hydro-local validate_identifier i u64 app_bundle.hydro 145 1 1 0 8 6
+// @hydro-local validate_identifier c u8 app_bundle.hydro 147 1 0 0 1 6
+// @loc app_bundle.hydro:138
 align 4
 validate_identifier:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3
         frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(e0: u64), align 16
             r_s2 := a0
             r_s3 := a1
+        // @loc app_bundle.hydro:139
             if r_s2 == 0 then
                 goto .L5
             end
@@ -422,61 +559,88 @@ validate_identifier:
                 goto .L4
             end
             .L5:
+        // @loc app_bundle.hydro:140
             t0 = 0
             r0 := t0
             goto .ret
             .L4:
+        // @loc app_bundle.hydro:142
             t0 = mem8[r_s2]
-            a0 := t0
-            invoke is_alpha
-            t0 := r0
-            if t0 ~= 0 then
+            mem64[stack + frame.e0] = t0
+            t0 = mem64[stack + frame.e0]
+            if t0 <u 65 then
+                goto .L7
+            end
+            t0 = mem64[stack + frame.e0]
+            if t0 <=u 90 then
                 goto .L6
             end
+            .L7:
+            t0 = mem64[stack + frame.e0]
+            if t0 <u 97 then
+                goto .L8
+            end
+            t0 = mem64[stack + frame.e0]
+            if t0 <=u 122 then
+                goto .L6
+            end
+            .L8:
+        // @loc app_bundle.hydro:143
             t0 = 0
             r0 := t0
             goto .ret
             .L6:
+        // @loc app_bundle.hydro:145
             r_s1 = 1
-            .L7:
+        // @loc app_bundle.hydro:146
+            .L9:
             if r_s1 >=u r_s3 then
-                goto .L8
+                goto .L10
             end
-            t0 := r_s2
-            mem64[stack + frame.e0] = t0
-            t0 := r_s1
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            t0 = mem8[t0]
+        // @loc app_bundle.hydro:147
+            t0 = mem8[r_s2 + r_s1]
             r_s0 := t0
-            a0 := r_s0
-            invoke is_alpha
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L9
+        // @loc app_bundle.hydro:148
+            if r_s0 <u 65 then
+                goto .L12
             end
-            a0 := r_s0
-            invoke is_digit
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L9
+            if r_s0 <=u 90 then
+                goto .L11
             end
+            .L12:
+            if r_s0 <u 97 then
+                goto .L13
+            end
+            if r_s0 <=u 122 then
+                goto .L11
+            end
+            .L13:
+            if r_s0 <u 48 then
+                goto .L14
+            end
+            if r_s0 <=u 57 then
+                goto .L11
+            end
+            .L14:
             if r_s0 == 95 then
-                goto .L9
+                goto .L11
             end
             if r_s0 == 46 then
-                goto .L9
+                goto .L11
             end
             if r_s0 == 45 then
-                goto .L9
+                goto .L11
             end
+        // @loc app_bundle.hydro:149
             t0 = 0
             r0 := t0
             goto .ret
-            .L9:
+            .L11:
+        // @loc app_bundle.hydro:151
             r_s1 += 1
-            goto .L7
-            .L8:
+            goto .L9
+            .L10:
+        // @loc app_bundle.hydro:153
             t0 = 1
             r0 := t0
         .ret:
@@ -484,83 +648,26 @@ validate_identifier:
         ret
     end
 
+// @hydro-local is_non_blank ptr const*u8 app_bundle.hydro 156 1 2 0 8 7
+// @hydro-local is_non_blank len u64 app_bundle.hydro 156 1 3 0 8 7
+// @hydro-local is_non_blank i u64 app_bundle.hydro 158 1 1 0 8 6
+// @hydro-local is_non_blank c u8 app_bundle.hydro 160 1 0 0 1 6
+// @loc app_bundle.hydro:156
 align 4
 is_non_blank:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3
-        frame save abi.s0, abi.s1, abi.s2, abi.s3, locals(e0: u64), align 16
+        frame save abi.s0, abi.s1, abi.s2, abi.s3, align 16
             r_s2 := a0
             r_s3 := a1
+        // @loc app_bundle.hydro:157
             if r_s2 == 0 then
-                goto .L11
+                goto .L16
             end
             if r_s3 ~= 0 then
-                goto .L10
-            end
-            .L11:
-            t0 = 0
-            r0 := t0
-            goto .ret
-            .L10:
-            r_s1 = 0
-            .L12:
-            if r_s1 >=u r_s3 then
-                goto .L13
-            end
-            t0 := r_s2
-            mem64[stack + frame.e0] = t0
-            t0 := r_s1
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            t0 = mem8[t0]
-            r_s0 := t0
-            if r_s0 == 32 then
-                goto .L14
-            end
-            if r_s0 == 9 then
-                goto .L14
-            end
-            if r_s0 == 10 then
-                goto .L14
-            end
-            if r_s0 == 13 then
-                goto .L14
-            end
-            t0 = 1
-            r0 := t0
-            goto .ret
-            .L14:
-            r_s1 += 1
-            goto .L12
-            .L13:
-            t0 = 0
-            r0 := t0
-        .ret:
-        end
-        ret
-    end
-
-align 4
-is_safe_template_text:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64), align 16
-            r_s3 := a0
-            r_s2 := a1
-            r_s4 := a2
-            if r_s3 == 0 then
-                goto .L16
-            end
-            if r_s2 == 0 then
-                goto .L16
-            end
-            if r_s2 <=u r_s4 then
                 goto .L15
             end
             .L16:
@@ -568,33 +675,71 @@ is_safe_template_text:
             r0 := t0
             goto .ret
             .L15:
-            a0 := r_s3
-            a1 := r_s2
-            invoke is_non_blank
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L17
-            end
-            t0 = 0
-            r0 := t0
-            goto .ret
-            .L17:
+        // @loc app_bundle.hydro:158
             r_s1 = 0
-            .L18:
-            if r_s1 >=u r_s2 then
+        // @loc app_bundle.hydro:159
+            .L17:
+            if r_s1 >=u r_s3 then
+                goto .L18
+            end
+        // @loc app_bundle.hydro:160
+            t0 = mem8[r_s2 + r_s1]
+            r_s0 := t0
+        // @loc app_bundle.hydro:161
+            if r_s0 == 32 then
                 goto .L19
             end
-            t0 := r_s3
-            mem64[stack + frame.e0] = t0
-            t0 := r_s1
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            t0 = mem8[t0]
-            r_s0 := t0
-            if r_s0 <u 32 then
+            if r_s0 == 9 then
+                goto .L19
+            end
+            if r_s0 == 10 then
+                goto .L19
+            end
+            if r_s0 == 13 then
+                goto .L19
+            end
+        // @loc app_bundle.hydro:162
+            t0 = 1
+            r0 := t0
+            goto .ret
+            .L19:
+        // @loc app_bundle.hydro:164
+            r_s1 += 1
+            goto .L17
+            .L18:
+        // @loc app_bundle.hydro:166
+            t0 = 0
+            r0 := t0
+        .ret:
+        end
+        ret
+    end
+
+// @hydro-local is_safe_template_text ptr const*u8 app_bundle.hydro 170 1 3 0 8 7
+// @hydro-local is_safe_template_text len u64 app_bundle.hydro 170 1 2 0 8 7
+// @hydro-local is_safe_template_text max_len u64 app_bundle.hydro 170 1 4 0 8 7
+// @hydro-local is_safe_template_text i u64 app_bundle.hydro 173 1 1 0 8 6
+// @hydro-local is_safe_template_text c u8 app_bundle.hydro 175 1 0 0 1 6
+// @loc app_bundle.hydro:170
+align 4
+is_safe_template_text:
+    do
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+        let r0 @ abi.ret0, r1 @ abi.ret1
+        let t0 @ abi.t0, t1 @ abi.t1
+        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, align 16
+            r_s3 := a0
+            r_s2 := a1
+            r_s4 := a2
+        // @loc app_bundle.hydro:171
+            if r_s3 == 0 then
                 goto .L21
             end
-            if r_s0 <u 127 then
+            if r_s2 == 0 then
+                goto .L21
+            end
+            if r_s2 <=u r_s4 then
                 goto .L20
             end
             .L21:
@@ -602,29 +747,67 @@ is_safe_template_text:
             r0 := t0
             goto .ret
             .L20:
-            if r_s0 == 34 then
-                goto .L23
-            end
-            if r_s0 == 92 then
-                goto .L23
-            end
-            if r_s0 == 60 then
-                goto .L23
-            end
-            if r_s0 == 62 then
-                goto .L23
-            end
-            if r_s0 ~= 38 then
+        // @loc app_bundle.hydro:172
+            a0 := r_s3
+            a1 := r_s2
+            invoke is_non_blank
+            t0 := r0
+            if t0 ~= 0 then
                 goto .L22
             end
-            .L23:
             t0 = 0
             r0 := t0
             goto .ret
             .L22:
+        // @loc app_bundle.hydro:173
+            r_s1 = 0
+        // @loc app_bundle.hydro:174
+            .L23:
+            if r_s1 >=u r_s2 then
+                goto .L24
+            end
+        // @loc app_bundle.hydro:175
+            t0 = mem8[r_s3 + r_s1]
+            r_s0 := t0
+        // @loc app_bundle.hydro:176
+            if r_s0 <u 32 then
+                goto .L26
+            end
+            if r_s0 <u 127 then
+                goto .L25
+            end
+            .L26:
+            t0 = 0
+            r0 := t0
+            goto .ret
+            .L25:
+        // @loc app_bundle.hydro:177
+            if r_s0 == 34 then
+                goto .L28
+            end
+            if r_s0 == 92 then
+                goto .L28
+            end
+            if r_s0 == 60 then
+                goto .L28
+            end
+            if r_s0 == 62 then
+                goto .L28
+            end
+            if r_s0 ~= 38 then
+                goto .L27
+            end
+            .L28:
+        // @loc app_bundle.hydro:178
+            t0 = 0
+            r0 := t0
+            goto .ret
+            .L27:
+        // @loc app_bundle.hydro:180
             r_s1 += 1
-            goto .L18
-            .L19:
+            goto .L23
+            .L24:
+        // @loc app_bundle.hydro:182
             t0 = 1
             r0 := t0
         .ret:
@@ -632,23 +815,34 @@ is_safe_template_text:
         ret
     end
 
+// @hydro-local find_member members const*grd1.MemberSlice app_bundle.hydro 185 1 2 0 8 7
+// @hydro-local find_member count u32 app_bundle.hydro 185 1 3 0 4 7
+// @hydro-local find_member name const*u8 app_bundle.hydro 185 1 4 0 8 7
+// @hydro-local find_member nlen u64 app_bundle.hydro 185 0 0 0 8 3
+// @hydro-local find_member i u32 app_bundle.hydro 186 1 0 0 4 6
+// @hydro-local find_member m const*grd1.MemberSlice app_bundle.hydro 188 1 1 0 8 6
+// @loc app_bundle.hydro:185
 align 4
 find_member:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
         frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l3: u64, e0: u64), align 16
             r_s2 := a0
             r_s3 := a1
+            r_s3:32 := r_s3:32
             r_s4 := a2
             mem64[stack + frame.l3] = a3
+        // @loc app_bundle.hydro:186
             r_s0 = 0
-            .L24:
+        // @loc app_bundle.hydro:187
+            .L29:
             if r_s0 >=u r_s3 then
-                goto .L25
+                goto .L30
             end
+        // @loc app_bundle.hydro:188
             t0 := r_s2
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -657,6 +851,7 @@ find_member:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             r_s1 := t0
+        // @loc app_bundle.hydro:189
             t0 = mem64[r_s1]
             a0 := t0
             t0 = mem64[r_s1 + 8]
@@ -666,15 +861,18 @@ find_member:
             invoke grd1.bytes_eq
             t0 := r0
             if t0 ~= 0 then
+        // @loc app_bundle.hydro:190
             t0 := r_s0
             t0 = sext32(t0)
             r0 := t0
             goto .ret
             end
+        // @loc app_bundle.hydro:192
             r_s0 += 1
             r_s0:32 := r_s0:32
-            goto .L24
-            .L25:
+            goto .L29
+            .L30:
+        // @loc app_bundle.hydro:194
             t0 = 1
             t0 = -t0
             t0 = sext32(t0)
@@ -684,10 +882,15 @@ find_member:
         ret
     end
 
+// @hydro-local copy_field_str dst *u8 app_bundle.hydro 197 1 1 0 8 7
+// @hydro-local copy_field_str cap u64 app_bundle.hydro 197 1 2 0 8 7
+// @hydro-local copy_field_str src const*u8 app_bundle.hydro 197 1 3 0 8 7
+// @hydro-local copy_field_str len u64 app_bundle.hydro 197 1 0 0 8 7
+// @loc app_bundle.hydro:197
 align 4
 copy_field_str:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3
@@ -696,33 +899,31 @@ copy_field_str:
             r_s2 := a1
             r_s3 := a2
             r_s0 := a3
+        // @loc app_bundle.hydro:198
             if r_s2 == 0 then
-                goto .L27
+                goto .L32
             end
             if r_s0 <u r_s2 then
-                goto .L26
+                goto .L31
             end
-            .L27:
+            .L32:
+        // @loc app_bundle.hydro:199
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e0]
             goto .ret
-            .L26:
+            .L31:
+        // @loc app_bundle.hydro:201
             a0 := r_s1
             a1 := r_s3
             a2 := r_s0
             invoke grd1.copy_bytes
-            t0 := r_s1
-            mem64[stack + frame.e0] = t0
-            t0 := r_s0
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            mem64[stack + frame.e0] = t0
+        // @loc app_bundle.hydro:202
             t0 = 0
-            t1 = mem64[stack + frame.e0]
-            mem8[t1] = t0
+            mem8[r_s1 + r_s0] = t0
+        // @loc app_bundle.hydro:203
             t0 := r_s0
             t0:32 := t0:32
             mem64[stack + frame.e0] = t0
@@ -734,10 +935,20 @@ copy_field_str:
         ret
     end
 
+// @hydro-local decode_toml_str val_ptr const*u8 app_bundle.hydro 207 1 1 0 8 7
+// @hydro-local decode_toml_str val_len u64 app_bundle.hydro 207 1 2 0 8 7
+// @hydro-local decode_toml_str dst *u8 app_bundle.hydro 207 1 0 0 8 7
+// @hydro-local decode_toml_str cap u64 app_bundle.hydro 207 1 3 0 8 7
+// @hydro-local decode_toml_str quote_ptr const*u8 app_bundle.hydro 213 0 0 0 8 2
+// @hydro-local decode_toml_str written usize app_bundle.hydro 215 1 4 0 8 6
+// @hydro-local decode_toml_str ok bool app_bundle.hydro 215 0 0 8 1 2
+// @hydro-local decode_toml_str cn u32 app_bundle.hydro 222 0 0 16 4 2
+// @hydro-local decode_toml_str cok bool app_bundle.hydro 222 0 0 24 1 2
+// @loc app_bundle.hydro:207
 align 4
 decode_toml_str:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
@@ -746,6 +957,7 @@ decode_toml_str:
             r_s2 := a1
             r_s0 := a2
             r_s3 := a3
+        // @loc app_bundle.hydro:208
             if r_s3 == 0 then
             t0 = 0
             mem64[stack + frame.e0] = t0
@@ -754,9 +966,12 @@ decode_toml_str:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
+        // @loc app_bundle.hydro:209
             if r_s2 == 0 then
+        // @loc app_bundle.hydro:210
             t0 = 0
             mem8[r_s0] = t0
+        // @loc app_bundle.hydro:211
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 1
@@ -764,12 +979,15 @@ decode_toml_str:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
+        // @loc app_bundle.hydro:213
             t0 := r_s1
             t0 -= 1
             mem64[stack + frame.l4] = t0
+        // @loc app_bundle.hydro:214
             t0 = mem64[stack + frame.l4]
             t0 = mem8[t0]
             if t0 == 34 then
+        // @loc app_bundle.hydro:215
             a0 := r_s1
             t0 := r_s2
             a1 := t0
@@ -780,26 +998,25 @@ decode_toml_str:
             invoke toml.unescape
             r_s4 := r0
             mem64[stack + frame.l6] = r1
+        // @loc app_bundle.hydro:216
             t0 = mem64[stack + frame.l6]
             if t0 ~= 0 then
-                goto .L28
+                goto .L33
             end
+        // @loc app_bundle.hydro:217
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e0]
             goto .ret
-            .L28:
-            t0 := r_s0
-            mem64[stack + frame.e0] = t0
+            .L33:
+        // @loc app_bundle.hydro:219
             t0 := r_s4
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = 0
-            t1 = mem64[stack + frame.e0]
-            mem8[t1] = t0
+            mem8[r_s0 + t1] = t0
+        // @loc app_bundle.hydro:220
             t0 := r_s4
             t0:32 := t0:32
             mem64[stack + frame.e0] = t0
@@ -808,13 +1025,17 @@ decode_toml_str:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
+        // @loc app_bundle.hydro:222
             a0 := r_s0
             a1 := r_s3
             a2 := r_s1
             a3 := r_s2
             invoke copy_field_str
-            mem64[stack + frame.l7] = r0
+            t0 := r0
+            t0:32 := t0:32
+            mem64[stack + frame.l7] = t0
             mem64[stack + frame.l8] = r1
+        // @loc app_bundle.hydro:223
             t0 = mem64[stack + frame.l7]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l8]
@@ -825,19 +1046,23 @@ decode_toml_str:
         ret
     end
 
+// @hydro-local match_permission tok const*u8 app_bundle.hydro 226 1 0 0 8 7
+// @hydro-local match_permission len u64 app_bundle.hydro 226 1 1 0 8 7
+// @loc app_bundle.hydro:226
 align 4
 match_permission:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1
         frame save abi.lr, abi.s0, abi.s1, align 16
             r_s0 := a0
             r_s1 := a1
+        // @loc app_bundle.hydro:227
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_738
+            addr.near @t0, _hstr_753
             a2 := t0
             a3 = 14
             invoke grd1.bytes_eq
@@ -847,9 +1072,10 @@ match_permission:
             r0 := t0
             goto .ret
             end
+        // @loc app_bundle.hydro:228
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_749
+            addr.near @t0, _hstr_764
             a2 := t0
             a3 = 14
             invoke grd1.bytes_eq
@@ -859,9 +1085,10 @@ match_permission:
             r0 := t0
             goto .ret
             end
+        // @loc app_bundle.hydro:229
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_760
+            addr.near @t0, _hstr_775
             a2 := t0
             a3 = 13
             invoke grd1.bytes_eq
@@ -871,9 +1098,10 @@ match_permission:
             r0 := t0
             goto .ret
             end
+        // @loc app_bundle.hydro:230
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_771
+            addr.near @t0, _hstr_786
             a2 := t0
             a3 = 15
             invoke grd1.bytes_eq
@@ -883,9 +1111,10 @@ match_permission:
             r0 := t0
             goto .ret
             end
+        // @loc app_bundle.hydro:231
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_782
+            addr.near @t0, _hstr_797
             a2 := t0
             a3 = 16
             invoke grd1.bytes_eq
@@ -895,6 +1124,46 @@ match_permission:
             r0 := t0
             goto .ret
             end
+        // @loc app_bundle.hydro:232
+            a0 := r_s0
+            a1 := r_s1
+            addr.near @t0, _hstr_808
+            a2 := t0
+            a3 = 14
+            invoke grd1.bytes_eq
+            t0 := r0
+            if t0 ~= 0 then
+            t0 = 32
+            r0 := t0
+            goto .ret
+            end
+        // @loc app_bundle.hydro:233
+            a0 := r_s0
+            a1 := r_s1
+            addr.near @t0, _hstr_819
+            a2 := t0
+            a3 = 11
+            invoke grd1.bytes_eq
+            t0 := r0
+            if t0 ~= 0 then
+            t0 = 64
+            r0 := t0
+            goto .ret
+            end
+        // @loc app_bundle.hydro:234
+            a0 := r_s0
+            a1 := r_s1
+            addr.near @t0, _hstr_830
+            a2 := t0
+            a3 = 12
+            invoke grd1.bytes_eq
+            t0 := r0
+            if t0 ~= 0 then
+            t0 = 128
+            r0 := t0
+            goto .ret
+            end
+        // @loc app_bundle.hydro:235
             t0 = 0
             r0 := t0
         .ret:
@@ -902,35 +1171,43 @@ match_permission:
         ret
     end
 
+// @hydro-local skip_comment_to_eol src const*u8 app_bundle.hydro 238 1 2 0 8 7
+// @hydro-local skip_comment_to_eol len u64 app_bundle.hydro 238 1 3 0 8 7
+// @hydro-local skip_comment_to_eol pos u64 app_bundle.hydro 238 1 4 0 8 7
+// @hydro-local skip_comment_to_eol cur u64 app_bundle.hydro 239 1 0 0 8 6
+// @hydro-local skip_comment_to_eol c u8 app_bundle.hydro 241 1 1 0 1 6
+// @loc app_bundle.hydro:238
 align 4
 skip_comment_to_eol:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64), align 16
+        frame save abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, align 16
             r_s2 := a0
             r_s3 := a1
             r_s4 := a2
+        // @loc app_bundle.hydro:239
             r_s0 := r_s4
-            .L29:
+        // @loc app_bundle.hydro:240
+            .L34:
             if r_s0 >=u r_s3 then
-                goto .L30
+                goto .L35
             end
-            t0 := r_s2
-            mem64[stack + frame.e0] = t0
-            t0 := r_s0
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            t0 = mem8[t0]
+        // @loc app_bundle.hydro:241
+            t0 = mem8[r_s2 + r_s0]
             r_s1 := t0
+        // @loc app_bundle.hydro:242
             r_s0 += 1
+        // @loc app_bundle.hydro:243
             if r_s1 == 10 then
-            goto .L30
+        // @loc app_bundle.hydro:244
+            goto .L35
             end
-            goto .L29
-            .L30:
+            goto .L34
+            .L35:
+        // @loc app_bundle.hydro:247
             t0 := r_s0
             r0 := t0
         .ret:
@@ -938,10 +1215,16 @@ skip_comment_to_eol:
         ret
     end
 
+// @hydro-local is_permissions_array_start src const*u8 app_bundle.hydro 250 1 1 0 8 7
+// @hydro-local is_permissions_array_start len u64 app_bundle.hydro 250 1 2 0 8 7
+// @hydro-local is_permissions_array_start line_start u64 app_bundle.hydro 250 1 3 0 8 7
+// @hydro-local is_permissions_array_start bracket_pos u64 app_bundle.hydro 250 1 4 0 8 7
+// @hydro-local is_permissions_array_start p u64 app_bundle.hydro 251 1 0 0 8 6
+// @loc app_bundle.hydro:250
 align 4
 is_permissions_array_start:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
@@ -950,33 +1233,27 @@ is_permissions_array_start:
             r_s2 := a1
             r_s3 := a2
             r_s4 := a3
+        // @loc app_bundle.hydro:251
             r_s0 := r_s3
-            .L31:
+        // @loc app_bundle.hydro:252
+            .L36:
             if r_s0 >=u r_s2 then
-                goto .L32
+                goto .L37
             end
-            t0 := r_s1
-            mem64[stack + frame.e0] = t0
-            t0 := r_s0
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            t0 = mem8[t0]
+            t0 = mem8[r_s1 + r_s0]
             if t0 == 32 then
-                goto .L33
+                goto .L38
             end
-            t0 := r_s1
-            mem64[stack + frame.e0] = t0
-            t0 := r_s0
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            t0 = mem8[t0]
+            t0 = mem8[r_s1 + r_s0]
             if t0 ~= 9 then
-                goto .L32
+                goto .L37
             end
-            .L33:
+            .L38:
+        // @loc app_bundle.hydro:253
             r_s0 += 1
-            goto .L31
-            .L32:
+            goto .L36
+            .L37:
+        // @loc app_bundle.hydro:255
             t0 := r_s0
             t0 += 11
             if t0 >u r_s2 then
@@ -984,6 +1261,7 @@ is_permissions_array_start:
             r0 := t0
             goto .ret
             end
+        // @loc app_bundle.hydro:256
             t0 := r_s1
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -991,89 +1269,74 @@ is_permissions_array_start:
             t0 += t1
             a0 := t0
             a1 = 11
-            addr.near @t0, _hstr_876
+            addr.near @t0, _hstr_924
             a2 := t0
             a3 = 11
             invoke grd1.bytes_eq
             t0 := r0
             if t0 ~= 0 then
-                goto .L34
-            end
-            t0 = 0
-            r0 := t0
-            goto .ret
-            .L34:
-            r_s0 += 11
-            .L35:
-            if r_s0 >=u r_s2 then
-                goto .L36
-            end
-            t0 := r_s1
-            mem64[stack + frame.e0] = t0
-            t0 := r_s0
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            t0 = mem8[t0]
-            if t0 == 32 then
-                goto .L37
-            end
-            t0 := r_s1
-            mem64[stack + frame.e0] = t0
-            t0 := r_s0
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            t0 = mem8[t0]
-            if t0 ~= 9 then
-                goto .L36
-            end
-            .L37:
-            r_s0 += 1
-            goto .L35
-            .L36:
-            if r_s0 >=u r_s2 then
                 goto .L39
             end
-            t0 := r_s1
-            mem64[stack + frame.e0] = t0
-            t0 := r_s0
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            t0 = mem8[t0]
-            if t0 == 61 then
-                goto .L38
-            end
-            .L39:
+        // @loc app_bundle.hydro:257
             t0 = 0
             r0 := t0
             goto .ret
-            .L38:
-            r_s0 += 1
+            .L39:
+        // @loc app_bundle.hydro:259
+            r_s0 += 11
+        // @loc app_bundle.hydro:260
             .L40:
             if r_s0 >=u r_s2 then
                 goto .L41
             end
-            t0 := r_s1
-            mem64[stack + frame.e0] = t0
-            t0 := r_s0
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            t0 = mem8[t0]
+            t0 = mem8[r_s1 + r_s0]
             if t0 == 32 then
                 goto .L42
             end
-            t0 := r_s1
-            mem64[stack + frame.e0] = t0
-            t0 := r_s0
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            t0 = mem8[t0]
+            t0 = mem8[r_s1 + r_s0]
             if t0 ~= 9 then
                 goto .L41
             end
             .L42:
+        // @loc app_bundle.hydro:261
             r_s0 += 1
             goto .L40
             .L41:
+        // @loc app_bundle.hydro:263
+            if r_s0 >=u r_s2 then
+                goto .L44
+            end
+            t0 = mem8[r_s1 + r_s0]
+            if t0 == 61 then
+                goto .L43
+            end
+            .L44:
+        // @loc app_bundle.hydro:264
+            t0 = 0
+            r0 := t0
+            goto .ret
+            .L43:
+        // @loc app_bundle.hydro:266
+            r_s0 += 1
+        // @loc app_bundle.hydro:267
+            .L45:
+            if r_s0 >=u r_s2 then
+                goto .L46
+            end
+            t0 = mem8[r_s1 + r_s0]
+            if t0 == 32 then
+                goto .L47
+            end
+            t0 = mem8[r_s1 + r_s0]
+            if t0 ~= 9 then
+                goto .L46
+            end
+            .L47:
+        // @loc app_bundle.hydro:268
+            r_s0 += 1
+            goto .L45
+            .L46:
+        // @loc app_bundle.hydro:270
             t0 := r_s0
             t1 := r_s4
             if t0 == t1 then
@@ -1082,7 +1345,7 @@ is_permissions_array_start:
                 t0 = 0
             end
             if t0 == 0 then
-                goto .L44
+                goto .L49
             end
             t0 := r_s0
             t1 := r_s2
@@ -1091,323 +1354,391 @@ is_permissions_array_start:
             else
                 t0 = 0
             end
-            .L44:
+            .L49:
             if t0 == 0 then
-                goto .L43
+                goto .L48
             end
-            t0 := r_s1
-            mem64[stack + frame.e0] = t0
-            t0 := r_s0
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            t0 = mem8[t0]
+            t0 = mem8[r_s1 + r_s0]
             t1 = 91
             if t0 == t1 then
                 t0 = 1
             else
                 t0 = 0
             end
-            .L43:
+            .L48:
             r0 := t0
         .ret:
         end
         ret
     end
 
+// @hydro-local parse_permissions_array p *toml.TomlParser app_bundle.hydro 276 0 0 0 8 3
+// @hydro-local parse_permissions_array out_mask *u32 app_bundle.hydro 276 0 0 8 8 3
+// @hydro-local parse_permissions_array src const*u8 app_bundle.hydro 277 1 2 0 8 6
+// @hydro-local parse_permissions_array len u64 app_bundle.hydro 278 1 3 0 8 6
+// @hydro-local parse_permissions_array pos u64 app_bundle.hydro 279 1 0 0 8 6
+// @hydro-local parse_permissions_array ln u64 app_bundle.hydro 280 1 1 0 8 6
+// @hydro-local parse_permissions_array mask u32 app_bundle.hydro 286 0 0 16 4 2
+// @hydro-local parse_permissions_array expect_elem bool app_bundle.hydro 287 0 0 24 1 2
+// @hydro-local parse_permissions_array closed bool app_bundle.hydro 288 0 0 32 1 2
+// @hydro-local parse_permissions_array tok_buf [32]u8 app_bundle.hydro 289 0 0 40 32 2
+// @hydro-local parse_permissions_array ws u8 app_bundle.hydro 294 0 0 72 1 2
+// @hydro-local parse_permissions_array ch u8 app_bundle.hydro 311 1 4 0 1 6
+// @hydro-local parse_permissions_array c u8 app_bundle.hydro 327 0 0 80 1 2
+// @hydro-local parse_permissions_array q u8 app_bundle.hydro 352 0 0 88 1 2
+// @hydro-local parse_permissions_array s0 u64 app_bundle.hydro 354 0 0 96 8 2
+// @hydro-local parse_permissions_array found_end bool app_bundle.hydro 355 0 0 104 1 2
+// @hydro-local parse_permissions_array sc u8 app_bundle.hydro 357 0 0 112 1 2
+// @hydro-local parse_permissions_array raw_len u64 app_bundle.hydro 374 0 0 120 8 2
+// @hydro-local parse_permissions_array tlen u64 app_bundle.hydro 377 0 0 128 8 2
+// @hydro-local parse_permissions_array w usize app_bundle.hydro 379 0 0 136 8 2
+// @hydro-local parse_permissions_array ok bool app_bundle.hydro 379 0 0 144 1 2
+// @hydro-local parse_permissions_array bit u32 app_bundle.hydro 396 0 0 152 4 2
+// @hydro-local parse_permissions_array tail u8 app_bundle.hydro 422 0 0 160 1 2
+// @hydro-local parse_permissions_array ch u8 app_bundle.hydro 425 0 0 168 1 2
+// @loc app_bundle.hydro:276
 align 4
 parse_permissions_array:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
         frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l0: u64, l1: u64, l6: u64, l7: u64, l8: u64, l9: u8[32], l10: u64, l12: u64, l13: u64, l14: u64, l15: u64, l16: u64, l17: u64, l18: u64, l19: u64, l20: u64, l21: u64, l22: u64, l23: u64, e0: u64), align 16
             mem64[stack + frame.l0] = a0
             mem64[stack + frame.l1] = a1
+        // @loc app_bundle.hydro:277
             t0 = mem64[stack + frame.l0]
             t0 = mem64[t0]
             r_s2 := t0
+        // @loc app_bundle.hydro:278
             t0 = mem64[stack + frame.l0]
             t0 = mem64[t0 + 8]
             r_s3 := t0
+        // @loc app_bundle.hydro:279
             t0 = mem64[stack + frame.l0]
             t0 = mem64[t0 + 16]
             r_s0 := t0
+        // @loc app_bundle.hydro:280
             t0 = mem64[stack + frame.l0]
             t0 = mem64[t0 + 24]
             r_s1 := t0
+        // @loc app_bundle.hydro:281
             if r_s0 >=u r_s3 then
-                goto .L46
+                goto .L51
             end
-            t0 := r_s2
-            mem64[stack + frame.e0] = t0
-            t0 := r_s0
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            t0 = mem8[t0]
+            t0 = mem8[r_s2 + r_s0]
             if t0 == 91 then
-                goto .L45
+                goto .L50
             end
-            .L46:
+            .L51:
+        // @loc app_bundle.hydro:282
             t0 = 17
             r0 := t0
             goto .ret
-            .L45:
+            .L50:
+        // @loc app_bundle.hydro:284
             r_s0 += 1
+        // @loc app_bundle.hydro:286
             t0 = 0
             mem64[stack + frame.l6] = t0
+        // @loc app_bundle.hydro:287
             t0 = 1
             mem64[stack + frame.l7] = t0
+        // @loc app_bundle.hydro:288
             t0 = 0
             mem64[stack + frame.l8] = t0
-            .L47:
+        // @loc app_bundle.hydro:289
+        // @loc app_bundle.hydro:291
+            .L52:
             if r_s0 >=u r_s3 then
-                goto .L48
+                goto .L53
             end
-            .L49:
+        // @loc app_bundle.hydro:293
+            .L54:
             if r_s0 >=u r_s3 then
-                goto .L50
+                goto .L55
             end
-            t0 := r_s2
-            mem64[stack + frame.e0] = t0
-            t0 := r_s0
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            t0 = mem8[t0]
+        // @loc app_bundle.hydro:294
+            t0 = mem8[r_s2 + r_s0]
             mem64[stack + frame.l10] = t0
+        // @loc app_bundle.hydro:295
             t0 = mem64[stack + frame.l10]
             if t0 == 32 then
-                goto .L52
+                goto .L57
             end
             t0 = mem64[stack + frame.l10]
             if t0 ~= 9 then
-                goto .L51
+                goto .L56
             end
-            .L52:
+            .L57:
+        // @loc app_bundle.hydro:296
             r_s0 += 1
-            goto .L53
-            .L51:
+            goto .L58
+            .L56:
+        // @loc app_bundle.hydro:297
             t0 = mem64[stack + frame.l10]
             if t0 == 10 then
+        // @loc app_bundle.hydro:298
             r_s0 += 1
+        // @loc app_bundle.hydro:299
             r_s1 += 1
             else
+        // @loc app_bundle.hydro:300
             t0 = mem64[stack + frame.l10]
             if t0 == 13 then
+        // @loc app_bundle.hydro:301
             t0 := r_s0
             t0 += 1
             if t0 >=u r_s3 then
-                goto .L54
+                goto .L59
             end
-            t0 := r_s2
-            mem64[stack + frame.e0] = t0
             t0 := r_s0
             t0 += 1
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            t0 = mem8[t0]
+            t0 = mem8[r_s2 + t0]
             if t0 ~= 10 then
-                goto .L54
+                goto .L59
             end
+        // @loc app_bundle.hydro:302
             r_s0 += 2
+        // @loc app_bundle.hydro:303
             r_s1 += 1
-            goto .L55
-            .L54:
+            goto .L60
+            .L59:
+        // @loc app_bundle.hydro:305
             t0 = mem64[stack + frame.l0]
             t0 += 16
             mem64[stack + frame.e0] = t0
             t0 := r_s0
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc app_bundle.hydro:306
             t0 = mem64[stack + frame.l0]
             t0 += 24
             mem64[stack + frame.e0] = t0
             t0 := r_s1
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc app_bundle.hydro:307
             t0 = 12
             r0 := t0
             goto .ret
-            .L55:
+            .L60:
             else
+        // @loc app_bundle.hydro:309
             t0 = mem64[stack + frame.l10]
             if t0 == 35 then
-            .L56:
+        // @loc app_bundle.hydro:310
+            .L61:
             if r_s0 >=u r_s3 then
-                goto .L57
+                goto .L62
             end
-            t0 := r_s2
-            mem64[stack + frame.e0] = t0
-            t0 := r_s0
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            t0 = mem8[t0]
+        // @loc app_bundle.hydro:311
+            t0 = mem8[r_s2 + r_s0]
             r_s4 := t0
+        // @loc app_bundle.hydro:312
             r_s0 += 1
+        // @loc app_bundle.hydro:313
             if r_s4 == 10 then
+        // @loc app_bundle.hydro:314
             r_s1 += 1
-            goto .L57
+        // @loc app_bundle.hydro:315
+            goto .L62
             end
-            goto .L56
-            .L57:
+            goto .L61
+            .L62:
             else
-            goto .L50
+        // @loc app_bundle.hydro:319
+            goto .L55
             end
             end
             end
-            .L53:
-            goto .L49
-            .L50:
+            .L58:
+            goto .L54
+            .L55:
+        // @loc app_bundle.hydro:323
             if r_s0 >=u r_s3 then
-            goto .L48
+        // @loc app_bundle.hydro:324
+            goto .L53
             end
-            t0 := r_s2
-            mem64[stack + frame.e0] = t0
-            t0 := r_s0
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            t0 = mem8[t0]
+        // @loc app_bundle.hydro:327
+            t0 = mem8[r_s2 + r_s0]
             mem64[stack + frame.l12] = t0
+        // @loc app_bundle.hydro:328
             t0 = mem64[stack + frame.l12]
             if t0 == 93 then
+        // @loc app_bundle.hydro:329
             r_s0 += 1
+        // @loc app_bundle.hydro:330
             t0 = 1
             mem64[stack + frame.l8] = t0
-            goto .L48
+        // @loc app_bundle.hydro:331
+            goto .L53
             end
+        // @loc app_bundle.hydro:334
             t0 = mem64[stack + frame.l7]
             if t0 ~= 0 then
-                goto .L58
+                goto .L63
             end
+        // @loc app_bundle.hydro:335
             t0 = mem64[stack + frame.l12]
             if t0 == 44 then
+        // @loc app_bundle.hydro:336
             r_s0 += 1
+        // @loc app_bundle.hydro:337
             t0 = 1
             mem64[stack + frame.l7] = t0
-            goto .L47
+        // @loc app_bundle.hydro:338
+            goto .L52
             end
+        // @loc app_bundle.hydro:340
             t0 = mem64[stack + frame.l0]
             t0 += 16
             mem64[stack + frame.e0] = t0
             t0 := r_s0
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc app_bundle.hydro:341
             t0 = mem64[stack + frame.l0]
             t0 += 24
             mem64[stack + frame.e0] = t0
             t0 := r_s1
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc app_bundle.hydro:342
             t0 = 17
             r0 := t0
             goto .ret
-            .L58:
+            .L63:
+        // @loc app_bundle.hydro:346
             t0 = mem64[stack + frame.l12]
             if t0 == 34 then
-                goto .L59
+                goto .L64
             end
             t0 = mem64[stack + frame.l12]
             if t0 == 39 then
-                goto .L59
+                goto .L64
             end
+        // @loc app_bundle.hydro:347
             t0 = mem64[stack + frame.l0]
             t0 += 16
             mem64[stack + frame.e0] = t0
             t0 := r_s0
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc app_bundle.hydro:348
             t0 = mem64[stack + frame.l0]
             t0 += 24
             mem64[stack + frame.e0] = t0
             t0 := r_s1
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc app_bundle.hydro:349
             t0 = 17
             r0 := t0
             goto .ret
-            .L59:
+            .L64:
+        // @loc app_bundle.hydro:352
             t0 = mem64[stack + frame.l12]
             mem64[stack + frame.l13] = t0
+        // @loc app_bundle.hydro:353
             r_s0 += 1
+        // @loc app_bundle.hydro:354
             t0 := r_s0
             mem64[stack + frame.l14] = t0
+        // @loc app_bundle.hydro:355
             t0 = 0
             mem64[stack + frame.l15] = t0
-            .L60:
+        // @loc app_bundle.hydro:356
+            .L65:
             if r_s0 >=u r_s3 then
-                goto .L61
+                goto .L66
             end
-            t0 := r_s2
-            mem64[stack + frame.e0] = t0
-            t0 := r_s0
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            t0 = mem8[t0]
+        // @loc app_bundle.hydro:357
+            t0 = mem8[r_s2 + r_s0]
             mem64[stack + frame.l16] = t0
+        // @loc app_bundle.hydro:358
             t0 = mem64[stack + frame.l16]
             t1 = mem64[stack + frame.l13]
             if t0 == t1 then
+        // @loc app_bundle.hydro:359
             t0 = 1
             mem64[stack + frame.l15] = t0
-            goto .L61
+        // @loc app_bundle.hydro:360
+            goto .L66
             else
+        // @loc app_bundle.hydro:361
             t0 = mem64[stack + frame.l16]
             if t0 == 10 then
-                goto .L63
+                goto .L68
             end
             t0 = mem64[stack + frame.l16]
             if t0 ~= 13 then
-                goto .L62
+                goto .L67
             end
-            .L63:
-            goto .L61
-            goto .L64
-            .L62:
+            .L68:
+        // @loc app_bundle.hydro:362
+            goto .L66
+            goto .L69
+            .L67:
+        // @loc app_bundle.hydro:363
             t0 = mem64[stack + frame.l13]
             if t0 ~= 34 then
-                goto .L65
+                goto .L70
             end
             t0 = mem64[stack + frame.l16]
             if t0 ~= 92 then
-                goto .L65
+                goto .L70
             end
+        // @loc app_bundle.hydro:364
             r_s0 += 2
-            goto .L60
-            .L65:
-            .L64:
+        // @loc app_bundle.hydro:365
+            goto .L65
+            .L70:
+            .L69:
             end
+        // @loc app_bundle.hydro:367
             r_s0 += 1
-            goto .L60
-            .L61:
+            goto .L65
+            .L66:
+        // @loc app_bundle.hydro:369
             t0 = mem64[stack + frame.l15]
             if t0 ~= 0 then
-                goto .L66
+                goto .L71
             end
+        // @loc app_bundle.hydro:370
             t0 = mem64[stack + frame.l0]
             t0 += 16
             mem64[stack + frame.e0] = t0
             t0 := r_s0
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc app_bundle.hydro:371
             t0 = mem64[stack + frame.l0]
             t0 += 24
             mem64[stack + frame.e0] = t0
             t0 := r_s1
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc app_bundle.hydro:372
             t0 = 17
             r0 := t0
             goto .ret
-            .L66:
+            .L71:
+        // @loc app_bundle.hydro:374
             t0 := r_s0
             t1 = mem64[stack + frame.l14]
             t0 -= t1
             mem64[stack + frame.l17] = t0
+        // @loc app_bundle.hydro:375
             r_s0 += 1
+        // @loc app_bundle.hydro:377
             t0 = 0
             mem64[stack + frame.l18] = t0
+        // @loc app_bundle.hydro:378
             t0 = mem64[stack + frame.l13]
             if t0 == 34 then
+        // @loc app_bundle.hydro:379
             t0 := r_s2
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l14]
@@ -1426,47 +1757,57 @@ parse_permissions_array:
             invoke toml.unescape
             mem64[stack + frame.l19] = r0
             mem64[stack + frame.l20] = r1
+        // @loc app_bundle.hydro:380
             t0 = mem64[stack + frame.l20]
             if t0 ~= 0 then
-                goto .L67
+                goto .L72
             end
+        // @loc app_bundle.hydro:381
             t0 = mem64[stack + frame.l0]
             t0 += 16
             mem64[stack + frame.e0] = t0
             t0 := r_s0
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc app_bundle.hydro:382
             t0 = mem64[stack + frame.l0]
             t0 += 24
             mem64[stack + frame.e0] = t0
             t0 := r_s1
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc app_bundle.hydro:383
             t0 = 17
             r0 := t0
             goto .ret
-            .L67:
+            .L72:
+        // @loc app_bundle.hydro:385
             t0 = mem64[stack + frame.l19]
             mem64[stack + frame.l18] = t0
             else
+        // @loc app_bundle.hydro:387
             t0 = mem64[stack + frame.l17]
             if t0 >u 31 then
+        // @loc app_bundle.hydro:388
             t0 = mem64[stack + frame.l0]
             t0 += 16
             mem64[stack + frame.e0] = t0
             t0 := r_s0
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc app_bundle.hydro:389
             t0 = mem64[stack + frame.l0]
             t0 += 24
             mem64[stack + frame.e0] = t0
             t0 := r_s1
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc app_bundle.hydro:390
             t0 = 17
             r0 := t0
             goto .ret
             end
+        // @loc app_bundle.hydro:392
             addr_stack @t0, frame.l9
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -1481,9 +1822,11 @@ parse_permissions_array:
             a1 := t0
             a2 = mem64[stack + frame.l17]
             invoke grd1.copy_bytes
+        // @loc app_bundle.hydro:393
             t0 = mem64[stack + frame.l17]
             mem64[stack + frame.l18] = t0
             end
+        // @loc app_bundle.hydro:396
             addr_stack @t0, frame.l9
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -1493,184 +1836,199 @@ parse_permissions_array:
             a1 = mem64[stack + frame.l18]
             invoke match_permission
             t0 := r0
+            t0:32 := t0:32
             mem64[stack + frame.l21] = t0
+        // @loc app_bundle.hydro:397
             t0 = mem64[stack + frame.l21]
             if t0 == 0 then
+        // @loc app_bundle.hydro:398
             t0 = mem64[stack + frame.l0]
             t0 += 16
             mem64[stack + frame.e0] = t0
             t0 := r_s0
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc app_bundle.hydro:399
             t0 = mem64[stack + frame.l0]
             t0 += 24
             mem64[stack + frame.e0] = t0
             t0 := r_s1
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc app_bundle.hydro:400
             t0 = 17
             r0 := t0
             goto .ret
             end
+        // @loc app_bundle.hydro:402
             t0 = mem64[stack + frame.l6]
             t1 = mem64[stack + frame.l21]
             t0 &= t1
             if t0 ~= 0 then
+        // @loc app_bundle.hydro:403
             t0 = mem64[stack + frame.l0]
             t0 += 16
             mem64[stack + frame.e0] = t0
             t0 := r_s0
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc app_bundle.hydro:404
             t0 = mem64[stack + frame.l0]
             t0 += 24
             mem64[stack + frame.e0] = t0
             t0 := r_s1
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc app_bundle.hydro:405
             t0 = 17
             r0 := t0
             goto .ret
             end
+        // @loc app_bundle.hydro:407
             t0 = mem64[stack + frame.l6]
             t1 = mem64[stack + frame.l21]
             t0 |= t1
             mem64[stack + frame.l6] = t0
+        // @loc app_bundle.hydro:408
             t0 = 0
             mem64[stack + frame.l7] = t0
-            goto .L47
-            .L48:
+            goto .L52
+            .L53:
+        // @loc app_bundle.hydro:411
             t0 = mem64[stack + frame.l8]
             if t0 ~= 0 then
-                goto .L68
+                goto .L73
             end
+        // @loc app_bundle.hydro:412
             t0 = mem64[stack + frame.l0]
             t0 += 16
             mem64[stack + frame.e0] = t0
             t0 := r_s0
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc app_bundle.hydro:413
             t0 = mem64[stack + frame.l0]
             t0 += 24
             mem64[stack + frame.e0] = t0
             t0 := r_s1
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc app_bundle.hydro:414
             t0 = 17
             r0 := t0
             goto .ret
-            .L68:
-            .L69:
+            .L73:
+        // @loc app_bundle.hydro:418
+            .L74:
             if r_s0 >=u r_s3 then
-                goto .L70
+                goto .L75
             end
-            t0 := r_s2
-            mem64[stack + frame.e0] = t0
-            t0 := r_s0
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            t0 = mem8[t0]
+            t0 = mem8[r_s2 + r_s0]
             if t0 == 32 then
-                goto .L71
+                goto .L76
             end
-            t0 := r_s2
-            mem64[stack + frame.e0] = t0
-            t0 := r_s0
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            t0 = mem8[t0]
+            t0 = mem8[r_s2 + r_s0]
             if t0 ~= 9 then
-                goto .L70
+                goto .L75
             end
-            .L71:
+            .L76:
+        // @loc app_bundle.hydro:419
             r_s0 += 1
-            goto .L69
-            .L70:
+            goto .L74
+            .L75:
+        // @loc app_bundle.hydro:421
             if r_s0 <u r_s3 then
-            t0 := r_s2
-            mem64[stack + frame.e0] = t0
-            t0 := r_s0
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            t0 = mem8[t0]
+        // @loc app_bundle.hydro:422
+            t0 = mem8[r_s2 + r_s0]
             mem64[stack + frame.l22] = t0
+        // @loc app_bundle.hydro:423
             t0 = mem64[stack + frame.l22]
             if t0 == 35 then
-            .L72:
+        // @loc app_bundle.hydro:424
+            .L77:
             if r_s0 >=u r_s3 then
-                goto .L73
+                goto .L78
             end
-            t0 := r_s2
-            mem64[stack + frame.e0] = t0
-            t0 := r_s0
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            t0 = mem8[t0]
+        // @loc app_bundle.hydro:425
+            t0 = mem8[r_s2 + r_s0]
             mem64[stack + frame.l23] = t0
+        // @loc app_bundle.hydro:426
             r_s0 += 1
+        // @loc app_bundle.hydro:427
             t0 = mem64[stack + frame.l23]
             if t0 == 10 then
+        // @loc app_bundle.hydro:428
             r_s1 += 1
-            goto .L73
+        // @loc app_bundle.hydro:429
+            goto .L78
             end
-            goto .L72
-            .L73:
+            goto .L77
+            .L78:
             else
+        // @loc app_bundle.hydro:432
             t0 = mem64[stack + frame.l22]
             if t0 == 10 then
+        // @loc app_bundle.hydro:433
             r_s0 += 1
+        // @loc app_bundle.hydro:434
             r_s1 += 1
             else
+        // @loc app_bundle.hydro:435
             t0 = mem64[stack + frame.l22]
             if t0 == 13 then
+        // @loc app_bundle.hydro:436
             t0 := r_s0
             t0 += 1
             if t0 >=u r_s3 then
-                goto .L74
+                goto .L79
             end
-            t0 := r_s2
-            mem64[stack + frame.e0] = t0
             t0 := r_s0
             t0 += 1
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            t0 = mem8[t0]
+            t0 = mem8[r_s2 + t0]
             if t0 ~= 10 then
-                goto .L74
+                goto .L79
             end
+        // @loc app_bundle.hydro:437
             r_s0 += 2
+        // @loc app_bundle.hydro:438
             r_s1 += 1
-            goto .L75
-            .L74:
+            goto .L80
+            .L79:
+        // @loc app_bundle.hydro:440
             t0 = mem64[stack + frame.l0]
             t0 += 16
             mem64[stack + frame.e0] = t0
             t0 := r_s0
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc app_bundle.hydro:441
             t0 = mem64[stack + frame.l0]
             t0 += 24
             mem64[stack + frame.e0] = t0
             t0 := r_s1
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc app_bundle.hydro:442
             t0 = 12
             r0 := t0
             goto .ret
-            .L75:
+            .L80:
             else
+        // @loc app_bundle.hydro:445
             t0 = mem64[stack + frame.l0]
             t0 += 16
             mem64[stack + frame.e0] = t0
             t0 := r_s0
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc app_bundle.hydro:446
             t0 = mem64[stack + frame.l0]
             t0 += 24
             mem64[stack + frame.e0] = t0
             t0 := r_s1
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc app_bundle.hydro:447
             t0 = 12
             r0 := t0
             goto .ret
@@ -1678,18 +2036,21 @@ parse_permissions_array:
             end
             end
             end
+        // @loc app_bundle.hydro:451
             t0 = mem64[stack + frame.l0]
             t0 += 16
             mem64[stack + frame.e0] = t0
             t0 := r_s0
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc app_bundle.hydro:452
             t0 = mem64[stack + frame.l0]
             t0 += 24
             mem64[stack + frame.e0] = t0
             t0 := r_s1
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc app_bundle.hydro:453
             t0 = mem64[stack + frame.l1]
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -1700,6 +2061,7 @@ parse_permissions_array:
             t0 = mem64[stack + frame.l6]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc app_bundle.hydro:454
             t0 = 0
             r0 := t0
         .ret:
@@ -1707,10 +2069,61 @@ parse_permissions_array:
         ret
     end
 
+// @hydro-local parse_and_validate_manifest src const*u8 app_bundle.hydro 461 0 0 0 8 3
+// @hydro-local parse_and_validate_manifest len u64 app_bundle.hydro 461 0 0 8 8 3
+// @hydro-local parse_and_validate_manifest info *AppInfo app_bundle.hydro 461 1 0 0 8 7
+// @hydro-local parse_and_validate_manifest p toml.TomlParser app_bundle.hydro 466 0 0 16 32 2
+// @hydro-local parse_and_validate_manifest ev toml.TomlEvent app_bundle.hydro 467 0 0 48 56 2
+// @hydro-local parse_and_validate_manifest seen_keys u32 app_bundle.hydro 470 1 1 0 4 6
+// @hydro-local parse_and_validate_manifest in_table bool app_bundle.hydro 471 0 0 104 1 2
+// @hydro-local parse_and_validate_manifest val_tmp [128]u8 app_bundle.hydro 472 0 0 112 128 2
+// @hydro-local parse_and_validate_manifest scan u64 app_bundle.hydro 476 1 4 0 8 6
+// @hydro-local parse_and_validate_manifest c u8 app_bundle.hydro 478 0 0 240 1 2
+// @hydro-local parse_and_validate_manifest line_start u64 app_bundle.hydro 487 0 0 248 8 2
+// @hydro-local parse_and_validate_manifest kind i64 app_bundle.hydro 489 0 0 256 8 2
+// @hydro-local parse_and_validate_manifest depth u32 app_bundle.hydro 498 0 0 264 4 2
+// @hydro-local parse_and_validate_manifest ak i64 app_bundle.hydro 500 1 2 0 8 6
+// @hydro-local parse_and_validate_manifest akp const*u8 app_bundle.hydro 512 0 0 272 8 2
+// @hydro-local parse_and_validate_manifest akl u64 app_bundle.hydro 513 0 0 280 8 2
+// @hydro-local parse_and_validate_manifest pmask u32 app_bundle.hydro 520 0 0 288 4 2
+// @hydro-local parse_and_validate_manifest tok_buf [32]u8 app_bundle.hydro 521 0 0 296 32 2
+// @hydro-local parse_and_validate_manifest ek i64 app_bundle.hydro 523 0 0 328 8 2
+// @hydro-local parse_and_validate_manifest tlen u32 app_bundle.hydro 530 0 0 336 4 2
+// @hydro-local parse_and_validate_manifest ok bool app_bundle.hydro 530 0 0 344 1 2
+// @hydro-local parse_and_validate_manifest bit u32 app_bundle.hydro 535 0 0 352 4 2
+// @hydro-local parse_and_validate_manifest depth u32 app_bundle.hydro 546 0 0 360 4 2
+// @hydro-local parse_and_validate_manifest ak i64 app_bundle.hydro 548 1 3 0 8 6
+// @hydro-local parse_and_validate_manifest pmask u32 app_bundle.hydro 567 0 0 368 4 2
+// @hydro-local parse_and_validate_manifest perr u32 app_bundle.hydro 568 0 0 376 4 2
+// @hydro-local parse_and_validate_manifest kp const*u8 app_bundle.hydro 585 0 0 384 8 2
+// @hydro-local parse_and_validate_manifest kl u64 app_bundle.hydro 586 0 0 392 8 2
+// @hydro-local parse_and_validate_manifest nlen u32 app_bundle.hydro 600 0 0 400 4 2
+// @hydro-local parse_and_validate_manifest ok bool app_bundle.hydro 600 0 0 408 1 2
+// @hydro-local parse_and_validate_manifest ilen u32 app_bundle.hydro 612 0 0 416 4 2
+// @hydro-local parse_and_validate_manifest ok bool app_bundle.hydro 612 0 0 424 1 2
+// @hydro-local parse_and_validate_manifest rlen u32 app_bundle.hydro 624 0 0 432 4 2
+// @hydro-local parse_and_validate_manifest ok bool app_bundle.hydro 624 0 0 440 1 2
+// @hydro-local parse_and_validate_manifest iclen u32 app_bundle.hydro 643 0 0 448 4 2
+// @hydro-local parse_and_validate_manifest ok bool app_bundle.hydro 643 0 0 456 1 2
+// @hydro-local parse_and_validate_manifest slen u32 app_bundle.hydro 655 0 0 464 4 2
+// @hydro-local parse_and_validate_manifest ok bool app_bundle.hydro 655 0 0 472 1 2
+// @hydro-local parse_and_validate_manifest clen u32 app_bundle.hydro 667 0 0 480 4 2
+// @hydro-local parse_and_validate_manifest ok bool app_bundle.hydro 667 0 0 488 1 2
+// @hydro-local parse_and_validate_manifest elen u32 app_bundle.hydro 679 0 0 496 4 2
+// @hydro-local parse_and_validate_manifest ok bool app_bundle.hydro 679 0 0 504 1 2
+// @hydro-local parse_and_validate_manifest vlen u32 app_bundle.hydro 691 0 0 512 4 2
+// @hydro-local parse_and_validate_manifest ok bool app_bundle.hydro 691 0 0 520 1 2
+// @hydro-local parse_and_validate_manifest stlen u32 app_bundle.hydro 703 0 0 528 4 2
+// @hydro-local parse_and_validate_manifest ok bool app_bundle.hydro 703 0 0 536 1 2
+// @hydro-local parse_and_validate_manifest req_mask u32 app_bundle.hydro 714 0 0 544 4 2
+// @hydro-local parse_and_validate_manifest el u32 app_bundle.hydro 722 0 0 552 4 2
+// @hydro-local parse_and_validate_manifest el u32 app_bundle.hydro 727 0 0 560 4 2
+// @hydro-local parse_and_validate_manifest vl u32 app_bundle.hydro 731 0 0 568 4 2
+// @loc app_bundle.hydro:461
 align 4
 parse_and_validate_manifest:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
@@ -1718,69 +2131,77 @@ parse_and_validate_manifest:
             mem64[stack + frame.l0] = a0
             mem64[stack + frame.l1] = a1
             r_s0 := a2
+        // @loc app_bundle.hydro:462
             a0 = mem64[stack + frame.l0]
             t0 = mem64[stack + frame.l1]
             a1 := t0
             invoke codec.utf8_validate
             t0 := r0
             if t0 ~= 0 then
-                goto .L76
+                goto .L81
             end
+        // @loc app_bundle.hydro:463
             t0 = 20
             r0 := t0
             goto .ret
-            .L76:
+            .L81:
+        // @loc app_bundle.hydro:466
+        // @loc app_bundle.hydro:467
+        // @loc app_bundle.hydro:468
             addr_stack @t0, frame.l3
             a0 := t0
             a1 = mem64[stack + frame.l0]
             t0 = mem64[stack + frame.l1]
             a2 := t0
             invoke toml.init
+        // @loc app_bundle.hydro:470
             r_s1 = 0
+        // @loc app_bundle.hydro:471
             t0 = 0
             mem64[stack + frame.l6] = t0
-            .L77:
-            t0 = 1
-            if t0 == 0 then
-                goto .L78
-            end
+        // @loc app_bundle.hydro:472
+        // @loc app_bundle.hydro:474
+            .L82:
+        // @loc app_bundle.hydro:476
             addr_stack @t0, frame.l3
             t0 = mem64[t0 + 16]
             r_s4 := t0
-            .L79:
+        // @loc app_bundle.hydro:477
+            .L84:
             t0 = mem64[stack + frame.l1]
             if r_s4 >=u t0 then
-                goto .L80
+                goto .L85
             end
-            t0 = mem64[stack + frame.l0]
-            mem64[stack + frame.e0] = t0
-            t0 := r_s4
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            t0 = mem8[t0]
+        // @loc app_bundle.hydro:478
+            t1 = mem64[stack + frame.l0]
+            t0 = mem8[t1 + r_s4]
             mem64[stack + frame.l9] = t0
+        // @loc app_bundle.hydro:479
             t0 = mem64[stack + frame.l9]
             if t0 == 32 then
-                goto .L82
+                goto .L87
             end
             t0 = mem64[stack + frame.l9]
             if t0 == 9 then
-                goto .L82
+                goto .L87
             end
             t0 = mem64[stack + frame.l9]
             if t0 == 10 then
-                goto .L82
+                goto .L87
             end
             t0 = mem64[stack + frame.l9]
             if t0 ~= 13 then
-                goto .L81
+                goto .L86
             end
-            .L82:
+            .L87:
+        // @loc app_bundle.hydro:480
             r_s4 += 1
-            goto .L83
-            .L81:
+            goto .L88
+            .L86:
+        // @loc app_bundle.hydro:481
             t0 = mem64[stack + frame.l9]
             if t0 == 35 then
+        // @loc app_bundle.hydro:482
             a0 = mem64[stack + frame.l0]
             a1 = mem64[stack + frame.l1]
             a2 := r_s4
@@ -1788,13 +2209,16 @@ parse_and_validate_manifest:
             t0 := r0
             r_s4 := t0
             else
-            goto .L80
+        // @loc app_bundle.hydro:484
+            goto .L85
             end
-            .L83:
-            goto .L79
-            .L80:
+            .L88:
+            goto .L84
+            .L85:
+        // @loc app_bundle.hydro:487
             t0 := r_s4
             mem64[stack + frame.l10] = t0
+        // @loc app_bundle.hydro:489
             addr_stack @t0, frame.l3
             a0 := t0
             addr_stack @t0, frame.l4
@@ -1802,35 +2226,45 @@ parse_and_validate_manifest:
             invoke toml.next
             t0 := r0
             mem64[stack + frame.l11] = t0
+        // @loc app_bundle.hydro:490
             t0 = mem64[stack + frame.l11]
             if t0 == 0 then
-            goto .L78
+        // @loc app_bundle.hydro:491
+            goto .L83
             else
+        // @loc app_bundle.hydro:492
             t0 = mem64[stack + frame.l11]
             if t0 == 1 then
-                goto .L85
+                goto .L90
             end
             t0 = mem64[stack + frame.l11]
             if t0 ~= 5 then
-                goto .L84
+                goto .L89
             end
-            .L85:
+            .L90:
+        // @loc app_bundle.hydro:493
             t0 = 1
             mem64[stack + frame.l6] = t0
-            goto .L77
-            goto .L86
-            .L84:
+        // @loc app_bundle.hydro:494
+            goto .L82
+            goto .L91
+            .L89:
+        // @loc app_bundle.hydro:495
             t0 = mem64[stack + frame.l11]
             if t0 == 6 then
+        // @loc app_bundle.hydro:496
             t0 = mem64[stack + frame.l6]
             if t0 ~= 0 then
+        // @loc app_bundle.hydro:498
             t0 = 1
             mem64[stack + frame.l12] = t0
-            .L87:
+        // @loc app_bundle.hydro:499
+            .L92:
             t0 = mem64[stack + frame.l12]
             if t0 <=u 0 then
-                goto .L88
+                goto .L93
             end
+        // @loc app_bundle.hydro:500
             addr_stack @t0, frame.l3
             a0 := t0
             addr_stack @t0, frame.l4
@@ -1838,89 +2272,104 @@ parse_and_validate_manifest:
             invoke toml.next
             t0 := r0
             r_s2 := t0
+        // @loc app_bundle.hydro:501
             if r_s2 == 0 then
-                goto .L90
+                goto .L95
             end
             movi @t0, 18446744073709551615
             if r_s2 ~= t0 then
-                goto .L89
+                goto .L94
             end
-            .L90:
+            .L95:
+        // @loc app_bundle.hydro:502
             addr_stack @t0, frame.l4
             t0 = mem64[t0 + 8]
             t0:32 := t0:32
             mem32[r_s0 + 16] = t0
+        // @loc app_bundle.hydro:503
             t0 = 12
             r0 := t0
             goto .ret
-            goto .L91
-            .L89:
+            goto .L96
+            .L94:
+        // @loc app_bundle.hydro:504
             if r_s2 == 6 then
-                goto .L93
+                goto .L98
             end
             if r_s2 ~= 8 then
-                goto .L92
+                goto .L97
             end
-            .L93:
+            .L98:
+        // @loc app_bundle.hydro:505
             t0 = mem64[stack + frame.l12]
             t0 += 1
             t0:32 := t0:32
             mem64[stack + frame.l12] = t0
-            goto .L94
-            .L92:
+            goto .L99
+            .L97:
+        // @loc app_bundle.hydro:506
             if r_s2 == 7 then
-                goto .L96
+                goto .L101
             end
             if r_s2 ~= 9 then
-                goto .L95
+                goto .L100
             end
-            .L96:
+            .L101:
+        // @loc app_bundle.hydro:507
             t0 = mem64[stack + frame.l12]
             t0 -= 1
             t0:32 := t0:32
             mem64[stack + frame.l12] = t0
-            .L95:
-            .L94:
-            .L91:
-            goto .L87
-            .L88:
-            goto .L77
+            .L100:
+            .L99:
+            .L96:
+            goto .L92
+            .L93:
+        // @loc app_bundle.hydro:510
+            goto .L82
             end
+        // @loc app_bundle.hydro:512
             addr_stack @t0, frame.l4
             t0 = mem64[t0 + 16]
             mem64[stack + frame.l14] = t0
+        // @loc app_bundle.hydro:513
             addr_stack @t0, frame.l4
             t0 = mem64[t0 + 24]
             mem64[stack + frame.l15] = t0
+        // @loc app_bundle.hydro:514
             a0 = mem64[stack + frame.l14]
             a1 = mem64[stack + frame.l15]
-            addr.near @t0, _hstr_1771
+            addr.near @t0, _hstr_1819
             a2 := t0
             a3 = 11
             invoke grd1.bytes_eq
             t0 := r0
             if t0 ~= 0 then
+        // @loc app_bundle.hydro:515
             t0 := r_s1
             t1 = 16
             t0 &= t1
             if t0 ~= 0 then
+        // @loc app_bundle.hydro:516
             addr_stack @t0, frame.l4
             t0 = mem64[t0 + 8]
             t0:32 := t0:32
             mem32[r_s0 + 16] = t0
+        // @loc app_bundle.hydro:517
             t0 = 12
             r0 := t0
             goto .ret
             end
+        // @loc app_bundle.hydro:519
             t0 = 16
             r_s1 |= t0
+        // @loc app_bundle.hydro:520
             t0 = 0
             mem64[stack + frame.l16] = t0
-            .L97:
-            t0 = 1
-            if t0 == 0 then
-                goto .L98
-            end
+        // @loc app_bundle.hydro:521
+        // @loc app_bundle.hydro:522
+            .L102:
+        // @loc app_bundle.hydro:523
             addr_stack @t0, frame.l3
             a0 := t0
             addr_stack @t0, frame.l4
@@ -1928,21 +2377,27 @@ parse_and_validate_manifest:
             invoke toml.next
             t0 := r0
             mem64[stack + frame.l18] = t0
+        // @loc app_bundle.hydro:524
             t0 = mem64[stack + frame.l18]
             if t0 == 7 then
-            goto .L98
+        // @loc app_bundle.hydro:525
+            goto .L103
             else
+        // @loc app_bundle.hydro:526
             t0 = mem64[stack + frame.l18]
             if t0 ~= 2 then
+        // @loc app_bundle.hydro:527
             addr_stack @t0, frame.l4
             t0 = mem64[t0 + 8]
             t0:32 := t0:32
             mem32[r_s0 + 16] = t0
+        // @loc app_bundle.hydro:528
             t0 = 17
             r0 := t0
             goto .ret
             end
             end
+        // @loc app_bundle.hydro:530
             addr_stack @t0, frame.l4
             t0 = mem64[t0 + 32]
             a0 := t0
@@ -1957,20 +2412,26 @@ parse_and_validate_manifest:
             a2 := t0
             a3 = 31
             invoke decode_toml_str
-            mem64[stack + frame.l19] = r0
+            t0 := r0
+            t0:32 := t0:32
+            mem64[stack + frame.l19] = t0
             mem64[stack + frame.l20] = r1
+        // @loc app_bundle.hydro:531
             t0 = mem64[stack + frame.l20]
             if t0 ~= 0 then
-                goto .L99
+                goto .L104
             end
+        // @loc app_bundle.hydro:532
             addr_stack @t0, frame.l4
             t0 = mem64[t0 + 8]
             t0:32 := t0:32
             mem32[r_s0 + 16] = t0
+        // @loc app_bundle.hydro:533
             t0 = 17
             r0 := t0
             goto .ret
-            .L99:
+            .L104:
+        // @loc app_bundle.hydro:535
             addr_stack @t0, frame.l17
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -1981,43 +2442,53 @@ parse_and_validate_manifest:
             a1 := t0
             invoke match_permission
             t0 := r0
+            t0:32 := t0:32
             mem64[stack + frame.l21] = t0
+        // @loc app_bundle.hydro:536
             t0 = mem64[stack + frame.l21]
             if t0 == 0 then
-                goto .L101
+                goto .L106
             end
             t0 = mem64[stack + frame.l16]
             t1 = mem64[stack + frame.l21]
             t0 &= t1
             if t0 == 0 then
-                goto .L100
+                goto .L105
             end
-            .L101:
+            .L106:
+        // @loc app_bundle.hydro:537
             addr_stack @t0, frame.l4
             t0 = mem64[t0 + 8]
             t0:32 := t0:32
             mem32[r_s0 + 16] = t0
+        // @loc app_bundle.hydro:538
             t0 = 17
             r0 := t0
             goto .ret
-            .L100:
+            .L105:
+        // @loc app_bundle.hydro:540
             t0 = mem64[stack + frame.l16]
             t1 = mem64[stack + frame.l21]
             t0 |= t1
             mem64[stack + frame.l16] = t0
-            goto .L97
-            .L98:
+            goto .L102
+            .L103:
+        // @loc app_bundle.hydro:542
             t0 = mem64[stack + frame.l16]
             mem32[r_s0 + 4] = t0
-            goto .L77
+        // @loc app_bundle.hydro:543
+            goto .L82
             else
+        // @loc app_bundle.hydro:546
             t0 = 1
             mem64[stack + frame.l22] = t0
-            .L102:
+        // @loc app_bundle.hydro:547
+            .L107:
             t0 = mem64[stack + frame.l22]
             if t0 <=u 0 then
-                goto .L103
+                goto .L108
             end
+        // @loc app_bundle.hydro:548
             addr_stack @t0, frame.l3
             a0 := t0
             addr_stack @t0, frame.l4
@@ -2025,77 +2496,84 @@ parse_and_validate_manifest:
             invoke toml.next
             t0 := r0
             r_s3 := t0
+        // @loc app_bundle.hydro:549
             if r_s3 == 0 then
-                goto .L105
+                goto .L110
             end
             movi @t0, 18446744073709551615
             if r_s3 ~= t0 then
-                goto .L104
+                goto .L109
             end
-            .L105:
+            .L110:
+        // @loc app_bundle.hydro:550
             addr_stack @t0, frame.l4
             t0 = mem64[t0 + 8]
             t0:32 := t0:32
             mem32[r_s0 + 16] = t0
+        // @loc app_bundle.hydro:551
             t0 = 12
             r0 := t0
             goto .ret
-            goto .L106
-            .L104:
+            goto .L111
+            .L109:
+        // @loc app_bundle.hydro:552
             if r_s3 == 6 then
-                goto .L108
+                goto .L113
             end
             if r_s3 ~= 8 then
-                goto .L107
+                goto .L112
             end
-            .L108:
+            .L113:
+        // @loc app_bundle.hydro:553
             t0 = mem64[stack + frame.l22]
             t0 += 1
             t0:32 := t0:32
             mem64[stack + frame.l22] = t0
-            goto .L109
-            .L107:
+            goto .L114
+            .L112:
+        // @loc app_bundle.hydro:554
             if r_s3 == 7 then
-                goto .L111
+                goto .L116
             end
             if r_s3 ~= 9 then
-                goto .L110
+                goto .L115
             end
-            .L111:
+            .L116:
+        // @loc app_bundle.hydro:555
             t0 = mem64[stack + frame.l22]
             t0 -= 1
             t0:32 := t0:32
             mem64[stack + frame.l22] = t0
-            .L110:
-            .L109:
-            .L106:
-            goto .L102
-            .L103:
-            goto .L77
+            .L115:
+            .L114:
+            .L111:
+            goto .L107
+            .L108:
+        // @loc app_bundle.hydro:558
+            goto .L82
             end
             else
+        // @loc app_bundle.hydro:560
             t0 = mem64[stack + frame.l11]
             movi @t1, 18446744073709551615
             if t0 == t1 then
+        // @loc app_bundle.hydro:561
             t0 = mem64[stack + frame.l6]
             if t0 ~= 0 then
-                goto .L112
+                goto .L117
             end
             addr_stack @t0, frame.l3
             t0 = mem64[t0 + 16]
             t1 = mem64[stack + frame.l1]
             if t0 >=u t1 then
-                goto .L112
+                goto .L117
             end
-            t0 = mem64[stack + frame.l0]
-            mem64[stack + frame.e0] = t0
             addr_stack @t0, frame.l3
             t0 = mem64[t0 + 16]
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            t0 = mem8[t0]
+            t1 = mem64[stack + frame.l0]
+            t0 = mem8[t1 + t0]
             if t0 ~= 91 then
-                goto .L112
+                goto .L117
             end
             a0 = mem64[stack + frame.l0]
             a1 = mem64[stack + frame.l1]
@@ -2106,111 +2584,138 @@ parse_and_validate_manifest:
             invoke is_permissions_array_start
             t0 := r0
             if t0 == 0 then
-                goto .L112
+                goto .L117
             end
+        // @loc app_bundle.hydro:562
             t0 := r_s1
             t1 = 16
             t0 &= t1
             if t0 ~= 0 then
+        // @loc app_bundle.hydro:563
             addr_stack @t0, frame.l3
             t0 = mem64[t0 + 24]
             t0:32 := t0:32
             mem32[r_s0 + 16] = t0
+        // @loc app_bundle.hydro:564
             t0 = 12
             r0 := t0
             goto .ret
             end
+        // @loc app_bundle.hydro:566
             t0 = 16
             r_s1 |= t0
+        // @loc app_bundle.hydro:567
             t0 = 0
             mem64[stack + frame.l24] = t0
+        // @loc app_bundle.hydro:568
             addr_stack @t0, frame.l3
             a0 := t0
             addr_stack @t0, frame.l24
             a1 := t0
             invoke parse_permissions_array
             t0 := r0
+            t0:32 := t0:32
             mem64[stack + frame.l25] = t0
+        // @loc app_bundle.hydro:569
             t0 = mem64[stack + frame.l25]
             if t0 ~= 0 then
+        // @loc app_bundle.hydro:570
             addr_stack @t0, frame.l3
             t0 = mem64[t0 + 24]
             t0:32 := t0:32
             mem32[r_s0 + 16] = t0
+        // @loc app_bundle.hydro:571
             t0 = mem64[stack + frame.l25]
             r0 := t0
             goto .ret
             end
+        // @loc app_bundle.hydro:573
             t0 = mem64[stack + frame.l24]
             mem32[r_s0 + 4] = t0
-            goto .L77
-            .L112:
+        // @loc app_bundle.hydro:574
+            goto .L82
+            .L117:
+        // @loc app_bundle.hydro:576
             addr_stack @t0, frame.l4
             t0 = mem64[t0 + 8]
             t0:32 := t0:32
             mem32[r_s0 + 16] = t0
+        // @loc app_bundle.hydro:577
             t0 = 12
             r0 := t0
             goto .ret
             end
             end
-            .L86:
+            .L91:
             end
+        // @loc app_bundle.hydro:581
             t0 = mem64[stack + frame.l6]
             if t0 ~= 0 then
-            goto .L77
+        // @loc app_bundle.hydro:582
+            goto .L82
             end
+        // @loc app_bundle.hydro:585
             addr_stack @t0, frame.l4
             t0 = mem64[t0 + 16]
             mem64[stack + frame.l26] = t0
+        // @loc app_bundle.hydro:586
             addr_stack @t0, frame.l4
             t0 = mem64[t0 + 24]
             mem64[stack + frame.l27] = t0
+        // @loc app_bundle.hydro:588
             a0 = mem64[stack + frame.l26]
             a1 = mem64[stack + frame.l27]
-            addr.near @t0, _hstr_2090
+            addr.near @t0, _hstr_2138
             a2 := t0
             a3 = 11
             invoke grd1.bytes_eq
             t0 := r0
             if t0 ~= 0 then
+        // @loc app_bundle.hydro:590
             addr_stack @t0, frame.l4
             t0 = mem64[t0 + 8]
             t0:32 := t0:32
             mem32[r_s0 + 16] = t0
+        // @loc app_bundle.hydro:591
             t0 = 17
             r0 := t0
             goto .ret
             end
+        // @loc app_bundle.hydro:594
             a0 = mem64[stack + frame.l26]
             a1 = mem64[stack + frame.l27]
-            addr.near @t0, _hstr_2109
+            addr.near @t0, _hstr_2157
             a2 := t0
             a3 = 4
             invoke grd1.bytes_eq
             t0 := r0
             if t0 ~= 0 then
+        // @loc app_bundle.hydro:595
             t0 := r_s1
             t1 = 1
             t0 &= t1
             if t0 ~= 0 then
-                goto .L114
+                goto .L119
             end
             t0 = mem64[stack + frame.l11]
             if t0 == 2 then
-                goto .L113
+                goto .L118
             end
-            .L114:
+            .L119:
+        // @loc app_bundle.hydro:596
             addr_stack @t0, frame.l4
             t0 = mem64[t0 + 8]
             t0:32 := t0:32
             mem32[r_s0 + 16] = t0
+        // @loc app_bundle.hydro:597
             t0 = 12
             r0 := t0
             goto .ret
-            .L113:
+            .L118:
+        // @loc app_bundle.hydro:599
             t0 = 1
             r_s1 |= t0
+        // @loc app_bundle.hydro:600
             addr_stack @t0, frame.l4
             t0 = mem64[t0 + 32]
             a0 := t0
@@ -2226,11 +2731,14 @@ parse_and_validate_manifest:
             a2 := t0
             a3 = 64
             invoke decode_toml_str
-            mem64[stack + frame.l28] = r0
+            t0 := r0
+            t0:32 := t0:32
+            mem64[stack + frame.l28] = t0
             mem64[stack + frame.l29] = r1
+        // @loc app_bundle.hydro:601
             t0 = mem64[stack + frame.l29]
             if t0 == 0 then
-                goto .L116
+                goto .L121
             end
             t0 := r_s0
             t0 += 64
@@ -2244,49 +2752,58 @@ parse_and_validate_manifest:
             invoke is_non_blank
             t0 := r0
             if t0 ~= 0 then
-                goto .L115
+                goto .L120
             end
-            .L116:
+            .L121:
+        // @loc app_bundle.hydro:602
             addr_stack @t0, frame.l4
             t0 = mem64[t0 + 8]
             t0:32 := t0:32
             mem32[r_s0 + 16] = t0
+        // @loc app_bundle.hydro:603
             t0 = 12
             r0 := t0
             goto .ret
-            .L115:
+            .L120:
+        // @loc app_bundle.hydro:605
             t0 = mem64[stack + frame.l28]
             mem32[r_s0 + 24] = t0
             else
+        // @loc app_bundle.hydro:606
             a0 = mem64[stack + frame.l26]
             a1 = mem64[stack + frame.l27]
-            addr.near @t0, _hstr_2189
+            addr.near @t0, _hstr_2237
             a2 := t0
             a3 = 10
             invoke grd1.bytes_eq
             t0 := r0
             if t0 ~= 0 then
+        // @loc app_bundle.hydro:607
             t0 := r_s1
             t1 = 2
             t0 &= t1
             if t0 ~= 0 then
-                goto .L118
+                goto .L123
             end
             t0 = mem64[stack + frame.l11]
             if t0 == 2 then
-                goto .L117
+                goto .L122
             end
-            .L118:
+            .L123:
+        // @loc app_bundle.hydro:608
             addr_stack @t0, frame.l4
             t0 = mem64[t0 + 8]
             t0:32 := t0:32
             mem32[r_s0 + 16] = t0
+        // @loc app_bundle.hydro:609
             t0 = 14
             r0 := t0
             goto .ret
-            .L117:
+            .L122:
+        // @loc app_bundle.hydro:611
             t0 = 2
             r_s1 |= t0
+        // @loc app_bundle.hydro:612
             addr_stack @t0, frame.l4
             t0 = mem64[t0 + 32]
             a0 := t0
@@ -2302,11 +2819,14 @@ parse_and_validate_manifest:
             a2 := t0
             a3 = 64
             invoke decode_toml_str
-            mem64[stack + frame.l30] = r0
+            t0 := r0
+            t0:32 := t0:32
+            mem64[stack + frame.l30] = t0
             mem64[stack + frame.l31] = r1
+        // @loc app_bundle.hydro:613
             t0 = mem64[stack + frame.l31]
             if t0 == 0 then
-                goto .L120
+                goto .L125
             end
             t0 := r_s0
             t0 += 128
@@ -2320,49 +2840,58 @@ parse_and_validate_manifest:
             invoke validate_identifier
             t0 := r0
             if t0 ~= 0 then
-                goto .L119
+                goto .L124
             end
-            .L120:
+            .L125:
+        // @loc app_bundle.hydro:614
             addr_stack @t0, frame.l4
             t0 = mem64[t0 + 8]
             t0:32 := t0:32
             mem32[r_s0 + 16] = t0
+        // @loc app_bundle.hydro:615
             t0 = 14
             r0 := t0
             goto .ret
-            .L119:
+            .L124:
+        // @loc app_bundle.hydro:617
             t0 = mem64[stack + frame.l30]
             mem32[r_s0 + 28] = t0
             else
+        // @loc app_bundle.hydro:618
             a0 = mem64[stack + frame.l26]
             a1 = mem64[stack + frame.l27]
-            addr.near @t0, _hstr_2269
+            addr.near @t0, _hstr_2317
             a2 := t0
             a3 = 7
             invoke grd1.bytes_eq
             t0 := r0
             if t0 ~= 0 then
+        // @loc app_bundle.hydro:619
             t0 := r_s1
             t1 = 4
             t0 &= t1
             if t0 ~= 0 then
-                goto .L122
+                goto .L127
             end
             t0 = mem64[stack + frame.l11]
             if t0 == 2 then
-                goto .L121
+                goto .L126
             end
-            .L122:
+            .L127:
+        // @loc app_bundle.hydro:620
             addr_stack @t0, frame.l4
             t0 = mem64[t0 + 8]
             t0:32 := t0:32
             mem32[r_s0 + 16] = t0
+        // @loc app_bundle.hydro:621
             t0 = 15
             r0 := t0
             goto .ret
-            .L121:
+            .L126:
+        // @loc app_bundle.hydro:623
             t0 = 4
             r_s1 |= t0
+        // @loc app_bundle.hydro:624
             addr_stack @t0, frame.l4
             t0 = mem64[t0 + 32]
             a0 := t0
@@ -2377,20 +2906,26 @@ parse_and_validate_manifest:
             a2 := t0
             a3 = 32
             invoke decode_toml_str
-            mem64[stack + frame.l32] = r0
+            t0 := r0
+            t0:32 := t0:32
+            mem64[stack + frame.l32] = t0
             mem64[stack + frame.l33] = r1
+        // @loc app_bundle.hydro:625
             t0 = mem64[stack + frame.l33]
             if t0 ~= 0 then
-                goto .L123
+                goto .L128
             end
+        // @loc app_bundle.hydro:626
             addr_stack @t0, frame.l4
             t0 = mem64[t0 + 8]
             t0:32 := t0:32
             mem32[r_s0 + 16] = t0
+        // @loc app_bundle.hydro:627
             t0 = 15
             r0 := t0
             goto .ret
-            .L123:
+            .L128:
+        // @loc app_bundle.hydro:629
             addr_stack @t0, frame.l7
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -2399,15 +2934,17 @@ parse_and_validate_manifest:
             a0 := t0
             t0 = mem64[stack + frame.l32]
             a1 := t0
-            addr.near @t0, _hstr_2337
+            addr.near @t0, _hstr_2385
             a2 := t0
             a3 = 3
             invoke grd1.bytes_eq
             t0 := r0
             if t0 ~= 0 then
+        // @loc app_bundle.hydro:630
             t0 = 1
             mem32[r_s0] = t0
             else
+        // @loc app_bundle.hydro:631
             addr_stack @t0, frame.l7
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -2416,54 +2953,63 @@ parse_and_validate_manifest:
             a0 := t0
             t0 = mem64[stack + frame.l32]
             a1 := t0
-            addr.near @t0, _hstr_2354
+            addr.near @t0, _hstr_2402
             a2 := t0
             a3 = 6
             invoke grd1.bytes_eq
             t0 := r0
             if t0 ~= 0 then
+        // @loc app_bundle.hydro:632
             t0 = 2
             mem32[r_s0] = t0
             else
+        // @loc app_bundle.hydro:634
             addr_stack @t0, frame.l4
             t0 = mem64[t0 + 8]
             t0:32 := t0:32
             mem32[r_s0 + 16] = t0
+        // @loc app_bundle.hydro:635
             t0 = 15
             r0 := t0
             goto .ret
             end
             end
             else
+        // @loc app_bundle.hydro:637
             a0 = mem64[stack + frame.l26]
             a1 = mem64[stack + frame.l27]
-            addr.near @t0, _hstr_2379
+            addr.near @t0, _hstr_2427
             a2 := t0
             a3 = 4
             invoke grd1.bytes_eq
             t0 := r0
             if t0 ~= 0 then
+        // @loc app_bundle.hydro:638
             t0 := r_s1
             t1 = 8
             t0 &= t1
             if t0 ~= 0 then
-                goto .L125
+                goto .L130
             end
             t0 = mem64[stack + frame.l11]
             if t0 == 2 then
-                goto .L124
+                goto .L129
             end
-            .L125:
+            .L130:
+        // @loc app_bundle.hydro:639
             addr_stack @t0, frame.l4
             t0 = mem64[t0 + 8]
             t0:32 := t0:32
             mem32[r_s0 + 16] = t0
+        // @loc app_bundle.hydro:640
             t0 = 16
             r0 := t0
             goto .ret
-            .L124:
+            .L129:
+        // @loc app_bundle.hydro:642
             t0 = 8
             r_s1 |= t0
+        // @loc app_bundle.hydro:643
             addr_stack @t0, frame.l4
             t0 = mem64[t0 + 32]
             a0 := t0
@@ -2479,11 +3025,14 @@ parse_and_validate_manifest:
             a2 := t0
             a3 = 32
             invoke decode_toml_str
-            mem64[stack + frame.l34] = r0
+            t0 := r0
+            t0:32 := t0:32
+            mem64[stack + frame.l34] = t0
             mem64[stack + frame.l35] = r1
+        // @loc app_bundle.hydro:644
             t0 = mem64[stack + frame.l35]
             if t0 == 0 then
-                goto .L127
+                goto .L132
             end
             t0 := r_s0
             t0 += 352
@@ -2496,50 +3045,60 @@ parse_and_validate_manifest:
             a1 := t0
             invoke grd1.validate_relpath
             t0 := r0
+            t0:32 := t0:32
             if t0 == 0 then
-                goto .L126
+                goto .L131
             end
-            .L127:
+            .L132:
+        // @loc app_bundle.hydro:645
             addr_stack @t0, frame.l4
             t0 = mem64[t0 + 8]
             t0:32 := t0:32
             mem32[r_s0 + 16] = t0
+        // @loc app_bundle.hydro:646
             t0 = 16
             r0 := t0
             goto .ret
-            .L126:
+            .L131:
+        // @loc app_bundle.hydro:648
             t0 = mem64[stack + frame.l34]
             mem32[r_s0 + 40] = t0
             else
+        // @loc app_bundle.hydro:649
             a0 = mem64[stack + frame.l26]
             a1 = mem64[stack + frame.l27]
-            addr.near @t0, _hstr_2462
+            addr.near @t0, _hstr_2510
             a2 := t0
             a3 = 7
             invoke grd1.bytes_eq
             t0 := r0
             if t0 ~= 0 then
+        // @loc app_bundle.hydro:650
             t0 := r_s1
             t1 = 32
             t0 &= t1
             if t0 ~= 0 then
-                goto .L129
+                goto .L134
             end
             t0 = mem64[stack + frame.l11]
             if t0 == 2 then
-                goto .L128
+                goto .L133
             end
-            .L129:
+            .L134:
+        // @loc app_bundle.hydro:651
             addr_stack @t0, frame.l4
             t0 = mem64[t0 + 8]
             t0:32 := t0:32
             mem32[r_s0 + 16] = t0
+        // @loc app_bundle.hydro:652
             t0 = 12
             r0 := t0
             goto .ret
-            .L128:
+            .L133:
+        // @loc app_bundle.hydro:654
             t0 = 32
             r_s1 |= t0
+        // @loc app_bundle.hydro:655
             addr_stack @t0, frame.l4
             t0 = mem64[t0 + 32]
             a0 := t0
@@ -2555,52 +3114,64 @@ parse_and_validate_manifest:
             a2 := t0
             a3 = 128
             invoke decode_toml_str
-            mem64[stack + frame.l36] = r0
+            t0 := r0
+            t0:32 := t0:32
+            mem64[stack + frame.l36] = t0
             mem64[stack + frame.l37] = r1
+        // @loc app_bundle.hydro:656
             t0 = mem64[stack + frame.l37]
             if t0 ~= 0 then
-                goto .L130
+                goto .L135
             end
+        // @loc app_bundle.hydro:657
             addr_stack @t0, frame.l4
             t0 = mem64[t0 + 8]
             t0:32 := t0:32
             mem32[r_s0 + 16] = t0
+        // @loc app_bundle.hydro:658
             t0 = 12
             r0 := t0
             goto .ret
-            .L130:
+            .L135:
+        // @loc app_bundle.hydro:660
             t0 = mem64[stack + frame.l36]
             mem32[r_s0 + 32] = t0
             else
+        // @loc app_bundle.hydro:661
             a0 = mem64[stack + frame.l26]
             a1 = mem64[stack + frame.l27]
-            addr.near @t0, _hstr_2530
+            addr.near @t0, _hstr_2578
             a2 := t0
             a3 = 8
             invoke grd1.bytes_eq
             t0 := r0
             if t0 ~= 0 then
+        // @loc app_bundle.hydro:662
             t0 := r_s1
             t1 = 64
             t0 &= t1
             if t0 ~= 0 then
-                goto .L132
+                goto .L137
             end
             t0 = mem64[stack + frame.l11]
             if t0 == 2 then
-                goto .L131
+                goto .L136
             end
-            .L132:
+            .L137:
+        // @loc app_bundle.hydro:663
             addr_stack @t0, frame.l4
             t0 = mem64[t0 + 8]
             t0:32 := t0:32
             mem32[r_s0 + 16] = t0
+        // @loc app_bundle.hydro:664
             t0 = 12
             r0 := t0
             goto .ret
-            .L131:
+            .L136:
+        // @loc app_bundle.hydro:666
             t0 = 64
             r_s1 |= t0
+        // @loc app_bundle.hydro:667
             addr_stack @t0, frame.l4
             t0 = mem64[t0 + 32]
             a0 := t0
@@ -2616,52 +3187,64 @@ parse_and_validate_manifest:
             a2 := t0
             a3 = 32
             invoke decode_toml_str
-            mem64[stack + frame.l38] = r0
+            t0 := r0
+            t0:32 := t0:32
+            mem64[stack + frame.l38] = t0
             mem64[stack + frame.l39] = r1
+        // @loc app_bundle.hydro:668
             t0 = mem64[stack + frame.l39]
             if t0 ~= 0 then
-                goto .L133
+                goto .L138
             end
+        // @loc app_bundle.hydro:669
             addr_stack @t0, frame.l4
             t0 = mem64[t0 + 8]
             t0:32 := t0:32
             mem32[r_s0 + 16] = t0
+        // @loc app_bundle.hydro:670
             t0 = 12
             r0 := t0
             goto .ret
-            .L133:
+            .L138:
+        // @loc app_bundle.hydro:672
             t0 = mem64[stack + frame.l38]
             mem32[r_s0 + 36] = t0
             else
+        // @loc app_bundle.hydro:673
             a0 = mem64[stack + frame.l26]
             a1 = mem64[stack + frame.l27]
-            addr.near @t0, _hstr_2598
+            addr.near @t0, _hstr_2646
             a2 := t0
             a3 = 5
             invoke grd1.bytes_eq
             t0 := r0
             if t0 ~= 0 then
+        // @loc app_bundle.hydro:674
             t0 := r_s1
             t1 = 128
             t0 &= t1
             if t0 ~= 0 then
-                goto .L135
+                goto .L140
             end
             t0 = mem64[stack + frame.l11]
             if t0 == 2 then
-                goto .L134
+                goto .L139
             end
-            .L135:
+            .L140:
+        // @loc app_bundle.hydro:675
             addr_stack @t0, frame.l4
             t0 = mem64[t0 + 8]
             t0:32 := t0:32
             mem32[r_s0 + 16] = t0
+        // @loc app_bundle.hydro:676
             t0 = 18
             r0 := t0
             goto .ret
-            .L134:
+            .L139:
+        // @loc app_bundle.hydro:678
             t0 = 128
             r_s1 |= t0
+        // @loc app_bundle.hydro:679
             addr_stack @t0, frame.l4
             t0 = mem64[t0 + 32]
             a0 := t0
@@ -2677,11 +3260,14 @@ parse_and_validate_manifest:
             a2 := t0
             a3 = 32
             invoke decode_toml_str
-            mem64[stack + frame.l40] = r0
+            t0 := r0
+            t0:32 := t0:32
+            mem64[stack + frame.l40] = t0
             mem64[stack + frame.l41] = r1
+        // @loc app_bundle.hydro:680
             t0 = mem64[stack + frame.l41]
             if t0 == 0 then
-                goto .L137
+                goto .L142
             end
             t0 := r_s0
             t0 += 384
@@ -2694,50 +3280,60 @@ parse_and_validate_manifest:
             a1 := t0
             invoke grd1.validate_relpath
             t0 := r0
+            t0:32 := t0:32
             if t0 == 0 then
-                goto .L136
+                goto .L141
             end
-            .L137:
+            .L142:
+        // @loc app_bundle.hydro:681
             addr_stack @t0, frame.l4
             t0 = mem64[t0 + 8]
             t0:32 := t0:32
             mem32[r_s0 + 16] = t0
+        // @loc app_bundle.hydro:682
             t0 = 6
             r0 := t0
             goto .ret
-            .L136:
+            .L141:
+        // @loc app_bundle.hydro:684
             t0 = mem64[stack + frame.l40]
             mem32[r_s0 + 44] = t0
             else
+        // @loc app_bundle.hydro:685
             a0 = mem64[stack + frame.l26]
             a1 = mem64[stack + frame.l27]
-            addr.near @t0, _hstr_2681
+            addr.near @t0, _hstr_2729
             a2 := t0
             a3 = 4
             invoke grd1.bytes_eq
             t0 := r0
             if t0 ~= 0 then
+        // @loc app_bundle.hydro:686
             t0 := r_s1
             t1 = 256
             t0 &= t1
             if t0 ~= 0 then
-                goto .L139
+                goto .L144
             end
             t0 = mem64[stack + frame.l11]
             if t0 == 2 then
-                goto .L138
+                goto .L143
             end
-            .L139:
+            .L144:
+        // @loc app_bundle.hydro:687
             addr_stack @t0, frame.l4
             t0 = mem64[t0 + 8]
             t0:32 := t0:32
             mem32[r_s0 + 16] = t0
+        // @loc app_bundle.hydro:688
             t0 = 12
             r0 := t0
             goto .ret
-            .L138:
+            .L143:
+        // @loc app_bundle.hydro:690
             t0 = 256
             r_s1 |= t0
+        // @loc app_bundle.hydro:691
             addr_stack @t0, frame.l4
             t0 = mem64[t0 + 32]
             a0 := t0
@@ -2753,11 +3349,14 @@ parse_and_validate_manifest:
             a2 := t0
             a3 = 32
             invoke decode_toml_str
-            mem64[stack + frame.l42] = r0
+            t0 := r0
+            t0:32 := t0:32
+            mem64[stack + frame.l42] = t0
             mem64[stack + frame.l43] = r1
+        // @loc app_bundle.hydro:692
             t0 = mem64[stack + frame.l43]
             if t0 == 0 then
-                goto .L141
+                goto .L146
             end
             t0 := r_s0
             t0 += 416
@@ -2770,50 +3369,60 @@ parse_and_validate_manifest:
             a1 := t0
             invoke grd1.validate_relpath
             t0 := r0
+            t0:32 := t0:32
             if t0 == 0 then
-                goto .L140
+                goto .L145
             end
-            .L141:
+            .L146:
+        // @loc app_bundle.hydro:693
             addr_stack @t0, frame.l4
             t0 = mem64[t0 + 8]
             t0:32 := t0:32
             mem32[r_s0 + 16] = t0
+        // @loc app_bundle.hydro:694
             t0 = 6
             r0 := t0
             goto .ret
-            .L140:
+            .L145:
+        // @loc app_bundle.hydro:696
             t0 = mem64[stack + frame.l42]
             mem32[r_s0 + 48] = t0
             else
+        // @loc app_bundle.hydro:697
             a0 = mem64[stack + frame.l26]
             a1 = mem64[stack + frame.l27]
-            addr.near @t0, _hstr_2764
+            addr.near @t0, _hstr_2812
             a2 := t0
             a3 = 5
             invoke grd1.bytes_eq
             t0 := r0
             if t0 ~= 0 then
+        // @loc app_bundle.hydro:698
             t0 := r_s1
             t1 = 512
             t0 &= t1
             if t0 ~= 0 then
-                goto .L143
+                goto .L148
             end
             t0 = mem64[stack + frame.l11]
             if t0 == 2 then
-                goto .L142
+                goto .L147
             end
-            .L143:
+            .L148:
+        // @loc app_bundle.hydro:699
             addr_stack @t0, frame.l4
             t0 = mem64[t0 + 8]
             t0:32 := t0:32
             mem32[r_s0 + 16] = t0
+        // @loc app_bundle.hydro:700
             t0 = 12
             r0 := t0
             goto .ret
-            .L142:
+            .L147:
+        // @loc app_bundle.hydro:702
             t0 = 512
             r_s1 |= t0
+        // @loc app_bundle.hydro:703
             addr_stack @t0, frame.l4
             t0 = mem64[t0 + 32]
             a0 := t0
@@ -2829,11 +3438,14 @@ parse_and_validate_manifest:
             a2 := t0
             a3 = 32
             invoke decode_toml_str
-            mem64[stack + frame.l44] = r0
+            t0 := r0
+            t0:32 := t0:32
+            mem64[stack + frame.l44] = t0
             mem64[stack + frame.l45] = r1
+        // @loc app_bundle.hydro:704
             t0 = mem64[stack + frame.l45]
             if t0 == 0 then
-                goto .L145
+                goto .L150
             end
             t0 := r_s0
             t0 += 448
@@ -2846,20 +3458,25 @@ parse_and_validate_manifest:
             a1 := t0
             invoke grd1.validate_relpath
             t0 := r0
+            t0:32 := t0:32
             if t0 == 0 then
-                goto .L144
+                goto .L149
             end
-            .L145:
+            .L150:
+        // @loc app_bundle.hydro:705
             addr_stack @t0, frame.l4
             t0 = mem64[t0 + 8]
             t0:32 := t0:32
             mem32[r_s0 + 16] = t0
+        // @loc app_bundle.hydro:706
             t0 = 6
             r0 := t0
             goto .ret
-            .L144:
+            .L149:
+        // @loc app_bundle.hydro:708
             t0 = mem64[stack + frame.l44]
             mem32[r_s0 + 52] = t0
+        // @loc app_bundle.hydro:709
             t0 = 1
             mem8[r_s0 + 13] = t0
             end
@@ -2871,8 +3488,9 @@ parse_and_validate_manifest:
             end
             end
             end
-            goto .L77
-            .L78:
+            goto .L82
+            .L83:
+        // @loc app_bundle.hydro:714
             t0 = 1
             t1 = 2
             t0 |= t1
@@ -2881,19 +3499,24 @@ parse_and_validate_manifest:
             t1 = 8
             t0 |= t1
             mem64[stack + frame.l46] = t0
+        // @loc app_bundle.hydro:715
             t0 := r_s1
             t1 = mem64[stack + frame.l46]
             t0 &= t1
             t1 = mem64[stack + frame.l46]
             if t0 ~= t1 then
+        // @loc app_bundle.hydro:716
             t0 = 13
             r0 := t0
             goto .ret
             end
+        // @loc app_bundle.hydro:720
             t0 = mem32[r_s0]
             if t0 == 1 then
+        // @loc app_bundle.hydro:721
             t0 = mem32[r_s0 + 44]
             if t0 == 0 then
+        // @loc app_bundle.hydro:722
             t0 := r_s0
             t0 += 384
             mem64[stack + frame.e0] = t0
@@ -2902,17 +3525,22 @@ parse_and_validate_manifest:
             t0 += t1
             a0 := t0
             a1 = 32
-            addr.near @t0, _hstr_2893
+            addr.near @t0, _hstr_2941
             a2 := t0
             a3 = 8
             invoke copy_field_str
-            mem64[stack + frame.l47] = r0
+            t0 := r0
+            t0:32 := t0:32
+            mem64[stack + frame.l47] = t0
+        // @loc app_bundle.hydro:723
             t0 = mem64[stack + frame.l47]
             mem32[r_s0 + 44] = t0
             end
             else
+        // @loc app_bundle.hydro:726
             t0 = mem32[r_s0 + 44]
             if t0 == 0 then
+        // @loc app_bundle.hydro:727
             t0 := r_s0
             t0 += 384
             mem64[stack + frame.e0] = t0
@@ -2921,16 +3549,21 @@ parse_and_validate_manifest:
             t0 += t1
             a0 := t0
             a1 = 32
-            addr.near @t0, _hstr_2916
+            addr.near @t0, _hstr_2964
             a2 := t0
             a3 = 8
             invoke copy_field_str
-            mem64[stack + frame.l48] = r0
+            t0 := r0
+            t0:32 := t0:32
+            mem64[stack + frame.l48] = t0
+        // @loc app_bundle.hydro:728
             t0 = mem64[stack + frame.l48]
             mem32[r_s0 + 44] = t0
             end
+        // @loc app_bundle.hydro:730
             t0 = mem32[r_s0 + 48]
             if t0 == 0 then
+        // @loc app_bundle.hydro:731
             t0 := r_s0
             t0 += 416
             mem64[stack + frame.e0] = t0
@@ -2939,15 +3572,19 @@ parse_and_validate_manifest:
             t0 += t1
             a0 := t0
             a1 = 32
-            addr.near @t0, _hstr_2938
+            addr.near @t0, _hstr_2986
             a2 := t0
             a3 = 9
             invoke copy_field_str
-            mem64[stack + frame.l49] = r0
+            t0 := r0
+            t0:32 := t0:32
+            mem64[stack + frame.l49] = t0
+        // @loc app_bundle.hydro:732
             t0 = mem64[stack + frame.l49]
             mem32[r_s0 + 48] = t0
             end
             end
+        // @loc app_bundle.hydro:736
             t0 = 0
             r0 := t0
         .ret:
@@ -2955,41 +3592,87 @@ parse_and_validate_manifest:
         ret
     end
 
+// @hydro-local validate_uiml_with_scratch src const*u8 app_bundle.hydro 743 0 0 0 8 3
+// @hydro-local validate_uiml_with_scratch len u64 app_bundle.hydro 743 0 0 8 8 3
+// @hydro-local validate_uiml_with_scratch info *AppInfo app_bundle.hydro 743 1 2 0 8 7
+// @hydro-local validate_uiml_with_scratch scratch *u8 app_bundle.hydro 743 1 3 0 8 7
+// @hydro-local validate_uiml_with_scratch scratch_cap u64 app_bundle.hydro 743 0 0 16 8 3
+// @hydro-local validate_uiml_with_scratch base u64 app_bundle.hydro 744 1 0 0 8 6
+// @hydro-local validate_uiml_with_scratch tree_sz u64 app_bundle.hydro 745 1 1 0 8 6
+// @hydro-local validate_uiml_with_scratch nodes_sz u64 app_bundle.hydro 746 1 4 0 8 6
+// @hydro-local validate_uiml_with_scratch str_sz u64 app_bundle.hydro 747 0 0 24 8 2
+// @hydro-local validate_uiml_with_scratch needed u64 app_bundle.hydro 748 0 0 32 8 2
+// @hydro-local validate_uiml_with_scratch tree *mtypes.Tree app_bundle.hydro 753 0 0 40 8 2
+// @hydro-local validate_uiml_with_scratch nodes *mtypes.Node app_bundle.hydro 754 0 0 48 8 2
+// @hydro-local validate_uiml_with_scratch strings *u8 app_bundle.hydro 755 0 0 56 8 2
+// @hydro-local validate_uiml_with_scratch diag mtypes.Diagnostic app_bundle.hydro 758 0 0 64 16 2
+// @hydro-local validate_uiml_with_scratch perr u32 app_bundle.hydro 764 0 0 80 4 2
+// @loc app_bundle.hydro:743
 align 4
 validate_uiml_with_scratch:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l0: u64, l1: u64, l4: u64, l8: u64, l9: u64, l10: u64, l11: u64, l12: u64, l13: u8[16], l14: u64, e0: u64), align 16
+        if_abi win64_x64
+            mov @t0, [rsp + 40]
+        elseif_arch x86_64
+            mov @t0, r8
+        elseif_arch aarch64
+            mov @t0, x4
+        end
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l0: u64, l1: u64, l4: u64, l8: u64, l9: u64, l10: u64, l11: u64, l12: u64, l13: u8[16], l14: u64, e0: u64, e1: u64), outargs 48, align 16
+            mem64[stack + frame.l4] = t0
             mem64[stack + frame.l0] = a0
             mem64[stack + frame.l1] = a1
             r_s2 := a2
             r_s3 := a3
-            mem64[stack + frame.l4] = a4
+        // @loc app_bundle.hydro:744
             t0 := r_s3
-            a0 := t0
-            invoke align16
-            t0 := r0
+            mem64[stack + frame.e0] = t0
+            t0 = mem64[stack + frame.e0]
+            t0 += 15
+            mem64[stack + frame.e1] = t0
+            t0 = 15
+            t0 = ~t0
+            t1 := t0
+            t0 = mem64[stack + frame.e1]
+            t0 &= t1
             r_s0 := t0
-            t0 = 10392
-            a0 := t0
-            invoke align16
-            t0 := r0
+        // @loc app_bundle.hydro:745
+            t0 = 12544
+            mem64[stack + frame.e0] = t0
+            t0 = mem64[stack + frame.e0]
+            t0 += 15
+            mem64[stack + frame.e1] = t0
+            t0 = 15
+            t0 = ~t0
+            t1 := t0
+            t0 = mem64[stack + frame.e1]
+            t0 &= t1
             r_s1 := t0
+        // @loc app_bundle.hydro:746
             t0 = 1024
             mem64[stack + frame.e0] = t0
-            t0 = 612
+            t0 = 624
             t1 := t0
             t0 = mem64[stack + frame.e0]
             t0 *= t1
-            a0 := t0
-            invoke align16
-            t0 := r0
+            mem64[stack + frame.e0] = t0
+            t0 = mem64[stack + frame.e0]
+            t0 += 15
+            mem64[stack + frame.e1] = t0
+            t0 = 15
+            t0 = ~t0
+            t1 := t0
+            t0 = mem64[stack + frame.e1]
+            t0 &= t1
             r_s4 := t0
+        // @loc app_bundle.hydro:747
             movi @t0, 131072
             mem64[stack + frame.l8] = t0
+        // @loc app_bundle.hydro:748
             t0 := r_s0
             mem64[stack + frame.e0] = t0
             t0 := r_s3
@@ -3001,52 +3684,72 @@ validate_uiml_with_scratch:
             t1 = mem64[stack + frame.l8]
             t0 += t1
             mem64[stack + frame.l9] = t0
+        // @loc app_bundle.hydro:749
             t0 = mem64[stack + frame.l9]
             t1 = mem64[stack + frame.l4]
             if t0 >u t1 then
+        // @loc app_bundle.hydro:750
             t0 = 10
             r0 := t0
             goto .ret
             end
+        // @loc app_bundle.hydro:753
             t0 := r_s0
             mem64[stack + frame.l10] = t0
+        // @loc app_bundle.hydro:754
             t0 := r_s0
             t0 += r_s1
             mem64[stack + frame.l11] = t0
+        // @loc app_bundle.hydro:755
             t0 := r_s0
             t0 += r_s1
             t0 += r_s4
             mem64[stack + frame.l12] = t0
+        // @loc app_bundle.hydro:757
             a0 = mem64[stack + frame.l10]
             a1 = mem64[stack + frame.l11]
             a2 = 1024
             a3 = mem64[stack + frame.l12]
-            movi @a4, 131072
+            movi @t0, 131072
+            if_abi win64_x64
+                mov [rsp + 32], @t0
+            elseif_arch x86_64
+                mov r8, @t0
+            elseif_arch aarch64
+                mov x4, @t0
+            end
             invoke mtypes.tree_init
             t0 := r0
+            t0:32 := t0:32
+        // @loc app_bundle.hydro:758
+        // @loc app_bundle.hydro:759
             addr_stack @t0, frame.l13
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc app_bundle.hydro:760
             addr_stack @t0, frame.l13
             t0 += 4
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc app_bundle.hydro:761
             addr_stack @t0, frame.l13
             t0 += 8
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc app_bundle.hydro:762
             addr_stack @t0, frame.l13
             t0 += 12
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc app_bundle.hydro:764
             a0 = mem64[stack + frame.l10]
             a1 = mem64[stack + frame.l0]
             a2 = mem64[stack + frame.l1]
@@ -3054,19 +3757,25 @@ validate_uiml_with_scratch:
             a3 := t0
             invoke muiml.parse
             t0 := r0
+            t0:32 := t0:32
             mem64[stack + frame.l14] = t0
+        // @loc app_bundle.hydro:765
             t0 = mem64[stack + frame.l14]
             if t0 ~= 0 then
+        // @loc app_bundle.hydro:766
             addr_stack @t0, frame.l13
             t0 = mem32[t0 + 4]
             mem32[r_s2 + 16] = t0
+        // @loc app_bundle.hydro:767
             addr_stack @t0, frame.l13
             t0 = mem32[t0 + 8]
             mem32[r_s2 + 20] = t0
+        // @loc app_bundle.hydro:768
             t0 = 21
             r0 := t0
             goto .ret
             end
+        // @loc app_bundle.hydro:770
             t0 = 0
             r0 := t0
         .ret:
@@ -3074,59 +3783,120 @@ validate_uiml_with_scratch:
         ret
     end
 
+// @hydro-local validate_css_with_scratch src const*u8 app_bundle.hydro 773 0 0 0 8 3
+// @hydro-local validate_css_with_scratch len u64 app_bundle.hydro 773 0 0 8 8 3
+// @hydro-local validate_css_with_scratch info *AppInfo app_bundle.hydro 773 1 4 0 8 7
+// @hydro-local validate_css_with_scratch scratch *u8 app_bundle.hydro 773 0 0 16 8 3
+// @hydro-local validate_css_with_scratch scratch_cap u64 app_bundle.hydro 773 0 0 24 8 3
+// @hydro-local validate_css_with_scratch base u64 app_bundle.hydro 774 1 0 0 8 6
+// @hydro-local validate_css_with_scratch sheet_sz u64 app_bundle.hydro 775 1 1 0 8 6
+// @hydro-local validate_css_with_scratch rules_sz u64 app_bundle.hydro 776 1 2 0 8 6
+// @hydro-local validate_css_with_scratch decls_sz u64 app_bundle.hydro 777 0 0 32 8 2
+// @hydro-local validate_css_with_scratch tracks_sz u64 app_bundle.hydro 778 0 0 40 8 2
+// @hydro-local validate_css_with_scratch needed u64 app_bundle.hydro 779 0 0 48 8 2
+// @hydro-local validate_css_with_scratch sheet *mtypes.Stylesheet app_bundle.hydro 784 1 3 0 8 6
+// @hydro-local validate_css_with_scratch rules *mtypes.CssRule app_bundle.hydro 785 0 0 56 8 2
+// @hydro-local validate_css_with_scratch decls *mtypes.StyleDecl app_bundle.hydro 786 0 0 64 8 2
+// @hydro-local validate_css_with_scratch tracks *mtypes.GridTrack app_bundle.hydro 787 0 0 72 8 2
+// @hydro-local validate_css_with_scratch diag mtypes.Diagnostic app_bundle.hydro 792 0 0 80 16 2
+// @hydro-local validate_css_with_scratch perr u32 app_bundle.hydro 798 0 0 96 4 2
+// @loc app_bundle.hydro:773
 align 4
 validate_css_with_scratch:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l0: u64, l1: u64, l3: u64, l4: u64, l8: u64, l9: u64, l10: u64, l12: u64, l13: u64, l14: u64, l15: u8[16], l16: u64, e0: u64), align 16
+        if_abi win64_x64
+            mov @t0, [rsp + 40]
+        elseif_arch x86_64
+            mov @t0, r8
+        elseif_arch aarch64
+            mov @t0, x4
+        end
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l0: u64, l1: u64, l3: u64, l4: u64, l8: u64, l9: u64, l10: u64, l12: u64, l13: u64, l14: u64, l15: u8[16], l16: u64, e0: u64, e1: u64), outargs 48, align 16
+            mem64[stack + frame.l4] = t0
             mem64[stack + frame.l0] = a0
             mem64[stack + frame.l1] = a1
             r_s4 := a2
             mem64[stack + frame.l3] = a3
-            mem64[stack + frame.l4] = a4
+        // @loc app_bundle.hydro:774
             t0 = mem64[stack + frame.l3]
-            a0 := t0
-            invoke align16
-            t0 := r0
+            mem64[stack + frame.e0] = t0
+            t0 = mem64[stack + frame.e0]
+            t0 += 15
+            mem64[stack + frame.e1] = t0
+            t0 = 15
+            t0 = ~t0
+            t1 := t0
+            t0 = mem64[stack + frame.e1]
+            t0 &= t1
             r_s0 := t0
+        // @loc app_bundle.hydro:775
             t0 = 2112
-            a0 := t0
-            invoke align16
-            t0 := r0
+            mem64[stack + frame.e0] = t0
+            t0 = mem64[stack + frame.e0]
+            t0 += 15
+            mem64[stack + frame.e1] = t0
+            t0 = 15
+            t0 = ~t0
+            t1 := t0
+            t0 = mem64[stack + frame.e1]
+            t0 &= t1
             r_s1 := t0
+        // @loc app_bundle.hydro:776
             t0 = 1024
             mem64[stack + frame.e0] = t0
             t0 = 92
             t1 := t0
             t0 = mem64[stack + frame.e0]
             t0 *= t1
-            a0 := t0
-            invoke align16
-            t0 := r0
+            mem64[stack + frame.e0] = t0
+            t0 = mem64[stack + frame.e0]
+            t0 += 15
+            mem64[stack + frame.e1] = t0
+            t0 = 15
+            t0 = ~t0
+            t1 := t0
+            t0 = mem64[stack + frame.e1]
+            t0 &= t1
             r_s2 := t0
+        // @loc app_bundle.hydro:777
             t0 = 4096
             mem64[stack + frame.e0] = t0
             t0 = 36
             t1 := t0
             t0 = mem64[stack + frame.e0]
             t0 *= t1
-            a0 := t0
-            invoke align16
-            t0 := r0
+            mem64[stack + frame.e0] = t0
+            t0 = mem64[stack + frame.e0]
+            t0 += 15
+            mem64[stack + frame.e1] = t0
+            t0 = 15
+            t0 = ~t0
+            t1 := t0
+            t0 = mem64[stack + frame.e1]
+            t0 &= t1
             mem64[stack + frame.l8] = t0
+        // @loc app_bundle.hydro:778
             t0 = 256
             mem64[stack + frame.e0] = t0
             t0 = 8
             t1 := t0
             t0 = mem64[stack + frame.e0]
             t0 *= t1
-            a0 := t0
-            invoke align16
-            t0 := r0
+            mem64[stack + frame.e0] = t0
+            t0 = mem64[stack + frame.e0]
+            t0 += 15
+            mem64[stack + frame.e1] = t0
+            t0 = 15
+            t0 = ~t0
+            t1 := t0
+            t0 = mem64[stack + frame.e1]
+            t0 &= t1
             mem64[stack + frame.l9] = t0
+        // @loc app_bundle.hydro:779
             t0 := r_s0
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l3]
@@ -3140,62 +3910,84 @@ validate_css_with_scratch:
             t1 = mem64[stack + frame.l9]
             t0 += t1
             mem64[stack + frame.l10] = t0
+        // @loc app_bundle.hydro:780
             t0 = mem64[stack + frame.l10]
             t1 = mem64[stack + frame.l4]
             if t0 >u t1 then
+        // @loc app_bundle.hydro:781
             t0 = 10
             r0 := t0
             goto .ret
             end
+        // @loc app_bundle.hydro:784
             t0 := r_s0
             r_s3 := t0
+        // @loc app_bundle.hydro:785
             t0 := r_s0
             t0 += r_s1
             mem64[stack + frame.l12] = t0
+        // @loc app_bundle.hydro:786
             t0 := r_s0
             t0 += r_s1
             t0 += r_s2
             mem64[stack + frame.l13] = t0
+        // @loc app_bundle.hydro:787
             t0 := r_s0
             t0 += r_s1
             t0 += r_s2
             t1 = mem64[stack + frame.l8]
             t0 += t1
             mem64[stack + frame.l14] = t0
+        // @loc app_bundle.hydro:789
             a0 := r_s3
             a1 = mem64[stack + frame.l12]
             a2 = 1024
             a3 = mem64[stack + frame.l13]
-            a4 = 4096
+            t0 = 4096
+            if_abi win64_x64
+                mov [rsp + 32], @t0
+            elseif_arch x86_64
+                mov r8, @t0
+            elseif_arch aarch64
+                mov x4, @t0
+            end
             invoke mtypes.stylesheet_init
             t0 := r0
+            t0:32 := t0:32
+        // @loc app_bundle.hydro:790
             a0 := r_s3
             a1 = mem64[stack + frame.l14]
             a2 = 256
             invoke mtypes.stylesheet_set_tracks
+        // @loc app_bundle.hydro:792
+        // @loc app_bundle.hydro:793
             addr_stack @t0, frame.l15
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc app_bundle.hydro:794
             addr_stack @t0, frame.l15
             t0 += 4
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc app_bundle.hydro:795
             addr_stack @t0, frame.l15
             t0 += 8
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc app_bundle.hydro:796
             addr_stack @t0, frame.l15
             t0 += 12
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc app_bundle.hydro:798
             a0 := r_s3
             a1 = mem64[stack + frame.l0]
             a2 = mem64[stack + frame.l1]
@@ -3203,19 +3995,25 @@ validate_css_with_scratch:
             a3 := t0
             invoke mcss.parse
             t0 := r0
+            t0:32 := t0:32
             mem64[stack + frame.l16] = t0
+        // @loc app_bundle.hydro:799
             t0 = mem64[stack + frame.l16]
             if t0 ~= 0 then
+        // @loc app_bundle.hydro:800
             addr_stack @t0, frame.l15
             t0 = mem32[t0 + 4]
             mem32[r_s4 + 16] = t0
+        // @loc app_bundle.hydro:801
             addr_stack @t0, frame.l15
             t0 = mem32[t0 + 8]
             mem32[r_s4 + 20] = t0
+        // @loc app_bundle.hydro:802
             t0 = 22
             r0 := t0
             goto .ret
             end
+        // @loc app_bundle.hydro:804
             t0 = 0
             r0 := t0
         .ret:
@@ -3223,61 +4021,116 @@ validate_css_with_scratch:
         ret
     end
 
+// @hydro-local validate_app_members members const*grd1.MemberSlice app_bundle.hydro 812 1 3 0 8 7
+// @hydro-local validate_app_members count u32 app_bundle.hydro 813 0 0 0 4 3
+// @hydro-local validate_app_members out_info *AppInfo app_bundle.hydro 814 0 0 8 8 3
+// @hydro-local validate_app_members scratch *u8 app_bundle.hydro 815 0 0 16 8 3
+// @hydro-local validate_app_members scratch_cap u64 app_bundle.hydro 816 0 0 24 8 3
+// @hydro-local validate_app_members local_info AppInfo app_bundle.hydro 818 0 0 32 480 2
+// @hydro-local validate_app_members info *AppInfo app_bundle.hydro 819 0 0 512 8 2
+// @hydro-local validate_app_members i u32 app_bundle.hydro 834 1 4 0 4 6
+// @hydro-local validate_app_members m const*grd1.MemberSlice app_bundle.hydro 836 1 1 0 8 6
+// @hydro-local validate_app_members nerr u32 app_bundle.hydro 837 0 0 520 4 2
+// @hydro-local validate_app_members j u32 app_bundle.hydro 844 1 0 0 4 6
+// @hydro-local validate_app_members prev const*grd1.MemberSlice app_bundle.hydro 846 1 2 0 8 6
+// @hydro-local validate_app_members mf_idx i32 app_bundle.hydro 856 0 0 528 4 2
+// @hydro-local validate_app_members mf const*grd1.MemberSlice app_bundle.hydro 860 0 0 536 8 2
+// @hydro-local validate_app_members merr u32 app_bundle.hydro 861 0 0 544 4 2
+// @hydro-local validate_app_members ic_idx i32 app_bundle.hydro 867 0 0 552 4 2
+// @hydro-local validate_app_members ic const*grd1.MemberSlice app_bundle.hydro 871 0 0 560 8 2
+// @hydro-local validate_app_members vdiag vec.Diagnostic app_bundle.hydro 875 0 0 568 16 2
+// @hydro-local validate_app_members verr u64 app_bundle.hydro 880 0 0 584 8 2
+// @hydro-local validate_app_members e_idx i32 app_bundle.hydro 889 0 0 592 4 2
+// @hydro-local validate_app_members em const*grd1.MemberSlice app_bundle.hydro 893 0 0 600 8 2
+// @hydro-local validate_app_members garch u8 app_bundle.hydro 894 0 0 608 1 2
+// @hydro-local validate_app_members gerr i64 app_bundle.hydro 895 0 0 616 8 2
+// @hydro-local validate_app_members ke_idx i32 app_bundle.hydro 908 0 0 624 4 2
+// @hydro-local validate_app_members kem const*grd1.MemberSlice app_bundle.hydro 912 0 0 632 8 2
+// @hydro-local validate_app_members kv_idx i32 app_bundle.hydro 917 0 0 640 4 2
+// @hydro-local validate_app_members kvm const*grd1.MemberSlice app_bundle.hydro 921 0 0 648 8 2
+// @hydro-local validate_app_members uerr u32 app_bundle.hydro 925 0 0 656 4 2
+// @hydro-local validate_app_members st_idx i32 app_bundle.hydro 931 0 0 664 4 2
+// @hydro-local validate_app_members sl u32 app_bundle.hydro 940 0 0 672 4 2
+// @hydro-local validate_app_members stm const*grd1.MemberSlice app_bundle.hydro 947 0 0 680 8 2
+// @hydro-local validate_app_members cerr u32 app_bundle.hydro 951 0 0 688 4 2
+// @loc app_bundle.hydro:811
 align 4
 validate_app_members:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l1: u64, l2: u64, l3: u64, l4: u64, l5: u8[480], l6: u64, l9: u64, l12: u64, l13: u64, l14: u64, l15: u64, l16: u64, l17: u8[16], l18: u64, l19: u64, l20: u64, l21: u64, l22: u64, l23: u64, l24: u64, l25: u64, l26: u64, l27: u64, l28: u64, l29: u64, l30: u64, l31: u64, e0: u64), align 16
+        if_abi win64_x64
+            mov @t0, [rsp + 40]
+        elseif_arch x86_64
+            mov @t0, r8
+        elseif_arch aarch64
+            mov @t0, x4
+        end
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l1: u64, l2: u64, l3: u64, l4: u64, l5: u8[480], l6: u64, l9: u64, l12: u64, l13: u64, l14: u64, l15: u64, l16: u64, l17: u8[16], l18: u64, l19: u64, l20: u64, l21: u64, l22: u64, l23: u64, l24: u64, l25: u64, l26: u64, l27: u64, l28: u64, l29: u64, l30: u64, l31: u64, e0: u64), outargs 48, align 16
+            mem64[stack + frame.l4] = t0
             r_s3 := a0
-            mem64[stack + frame.l1] = a1
+            t0 := a1
+            t0:32 := t0:32
+            mem64[stack + frame.l1] = t0
             mem64[stack + frame.l2] = a2
             mem64[stack + frame.l3] = a3
-            mem64[stack + frame.l4] = a4
+        // @loc app_bundle.hydro:818
+        // @loc app_bundle.hydro:819
             t0 = mem64[stack + frame.l2]
             mem64[stack + frame.l6] = t0
+        // @loc app_bundle.hydro:820
             t0 = mem64[stack + frame.l6]
             if t0 == 0 then
+        // @loc app_bundle.hydro:821
             addr_stack @t0, frame.l5
             mem64[stack + frame.l6] = t0
             end
+        // @loc app_bundle.hydro:823
             t0 = mem64[stack + frame.l6]
             a0 := t0
             t0 = 480
             a1 := t0
             invoke grd1.zero_bytes
+        // @loc app_bundle.hydro:825
             t0 = mem64[stack + frame.l1]
             if t0 == 0 then
-                goto .L147
+                goto .L152
             end
             if r_s3 ~= 0 then
-                goto .L146
+                goto .L151
             end
-            .L147:
+            .L152:
+        // @loc app_bundle.hydro:826
             t0 = 11
             r0 := t0
             goto .ret
-            .L146:
+            .L151:
+        // @loc app_bundle.hydro:828
             t0 = mem64[stack + frame.l1]
             if t0 >u 512 then
+        // @loc app_bundle.hydro:829
             t0 = 23
             r0 := t0
             goto .ret
             end
+        // @loc app_bundle.hydro:831
             t0 = mem64[stack + frame.l6]
             t0 += 8
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l1]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc app_bundle.hydro:834
             r_s4 = 0
-            .L148:
+        // @loc app_bundle.hydro:835
+            .L153:
             t0 = mem64[stack + frame.l1]
             if r_s4 >=u t0 then
-                goto .L149
+                goto .L154
             end
+        // @loc app_bundle.hydro:836
             t0 := r_s3
             mem64[stack + frame.e0] = t0
             t0 := r_s4
@@ -3286,36 +4139,45 @@ validate_app_members:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             r_s1 := t0
+        // @loc app_bundle.hydro:837
             t0 = mem64[r_s1]
             a0 := t0
             t0 = mem64[r_s1 + 8]
             a1 := t0
             invoke grd1.validate_relpath
             t0 := r0
+            t0:32 := t0:32
             mem64[stack + frame.l9] = t0
+        // @loc app_bundle.hydro:838
             t0 = mem64[stack + frame.l9]
             if t0 ~= 0 then
+        // @loc app_bundle.hydro:839
             t0 = mem64[stack + frame.l9]
             r0 := t0
             goto .ret
             end
+        // @loc app_bundle.hydro:841
             t0 = mem64[r_s1 + 24]
             if t0 <=u 0 then
-                goto .L150
+                goto .L155
             end
             t0 = mem64[r_s1 + 16]
             if t0 ~= 0 then
-                goto .L150
+                goto .L155
             end
+        // @loc app_bundle.hydro:842
             t0 = 1
             r0 := t0
             goto .ret
-            .L150:
+            .L155:
+        // @loc app_bundle.hydro:844
             r_s0 = 0
-            .L151:
+        // @loc app_bundle.hydro:845
+            .L156:
             if r_s0 >=u r_s4 then
-                goto .L152
+                goto .L157
             end
+        // @loc app_bundle.hydro:846
             t0 := r_s3
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -3324,6 +4186,7 @@ validate_app_members:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             r_s2 := t0
+        // @loc app_bundle.hydro:847
             t0 = mem64[r_s1]
             a0 := t0
             t0 = mem64[r_s1 + 8]
@@ -3335,32 +4198,40 @@ validate_app_members:
             invoke grd1.bytes_eq
             t0 := r0
             if t0 ~= 0 then
+        // @loc app_bundle.hydro:848
             t0 = 7
             r0 := t0
             goto .ret
             end
+        // @loc app_bundle.hydro:850
             r_s0 += 1
             r_s0:32 := r_s0:32
-            goto .L151
-            .L152:
+            goto .L156
+            .L157:
+        // @loc app_bundle.hydro:852
             r_s4 += 1
             r_s4:32 := r_s4:32
-            goto .L148
-            .L149:
+            goto .L153
+            .L154:
+        // @loc app_bundle.hydro:856
             a0 := r_s3
             a1 = mem64[stack + frame.l1]
-            addr.near @t0, _hstr_3485
+            addr.near @t0, _hstr_3533
             a2 := t0
             a3 = 8
             invoke find_member
             t0 := r0
+            t0 = sext32(t0)
             mem64[stack + frame.l12] = t0
+        // @loc app_bundle.hydro:857
             t0 = mem64[stack + frame.l12]
             if t0 <s 0 then
+        // @loc app_bundle.hydro:858
             t0 = 11
             r0 := t0
             goto .ret
             end
+        // @loc app_bundle.hydro:860
             t0 := r_s3
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l12]
@@ -3369,6 +4240,7 @@ validate_app_members:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.l13] = t0
+        // @loc app_bundle.hydro:861
             t0 = mem64[stack + frame.l13]
             t0 = mem64[t0 + 16]
             a0 := t0
@@ -3378,13 +4250,17 @@ validate_app_members:
             a2 = mem64[stack + frame.l6]
             invoke parse_and_validate_manifest
             t0 := r0
+            t0:32 := t0:32
             mem64[stack + frame.l14] = t0
+        // @loc app_bundle.hydro:862
             t0 = mem64[stack + frame.l14]
             if t0 ~= 0 then
+        // @loc app_bundle.hydro:863
             t0 = mem64[stack + frame.l14]
             r0 := t0
             goto .ret
             end
+        // @loc app_bundle.hydro:867
             a0 := r_s3
             a1 = mem64[stack + frame.l1]
             t0 = mem64[stack + frame.l6]
@@ -3399,13 +4275,17 @@ validate_app_members:
             a3 := t0
             invoke find_member
             t0 := r0
+            t0 = sext32(t0)
             mem64[stack + frame.l15] = t0
+        // @loc app_bundle.hydro:868
             t0 = mem64[stack + frame.l15]
             if t0 <s 0 then
+        // @loc app_bundle.hydro:869
             t0 = 16
             r0 := t0
             goto .ret
             end
+        // @loc app_bundle.hydro:871
             t0 := r_s3
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l15]
@@ -3414,6 +4294,7 @@ validate_app_members:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.l16] = t0
+        // @loc app_bundle.hydro:872
             t0 = mem64[stack + frame.l16]
             t0 = mem64[t0 + 16]
             a0 := t0
@@ -3423,35 +4304,42 @@ validate_app_members:
             invoke codec.utf8_validate
             t0 := r0
             if t0 ~= 0 then
-                goto .L153
+                goto .L158
             end
+        // @loc app_bundle.hydro:873
             t0 = 16
             r0 := t0
             goto .ret
-            .L153:
+            .L158:
+        // @loc app_bundle.hydro:875
+        // @loc app_bundle.hydro:876
             addr_stack @t0, frame.l17
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc app_bundle.hydro:877
             addr_stack @t0, frame.l17
             t0 += 4
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc app_bundle.hydro:878
             addr_stack @t0, frame.l17
             t0 += 8
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc app_bundle.hydro:879
             addr_stack @t0, frame.l17
             t0 += 12
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc app_bundle.hydro:880
             t0 = mem64[stack + frame.l16]
             t0 = mem64[t0 + 16]
             a0 := t0
@@ -3463,8 +4351,10 @@ validate_app_members:
             invoke vec.validate
             t0 := r0
             mem64[stack + frame.l18] = t0
+        // @loc app_bundle.hydro:881
             t0 = mem64[stack + frame.l18]
             if t0 ~= 0 then
+        // @loc app_bundle.hydro:882
             t0 = mem64[stack + frame.l6]
             t0 += 16
             mem64[stack + frame.e0] = t0
@@ -3472,6 +4362,7 @@ validate_app_members:
             t0 = mem32[t0 + 4]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc app_bundle.hydro:883
             t0 = mem64[stack + frame.l6]
             t0 += 20
             mem64[stack + frame.e0] = t0
@@ -3479,13 +4370,16 @@ validate_app_members:
             t0 = mem32[t0 + 8]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc app_bundle.hydro:884
             t0 = 16
             r0 := t0
             goto .ret
             end
+        // @loc app_bundle.hydro:888
             t0 = mem64[stack + frame.l6]
             t0 = mem32[t0]
             if t0 == 1 then
+        // @loc app_bundle.hydro:889
             a0 := r_s3
             a1 = mem64[stack + frame.l1]
             t0 = mem64[stack + frame.l6]
@@ -3500,13 +4394,17 @@ validate_app_members:
             a3 := t0
             invoke find_member
             t0 := r0
+            t0 = sext32(t0)
             mem64[stack + frame.l19] = t0
+        // @loc app_bundle.hydro:890
             t0 = mem64[stack + frame.l19]
             if t0 <s 0 then
+        // @loc app_bundle.hydro:891
             t0 = 18
             r0 := t0
             goto .ret
             end
+        // @loc app_bundle.hydro:893
             t0 := r_s3
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l19]
@@ -3515,8 +4413,10 @@ validate_app_members:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.l20] = t0
+        // @loc app_bundle.hydro:894
             t0 = 0
             mem64[stack + frame.l21] = t0
+        // @loc app_bundle.hydro:895
             t0 = mem64[stack + frame.l20]
             t0 = mem64[t0 + 16]
             a0 := t0
@@ -3528,36 +4428,43 @@ validate_app_members:
             invoke gexb.validate_user_gex
             t0 := r0
             mem64[stack + frame.l22] = t0
+        // @loc app_bundle.hydro:896
             t0 = mem64[stack + frame.l22]
             if t0 ~= 0 then
+        // @loc app_bundle.hydro:897
             t0 = 19
             r0 := t0
             goto .ret
             end
+        // @loc app_bundle.hydro:899
             t0 = mem64[stack + frame.l6]
             t0 += 12
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l21]
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
+        // @loc app_bundle.hydro:900
             t0 = 0
             r0 := t0
             goto .ret
             end
+        // @loc app_bundle.hydro:904
             t0 = mem64[stack + frame.l3]
             if t0 == 0 then
-                goto .L155
+                goto .L160
             end
             t0 = mem64[stack + frame.l4]
             movi @t1, 786432
             if t0 >=u t1 then
-                goto .L154
+                goto .L159
             end
-            .L155:
+            .L160:
+        // @loc app_bundle.hydro:905
             t0 = 10
             r0 := t0
             goto .ret
-            .L154:
+            .L159:
+        // @loc app_bundle.hydro:908
             a0 := r_s3
             a1 = mem64[stack + frame.l1]
             t0 = mem64[stack + frame.l6]
@@ -3572,13 +4479,17 @@ validate_app_members:
             a3 := t0
             invoke find_member
             t0 := r0
+            t0 = sext32(t0)
             mem64[stack + frame.l23] = t0
+        // @loc app_bundle.hydro:909
             t0 = mem64[stack + frame.l23]
             if t0 <s 0 then
+        // @loc app_bundle.hydro:910
             t0 = 18
             r0 := t0
             goto .ret
             end
+        // @loc app_bundle.hydro:912
             t0 := r_s3
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l23]
@@ -3587,6 +4498,7 @@ validate_app_members:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.l24] = t0
+        // @loc app_bundle.hydro:913
             t0 = mem64[stack + frame.l24]
             t0 = mem64[t0 + 16]
             a0 := t0
@@ -3596,12 +4508,14 @@ validate_app_members:
             invoke codec.utf8_validate
             t0 := r0
             if t0 ~= 0 then
-                goto .L156
+                goto .L161
             end
+        // @loc app_bundle.hydro:914
             t0 = 20
             r0 := t0
             goto .ret
-            .L156:
+            .L161:
+        // @loc app_bundle.hydro:917
             a0 := r_s3
             a1 = mem64[stack + frame.l1]
             t0 = mem64[stack + frame.l6]
@@ -3616,13 +4530,17 @@ validate_app_members:
             a3 := t0
             invoke find_member
             t0 := r0
+            t0 = sext32(t0)
             mem64[stack + frame.l25] = t0
+        // @loc app_bundle.hydro:918
             t0 = mem64[stack + frame.l25]
             if t0 <s 0 then
+        // @loc app_bundle.hydro:919
             t0 = 18
             r0 := t0
             goto .ret
             end
+        // @loc app_bundle.hydro:921
             t0 := r_s3
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l25]
@@ -3631,6 +4549,7 @@ validate_app_members:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.l26] = t0
+        // @loc app_bundle.hydro:922
             t0 = mem64[stack + frame.l26]
             t0 = mem64[t0 + 16]
             a0 := t0
@@ -3640,12 +4559,14 @@ validate_app_members:
             invoke codec.utf8_validate
             t0 := r0
             if t0 ~= 0 then
-                goto .L157
+                goto .L162
             end
+        // @loc app_bundle.hydro:923
             t0 = 20
             r0 := t0
             goto .ret
-            .L157:
+            .L162:
+        // @loc app_bundle.hydro:925
             t0 = mem64[stack + frame.l26]
             t0 = mem64[t0 + 16]
             a0 := t0
@@ -3654,23 +4575,36 @@ validate_app_members:
             a1 := t0
             a2 = mem64[stack + frame.l6]
             a3 = mem64[stack + frame.l3]
-            a4 = mem64[stack + frame.l4]
+            t0 = mem64[stack + frame.l4]
+            if_abi win64_x64
+                mov [rsp + 32], @t0
+            elseif_arch x86_64
+                mov r8, @t0
+            elseif_arch aarch64
+                mov x4, @t0
+            end
             invoke validate_uiml_with_scratch
             t0 := r0
+            t0:32 := t0:32
             mem64[stack + frame.l27] = t0
+        // @loc app_bundle.hydro:926
             t0 = mem64[stack + frame.l27]
             if t0 ~= 0 then
+        // @loc app_bundle.hydro:927
             t0 = mem64[stack + frame.l27]
             r0 := t0
             goto .ret
             end
+        // @loc app_bundle.hydro:931
             t0 = 1
             t0 = -t0
             t0 = sext32(t0)
             mem64[stack + frame.l28] = t0
+        // @loc app_bundle.hydro:932
             t0 = mem64[stack + frame.l6]
             t0 = mem8[t0 + 13]
             if t0 ~= 0 then
+        // @loc app_bundle.hydro:933
             a0 := r_s3
             a1 = mem64[stack + frame.l1]
             t0 = mem64[stack + frame.l6]
@@ -3685,24 +4619,31 @@ validate_app_members:
             a3 := t0
             invoke find_member
             t0 := r0
+            t0 = sext32(t0)
             mem64[stack + frame.l28] = t0
+        // @loc app_bundle.hydro:934
             t0 = mem64[stack + frame.l28]
             if t0 <s 0 then
+        // @loc app_bundle.hydro:935
             t0 = 18
             r0 := t0
             goto .ret
             end
             else
+        // @loc app_bundle.hydro:938
             a0 := r_s3
             a1 = mem64[stack + frame.l1]
-            addr.near @t0, _hstr_3854
+            addr.near @t0, _hstr_3902
             a2 := t0
             a3 = 9
             invoke find_member
             t0 := r0
+            t0 = sext32(t0)
             mem64[stack + frame.l28] = t0
+        // @loc app_bundle.hydro:939
             t0 = mem64[stack + frame.l28]
             if t0 >=s 0 then
+        // @loc app_bundle.hydro:940
             t0 = mem64[stack + frame.l6]
             t0 += 448
             mem64[stack + frame.e0] = t0
@@ -3711,17 +4652,21 @@ validate_app_members:
             t0 += t1
             a0 := t0
             a1 = 32
-            addr.near @t0, _hstr_3869
+            addr.near @t0, _hstr_3917
             a2 := t0
             a3 = 9
             invoke copy_field_str
-            mem64[stack + frame.l29] = r0
+            t0 := r0
+            t0:32 := t0:32
+            mem64[stack + frame.l29] = t0
+        // @loc app_bundle.hydro:941
             t0 = mem64[stack + frame.l6]
             t0 += 52
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l29]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc app_bundle.hydro:942
             t0 = mem64[stack + frame.l6]
             t0 += 13
             mem64[stack + frame.e0] = t0
@@ -3730,8 +4675,10 @@ validate_app_members:
             mem8[t1] = t0
             end
             end
+        // @loc app_bundle.hydro:946
             t0 = mem64[stack + frame.l28]
             if t0 >=s 0 then
+        // @loc app_bundle.hydro:947
             t0 := r_s3
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l28]
@@ -3740,6 +4687,7 @@ validate_app_members:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.l30] = t0
+        // @loc app_bundle.hydro:948
             t0 = mem64[stack + frame.l30]
             t0 = mem64[t0 + 16]
             a0 := t0
@@ -3749,12 +4697,14 @@ validate_app_members:
             invoke codec.utf8_validate
             t0 := r0
             if t0 ~= 0 then
-                goto .L158
+                goto .L163
             end
+        // @loc app_bundle.hydro:949
             t0 = 20
             r0 := t0
             goto .ret
-            .L158:
+            .L163:
+        // @loc app_bundle.hydro:951
             t0 = mem64[stack + frame.l30]
             t0 = mem64[t0 + 16]
             a0 := t0
@@ -3763,17 +4713,28 @@ validate_app_members:
             a1 := t0
             a2 = mem64[stack + frame.l6]
             a3 = mem64[stack + frame.l3]
-            a4 = mem64[stack + frame.l4]
+            t0 = mem64[stack + frame.l4]
+            if_abi win64_x64
+                mov [rsp + 32], @t0
+            elseif_arch x86_64
+                mov r8, @t0
+            elseif_arch aarch64
+                mov x4, @t0
+            end
             invoke validate_css_with_scratch
             t0 := r0
+            t0:32 := t0:32
             mem64[stack + frame.l31] = t0
+        // @loc app_bundle.hydro:952
             t0 = mem64[stack + frame.l31]
             if t0 ~= 0 then
+        // @loc app_bundle.hydro:953
             t0 = mem64[stack + frame.l31]
             r0 := t0
             goto .ret
             end
             end
+        // @loc app_bundle.hydro:957
             t0 = 0
             r0 := t0
         .ret:
@@ -3781,58 +4742,91 @@ validate_app_members:
         ret
     end
 
+// @hydro-local verify_app_archive buf const*u8 app_bundle.hydro 965 0 0 0 8 3
+// @hydro-local verify_app_archive len u64 app_bundle.hydro 966 0 0 8 8 3
+// @hydro-local verify_app_archive out_info *AppInfo app_bundle.hydro 967 1 0 0 8 7
+// @hydro-local verify_app_archive scratch *u8 app_bundle.hydro 968 1 1 0 8 7
+// @hydro-local verify_app_archive scratch_cap u64 app_bundle.hydro 969 1 2 0 8 7
+// @hydro-local verify_app_archive members *grd1.MemberSlice app_bundle.hydro 977 1 3 0 8 6
+// @hydro-local verify_app_archive count u32 app_bundle.hydro 978 0 0 16 4 2
+// @hydro-local verify_app_archive gerr u32 app_bundle.hydro 979 1 4 0 4 6
+// @loc app_bundle.hydro:964
 align 4
 verify_app_archive:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l0: u64, l1: u64, l6: u64, e0: u64), align 16
+        if_abi win64_x64
+            mov @t0, [rsp + 40]
+        elseif_arch x86_64
+            mov @t0, r8
+        elseif_arch aarch64
+            mov @t0, x4
+        end
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l0: u64, l1: u64, l6: u64, e0: u64), outargs 48, align 16
+            r_s2 := t0
             mem64[stack + frame.l0] = a0
             mem64[stack + frame.l1] = a1
             r_s0 := a2
             r_s1 := a3
-            r_s2 := a4
+        // @loc app_bundle.hydro:971
             if r_s0 ~= 0 then
+        // @loc app_bundle.hydro:972
             t0 := r_s0
             a0 := t0
             t0 = 480
             a1 := t0
             invoke grd1.zero_bytes
             end
+        // @loc app_bundle.hydro:974
             if r_s1 == 0 then
-                goto .L160
+                goto .L165
             end
             t0 = 16384
             movi @t1, 786432
             t0 += t1
             if r_s2 >=u t0 then
-                goto .L159
+                goto .L164
             end
-            .L160:
+            .L165:
+        // @loc app_bundle.hydro:975
             t0 = 10
             r0 := t0
             goto .ret
-            .L159:
+            .L164:
+        // @loc app_bundle.hydro:977
             t0 := r_s1
             r_s3 := t0
+        // @loc app_bundle.hydro:978
             t0 = 0
             mem64[stack + frame.l6] = t0
+        // @loc app_bundle.hydro:979
             a0 = mem64[stack + frame.l0]
             a1 = mem64[stack + frame.l1]
             a2 := r_s3
             a3 = 512
             addr_stack @t0, frame.l6
-            a4 := t0
+            if_abi win64_x64
+                mov [rsp + 32], @t0
+            elseif_arch x86_64
+                mov r8, @t0
+            elseif_arch aarch64
+                mov x4, @t0
+            end
             invoke grd1.extract_member_slices
             t0 := r0
+            t0:32 := t0:32
             r_s4 := t0
+        // @loc app_bundle.hydro:980
             if r_s4 ~= 0 then
+        // @loc app_bundle.hydro:981
             t0 := r_s4
             r0 := t0
             goto .ret
             end
+        // @loc app_bundle.hydro:983
             a0 := r_s3
             a1 = mem64[stack + frame.l6]
             a2 := r_s0
@@ -3845,29 +4839,42 @@ verify_app_archive:
             t0 := r_s2
             t1 = 16384
             t0 -= t1
-            a4 := t0
+            if_abi win64_x64
+                mov [rsp + 32], @t0
+            elseif_arch x86_64
+                mov r8, @t0
+            elseif_arch aarch64
+                mov x4, @t0
+            end
             invoke validate_app_members
         .ret:
         end
         ret
     end
 
+// @hydro-local copy_member dst *grd1.MemberSlice app_bundle.hydro 996 1 0 0 8 7
+// @hydro-local copy_member src const*grd1.MemberSlice app_bundle.hydro 996 1 1 0 8 7
+// @loc app_bundle.hydro:996
 align 4
 copy_member:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1
         frame save abi.s0, abi.s1, locals(e0: u64), align 16
             r_s0 := a0
             r_s1 := a1
+        // @loc app_bundle.hydro:997
             t0 = mem64[r_s1]
             mem64[r_s0] = t0
+        // @loc app_bundle.hydro:998
             t0 = mem64[r_s1 + 8]
             mem64[r_s0 + 8] = t0
+        // @loc app_bundle.hydro:999
             t0 = mem64[r_s1 + 16]
             mem64[r_s0 + 16] = t0
+        // @loc app_bundle.hydro:1000
             t0 = mem64[r_s1 + 24]
             mem64[r_s0 + 24] = t0
         .ret:
@@ -3875,30 +4882,57 @@ copy_member:
         ret
     end
 
+// @hydro-local pack_app_bundle params *PackAppParams app_bundle.hydro 1003 0 0 0 8 3
+// @hydro-local pack_app_bundle members const*grd1.MemberSlice app_bundle.hydro 1018 0 0 8 8 2
+// @hydro-local pack_app_bundle count u32 app_bundle.hydro 1019 0 0 16 4 2
+// @hydro-local pack_app_bundle scratch *u8 app_bundle.hydro 1020 0 0 24 8 2
+// @hydro-local pack_app_bundle scratch_cap u64 app_bundle.hydro 1021 0 0 32 8 2
+// @hydro-local pack_app_bundle info_tmp AppInfo app_bundle.hydro 1023 0 0 40 480 2
+// @hydro-local pack_app_bundle info_ptr *AppInfo app_bundle.hydro 1024 0 0 520 8 2
+// @hydro-local pack_app_bundle verr u32 app_bundle.hydro 1029 0 0 528 4 2
+// @hydro-local pack_app_bundle ordered *grd1.MemberSlice app_bundle.hydro 1044 1 1 0 8 6
+// @hydro-local pack_app_bundle out_n u32 app_bundle.hydro 1045 1 3 0 4 6
+// @hydro-local pack_app_bundle mf_idx i32 app_bundle.hydro 1047 0 0 536 4 2
+// @hydro-local pack_app_bundle ic_idx i32 app_bundle.hydro 1051 0 0 544 4 2
+// @hydro-local pack_app_bundle rest_start u32 app_bundle.hydro 1057 0 0 552 4 2
+// @hydro-local pack_app_bundle i u32 app_bundle.hydro 1058 1 4 0 4 6
+// @hydro-local pack_app_bundle k u32 app_bundle.hydro 1068 0 0 560 4 2
+// @hydro-local pack_app_bundle key grd1.MemberSlice app_bundle.hydro 1070 0 0 568 32 2
+// @hydro-local pack_app_bundle j u32 app_bundle.hydro 1072 1 0 0 4 6
+// @hydro-local pack_app_bundle prev const*grd1.MemberSlice app_bundle.hydro 1074 1 2 0 8 6
+// @hydro-local pack_app_bundle packed_len u64 app_bundle.hydro 1086 0 0 600 8 2
+// @hydro-local pack_app_bundle perr u32 app_bundle.hydro 1087 0 0 608 4 2
+// @hydro-local pack_app_bundle self_err u32 app_bundle.hydro 1093 0 0 616 4 2
+// @loc app_bundle.hydro:1003
 align 4
 pack_app_bundle:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l0: u64, l1: u64, l2: u64, l3: u64, l4: u64, l5: u8[480], l6: u64, l7: u64, l10: u64, l11: u64, l12: u64, l14: u64, l15: u8[32], l18: u64, l19: u64, l20: u64, e0: u64), align 16
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l0: u64, l1: u64, l2: u64, l3: u64, l4: u64, l5: u8[480], l6: u64, l7: u64, l10: u64, l11: u64, l12: u64, l14: u64, l15: u8[32], l18: u64, l19: u64, l20: u64, e0: u64), outargs 48, align 16
             mem64[stack + frame.l0] = a0
+        // @loc app_bundle.hydro:1004
             t0 = mem64[stack + frame.l0]
             if t0 == 0 then
+        // @loc app_bundle.hydro:1005
             t0 = 1
             r0 := t0
             goto .ret
             end
+        // @loc app_bundle.hydro:1007
             t0 = mem64[stack + frame.l0]
             t0 += 32
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc app_bundle.hydro:1008
             t0 = mem64[stack + frame.l0]
             t0 = mem64[t0 + 40]
             if t0 ~= 0 then
+        // @loc app_bundle.hydro:1009
             t0 = mem64[stack + frame.l0]
             t0 = mem64[t0 + 40]
             a0 := t0
@@ -3906,17 +4940,20 @@ pack_app_bundle:
             a1 := t0
             invoke grd1.zero_bytes
             end
+        // @loc app_bundle.hydro:1011
             t0 = mem64[stack + frame.l0]
             t0 = mem64[t0 + 16]
             if t0 == 0 then
+        // @loc app_bundle.hydro:1012
             t0 = 1
             r0 := t0
             goto .ret
             end
+        // @loc app_bundle.hydro:1014
             t0 = mem64[stack + frame.l0]
             t0 = mem64[t0 + 48]
             if t0 == 0 then
-                goto .L162
+                goto .L167
             end
             t0 = mem64[stack + frame.l0]
             t0 = mem64[t0 + 56]
@@ -3927,33 +4964,43 @@ pack_app_bundle:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
-                goto .L161
+                goto .L166
             end
-            .L162:
+            .L167:
+        // @loc app_bundle.hydro:1015
             t0 = 10
             r0 := t0
             goto .ret
-            .L161:
+            .L166:
+        // @loc app_bundle.hydro:1018
             t0 = mem64[stack + frame.l0]
             t0 = mem64[t0]
             mem64[stack + frame.l1] = t0
+        // @loc app_bundle.hydro:1019
             t0 = mem64[stack + frame.l0]
             t0 = mem32[t0 + 8]
             mem64[stack + frame.l2] = t0
+        // @loc app_bundle.hydro:1020
             t0 = mem64[stack + frame.l0]
             t0 = mem64[t0 + 48]
             mem64[stack + frame.l3] = t0
+        // @loc app_bundle.hydro:1021
             t0 = mem64[stack + frame.l0]
             t0 = mem64[t0 + 56]
             mem64[stack + frame.l4] = t0
+        // @loc app_bundle.hydro:1023
+        // @loc app_bundle.hydro:1024
             t0 = mem64[stack + frame.l0]
             t0 = mem64[t0 + 40]
             mem64[stack + frame.l6] = t0
+        // @loc app_bundle.hydro:1025
             t0 = mem64[stack + frame.l6]
             if t0 == 0 then
+        // @loc app_bundle.hydro:1026
             addr_stack @t0, frame.l5
             mem64[stack + frame.l6] = t0
             end
+        // @loc app_bundle.hydro:1029
             a0 = mem64[stack + frame.l1]
             a1 = mem64[stack + frame.l2]
             a2 = mem64[stack + frame.l6]
@@ -3966,27 +5013,41 @@ pack_app_bundle:
             t0 = mem64[stack + frame.l4]
             t1 = 16384
             t0 -= t1
-            a4 := t0
+            if_abi win64_x64
+                mov [rsp + 32], @t0
+            elseif_arch x86_64
+                mov r8, @t0
+            elseif_arch aarch64
+                mov x4, @t0
+            end
             invoke validate_app_members
             t0 := r0
+            t0:32 := t0:32
             mem64[stack + frame.l7] = t0
+        // @loc app_bundle.hydro:1036
             t0 = mem64[stack + frame.l7]
             if t0 ~= 0 then
+        // @loc app_bundle.hydro:1037
             t0 = mem64[stack + frame.l7]
             r0 := t0
             goto .ret
             end
+        // @loc app_bundle.hydro:1044
             t0 = mem64[stack + frame.l3]
             r_s1 := t0
+        // @loc app_bundle.hydro:1045
             r_s3 = 0
+        // @loc app_bundle.hydro:1047
             a0 = mem64[stack + frame.l1]
             a1 = mem64[stack + frame.l2]
-            addr.near @t0, _hstr_4193
+            addr.near @t0, _hstr_4241
             a2 := t0
             a3 = 8
             invoke find_member
             t0 := r0
+            t0 = sext32(t0)
             mem64[stack + frame.l10] = t0
+        // @loc app_bundle.hydro:1048
             t0 := r_s1
             mem64[stack + frame.e0] = t0
             t0 := r_s3
@@ -4004,8 +5065,10 @@ pack_app_bundle:
             t0 += t1
             a1 := t0
             invoke copy_member
+        // @loc app_bundle.hydro:1049
             r_s3 += 1
             r_s3:32 := r_s3:32
+        // @loc app_bundle.hydro:1051
             a0 = mem64[stack + frame.l1]
             a1 = mem64[stack + frame.l2]
             t0 = mem64[stack + frame.l6]
@@ -4020,10 +5083,13 @@ pack_app_bundle:
             a3 := t0
             invoke find_member
             t0 := r0
+            t0 = sext32(t0)
             mem64[stack + frame.l11] = t0
+        // @loc app_bundle.hydro:1052
             t0 = mem64[stack + frame.l11]
             t1 = mem64[stack + frame.l10]
             if t0 ~= t1 then
+        // @loc app_bundle.hydro:1053
             t0 := r_s1
             mem64[stack + frame.e0] = t0
             t0 := r_s3
@@ -4041,29 +5107,35 @@ pack_app_bundle:
             t0 += t1
             a1 := t0
             invoke copy_member
+        // @loc app_bundle.hydro:1054
             r_s3 += 1
             r_s3:32 := r_s3:32
             end
+        // @loc app_bundle.hydro:1057
             t0 := r_s3
             mem64[stack + frame.l12] = t0
+        // @loc app_bundle.hydro:1058
             r_s4 = 0
-            .L163:
+        // @loc app_bundle.hydro:1059
+            .L168:
             t0 = mem64[stack + frame.l2]
             if r_s4 >=u t0 then
-                goto .L164
+                goto .L169
             end
+        // @loc app_bundle.hydro:1060
             t0 := r_s4
             t0 = sext32(t0)
             t1 = mem64[stack + frame.l10]
             if t0 == t1 then
-                goto .L165
+                goto .L170
             end
             t0 := r_s4
             t0 = sext32(t0)
             t1 = mem64[stack + frame.l11]
             if t0 == t1 then
-                goto .L165
+                goto .L170
             end
+        // @loc app_bundle.hydro:1061
             t0 := r_s1
             mem64[stack + frame.e0] = t0
             t0 := r_s3
@@ -4081,22 +5153,28 @@ pack_app_bundle:
             t0 += t1
             a1 := t0
             invoke copy_member
+        // @loc app_bundle.hydro:1062
             r_s3 += 1
             r_s3:32 := r_s3:32
-            .L165:
+            .L170:
+        // @loc app_bundle.hydro:1064
             r_s4 += 1
             r_s4:32 := r_s4:32
-            goto .L163
-            .L164:
+            goto .L168
+            .L169:
+        // @loc app_bundle.hydro:1068
             t0 = mem64[stack + frame.l12]
             t0 += 1
             t0:32 := t0:32
             mem64[stack + frame.l14] = t0
-            .L166:
+        // @loc app_bundle.hydro:1069
+            .L171:
             t0 = mem64[stack + frame.l14]
             if t0 >=u r_s3 then
-                goto .L167
+                goto .L172
             end
+        // @loc app_bundle.hydro:1070
+        // @loc app_bundle.hydro:1071
             addr_stack @t0, frame.l15
             a0 := t0
             t0 := r_s1
@@ -4108,12 +5186,15 @@ pack_app_bundle:
             t0 += t1
             a1 := t0
             invoke copy_member
+        // @loc app_bundle.hydro:1072
             r_s0 = mem64[stack + frame.l14]
-            .L168:
+        // @loc app_bundle.hydro:1073
+            .L173:
             t0 = mem64[stack + frame.l12]
             if r_s0 <=u t0 then
-                goto .L169
+                goto .L174
             end
+        // @loc app_bundle.hydro:1074
             t0 := r_s1
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -4124,6 +5205,7 @@ pack_app_bundle:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             r_s2 := t0
+        // @loc app_bundle.hydro:1075
             t0 = mem64[r_s2]
             a0 := t0
             t0 = mem64[r_s2 + 8]
@@ -4136,9 +5218,12 @@ pack_app_bundle:
             a3 := t0
             invoke grd1.bytes_cmp
             t0 := r0
+            t0 = sext32(t0)
             if t0 <=s 0 then
-            goto .L169
+        // @loc app_bundle.hydro:1076
+            goto .L174
             end
+        // @loc app_bundle.hydro:1078
             t0 := r_s1
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -4158,10 +5243,12 @@ pack_app_bundle:
             t0 += t1
             a1 := t0
             invoke copy_member
+        // @loc app_bundle.hydro:1079
             r_s0 -= 1
             r_s0:32 := r_s0:32
-            goto .L168
-            .L169:
+            goto .L173
+            .L174:
+        // @loc app_bundle.hydro:1081
             t0 := r_s1
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -4173,14 +5260,17 @@ pack_app_bundle:
             addr_stack @t0, frame.l15
             a1 := t0
             invoke copy_member
+        // @loc app_bundle.hydro:1082
             t0 = mem64[stack + frame.l14]
             t0 += 1
             t0:32 := t0:32
             mem64[stack + frame.l14] = t0
-            goto .L166
-            .L167:
+            goto .L171
+            .L172:
+        // @loc app_bundle.hydro:1086
             t0 = 0
             mem64[stack + frame.l18] = t0
+        // @loc app_bundle.hydro:1087
             a0 := r_s1
             a1 := r_s3
             t0 = mem64[stack + frame.l0]
@@ -4190,38 +5280,60 @@ pack_app_bundle:
             t0 = mem64[t0 + 24]
             a3 := t0
             addr_stack @t0, frame.l18
-            a4 := t0
+            if_abi win64_x64
+                mov [rsp + 32], @t0
+            elseif_arch x86_64
+                mov r8, @t0
+            elseif_arch aarch64
+                mov x4, @t0
+            end
             invoke grd1.pack_grd1
             t0 := r0
+            t0:32 := t0:32
             mem64[stack + frame.l19] = t0
+        // @loc app_bundle.hydro:1088
             t0 = mem64[stack + frame.l19]
             if t0 ~= 0 then
+        // @loc app_bundle.hydro:1089
             t0 = mem64[stack + frame.l19]
             r0 := t0
             goto .ret
             end
+        // @loc app_bundle.hydro:1093
             t0 = mem64[stack + frame.l0]
             t0 = mem64[t0 + 16]
             a0 := t0
             a1 = mem64[stack + frame.l18]
             a2 = mem64[stack + frame.l6]
             a3 = mem64[stack + frame.l3]
-            a4 = mem64[stack + frame.l4]
+            t0 = mem64[stack + frame.l4]
+            if_abi win64_x64
+                mov [rsp + 32], @t0
+            elseif_arch x86_64
+                mov r8, @t0
+            elseif_arch aarch64
+                mov x4, @t0
+            end
             invoke verify_app_archive
             t0 := r0
+            t0:32 := t0:32
             mem64[stack + frame.l20] = t0
+        // @loc app_bundle.hydro:1094
             t0 = mem64[stack + frame.l20]
             if t0 ~= 0 then
+        // @loc app_bundle.hydro:1095
             t0 = mem64[stack + frame.l20]
             r0 := t0
             goto .ret
             end
+        // @loc app_bundle.hydro:1098
             t0 = mem64[stack + frame.l0]
             t0 += 32
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l18]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc app_bundle.hydro:1099
             t0 = 0
             r0 := t0
         .ret:
@@ -4229,40 +5341,57 @@ pack_app_bundle:
         ret
     end
 
+// @hydro-local pack_app_from_grd1 in_buf const*u8 app_bundle.hydro 1103 1 1 0 8 7
+// @hydro-local pack_app_from_grd1 in_len u64 app_bundle.hydro 1103 1 4 0 8 7
+// @hydro-local pack_app_from_grd1 params *PackAppParams app_bundle.hydro 1103 1 0 0 8 7
+// @hydro-local pack_app_from_grd1 raw_members *grd1.MemberSlice app_bundle.hydro 1117 1 2 0 8 6
+// @hydro-local pack_app_from_grd1 count u32 app_bundle.hydro 1118 0 0 0 4 2
+// @hydro-local pack_app_from_grd1 gerr u32 app_bundle.hydro 1119 1 3 0 4 6
+// @hydro-local pack_app_from_grd1 sub PackAppParams app_bundle.hydro 1123 0 0 8 64 2
+// @hydro-local pack_app_from_grd1 err u32 app_bundle.hydro 1133 0 0 72 4 2
+// @loc app_bundle.hydro:1103
 align 4
 pack_app_from_grd1:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l4: u64, l6: u8[64], l7: u64, e0: u64, e1: u64), align 16
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l4: u64, l6: u8[64], l7: u64, e0: u64, e1: u64), outargs 48, align 16
             r_s1 := a0
             r_s4 := a1
             r_s0 := a2
+        // @loc app_bundle.hydro:1104
             if r_s0 == 0 then
+        // @loc app_bundle.hydro:1105
             t0 = 1
             r0 := t0
             goto .ret
             end
+        // @loc app_bundle.hydro:1107
             t0 = 0
             mem64[r_s0 + 32] = t0
+        // @loc app_bundle.hydro:1108
             t0 = mem64[r_s0 + 40]
             if t0 ~= 0 then
+        // @loc app_bundle.hydro:1109
             t0 = mem64[r_s0 + 40]
             a0 := t0
             t0 = 480
             a1 := t0
             invoke grd1.zero_bytes
             end
+        // @loc app_bundle.hydro:1111
             if r_s1 == 0 then
+        // @loc app_bundle.hydro:1112
             t0 = 1
             r0 := t0
             goto .ret
             end
+        // @loc app_bundle.hydro:1114
             t0 = mem64[r_s0 + 48]
             if t0 == 0 then
-                goto .L171
+                goto .L176
             end
             t0 = mem64[r_s0 + 56]
             mem64[stack + frame.e0] = t0
@@ -4274,72 +5403,94 @@ pack_app_from_grd1:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
-                goto .L170
+                goto .L175
             end
-            .L171:
+            .L176:
+        // @loc app_bundle.hydro:1115
             t0 = 10
             r0 := t0
             goto .ret
-            .L170:
+            .L175:
+        // @loc app_bundle.hydro:1117
             t0 = mem64[r_s0 + 48]
             r_s2 := t0
+        // @loc app_bundle.hydro:1118
             t0 = 0
             mem64[stack + frame.l4] = t0
+        // @loc app_bundle.hydro:1119
             a0 := r_s1
             a1 := r_s4
             a2 := r_s2
             a3 = 512
             addr_stack @t0, frame.l4
-            a4 := t0
+            if_abi win64_x64
+                mov [rsp + 32], @t0
+            elseif_arch x86_64
+                mov r8, @t0
+            elseif_arch aarch64
+                mov x4, @t0
+            end
             invoke grd1.extract_member_slices
             t0 := r0
+            t0:32 := t0:32
             r_s3 := t0
+        // @loc app_bundle.hydro:1120
             if r_s3 ~= 0 then
+        // @loc app_bundle.hydro:1121
             t0 := r_s3
             r0 := t0
             goto .ret
             end
+        // @loc app_bundle.hydro:1123
+        // @loc app_bundle.hydro:1124
             addr_stack @t0, frame.l6
             mem64[stack + frame.e0] = t0
             t0 := r_s2
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc app_bundle.hydro:1125
             addr_stack @t0, frame.l6
             t0 += 8
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l4]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc app_bundle.hydro:1126
             addr_stack @t0, frame.l6
             t0 += 12
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc app_bundle.hydro:1127
             addr_stack @t0, frame.l6
             t0 += 16
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s0 + 16]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc app_bundle.hydro:1128
             addr_stack @t0, frame.l6
             t0 += 24
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s0 + 24]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc app_bundle.hydro:1129
             addr_stack @t0, frame.l6
             t0 += 32
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc app_bundle.hydro:1130
             addr_stack @t0, frame.l6
             t0 += 40
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s0 + 40]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc app_bundle.hydro:1131
             addr_stack @t0, frame.l6
             t0 += 48
             mem64[stack + frame.e0] = t0
@@ -4350,6 +5501,7 @@ pack_app_from_grd1:
             t0 += t1
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc app_bundle.hydro:1132
             addr_stack @t0, frame.l6
             t0 += 56
             mem64[stack + frame.e0] = t0
@@ -4358,14 +5510,18 @@ pack_app_from_grd1:
             t0 -= t1
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc app_bundle.hydro:1133
             addr_stack @t0, frame.l6
             a0 := t0
             invoke pack_app_bundle
             t0 := r0
+            t0:32 := t0:32
             mem64[stack + frame.l7] = t0
+        // @loc app_bundle.hydro:1134
             addr_stack @t0, frame.l6
             t0 = mem64[t0 + 32]
             mem64[r_s0 + 32] = t0
+        // @loc app_bundle.hydro:1135
             t0 = mem64[stack + frame.l7]
             r0 := t0
         .ret:
@@ -4373,34 +5529,52 @@ pack_app_from_grd1:
         ret
     end
 
+// @hydro-local append_slice dst *u8 app_bundle.hydro 1142 1 4 0 8 7
+// @hydro-local append_slice cap u64 app_bundle.hydro 1142 1 2 0 8 7
+// @hydro-local append_slice pos_ptr *u64 app_bundle.hydro 1142 1 3 0 8 7
+// @hydro-local append_slice src const*u8 app_bundle.hydro 1142 0 0 0 8 3
+// @hydro-local append_slice len u64 app_bundle.hydro 1142 1 1 0 8 7
+// @hydro-local append_slice pos u64 app_bundle.hydro 1143 1 0 0 8 6
+// @loc app_bundle.hydro:1142
 align 4
 append_slice:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
+        if_abi win64_x64
+            mov @t0, [rsp + 40]
+        elseif_arch x86_64
+            mov @t0, r8
+        elseif_arch aarch64
+            mov @t0, x4
+        end
         frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l3: u64, e0: u64), align 16
+            r_s1 := t0
             r_s4 := a0
             r_s2 := a1
             r_s3 := a2
             mem64[stack + frame.l3] = a3
-            r_s1 := a4
+        // @loc app_bundle.hydro:1143
             t0 = mem64[r_s3]
             r_s0 := t0
+        // @loc app_bundle.hydro:1144
             if r_s0 >u r_s2 then
-                goto .L173
+                goto .L178
             end
             t0 := r_s2
             t0 -= r_s0
             if r_s1 <=u t0 then
-                goto .L172
+                goto .L177
             end
-            .L173:
+            .L178:
+        // @loc app_bundle.hydro:1145
             t0 = 0
             r0 := t0
             goto .ret
-            .L172:
+            .L177:
+        // @loc app_bundle.hydro:1147
             t0 := r_s4
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -4410,9 +5584,11 @@ append_slice:
             a1 = mem64[stack + frame.l3]
             a2 := r_s1
             invoke grd1.copy_bytes
+        // @loc app_bundle.hydro:1148
             t0 := r_s0
             t0 += r_s1
             mem64[r_s3] = t0
+        // @loc app_bundle.hydro:1149
             t0 = 1
             r0 := t0
         .ret:
@@ -4420,141 +5596,203 @@ append_slice:
         ret
     end
 
+// @hydro-local append_cstr dst *u8 app_bundle.hydro 1152 1 2 0 8 7
+// @hydro-local append_cstr cap u64 app_bundle.hydro 1152 1 3 0 8 7
+// @hydro-local append_cstr pos_ptr *u64 app_bundle.hydro 1152 1 4 0 8 7
+// @hydro-local append_cstr src const*u8 app_bundle.hydro 1152 1 1 0 8 7
+// @hydro-local append_cstr n u64 app_bundle.hydro 1153 1 0 0 8 6
+// @loc app_bundle.hydro:1152
 align 4
 append_cstr:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64), align 16
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, outargs 48, align 16
             r_s2 := a0
             r_s3 := a1
             r_s4 := a2
             r_s1 := a3
+        // @loc app_bundle.hydro:1153
             r_s0 = 0
-            .L174:
-            t0 := r_s1
-            mem64[stack + frame.e0] = t0
-            t0 := r_s0
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            t0 = mem8[t0]
+        // @loc app_bundle.hydro:1154
+            .L179:
+            t0 = mem8[r_s1 + r_s0]
             if t0 == 0 then
-                goto .L175
+                goto .L180
             end
             r_s0 += 1
-            goto .L174
-            .L175:
+            goto .L179
+            .L180:
+        // @loc app_bundle.hydro:1155
             a0 := r_s2
             a1 := r_s3
             a2 := r_s4
             a3 := r_s1
-            a4 := r_s0
+            t0 := r_s0
+            if_abi win64_x64
+                mov [rsp + 32], @t0
+            elseif_arch x86_64
+                mov r8, @t0
+            elseif_arch aarch64
+                mov x4, @t0
+            end
             invoke append_slice
         .ret:
         end
         ret
     end
 
+// @hydro-local scaffold_kahlua_app params *ScaffoldAppParams app_bundle.hydro 1158 1 2 0 8 7
+// @hydro-local scaffold_kahlua_app name const*u8 app_bundle.hydro 1169 1 3 0 8 6
+// @hydro-local scaffold_kahlua_app name_len u64 app_bundle.hydro 1170 1 4 0 8 6
+// @hydro-local scaffold_kahlua_app ident const*u8 app_bundle.hydro 1171 0 0 0 8 2
+// @hydro-local scaffold_kahlua_app ident_len u64 app_bundle.hydro 1172 0 0 8 8 2
+// @hydro-local scaffold_kahlua_app cat_ptr const*u8 app_bundle.hydro 1181 0 0 16 8 2
+// @hydro-local scaffold_kahlua_app cat_n u64 app_bundle.hydro 1182 0 0 24 8 2
+// @hydro-local scaffold_kahlua_app scratch *u8 app_bundle.hydro 1191 0 0 32 8 2
+// @hydro-local scaffold_kahlua_app scratch_cap u64 app_bundle.hydro 1192 0 0 40 8 2
+// @hydro-local scaffold_kahlua_app stage *u8 app_bundle.hydro 1197 1 0 0 8 6
+// @hydro-local scaffold_kahlua_app stage_cap u64 app_bundle.hydro 1198 1 1 0 8 6
+// @hydro-local scaffold_kahlua_app pos u64 app_bundle.hydro 1199 0 0 48 8 2
+// @hydro-local scaffold_kahlua_app toml_start u64 app_bundle.hydro 1202 0 0 56 8 2
+// @hydro-local scaffold_kahlua_app toml_len u64 app_bundle.hydro 1214 0 0 64 8 2
+// @hydro-local scaffold_kahlua_app icon_start u64 app_bundle.hydro 1217 0 0 72 8 2
+// @hydro-local scaffold_kahlua_app icon_len u64 app_bundle.hydro 1226 0 0 80 8 2
+// @hydro-local scaffold_kahlua_app view_start u64 app_bundle.hydro 1229 0 0 88 8 2
+// @hydro-local scaffold_kahlua_app view_len u64 app_bundle.hydro 1242 0 0 96 8 2
+// @hydro-local scaffold_kahlua_app css_start u64 app_bundle.hydro 1245 0 0 104 8 2
+// @hydro-local scaffold_kahlua_app css_len u64 app_bundle.hydro 1255 0 0 112 8 2
+// @hydro-local scaffold_kahlua_app lua_start u64 app_bundle.hydro 1258 0 0 120 8 2
+// @hydro-local scaffold_kahlua_app lua_len u64 app_bundle.hydro 1265 0 0 128 8 2
+// @hydro-local scaffold_kahlua_app members [5]grd1.MemberSlice app_bundle.hydro 1268 0 0 136 160 2
+// @hydro-local scaffold_kahlua_app pp PackAppParams app_bundle.hydro 1294 0 0 296 64 2
+// @hydro-local scaffold_kahlua_app perr u32 app_bundle.hydro 1305 0 0 360 4 2
+// @loc app_bundle.hydro:1158
 align 4
 scaffold_kahlua_app:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l3: u64, l4: u64, l5: u64, l6: u64, l7: u64, l8: u64, l11: u64, l12: u64, l13: u64, l14: u64, l15: u64, l16: u64, l17: u64, l18: u64, l19: u64, l20: u64, l21: u64, l22: u8[160], l23: u8[64], l24: u64, e0: u64, e1: u64), align 16
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l3: u64, l4: u64, l5: u64, l6: u64, l7: u64, l8: u64, l11: u64, l12: u64, l13: u64, l14: u64, l15: u64, l16: u64, l17: u64, l18: u64, l19: u64, l20: u64, l21: u64, l22: u8[160], l23: u8[64], l24: u64, e0: u64, e1: u64), outargs 48, align 16
             r_s2 := a0
+        // @loc app_bundle.hydro:1159
             if r_s2 == 0 then
+        // @loc app_bundle.hydro:1160
             t0 = 1
             r0 := t0
             goto .ret
             end
+        // @loc app_bundle.hydro:1162
             t0 = 0
             mem64[r_s2 + 64] = t0
+        // @loc app_bundle.hydro:1163
             t0 = mem64[r_s2 + 72]
             if t0 ~= 0 then
+        // @loc app_bundle.hydro:1164
             t0 = mem64[r_s2 + 72]
             a0 := t0
             t0 = 480
             a1 := t0
             invoke grd1.zero_bytes
             end
+        // @loc app_bundle.hydro:1166
             t0 = mem64[r_s2 + 48]
             if t0 == 0 then
+        // @loc app_bundle.hydro:1167
             t0 = 1
             r0 := t0
             goto .ret
             end
+        // @loc app_bundle.hydro:1169
             t0 = mem64[r_s2]
             r_s3 := t0
+        // @loc app_bundle.hydro:1170
             t0 = mem64[r_s2 + 8]
             r_s4 := t0
+        // @loc app_bundle.hydro:1171
             t0 = mem64[r_s2 + 16]
             mem64[stack + frame.l3] = t0
+        // @loc app_bundle.hydro:1172
             t0 = mem64[r_s2 + 24]
             mem64[stack + frame.l4] = t0
+        // @loc app_bundle.hydro:1174
             a0 := r_s3
             a1 := r_s4
             a2 = 48
             invoke is_safe_template_text
             t0 := r0
             if t0 ~= 0 then
-                goto .L176
+                goto .L181
             end
+        // @loc app_bundle.hydro:1175
             t0 = 12
             r0 := t0
             goto .ret
-            .L176:
+            .L181:
+        // @loc app_bundle.hydro:1177
             a0 = mem64[stack + frame.l3]
             a1 = mem64[stack + frame.l4]
             invoke validate_identifier
             t0 := r0
             if t0 ~= 0 then
-                goto .L177
+                goto .L182
             end
+        // @loc app_bundle.hydro:1178
             t0 = 14
             r0 := t0
             goto .ret
-            .L177:
+            .L182:
+        // @loc app_bundle.hydro:1181
             t0 = mem64[r_s2 + 32]
             mem64[stack + frame.l5] = t0
+        // @loc app_bundle.hydro:1182
             t0 = mem64[r_s2 + 40]
             mem64[stack + frame.l6] = t0
+        // @loc app_bundle.hydro:1183
             t0 = mem64[stack + frame.l5]
             if t0 == 0 then
-                goto .L179
+                goto .L184
             end
             t0 = mem64[stack + frame.l6]
             if t0 ~= 0 then
-                goto .L178
+                goto .L183
             end
-            .L179:
-            addr.near @t0, _hstr_4794
+            .L184:
+        // @loc app_bundle.hydro:1184
+            addr.near @t0, _hstr_4842
             mem64[stack + frame.l5] = t0
+        // @loc app_bundle.hydro:1185
             t0 = 11
             mem64[stack + frame.l6] = t0
-            .L178:
+            .L183:
+        // @loc app_bundle.hydro:1187
             a0 = mem64[stack + frame.l5]
             a1 = mem64[stack + frame.l6]
             a2 = 24
             invoke is_safe_template_text
             t0 := r0
             if t0 ~= 0 then
-                goto .L180
+                goto .L185
             end
+        // @loc app_bundle.hydro:1188
             t0 = 12
             r0 := t0
             goto .ret
-            .L180:
+            .L185:
+        // @loc app_bundle.hydro:1191
             t0 = mem64[r_s2 + 80]
             mem64[stack + frame.l7] = t0
+        // @loc app_bundle.hydro:1192
             t0 = mem64[r_s2 + 88]
             mem64[stack + frame.l8] = t0
+        // @loc app_bundle.hydro:1193
             t0 = mem64[stack + frame.l7]
             if t0 == 0 then
-                goto .L182
+                goto .L187
             end
             t0 = mem64[stack + frame.l8]
             mem64[stack + frame.e0] = t0
@@ -4566,101 +5804,32 @@ scaffold_kahlua_app:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
-                goto .L181
-            end
-            .L182:
-            t0 = 10
-            r0 := t0
-            goto .ret
-            .L181:
-            r_s0 = mem64[stack + frame.l7]
-            r_s1 = 16384
-            t0 = 0
-            mem64[stack + frame.l11] = t0
-            t0 = mem64[stack + frame.l11]
-            mem64[stack + frame.l12] = t0
-            a0 := r_s0
-            a1 := r_s1
-            addr_stack @t0, frame.l11
-            a2 := t0
-            addr.near @t0, _hstr_4854
-            a3 := t0
-            invoke append_cstr
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L183
-            end
-            t0 = 10
-            r0 := t0
-            goto .ret
-            .L183:
-            a0 := r_s0
-            a1 := r_s1
-            addr_stack @t0, frame.l11
-            a2 := t0
-            a3 := r_s3
-            a4 := r_s4
-            invoke append_slice
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L184
-            end
-            t0 = 10
-            r0 := t0
-            goto .ret
-            .L184:
-            a0 := r_s0
-            a1 := r_s1
-            addr_stack @t0, frame.l11
-            a2 := t0
-            addr.near @t0, _hstr_4881
-            a3 := t0
-            invoke append_cstr
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L185
-            end
-            t0 = 10
-            r0 := t0
-            goto .ret
-            .L185:
-            a0 := r_s0
-            a1 := r_s1
-            addr_stack @t0, frame.l11
-            a2 := t0
-            a3 = mem64[stack + frame.l3]
-            a4 = mem64[stack + frame.l4]
-            invoke append_slice
-            t0 := r0
-            if t0 ~= 0 then
                 goto .L186
             end
+            .L187:
+        // @loc app_bundle.hydro:1194
             t0 = 10
             r0 := t0
             goto .ret
             .L186:
+        // @loc app_bundle.hydro:1197
+            r_s0 = mem64[stack + frame.l7]
+        // @loc app_bundle.hydro:1198
+            r_s1 = 16384
+        // @loc app_bundle.hydro:1199
+            t0 = 0
+            mem64[stack + frame.l11] = t0
+        // @loc app_bundle.hydro:1202
+            t0 = mem64[stack + frame.l11]
+            mem64[stack + frame.l12] = t0
+        // @loc app_bundle.hydro:1203
             a0 := r_s0
             a1 := r_s1
             addr_stack @t0, frame.l11
             a2 := t0
-            addr.near @t0, _hstr_4908
+            addr.near @t0, _hstr_4902
             a3 := t0
             invoke append_cstr
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L187
-            end
-            t0 = 10
-            r0 := t0
-            goto .ret
-            .L187:
-            a0 := r_s0
-            a1 := r_s1
-            addr_stack @t0, frame.l11
-            a2 := t0
-            a3 := r_s3
-            a4 := r_s4
-            invoke append_slice
             t0 := r0
             if t0 ~= 0 then
                 goto .L188
@@ -4669,13 +5838,21 @@ scaffold_kahlua_app:
             r0 := t0
             goto .ret
             .L188:
+        // @loc app_bundle.hydro:1204
             a0 := r_s0
             a1 := r_s1
             addr_stack @t0, frame.l11
             a2 := t0
-            addr.near @t0, _hstr_4935
-            a3 := t0
-            invoke append_cstr
+            a3 := r_s3
+            t0 := r_s4
+            if_abi win64_x64
+                mov [rsp + 32], @t0
+            elseif_arch x86_64
+                mov r8, @t0
+            elseif_arch aarch64
+                mov x4, @t0
+            end
+            invoke append_slice
             t0 := r0
             if t0 ~= 0 then
                 goto .L189
@@ -4684,13 +5861,14 @@ scaffold_kahlua_app:
             r0 := t0
             goto .ret
             .L189:
+        // @loc app_bundle.hydro:1205
             a0 := r_s0
             a1 := r_s1
             addr_stack @t0, frame.l11
             a2 := t0
-            a3 = mem64[stack + frame.l5]
-            a4 = mem64[stack + frame.l6]
-            invoke append_slice
+            addr.near @t0, _hstr_4929
+            a3 := t0
+            invoke append_cstr
             t0 := r0
             if t0 ~= 0 then
                 goto .L190
@@ -4699,13 +5877,21 @@ scaffold_kahlua_app:
             r0 := t0
             goto .ret
             .L190:
+        // @loc app_bundle.hydro:1206
             a0 := r_s0
             a1 := r_s1
             addr_stack @t0, frame.l11
             a2 := t0
-            addr.near @t0, _hstr_4962
-            a3 := t0
-            invoke append_cstr
+            a3 = mem64[stack + frame.l3]
+            t0 = mem64[stack + frame.l4]
+            if_abi win64_x64
+                mov [rsp + 32], @t0
+            elseif_arch x86_64
+                mov r8, @t0
+            elseif_arch aarch64
+                mov x4, @t0
+            end
+            invoke append_slice
             t0 := r0
             if t0 ~= 0 then
                 goto .L191
@@ -4714,17 +5900,12 @@ scaffold_kahlua_app:
             r0 := t0
             goto .ret
             .L191:
-            t0 = mem64[stack + frame.l11]
-            t1 = mem64[stack + frame.l12]
-            t0 -= t1
-            mem64[stack + frame.l13] = t0
-            t0 = mem64[stack + frame.l11]
-            mem64[stack + frame.l14] = t0
+        // @loc app_bundle.hydro:1207
             a0 := r_s0
             a1 := r_s1
             addr_stack @t0, frame.l11
             a2 := t0
-            addr.near @t0, _hstr_4983
+            addr.near @t0, _hstr_4956
             a3 := t0
             invoke append_cstr
             t0 := r0
@@ -4735,13 +5916,21 @@ scaffold_kahlua_app:
             r0 := t0
             goto .ret
             .L192:
+        // @loc app_bundle.hydro:1208
             a0 := r_s0
             a1 := r_s1
             addr_stack @t0, frame.l11
             a2 := t0
-            addr.near @t0, _hstr_4996
-            a3 := t0
-            invoke append_cstr
+            a3 := r_s3
+            t0 := r_s4
+            if_abi win64_x64
+                mov [rsp + 32], @t0
+            elseif_arch x86_64
+                mov r8, @t0
+            elseif_arch aarch64
+                mov x4, @t0
+            end
+            invoke append_slice
             t0 := r0
             if t0 ~= 0 then
                 goto .L193
@@ -4750,11 +5939,12 @@ scaffold_kahlua_app:
             r0 := t0
             goto .ret
             .L193:
+        // @loc app_bundle.hydro:1209
             a0 := r_s0
             a1 := r_s1
             addr_stack @t0, frame.l11
             a2 := t0
-            addr.near @t0, _hstr_5009
+            addr.near @t0, _hstr_4983
             a3 := t0
             invoke append_cstr
             t0 := r0
@@ -4765,13 +5955,21 @@ scaffold_kahlua_app:
             r0 := t0
             goto .ret
             .L194:
+        // @loc app_bundle.hydro:1210
             a0 := r_s0
             a1 := r_s1
             addr_stack @t0, frame.l11
             a2 := t0
-            addr.near @t0, _hstr_5022
-            a3 := t0
-            invoke append_cstr
+            a3 = mem64[stack + frame.l5]
+            t0 = mem64[stack + frame.l6]
+            if_abi win64_x64
+                mov [rsp + 32], @t0
+            elseif_arch x86_64
+                mov r8, @t0
+            elseif_arch aarch64
+                mov x4, @t0
+            end
+            invoke append_slice
             t0 := r0
             if t0 ~= 0 then
                 goto .L195
@@ -4780,26 +5978,37 @@ scaffold_kahlua_app:
             r0 := t0
             goto .ret
             .L195:
+        // @loc app_bundle.hydro:1211
             a0 := r_s0
             a1 := r_s1
             addr_stack @t0, frame.l11
             a2 := t0
-            addr.near @t0, _hstr_5035
+            addr.near @t0, _hstr_5010
             a3 := t0
             invoke append_cstr
             t0 := r0
             if t0 ~= 0 then
                 goto .L196
             end
+        // @loc app_bundle.hydro:1212
             t0 = 10
             r0 := t0
             goto .ret
             .L196:
+        // @loc app_bundle.hydro:1214
+            t0 = mem64[stack + frame.l11]
+            t1 = mem64[stack + frame.l12]
+            t0 -= t1
+            mem64[stack + frame.l13] = t0
+        // @loc app_bundle.hydro:1217
+            t0 = mem64[stack + frame.l11]
+            mem64[stack + frame.l14] = t0
+        // @loc app_bundle.hydro:1218
             a0 := r_s0
             a1 := r_s1
             addr_stack @t0, frame.l11
             a2 := t0
-            addr.near @t0, _hstr_5048
+            addr.near @t0, _hstr_5031
             a3 := t0
             invoke append_cstr
             t0 := r0
@@ -4810,11 +6019,12 @@ scaffold_kahlua_app:
             r0 := t0
             goto .ret
             .L197:
+        // @loc app_bundle.hydro:1219
             a0 := r_s0
             a1 := r_s1
             addr_stack @t0, frame.l11
             a2 := t0
-            addr.near @t0, _hstr_5061
+            addr.near @t0, _hstr_5044
             a3 := t0
             invoke append_cstr
             t0 := r0
@@ -4825,11 +6035,12 @@ scaffold_kahlua_app:
             r0 := t0
             goto .ret
             .L198:
+        // @loc app_bundle.hydro:1220
             a0 := r_s0
             a1 := r_s1
             addr_stack @t0, frame.l11
             a2 := t0
-            addr.near @t0, _hstr_5074
+            addr.near @t0, _hstr_5057
             a3 := t0
             invoke append_cstr
             t0 := r0
@@ -4840,17 +6051,12 @@ scaffold_kahlua_app:
             r0 := t0
             goto .ret
             .L199:
-            t0 = mem64[stack + frame.l11]
-            t1 = mem64[stack + frame.l14]
-            t0 -= t1
-            mem64[stack + frame.l15] = t0
-            t0 = mem64[stack + frame.l11]
-            mem64[stack + frame.l16] = t0
+        // @loc app_bundle.hydro:1221
             a0 := r_s0
             a1 := r_s1
             addr_stack @t0, frame.l11
             a2 := t0
-            addr.near @t0, _hstr_5095
+            addr.near @t0, _hstr_5070
             a3 := t0
             invoke append_cstr
             t0 := r0
@@ -4861,13 +6067,14 @@ scaffold_kahlua_app:
             r0 := t0
             goto .ret
             .L200:
+        // @loc app_bundle.hydro:1222
             a0 := r_s0
             a1 := r_s1
             addr_stack @t0, frame.l11
             a2 := t0
-            a3 := r_s3
-            a4 := r_s4
-            invoke append_slice
+            addr.near @t0, _hstr_5083
+            a3 := t0
+            invoke append_cstr
             t0 := r0
             if t0 ~= 0 then
                 goto .L201
@@ -4876,11 +6083,12 @@ scaffold_kahlua_app:
             r0 := t0
             goto .ret
             .L201:
+        // @loc app_bundle.hydro:1223
             a0 := r_s0
             a1 := r_s1
             addr_stack @t0, frame.l11
             a2 := t0
-            addr.near @t0, _hstr_5122
+            addr.near @t0, _hstr_5096
             a3 := t0
             invoke append_cstr
             t0 := r0
@@ -4891,11 +6099,12 @@ scaffold_kahlua_app:
             r0 := t0
             goto .ret
             .L202:
+        // @loc app_bundle.hydro:1224
             a0 := r_s0
             a1 := r_s1
             addr_stack @t0, frame.l11
             a2 := t0
-            addr.near @t0, _hstr_5135
+            addr.near @t0, _hstr_5109
             a3 := t0
             invoke append_cstr
             t0 := r0
@@ -4906,13 +6115,14 @@ scaffold_kahlua_app:
             r0 := t0
             goto .ret
             .L203:
+        // @loc app_bundle.hydro:1225
             a0 := r_s0
             a1 := r_s1
             addr_stack @t0, frame.l11
             a2 := t0
-            a3 := r_s3
-            a4 := r_s4
-            invoke append_slice
+            addr.near @t0, _hstr_5122
+            a3 := t0
+            invoke append_cstr
             t0 := r0
             if t0 ~= 0 then
                 goto .L204
@@ -4921,11 +6131,20 @@ scaffold_kahlua_app:
             r0 := t0
             goto .ret
             .L204:
+        // @loc app_bundle.hydro:1226
+            t0 = mem64[stack + frame.l11]
+            t1 = mem64[stack + frame.l14]
+            t0 -= t1
+            mem64[stack + frame.l15] = t0
+        // @loc app_bundle.hydro:1229
+            t0 = mem64[stack + frame.l11]
+            mem64[stack + frame.l16] = t0
+        // @loc app_bundle.hydro:1230
             a0 := r_s0
             a1 := r_s1
             addr_stack @t0, frame.l11
             a2 := t0
-            addr.near @t0, _hstr_5162
+            addr.near @t0, _hstr_5143
             a3 := t0
             invoke append_cstr
             t0 := r0
@@ -4936,13 +6155,21 @@ scaffold_kahlua_app:
             r0 := t0
             goto .ret
             .L205:
+        // @loc app_bundle.hydro:1231
             a0 := r_s0
             a1 := r_s1
             addr_stack @t0, frame.l11
             a2 := t0
-            addr.near @t0, _hstr_5175
-            a3 := t0
-            invoke append_cstr
+            a3 := r_s3
+            t0 := r_s4
+            if_abi win64_x64
+                mov [rsp + 32], @t0
+            elseif_arch x86_64
+                mov r8, @t0
+            elseif_arch aarch64
+                mov x4, @t0
+            end
+            invoke append_slice
             t0 := r0
             if t0 ~= 0 then
                 goto .L206
@@ -4951,13 +6178,14 @@ scaffold_kahlua_app:
             r0 := t0
             goto .ret
             .L206:
+        // @loc app_bundle.hydro:1232
             a0 := r_s0
             a1 := r_s1
             addr_stack @t0, frame.l11
             a2 := t0
-            a3 := r_s3
-            a4 := r_s4
-            invoke append_slice
+            addr.near @t0, _hstr_5170
+            a3 := t0
+            invoke append_cstr
             t0 := r0
             if t0 ~= 0 then
                 goto .L207
@@ -4966,11 +6194,12 @@ scaffold_kahlua_app:
             r0 := t0
             goto .ret
             .L207:
+        // @loc app_bundle.hydro:1233
             a0 := r_s0
             a1 := r_s1
             addr_stack @t0, frame.l11
             a2 := t0
-            addr.near @t0, _hstr_5202
+            addr.near @t0, _hstr_5183
             a3 := t0
             invoke append_cstr
             t0 := r0
@@ -4981,13 +6210,21 @@ scaffold_kahlua_app:
             r0 := t0
             goto .ret
             .L208:
+        // @loc app_bundle.hydro:1234
             a0 := r_s0
             a1 := r_s1
             addr_stack @t0, frame.l11
             a2 := t0
-            addr.near @t0, _hstr_5215
-            a3 := t0
-            invoke append_cstr
+            a3 := r_s3
+            t0 := r_s4
+            if_abi win64_x64
+                mov [rsp + 32], @t0
+            elseif_arch x86_64
+                mov r8, @t0
+            elseif_arch aarch64
+                mov x4, @t0
+            end
+            invoke append_slice
             t0 := r0
             if t0 ~= 0 then
                 goto .L209
@@ -4996,11 +6233,12 @@ scaffold_kahlua_app:
             r0 := t0
             goto .ret
             .L209:
+        // @loc app_bundle.hydro:1235
             a0 := r_s0
             a1 := r_s1
             addr_stack @t0, frame.l11
             a2 := t0
-            addr.near @t0, _hstr_5228
+            addr.near @t0, _hstr_5210
             a3 := t0
             invoke append_cstr
             t0 := r0
@@ -5011,11 +6249,12 @@ scaffold_kahlua_app:
             r0 := t0
             goto .ret
             .L210:
+        // @loc app_bundle.hydro:1236
             a0 := r_s0
             a1 := r_s1
             addr_stack @t0, frame.l11
             a2 := t0
-            addr.near @t0, _hstr_5241
+            addr.near @t0, _hstr_5223
             a3 := t0
             invoke append_cstr
             t0 := r0
@@ -5026,19 +6265,21 @@ scaffold_kahlua_app:
             r0 := t0
             goto .ret
             .L211:
-            t0 = mem64[stack + frame.l11]
-            t1 = mem64[stack + frame.l16]
-            t0 -= t1
-            mem64[stack + frame.l17] = t0
-            t0 = mem64[stack + frame.l11]
-            mem64[stack + frame.l18] = t0
+        // @loc app_bundle.hydro:1237
             a0 := r_s0
             a1 := r_s1
             addr_stack @t0, frame.l11
             a2 := t0
-            addr.near @t0, _hstr_5262
-            a3 := t0
-            invoke append_cstr
+            a3 := r_s3
+            t0 := r_s4
+            if_abi win64_x64
+                mov [rsp + 32], @t0
+            elseif_arch x86_64
+                mov r8, @t0
+            elseif_arch aarch64
+                mov x4, @t0
+            end
+            invoke append_slice
             t0 := r0
             if t0 ~= 0 then
                 goto .L212
@@ -5047,11 +6288,12 @@ scaffold_kahlua_app:
             r0 := t0
             goto .ret
             .L212:
+        // @loc app_bundle.hydro:1238
             a0 := r_s0
             a1 := r_s1
             addr_stack @t0, frame.l11
             a2 := t0
-            addr.near @t0, _hstr_5275
+            addr.near @t0, _hstr_5250
             a3 := t0
             invoke append_cstr
             t0 := r0
@@ -5062,11 +6304,12 @@ scaffold_kahlua_app:
             r0 := t0
             goto .ret
             .L213:
+        // @loc app_bundle.hydro:1239
             a0 := r_s0
             a1 := r_s1
             addr_stack @t0, frame.l11
             a2 := t0
-            addr.near @t0, _hstr_5288
+            addr.near @t0, _hstr_5263
             a3 := t0
             invoke append_cstr
             t0 := r0
@@ -5077,11 +6320,12 @@ scaffold_kahlua_app:
             r0 := t0
             goto .ret
             .L214:
+        // @loc app_bundle.hydro:1240
             a0 := r_s0
             a1 := r_s1
             addr_stack @t0, frame.l11
             a2 := t0
-            addr.near @t0, _hstr_5301
+            addr.near @t0, _hstr_5276
             a3 := t0
             invoke append_cstr
             t0 := r0
@@ -5092,11 +6336,12 @@ scaffold_kahlua_app:
             r0 := t0
             goto .ret
             .L215:
+        // @loc app_bundle.hydro:1241
             a0 := r_s0
             a1 := r_s1
             addr_stack @t0, frame.l11
             a2 := t0
-            addr.near @t0, _hstr_5314
+            addr.near @t0, _hstr_5289
             a3 := t0
             invoke append_cstr
             t0 := r0
@@ -5107,11 +6352,20 @@ scaffold_kahlua_app:
             r0 := t0
             goto .ret
             .L216:
+        // @loc app_bundle.hydro:1242
+            t0 = mem64[stack + frame.l11]
+            t1 = mem64[stack + frame.l16]
+            t0 -= t1
+            mem64[stack + frame.l17] = t0
+        // @loc app_bundle.hydro:1245
+            t0 = mem64[stack + frame.l11]
+            mem64[stack + frame.l18] = t0
+        // @loc app_bundle.hydro:1246
             a0 := r_s0
             a1 := r_s1
             addr_stack @t0, frame.l11
             a2 := t0
-            addr.near @t0, _hstr_5327
+            addr.near @t0, _hstr_5310
             a3 := t0
             invoke append_cstr
             t0 := r0
@@ -5122,11 +6376,12 @@ scaffold_kahlua_app:
             r0 := t0
             goto .ret
             .L217:
+        // @loc app_bundle.hydro:1247
             a0 := r_s0
             a1 := r_s1
             addr_stack @t0, frame.l11
             a2 := t0
-            addr.near @t0, _hstr_5340
+            addr.near @t0, _hstr_5323
             a3 := t0
             invoke append_cstr
             t0 := r0
@@ -5137,11 +6392,12 @@ scaffold_kahlua_app:
             r0 := t0
             goto .ret
             .L218:
+        // @loc app_bundle.hydro:1248
             a0 := r_s0
             a1 := r_s1
             addr_stack @t0, frame.l11
             a2 := t0
-            addr.near @t0, _hstr_5353
+            addr.near @t0, _hstr_5336
             a3 := t0
             invoke append_cstr
             t0 := r0
@@ -5152,11 +6408,12 @@ scaffold_kahlua_app:
             r0 := t0
             goto .ret
             .L219:
+        // @loc app_bundle.hydro:1249
             a0 := r_s0
             a1 := r_s1
             addr_stack @t0, frame.l11
             a2 := t0
-            addr.near @t0, _hstr_5366
+            addr.near @t0, _hstr_5349
             a3 := t0
             invoke append_cstr
             t0 := r0
@@ -5167,17 +6424,12 @@ scaffold_kahlua_app:
             r0 := t0
             goto .ret
             .L220:
-            t0 = mem64[stack + frame.l11]
-            t1 = mem64[stack + frame.l18]
-            t0 -= t1
-            mem64[stack + frame.l19] = t0
-            t0 = mem64[stack + frame.l11]
-            mem64[stack + frame.l20] = t0
+        // @loc app_bundle.hydro:1250
             a0 := r_s0
             a1 := r_s1
             addr_stack @t0, frame.l11
             a2 := t0
-            addr.near @t0, _hstr_5387
+            addr.near @t0, _hstr_5362
             a3 := t0
             invoke append_cstr
             t0 := r0
@@ -5188,13 +6440,14 @@ scaffold_kahlua_app:
             r0 := t0
             goto .ret
             .L221:
+        // @loc app_bundle.hydro:1251
             a0 := r_s0
             a1 := r_s1
             addr_stack @t0, frame.l11
             a2 := t0
-            a3 := r_s3
-            a4 := r_s4
-            invoke append_slice
+            addr.near @t0, _hstr_5375
+            a3 := t0
+            invoke append_cstr
             t0 := r0
             if t0 ~= 0 then
                 goto .L222
@@ -5203,11 +6456,12 @@ scaffold_kahlua_app:
             r0 := t0
             goto .ret
             .L222:
+        // @loc app_bundle.hydro:1252
             a0 := r_s0
             a1 := r_s1
             addr_stack @t0, frame.l11
             a2 := t0
-            addr.near @t0, _hstr_5414
+            addr.near @t0, _hstr_5388
             a3 := t0
             invoke append_cstr
             t0 := r0
@@ -5218,11 +6472,12 @@ scaffold_kahlua_app:
             r0 := t0
             goto .ret
             .L223:
+        // @loc app_bundle.hydro:1253
             a0 := r_s0
             a1 := r_s1
             addr_stack @t0, frame.l11
             a2 := t0
-            addr.near @t0, _hstr_5427
+            addr.near @t0, _hstr_5401
             a3 := t0
             invoke append_cstr
             t0 := r0
@@ -5233,11 +6488,12 @@ scaffold_kahlua_app:
             r0 := t0
             goto .ret
             .L224:
+        // @loc app_bundle.hydro:1254
             a0 := r_s0
             a1 := r_s1
             addr_stack @t0, frame.l11
             a2 := t0
-            addr.near @t0, _hstr_5440
+            addr.near @t0, _hstr_5414
             a3 := t0
             invoke append_cstr
             t0 := r0
@@ -5248,11 +6504,20 @@ scaffold_kahlua_app:
             r0 := t0
             goto .ret
             .L225:
+        // @loc app_bundle.hydro:1255
+            t0 = mem64[stack + frame.l11]
+            t1 = mem64[stack + frame.l18]
+            t0 -= t1
+            mem64[stack + frame.l19] = t0
+        // @loc app_bundle.hydro:1258
+            t0 = mem64[stack + frame.l11]
+            mem64[stack + frame.l20] = t0
+        // @loc app_bundle.hydro:1259
             a0 := r_s0
             a1 := r_s1
             addr_stack @t0, frame.l11
             a2 := t0
-            addr.near @t0, _hstr_5453
+            addr.near @t0, _hstr_5435
             a3 := t0
             invoke append_cstr
             t0 := r0
@@ -5263,10 +6528,100 @@ scaffold_kahlua_app:
             r0 := t0
             goto .ret
             .L226:
+        // @loc app_bundle.hydro:1260
+            a0 := r_s0
+            a1 := r_s1
+            addr_stack @t0, frame.l11
+            a2 := t0
+            a3 := r_s3
+            t0 := r_s4
+            if_abi win64_x64
+                mov [rsp + 32], @t0
+            elseif_arch x86_64
+                mov r8, @t0
+            elseif_arch aarch64
+                mov x4, @t0
+            end
+            invoke append_slice
+            t0 := r0
+            if t0 ~= 0 then
+                goto .L227
+            end
+            t0 = 10
+            r0 := t0
+            goto .ret
+            .L227:
+        // @loc app_bundle.hydro:1261
+            a0 := r_s0
+            a1 := r_s1
+            addr_stack @t0, frame.l11
+            a2 := t0
+            addr.near @t0, _hstr_5462
+            a3 := t0
+            invoke append_cstr
+            t0 := r0
+            if t0 ~= 0 then
+                goto .L228
+            end
+            t0 = 10
+            r0 := t0
+            goto .ret
+            .L228:
+        // @loc app_bundle.hydro:1262
+            a0 := r_s0
+            a1 := r_s1
+            addr_stack @t0, frame.l11
+            a2 := t0
+            addr.near @t0, _hstr_5475
+            a3 := t0
+            invoke append_cstr
+            t0 := r0
+            if t0 ~= 0 then
+                goto .L229
+            end
+            t0 = 10
+            r0 := t0
+            goto .ret
+            .L229:
+        // @loc app_bundle.hydro:1263
+            a0 := r_s0
+            a1 := r_s1
+            addr_stack @t0, frame.l11
+            a2 := t0
+            addr.near @t0, _hstr_5488
+            a3 := t0
+            invoke append_cstr
+            t0 := r0
+            if t0 ~= 0 then
+                goto .L230
+            end
+            t0 = 10
+            r0 := t0
+            goto .ret
+            .L230:
+        // @loc app_bundle.hydro:1264
+            a0 := r_s0
+            a1 := r_s1
+            addr_stack @t0, frame.l11
+            a2 := t0
+            addr.near @t0, _hstr_5501
+            a3 := t0
+            invoke append_cstr
+            t0 := r0
+            if t0 ~= 0 then
+                goto .L231
+            end
+            t0 = 10
+            r0 := t0
+            goto .ret
+            .L231:
+        // @loc app_bundle.hydro:1265
             t0 = mem64[stack + frame.l11]
             t1 = mem64[stack + frame.l20]
             t0 -= t1
             mem64[stack + frame.l21] = t0
+        // @loc app_bundle.hydro:1268
+        // @loc app_bundle.hydro:1269
             addr_stack @t0, frame.l22
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -5275,9 +6630,10 @@ scaffold_kahlua_app:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.e0] = t0
-            addr.near @t0, _hstr_5475
+            addr.near @t0, _hstr_5523
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc app_bundle.hydro:1270
             addr_stack @t0, frame.l22
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -5290,6 +6646,7 @@ scaffold_kahlua_app:
             t0 = 8
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc app_bundle.hydro:1271
             addr_stack @t0, frame.l22
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -5306,6 +6663,7 @@ scaffold_kahlua_app:
             t0 += t1
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc app_bundle.hydro:1272
             addr_stack @t0, frame.l22
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -5318,6 +6676,7 @@ scaffold_kahlua_app:
             t0 = mem64[stack + frame.l13]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc app_bundle.hydro:1274
             addr_stack @t0, frame.l22
             mem64[stack + frame.e0] = t0
             t0 = 1
@@ -5326,9 +6685,10 @@ scaffold_kahlua_app:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.e0] = t0
-            addr.near @t0, _hstr_5502
+            addr.near @t0, _hstr_5550
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc app_bundle.hydro:1275
             addr_stack @t0, frame.l22
             mem64[stack + frame.e0] = t0
             t0 = 1
@@ -5341,6 +6701,7 @@ scaffold_kahlua_app:
             t0 = 8
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc app_bundle.hydro:1276
             addr_stack @t0, frame.l22
             mem64[stack + frame.e0] = t0
             t0 = 1
@@ -5357,6 +6718,7 @@ scaffold_kahlua_app:
             t0 += t1
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc app_bundle.hydro:1277
             addr_stack @t0, frame.l22
             mem64[stack + frame.e0] = t0
             t0 = 1
@@ -5369,6 +6731,7 @@ scaffold_kahlua_app:
             t0 = mem64[stack + frame.l15]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc app_bundle.hydro:1279
             addr_stack @t0, frame.l22
             mem64[stack + frame.e0] = t0
             t0 = 2
@@ -5377,9 +6740,10 @@ scaffold_kahlua_app:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.e0] = t0
-            addr.near @t0, _hstr_5529
+            addr.near @t0, _hstr_5577
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc app_bundle.hydro:1280
             addr_stack @t0, frame.l22
             mem64[stack + frame.e0] = t0
             t0 = 2
@@ -5392,6 +6756,7 @@ scaffold_kahlua_app:
             t0 = 9
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc app_bundle.hydro:1281
             addr_stack @t0, frame.l22
             mem64[stack + frame.e0] = t0
             t0 = 2
@@ -5408,6 +6773,7 @@ scaffold_kahlua_app:
             t0 += t1
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc app_bundle.hydro:1282
             addr_stack @t0, frame.l22
             mem64[stack + frame.e0] = t0
             t0 = 2
@@ -5420,6 +6786,7 @@ scaffold_kahlua_app:
             t0 = mem64[stack + frame.l17]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc app_bundle.hydro:1284
             addr_stack @t0, frame.l22
             mem64[stack + frame.e0] = t0
             t0 = 3
@@ -5428,9 +6795,10 @@ scaffold_kahlua_app:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.e0] = t0
-            addr.near @t0, _hstr_5556
+            addr.near @t0, _hstr_5604
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc app_bundle.hydro:1285
             addr_stack @t0, frame.l22
             mem64[stack + frame.e0] = t0
             t0 = 3
@@ -5443,6 +6811,7 @@ scaffold_kahlua_app:
             t0 = 9
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc app_bundle.hydro:1286
             addr_stack @t0, frame.l22
             mem64[stack + frame.e0] = t0
             t0 = 3
@@ -5459,6 +6828,7 @@ scaffold_kahlua_app:
             t0 += t1
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc app_bundle.hydro:1287
             addr_stack @t0, frame.l22
             mem64[stack + frame.e0] = t0
             t0 = 3
@@ -5471,6 +6841,7 @@ scaffold_kahlua_app:
             t0 = mem64[stack + frame.l19]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc app_bundle.hydro:1289
             addr_stack @t0, frame.l22
             mem64[stack + frame.e0] = t0
             t0 = 4
@@ -5479,9 +6850,10 @@ scaffold_kahlua_app:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.e0] = t0
-            addr.near @t0, _hstr_5583
+            addr.near @t0, _hstr_5631
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc app_bundle.hydro:1290
             addr_stack @t0, frame.l22
             mem64[stack + frame.e0] = t0
             t0 = 4
@@ -5494,6 +6866,7 @@ scaffold_kahlua_app:
             t0 = 8
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc app_bundle.hydro:1291
             addr_stack @t0, frame.l22
             mem64[stack + frame.e0] = t0
             t0 = 4
@@ -5510,6 +6883,7 @@ scaffold_kahlua_app:
             t0 += t1
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc app_bundle.hydro:1292
             addr_stack @t0, frame.l22
             mem64[stack + frame.e0] = t0
             t0 = 4
@@ -5522,6 +6896,8 @@ scaffold_kahlua_app:
             t0 = mem64[stack + frame.l21]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc app_bundle.hydro:1294
+        // @loc app_bundle.hydro:1295
             addr_stack @t0, frame.l23
             mem64[stack + frame.e0] = t0
             addr_stack @t0, frame.l22
@@ -5533,42 +6909,49 @@ scaffold_kahlua_app:
             t0 += t1
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc app_bundle.hydro:1296
             addr_stack @t0, frame.l23
             t0 += 8
             mem64[stack + frame.e0] = t0
             t0 = 5
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc app_bundle.hydro:1297
             addr_stack @t0, frame.l23
             t0 += 12
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc app_bundle.hydro:1298
             addr_stack @t0, frame.l23
             t0 += 16
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s2 + 48]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc app_bundle.hydro:1299
             addr_stack @t0, frame.l23
             t0 += 24
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s2 + 56]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc app_bundle.hydro:1300
             addr_stack @t0, frame.l23
             t0 += 32
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc app_bundle.hydro:1301
             addr_stack @t0, frame.l23
             t0 += 40
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s2 + 72]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc app_bundle.hydro:1302
             addr_stack @t0, frame.l23
             t0 += 48
             mem64[stack + frame.e0] = t0
@@ -5579,6 +6962,7 @@ scaffold_kahlua_app:
             t0 += t1
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc app_bundle.hydro:1303
             addr_stack @t0, frame.l23
             t0 += 56
             mem64[stack + frame.e0] = t0
@@ -5587,14 +6971,18 @@ scaffold_kahlua_app:
             t0 -= t1
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc app_bundle.hydro:1305
             addr_stack @t0, frame.l23
             a0 := t0
             invoke pack_app_bundle
             t0 := r0
+            t0:32 := t0:32
             mem64[stack + frame.l24] = t0
+        // @loc app_bundle.hydro:1306
             addr_stack @t0, frame.l23
             t0 = mem64[t0 + 32]
             mem64[r_s2 + 64] = t0
+        // @loc app_bundle.hydro:1307
             t0 = mem64[stack + frame.l24]
             r0 := t0
         .ret:
@@ -5605,168 +6993,174 @@ scaffold_kahlua_app:
 end
 
 region rodata
-_hstr_738:
+_hstr_753:
     byte "console_stream", 0
-_hstr_749:
+_hstr_764:
     byte "storage_folder", 0
-_hstr_760:
+_hstr_775:
     byte "shell_control", 0
-_hstr_771:
+_hstr_786:
     byte "system_settings", 0
-_hstr_782:
+_hstr_797:
     byte "system_telemetry", 0
-_hstr_876:
+_hstr_808:
+    byte "network_client", 0
+_hstr_819:
+    byte "network_lan", 0
+_hstr_830:
+    byte "audio_stream", 0
+_hstr_924:
     byte "permissions", 0
-_hstr_1771:
+_hstr_1819:
     byte "permissions", 0
-_hstr_2090:
+_hstr_2138:
     byte "permissions", 0
-_hstr_2109:
+_hstr_2157:
     byte "name", 0
-_hstr_2189:
+_hstr_2237:
     byte "identifier", 0
-_hstr_2269:
+_hstr_2317:
     byte "runtime", 0
-_hstr_2337:
+_hstr_2385:
     byte "exe", 0
-_hstr_2354:
+_hstr_2402:
     byte "kahlua", 0
-_hstr_2379:
+_hstr_2427:
     byte "icon", 0
-_hstr_2462:
+_hstr_2510:
     byte "summary", 0
-_hstr_2530:
+_hstr_2578:
     byte "category", 0
-_hstr_2598:
+_hstr_2646:
     byte "entry", 0
-_hstr_2681:
+_hstr_2729:
     byte "view", 0
-_hstr_2764:
+_hstr_2812:
     byte "style", 0
-_hstr_2893:
+_hstr_2941:
     byte "main.exe", 0
-_hstr_2916:
+_hstr_2964:
     byte "main.lua", 0
-_hstr_2938:
+_hstr_2986:
     byte "view.uiml", 0
-_hstr_3485:
+_hstr_3533:
     byte "app.toml", 0
-_hstr_3854:
+_hstr_3902:
     byte "style.css", 0
-_hstr_3869:
+_hstr_3917:
     byte "style.css", 0
-_hstr_4193:
+_hstr_4241:
     byte "app.toml", 0
-_hstr_4794:
+_hstr_4842:
     byte "Accessories", 0
-_hstr_4854:
+_hstr_4902:
     byte "name = ", 34, 0
-_hstr_4881:
+_hstr_4929:
     byte 34, 10, "identifier = ", 34, 0
-_hstr_4908:
+_hstr_4956:
     byte 34, 10, "summary = ", 34, 0
-_hstr_4935:
-    byte " for Ruby OS", 34, 10, "category = ", 34, 0
-_hstr_4962:
-    byte 34, 10, "runtime = ", 34, "kahlua", 34, 10, "entry = ", 34, "main.lua", 34, 10, "view = ", 34, "view.uiml", 34, 10, "style = ", 34, "style.css", 34, 10, "icon = ", 34, "icon.vex", 34, 10, "permissions = []", 10, 0
 _hstr_4983:
+    byte " for Ruby OS", 34, 10, "category = ", 34, 0
+_hstr_5010:
+    byte 34, 10, "runtime = ", 34, "kahlua", 34, 10, "entry = ", 34, "main.lua", 34, 10, "view = ", 34, "view.uiml", 34, 10, "style = ", 34, "style.css", 34, 10, "icon = ", 34, "icon.vex", 34, 10, "permissions = []", 10, 0
+_hstr_5031:
     byte "vex 1", 10, "canvas 64 64", 10, 10, "radial g_shadow 32 58 20", 10, 0
-_hstr_4996:
+_hstr_5044:
     byte "    stop 0 #00000048", 10, "    stop 0.7 #00000014", 10, "    stop 1 #00000000", 10, "end", 10, 10, 0
-_hstr_5009:
+_hstr_5057:
     byte "linear g_tile 32 6 32 58", 10, "    stop 0 #64BAFF", 10, "    stop 0.5 #3689E6", 10, "    stop 1 #0D52BF", 10, "end", 10, 10, 0
-_hstr_5022:
+_hstr_5070:
     byte "linear g_rim 32 7 32 57", 10, "    stop 0 #FFFFFF52", 10, "    stop 0.3 #FFFFFF18", 10, "    stop 1 #FFFFFF24", 10, "end", 10, 10, 0
-_hstr_5035:
+_hstr_5083:
     byte "push", 10, "translate 32 58", 10, "scale 1 0.18", 10, "translate -32 -58", 10, "fill @g_shadow", 10, "circle 32 58 20", 10, "pop", 10, 10, 0
-_hstr_5048:
+_hstr_5096:
     byte "fill @g_tile", 10, "stroke #002E99CC", 10, "width 1", 10, "roundrect 8 6 48 52 10", 10, 10, 0
-_hstr_5061:
+_hstr_5109:
     byte "fill none", 10, "stroke @g_rim", 10, "width 1", 10, "roundrect 9 7 46 50 9", 10, 10, 0
-_hstr_5074:
-    byte "fill #FFFFFF", 10, "stroke none", 10, "circle 32 28 8", 10, "roundrect 20 40 24 6 3", 10, 0
-_hstr_5095:
-    byte "<window title=", 34, 0
 _hstr_5122:
+    byte "fill #FFFFFF", 10, "stroke none", 10, "circle 32 28 8", 10, "roundrect 20 40 24 6 3", 10, 0
+_hstr_5143:
+    byte "<window title=", 34, 0
+_hstr_5170:
     byte 34, " width=", 34, "520", 34, " height=", 34, "360", 34, " min-width=", 34, "360", 34, " min-height=", 34, "260", 34, " resizable=", 34, "true", 34, ">", 10, 0
-_hstr_5135:
+_hstr_5183:
     byte "    <header-bar>", 10, "        <label slot=", 34, "center", 34, " class=", 34, "header-title", 34, ">", 0
-_hstr_5162:
+_hstr_5210:
     byte "</label>", 10, "    </header-bar>", 10, 10, "    <box class=", 34, "app-body", 34, ">", 10, "        <box class=", 34, "hero-card", 34, ">", 10, 0
-_hstr_5175:
+_hstr_5223:
     byte "            <label class=", 34, "hero-title", 34, ">", 0
-_hstr_5202:
+_hstr_5250:
     byte "</label>", 10, "            <label id=", 34, "status-label", 34, " class=", 34, "hero-subtitle", 34, ">Ready on Ruby OS.</label>", 10, 0
-_hstr_5215:
+_hstr_5263:
     byte "            <box class=", 34, "action-row", 34, ">", 10, 0
-_hstr_5228:
+_hstr_5276:
     byte "                <button id=", 34, "btn-action", 34, " class=", 34, "suggested", 34, " on-click=", 34, "on_primary_action", 34, ">Get Started</button>", 10, 0
-_hstr_5241:
+_hstr_5289:
     byte "            </box>", 10, "        </box>", 10, "    </box>", 10, "</window>", 10, 0
-_hstr_5262:
+_hstr_5310:
     byte "/* Emerald Scoped Stylesheet (Spec 15) */", 10, 10, 0
-_hstr_5275:
+_hstr_5323:
     byte ".header-title {", 10, "    font-size: 13pt;", 10, "    font-weight: semibold;", 10, "    color: @text-primary;", 10, "}", 10, 10, 0
-_hstr_5288:
+_hstr_5336:
     byte ".app-body {", 10, "    display: flex;", 10, "    direction: column;", 10, "    grow: 1;", 10, 0
-_hstr_5301:
+_hstr_5349:
     byte "    padding: 18pt;", 10, "    gap: 12pt;", 10, "    background: @window-bg;", 10, "}", 10, 10, 0
-_hstr_5314:
+_hstr_5362:
     byte ".hero-card {", 10, "    display: flex;", 10, "    direction: column;", 10, "    padding: 18pt;", 10, "    gap: 10pt;", 10, 0
-_hstr_5327:
+_hstr_5375:
     byte "    background: @view-bg;", 10, "    border: 1pt @border-subtle;", 10, "    border-radius: 6pt;", 10, "}", 10, 10, 0
-_hstr_5340:
+_hstr_5388:
     byte ".hero-title {", 10, "    font-size: 18pt;", 10, "    font-weight: semibold;", 10, "    color: @text-primary;", 10, "}", 10, 10, 0
-_hstr_5353:
+_hstr_5401:
     byte ".hero-subtitle {", 10, "    font-size: 13pt;", 10, "    color: @text-secondary;", 10, "}", 10, 10, 0
-_hstr_5366:
-    byte ".action-row {", 10, "    display: flex;", 10, "    direction: row;", 10, "    gap: 8pt;", 10, "    margin: 6pt 0pt 0pt 0pt;", 10, "}", 10, 0
-_hstr_5387:
-    byte "-- ", 0
 _hstr_5414:
+    byte ".action-row {", 10, "    display: flex;", 10, "    direction: row;", 10, "    gap: 8pt;", 10, "    margin: 6pt 0pt 0pt 0pt;", 10, "}", 10, 0
+_hstr_5435:
+    byte "-- ", 0
+_hstr_5462:
     byte " controller (Kahlua Lua 5.5)", 10, 10, "local clicks = 0", 10, 10, 0
-_hstr_5427:
-    byte "function on_primary_action()", 10, "    clicks = clicks + 1", 10, 0
-_hstr_5440:
-    byte "    if clicks == 1 then", 10, "        ui_set_text(", 34, "status-label", 34, ", ", 34, "Clicked 1 time.", 34, ")", 10, 0
-_hstr_5453:
-    byte "    else", 10, "        ui_set_text(", 34, "status-label", 34, ", ", 34, "Clicked ", 34, " .. tostring(clicks) .. ", 34, " times.", 34, ")", 10, "    end", 10, "end", 10, 0
 _hstr_5475:
+    byte "function on_primary_action()", 10, "    clicks = clicks + 1", 10, 0
+_hstr_5488:
+    byte "    if clicks == 1 then", 10, "        ui_set_text(", 34, "status-label", 34, ", ", 34, "Clicked 1 time.", 34, ")", 10, 0
+_hstr_5501:
+    byte "    else", 10, "        ui_set_text(", 34, "status-label", 34, ", ", 34, "Clicked ", 34, " .. tostring(clicks) .. ", 34, " times.", 34, ")", 10, "    end", 10, "end", 10, 0
+_hstr_5523:
     byte "app.toml", 0
-_hstr_5502:
+_hstr_5550:
     byte "icon.vex", 0
-_hstr_5529:
+_hstr_5577:
     byte "view.uiml", 0
-_hstr_5556:
+_hstr_5604:
     byte "style.css", 0
-_hstr_5583:
+_hstr_5631:
     byte "main.lua", 0
 end
 // @hydro-provenance v1
-// @hydro-tool ver=0.1.0 commit=dev blake3=2408fc264375f14a14dc97cbd199b9d1d86bdc5074705392c85c367a14d78a05 target=portable
-// @hydro-input kind=hydro path=app_bundle.hydro ver=0.0.0 blake3=c4abde0384bfa3abc6468012293ee5204a3cd14ac068f1b984d822145f76aff4
+// @hydro-tool ver=0.1.0 commit=dev blake3=2a159512175f43ef00950a84ce76892c5eb1cf645b2151b208c4caa16e9fa8c5 target=portable
+// @hydro-input kind=hydro path=app_bundle.hydro ver=0.0.0 blake3=8b6b14f7dcd98aa26f3d7b9312212e96f4a31318410b17d7362ef998a33176ee
 // @hydro-input kind=asm path=exe/abi/exe.asm ver=1.0.0 blake3=759d3f1af429c6b435c66d38c5c1611ecb67a7094b28982e1479dbef4aab54c2
 // @hydro-input kind=asm path=exe/exe.asm ver=1.0.0 blake3=cb11fdb9928d88dbb33e5445188711320af925c01ba3443caa2f61423600308d
 // @hydro-input kind=asm path=gex_bridge.asm ver=0.0.0 blake3=d7c49993f4ed3fde1b4ed75bb65c41bf798bccb157d6cea016061718a6951003
 // @hydro-input kind=hydro path=grd1.hydro ver=0.0.0 blake3=1005f02a2adbeb8d3e11be22e27c7ed4f82cf7bd2dba824ee0b56af49c78fb1b
 // @hydro-input kind=asm path=std/compress/deflate.asm ver=1.0.0 blake3=16c935687b53547d24bfe4bc9b273b8ec3a05d8821a9e9f5df9da35b25ba85af
-// @hydro-input kind=asm path=std/crypto/blake3.asm ver=1.0.0 blake3=2754ee386c81f40456c72aa3aa016f14e74f662803c29ea4f205c6366d6c0f4e
-// @hydro-input kind=asm path=std/crypto/ed25519.asm ver=1.0.0 blake3=993903b99aaa0d33af9d63510168df7c4626de2f8fe932dae03732f24e2d78a7
-// @hydro-input kind=asm path=std/crypto/fe25519.asm ver=1.0.0 blake3=f1f871f5c4a609040f98739b8d64c108a8e97da0af570a47dfa4e63c12985234
-// @hydro-input kind=asm path=std/crypto/sha512.asm ver=1.0.0 blake3=33b63b9b3ebfe908770c960fcf360e8303c03393f88f867da009a5b2b8ba6363
+// @hydro-input kind=asm path=std/crypto/blake3.asm ver=1.0.0 blake3=0936229834634012cfe0949e97e3976a03e6e1ef99e77540fecd0c17f1b2cd22
+// @hydro-input kind=asm path=std/crypto/ed25519.asm ver=1.0.0 blake3=9d97a29237c5a1eca80284e0fa4e49319133d80a166f430d19c5b6a2beb05b29
+// @hydro-input kind=asm path=std/crypto/fe25519.asm ver=1.0.0 blake3=b642e3131dad5d731bf7352f37d087b6a3c6a66d6865006f0a9c287d3f03ab8e
+// @hydro-input kind=asm path=std/crypto/sha512.asm ver=1.0.0 blake3=c330a69d81b069af0367621f562405ec0e1b448fa3900d9c79128f11428eb8df
 // @hydro-input kind=asm path=std/enc/codec.asm ver=1.0.0 blake3=2f81331ad9060f63d790cb1e2a501cff905f5846e617666b3fea2cc41ba6aa1f
-// @hydro-input kind=asm path=std/gfx/blit.asm ver=1.0.0 blake3=1ae2085474e6adaa3b72d65d270acd69e525884ef5a93e2cc4bfb4c55d1a55e0
+// @hydro-input kind=asm path=std/gfx/blit.asm ver=1.0.0 blake3=028d70e5b112ae5bba9ef8102e43eab1cfcc50bc358c873015b5c6186f26ebdf
 // @hydro-input kind=asm path=std/gfx/png.asm ver=1.0.0 blake3=7c2cace90717e871aad783673b60a63000ce7302427e246c302f980be409a4bc
 // @hydro-input kind=asm path=std/hash/crc32c.asm ver=1.0.0 blake3=bfc8a3740f7f317def37ab7d8f4777a8d148d827b01d76897543fe509ce4342e
 // @hydro-input kind=asm path=std/toml.asm ver=1.0.0 blake3=e828e2f8c281b49a724d2142835014482a887075c562d20a4d7d0acf2a8f3af7
-// @hydro-input kind=asm path=user/lib/gfx/blur_shadow.asm ver=0.0.0 blake3=2eb9bb42c428fee5727a0d53a4617cf72f134d6226c847fdc27272ac9fb88d21
-// @hydro-input kind=asm path=user/lib/gfx/color.asm ver=0.0.0 blake3=88e5d5078bf52fed8b46c583985ea821d07b67608d165fe8b3f6a44c9e9bd539
-// @hydro-input kind=asm path=user/lib/gfx/font.asm ver=0.0.0 blake3=34faa10490a8e286482044c35e29e247234a54261602f4d6b5c58bd9727f6200
+// @hydro-input kind=asm path=user/lib/gfx/blur_shadow.asm ver=0.0.0 blake3=e3ac5880a333d55ca19c534f2937d5b31ab8db14cdc3352361938ef82829a859
+// @hydro-input kind=asm path=user/lib/gfx/color.asm ver=0.0.0 blake3=8c1c1cbb85c101ab73bfa0b87293391f40f955ebdae12cf69acdd7c8d3857be6
+// @hydro-input kind=asm path=user/lib/gfx/font.asm ver=0.0.0 blake3=e3c5a82ec04157b7c41742209356b6ce3f018b1bd399b600828b9344a22a3415
 // @hydro-input kind=asm path=user/lib/gfx/math.asm ver=0.0.0 blake3=06535cec65054152e8645d41987e6302074632b601c580d33adbff3872dd6da3
 // @hydro-input kind=asm path=user/lib/gfx/motion.asm ver=0.0.0 blake3=53509cf421746ace410e17a41fa2b452b9f24dd21963e1bc7a0b4ab565e3d53d
-// @hydro-input kind=hydro path=user/lib/milotic/css.hydro ver=0.0.0 blake3=f43cfffc4d5c542713a0de23c058f7d4f626d20cd4b595af3210d7ca8fb5aa94
-// @hydro-input kind=hydro path=user/lib/milotic/types.hydro ver=0.0.0 blake3=dcffc9d9d270b663ff38285669c3a0c0aa6c15482b65cf4e1fb098140ae46042
-// @hydro-input kind=hydro path=user/lib/milotic/uiml.hydro ver=0.0.0 blake3=c65211dca0139f0a85332bc3a2a837c80494cd7f53128517eb0d44ef3225f000
+// @hydro-input kind=hydro path=user/lib/milotic/css.hydro ver=0.0.0 blake3=3a3367077da4003d9320d7c3e83da4769eddd885a0420ef57c3156e864cd942d
+// @hydro-input kind=hydro path=user/lib/milotic/types.hydro ver=0.0.0 blake3=124f166819a9743290039d4ad7828009b6ebf4cd4b9f90df9b683a56f5c3583c
+// @hydro-input kind=hydro path=user/lib/milotic/uiml.hydro ver=0.0.0 blake3=9d82d99849f387b0b007dc4ba3f05e4b24f22d7114b99aae0284327313cebc52
 // @hydro-input kind=asm path=user/vex/vector.asm ver=0.0.0 blake3=6bc4714d9961e08b85fc8934ec81744999faac86757fb0e5f4c78c02babdf5ec
 // @hydro-input kind=asm path=user/vex/vector_parse.asm ver=0.0.0 blake3=0801a12dbd2c6f6303135ad32cb560522d961b9d7b748829bdf5d58fc70da3d3
 // @hydro-input kind=asm path=user/vex/vector_rast.asm ver=0.0.0 blake3=6bdde931aa1f915f9e3929d9d1e04e513cc10ad45b60630f1b36e9044e945ca7

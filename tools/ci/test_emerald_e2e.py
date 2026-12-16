@@ -818,9 +818,9 @@ def run_virtio_gpu_suite(arch: str, save_dir: str | None) -> None:
             qmp.pointer_abs(512, dock_y, w, h)
             time.sleep(0.20)
             qmp.click(51, 14, w, h)
-            ok, out = read_since(fd, pos, "[emerald] catalog=8", out, timeout=8.0)
+            ok, out = read_since(fd, pos, "[emerald] catalog=9", out, timeout=8.0)
             if not ok:
-                raise RuntimeError(f"Live /Applications/ uninstall did not refresh catalog to 8\n--- serial tail ---\n{out[pos:]}")
+                raise RuntimeError(f"Live /Applications/ uninstall did not refresh catalog to 9\n--- serial tail ---\n{out[pos:]}")
             time.sleep(0.35)
             ppm_rem = os.path.join(td, "07b_live_removed_app.ppm")
             qmp.screendump(ppm_rem)
@@ -836,9 +836,9 @@ def run_virtio_gpu_suite(arch: str, save_dir: str | None) -> None:
             qmp.type_text("mv /Applications/Showcase.bak Showcase.app\n")
             time.sleep(0.6)
             qmp.click(51, 14, w, h)
-            ok, out = read_since(fd, pos, "[emerald] catalog=9", out, timeout=8.0)
+            ok, out = read_since(fd, pos, "[emerald] catalog=10", out, timeout=8.0)
             if not ok:
-                raise RuntimeError(f"Live /Applications/ reinstall did not refresh catalog to 9\n--- serial tail ---\n{out[pos:]}")
+                raise RuntimeError(f"Live /Applications/ reinstall did not refresh catalog to 10\n--- serial tail ---\n{out[pos:]}")
             time.sleep(0.35)
             ppm_add = os.path.join(td, "07c_live_restored_app.ppm")
             qmp.screendump(ppm_add)
@@ -846,7 +846,7 @@ def run_virtio_gpu_suite(arch: str, save_dir: str | None) -> None:
                 save_ppm_as_png(ppm_add, os.path.join(save_dir, "07c_live_restored_app.png"))
             qmp.send_keys(["esc"], hold_ms=30)
             time.sleep(0.20)
-            print("  [PASS 7b]  Real-time /Applications/ live sync verified (catalog 9 -> 8 -> 9 on Dock + Wingull)")
+            print("  [PASS 7b]  Real-time /Applications/ live sync verified (catalog 10 -> 9 -> 10 on Dock + Wingull)")
 
             # 8. Open Wingull [Ω] primary system menu -> click Shut Down… -> clean overseer power off!
             pos = len(out)
