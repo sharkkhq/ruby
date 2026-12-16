@@ -4971,6 +4971,173 @@ test_corner_clip_rounded:
     jmp record_fail
 
 // ============================================================================
+// Test 28: Forward-Slanted Multi-Stripe Ribbon (draw_angled_stripes)
+// ============================================================================
+
+test_surface_angled_stripes:
+    // 1. Setup 3-stripe ribbon: box (4, 4, 56, 40), ribbon_w=24, r_tr=10, r_br=10
+    mov edi, 0xFF202020
+    call clear_canvas
+    call init_canvas_surf
+
+    lea rdi, [rip + stripes_spec]
+    mov dword [rdi + surface.AngledStripesSpec.x], 4
+    mov dword [rdi + surface.AngledStripesSpec.y], 4
+    mov dword [rdi + surface.AngledStripesSpec.width], 56
+    mov dword [rdi + surface.AngledStripesSpec.height], 40
+    mov dword [rdi + surface.AngledStripesSpec.ribbon_w], 24
+    mov dword [rdi + surface.AngledStripesSpec.radius_tr], 10
+    mov dword [rdi + surface.AngledStripesSpec.radius_br], 10
+    mov dword [rdi + surface.AngledStripesSpec.sep_argb], 0
+    mov dword [rdi + surface.AngledStripesSpec.count], 3
+    mov dword [rdi + surface.AngledStripesSpec.alpha_u8], 255
+    mov dword [rdi + surface.AngledStripesSpec.colors], 0xFFFF0000
+    mov dword [rdi + surface.AngledStripesSpec.colors + 4], 0xFF00FF00
+    mov dword [rdi + surface.AngledStripesSpec.colors + 8], 0xFF0000FF
+    mov dword [rdi + surface.AngledStripesSpec.colors + 12], 0
+    mov dword [rdi + surface.AngledStripesSpec.colors + 16], 0
+
+    lea rdi, [rip + canvas_surf]
+    lea rsi, [rip + stripes_spec]
+    call surface.draw_angled_stripes
+
+    // 1a. Left side of box (outside ribbon) is untouched
+    mov edi, 10
+    mov esi, 24
+    call get_pixel
+    cmp eax, 0xFF202020
+    jne .fail
+
+    // 1b. Top-right & bottom-right outer corner pixels outside radius are untouched
+    mov edi, 59
+    mov esi, 4
+    call get_pixel
+    cmp eax, 0xFF202020
+    jne .fail
+
+    mov edi, 59
+    mov esi, 43
+    call get_pixel
+    cmp eax, 0xFF202020
+    jne .fail
+
+    // 1c. Forward '/' slant check at px=35: near top (py=6) is left of leading edge (untouched),
+    //     near bottom (py=41) is right of leading edge (inside stripe 0 = red)
+    mov edi, 35
+    mov esi, 6
+    call get_pixel
+    cmp eax, 0xFF202020
+    jne .fail
+
+    mov edi, 35
+    mov esi, 41
+    call get_pixel
+    cmp eax, 0xFFFF0000
+    jne .fail
+
+    // 1d. Left-to-right stripe order at vertical center (py=24): red -> green -> blue -> right edge
+    mov edi, 39
+    mov esi, 24
+    call get_pixel
+    cmp eax, 0xFFFF0000
+    jne .fail
+
+    mov edi, 47
+    mov esi, 24
+    call get_pixel
+    cmp eax, 0xFF00FF00
+    jne .fail
+
+    mov edi, 55
+    mov esi, 24
+    call get_pixel
+    cmp eax, 0xFF0000FF
+    jne .fail
+
+    mov edi, 59
+    mov esi, 24
+    call get_pixel
+    cmp eax, 0xFF0000FF
+    jne .fail
+
+    // 2. Leading diagonal separator hairline (sep_argb = 0xFFFFFFFF) illuminates px=35, py=24
+    mov edi, 0xFF202020
+    call clear_canvas
+    call init_canvas_surf
+
+    lea rdi, [rip + stripes_spec]
+    mov dword [rdi + surface.AngledStripesSpec.sep_argb], 0xFFFFFFFF
+    lea rdi, [rip + canvas_surf]
+    lea rsi, [rip + stripes_spec]
+    call surface.draw_angled_stripes
+
+    mov edi, 35
+    mov esi, 24
+    call get_pixel
+    mov edx, eax
+    shr edx, 8
+    and edx, 0xFF           // green channel raised by white separator (red stripe has G=0, bg has G=0x20)
+    cmp edx, 0x30
+    jbe .fail
+
+    // 3. alpha_u8 == 0 is a strict no-op
+    mov edi, 0xFF202020
+    call clear_canvas
+    call init_canvas_surf
+
+    lea rdi, [rip + stripes_spec]
+    mov dword [rdi + surface.AngledStripesSpec.sep_argb], 0
+    mov dword [rdi + surface.AngledStripesSpec.alpha_u8], 0
+    lea rdi, [rip + canvas_surf]
+    lea rsi, [rip + stripes_spec]
+    call surface.draw_angled_stripes
+
+    mov edi, 47
+    mov esi, 24
+    call get_pixel
+    cmp eax, 0xFF202020
+    jne .fail
+
+    // 4. Clip rect strictly enforced: clip to [0, 0, 48, 64)
+    mov edi, 0xFF202020
+    call clear_canvas
+    call init_canvas_surf
+
+    lea rdi, [rip + canvas_surf]
+    xor esi, esi
+    xor edx, edx
+    mov ecx, 48
+    mov r8d, 64
+    call blit.set_clip
+
+    lea rdi, [rip + stripes_spec]
+    mov dword [rdi + surface.AngledStripesSpec.alpha_u8], 255
+    lea rdi, [rip + canvas_surf]
+    lea rsi, [rip + stripes_spec]
+    call surface.draw_angled_stripes
+
+    // Inside clip (39, 24) painted red; outside clip (55, 24) untouched
+    mov edi, 39
+    mov esi, 24
+    call get_pixel
+    cmp eax, 0xFFFF0000
+    jne .fail
+
+    mov edi, 55
+    mov esi, 24
+    call get_pixel
+    cmp eax, 0xFF202020
+    jne .fail
+
+    lea rdi, [rip + tn_angled_stripes]
+    mov esi, tn_angled_stripes_e - tn_angled_stripes
+    jmp record_pass
+.fail:
+    lea rdi, [rip + tn_angled_stripes]
+    mov esi, tn_angled_stripes_e - tn_angled_stripes
+    jmp record_fail
+
+// ============================================================================
 // Entry Point
 // ============================================================================
 
@@ -5006,6 +5173,7 @@ _start:
     call test_blur_gaussian_css_rect
     call test_blur_lin12_grade
     call test_corner_clip_rounded
+    call test_surface_angled_stripes
 
     mov rax, [rip + n_fail]
     test rax, rax
@@ -5060,7 +5228,7 @@ expected_accents:
 
 s_banner:       byte "=== Emerald Graphics Foundation (user/lib/gfx/*) Host Verification ===\n"
 s_banner_e:
-s_all_ok:       byte "=== ALL 27 GFX HOST TESTS PASSED ===\n"
+s_all_ok:       byte "=== ALL 28 GFX HOST TESTS PASSED ===\n"
 s_all_ok_e:
 s_some_fail:    byte "=== SOME GFX HOST TESTS FAILED ===\n"
 s_some_fail_e:
@@ -5119,6 +5287,8 @@ tn_blur_grade:  byte "26. blur_shadow: blur_lin12_grade (W3C saturate/brightness
 tn_blur_grade_e:
 tn_corner_clip: byte "27. surface: corner_clip_bytes/save/restore (4 corners, 1px linear AA, r=0, clip)"
 tn_corner_clip_e:
+tn_angled_stripes: byte "28. surface: draw_angled_stripes (slant, 3-stripe order, TR/BR AA clip, sep, clip)"
+tn_angled_stripes_e:
 
 s_acc_pfx:      byte "    [ACC] sigma="
 s_acc_pfx_e:
@@ -5178,4 +5348,5 @@ pyr_scratch    = acc_pyr_buf + 128 * 128 * 4
 bench_buf      = pyr_scratch + 512 * 1024
 clip_spec      = bench_buf + 880 * 580 * 4
 clip_buf       = clip_spec + 64
-mem_end        = clip_buf + 4096 + 4096
+stripes_spec   = clip_buf + 4096
+mem_end        = stripes_spec + 64 + 4096

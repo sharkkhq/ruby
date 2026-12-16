@@ -1669,7 +1669,9 @@ region text, exec, align=16
                         t0:32 = mem32[slotp + WinSlot.in_use]
                         if t0:32 ~= 0 then
                             t0:32 = mem32[slotp + WinSlot.pending_close]
-                            t1:32 = mem32[slotp + WinSlot.runner + rcore.RunnerState.should_exit]
+                            movi @t1, WinSlot.runner + rcore.RunnerState.should_exit
+                            t1 += slotp
+                            t1:32 = mem32[t1]
                             t0 |= t1
                             t0 |= quit_all
                             if t0:32 ~= 0 then
