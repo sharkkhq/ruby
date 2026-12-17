@@ -89,8 +89,9 @@ struct CodecWorkspace, layout=c
     // Staging queue for unconsumed stereo input frames into resampler
     stereo_off:       u32
     stereo_len:       u32
+    rs_flushed:       u32
 
-    // Channel matrix (max 2 * 8 = 16 floats) & resampler history (64 floats)
+    // Channel matrix (max 2 * 8 = 16 floats) & resampler history (64 floats = 32 stereo frames for 32-tap HIGH sinc)
     ch_matrix:        u32[16]
     rs_history:       u32[64]
 end
@@ -520,7 +521,7 @@ region text, align=16
                     a1 := ws
                     a1 += CodecWorkspace.rs_history
                     a2 = 64
-                    a3 = at.ResampleQuality.MEDIUM
+                    movi @a3, (32 << 32) | at.ResampleQuality.HIGH
                     invoke rs.configure
                     if r0 ~= at.Status.OK then
                         r0 = 0
@@ -528,6 +529,8 @@ region text, align=16
                     end
                     t0 = 1
                     mem32[ws + CodecWorkspace.need_resample] = t0:32
+                    t0 = 0
+                    mem32[ws + CodecWorkspace.rs_flushed] = t0:32
                 end
 
                 // Compute overflow-safe total_out_frames @ 48 kHz
@@ -708,6 +711,7 @@ region text, align=16
                 t0 = 0
                 mem32[ws + CodecWorkspace.stereo_off] = t0:32
                 mem32[ws + CodecWorkspace.stereo_len] = t0:32
+                mem32[ws + CodecWorkspace.rs_flushed] = t0:32
                 mem32[ws + CodecWorkspace.eof] = t0:32
 
                 t1:32 = mem32[ws + CodecWorkspace.need_resample]
@@ -876,9 +880,28 @@ region text, align=16
                             movi @a2, CHUNK_FRAMES
                             invoke audio.read_f32
                             if r0 <=s 0 then
+                                // Flush 16 zero stereo frames (taps/2) through 32-tap sinc resampler before EOF
+                                t0:32 = mem32[ws + CodecWorkspace.rs_flushed]
+                                if t0:32 ~= 0 then
+                                    t0 = 1
+                                    mem32[ws + CodecWorkspace.eof] = t0:32
+                                    break
+                                end
                                 t0 = 1
-                                mem32[ws + CodecWorkspace.eof] = t0:32
-                                break
+                                mem32[ws + CodecWorkspace.rs_flushed] = t0:32
+                                movi @a0, WS_OFF_STEREO
+                                a0 += ws
+                                a1 = 0
+                                while a1 <u 128 do
+                                    t1 = 0
+                                    mem64[a0 + a1] = t1
+                                    a1 += 8
+                                end
+                                t0 = 0
+                                mem32[ws + CodecWorkspace.stereo_off] = t0:32
+                                t0 = 16
+                                mem32[ws + CodecWorkspace.stereo_len] = t0:32
+                                goto .run_resamp
                             end
                             mem64[stack + frame.produced] = r0
 
@@ -913,6 +936,7 @@ region text, align=16
                         end
 
                         // Run resampler on staged stereo f32 frames
+                    .run_resamp:
                         addr_stack @t0, frame.rio
                         t1:32 = mem32[ws + CodecWorkspace.stereo_off]
                         movi @a0, WS_OFF_STEREO
