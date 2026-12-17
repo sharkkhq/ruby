@@ -24,3 +24,4 @@ __pycache__/
 # Local reference assets (screenshots, design refs, local QEMU wallpapers)
 reference/
 assets/emerald/wallpapers/local/
+assets/emerald/music/local/

@@ -1193,12 +1193,85 @@ function F.add_and_play_file(path)
     ui_show_toast("Playing " .. base)
 end
 
+function F.pretty_title(name)
+    local s = F.strip_audio_ext(name)
+    local out = {}
+    local n = string.len(s)
+    for i = 1, n do
+        local ch = string.sub(s, i, i)
+        if ch == "-" or ch == "_" then
+            out[#out + 1] = " "
+        else
+            out[#out + 1] = ch
+        end
+    end
+    return table.concat(out)
+end
+
+function F.scan_music_folder()
+    if ui_list_dir == nil then return end
+    local raw = ui_list_dir("/Home/Music")
+    if type(raw) ~= "table" then return end
+    local names = {}
+    for i = 1, #raw do
+        local ent = raw[i]
+        if type(ent) == "table" and not ent.is_dir and ent.name ~= nil and ent.name ~= "" then
+            local ext = F.ext_of(ent.name)
+            if F.codec_from_ext(ext) ~= nil then
+                names[#names + 1] = ent.name
+            end
+        end
+    end
+    -- Insertion sort alphabetically
+    for i = 2, #names do
+        local key, j = names[i], i - 1
+        while j >= 1 and string.lower(key) < string.lower(names[j]) do
+            names[j + 1] = names[j]
+            j = j - 1
+        end
+        names[j + 1] = key
+    end
+    for i = 1, #names do
+        local fname = names[i]
+        local full = "/Home/Music/" .. fname
+        local exists = false
+        for k = 1, #S.tracks do
+            if S.tracks[k].path == full then
+                exists = true
+                break
+            end
+        end
+        if not exists then
+            local ext = F.ext_of(fname)
+            local codec = F.codec_from_ext(ext) or "Audio"
+            local idx = #S.tracks + 1
+            S.tracks[idx] = {
+                id = S.next_track_id,
+                synth_idx = -1,
+                album_id = 0,
+                track_no = i,
+                title = F.pretty_title(fname),
+                artist = "Ruby Studio",
+                album = "/Home/Music (" .. codec .. ")",
+                duration_ms = 30000,
+                genre = codec .. " Audio",
+                kind = "file",
+                codec_hint = codec,
+                path = full,
+                fav = false,
+            }
+            S.next_track_id = S.next_track_id + 1
+            F.bind_track_handlers(idx)
+        end
+    end
+end
+
 function on_open_wav()
     local title = "Open Audio File (MP3, FLAC, Ogg, Opus, QOA, AIFF, AU, WAV)"
     if ui_show_file_chooser ~= nil then
-        ui_show_file_chooser("open", "/Home", "", "on_wav_chosen", title)
+        ui_show_file_chooser("open", "/Home/Music", "", "on_wav_chosen", title)
     elseif app ~= nil and app.pick_file ~= nil then
-        local chosen = app:pick_file("/Home")
+        local chosen = app:pick_file("/Home/Music")
         if chosen ~= nil and chosen ~= "" then
             on_wav_chosen(chosen)
         end
@@ -1371,6 +1444,7 @@ for i = 1, #C.PLAYLISTS do
 end
 
 function on_init()
+    F.scan_music_folder()
     F.apply_audio_volume()
     F.update_transport_ui()
     F.refresh_visible_lists()

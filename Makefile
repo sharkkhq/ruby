@@ -1705,10 +1705,29 @@ LOCAL_WALLPAPERS := $(sort $(wildcard \
 	assets/emerald/wallpapers/local/*.vex))
 LOCAL_WP_SEEDS   := $(foreach f,$(LOCAL_WALLPAPERS),System/Wallpapers/$(notdir $(f))=$(f))
 
+SAMPLE_MUSIC     := $(sort $(wildcard \
+	assets/emerald/music/*.mp3 \
+	assets/emerald/music/*.flac \
+	assets/emerald/music/*.ogg \
+	assets/emerald/music/*.opus \
+	assets/emerald/music/*.qoa \
+	assets/emerald/music/*.wav \
+	assets/emerald/music/*.aiff \
+	assets/emerald/music/*.au \
+	assets/emerald/music/local/*.mp3 \
+	assets/emerald/music/local/*.flac \
+	assets/emerald/music/local/*.ogg \
+	assets/emerald/music/local/*.opus \
+	assets/emerald/music/local/*.qoa \
+	assets/emerald/music/local/*.wav \
+	assets/emerald/music/local/*.aiff \
+	assets/emerald/music/local/*.au))
+MUSIC_SEEDS      := $(foreach f,$(SAMPLE_MUSIC),Home/Music/$(notdir $(f))=$(f))
+
 define MKGFS_DISK_RECIPE
 	./$(GFS_TOOL) pack $@ --size $(DISK_MB)M --label "Ruby" \
 		--ro-dir System System/Commands System/Drivers System/Fonts System/Shims System/Shims/fat32.shim System/Toolchain System/Wallpapers \
-		--mkdir Applications Home Home/Documents Home/Downloads Home/Fonts Home/Pictures Home/Projects \
+		--mkdir Applications Home Home/Documents Home/Downloads Home/Fonts Home/Music Home/Pictures Home/Projects \
 			Settings Settings/Fonts System System/Commands System/Drivers System/Fonts System/Services System/Shims System/Shims/fat32.shim System/Toolchain System/Wallpapers \
 			Temp Trash Volumes \
 		--seed Settings/startup.lua=user/startup.lua \
@@ -1717,6 +1736,7 @@ define MKGFS_DISK_RECIPE
 			System/Wallpapers/default_light.png=assets/emerald/wallpapers/default_light.png \
 			System/Wallpapers/default_dark.png=assets/emerald/wallpapers/default_dark.png \
 			$(LOCAL_WP_SEEDS) \
+			$(MUSIC_SEEDS) \
 		--seed-ro System/Commands/hello.exe=$(1) System/Commands/info.exe=$(2) System/Commands/lua.exe=$(3) System/Commands/js.exe=$(25) \
 			System/Commands/glyf.exe=$(6) System/Commands/gimg.exe=$(7) System/Commands/vex.exe=$(8) System/Commands/pack.exe=$(9) System/Commands/gfs.exe=$(10) System/Commands/update.exe=$(14) \
 			System/Drivers/virtio-rng.exe=$(15) System/Drivers/virtio-blk.exe=$(16) System/Drivers/virtio-net.exe=$(17) \
@@ -1740,10 +1760,10 @@ define MKGFS_DISK_RECIPE
 			Applications/Music.app=user/apps/music
 endef
 
-$(DISK_IMG_X64): $(GFS_TOOL) user/startup.lua user/gfs/shim/examples/fat32.shim/shim.toml assets/emerald/fonts/fonts.glyf assets/emerald/wallpapers/default_light.png assets/emerald/wallpapers/default_dark.png user/apps/onboarding/icon.vex user/apps/calculator/icon.vex $(LOCAL_WALLPAPERS) $(HELLO_X64) $(INFO_X64) $(LUA_X64) $(JS_X64) $(GLYF_X64) $(GIMG_X64) $(VEX_X64) $(PACK_X64) $(GFS_X64) $(UPDATE_X64) $(SAPPHIRE_X64) $(HYDRO_X64) $(SIGNER_X64) $(DRV_RNG_X64) $(DRV_BLK_X64) $(DRV_NET_X64) $(DRV_NVME_X64) $(DRV_E1000E_X64) $(DRV_IGB_X64) $(DRV_R8169_X64) $(DRV_XHCI_X64) $(DRV_DISP_INTEL_X64) $(FAT32_SHIM_X64) $(SHOWCASE_APP) $(SETTINGS_APP) $(FILES_APP) $(TERMINAL_APP_X64) $(CODE_APP_X64) $(ONBOARDING_APP) $(CALCULATOR_APP) $(MONITOR_APP) $(VIEWER_APP) $(MUSIC_APP) | $(BUILD_DIR)
+$(DISK_IMG_X64): $(GFS_TOOL) user/startup.lua user/gfs/shim/examples/fat32.shim/shim.toml assets/emerald/fonts/fonts.glyf assets/emerald/wallpapers/default_light.png assets/emerald/wallpapers/default_dark.png user/apps/onboarding/icon.vex user/apps/calculator/icon.vex $(LOCAL_WALLPAPERS) $(SAMPLE_MUSIC) $(HELLO_X64) $(INFO_X64) $(LUA_X64) $(JS_X64) $(GLYF_X64) $(GIMG_X64) $(VEX_X64) $(PACK_X64) $(GFS_X64) $(UPDATE_X64) $(SAPPHIRE_X64) $(HYDRO_X64) $(SIGNER_X64) $(DRV_RNG_X64) $(DRV_BLK_X64) $(DRV_NET_X64) $(DRV_NVME_X64) $(DRV_E1000E_X64) $(DRV_IGB_X64) $(DRV_R8169_X64) $(DRV_XHCI_X64) $(DRV_DISP_INTEL_X64) $(FAT32_SHIM_X64) $(SHOWCASE_APP) $(SETTINGS_APP) $(FILES_APP) $(TERMINAL_APP_X64) $(CODE_APP_X64) $(ONBOARDING_APP) $(CALCULATOR_APP) $(MONITOR_APP) $(VIEWER_APP) $(MUSIC_APP) | $(BUILD_DIR)
 	$(call MKGFS_DISK_RECIPE,$(HELLO_X64),$(INFO_X64),$(LUA_X64),$(BUILD_DIR)/stage/x64/Terminal.app,$(BUILD_DIR)/stage/x64/Code.app,$(GLYF_X64),$(GIMG_X64),$(VEX_X64),$(PACK_X64),$(GFS_X64),$(SAPPHIRE_X64),$(HYDRO_X64),$(SIGNER_X64),$(UPDATE_X64),$(DRV_RNG_X64),$(DRV_BLK_X64),$(DRV_NET_X64),$(DRV_NVME_X64),$(DRV_E1000E_X64),$(DRV_XHCI_X64),$(DRV_IGB_X64),$(DRV_R8169_X64),$(DRV_DISP_INTEL_X64),$(FAT32_SHIM_X64),$(JS_X64))
 
-$(DISK_IMG_ARM64): $(GFS_TOOL) user/startup.lua user/gfs/shim/examples/fat32.shim/shim.toml assets/emerald/fonts/fonts.glyf assets/emerald/wallpapers/default_light.png assets/emerald/wallpapers/default_dark.png user/apps/onboarding/icon.vex user/apps/calculator/icon.vex $(LOCAL_WALLPAPERS) $(HELLO_ARM64) $(INFO_ARM64) $(LUA_ARM64) $(JS_ARM64) $(GLYF_ARM64) $(GIMG_ARM64) $(VEX_ARM64) $(PACK_ARM64) $(GFS_ARM64) $(UPDATE_ARM64) $(SAPPHIRE_ARM64) $(HYDRO_ARM64) $(SIGNER_ARM64) $(DRV_RNG_ARM64) $(DRV_BLK_ARM64) $(DRV_NET_ARM64) $(DRV_NVME_ARM64) $(DRV_E1000E_ARM64) $(DRV_IGB_ARM64) $(DRV_R8169_ARM64) $(DRV_XHCI_ARM64) $(DRV_DISP_INTEL_ARM64) $(FAT32_SHIM_ARM64) $(SHOWCASE_APP) $(SETTINGS_APP) $(FILES_APP) $(TERMINAL_APP_ARM64) $(CODE_APP_ARM64) $(ONBOARDING_APP) $(CALCULATOR_APP) $(MONITOR_APP) $(VIEWER_APP) $(MUSIC_APP) | $(BUILD_DIR)
+$(DISK_IMG_ARM64): $(GFS_TOOL) user/startup.lua user/gfs/shim/examples/fat32.shim/shim.toml assets/emerald/fonts/fonts.glyf assets/emerald/wallpapers/default_light.png assets/emerald/wallpapers/default_dark.png user/apps/onboarding/icon.vex user/apps/calculator/icon.vex $(LOCAL_WALLPAPERS) $(SAMPLE_MUSIC) $(HELLO_ARM64) $(INFO_ARM64) $(LUA_ARM64) $(JS_ARM64) $(GLYF_ARM64) $(GIMG_ARM64) $(VEX_ARM64) $(PACK_ARM64) $(GFS_ARM64) $(UPDATE_ARM64) $(SAPPHIRE_ARM64) $(HYDRO_ARM64) $(SIGNER_ARM64) $(DRV_RNG_ARM64) $(DRV_BLK_ARM64) $(DRV_NET_ARM64) $(DRV_NVME_ARM64) $(DRV_E1000E_ARM64) $(DRV_IGB_ARM64) $(DRV_R8169_ARM64) $(DRV_XHCI_ARM64) $(DRV_DISP_INTEL_ARM64) $(FAT32_SHIM_ARM64) $(SHOWCASE_APP) $(SETTINGS_APP) $(FILES_APP) $(TERMINAL_APP_ARM64) $(CODE_APP_ARM64) $(ONBOARDING_APP) $(CALCULATOR_APP) $(MONITOR_APP) $(VIEWER_APP) $(MUSIC_APP) | $(BUILD_DIR)
 	$(call MKGFS_DISK_RECIPE,$(HELLO_ARM64),$(INFO_ARM64),$(LUA_ARM64),$(BUILD_DIR)/stage/arm64/Terminal.app,$(BUILD_DIR)/stage/arm64/Code.app,$(GLYF_ARM64),$(GIMG_ARM64),$(VEX_ARM64),$(PACK_ARM64),$(GFS_ARM64),$(SAPPHIRE_ARM64),$(HYDRO_ARM64),$(SIGNER_ARM64),$(UPDATE_ARM64),$(DRV_RNG_ARM64),$(DRV_BLK_ARM64),$(DRV_NET_ARM64),$(DRV_NVME_ARM64),$(DRV_E1000E_ARM64),$(DRV_XHCI_ARM64),$(DRV_IGB_ARM64),$(DRV_R8169_ARM64),$(DRV_DISP_INTEL_ARM64),$(FAT32_SHIM_ARM64),$(JS_ARM64))
 
 ARCH  ?= auto

@@ -103,6 +103,12 @@ emit harness.rodata
     msg_flac_end:
     msg_adv:       byte "adversarial inputs (empty/trunc/corrupt/bad-hdr/huge-seek)"
     msg_adv_end:
+    msg_real_mus:  byte "real /Home/Music assets (MP3 44.1k, Opus 48k, Ogg Vorbis 44.1k, FLAC 48k)"
+    msg_real_mus_end:
+    path_mp3:      byte "assets/emerald/music/Midnight-Lofi.mp3", 0
+    path_opus:     byte "assets/emerald/music/Emerald-Horizon.opus", 0
+    path_ogg:      byte "assets/emerald/music/Velvet-Chords.ogg", 0
+    path_flac:     byte "assets/emerald/music/Solstice-Arp.flac", 0
     msg_fail_pfx:  byte "[FAIL] audio_engine_host_test step=", 0
     msg_nl:        byte 10, 0
 
@@ -1041,6 +1047,149 @@ emit harness.text
                 movi @a1, msg_adv_end - msg_adv
                 invoke harness.report_pass
 
+                // ============================================================
+                // TEST 4: Real /Home/Music assets (MP3, Opus, Ogg Vorbis, FLAC)
+                // ============================================================
+                // 4a. Midnight-Lofi.mp3 (44.1 kHz stereo MP3 -> 48 kHz resampled)
+                addr @a0, path_mp3
+                addr @a1, real_buf
+                movi @a2, 2097152
+                invoke harness.read_entire_file
+                if r0 <=s 0 then
+                    a0 = 81
+                    invoke _fail_code
+                end
+                a3 := r0
+                addr @a0, eng
+                addr @a1, codec_ws
+                addr @a2, real_buf
+                invoke aeng.open_file
+                if r0 == 0 then
+                    a0 = 82
+                    invoke _fail_code
+                end
+                addr @a0, eng
+                movi @a1, 5000
+                invoke aeng.seek_ms
+                addr @a0, eng
+                addr @a1, pcm_out
+                movi @a2, 512
+                invoke aeng.render_frames
+                addr @a0, pcm_out
+                movi @a1, 1024
+                invoke _sum_abs_i16
+                movi @t0, 10000
+                if r0 <u t0 then
+                    a0 = 83
+                    invoke _fail_code
+                end
+
+                // 4b. Emerald-Horizon.opus (48 kHz stereo Ogg Opus)
+                addr @a0, path_opus
+                addr @a1, real_buf
+                movi @a2, 2097152
+                invoke harness.read_entire_file
+                if r0 <=s 0 then
+                    a0 = 84
+                    invoke _fail_code
+                end
+                a3 := r0
+                addr @a0, eng
+                addr @a1, codec_ws
+                addr @a2, real_buf
+                invoke aeng.open_file
+                if r0 == 0 then
+                    a0 = 85
+                    invoke _fail_code
+                end
+                addr @a0, eng
+                movi @a1, 5000
+                invoke aeng.seek_ms
+                addr @a0, eng
+                addr @a1, pcm_out
+                movi @a2, 512
+                invoke aeng.render_frames
+                addr @a0, pcm_out
+                movi @a1, 1024
+                invoke _sum_abs_i16
+                movi @t0, 10000
+                if r0 <u t0 then
+                    a0 = 86
+                    invoke _fail_code
+                end
+
+                // 4c. Velvet-Chords.ogg (44.1 kHz stereo Ogg Vorbis -> 48 kHz resampled)
+                addr @a0, path_ogg
+                addr @a1, real_buf
+                movi @a2, 2097152
+                invoke harness.read_entire_file
+                if r0 <=s 0 then
+                    a0 = 87
+                    invoke _fail_code
+                end
+                a3 := r0
+                addr @a0, eng
+                addr @a1, codec_ws
+                addr @a2, real_buf
+                invoke aeng.open_file
+                if r0 == 0 then
+                    a0 = 88
+                    invoke _fail_code
+                end
+                addr @a0, eng
+                movi @a1, 5000
+                invoke aeng.seek_ms
+                addr @a0, eng
+                addr @a1, pcm_out
+                movi @a2, 512
+                invoke aeng.render_frames
+                addr @a0, pcm_out
+                movi @a1, 1024
+                invoke _sum_abs_i16
+                movi @t0, 10000
+                if r0 <u t0 then
+                    a0 = 89
+                    invoke _fail_code
+                end
+
+                // 4d. Solstice-Arp.flac (48 kHz stereo lossless FLAC)
+                addr @a0, path_flac
+                addr @a1, real_buf
+                movi @a2, 2097152
+                invoke harness.read_entire_file
+                if r0 <=s 0 then
+                    a0 = 90
+                    invoke _fail_code
+                end
+                a3 := r0
+                addr @a0, eng
+                addr @a1, codec_ws
+                addr @a2, real_buf
+                invoke aeng.open_file
+                if r0 == 0 then
+                    a0 = 91
+                    invoke _fail_code
+                end
+                addr @a0, eng
+                movi @a1, 5000
+                invoke aeng.seek_ms
+                addr @a0, eng
+                addr @a1, pcm_out
+                movi @a2, 512
+                invoke aeng.render_frames
+                addr @a0, pcm_out
+                movi @a1, 1024
+                invoke _sum_abs_i16
+                movi @t0, 10000
+                if r0 <u t0 then
+                    a0 = 92
+                    invoke _fail_code
+                end
+
+                addr @a0, msg_real_mus
+                movi @a1, msg_real_mus_end - msg_real_mus
+                invoke harness.report_pass
+
                 a0 = 0
                 invoke harness.exit_process
             end
@@ -1060,6 +1209,7 @@ region bss_data, nobits, align=0x1000
     pcm_out:     reserve u8[8192]
     enc_state:   reserve u8[4096]
     enc_scratch: reserve u8[524288]
+    real_buf:    reserve u8[2097152]
 _mem_end:
 end
 emit bss_data
