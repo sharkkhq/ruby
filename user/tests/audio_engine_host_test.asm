@@ -87,6 +87,7 @@ end
 
 align 16
 emit acodecs.rodata
+emit aeng.rodata
 emit harness.rodata
 
     msg_synth:     byte "synth tracks 0..7 (PCM + spectrum + pause/resume/seek)"

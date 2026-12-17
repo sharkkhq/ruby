@@ -613,399 +613,343 @@ sine_quarter:
             r_s0:32 := r_s0:32
         // @loc audio_engine.hydro:89
             t0 := r_s0
-            match t0
-            when 0 goto .L0
-            when 1 goto .L1
-            when 2 goto .L2
-            when 3 goto .L3
-            when 4 goto .L4
-            when 5 goto .L5
-            when 6 goto .L6
-            when 7 goto .L7
-            when 8 goto .L8
-            when 9 goto .L9
-            when 10 goto .L10
-            when 11 goto .L11
-            when 12 goto .L12
-            when 13 goto .L13
-            when 14 goto .L14
-            when 15 goto .L15
-            when 16 goto .L16
-            when 17 goto .L17
-            when 18 goto .L18
-            when 19 goto .L19
-            when 20 goto .L20
-            when 21 goto .L21
-            when 22 goto .L22
-            when 23 goto .L23
-            when 24 goto .L24
-            when 25 goto .L25
-            when 26 goto .L26
-            when 27 goto .L27
-            when 28 goto .L28
-            when 29 goto .L29
-            when 30 goto .L30
-            when 31 goto .L31
-            when 32 goto .L32
-            when 33 goto .L33
-            when 34 goto .L34
-            when 35 goto .L35
-            when 36 goto .L36
-            when 37 goto .L37
-            when 38 goto .L38
-            when 39 goto .L39
-            when 40 goto .L40
-            when 41 goto .L41
-            when 42 goto .L42
-            when 43 goto .L43
-            when 44 goto .L44
-            when 45 goto .L45
-            when 46 goto .L46
-            when 47 goto .L47
-            when 48 goto .L48
-            when 49 goto .L49
-            when 50 goto .L50
-            when 51 goto .L51
-            when 52 goto .L52
-            when 53 goto .L53
-            when 54 goto .L54
-            when 55 goto .L55
-            when 56 goto .L56
-            when 57 goto .L57
-            when 58 goto .L58
-            when 59 goto .L59
-            when 60 goto .L60
-            when 61 goto .L61
-            when 62 goto .L62
-            when 63 goto .L63
-            else goto .L65
+            if t0 >=u 64 then
+                goto _L66
             end
-            .L0:
+            addr @t1, sine_quarter__jt_1
+            t0 = smem32[t1 + t0 * 4]
+            t1 += t0
+            if_arch x86
+                jmp @t1 // advise:jumptable sine_quarter__jt_1
+            elseif_arch aarch64
+                br @t1 // advise:jumptable sine_quarter__jt_1
+            end
+            _L1:
         // @loc audio_engine.hydro:90
             t0 = 0
             r0 := t0
-            goto .L64
-            .L1:
+            goto _L65
+            _L2:
         // @loc audio_engine.hydro:91
             t0 = 804
             r0 := t0
-            goto .L64
-            .L2:
+            goto _L65
+            _L3:
         // @loc audio_engine.hydro:92
             t0 = 1608
             r0 := t0
-            goto .L64
-            .L3:
+            goto _L65
+            _L4:
         // @loc audio_engine.hydro:93
             t0 = 2410
             r0 := t0
-            goto .L64
-            .L4:
+            goto _L65
+            _L5:
         // @loc audio_engine.hydro:94
             t0 = 3212
             r0 := t0
-            goto .L64
-            .L5:
+            goto _L65
+            _L6:
         // @loc audio_engine.hydro:95
             t0 = 4011
             r0 := t0
-            goto .L64
-            .L6:
+            goto _L65
+            _L7:
         // @loc audio_engine.hydro:96
             t0 = 4808
             r0 := t0
-            goto .L64
-            .L7:
+            goto _L65
+            _L8:
         // @loc audio_engine.hydro:97
             t0 = 5602
             r0 := t0
-            goto .L64
-            .L8:
+            goto _L65
+            _L9:
         // @loc audio_engine.hydro:98
             t0 = 6393
             r0 := t0
-            goto .L64
-            .L9:
+            goto _L65
+            _L10:
         // @loc audio_engine.hydro:99
             t0 = 7179
             r0 := t0
-            goto .L64
-            .L10:
+            goto _L65
+            _L11:
         // @loc audio_engine.hydro:100
             t0 = 7962
             r0 := t0
-            goto .L64
-            .L11:
+            goto _L65
+            _L12:
         // @loc audio_engine.hydro:101
             t0 = 8739
             r0 := t0
-            goto .L64
-            .L12:
+            goto _L65
+            _L13:
         // @loc audio_engine.hydro:102
             t0 = 9512
             r0 := t0
-            goto .L64
-            .L13:
+            goto _L65
+            _L14:
         // @loc audio_engine.hydro:103
             t0 = 10278
             r0 := t0
-            goto .L64
-            .L14:
+            goto _L65
+            _L15:
         // @loc audio_engine.hydro:104
             t0 = 11039
             r0 := t0
-            goto .L64
-            .L15:
+            goto _L65
+            _L16:
         // @loc audio_engine.hydro:105
             t0 = 11793
             r0 := t0
-            goto .L64
-            .L16:
+            goto _L65
+            _L17:
         // @loc audio_engine.hydro:106
             t0 = 12539
             r0 := t0
-            goto .L64
-            .L17:
+            goto _L65
+            _L18:
         // @loc audio_engine.hydro:107
             t0 = 13279
             r0 := t0
-            goto .L64
-            .L18:
+            goto _L65
+            _L19:
         // @loc audio_engine.hydro:108
             t0 = 14010
             r0 := t0
-            goto .L64
-            .L19:
+            goto _L65
+            _L20:
         // @loc audio_engine.hydro:109
             t0 = 14732
             r0 := t0
-            goto .L64
-            .L20:
+            goto _L65
+            _L21:
         // @loc audio_engine.hydro:110
             t0 = 15446
             r0 := t0
-            goto .L64
-            .L21:
+            goto _L65
+            _L22:
         // @loc audio_engine.hydro:111
             t0 = 16151
             r0 := t0
-            goto .L64
-            .L22:
+            goto _L65
+            _L23:
         // @loc audio_engine.hydro:112
             t0 = 16846
             r0 := t0
-            goto .L64
-            .L23:
+            goto _L65
+            _L24:
         // @loc audio_engine.hydro:113
             t0 = 17530
             r0 := t0
-            goto .L64
-            .L24:
+            goto _L65
+            _L25:
         // @loc audio_engine.hydro:114
             t0 = 18204
             r0 := t0
-            goto .L64
-            .L25:
+            goto _L65
+            _L26:
         // @loc audio_engine.hydro:115
             t0 = 18868
             r0 := t0
-            goto .L64
-            .L26:
+            goto _L65
+            _L27:
         // @loc audio_engine.hydro:116
             t0 = 19519
             r0 := t0
-            goto .L64
-            .L27:
+            goto _L65
+            _L28:
         // @loc audio_engine.hydro:117
             t0 = 20159
             r0 := t0
-            goto .L64
-            .L28:
+            goto _L65
+            _L29:
         // @loc audio_engine.hydro:118
             t0 = 20787
             r0 := t0
-            goto .L64
-            .L29:
+            goto _L65
+            _L30:
         // @loc audio_engine.hydro:119
             t0 = 21403
             r0 := t0
-            goto .L64
-            .L30:
+            goto _L65
+            _L31:
         // @loc audio_engine.hydro:120
             t0 = 22005
             r0 := t0
-            goto .L64
-            .L31:
+            goto _L65
+            _L32:
         // @loc audio_engine.hydro:121
             t0 = 22594
             r0 := t0
-            goto .L64
-            .L32:
+            goto _L65
+            _L33:
         // @loc audio_engine.hydro:122
             t0 = 23170
             r0 := t0
-            goto .L64
-            .L33:
+            goto _L65
+            _L34:
         // @loc audio_engine.hydro:123
             t0 = 23731
             r0 := t0
-            goto .L64
-            .L34:
+            goto _L65
+            _L35:
         // @loc audio_engine.hydro:124
             t0 = 24279
             r0 := t0
-            goto .L64
-            .L35:
+            goto _L65
+            _L36:
         // @loc audio_engine.hydro:125
             t0 = 24811
             r0 := t0
-            goto .L64
-            .L36:
+            goto _L65
+            _L37:
         // @loc audio_engine.hydro:126
             t0 = 25329
             r0 := t0
-            goto .L64
-            .L37:
+            goto _L65
+            _L38:
         // @loc audio_engine.hydro:127
             t0 = 25832
             r0 := t0
-            goto .L64
-            .L38:
+            goto _L65
+            _L39:
         // @loc audio_engine.hydro:128
             t0 = 26319
             r0 := t0
-            goto .L64
-            .L39:
+            goto _L65
+            _L40:
         // @loc audio_engine.hydro:129
             t0 = 26790
             r0 := t0
-            goto .L64
-            .L40:
+            goto _L65
+            _L41:
         // @loc audio_engine.hydro:130
             t0 = 27245
             r0 := t0
-            goto .L64
-            .L41:
+            goto _L65
+            _L42:
         // @loc audio_engine.hydro:131
             t0 = 27683
             r0 := t0
-            goto .L64
-            .L42:
+            goto _L65
+            _L43:
         // @loc audio_engine.hydro:132
             t0 = 28105
             r0 := t0
-            goto .L64
-            .L43:
+            goto _L65
+            _L44:
         // @loc audio_engine.hydro:133
             t0 = 28510
             r0 := t0
-            goto .L64
-            .L44:
+            goto _L65
+            _L45:
         // @loc audio_engine.hydro:134
             t0 = 28898
             r0 := t0
-            goto .L64
-            .L45:
+            goto _L65
+            _L46:
         // @loc audio_engine.hydro:135
             t0 = 29268
             r0 := t0
-            goto .L64
-            .L46:
+            goto _L65
+            _L47:
         // @loc audio_engine.hydro:136
             t0 = 29621
             r0 := t0
-            goto .L64
-            .L47:
+            goto _L65
+            _L48:
         // @loc audio_engine.hydro:137
             t0 = 29956
             r0 := t0
-            goto .L64
-            .L48:
+            goto _L65
+            _L49:
         // @loc audio_engine.hydro:138
             t0 = 30273
             r0 := t0
-            goto .L64
-            .L49:
+            goto _L65
+            _L50:
         // @loc audio_engine.hydro:139
             t0 = 30571
             r0 := t0
-            goto .L64
-            .L50:
+            goto _L65
+            _L51:
         // @loc audio_engine.hydro:140
             t0 = 30852
             r0 := t0
-            goto .L64
-            .L51:
+            goto _L65
+            _L52:
         // @loc audio_engine.hydro:141
             t0 = 31113
             r0 := t0
-            goto .L64
-            .L52:
+            goto _L65
+            _L53:
         // @loc audio_engine.hydro:142
             t0 = 31356
             r0 := t0
-            goto .L64
-            .L53:
+            goto _L65
+            _L54:
         // @loc audio_engine.hydro:143
             t0 = 31580
             r0 := t0
-            goto .L64
-            .L54:
+            goto _L65
+            _L55:
         // @loc audio_engine.hydro:144
             t0 = 31785
             r0 := t0
-            goto .L64
-            .L55:
+            goto _L65
+            _L56:
         // @loc audio_engine.hydro:145
             t0 = 31971
             r0 := t0
-            goto .L64
-            .L56:
+            goto _L65
+            _L57:
         // @loc audio_engine.hydro:146
             t0 = 32137
             r0 := t0
-            goto .L64
-            .L57:
+            goto _L65
+            _L58:
         // @loc audio_engine.hydro:147
             t0 = 32285
             r0 := t0
-            goto .L64
-            .L58:
+            goto _L65
+            _L59:
         // @loc audio_engine.hydro:148
             t0 = 32412
             r0 := t0
-            goto .L64
-            .L59:
+            goto _L65
+            _L60:
         // @loc audio_engine.hydro:149
             t0 = 32521
             r0 := t0
-            goto .L64
-            .L60:
+            goto _L65
+            _L61:
         // @loc audio_engine.hydro:150
             t0 = 32609
             r0 := t0
-            goto .L64
-            .L61:
+            goto _L65
+            _L62:
         // @loc audio_engine.hydro:151
             t0 = 32678
             r0 := t0
-            goto .L64
-            .L62:
+            goto _L65
+            _L63:
         // @loc audio_engine.hydro:152
             t0 = 32728
             r0 := t0
-            goto .L64
-            .L63:
+            goto _L65
+            _L64:
         // @loc audio_engine.hydro:153
             t0 = 32757
             r0 := t0
-            goto .L64
-            .L65:
+            goto _L65
+            _L66:
         // @loc audio_engine.hydro:154
             t0 = 32767
             r0 := t0
-            .L64:
-        .ret:
+            _L65:
+        _L0:
         end
         ret
     end
@@ -1030,10 +974,10 @@ init_tables:
             r_s2 := t0
             t0 = 64
             mem64[stack + frame.e0] = t0
-            .L66:
+            .L68:
             t1 = mem64[stack + frame.e0]
             if r_s2 >=u t1 then
-                goto .L68
+                goto .L70
             end
         // @loc audio_engine.hydro:160
             t0 := r_s2
@@ -1111,10 +1055,10 @@ init_tables:
             t1 = mem64[stack + frame.e1]
             mem16[t1] = t0
             end
-            .L67:
+            .L69:
             r_s2 += 1
-            goto .L66
-            .L68:
+            goto .L68
+            .L70:
         // @loc audio_engine.hydro:170
             t0 := r_s0
             t0 += 292
@@ -1861,7 +1805,7 @@ init_tables:
             movi @t0, 222713370
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        .ret:
+        .L67:
         end
         ret
     end
@@ -1883,10 +1827,10 @@ clear_bars:
             r_s0 := t0
             t0 = 16
             mem64[stack + frame.e0] = t0
-            .L69:
+            .L72:
             t1 = mem64[stack + frame.e0]
             if r_s0 >=u t1 then
-                goto .L71
+                goto .L74
             end
         // @loc audio_engine.hydro:194
             t0 := r_s1
@@ -1911,11 +1855,11 @@ clear_bars:
             t0 = 0
             t1 = mem64[stack + frame.e1]
             mem8[t1] = t0
-            .L70:
+            .L73:
             r_s0 += 1
-            goto .L69
-            .L71:
-        .ret:
+            goto .L72
+            .L74:
+        .L71:
         end
         ret
     end
@@ -1937,10 +1881,10 @@ clear_voices:
             r_s1 := t0
             t0 = 5
             mem64[stack + frame.e0] = t0
-            .L72:
+            .L76:
             t1 = mem64[stack + frame.e0]
             if r_s1 >=u t1 then
-                goto .L74
+                goto .L78
             end
         // @loc audio_engine.hydro:201
             t0 := r_s0
@@ -2025,10 +1969,10 @@ clear_voices:
             t0 = 0
             t1 = mem64[stack + frame.e1]
             mem32[t1] = t0
-            .L73:
+            .L77:
             r_s1 += 1
-            goto .L72
-            .L74:
+            goto .L76
+            .L78:
         // @loc audio_engine.hydro:208
             t0 = 0
             mem32[r_s0 + 64] = t0
@@ -2062,7 +2006,7 @@ clear_voices:
         // @loc audio_engine.hydro:218
             t0 = 0
             mem32[r_s0 + 240] = t0
-        .ret:
+        .L75:
         end
         ret
     end
@@ -2076,7 +2020,7 @@ ensure_init:
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0
-        frame save abi.lr, abi.s0, locals(e0: u64), align 16
+        frame save abi.lr, abi.s0, align 16
             r_s0 := a0
         // @loc audio_engine.hydro:222
             t0 = mem32[r_s0 + 20]
@@ -2094,7 +2038,7 @@ ensure_init:
             t0 = 1
             mem32[r_s0 + 20] = t0
             end
-        .ret:
+        .L79:
         end
         ret
     end
@@ -2108,7 +2052,7 @@ init:
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0
-        frame save abi.lr, abi.s0, locals(e0: u64), align 16
+        frame save abi.lr, abi.s0, align 16
             r_s0 := a0
         // @loc audio_engine.hydro:231
             t0 = 0
@@ -2155,7 +2099,7 @@ init:
         // @loc audio_engine.hydro:245
             t0 = 1
             mem32[r_s0 + 20] = t0
-        .ret:
+        .L80:
         end
         ret
     end
@@ -2179,7 +2123,7 @@ note_to_inc:
             if r_s1 <u 36 then
             t0 = 0
             r0 := t0
-            goto .ret
+            goto .L81
             end
         // @loc audio_engine.hydro:250
             t0 := r_s1
@@ -2203,7 +2147,7 @@ note_to_inc:
             t0 += t1
             t0 = mem32[t0]
             r0 := t0
-        .ret:
+        .L81:
         end
         ret
     end
@@ -2224,57 +2168,58 @@ track_bpm:
             t0 := r_s0
             t1 = 7
             t0 &= t1
-            match t0
-            when 0 goto .L75
-            when 1 goto .L76
-            when 2 goto .L77
-            when 3 goto .L78
-            when 4 goto .L79
-            when 5 goto .L80
-            when 6 goto .L81
-            else goto .L83
+            if t0 >=u 7 then
+                goto _L91
             end
-            .L75:
+            addr @t1, track_bpm__jt_2
+            t0 = smem32[t1 + t0 * 4]
+            t1 += t0
+            if_arch x86
+                jmp @t1 // advise:jumptable track_bpm__jt_2
+            elseif_arch aarch64
+                br @t1 // advise:jumptable track_bpm__jt_2
+            end
+            _L83:
         // @loc audio_engine.hydro:261
             t0 = 86
             r0 := t0
-            goto .L82
-            .L76:
+            goto _L90
+            _L84:
         // @loc audio_engine.hydro:262
             t0 = 118
             r0 := t0
-            goto .L82
-            .L77:
+            goto _L90
+            _L85:
         // @loc audio_engine.hydro:263
             t0 = 78
             r0 := t0
-            goto .L82
-            .L78:
+            goto _L90
+            _L86:
         // @loc audio_engine.hydro:264
             t0 = 136
             r0 := t0
-            goto .L82
-            .L79:
+            goto _L90
+            _L87:
         // @loc audio_engine.hydro:265
             t0 = 122
             r0 := t0
-            goto .L82
-            .L80:
+            goto _L90
+            _L88:
         // @loc audio_engine.hydro:266
             t0 = 128
             r0 := t0
-            goto .L82
-            .L81:
+            goto _L90
+            _L89:
         // @loc audio_engine.hydro:267
             t0 = 82
             r0 := t0
-            goto .L82
-            .L83:
+            goto _L90
+            _L91:
         // @loc audio_engine.hydro:268
             t0 = 134
             r0 := t0
-            .L82:
-        .ret:
+            _L90:
+        _L82:
         end
         ret
     end
@@ -2295,57 +2240,58 @@ track_timbre:
             t0 := r_s0
             t1 = 7
             t0 &= t1
-            match t0
-            when 0 goto .L84
-            when 1 goto .L85
-            when 2 goto .L86
-            when 3 goto .L87
-            when 4 goto .L88
-            when 5 goto .L89
-            when 6 goto .L90
-            else goto .L92
+            if t0 >=u 7 then
+                goto _L101
             end
-            .L84:
+            addr @t1, track_timbre__jt_3
+            t0 = smem32[t1 + t0 * 4]
+            t1 += t0
+            if_arch x86
+                jmp @t1 // advise:jumptable track_timbre__jt_3
+            elseif_arch aarch64
+                br @t1 // advise:jumptable track_timbre__jt_3
+            end
+            _L93:
         // @loc audio_engine.hydro:274
             t0 = 0
             r0 := t0
-            goto .L91
-            .L85:
+            goto _L100
+            _L94:
         // @loc audio_engine.hydro:275
             t0 = 1
             r0 := t0
-            goto .L91
-            .L86:
+            goto _L100
+            _L95:
         // @loc audio_engine.hydro:276
             t0 = 2
             r0 := t0
-            goto .L91
-            .L87:
+            goto _L100
+            _L96:
         // @loc audio_engine.hydro:277
             t0 = 3
             r0 := t0
-            goto .L91
-            .L88:
+            goto _L100
+            _L97:
         // @loc audio_engine.hydro:278
             t0 = 0
             r0 := t0
-            goto .L91
-            .L89:
+            goto _L100
+            _L98:
         // @loc audio_engine.hydro:279
             t0 = 1
             r0 := t0
-            goto .L91
-            .L90:
+            goto _L100
+            _L99:
         // @loc audio_engine.hydro:280
             t0 = 2
             r0 := t0
-            goto .L91
-            .L92:
+            goto _L100
+            _L101:
         // @loc audio_engine.hydro:281
             t0 = 3
             r0 := t0
-            .L91:
-        .ret:
+            _L100:
+        _L92:
         end
         ret
     end
@@ -2366,57 +2312,58 @@ track_duration_sec:
             t0 := r_s0
             t1 = 7
             t0 &= t1
-            match t0
-            when 0 goto .L93
-            when 1 goto .L94
-            when 2 goto .L95
-            when 3 goto .L96
-            when 4 goto .L97
-            when 5 goto .L98
-            when 6 goto .L99
-            else goto .L101
+            if t0 >=u 7 then
+                goto _L111
             end
-            .L93:
+            addr @t1, track_duration_sec__jt_4
+            t0 = smem32[t1 + t0 * 4]
+            t1 += t0
+            if_arch x86
+                jmp @t1 // advise:jumptable track_duration_sec__jt_4
+            elseif_arch aarch64
+                br @t1 // advise:jumptable track_duration_sec__jt_4
+            end
+            _L103:
         // @loc audio_engine.hydro:287
             t0 = 192
             r0 := t0
-            goto .L100
-            .L94:
+            goto _L110
+            _L104:
         // @loc audio_engine.hydro:288
             t0 = 214
             r0 := t0
-            goto .L100
-            .L95:
+            goto _L110
+            _L105:
         // @loc audio_engine.hydro:289
             t0 = 235
             r0 := t0
-            goto .L100
-            .L96:
+            goto _L110
+            _L106:
         // @loc audio_engine.hydro:290
             t0 = 165
             r0 := t0
-            goto .L100
-            .L97:
+            goto _L110
+            _L107:
         // @loc audio_engine.hydro:291
             t0 = 204
             r0 := t0
-            goto .L100
-            .L98:
+            goto _L110
+            _L108:
         // @loc audio_engine.hydro:292
             t0 = 186
             r0 := t0
-            goto .L100
-            .L99:
+            goto _L110
+            _L109:
         // @loc audio_engine.hydro:293
             t0 = 222
             r0 := t0
-            goto .L100
-            .L101:
+            goto _L110
+            _L111:
         // @loc audio_engine.hydro:294
             t0 = 178
             r0 := t0
-            .L100:
-        .ret:
+            _L110:
+        _L102:
         end
         ret
     end
@@ -2453,41 +2400,18 @@ track_chord:
             r_s2 := t0
         // @loc audio_engine.hydro:302
             t0 := r_s2
-            match t0
-            when 0 goto .L102
-            when 1 goto .L103
-            when 2 goto .L104
-            when 3 goto .L105
-            when 4 goto .L106
-            when 5 goto .L107
-            when 6 goto .L108
-            when 7 goto .L109
-            when 8 goto .L110
-            when 9 goto .L111
-            when 10 goto .L112
-            when 11 goto .L113
-            when 12 goto .L114
-            when 13 goto .L115
-            when 14 goto .L116
-            when 15 goto .L117
-            when 16 goto .L118
-            when 17 goto .L119
-            when 18 goto .L120
-            when 19 goto .L121
-            when 20 goto .L122
-            when 21 goto .L123
-            when 22 goto .L124
-            when 23 goto .L125
-            when 24 goto .L126
-            when 25 goto .L127
-            when 26 goto .L128
-            when 27 goto .L129
-            when 28 goto .L130
-            when 29 goto .L131
-            when 30 goto .L132
-            else goto .L134
+            if t0 >=u 31 then
+                goto _L145
             end
-            .L102:
+            addr @t1, track_chord__jt_5
+            t0 = smem32[t1 + t0 * 4]
+            t1 += t0
+            if_arch x86
+                jmp @t1 // advise:jumptable track_chord__jt_5
+            elseif_arch aarch64
+                br @t1 // advise:jumptable track_chord__jt_5
+            end
+            _L113:
         // @loc audio_engine.hydro:304
             t0 = 41
             t0 <<= 24
@@ -2509,8 +2433,8 @@ track_chord:
             t1 = 60
             t0 |= t1
             r0 := t0
-            goto .L133
-            .L103:
+            goto _L144
+            _L114:
         // @loc audio_engine.hydro:305
             t0 = 40
             t0 <<= 24
@@ -2532,8 +2456,8 @@ track_chord:
             t1 = 59
             t0 |= t1
             r0 := t0
-            goto .L133
-            .L104:
+            goto _L144
+            _L115:
         // @loc audio_engine.hydro:306
             t0 = 38
             t0 <<= 24
@@ -2555,8 +2479,8 @@ track_chord:
             t1 = 57
             t0 |= t1
             r0 := t0
-            goto .L133
-            .L105:
+            goto _L144
+            _L116:
         // @loc audio_engine.hydro:307
             t0 = 36
             t0 <<= 24
@@ -2578,8 +2502,8 @@ track_chord:
             t1 = 55
             t0 |= t1
             r0 := t0
-            goto .L133
-            .L106:
+            goto _L144
+            _L117:
         // @loc audio_engine.hydro:309
             t0 = 45
             t0 <<= 24
@@ -2601,8 +2525,8 @@ track_chord:
             t1 = 64
             t0 |= t1
             r0 := t0
-            goto .L133
-            .L107:
+            goto _L144
+            _L118:
         // @loc audio_engine.hydro:310
             t0 = 41
             t0 <<= 24
@@ -2624,8 +2548,8 @@ track_chord:
             t1 = 60
             t0 |= t1
             r0 := t0
-            goto .L133
-            .L108:
+            goto _L144
+            _L119:
         // @loc audio_engine.hydro:311
             t0 = 36
             t0 <<= 24
@@ -2647,8 +2571,8 @@ track_chord:
             t1 = 55
             t0 |= t1
             r0 := t0
-            goto .L133
-            .L109:
+            goto _L144
+            _L120:
         // @loc audio_engine.hydro:312
             t0 = 43
             t0 <<= 24
@@ -2670,8 +2594,8 @@ track_chord:
             t1 = 62
             t0 |= t1
             r0 := t0
-            goto .L133
-            .L110:
+            goto _L144
+            _L121:
         // @loc audio_engine.hydro:314
             t0 = 36
             t0 <<= 24
@@ -2693,8 +2617,8 @@ track_chord:
             t1 = 67
             t0 |= t1
             r0 := t0
-            goto .L133
-            .L111:
+            goto _L144
+            _L122:
         // @loc audio_engine.hydro:315
             t0 = 43
             t0 <<= 24
@@ -2716,8 +2640,8 @@ track_chord:
             t1 = 66
             t0 |= t1
             r0 := t0
-            goto .L133
-            .L112:
+            goto _L144
+            _L123:
         // @loc audio_engine.hydro:316
             t0 = 45
             t0 <<= 24
@@ -2739,8 +2663,8 @@ track_chord:
             t1 = 67
             t0 |= t1
             r0 := t0
-            goto .L133
-            .L113:
+            goto _L144
+            _L124:
         // @loc audio_engine.hydro:317
             t0 = 41
             t0 <<= 24
@@ -2762,8 +2686,8 @@ track_chord:
             t1 = 64
             t0 |= t1
             r0 := t0
-            goto .L133
-            .L114:
+            goto _L144
+            _L125:
         // @loc audio_engine.hydro:319
             t0 = 48
             t0 <<= 24
@@ -2785,8 +2709,8 @@ track_chord:
             t1 = 67
             t0 |= t1
             r0 := t0
-            goto .L133
-            .L115:
+            goto _L144
+            _L126:
         // @loc audio_engine.hydro:320
             t0 = 43
             t0 <<= 24
@@ -2808,8 +2732,8 @@ track_chord:
             t1 = 62
             t0 |= t1
             r0 := t0
-            goto .L133
-            .L116:
+            goto _L144
+            _L127:
         // @loc audio_engine.hydro:321
             t0 = 45
             t0 <<= 24
@@ -2831,8 +2755,8 @@ track_chord:
             t1 = 64
             t0 |= t1
             r0 := t0
-            goto .L133
-            .L117:
+            goto _L144
+            _L128:
         // @loc audio_engine.hydro:322
             t0 = 41
             t0 <<= 24
@@ -2854,8 +2778,8 @@ track_chord:
             t1 = 60
             t0 |= t1
             r0 := t0
-            goto .L133
-            .L118:
+            goto _L144
+            _L129:
         // @loc audio_engine.hydro:324
             t0 = 38
             t0 <<= 24
@@ -2877,8 +2801,8 @@ track_chord:
             t1 = 57
             t0 |= t1
             r0 := t0
-            goto .L133
-            .L119:
+            goto _L144
+            _L130:
         // @loc audio_engine.hydro:325
             t0 = 43
             t0 <<= 24
@@ -2900,8 +2824,8 @@ track_chord:
             t1 = 62
             t0 |= t1
             r0 := t0
-            goto .L133
-            .L120:
+            goto _L144
+            _L131:
         // @loc audio_engine.hydro:326
             t0 = 46
             t0 <<= 24
@@ -2923,8 +2847,8 @@ track_chord:
             t1 = 65
             t0 |= t1
             r0 := t0
-            goto .L133
-            .L121:
+            goto _L144
+            _L132:
         // @loc audio_engine.hydro:327
             t0 = 45
             t0 <<= 24
@@ -2946,8 +2870,8 @@ track_chord:
             t1 = 64
             t0 |= t1
             r0 := t0
-            goto .L133
-            .L122:
+            goto _L144
+            _L133:
         // @loc audio_engine.hydro:329
             t0 = 40
             t0 <<= 24
@@ -2969,8 +2893,8 @@ track_chord:
             t1 = 59
             t0 |= t1
             r0 := t0
-            goto .L133
-            .L123:
+            goto _L144
+            _L134:
         // @loc audio_engine.hydro:330
             t0 = 36
             t0 <<= 24
@@ -2992,8 +2916,8 @@ track_chord:
             t1 = 55
             t0 |= t1
             r0 := t0
-            goto .L133
-            .L124:
+            goto _L144
+            _L135:
         // @loc audio_engine.hydro:331
             t0 = 43
             t0 <<= 24
@@ -3015,8 +2939,8 @@ track_chord:
             t1 = 62
             t0 |= t1
             r0 := t0
-            goto .L133
-            .L125:
+            goto _L144
+            _L136:
         // @loc audio_engine.hydro:332
             t0 = 38
             t0 <<= 24
@@ -3038,8 +2962,8 @@ track_chord:
             t1 = 57
             t0 |= t1
             r0 := t0
-            goto .L133
-            .L126:
+            goto _L144
+            _L137:
         // @loc audio_engine.hydro:334
             t0 = 45
             t0 <<= 24
@@ -3061,8 +2985,8 @@ track_chord:
             t1 = 64
             t0 |= t1
             r0 := t0
-            goto .L133
-            .L127:
+            goto _L144
+            _L138:
         // @loc audio_engine.hydro:335
             t0 = 38
             t0 <<= 24
@@ -3084,8 +3008,8 @@ track_chord:
             t1 = 57
             t0 |= t1
             r0 := t0
-            goto .L133
-            .L128:
+            goto _L144
+            _L139:
         // @loc audio_engine.hydro:336
             t0 = 40
             t0 <<= 24
@@ -3107,8 +3031,8 @@ track_chord:
             t1 = 59
             t0 |= t1
             r0 := t0
-            goto .L133
-            .L129:
+            goto _L144
+            _L140:
         // @loc audio_engine.hydro:337
             t0 = 45
             t0 <<= 24
@@ -3130,8 +3054,8 @@ track_chord:
             t1 = 64
             t0 |= t1
             r0 := t0
-            goto .L133
-            .L130:
+            goto _L144
+            _L141:
         // @loc audio_engine.hydro:339
             t0 = 41
             t0 <<= 24
@@ -3153,8 +3077,8 @@ track_chord:
             t1 = 60
             t0 |= t1
             r0 := t0
-            goto .L133
-            .L131:
+            goto _L144
+            _L142:
         // @loc audio_engine.hydro:340
             t0 = 37
             t0 <<= 24
@@ -3176,8 +3100,8 @@ track_chord:
             t1 = 56
             t0 |= t1
             r0 := t0
-            goto .L133
-            .L132:
+            goto _L144
+            _L143:
         // @loc audio_engine.hydro:341
             t0 = 39
             t0 <<= 24
@@ -3199,8 +3123,8 @@ track_chord:
             t1 = 58
             t0 |= t1
             r0 := t0
-            goto .L133
-            .L134:
+            goto _L144
+            _L145:
         // @loc audio_engine.hydro:342
             t0 = 36
             t0 <<= 24
@@ -3222,8 +3146,8 @@ track_chord:
             t1 = 55
             t0 |= t1
             r0 := t0
-            .L133:
-        .ret:
+            _L144:
+        _L112:
         end
         ret
     end
@@ -3244,17 +3168,18 @@ track_drums:
             t0 := r_s0
             t1 = 7
             t0 &= t1
-            match t0
-            when 0 goto .L135
-            when 1 goto .L136
-            when 2 goto .L137
-            when 3 goto .L138
-            when 4 goto .L139
-            when 5 goto .L140
-            when 6 goto .L141
-            else goto .L143
+            if t0 >=u 7 then
+                goto _L155
             end
-            .L135:
+            addr @t1, track_drums__jt_6
+            t0 = smem32[t1 + t0 * 4]
+            t1 += t0
+            if_arch x86
+                jmp @t1 // advise:jumptable track_drums__jt_6
+            elseif_arch aarch64
+                br @t1 // advise:jumptable track_drums__jt_6
+            end
+            _L147:
         // @loc audio_engine.hydro:349
             t0 = 1089
             t0 <<= 32
@@ -3267,8 +3192,8 @@ track_drums:
             t1 = 21845
             t0 |= t1
             r0 := t0
-            goto .L142
-            .L136:
+            goto _L154
+            _L148:
         // @loc audio_engine.hydro:350
             t0 = 4369
             t0 <<= 32
@@ -3281,8 +3206,8 @@ track_drums:
             t1 = 43690
             t0 |= t1
             r0 := t0
-            goto .L142
-            .L137:
+            goto _L154
+            _L149:
         // @loc audio_engine.hydro:351
             t0 = 1
             t0 <<= 32
@@ -3295,8 +3220,8 @@ track_drums:
             t1 = 4112
             t0 |= t1
             r0 := t0
-            goto .L142
-            .L138:
+            goto _L154
+            _L150:
         // @loc audio_engine.hydro:352
             t0 = 5393
             t0 <<= 32
@@ -3309,8 +3234,8 @@ track_drums:
             t1 = 65535
             t0 |= t1
             r0 := t0
-            goto .L142
-            .L139:
+            goto _L154
+            _L151:
         // @loc audio_engine.hydro:353
             t0 = 4369
             t0 <<= 32
@@ -3323,8 +3248,8 @@ track_drums:
             t1 = 17476
             t0 |= t1
             r0 := t0
-            goto .L142
-            .L140:
+            goto _L154
+            _L152:
         // @loc audio_engine.hydro:354
             t0 = 4433
             t0 <<= 32
@@ -3337,8 +3262,8 @@ track_drums:
             t1 = 43690
             t0 |= t1
             r0 := t0
-            goto .L142
-            .L141:
+            goto _L154
+            _L153:
         // @loc audio_engine.hydro:355
             t0 = 257
             t0 <<= 32
@@ -3351,8 +3276,8 @@ track_drums:
             t1 = 4369
             t0 |= t1
             r0 := t0
-            goto .L142
-            .L143:
+            goto _L154
+            _L155:
         // @loc audio_engine.hydro:356
             t0 = 9233
             t0 <<= 32
@@ -3365,8 +3290,8 @@ track_drums:
             t1 = 63479
             t0 |= t1
             r0 := t0
-            .L142:
-        .ret:
+            _L154:
+        _L146:
         end
         ret
     end
@@ -3400,17 +3325,18 @@ track_lead_step:
             t0 := r_s4
             t1 = 7
             t0 &= t1
-            match t0
-            when 0 goto .L144
-            when 1 goto .L145
-            when 2 goto .L146
-            when 3 goto .L147
-            when 4 goto .L148
-            when 5 goto .L149
-            when 6 goto .L150
-            else goto .L152
+            if t0 >=u 7 then
+                goto _L165
             end
-            .L144:
+            addr @t1, track_lead_step__jt_7
+            t0 = smem32[t1 + t0 * 4]
+            t1 += t0
+            if_arch x86
+                jmp @t1 // advise:jumptable track_lead_step__jt_7
+            elseif_arch aarch64
+                br @t1 // advise:jumptable track_lead_step__jt_7
+            end
+            _L157:
         // @loc audio_engine.hydro:367
             if r_s0 == 0 then
             t0 = 2
@@ -3440,8 +3366,8 @@ track_lead_step:
             end
             end
             end
-            goto .L151
-            .L145:
+            goto _L164
+            _L158:
         // @loc audio_engine.hydro:371
             t0 := r_s0
             t1 = 3
@@ -3465,8 +3391,8 @@ track_lead_step:
             end
             end
             end
-            goto .L151
-            .L146:
+            goto _L164
+            _L159:
         // @loc audio_engine.hydro:375
             if r_s0 == 0 then
             t0 = 4
@@ -3485,8 +3411,8 @@ track_lead_step:
             end
             end
             end
-            goto .L151
-            .L147:
+            goto _L164
+            _L160:
         // @loc audio_engine.hydro:378
             t0 := r_s0
             t1 = 7
@@ -3531,8 +3457,8 @@ track_lead_step:
             end
             end
             end
-            goto .L151
-            .L148:
+            goto _L164
+            _L161:
         // @loc audio_engine.hydro:383
             if r_s0 == 0 then
             t0 = 1
@@ -3567,8 +3493,8 @@ track_lead_step:
             end
             end
             end
-            goto .L151
-            .L149:
+            goto _L164
+            _L162:
         // @loc audio_engine.hydro:387
             if r_s0 == 0 then
             t0 = 3
@@ -3613,8 +3539,8 @@ track_lead_step:
             end
             end
             end
-            goto .L151
-            .L150:
+            goto _L164
+            _L163:
         // @loc audio_engine.hydro:391
             if r_s0 == 0 then
             t0 = 3
@@ -3638,8 +3564,8 @@ track_lead_step:
             end
             end
             end
-            goto .L151
-            .L152:
+            goto _L164
+            _L165:
         // @loc audio_engine.hydro:394
             t0 := r_s0
             t1 = 1
@@ -3672,25 +3598,25 @@ track_lead_step:
             else
         // @loc audio_engine.hydro:398
             if r_s0 == 3 then
-                goto .L154
+                goto _L167
             end
             if r_s0 == 11 then
-                goto .L154
+                goto _L167
             end
             if r_s0 ~= 15 then
-                goto .L153
+                goto _L166
             end
-            .L154:
+            _L167:
             t0 = 3
             r0 := t0
-            goto .L155
-            .L153:
+            goto _L168
+            _L166:
             t0 = 0
             r0 := t0
-            .L155:
+            _L168:
             end
-            .L151:
-        .ret:
+            _L164:
+        _L156:
         end
         ret
     end
@@ -3774,21 +3700,21 @@ trigger_synth_step:
             r_s2 := t0
         // @loc audio_engine.hydro:415
             if r_s1 == 0 then
-                goto .L157
+                goto .L171
             end
             if r_s1 ~= 8 then
-                goto .L156
+                goto .L170
             end
             t0 = mem64[stack + frame.l1]
             if t0 == 4 then
-                goto .L158
+                goto .L172
             end
             t0 = mem64[stack + frame.l1]
             if t0 ~= 5 then
-                goto .L156
+                goto .L170
             end
-            .L158:
-            .L157:
+            .L172:
+            .L171:
         // @loc audio_engine.hydro:416
             r_s3 = 5
         // @loc audio_engine.hydro:417
@@ -4038,7 +3964,7 @@ trigger_synth_step:
             t0 := r_s3
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            .L156:
+            .L170:
         // @loc audio_engine.hydro:449
             t0 = 0
             mem64[stack + frame.l12] = t0
@@ -4047,12 +3973,12 @@ trigger_synth_step:
             mem64[stack + frame.l13] = t0
         // @loc audio_engine.hydro:451
             if r_s2 == 1 then
-                goto .L160
+                goto .L174
             end
             if r_s2 ~= 3 then
-                goto .L159
+                goto .L173
             end
-            .L160:
+            .L174:
         // @loc audio_engine.hydro:453
             t0 := r_s1
             t1 = 1
@@ -4072,36 +3998,36 @@ trigger_synth_step:
             mem64[stack + frame.l13] = t0
             end
             end
-            goto .L161
-            .L159:
+            goto .L175
+            .L173:
         // @loc audio_engine.hydro:457
             if r_s2 == 2 then
         // @loc audio_engine.hydro:458
             if r_s1 == 0 then
-                goto .L163
+                goto .L177
             end
             if r_s1 ~= 8 then
-                goto .L162
+                goto .L176
             end
-            .L163:
+            .L177:
             t0 = 1
             mem64[stack + frame.l12] = t0
-            .L162:
+            .L176:
             else
         // @loc audio_engine.hydro:460
             if r_s1 == 0 then
-                goto .L165
+                goto .L179
             end
             if r_s1 == 6 then
-                goto .L165
+                goto .L179
             end
             if r_s1 == 8 then
-                goto .L165
+                goto .L179
             end
             if r_s1 ~= 14 then
-                goto .L164
+                goto .L178
             end
-            .L165:
+            .L179:
         // @loc audio_engine.hydro:461
             t0 = 1
             mem64[stack + frame.l12] = t0
@@ -4112,9 +4038,9 @@ trigger_synth_step:
             t0:32 := t0:32
             mem64[stack + frame.l13] = t0
             end
-            .L164:
+            .L178:
             end
-            .L161:
+            .L175:
         // @loc audio_engine.hydro:465
             t0 = mem64[stack + frame.l12]
             if t0 ~= 0 then
@@ -4533,7 +4459,7 @@ trigger_synth_step:
             t0 = 34000
             mem32[r_s0 + 80] = t0
             end
-        .ret:
+        .L169:
         end
         ret
     end
@@ -4569,14 +4495,14 @@ osc_sample:
         // @loc audio_engine.hydro:530
             t0 := r_s4
             match t0
-            when 0 goto .L166
-            when 1 goto .L167
-            when 2 goto .L168
-            when 3 goto .L169
-            when 4 goto .L170
-            else goto .L172
+            when 0 goto .L181
+            when 1 goto .L182
+            when 2 goto .L183
+            when 3 goto .L184
+            when 4 goto .L185
+            else goto .L187
             end
-            .L166:
+            .L181:
         // @loc audio_engine.hydro:533
             t0 := r_s0
             t0 += 292
@@ -4588,8 +4514,8 @@ osc_sample:
             t0 = smem16[t0]
             t0 = sext32(t0)
             r0 := t0
-            goto .L171
-            .L167:
+            goto .L186
+            .L182:
         // @loc audio_engine.hydro:536
             t0 := r_s1
             t0 >>= 16
@@ -4629,8 +4555,8 @@ osc_sample:
             r0 := t0
             end
             end
-            goto .L171
-            .L168:
+            goto .L186
+            .L183:
         // @loc audio_engine.hydro:546
             t0 := r_s1
             t0 >>= 16
@@ -4657,8 +4583,8 @@ osc_sample:
             t0 = sext32(t0)
             t0 >>>= 1
             r0 := t0
-            goto .L171
-            .L169:
+            goto .L186
+            .L184:
         // @loc audio_engine.hydro:551
             t0 := r_s1
             t0 >>= 30
@@ -4671,8 +4597,8 @@ osc_sample:
             t0 = sext32(t0)
             r0 := t0
             end
-            goto .L171
-            .L170:
+            goto .L186
+            .L185:
         // @loc audio_engine.hydro:554
             t0 := r_s1
             t0 >>= 31
@@ -4685,8 +4611,8 @@ osc_sample:
             t0 = sext32(t0)
             r0 := t0
             end
-            goto .L171
-            .L172:
+            goto .L186
+            .L187:
         // @loc audio_engine.hydro:557
             t0 := r_s0
             t0 += 292
@@ -4745,8 +4671,8 @@ osc_sample:
             t0 = sext32(t0)
             t0 >>>= 3
             r0 := t0
-            .L171:
-        .ret:
+            .L186:
+        .L180:
         end
         ret
     end
@@ -4762,7 +4688,7 @@ next_noise:
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
-        frame save abi.s0, abi.s1, abi.s2, locals(e0: u64), align 16
+        frame save abi.s0, abi.s1, abi.s2, align 16
             r_s1 := a0
         // @loc audio_engine.hydro:565
             t0 = mem32[r_s1 + 60]
@@ -4799,7 +4725,7 @@ next_noise:
             t0 -= t1
             t0 = sext32(t0)
             r0 := t0
-        .ret:
+        .L188:
         end
         ret
     end
@@ -4826,10 +4752,10 @@ smooth_bars_from_targets:
             r_s1 := t0
             t0 = 16
             mem64[stack + frame.e0] = t0
-            .L173:
+            .L190:
             t1 = mem64[stack + frame.e0]
             if r_s1 >=u t1 then
-                goto .L175
+                goto .L192
             end
         // @loc audio_engine.hydro:580
             t1 = mem64[stack + frame.l1]
@@ -4906,11 +4832,11 @@ smooth_bars_from_targets:
             t0 = zext8(t0)
             t1 = mem64[stack + frame.e1]
             mem8[t1] = t0
-            .L174:
+            .L191:
             r_s1 += 1
-            goto .L173
-            .L175:
-        .ret:
+            goto .L190
+            .L192:
+        .L189:
         end
         ret
     end
@@ -5037,7 +4963,7 @@ add_band_energy:
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
             end
-        .ret:
+        .L193:
         end
         ret
     end
@@ -5071,27 +4997,27 @@ update_synth_spectrum:
             r_s4 := t0
             t0 = 16
             mem64[stack + frame.e0] = t0
-            .L176:
+            .L195:
             t1 = mem64[stack + frame.e0]
             if r_s4 >=u t1 then
-                goto .L178
+                goto .L197
             end
             t0 = 0
             addr_stack @t1, frame.l1
             mem8[t1 + r_s4] = t0
-            .L177:
+            .L196:
             r_s4 += 1
-            goto .L176
-            .L178:
+            goto .L195
+            .L197:
         // @loc audio_engine.hydro:622
             t0 = 0
             r_s1 := t0
             t0 = 5
             mem64[stack + frame.e0] = t0
-            .L179:
+            .L198:
             t1 = mem64[stack + frame.e0]
             if r_s1 >=u t1 then
-                goto .L181
+                goto .L200
             end
         // @loc audio_engine.hydro:623
             t0 := r_s0
@@ -5107,7 +5033,7 @@ update_synth_spectrum:
         // @loc audio_engine.hydro:624
             t0 = mem64[stack + frame.l4]
             if t0 <=u 1024 then
-                goto .L182
+                goto .L201
             end
             t0 := r_s0
             t0 += 88
@@ -5119,7 +5045,7 @@ update_synth_spectrum:
             t0 += t1
             t0 = mem32[t0 + 16]
             if t0 <u 36 then
-                goto .L182
+                goto .L201
             end
         // @loc audio_engine.hydro:625
             t0 := r_s0
@@ -5175,11 +5101,11 @@ update_synth_spectrum:
             a1 := r_s2
             a2 = mem64[stack + frame.l7]
             invoke add_band_energy
-            .L182:
-            .L180:
+            .L201:
+            .L199:
             r_s1 += 1
-            goto .L179
-            .L181:
+            goto .L198
+            .L200:
         // @loc audio_engine.hydro:634
             t0 = mem32[r_s0 + 72]
             if t0 >u 1024 then
@@ -5308,10 +5234,10 @@ update_synth_spectrum:
             r_s3 := t0
             t0 = 16
             mem64[stack + frame.e0] = t0
-            .L183:
+            .L202:
             t1 = mem64[stack + frame.e0]
             if r_s3 >=u t1 then
-                goto .L185
+                goto .L204
             end
         // @loc audio_engine.hydro:654
             addr_stack @t1, frame.l1
@@ -5337,10 +5263,10 @@ update_synth_spectrum:
             t0 = zext8(t0)
             addr_stack @t1, frame.l1
             mem8[t1 + r_s3] = t0
-            .L184:
+            .L203:
             r_s3 += 1
-            goto .L183
-            .L185:
+            goto .L202
+            .L204:
             end
         // @loc audio_engine.hydro:658
             a0 := r_s0
@@ -5351,7 +5277,7 @@ update_synth_spectrum:
             t0 += t1
             a1 := t0
             invoke smooth_bars_from_targets
-        .ret:
+        .L194:
         end
         ret
     end
@@ -5373,10 +5299,10 @@ tick_synth_envelopes:
             r_s1 := t0
             t0 = 5
             mem64[stack + frame.e0] = t0
-            .L186:
+            .L206:
             t1 = mem64[stack + frame.e0]
             if r_s1 >=u t1 then
-                goto .L188
+                goto .L208
             end
         // @loc audio_engine.hydro:663
             t0 := r_s0
@@ -5427,10 +5353,10 @@ tick_synth_envelopes:
             t1 = mem64[stack + frame.e1]
             mem32[t1] = t0
             end
-            .L187:
+            .L207:
             r_s1 += 1
-            goto .L186
-            .L188:
+            goto .L206
+            .L208:
         // @loc audio_engine.hydro:667
             t0 = mem32[r_s0 + 72]
             if t0 >u 0 then
@@ -5476,7 +5402,7 @@ tick_synth_envelopes:
             t0:32 := t0:32
             mem32[r_s0 + 80] = t0
             end
-        .ret:
+        .L205:
         end
         ret
     end
@@ -5547,7 +5473,7 @@ attach_opened_file:
             addr_stack @t0, frame.l2
             t0 = mem64[t0 + 24]
             mem64[r_s0 + 32] = t0
-        .ret:
+        .L209:
         end
         ret
     end
@@ -5575,21 +5501,21 @@ open_file:
         // @loc audio_engine.hydro:703
             t0 := r_s0
             if t0 == 0 then
-                goto .L190
+                goto .L212
             end
             t0 := r_s2
             if t0 == 0 then
-                goto .L190
+                goto .L212
             end
             if r_s3 >=u 12 then
-                goto .L189
+                goto .L211
             end
-            .L190:
+            .L212:
         // @loc audio_engine.hydro:704
             t0 = 0
             r0 := t0
-            goto .ret
-            .L189:
+            goto .L210
+            .L211:
         // @loc audio_engine.hydro:706
             a0 := r_s0
             a1 := r_s2
@@ -5601,7 +5527,7 @@ open_file:
         // @loc audio_engine.hydro:707
             t0 = 0
             r0 := t0
-            goto .ret
+            goto .L210
             end
         // @loc audio_engine.hydro:709
             a0 := r_s1
@@ -5610,7 +5536,7 @@ open_file:
         // @loc audio_engine.hydro:710
             t0 = 1
             r0 := t0
-        .ret:
+        .L210:
         end
         ret
     end
@@ -5644,7 +5570,7 @@ seek_ms:
             t0 = mem32[r_s0]
             if t0 == 0 then
         // @loc audio_engine.hydro:720
-            goto .ret
+            goto .L213
             end
         // @loc audio_engine.hydro:723
             t0 = mem32[r_s0]
@@ -5653,7 +5579,7 @@ seek_ms:
             t0 = mem64[r_s0 + 32]
             if t0 == 0 then
         // @loc audio_engine.hydro:725
-            goto .ret
+            goto .L213
             end
         // @loc audio_engine.hydro:727
             t0 = 48000
@@ -5843,7 +5769,7 @@ seek_ms:
             mem32[r_s0 + 240] = t0
             end
             end
-        .ret:
+        .L213:
         end
         ret
     end
@@ -5862,7 +5788,7 @@ play_synth:
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l1: u64, e0: u64, e1: u64), align 16
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l1: u64, e0: u64), align 16
             r_s0 := a0
             t0 := a1
             t0:32 := t0:32
@@ -5976,7 +5902,7 @@ play_synth:
         // @loc audio_engine.hydro:792
             t0 = 1
             r0 := t0
-        .ret:
+        .L214:
         end
         ret
     end
@@ -5990,7 +5916,7 @@ pause:
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0
-        frame save abi.lr, abi.s0, locals(e0: u64), align 16
+        frame save abi.lr, abi.s0, align 16
             r_s0 := a0
         // @loc audio_engine.hydro:796
             t0 = 0
@@ -5998,7 +5924,7 @@ pause:
         // @loc audio_engine.hydro:797
             a0 := r_s0
             invoke clear_bars
-        .ret:
+        .L215:
         end
         ret
     end
@@ -6017,11 +5943,11 @@ resume:
         // @loc audio_engine.hydro:801
             t0 = mem32[r_s0]
             if t0 == 0 then
-                goto .L191
+                goto .L217
             end
             t0 = mem64[r_s0 + 32]
             if t0 == 0 then
-                goto .L192
+                goto .L218
             end
             t0 = mem64[r_s0 + 24]
             mem64[stack + frame.e0] = t0
@@ -6029,14 +5955,14 @@ resume:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
-                goto .L191
+                goto .L217
             end
-            .L192:
+            .L218:
         // @loc audio_engine.hydro:802
             t0 = 1
             mem32[r_s0 + 4] = t0
-            .L191:
-        .ret:
+            .L217:
+        .L216:
         end
         ret
     end
@@ -6050,7 +5976,7 @@ stop:
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0
-        frame save abi.lr, abi.s0, locals(e0: u64), align 16
+        frame save abi.lr, abi.s0, align 16
             r_s0 := a0
         // @loc audio_engine.hydro:807
             t0 = mem64[r_s0 + 208]
@@ -6087,7 +6013,7 @@ stop:
         // @loc audio_engine.hydro:818
             a0 := r_s0
             invoke clear_bars
-        .ret:
+        .L219:
         end
         ret
     end
@@ -6102,7 +6028,7 @@ set_volume:
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1
-        frame save abi.s0, abi.s1, locals(e0: u64), align 16
+        frame save abi.s0, abi.s1, align 16
             r_s0 := a0
             r_s1 := a1
             r_s1:32 := r_s1:32
@@ -6116,7 +6042,7 @@ set_volume:
             t0 := r_s1
             mem32[r_s0 + 16] = t0
             end
-        .ret:
+        .L220:
         end
         ret
     end
@@ -6138,7 +6064,7 @@ clamp_s16:
             if r_s0 >s t0 then
             t0 = 32767
             r0 := t0
-            goto .ret
+            goto .L221
             end
         // @loc audio_engine.hydro:835
             t0 = 32768
@@ -6149,13 +6075,13 @@ clamp_s16:
             t0 = -t0
             t0 = sext16(t0)
             r0 := t0
-            goto .ret
+            goto .L221
             end
         // @loc audio_engine.hydro:836
             t0 := r_s0
             t0 = sext16(t0)
             r0 := t0
-        .ret:
+        .L221:
         end
         ret
     end
@@ -6179,13 +6105,13 @@ abs_i32:
             t0 = sext32(t0)
             t0:32 := t0:32
             r0 := t0
-            goto .ret
+            goto .L222
             end
         // @loc audio_engine.hydro:841
             t0 := r_s0
             t0:32 := t0:32
             r0 := t0
-        .ret:
+        .L222:
         end
         ret
     end
@@ -6238,10 +6164,13 @@ render_synth_frames:
         // @loc audio_engine.hydro:846
             t0 = mem64[stack + frame.l1]
             t1 = 0
-            if t0 == t1 then
-                t0 = 1
-            else
-                t0 = 0
+            if_arch aarch64
+                cmp @t0, @t1
+                cset @t0:32, eq
+            elseif_arch x86
+                cmp @t0, @t1
+                sete r10b
+                movzx @t0:32, r10b
             end
             mem64[stack + frame.l4] = t0
         // @loc audio_engine.hydro:848
@@ -6251,14 +6180,14 @@ render_synth_frames:
             t0 = mem64[stack + frame.l2]
             mem64[stack + frame.l5] = t0
         // @loc audio_engine.hydro:851
-            .L193:
+            .L224:
             t0 = mem64[stack + frame.l5]
             if t0 <=u 0 then
-                goto .L194
+                goto .L225
             end
             t0 = mem32[r_s0 + 4]
             if t0 == 0 then
-                goto .L194
+                goto .L225
             end
         // @loc audio_engine.hydro:852
             r_s4 = 64
@@ -6304,7 +6233,7 @@ render_synth_frames:
             a0 := r_s0
             invoke clear_bars
         // @loc audio_engine.hydro:861
-            goto .L194
+            goto .L225
             end
         // @loc audio_engine.hydro:864
             t0 = mem64[r_s0 + 24]
@@ -6371,10 +6300,10 @@ render_synth_frames:
             a0 := r_s0
             invoke clear_bars
         // @loc audio_engine.hydro:884
-            goto .L194
+            goto .L225
             end
-            goto .L193
-            .L194:
+            goto .L224
+            .L225:
         // @loc audio_engine.hydro:887
             t0 = mem32[r_s0 + 4]
             if t0 ~= 0 then
@@ -6383,20 +6312,20 @@ render_synth_frames:
             invoke update_synth_spectrum
             end
         // @loc audio_engine.hydro:890
-            goto .ret
+            goto .L223
             end
         // @loc audio_engine.hydro:894
             r_s3 = 0
         // @loc audio_engine.hydro:895
-            .L195:
+            .L226:
             t0 = mem64[stack + frame.l2]
             if r_s3 >=u t0 then
-                goto .L196
+                goto .L227
             end
         // @loc audio_engine.hydro:896
             t0 = mem32[r_s0 + 4]
             if t0 == 0 then
-                goto .L198
+                goto .L229
             end
             t0 = mem64[r_s0 + 24]
             mem64[stack + frame.e0] = t0
@@ -6404,9 +6333,9 @@ render_synth_frames:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 <u t1 then
-                goto .L197
+                goto .L228
             end
-            .L198:
+            .L229:
         // @loc audio_engine.hydro:897
             t0 = 0
             mem32[r_s0 + 4] = t0
@@ -6414,10 +6343,10 @@ render_synth_frames:
             a0 := r_s0
             invoke clear_bars
         // @loc audio_engine.hydro:899
-            .L199:
+            .L230:
             t0 = mem64[stack + frame.l2]
             if r_s3 >=u t0 then
-                goto .L200
+                goto .L231
             end
         // @loc audio_engine.hydro:900
             t0 := r_s3
@@ -6451,11 +6380,11 @@ render_synth_frames:
             t0 += 1
             t0:32 := t0:32
             r_s3 := t0
-            goto .L199
-            .L200:
+            goto .L230
+            .L231:
         // @loc audio_engine.hydro:905
-            goto .ret
-            .L197:
+            goto .L223
+            .L228:
         // @loc audio_engine.hydro:909
             t0 = mem32[r_s0 + 52]
             if t0 == 0 then
@@ -7121,13 +7050,13 @@ render_synth_frames:
         // @loc audio_engine.hydro:980
             t0 = mem32[r_s0 + 76]
             if t0 >u 256 then
-                goto .L202
+                goto .L233
             end
             t0 = mem32[r_s0 + 80]
             if t0 <=u 256 then
-                goto .L201
+                goto .L232
             end
-            .L202:
+            .L233:
         // @loc audio_engine.hydro:981
             a0 := r_s0
             invoke next_noise
@@ -7197,7 +7126,7 @@ render_synth_frames:
             t0 = sext32(t0)
             r_s2 := t0
             end
-            .L201:
+            .L232:
         // @loc audio_engine.hydro:995
             t0 := r_s1
             t1 = mem64[stack + frame.l3]
@@ -7209,15 +7138,15 @@ render_synth_frames:
             else
                 if_arch x86
                     cmp @t1, -1
-                    je .L203
+                    je .L234
                     mov rax, @t0
                     cqo
                     idiv @t1
                     mov @t0, rax
-                    jmp .L204
-                .L203:
+                    jmp .L235
+                .L234:
                     neg @t0
-                .L204:
+                .L235:
                 elseif_arch aarch64
                     sdiv @t0, @t0, @t1
                 end
@@ -7235,15 +7164,15 @@ render_synth_frames:
             else
                 if_arch x86
                     cmp @t1, -1
-                    je .L205
+                    je .L236
                     mov rax, @t0
                     cqo
                     idiv @t1
                     mov @t0, rax
-                    jmp .L206
-                .L205:
+                    jmp .L237
+                .L236:
                     neg @t0
-                .L206:
+                .L237:
                 elseif_arch aarch64
                     sdiv @t0, @t0, @t1
                 end
@@ -7292,8 +7221,8 @@ render_synth_frames:
             t0 += 1
             t0:32 := t0:32
             r_s3 := t0
-            goto .L195
-            .L196:
+            goto .L226
+            .L227:
         // @loc audio_engine.hydro:1006
             t0 = mem32[r_s0 + 4]
             if t0 ~= 0 then
@@ -7301,7 +7230,7 @@ render_synth_frames:
             a0 := r_s0
             invoke update_synth_spectrum
             end
-        .ret:
+        .L223:
         end
         ret
     end
@@ -7377,10 +7306,10 @@ update_pcm_spectrum:
         // @loc audio_engine.hydro:1023
             r_s4 = 0
         // @loc audio_engine.hydro:1024
-            .L207:
+            .L239:
             t0 = mem64[stack + frame.l2]
             if r_s4 >=u t0 then
-                goto .L208
+                goto .L240
             end
         // @loc audio_engine.hydro:1025
             t0 := r_s4
@@ -7509,8 +7438,8 @@ update_pcm_spectrum:
             t0 += 4
             t0:32 := t0:32
             r_s4 := t0
-            goto .L207
-            .L208:
+            goto .L239
+            .L240:
         // @loc audio_engine.hydro:1041
             t0 = mem64[stack + frame.l0]
             t0 += 228
@@ -7998,7 +7927,7 @@ update_pcm_spectrum:
             a1 := t0
             invoke smooth_bars_from_targets
             end
-        .ret:
+        .L238:
         end
         ret
     end
@@ -8023,7 +7952,7 @@ render_file_frames:
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l2: u64, l3: u64, l4: u64, l5: u8[1024], l9: u64, l10: u64, l11: u64, e0: u64, e1: u64), align 16
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l2: u64, l3: u64, l4: u64, l5: u8[1024], l9: u64, l10: u64, l11: u64, e0: u64), align 16
             r_s0 := a0
             r_s2 := a1
             t0 := a2
@@ -8046,11 +7975,11 @@ render_file_frames:
             mem64[stack + frame.l3] = t0
             t0 = mem64[stack + frame.l2]
             mem64[stack + frame.e0] = t0
-            .L209:
+            .L242:
             t1 = mem64[stack + frame.e0]
             t0 = mem64[stack + frame.l3]
             if t0 >=u t1 then
-                goto .L211
+                goto .L244
             end
         // @loc audio_engine.hydro:1084
             t0 = mem64[stack + frame.l3]
@@ -8067,16 +7996,16 @@ render_file_frames:
             t1 := t0
             t0 = 0
             mem16[r_s2 + t1 * 2] = t0
-            .L210:
+            .L243:
             t0 = mem64[stack + frame.l3]
             t0 += 1
             t0:32 := t0:32
             mem64[stack + frame.l3] = t0
-            goto .L209
-            .L211:
+            goto .L242
+            .L244:
             end
         // @loc audio_engine.hydro:1089
-            goto .ret
+            goto .L241
             end
         // @loc audio_engine.hydro:1092
             t0 := r_s2
@@ -8085,13 +8014,13 @@ render_file_frames:
         // @loc audio_engine.hydro:1095
             r_s3 = mem64[stack + frame.l2]
         // @loc audio_engine.hydro:1096
-            .L212:
+            .L245:
             if r_s3 <=u 0 then
-                goto .L213
+                goto .L246
             end
             t0 = mem32[r_s0 + 4]
             if t0 == 0 then
-                goto .L213
+                goto .L246
             end
         // @loc audio_engine.hydro:1097
             r_s4 = 256
@@ -8147,17 +8076,17 @@ render_file_frames:
             a0 := r_s0
             invoke clear_bars
         // @loc audio_engine.hydro:1107
-            goto .L213
+            goto .L246
             end
         // @loc audio_engine.hydro:1109
             t0 := r_s3
             t0 -= r_s1
             t0:32 := t0:32
             r_s3 := t0
-            goto .L212
-            .L213:
+            goto .L245
+            .L246:
         // @loc audio_engine.hydro:1111
-            goto .ret
+            goto .L241
             end
         // @loc audio_engine.hydro:1115
             t0 = mem64[r_s0 + 208]
@@ -8195,11 +8124,11 @@ render_file_frames:
             t0 = mem64[stack + frame.l9]
             mem64[stack + frame.l10] = t0
         // @loc audio_engine.hydro:1123
-            .L214:
+            .L247:
             t0 = mem64[stack + frame.l10]
             t1 = mem64[stack + frame.l2]
             if t0 >=u t1 then
-                goto .L215
+                goto .L248
             end
         // @loc audio_engine.hydro:1124
             t0 = mem64[stack + frame.l10]
@@ -8221,8 +8150,8 @@ render_file_frames:
             t0 += 1
             t0:32 := t0:32
             mem64[stack + frame.l10] = t0
-            goto .L214
-            .L215:
+            goto .L247
+            .L248:
         // @loc audio_engine.hydro:1129
             t0 = 0
             mem32[r_s0 + 4] = t0
@@ -8230,7 +8159,7 @@ render_file_frames:
             a0 := r_s0
             invoke clear_bars
             end
-        .ret:
+        .L241:
         end
         ret
     end
@@ -8255,7 +8184,7 @@ render_frames:
             r_s4:32 := r_s4:32
         // @loc audio_engine.hydro:1135
             if r_s4 == 0 then
-            goto .ret
+            goto .L249
             end
         // @loc audio_engine.hydro:1136
             a0 := r_s3
@@ -8263,13 +8192,13 @@ render_frames:
         // @loc audio_engine.hydro:1137
             t0 = mem32[r_s3 + 4]
             if t0 == 0 then
-                goto .L217
+                goto .L251
             end
             t0 = mem32[r_s3]
             if t0 ~= 0 then
-                goto .L216
+                goto .L250
             end
-            .L217:
+            .L251:
         // @loc audio_engine.hydro:1138
             a0 := r_s3
             invoke clear_bars
@@ -8281,10 +8210,10 @@ render_frames:
             r_s1 := t0
             t0 := r_s4
             mem64[stack + frame.e0] = t0
-            .L218:
+            .L252:
             t1 = mem64[stack + frame.e0]
             if r_s1 >=u t1 then
-                goto .L220
+                goto .L254
             end
         // @loc audio_engine.hydro:1141
             t0 := r_s1
@@ -8299,15 +8228,15 @@ render_frames:
             t1 := t0
             t0 = 0
             mem16[r_s0 + t1 * 2] = t0
-            .L219:
+            .L253:
             r_s1 += 1
             r_s1:32 := r_s1:32
-            goto .L218
-            .L220:
+            goto .L252
+            .L254:
             end
         // @loc audio_engine.hydro:1146
-            goto .ret
-            .L216:
+            goto .L249
+            .L250:
         // @loc audio_engine.hydro:1149
             t0 = mem32[r_s3]
             if t0 == 1 then
@@ -8327,7 +8256,7 @@ render_frames:
             invoke render_file_frames
             end
             end
-        .ret:
+        .L249:
         end
         ret
     end
@@ -8370,29 +8299,29 @@ render_into_ring:
         // @loc audio_engine.hydro:1159
             t0 = mem64[stack + frame.l4]
             if t0 == 0 then
-                goto .L222
+                goto .L257
             end
             if r_s4 == 0 then
-                goto .L222
+                goto .L257
             end
             t0 = mem64[stack + frame.l1]
             if t0 ~= 0 then
-                goto .L221
+                goto .L256
             end
-            .L222:
+            .L257:
         // @loc audio_engine.hydro:1160
             t0 = mem64[stack + frame.l3]
             r0 := t0
-            goto .ret
-            .L221:
+            goto .L255
+            .L256:
         // @loc audio_engine.hydro:1162
             r_s1 = mem64[stack + frame.l4]
         // @loc audio_engine.hydro:1163
             r_s2 = mem64[stack + frame.l3]
         // @loc audio_engine.hydro:1164
-            .L223:
+            .L258:
             if r_s1 <=u 0 then
-                goto .L224
+                goto .L259
             end
         // @loc audio_engine.hydro:1165
             t0 := r_s2
@@ -8445,12 +8374,12 @@ render_into_ring:
             t0 -= r_s0
             t0:32 := t0:32
             r_s1 := t0
-            goto .L223
-            .L224:
+            goto .L258
+            .L259:
         // @loc audio_engine.hydro:1173
             t0 := r_s2
             r0 := t0
-        .ret:
+        .L255:
         end
         ret
     end
@@ -8505,16 +8434,155 @@ advance_headless_ns:
             a2 := r_s1
             invoke render_frames
             end
-        .ret:
+        .L260:
         end
         ret
     end
 
 end
 
+region rodata, align=4
+sine_quarter__jt_1:
+    dword _L1 - sine_quarter__jt_1
+    dword _L2 - sine_quarter__jt_1
+    dword _L3 - sine_quarter__jt_1
+    dword _L4 - sine_quarter__jt_1
+    dword _L5 - sine_quarter__jt_1
+    dword _L6 - sine_quarter__jt_1
+    dword _L7 - sine_quarter__jt_1
+    dword _L8 - sine_quarter__jt_1
+    dword _L9 - sine_quarter__jt_1
+    dword _L10 - sine_quarter__jt_1
+    dword _L11 - sine_quarter__jt_1
+    dword _L12 - sine_quarter__jt_1
+    dword _L13 - sine_quarter__jt_1
+    dword _L14 - sine_quarter__jt_1
+    dword _L15 - sine_quarter__jt_1
+    dword _L16 - sine_quarter__jt_1
+    dword _L17 - sine_quarter__jt_1
+    dword _L18 - sine_quarter__jt_1
+    dword _L19 - sine_quarter__jt_1
+    dword _L20 - sine_quarter__jt_1
+    dword _L21 - sine_quarter__jt_1
+    dword _L22 - sine_quarter__jt_1
+    dword _L23 - sine_quarter__jt_1
+    dword _L24 - sine_quarter__jt_1
+    dword _L25 - sine_quarter__jt_1
+    dword _L26 - sine_quarter__jt_1
+    dword _L27 - sine_quarter__jt_1
+    dword _L28 - sine_quarter__jt_1
+    dword _L29 - sine_quarter__jt_1
+    dword _L30 - sine_quarter__jt_1
+    dword _L31 - sine_quarter__jt_1
+    dword _L32 - sine_quarter__jt_1
+    dword _L33 - sine_quarter__jt_1
+    dword _L34 - sine_quarter__jt_1
+    dword _L35 - sine_quarter__jt_1
+    dword _L36 - sine_quarter__jt_1
+    dword _L37 - sine_quarter__jt_1
+    dword _L38 - sine_quarter__jt_1
+    dword _L39 - sine_quarter__jt_1
+    dword _L40 - sine_quarter__jt_1
+    dword _L41 - sine_quarter__jt_1
+    dword _L42 - sine_quarter__jt_1
+    dword _L43 - sine_quarter__jt_1
+    dword _L44 - sine_quarter__jt_1
+    dword _L45 - sine_quarter__jt_1
+    dword _L46 - sine_quarter__jt_1
+    dword _L47 - sine_quarter__jt_1
+    dword _L48 - sine_quarter__jt_1
+    dword _L49 - sine_quarter__jt_1
+    dword _L50 - sine_quarter__jt_1
+    dword _L51 - sine_quarter__jt_1
+    dword _L52 - sine_quarter__jt_1
+    dword _L53 - sine_quarter__jt_1
+    dword _L54 - sine_quarter__jt_1
+    dword _L55 - sine_quarter__jt_1
+    dword _L56 - sine_quarter__jt_1
+    dword _L57 - sine_quarter__jt_1
+    dword _L58 - sine_quarter__jt_1
+    dword _L59 - sine_quarter__jt_1
+    dword _L60 - sine_quarter__jt_1
+    dword _L61 - sine_quarter__jt_1
+    dword _L62 - sine_quarter__jt_1
+    dword _L63 - sine_quarter__jt_1
+    dword _L64 - sine_quarter__jt_1
+track_bpm__jt_2:
+    dword _L83 - track_bpm__jt_2
+    dword _L84 - track_bpm__jt_2
+    dword _L85 - track_bpm__jt_2
+    dword _L86 - track_bpm__jt_2
+    dword _L87 - track_bpm__jt_2
+    dword _L88 - track_bpm__jt_2
+    dword _L89 - track_bpm__jt_2
+track_timbre__jt_3:
+    dword _L93 - track_timbre__jt_3
+    dword _L94 - track_timbre__jt_3
+    dword _L95 - track_timbre__jt_3
+    dword _L96 - track_timbre__jt_3
+    dword _L97 - track_timbre__jt_3
+    dword _L98 - track_timbre__jt_3
+    dword _L99 - track_timbre__jt_3
+track_duration_sec__jt_4:
+    dword _L103 - track_duration_sec__jt_4
+    dword _L104 - track_duration_sec__jt_4
+    dword _L105 - track_duration_sec__jt_4
+    dword _L106 - track_duration_sec__jt_4
+    dword _L107 - track_duration_sec__jt_4
+    dword _L108 - track_duration_sec__jt_4
+    dword _L109 - track_duration_sec__jt_4
+track_chord__jt_5:
+    dword _L113 - track_chord__jt_5
+    dword _L114 - track_chord__jt_5
+    dword _L115 - track_chord__jt_5
+    dword _L116 - track_chord__jt_5
+    dword _L117 - track_chord__jt_5
+    dword _L118 - track_chord__jt_5
+    dword _L119 - track_chord__jt_5
+    dword _L120 - track_chord__jt_5
+    dword _L121 - track_chord__jt_5
+    dword _L122 - track_chord__jt_5
+    dword _L123 - track_chord__jt_5
+    dword _L124 - track_chord__jt_5
+    dword _L125 - track_chord__jt_5
+    dword _L126 - track_chord__jt_5
+    dword _L127 - track_chord__jt_5
+    dword _L128 - track_chord__jt_5
+    dword _L129 - track_chord__jt_5
+    dword _L130 - track_chord__jt_5
+    dword _L131 - track_chord__jt_5
+    dword _L132 - track_chord__jt_5
+    dword _L133 - track_chord__jt_5
+    dword _L134 - track_chord__jt_5
+    dword _L135 - track_chord__jt_5
+    dword _L136 - track_chord__jt_5
+    dword _L137 - track_chord__jt_5
+    dword _L138 - track_chord__jt_5
+    dword _L139 - track_chord__jt_5
+    dword _L140 - track_chord__jt_5
+    dword _L141 - track_chord__jt_5
+    dword _L142 - track_chord__jt_5
+    dword _L143 - track_chord__jt_5
+track_drums__jt_6:
+    dword _L147 - track_drums__jt_6
+    dword _L148 - track_drums__jt_6
+    dword _L149 - track_drums__jt_6
+    dword _L150 - track_drums__jt_6
+    dword _L151 - track_drums__jt_6
+    dword _L152 - track_drums__jt_6
+    dword _L153 - track_drums__jt_6
+track_lead_step__jt_7:
+    dword _L157 - track_lead_step__jt_7
+    dword _L158 - track_lead_step__jt_7
+    dword _L159 - track_lead_step__jt_7
+    dword _L160 - track_lead_step__jt_7
+    dword _L161 - track_lead_step__jt_7
+    dword _L162 - track_lead_step__jt_7
+    dword _L163 - track_lead_step__jt_7
+end
 // @hydro-provenance v1
-// @hydro-tool ver=0.1.0 commit=dev blake3=d9e24c3fe22b5a2cd8949d4e905677b3c94edb9b5f4b4eb693619ac75e0aa362 target=portable
-// @hydro-input kind=asm path=audio_codecs.asm ver=0.0.0 blake3=4acddf3f816e6c172a48201ff4b7a121b9210297dc02c582990024c2ee7565ed
+// @hydro-tool ver=0.1.0 commit=dev blake3=3f718e923a9c4512503a472a16393c1b49038a42187a1bfd998bb4cee6df5ab6 target=portable
+// @hydro-input kind=asm path=audio_codecs.asm ver=0.0.0 blake3=18c5c3a5132d2d6dcc8b6eb5865ffba3f92ed34cf67b347ad025e61030a71b82
 // @hydro-input kind=hydro path=audio_engine.hydro ver=0.0.0 blake3=ea13b15bf6503239977459b6289aac8104c30ba670bf61a5207631ed5e7cf52a
 // @hydro-input kind=asm path=std/atomic.asm ver=1.0.0 blake3=608c5233af7a15885bf147a7730c5dd30b9a0789d99f6e869b136f9c3cc18d9f
 // @hydro-input kind=asm path=std/audio/adpcm.asm ver=1.0.0 blake3=0bbd7d317281d7e4e34ba0b0dcc33f142858baee9fc490f53c54a1a2356f81e9
@@ -8523,18 +8591,18 @@ end
 // @hydro-input kind=asm path=std/audio/audio.asm ver=1.0.0 blake3=4cb5edfa808e337adbff4af364fba35bb446e9092c9ee024eee1fae7f08fe64d
 // @hydro-input kind=asm path=std/audio/flac.asm ver=1.0.0 blake3=db146441d2c1e52e1c2ad2de177361919bd29a3fca7b5ea6911c66a019fa3b95
 // @hydro-input kind=asm path=std/audio/mixer.asm ver=1.0.0 blake3=8546052ff65cf003dd713b104da2a95fe59c02350a468f4b89402498c0bf303b
-// @hydro-input kind=asm path=std/audio/mp3.asm ver=1.0.0 blake3=3c643e958f4abd360c57d2c16bfaf330b0ce5c8ef5b4b78dd6231b665cb85143
+// @hydro-input kind=asm path=std/audio/mp3.asm ver=1.0.0 blake3=e07c2b0b444523aea8431639ab968546a78af6f960725e5e06bc91f2d2a8e163
 // @hydro-input kind=asm path=std/audio/ogg.asm ver=1.0.0 blake3=39ab0a60d480034ce5c5e4d9dc08ba25549d7c2c1209eb97e9ed295eb22780b2
-// @hydro-input kind=asm path=std/audio/opus.asm ver=1.0.0 blake3=80c8f0b7dffa9a0d4de2225ebd1c6545d3977138796046564726e5dc5169b946
-// @hydro-input kind=asm path=std/audio/opus_celt.asm ver=1.0.0 blake3=3aa5fa3ce0385b4211d6cf03b243ccfacb8008f07e291e74958f15053c6747d6
+// @hydro-input kind=asm path=std/audio/opus.asm ver=1.0.0 blake3=0576d0c83eea2185b9ba73215c0772f2b79e1902ff9b97520dbba17f9e2fed1f
+// @hydro-input kind=asm path=std/audio/opus_celt.asm ver=1.0.0 blake3=565334e28adb6c1be71bd1008c22938c901f968c102a0f48607823d070b9ea75
 // @hydro-input kind=asm path=std/audio/opus_ec.asm ver=1.0.0 blake3=129e914043fef6728a63e07d5ab5572942f83efb72036bae9b6f8b3e3870c94d
-// @hydro-input kind=asm path=std/audio/opus_silk.asm ver=1.0.0 blake3=b5c4081c1de362dd3c612d3eb8fc81eddb0a44c7e0d1976c4912879332f5df4b
+// @hydro-input kind=asm path=std/audio/opus_silk.asm ver=1.0.0 blake3=a36391897ccc1c9fb4ae4dbac49d67bf28cce47a303e40be42bfbf10d5a3a4cd
 // @hydro-input kind=asm path=std/audio/pcm.asm ver=1.0.0 blake3=d1812982b96693d364fe993d450a86c1a89de09b7b3a0985576eac6100c79201
 // @hydro-input kind=asm path=std/audio/qoa.asm ver=1.0.0 blake3=78a49697007db1936edbe97eb71a388e137746d0e186563123ecb530b82eefdc
-// @hydro-input kind=asm path=std/audio/resample.asm ver=1.0.0 blake3=ccdb10d74abe3109e6ef53b480eecb4c4e5628e89d24cbdd93f34404617afc09
+// @hydro-input kind=asm path=std/audio/resample.asm ver=1.0.0 blake3=c74a79a2e43f966592de2a2536e3a5e9db026492f5c0ab6a1e1a112bbcc6bb50
 // @hydro-input kind=asm path=std/audio/stream.asm ver=1.0.0 blake3=f8a8bfa205ce206fbe445c6022633c296578ff373c41d3f3735ecb9347def024
 // @hydro-input kind=asm path=std/audio/types.asm ver=1.0.0 blake3=98de8ea69fca4b216046cb49b84acd916696ca52292359b12860a3e3e5d60724
-// @hydro-input kind=asm path=std/audio/vorbis.asm ver=1.0.0 blake3=efe284933703fd2f6cbc3ec0f3a882100599c04905da9a0c2fcd5619675d3f81
+// @hydro-input kind=asm path=std/audio/vorbis.asm ver=1.0.0 blake3=d809b95d9bf57bda3d19b9bea7c5eac8b66c04d1713fb3e6bee0437ff276a7e2
 // @hydro-input kind=asm path=std/audio/wav_io.asm ver=1.0.0 blake3=4e47e6e84474b2b2273c3108b2e1a8df90c7900d7211146b318fa54be0ba0e13
 // @hydro-input kind=asm path=std/enc/bitstream.asm ver=1.0.0 blake3=b6945f71c0425c968f83224cd36f401854c7e1963e7e523271daba0a144d88c8
 // @hydro-input kind=asm path=std/math_f64.asm ver=1.0.0 blake3=7ba7e1bf3485eec78f467e8b45172b84264f8a0948fe7a03bac9b788eac79ace

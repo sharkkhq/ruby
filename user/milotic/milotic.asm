@@ -1196,6 +1196,7 @@ region rodata, alloc, align=16
     emit mren.rodata
     emit milotic.rodata
     emit mbridge.rodata
+    emit aeng.rodata
     emit rcore.rodata
     emit klua.rodata
     emit pui.rodata

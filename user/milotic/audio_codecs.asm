@@ -879,7 +879,12 @@ region text, align=16
                             end
                             movi @a2, CHUNK_FRAMES
                             invoke audio.read_f32
-                            if r0 <=s 0 then
+                            if r0 <s 0 then
+                                t0 = 1
+                                mem32[ws + CodecWorkspace.eof] = t0:32
+                                break
+                            end
+                            if r0 == 0 then
                                 // Flush 16 zero stereo frames (taps/2) through 32-tap sinc resampler before EOF
                                 t0:32 = mem32[ws + CodecWorkspace.rs_flushed]
                                 if t0:32 ~= 0 then
