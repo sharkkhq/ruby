@@ -835,6 +835,7 @@ region text, exec, align=16
         end
 
     // vsnd_start_dma() — transitions VirtIO-Sound PCM stream SET_PARAMS -> PREPARE -> START & primes 2 TX slots
+    // Re-issues SET_PARAMS every start because PCM_RELEASE returns stream to IDLE per VirtIO-Sound v1.2 spec!
     align 4
     vsnd_start_dma:
         do
@@ -843,6 +844,32 @@ region text, exec, align=16
                 addr @t0, g_dma_running
                 t1:32 = mem32[t0]
                 if t1 ~= 0 then
+                    goto .done
+                end
+
+                addr @t0, g_vsnd_ctl_va
+                t0 = mem64[t0]
+                movi @t1, VIRTIO_SND_R_PCM_SET_PARAMS
+                mem32[t0 + 0] = t1:32
+                t1 = 0
+                mem32[t0 + 4] = t1:32
+                movi @t1, 8192
+                mem32[t0 + 8] = t1:32
+                movi @t1, aud.AUD_PERIOD_BYTES
+                mem32[t0 + 12] = t1:32
+                t1 = 0
+                mem32[t0 + 16] = t1:32
+                t1 = aud.AUD_CHANNELS
+                mem8[t0 + 20] = t1
+                t1 = VIRTIO_SND_PCM_FMT_S16
+                mem8[t0 + 21] = t1
+                t1 = VIRTIO_SND_PCM_RATE_48000
+                mem8[t0 + 22] = t1
+                t1 = 0
+                mem8[t0 + 23] = t1
+                a0 = 24
+                invoke vsnd_ctl_cmd
+                if r0 ~= err.OK then
                     goto .done
                 end
 
@@ -2329,17 +2356,35 @@ region text, exec, align=16
                     a2 += 1
                     mem32[a0] = a2:32
 
-                    // Prepare attenuated HandleGrant (dup with RIGHT_READ | RIGHT_WRITE | RIGHT_MAP | RIGHT_INSPECT)
-                    addr_stack @a0, frame.grant
-                    a2 = mem64[stack + frame.vmo_h]
-                    mem64[a0 + st.HandleGrant.src_handle] = a2
+                    // Dup ring VmObj with RIGHT_TRANSFER so we can send via GRANT_MOVE (SYS_CHAN_SEND requires GRANT_MOVE!)
+                    a0 = sc.SYS_HANDLE_DUP
+                    a1 = mem64[stack + frame.vmo_h]
+                    movi @a2, typ.RIGHT_READ | typ.RIGHT_WRITE | typ.RIGHT_MAP | typ.RIGHT_INSPECT | typ.RIGHT_TRANSFER
+                    a3 = 0
+                    a4 = 0
+                    a5 = 0
+                    invoke usys.u_syscall5
+                    if r1 ~= err.OK then
+                        a0 := slot_s
+                        invoke aud_close_stream_slot
+                        addr @a0, g_resp_buf
+                        a1 = err.ERR_OOM
+                        a2 := seq_s
+                        invoke aud_fill_state_resp
+                        goto .send_reply
+                    end
+
+                    // Prepare attenuated HandleGrant (GRANT_MOVE of dup handle; audio.exe keeps its own vmo_h)
+                    addr_stack @t0, frame.grant
+                    mem64[t0 + st.HandleGrant.src_handle] = r0
                     a2 = 0
-                    mem32[a0 + st.HandleGrant.dst_slot] = a2:32
+                    mem32[t0 + st.HandleGrant.dst_slot] = a2:32
                     movi @a2, typ.RIGHT_READ | typ.RIGHT_WRITE | typ.RIGHT_MAP | typ.RIGHT_INSPECT
-                    mem32[a0 + st.HandleGrant.rights_mask] = a2:32
-                    a2 = 0                              // dup (audio.exe keeps its own vmo_h)
-                    mem32[a0 + st.HandleGrant.flags] = a2:32
-                    mem32[a0 + st.HandleGrant.pad] = a2:32
+                    mem32[t0 + st.HandleGrant.rights_mask] = a2:32
+                    a2 = st.GRANT_MOVE
+                    mem32[t0 + st.HandleGrant.flags] = a2:32
+                    a2 = 0
+                    mem32[t0 + st.HandleGrant.pad] = a2:32
                     a2 = 1
                     mem64[stack + frame.grant_cnt] = a2
 
@@ -2544,13 +2589,14 @@ region text, exec, align=16
                     mem64[a1 + AudClient.chan_h] = a2
 
                     // Move peer end (g_chan_pair[1]) to broker via HandleGrant (GRANT_MOVE)
+                    // Include RIGHT_INSPECT so milotic.exe's audio_probe_startup can inspect Slot 13!
                     addr_stack @a0, frame.grant
                     addr @t0, g_chan_pair
                     a2 = mem64[t0 + 8]
                     mem64[a0 + st.HandleGrant.src_handle] = a2
                     a2 = 0
                     mem32[a0 + st.HandleGrant.dst_slot] = a2:32
-                    movi @a2, typ.RIGHT_READ | typ.RIGHT_WRITE | typ.RIGHT_WAIT | typ.RIGHT_TRANSFER
+                    movi @a2, typ.RIGHT_READ | typ.RIGHT_WRITE | typ.RIGHT_WAIT | typ.RIGHT_INSPECT | typ.RIGHT_TRANSFER
                     mem32[a0 + st.HandleGrant.rights_mask] = a2:32
                     a2 = st.GRANT_MOVE
                     mem32[a0 + st.HandleGrant.flags] = a2:32
@@ -2576,6 +2622,19 @@ region text, exec, align=16
                     a3 = 0
                 end
                 invoke drv.chan_send_msg
+                if r0 ~= err.OK then
+                    t0 = mem64[stack + frame.grant_cnt]
+                    if t0 ~= 0 then
+                        a0 = sc.SYS_HANDLE_CLOSE
+                        addr_stack @t1, frame.grant
+                        a1 = mem64[t1 + st.HandleGrant.src_handle]
+                        a2 = 0
+                        a3 = 0
+                        a4 = 0
+                        a5 = 0
+                        invoke usys.u_syscall5
+                    end
+                end
             .done:
             end
             ret

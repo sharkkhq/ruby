@@ -1862,6 +1862,26 @@ GUI_DISPLAY := $(shell d="$$($(RUN_QEMU) -display help 2>/dev/null)"; \
 	fi)
 endif
 
+AUDIO     ?= 1
+AUDIO_DEV ?= virtio
+ifndef GUI_AUDIODEV
+GUI_AUDIODEV := $(shell d="$$($(RUN_QEMU) -audiodev help 2>/dev/null)"; \
+	for drv in pipewire pa coreaudio alsa sdl oss; do \
+		if printf '%s\n' "$$d" | grep -qx "$$drv"; then echo "$$drv"; break; fi; \
+	done)
+endif
+ifeq ($(AUDIO),0)
+GUI_AUDIO_FLAGS :=
+else ifneq ($(strip $(GUI_AUDIODEV)),)
+ifeq ($(AUDIO_DEV),hda)
+GUI_AUDIO_FLAGS := -audiodev $(GUI_AUDIODEV),id=snd0 -device ich9-intel-hda -device hda-output,audiodev=snd0
+else
+GUI_AUDIO_FLAGS := -audiodev $(GUI_AUDIODEV),id=snd0 -device virtio-sound-pci,audiodev=snd0,disable-legacy=on
+endif
+else
+GUI_AUDIO_FLAGS := -audiodev none,id=snd0 -device virtio-sound-pci,audiodev=snd0,disable-legacy=on
+endif
+
 run: $(RUN_KERNEL) $(RUN_INITRD) $(RUN_DISK)
 	$(RUN_QEMU) $(RUN_MACHINE) $(GUI_CPU_FLAGS) -smp $(SMP) -m $(MEM) \
 		-kernel $(RUN_KERNEL) -initrd $(RUN_INITRD) \
@@ -1876,6 +1896,9 @@ run: $(RUN_KERNEL) $(RUN_INITRD) $(RUN_DISK)
 
 run-gui: $(RUN_KERNEL) $(RUN_INITRD) $(RUN_DISK)
 	@$(PYTHON) tools/ci/host_env.py --check-gui --arch $(RUN_ARCH) --display "$(GUI_DISPLAY)"
+	@if [ "$(AUDIO)" != "0" ] && [ -z "$(strip $(GUI_AUDIODEV))" ]; then \
+		echo "[AUDIO NOTE] $(RUN_QEMU) has no host audio driver installed (only 'none'/'wav'); install e.g. 'sudo pacman -S qemu-audio-pipewire' for live speaker output."; \
+	fi
 	$(RUN_QEMU) -name "Ruby OS" $(RUN_MACHINE) $(GUI_CPU_FLAGS) -smp $(SMP) -m $(MEM) $(RUN_GUI_VGA) \
 		$(GUI_DISPLAY) \
 		-kernel $(RUN_KERNEL) -initrd $(RUN_INITRD) \
@@ -1888,6 +1911,7 @@ run-gui: $(RUN_KERNEL) $(RUN_INITRD) $(RUN_DISK)
 		-device virtio-gpu-pci,xres=$(XRES),yres=$(YRES),edid=on,disable-legacy=on \
 		-device virtio-keyboard-pci,disable-legacy=on \
 		-device virtio-tablet-pci,disable-legacy=on \
+		$(GUI_AUDIO_FLAGS) \
 		$(RUN_EXTRA_DEVS) \
 		-echr 0x1e -serial mon:stdio -no-reboot
 
