@@ -433,29 +433,47 @@ function F.update_status_bar()
 end
 
 function F.play_track(idx, start_ms)
-    if idx < 1 or idx > #S.tracks then return end
-    S.current_idx = idx
-    S.pos_ms = start_ms or 0
-    S.playing = true
-    S.started = true
-
+    if idx < 1 or idx > #S.tracks then return false end
     local t = S.tracks[idx]
+    local target_ms = start_ms or 0
+
     if (t.kind == "file" or t.kind == "wav") and t.path ~= nil then
+        local ok = false
         if audio_play_file ~= nil then
-            audio_play_file(t.path, S.pos_ms)
+            ok = audio_play_file(t.path, target_ms) == true
         elseif audio_play_wav ~= nil then
-            audio_play_wav(t.path, S.pos_ms)
+            ok = audio_play_wav(t.path, target_ms) == true
+        end
+        if not ok then
+            -- Keep UI & 0% idle timer synced with actual engine state on open failure
+            if audio_status ~= nil then
+                local st = audio_status()
+                if type(st) == "table" and st.playing == false then
+                    S.playing = false
+                    F.stop_timer()
+                    F.reset_visualizer_idle()
+                    F.update_transport_ui()
+                end
+            end
+            return false
         end
     else
         if audio_play_synth ~= nil then
-            audio_play_synth(t.synth_idx, S.pos_ms)
+            audio_play_synth(t.synth_idx, target_ms)
         end
     end
+
+    S.current_idx = idx
+    S.pos_ms = target_ms
+    S.playing = true
+    S.started = true
+    S.has_real_dur = (t.kind ~= "file" and t.kind ~= "wav")
 
     F.apply_audio_volume()
     F.start_timer()
     F.update_transport_ui()
     F.refresh_visible_lists()
+    return true
 end
 
 function F.pause_playback()
@@ -750,7 +768,7 @@ function F.set_eq_bar(i, lvl)
     S.eq_levels[i] = lvl
 end
 
-function F.update_visualizer_frame()
+function F.update_visualizer_frame(st)
     if S.active_view ~= 3 then return end
     local p = S.tick_phase
     local vol_scale = 1.0
@@ -761,14 +779,25 @@ function F.update_visualizer_frame()
     end
     local seed_off = (S.current_idx * 1.37)
 
-    -- 16-band live spectrum bars
+    -- 16-band live spectrum bars (prefer real audio_status().bars PCM spectrum)
+    local real_bars = nil
+    if type(st) == "table" and type(st.bars) == "table" then
+        real_bars = st.bars
+    end
     for i = 1, 16 do
-        local f1 = math.sin(p * 0.28 + i * 0.62 + seed_off)
-        local f2 = math.cos(p * 0.17 - i * 0.41 + seed_off * 0.5)
-        local f3 = math.sin(p * 0.43 + i * 1.15)
-        local env = 1.0 - math.abs(i - 7.5) / 11.5
-        local raw = ((f1 * 0.45 + f2 * 0.35 + f3 * 0.20) * 0.5 + 0.5) * env * vol_scale
-        local lvl = math.floor(raw * 10.5)
+        local lvl
+        if real_bars ~= nil and real_bars[i] ~= nil then
+            local bv = real_bars[i]
+            if bv < 0 then bv = 0 elseif bv > 100 then bv = 100 end
+            lvl = math.floor((bv * 9) / 100) + 1
+        else
+            local f1 = math.sin(p * 0.28 + i * 0.62 + seed_off)
+            local f2 = math.cos(p * 0.17 - i * 0.41 + seed_off * 0.5)
+            local f3 = math.sin(p * 0.43 + i * 1.15)
+            local env = 1.0 - math.abs(i - 7.5) / 11.5
+            local raw = ((f1 * 0.45 + f2 * 0.35 + f3 * 0.20) * 0.5 + 0.5) * env * vol_scale
+            lvl = math.floor(raw * 10.5)
+        end
         F.set_eq_bar(i, lvl)
     end
 
@@ -798,7 +827,7 @@ function F.update_visualizer_frame()
             dashed2 = true,
             grid_phase = p % 10,
             top_left = "+0 dB",
-            top_right = F.audio_telemetry(),
+            top_right = F.audio_telemetry(st),
             bottom_left = "-inf",
             bottom_right = F.fmt_time(S.pos_ms),
         })
@@ -1123,14 +1152,17 @@ end
 
 function F.add_and_play_file(path)
     if path == nil or path == "" then return end
+    local base = F.basename_of(path)
     for i = 1, #S.tracks do
         if S.tracks[i].path == path then
-            F.play_track(i, 0)
-            ui_show_toast("Playing " .. F.basename_of(path))
+            if F.play_track(i, 0) then
+                ui_show_toast("Playing " .. base)
+            else
+                ui_show_toast("Could not open audio file: " .. base)
+            end
             return
         end
     end
-    local base = F.basename_of(path)
     local ext = F.ext_of(base)
     local codec = F.codec_from_ext(ext) or "Audio"
     local title = F.strip_audio_ext(base)
@@ -1150,10 +1182,14 @@ function F.add_and_play_file(path)
         path = path,
         fav = false,
     }
+    if not F.play_track(idx, 0) then
+        S.tracks[idx] = nil
+        ui_show_toast("Could not open audio file: " .. base)
+        return
+    end
     S.next_track_id = S.next_track_id + 1
     F.bind_track_handlers(idx)
     F.refresh_visible_lists()
-    F.play_track(idx, 0)
     ui_show_toast("Playing " .. base)
 end
 
@@ -1205,13 +1241,16 @@ function on_tick()
     if t == nil then return end
 
     local synced = false
+    local engine_eof = false
+    local st = nil
     if audio_status ~= nil then
-        local st = audio_status()
+        st = audio_status()
         if type(st) == "table" then
             local dur = st.duration_ms
             if dur == nil or dur <= 0 then dur = st.dur_ms end
             if dur ~= nil and dur > 0 then
                 t.duration_ms = dur
+                S.has_real_dur = true
             end
             if st.pos_ms ~= nil and st.pos_ms >= 0 then
                 S.pos_ms = st.pos_ms
@@ -1223,8 +1262,12 @@ function on_tick()
                 F.update_status_bar()
                 F.update_visualizer_hero()
             end
-            if st.playing == false and S.pos_ms >= (t.duration_ms - 150) then
-                S.pos_ms = t.duration_ms
+            -- Engine stopped (natural EOF, VBR/ID3 end, truncated or unknown-duration file)
+            if st.playing == false then
+                engine_eof = true
+                if S.pos_ms > 0 and not S.has_real_dur then
+                    t.duration_ms = S.pos_ms
+                end
             end
         end
     end
@@ -1232,7 +1275,8 @@ function on_tick()
         S.pos_ms = S.pos_ms + C.TICK_MS
     end
 
-    if S.pos_ms >= t.duration_ms then
+    local ended = engine_eof or (S.has_real_dur and t.duration_ms > 0 and S.pos_ms >= t.duration_ms)
+    if ended then
         if S.repeat_mode == 2 then
             F.play_track(S.current_idx, 0)
         elseif S.repeat_mode == 1 or S.shuffle or #S.queue > 0 or S.current_idx < #S.tracks then
@@ -1250,7 +1294,7 @@ function on_tick()
     end
 
     F.update_time_ui()
-    F.update_visualizer_frame()
+    F.update_visualizer_frame(st)
 end
 
 function on_resize(w, h)

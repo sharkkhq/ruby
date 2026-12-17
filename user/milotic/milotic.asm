@@ -820,8 +820,8 @@ end
 contract host_dispatch
     inputs    abi.arg0, abi.arg1, abi.arg2
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
-    stack_max 12288
+    clobbers  abi.volatile, abi.syscall_clobbers, flags
+    stack_max 16384
     stack_net 0
 end
 
@@ -956,7 +956,7 @@ end
 contract audio_fill_ring
     inputs    abi.arg0, abi.arg1
     outputs   none
-    clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
+    clobbers  abi.volatile, abi.syscall_clobbers, flags
     stack_max 2048
     stack_net 0
 end
@@ -980,7 +980,7 @@ end
 contract dispatch_audio_timer
     inputs    abi.arg0
     outputs   none
-    clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
+    clobbers  abi.volatile, abi.syscall_clobbers, flags
     stack_max 2560
     stack_net 0
 end
@@ -7092,7 +7092,7 @@ region text, exec, align=16
             let vmp @ abi.s0, nid @ abi.s1, nargs @ abi.s2, nret @ abi.s3, p1_l @ abi.s4, p2_l @ abi.s5
             let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
             let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
-            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, abi.s5, locals(vol_sum: u8[rcore.StorageVolumeSummary.SIZE], vol_info: u8[sproto.VolumeInfo.SIZE], root_info: u8[sproto.ObjectInfo.SIZE], offer_req: u8[proto.DataOfferRequest.SIZE], mload: u8[rcore.MediaLoadArgs.SIZE], fpeek: u8[rcore.FolderPeekArgs.SIZE], tilt_nid: i32, tilt_val: i32, drag_cnt: u32), align 16
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, abi.s5, locals(vol_sum: u8[rcore.StorageVolumeSummary.SIZE], vol_info: u8[sproto.VolumeInfo.SIZE], root_info: u8[sproto.ObjectInfo.SIZE], offer_req: u8[proto.DataOfferRequest.SIZE], mload: u8[rcore.MediaLoadArgs.SIZE], fpeek: u8[rcore.FolderPeekArgs.SIZE], audio_start_ms: u64, tilt_nid: i32, tilt_val: i32, drag_cnt: u32), align 16
                 vmp := a0
                 nid:32 := a1:32
                 nargs:32 := a2:32
@@ -8208,8 +8208,7 @@ region text, exec, align=16
                     if r0 <s 0 then
                         r0 = 0
                     end
-                    addr @t0, astate
-                    mem64[t0 + AudioRuntime.last_tick_ns] = r0     // temp stash start_ms
+                    mem64[stack + frame.audio_start_ms] = r0
                     a0 := vmp
                     a1 := nargs
                     a2 = 0
@@ -8221,8 +8220,7 @@ region text, exec, align=16
                     else
                         a0 := r0
                         a1 := r1
-                        addr @t0, astate
-                        a2 = mem64[t0 + AudioRuntime.last_tick_ns]
+                        a2 = mem64[stack + frame.audio_start_ms]
                         invoke audio_play_file_path
                         a2 := r0
                     end
@@ -10024,6 +10022,8 @@ end
                     goto .wait_reply
                 end
                 if r1 ~= err.OK then
+                    // Preserve receive_event error code across handle close (a1 aliases r1 on aapcs64)
+                    seq_v := r1
                     a1 = mem64[stack + frame.rxh]
                     if a1 ~= 0 then
                         a0 = sc.SYS_HANDLE_CLOSE
@@ -10033,7 +10033,7 @@ end
                         a5 = 0
                         invoke usys.u_syscall5
                     end
-                    r0 := r1
+                    r0 := seq_v
                     goto .done
                 end
                 if r0 <u paud.AudResp.SIZE then

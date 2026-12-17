@@ -746,7 +746,10 @@ region text
             trigger_synth_step(eng)
         elseif eng.mode == MODE_FILE then
             if (eng.codec_ws as u64) ~= 0 then
-                eng.pos_frames = codecs.codecs_seek_ms(eng.codec_ws, pos_ms)
+                local new_pos: u64 = codecs.codecs_seek_ms(eng.codec_ws, pos_ms)
+                if new_pos ~= 0xFFFFFFFFFFFFFFFF then
+                    eng.pos_frames = new_pos
+                end
             end
             eng.spec_lp0 = 0
             eng.spec_lp1 = 0

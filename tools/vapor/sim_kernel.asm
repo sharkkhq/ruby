@@ -465,21 +465,6 @@ contract rng_seed
     stack_net 0
 end
 end
-if_abi win64_x64
-    contract rotl64
-        inputs    abi.arg0, abi.arg1
-        outputs   abi.ret0
-        clobbers  abi.volatile_gp, flags
-        stack_net 0
-    end
-else
-contract rotl64
-    inputs    abi.arg0, abi.arg1
-    outputs   abi.ret0
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
-    stack_net 0
-end
-end
 // hydro: function rng_next(r: *Rng): u64
 if_abi win64_x64
     contract rng_next
@@ -1196,6 +1181,12 @@ contract sim_dispatch_syscall
     stack_net 0
 end
 region text
+// @hydro-local sk_zero dst *u8 sim_kernel.hydro 278 1 1 0 8 7
+// @hydro-local sk_zero len u64 sim_kernel.hydro 278 1 3 0 8 7
+// @hydro-local sk_zero i u64 sim_kernel.hydro 279 1 0 0 8 6
+// @hydro-local sk_zero wend u64 sim_kernel.hydro 280 1 4 0 8 6
+// @hydro-local sk_zero p *u64 sim_kernel.hydro 282 1 2 0 8 6
+// @loc sim_kernel.hydro:278
 align 4
 sk_zero:
     do
@@ -1206,7 +1197,9 @@ sk_zero:
         frame save abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64), align 16
             r_s1 := a0
             r_s3 := a1
+        // @loc sim_kernel.hydro:279
             r_s0 = 0
+        // @loc sim_kernel.hydro:280
             t0 := r_s3
             mem64[stack + frame.e0] = t0
             t0 = 7
@@ -1215,10 +1208,12 @@ sk_zero:
             t0 = mem64[stack + frame.e0]
             t0 &= t1
             r_s4 := t0
+        // @loc sim_kernel.hydro:281
             .L0:
             if r_s0 >=u r_s4 then
                 goto .L1
             end
+        // @loc sim_kernel.hydro:282
             t0 := r_s1
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -1226,17 +1221,22 @@ sk_zero:
             t0 = mem64[stack + frame.e0]
             t0 += t1
             r_s2 := t0
+        // @loc sim_kernel.hydro:283
             t0 = 0
             mem64[r_s2] = t0
+        // @loc sim_kernel.hydro:284
             r_s0 += 8
             goto .L0
             .L1:
+        // @loc sim_kernel.hydro:286
             .L2:
             if r_s0 >=u r_s3 then
                 goto .L3
             end
+        // @loc sim_kernel.hydro:287
             t0 = 0
             mem8[r_s1 + r_s0] = t0
+        // @loc sim_kernel.hydro:288
             r_s0 += 1
             goto .L2
             .L3:
@@ -1245,6 +1245,14 @@ sk_zero:
         ret
     end
 
+// @hydro-local sk_copy dst *u8 sim_kernel.hydro 292 1 1 0 8 7
+// @hydro-local sk_copy src const*u8 sim_kernel.hydro 292 1 2 0 8 7
+// @hydro-local sk_copy len u64 sim_kernel.hydro 292 0 0 0 8 3
+// @hydro-local sk_copy i u64 sim_kernel.hydro 293 1 0 0 8 6
+// @hydro-local sk_copy wend u64 sim_kernel.hydro 294 0 0 8 8 2
+// @hydro-local sk_copy dp *u64 sim_kernel.hydro 296 1 3 0 8 6
+// @hydro-local sk_copy sp const*u64 sim_kernel.hydro 297 1 4 0 8 6
+// @loc sim_kernel.hydro:292
 align 4
 sk_copy:
     do
@@ -1256,7 +1264,9 @@ sk_copy:
             r_s1 := a0
             r_s2 := a1
             mem64[stack + frame.l2] = a2
+        // @loc sim_kernel.hydro:293
             r_s0 = 0
+        // @loc sim_kernel.hydro:294
             t0 = mem64[stack + frame.l2]
             mem64[stack + frame.e0] = t0
             t0 = 7
@@ -1265,11 +1275,13 @@ sk_copy:
             t0 = mem64[stack + frame.e0]
             t0 &= t1
             mem64[stack + frame.l4] = t0
+        // @loc sim_kernel.hydro:295
             .L4:
             t0 = mem64[stack + frame.l4]
             if r_s0 >=u t0 then
                 goto .L5
             end
+        // @loc sim_kernel.hydro:296
             t0 := r_s1
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -1277,6 +1289,7 @@ sk_copy:
             t0 = mem64[stack + frame.e0]
             t0 += t1
             r_s3 := t0
+        // @loc sim_kernel.hydro:297
             t0 := r_s2
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -1284,18 +1297,23 @@ sk_copy:
             t0 = mem64[stack + frame.e0]
             t0 += t1
             r_s4 := t0
+        // @loc sim_kernel.hydro:298
             t0 = mem64[r_s4]
             mem64[r_s3] = t0
+        // @loc sim_kernel.hydro:299
             r_s0 += 8
             goto .L4
             .L5:
+        // @loc sim_kernel.hydro:301
             .L6:
             t0 = mem64[stack + frame.l2]
             if r_s0 >=u t0 then
                 goto .L7
             end
+        // @loc sim_kernel.hydro:302
             t0 = mem8[r_s2 + r_s0]
             mem8[r_s1 + r_s0] = t0
+        // @loc sim_kernel.hydro:303
             r_s0 += 1
             goto .L6
             .L7:
@@ -1304,6 +1322,9 @@ sk_copy:
         ret
     end
 
+// @hydro-local splitmix64 x u64 sim_kernel.hydro 307 1 1 0 8 7
+// @hydro-local splitmix64 z u64 sim_kernel.hydro 308 1 0 0 8 6
+// @loc sim_kernel.hydro:307
 align 4
 splitmix64:
     do
@@ -1313,10 +1334,12 @@ splitmix64:
         let r_s0 @ abi.s0, r_s1 @ abi.s1
         frame save abi.s0, abi.s1, locals(e0: u64), align 16
             r_s1 := a0
+        // @loc sim_kernel.hydro:308
             t0 := r_s1
             movi @t1, 11400714819323198485
             t0 += t1
             r_s0 := t0
+        // @loc sim_kernel.hydro:309
             t0 := r_s0
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -1327,6 +1350,7 @@ splitmix64:
             movi @t1, 13787848793156543929
             t0 *= t1
             r_s0 := t0
+        // @loc sim_kernel.hydro:310
             t0 := r_s0
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -1337,6 +1361,7 @@ splitmix64:
             movi @t1, 10723151780598845931
             t0 *= t1
             r_s0 := t0
+        // @loc sim_kernel.hydro:311
             t0 := r_s0
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -1350,6 +1375,10 @@ splitmix64:
         ret
     end
 
+// @hydro-local rng_seed r *Rng sim_kernel.hydro 314 1 1 0 8 7
+// @hydro-local rng_seed seed u64 sim_kernel.hydro 314 1 2 0 8 7
+// @hydro-local rng_seed x u64 sim_kernel.hydro 315 1 0 0 8 6
+// @loc sim_kernel.hydro:314
 align 4
 rng_seed:
     do
@@ -1360,25 +1389,30 @@ rng_seed:
         frame save abi.lr, abi.s0, abi.s1, abi.s2, locals(e0: u64), align 16
             r_s1 := a0
             r_s2 := a1
+        // @loc sim_kernel.hydro:315
             r_s0 := r_s2
+        // @loc sim_kernel.hydro:316
             a0 := r_s0
             invoke splitmix64
             t0 := r0
             mem64[r_s1] = t0
             movi @t0, 11400714819323198485
             r_s0 += t0
+        // @loc sim_kernel.hydro:317
             a0 := r_s0
             invoke splitmix64
             t0 := r0
             mem64[r_s1 + 8] = t0
             movi @t0, 11400714819323198485
             r_s0 += t0
+        // @loc sim_kernel.hydro:318
             a0 := r_s0
             invoke splitmix64
             t0 := r0
             mem64[r_s1 + 16] = t0
             movi @t0, 11400714819323198485
             r_s0 += t0
+        // @loc sim_kernel.hydro:319
             a0 := r_s0
             invoke splitmix64
             t0 := r0
@@ -1388,82 +1422,10 @@ rng_seed:
         ret
     end
 
-align 4
-rotl64:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1
-        frame save abi.s0, abi.s1, locals(e0: u64, e1: u64), align 16
-            r_s0 := a0
-            r_s1 := a1
-            t0 := r_s0
-            t1 := r_s1
-            t1 &= 63
-            if t1 >=u 32 then
-                t0 <<= 32
-                t1 -= 32
-            end
-            if t1 >=u 16 then
-                t0 <<= 16
-                t1 -= 16
-            end
-            if t1 >=u 8 then
-                t0 <<= 8
-                t1 -= 8
-            end
-            if t1 >=u 4 then
-                t0 <<= 4
-                t1 -= 4
-            end
-            if t1 >=u 2 then
-                t0 <<= 2
-                t1 -= 2
-            end
-            if t1 >=u 1 then
-                t0 <<= 1
-            end
-            mem64[stack + frame.e0] = t0
-            t0 := r_s0
-            mem64[stack + frame.e1] = t0
-            t0 = 64
-            t0 -= r_s1
-            t1 := t0
-            t0 = mem64[stack + frame.e1]
-            t1 &= 63
-            if t1 >=u 32 then
-                t0 >>= 32
-                t1 -= 32
-            end
-            if t1 >=u 16 then
-                t0 >>= 16
-                t1 -= 16
-            end
-            if t1 >=u 8 then
-                t0 >>= 8
-                t1 -= 8
-            end
-            if t1 >=u 4 then
-                t0 >>= 4
-                t1 -= 4
-            end
-            if t1 >=u 2 then
-                t0 >>= 2
-                t1 -= 2
-            end
-            if t1 >=u 1 then
-                t0 >>= 1
-            end
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            t0 |= t1
-            r0 := t0
-        .ret:
-        end
-        ret
-    end
-
+// @hydro-local rng_next r *Rng sim_kernel.hydro 322 1 0 0 8 7
+// @hydro-local rng_next res u64 sim_kernel.hydro 323 1 1 0 8 6
+// @hydro-local rng_next t u64 sim_kernel.hydro 324 1 2 0 8 6
+// @loc sim_kernel.hydro:322
 align 4
 rng_next:
     do
@@ -1471,21 +1433,21 @@ rng_next:
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, locals(e0: u64, e1: u64), align 16
+        frame save abi.s0, abi.s1, abi.s2, locals(e0: u64, e1: u64), align 16
             r_s0 := a0
+        // @loc sim_kernel.hydro:323
             t0 = mem64[r_s0 + 8]
             t1 = 5
             t0 *= t1
-            a0 := t0
-            a1 = 7
-            invoke rotl64
-            t0 := r0
+            t0 = rol64(t0, 7)
             t1 = 9
             t0 *= t1
             r_s1 := t0
+        // @loc sim_kernel.hydro:324
             t0 = mem64[r_s0 + 8]
             t0 <<= 17
             r_s2 := t0
+        // @loc sim_kernel.hydro:325
             t0 = mem64[r_s0 + 16]
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s0]
@@ -1493,6 +1455,7 @@ rng_next:
             t0 = mem64[stack + frame.e0]
             t0 ~= t1
             mem64[r_s0 + 16] = t0
+        // @loc sim_kernel.hydro:326
             t0 = mem64[r_s0 + 24]
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s0 + 8]
@@ -1500,6 +1463,7 @@ rng_next:
             t0 = mem64[stack + frame.e0]
             t0 ~= t1
             mem64[r_s0 + 24] = t0
+        // @loc sim_kernel.hydro:327
             t0 = mem64[r_s0 + 8]
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s0 + 16]
@@ -1507,6 +1471,7 @@ rng_next:
             t0 = mem64[stack + frame.e0]
             t0 ~= t1
             mem64[r_s0 + 8] = t0
+        // @loc sim_kernel.hydro:328
             t0 = mem64[r_s0]
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s0 + 24]
@@ -1514,15 +1479,15 @@ rng_next:
             t0 = mem64[stack + frame.e0]
             t0 ~= t1
             mem64[r_s0] = t0
+        // @loc sim_kernel.hydro:329
             t0 = mem64[r_s0 + 16]
             t0 ~= r_s2
             mem64[r_s0 + 16] = t0
+        // @loc sim_kernel.hydro:330
             t0 = mem64[r_s0 + 24]
-            a0 := t0
-            a1 = 45
-            invoke rotl64
-            t0 := r0
+            t0 = rol64(t0, 45)
             mem64[r_s0 + 24] = t0
+        // @loc sim_kernel.hydro:331
             t0 := r_s1
             r0 := t0
         .ret:
@@ -1530,6 +1495,9 @@ rng_next:
         ret
     end
 
+// @hydro-local rng_range r *Rng sim_kernel.hydro 334 1 1 0 8 7
+// @hydro-local rng_range n u64 sim_kernel.hydro 334 1 0 0 8 7
+// @loc sim_kernel.hydro:334
 align 4
 rng_range:
     do
@@ -1540,11 +1508,13 @@ rng_range:
         frame save abi.lr, abi.s0, abi.s1, align 16
             r_s1 := a0
             r_s0 := a1
+        // @loc sim_kernel.hydro:335
             if r_s0 <=u 1 then
             t0 = 0
             r0 := t0
             goto .ret
             end
+        // @loc sim_kernel.hydro:336
             a0 := r_s1
             invoke rng_next
             t0 := r0
@@ -1568,6 +1538,9 @@ rng_range:
         ret
     end
 
+// @hydro-local rng_pct r *Rng sim_kernel.hydro 339 1 1 0 8 7
+// @hydro-local rng_pct pct u32 sim_kernel.hydro 339 1 0 0 4 7
+// @loc sim_kernel.hydro:339
 align 4
 rng_pct:
     do
@@ -1579,16 +1552,19 @@ rng_pct:
             r_s1 := a0
             r_s0 := a1
             r_s0:32 := r_s0:32
+        // @loc sim_kernel.hydro:340
             if r_s0 == 0 then
             t0 = 0
             r0 := t0
             goto .ret
             end
+        // @loc sim_kernel.hydro:341
             if r_s0 >=u 100 then
             t0 = 1
             r0 := t0
             goto .ret
             end
+        // @loc sim_kernel.hydro:342
             a0 := r_s1
             invoke rng_next
             t0 := r0
@@ -1621,6 +1597,9 @@ rng_pct:
         ret
     end
 
+// @hydro-local align_up v u64 sim_kernel.hydro 345 1 1 0 8 7
+// @hydro-local align_up a u64 sim_kernel.hydro 345 1 0 0 8 7
+// @loc sim_kernel.hydro:345
 align 4
 align_up:
     do
@@ -1631,6 +1610,7 @@ align_up:
         frame save abi.s0, abi.s1, locals(e0: u64), align 16
             r_s1 := a0
             r_s0 := a1
+        // @loc sim_kernel.hydro:346
             t0 := r_s1
             t0 += r_s0
             t0 -= 1
@@ -1647,6 +1627,17 @@ align_up:
         ret
     end
 
+// @hydro-local fast_hash128 ptr const*u8 sim_kernel.hydro 349 0 0 0 8 3
+// @hydro-local fast_hash128 len u64 sim_kernel.hydro 349 0 0 8 8 3
+// @hydro-local fast_hash128 out *u8 sim_kernel.hydro 349 0 0 16 8 3
+// @hydro-local fast_hash128 h0 u64 sim_kernel.hydro 350 1 3 0 8 6
+// @hydro-local fast_hash128 h1 u64 sim_kernel.hydro 351 1 1 0 8 6
+// @hydro-local fast_hash128 words const*u64 sim_kernel.hydro 352 1 4 0 8 6
+// @hydro-local fast_hash128 n_words u64 sim_kernel.hydro 353 0 0 24 8 2
+// @hydro-local fast_hash128 i u64 sim_kernel.hydro 354 1 0 0 8 6
+// @hydro-local fast_hash128 off u64 sim_kernel.hydro 363 1 2 0 8 6
+// @hydro-local fast_hash128 out64 *u64 sim_kernel.hydro 370 0 0 32 8 2
+// @loc sim_kernel.hydro:349
 align 4
 fast_hash128:
     do
@@ -1658,25 +1649,28 @@ fast_hash128:
             mem64[stack + frame.l0] = a0
             mem64[stack + frame.l1] = a1
             mem64[stack + frame.l2] = a2
+        // @loc sim_kernel.hydro:350
             movi @t0, 2611923443488327891
             t1 = mem64[stack + frame.l1]
             t0 ~= t1
             r_s3 := t0
-            movi @t0, 1376283091369227076
-            mem64[stack + frame.e0] = t0
+        // @loc sim_kernel.hydro:351
             t0 = mem64[stack + frame.l1]
             movi @t1, 11400714819323198485
             t0 *= t1
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
+            movi @t1, 1376283091369227076
             t0 ~= t1
             r_s1 := t0
+        // @loc sim_kernel.hydro:352
             t0 = mem64[stack + frame.l0]
             r_s4 := t0
+        // @loc sim_kernel.hydro:353
             t0 = mem64[stack + frame.l1]
             t0 >>= 3
             mem64[stack + frame.l6] = t0
+        // @loc sim_kernel.hydro:354
             r_s0 = 0
+        // @loc sim_kernel.hydro:355
             .L8:
             t0 := r_s0
             t0 += 1
@@ -1684,6 +1678,7 @@ fast_hash128:
             if t0 >=u t1 then
                 goto .L9
             end
+        // @loc sim_kernel.hydro:356
             t0 := r_s3
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s4 + r_s0 * 8]
@@ -1693,6 +1688,7 @@ fast_hash128:
             movi @t1, 13787848793156543929
             t0 *= t1
             r_s3 := t0
+        // @loc sim_kernel.hydro:357
             t0 := r_s1
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -1704,11 +1700,14 @@ fast_hash128:
             movi @t1, 10723151780598845931
             t0 *= t1
             r_s1 := t0
+        // @loc sim_kernel.hydro:358
             r_s0 += 2
             goto .L8
             .L9:
+        // @loc sim_kernel.hydro:360
             t0 = mem64[stack + frame.l6]
             if r_s0 <u t0 then
+        // @loc sim_kernel.hydro:361
             t0 := r_s3
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s4 + r_s0 * 8]
@@ -1719,14 +1718,17 @@ fast_hash128:
             t0 *= t1
             r_s3 := t0
             end
+        // @loc sim_kernel.hydro:363
             t0 = mem64[stack + frame.l6]
             t0 <<= 3
             r_s2 := t0
+        // @loc sim_kernel.hydro:364
             .L10:
             t0 = mem64[stack + frame.l1]
             if r_s2 >=u t0 then
                 goto .L11
             end
+        // @loc sim_kernel.hydro:365
             t0 := r_s1
             mem64[stack + frame.e0] = t0
             t1 = mem64[stack + frame.l0]
@@ -1737,9 +1739,11 @@ fast_hash128:
             movi @t1, 10723151780598845931
             t0 *= t1
             r_s1 := t0
+        // @loc sim_kernel.hydro:366
             r_s2 += 1
             goto .L10
             .L11:
+        // @loc sim_kernel.hydro:368
             t0 := r_s3
             mem64[stack + frame.e0] = t0
             t0 := r_s1
@@ -1751,6 +1755,7 @@ fast_hash128:
             invoke splitmix64
             t0 := r0
             r_s3 := t0
+        // @loc sim_kernel.hydro:369
             t0 := r_s1
             mem64[stack + frame.e0] = t0
             t0 := r_s3
@@ -1762,8 +1767,10 @@ fast_hash128:
             invoke splitmix64
             t0 := r0
             r_s1 := t0
+        // @loc sim_kernel.hydro:370
             t0 = mem64[stack + frame.l2]
             mem64[stack + frame.l9] = t0
+        // @loc sim_kernel.hydro:371
             t0 = mem64[stack + frame.l9]
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -1774,6 +1781,7 @@ fast_hash128:
             t0 := r_s3
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc sim_kernel.hydro:372
             t0 = mem64[stack + frame.l9]
             mem64[stack + frame.e0] = t0
             t0 = 1
@@ -1789,6 +1797,9 @@ fast_hash128:
         ret
     end
 
+// @hydro-local handle_encode slot u32 sim_kernel.hydro 379 1 0 0 4 7
+// @hydro-local handle_encode gen u32 sim_kernel.hydro 379 1 1 0 4 7
+// @loc sim_kernel.hydro:379
 align 4
 handle_encode:
     do
@@ -1801,6 +1812,7 @@ handle_encode:
             r_s0:32 := r_s0:32
             r_s1 := a1
             r_s1:32 := r_s1:32
+        // @loc sim_kernel.hydro:380
             t0 := r_s1
             t0 <<= 16
             mem64[stack + frame.e0] = t0
@@ -1814,6 +1826,13 @@ handle_encode:
         ret
     end
 
+// @hydro-local handle_lookup sk *SimKernel sim_kernel.hydro 383 1 1 0 8 7
+// @hydro-local handle_lookup h u64 sim_kernel.hydro 383 1 2 0 8 7
+// @hydro-local handle_lookup req_type u32 sim_kernel.hydro 383 1 3 0 4 7
+// @hydro-local handle_lookup req_rights u32 sim_kernel.hydro 383 1 4 0 4 7
+// @hydro-local handle_lookup slot u32 sim_kernel.hydro 384 1 0 0 4 6
+// @hydro-local handle_lookup gen u32 sim_kernel.hydro 385 0 0 0 4 2
+// @loc sim_kernel.hydro:383
 align 4
 handle_lookup:
     do
@@ -1828,17 +1847,20 @@ handle_lookup:
             r_s3:32 := r_s3:32
             r_s4 := a3
             r_s4:32 := r_s4:32
+        // @loc sim_kernel.hydro:384
             t0 := r_s2
             t1 = 65535
             t0 &= t1
             t0:32 := t0:32
             r_s0 := t0
+        // @loc sim_kernel.hydro:385
             t0 := r_s2
             t0 >>= 16
             movi @t1, 4294967295
             t0 &= t1
             t0:32 := t0:32
             mem64[stack + frame.l5] = t0
+        // @loc sim_kernel.hydro:386
             if r_s0 >=u 128 then
                 goto .L13
             end
@@ -1847,12 +1869,14 @@ handle_lookup:
                 goto .L12
             end
             .L13:
+        // @loc sim_kernel.hydro:387
             t0 = 1
             t0 = -t0
             t0 = sext32(t0)
             r0 := t0
             goto .ret
             .L12:
+        // @loc sim_kernel.hydro:389
             t0 := r_s1
             t0 += 3936
             mem64[stack + frame.e0] = t0
@@ -1879,12 +1903,14 @@ handle_lookup:
                 goto .L14
             end
             .L15:
+        // @loc sim_kernel.hydro:390
             t0 = 1
             t0 = -t0
             t0 = sext32(t0)
             r0 := t0
             goto .ret
             .L14:
+        // @loc sim_kernel.hydro:392
             if r_s3 == 0 then
                 goto .L16
             end
@@ -1900,12 +1926,14 @@ handle_lookup:
             if t0 == r_s3 then
                 goto .L16
             end
+        // @loc sim_kernel.hydro:393
             t0 = 1
             t0 = -t0
             t0 = sext32(t0)
             r0 := t0
             goto .ret
             .L16:
+        // @loc sim_kernel.hydro:395
             t0 := r_s1
             t0 += 3936
             mem64[stack + frame.e0] = t0
@@ -1917,12 +1945,14 @@ handle_lookup:
             t0 = mem32[t0 + 12]
             t0 &= r_s4
             if t0 ~= r_s4 then
+        // @loc sim_kernel.hydro:396
             t0 = 2
             t0 = -t0
             t0 = sext32(t0)
             r0 := t0
             goto .ret
             end
+        // @loc sim_kernel.hydro:398
             t0 := r_s0
             t0 = sext32(t0)
             r0 := t0
@@ -1931,6 +1961,13 @@ handle_lookup:
         ret
     end
 
+// @hydro-local handle_install_at sk *SimKernel sim_kernel.hydro 401 1 1 0 8 7
+// @hydro-local handle_install_at slot u32 sim_kernel.hydro 401 1 0 0 4 7
+// @hydro-local handle_install_at obj_type u32 sim_kernel.hydro 401 1 3 0 4 7
+// @hydro-local handle_install_at rights u32 sim_kernel.hydro 401 1 4 0 4 7
+// @hydro-local handle_install_at obj_idx u32 sim_kernel.hydro 401 0 0 0 4 3
+// @hydro-local handle_install_at g u32 sim_kernel.hydro 402 1 2 0 4 6
+// @loc sim_kernel.hydro:401
 align 4
 handle_install_at:
     do
@@ -1955,6 +1992,7 @@ handle_install_at:
             r_s3:32 := r_s3:32
             r_s4 := a3
             r_s4:32 := r_s4:32
+        // @loc sim_kernel.hydro:402
             t0 := r_s1
             t0 += 3936
             mem64[stack + frame.e0] = t0
@@ -1967,9 +2005,11 @@ handle_install_at:
             t0 += 1
             t0:32 := t0:32
             r_s2 := t0
+        // @loc sim_kernel.hydro:403
             if r_s2 == 0 then
             r_s2 = 1
             end
+        // @loc sim_kernel.hydro:404
             t0 := r_s1
             t0 += 3936
             mem64[stack + frame.e0] = t0
@@ -1982,6 +2022,7 @@ handle_install_at:
             t0 = 1
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:405
             t0 := r_s1
             t0 += 3936
             mem64[stack + frame.e0] = t0
@@ -1995,6 +2036,7 @@ handle_install_at:
             t0 := r_s2
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:406
             t0 := r_s1
             t0 += 3936
             mem64[stack + frame.e0] = t0
@@ -2008,6 +2050,7 @@ handle_install_at:
             t0 := r_s3
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:407
             t0 := r_s1
             t0 += 3936
             mem64[stack + frame.e0] = t0
@@ -2021,6 +2064,7 @@ handle_install_at:
             t0 := r_s4
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:408
             t0 := r_s1
             t0 += 3936
             mem64[stack + frame.e0] = t0
@@ -2034,6 +2078,7 @@ handle_install_at:
             t0 = mem64[stack + frame.l4]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:409
             t0 := r_s2
             t0 <<= 16
             mem64[stack + frame.e0] = t0
@@ -2047,6 +2092,12 @@ handle_install_at:
         ret
     end
 
+// @hydro-local handle_alloc sk *SimKernel sim_kernel.hydro 412 1 1 0 8 7
+// @hydro-local handle_alloc obj_type u32 sim_kernel.hydro 412 1 2 0 4 7
+// @hydro-local handle_alloc rights u32 sim_kernel.hydro 412 1 3 0 4 7
+// @hydro-local handle_alloc obj_idx u32 sim_kernel.hydro 412 1 4 0 4 7
+// @hydro-local handle_alloc s u32 sim_kernel.hydro 413 1 0 0 4 6
+// @loc sim_kernel.hydro:412
 align 4
 handle_alloc:
     do
@@ -2062,11 +2113,14 @@ handle_alloc:
             r_s3:32 := r_s3:32
             r_s4 := a3
             r_s4:32 := r_s4:32
+        // @loc sim_kernel.hydro:413
             r_s0 = 8
+        // @loc sim_kernel.hydro:414
             .L17:
             if r_s0 >=u 128 then
                 goto .L18
             end
+        // @loc sim_kernel.hydro:415
             t0 := r_s1
             t0 += 3936
             mem64[stack + frame.e0] = t0
@@ -2077,6 +2131,7 @@ handle_alloc:
             t0 += t1
             t0 = mem32[t0]
             if t0 == 0 then
+        // @loc sim_kernel.hydro:416
             a0 := r_s1
             a1 := r_s0
             a2 := r_s2
@@ -2092,10 +2147,12 @@ handle_alloc:
             invoke handle_install_at
             goto .ret
             end
+        // @loc sim_kernel.hydro:418
             r_s0 += 1
             r_s0:32 := r_s0:32
             goto .L17
             .L18:
+        // @loc sim_kernel.hydro:420
             t0 = 0
             r0 := t0
         .ret:
@@ -2103,6 +2160,9 @@ handle_alloc:
         ret
     end
 
+// @hydro-local chan_dir_ptr sk *SimKernel sim_kernel.hydro 423 1 0 0 8 7
+// @hydro-local chan_dir_ptr off u64 sim_kernel.hydro 423 1 1 0 8 7
+// @loc sim_kernel.hydro:423
 align 4
 chan_dir_ptr:
     do
@@ -2113,6 +2173,7 @@ chan_dir_ptr:
         frame save abi.s0, abi.s1, align 16
             r_s0 := a0
             r_s1 := a1
+        // @loc sim_kernel.hydro:424
             t0 = mem64[r_s0 + 3920]
             t0 += r_s1
             r0 := t0
@@ -2121,6 +2182,9 @@ chan_dir_ptr:
         ret
     end
 
+// @hydro-local vmo_release_ref sk *SimKernel sim_kernel.hydro 427 1 1 0 8 7
+// @hydro-local vmo_release_ref vidx u32 sim_kernel.hydro 427 1 0 0 4 7
+// @loc sim_kernel.hydro:427
 align 4
 vmo_release_ref:
     do
@@ -2132,6 +2196,7 @@ vmo_release_ref:
             r_s1 := a0
             r_s0 := a1
             r_s0:32 := r_s0:32
+        // @loc sim_kernel.hydro:428
             if r_s0 >=u 96 then
                 goto .L20
             end
@@ -2149,8 +2214,10 @@ vmo_release_ref:
                 goto .L19
             end
             .L20:
+        // @loc sim_kernel.hydro:429
             goto .ret
             .L19:
+        // @loc sim_kernel.hydro:431
             t0 := r_s1
             t1 = 7008
             t0 += t1
@@ -2162,6 +2229,7 @@ vmo_release_ref:
             t0 += t1
             t0 = mem32[t0 + 40]
             if t0 >u 0 then
+        // @loc sim_kernel.hydro:432
             t0 := r_s1
             t1 = 7008
             t0 += t1
@@ -2188,6 +2256,7 @@ vmo_release_ref:
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             end
+        // @loc sim_kernel.hydro:434
             t0 := r_s1
             t1 = 7008
             t0 += t1
@@ -2214,6 +2283,7 @@ vmo_release_ref:
             if t0 ~= 0 then
                 goto .L21
             end
+        // @loc sim_kernel.hydro:435
             t0 := r_s1
             t1 = 7008
             t0 += t1
@@ -2225,6 +2295,7 @@ vmo_release_ref:
             t0 += t1
             t0 = mem64[t0 + 24]
             if t0 ~= 0 then
+        // @loc sim_kernel.hydro:436
             t0 := r_s1
             t1 = 7008
             t0 += t1
@@ -2249,6 +2320,7 @@ vmo_release_ref:
             a1 := t0
             invoke vabi.munmap_pages
             t0 := r0
+        // @loc sim_kernel.hydro:437
             t0 := r_s1
             t1 = 7008
             t0 += t1
@@ -2264,6 +2336,7 @@ vmo_release_ref:
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
             end
+        // @loc sim_kernel.hydro:439
             t0 := r_s1
             t1 = 7008
             t0 += t1
@@ -2283,6 +2356,9 @@ vmo_release_ref:
         ret
     end
 
+// @hydro-local sim_vmo_release sk *SimKernel sim_kernel.hydro 443 1 0 0 8 7
+// @hydro-local sim_vmo_release vidx u32 sim_kernel.hydro 443 1 1 0 4 7
+// @loc sim_kernel.hydro:443
 align 4
 sim_vmo_release:
     do
@@ -2294,6 +2370,7 @@ sim_vmo_release:
             r_s0 := a0
             r_s1 := a1
             r_s1:32 := r_s1:32
+        // @loc sim_kernel.hydro:444
             a0 := r_s0
             a1 := r_s1
             invoke vmo_release_ref
@@ -2302,6 +2379,10 @@ sim_vmo_release:
         ret
     end
 
+// @hydro-local release_queued_handle sk *SimKernel sim_kernel.hydro 447 1 0 0 8 7
+// @hydro-local release_queued_handle ht u32 sim_kernel.hydro 447 1 1 0 4 7
+// @hydro-local release_queued_handle hi u32 sim_kernel.hydro 447 1 2 0 4 7
+// @loc sim_kernel.hydro:447
 align 4
 release_queued_handle:
     do
@@ -2315,23 +2396,29 @@ release_queued_handle:
             r_s1:32 := r_s1:32
             r_s2 := a2
             r_s2:32 := r_s2:32
+        // @loc sim_kernel.hydro:448
             t0 = 5
             t0:32 := t0:32
             if r_s1 == t0 then
+        // @loc sim_kernel.hydro:449
             a0 := r_s0
             a1 := r_s2
             invoke vmo_release_ref
             else
+        // @loc sim_kernel.hydro:450
             t0 = 7
             t0:32 := t0:32
             if r_s1 == t0 then
+        // @loc sim_kernel.hydro:451
             a0 := r_s0
             a1 := r_s2
             invoke chan_release_guest_ref
             else
+        // @loc sim_kernel.hydro:452
             t0 = 8
             t0:32 := t0:32
             if r_s1 == t0 then
+        // @loc sim_kernel.hydro:453
             a0 := r_s0
             a1 := r_s2
             invoke stream_release_guest_ref
@@ -2343,6 +2430,14 @@ release_queued_handle:
         ret
     end
 
+// @hydro-local drain_chan_dir sk *SimKernel sim_kernel.hydro 457 1 4 0 8 7
+// @hydro-local drain_chan_dir d *ChanDir sim_kernel.hydro 457 1 1 0 8 7
+// @hydro-local drain_chan_dir slot u32 sim_kernel.hydro 459 1 2 0 4 6
+// @hydro-local drain_chan_dir hc u32 sim_kernel.hydro 460 1 3 0 4 6
+// @hydro-local drain_chan_dir hts [2]u32 sim_kernel.hydro 462 0 0 0 8 2
+// @hydro-local drain_chan_dir his [2]u32 sim_kernel.hydro 463 0 0 8 8 2
+// @hydro-local drain_chan_dir i u32 sim_kernel.hydro 464 1 0 0 4 6
+// @loc sim_kernel.hydro:457
 align 4
 drain_chan_dir:
     do
@@ -2353,13 +2448,16 @@ drain_chan_dir:
         frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l4: u64, l5: u64, e0: u64), align 16
             r_s4 := a0
             r_s1 := a1
+        // @loc sim_kernel.hydro:458
             .L22:
             t0 = mem32[r_s1 + 8]
             if t0 <=u 0 then
                 goto .L23
             end
+        // @loc sim_kernel.hydro:459
             t0 = mem32[r_s1]
             r_s2 := t0
+        // @loc sim_kernel.hydro:460
             t0 := r_s1
             t0 += 16
             mem64[stack + frame.e0] = t0
@@ -2370,14 +2468,20 @@ drain_chan_dir:
             t0 += t1
             t0 = mem32[t0 + 4]
             r_s3 := t0
+        // @loc sim_kernel.hydro:461
             if r_s3 >u 2 then
             r_s3 = 2
             end
+        // @loc sim_kernel.hydro:462
+        // @loc sim_kernel.hydro:463
+        // @loc sim_kernel.hydro:464
             r_s0 = 0
+        // @loc sim_kernel.hydro:465
             .L24:
             if r_s0 >=u r_s3 then
                 goto .L25
             end
+        // @loc sim_kernel.hydro:466
             t0 := r_s1
             t0 += 16
             mem64[stack + frame.e0] = t0
@@ -2395,6 +2499,7 @@ drain_chan_dir:
             t0 = mem32[t0]
             addr_stack @t1, frame.l4
             mem32[t1 + r_s0 * 4] = t0
+        // @loc sim_kernel.hydro:467
             t0 := r_s1
             t0 += 16
             mem64[stack + frame.e0] = t0
@@ -2412,24 +2517,30 @@ drain_chan_dir:
             t0 = mem32[t0]
             addr_stack @t1, frame.l5
             mem32[t1 + r_s0 * 4] = t0
+        // @loc sim_kernel.hydro:468
             r_s0 += 1
             r_s0:32 := r_s0:32
             goto .L24
             .L25:
+        // @loc sim_kernel.hydro:470
             t0 := r_s2
             t0 += 1
             t0:32 := t0:32
             t0 &= 15
             mem32[r_s1] = t0
+        // @loc sim_kernel.hydro:471
             t0 = mem32[r_s1 + 8]
             t0 -= 1
             t0:32 := t0:32
             mem32[r_s1 + 8] = t0
+        // @loc sim_kernel.hydro:472
             r_s0 = 0
+        // @loc sim_kernel.hydro:473
             .L26:
             if r_s0 >=u r_s3 then
                 goto .L27
             end
+        // @loc sim_kernel.hydro:474
             a0 := r_s4
             addr_stack @t1, frame.l4
             t0 = mem32[t1 + r_s0 * 4]
@@ -2438,6 +2549,7 @@ drain_chan_dir:
             t0 = mem32[t1 + r_s0 * 4]
             a2 := t0
             invoke release_queued_handle
+        // @loc sim_kernel.hydro:475
             r_s0 += 1
             r_s0:32 := r_s0:32
             goto .L26
@@ -2449,6 +2561,13 @@ drain_chan_dir:
         ret
     end
 
+// @hydro-local chan_release_guest_ref sk *SimKernel sim_kernel.hydro 480 1 0 0 8 7
+// @hydro-local chan_release_guest_ref raw_cidx u32 sim_kernel.hydro 480 1 3 0 4 7
+// @hydro-local chan_release_guest_ref cidx u32 sim_kernel.hydro 481 1 2 0 4 6
+// @hydro-local chan_release_guest_ref b u32 sim_kernel.hydro 491 1 1 0 4 6
+// @hydro-local chan_release_guest_ref dh *ChanDir sim_kernel.hydro 499 1 4 0 8 6
+// @hydro-local chan_release_guest_ref dg *ChanDir sim_kernel.hydro 502 0 0 0 8 2
+// @loc sim_kernel.hydro:480
 align 4
 chan_release_guest_ref:
     do
@@ -2460,10 +2579,12 @@ chan_release_guest_ref:
             r_s0 := a0
             r_s3 := a1
             r_s3:32 := r_s3:32
+        // @loc sim_kernel.hydro:481
             t0 := r_s3
             movi @t1, 2147483647
             t0 &= t1
             r_s2 := t0
+        // @loc sim_kernel.hydro:482
             if r_s2 >=u 40 then
                 goto .L29
             end
@@ -2481,8 +2602,10 @@ chan_release_guest_ref:
                 goto .L28
             end
             .L29:
+        // @loc sim_kernel.hydro:483
             goto .ret
             .L28:
+        // @loc sim_kernel.hydro:485
             t0 := r_s0
             t1 = 14688
             t0 += t1
@@ -2494,6 +2617,7 @@ chan_release_guest_ref:
             t0 += t1
             t0 = mem32[t0 + 12]
             if t0 >u 0 then
+        // @loc sim_kernel.hydro:486
             t0 := r_s0
             t1 = 14688
             t0 += t1
@@ -2520,6 +2644,7 @@ chan_release_guest_ref:
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             end
+        // @loc sim_kernel.hydro:488
             t0 := r_s0
             t1 = 14688
             t0 += t1
@@ -2531,6 +2656,7 @@ chan_release_guest_ref:
             t0 += t1
             t0 = mem32[t0 + 12]
             if t0 == 0 then
+        // @loc sim_kernel.hydro:489
             t0 := r_s0
             t1 = 14688
             t0 += t1
@@ -2545,11 +2671,14 @@ chan_release_guest_ref:
             t0 = 1
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:491
             r_s1 = 0
+        // @loc sim_kernel.hydro:492
             .L30:
             if r_s1 >=u 64 then
                 goto .L31
             end
+        // @loc sim_kernel.hydro:493
             t0 := r_s0
             t1 = 16480
             t0 += t1
@@ -2596,6 +2725,7 @@ chan_release_guest_ref:
             if t0 ~= r_s2 then
                 goto .L32
             end
+        // @loc sim_kernel.hydro:494
             t0 := r_s0
             t1 = 16480
             t0 += t1
@@ -2610,10 +2740,12 @@ chan_release_guest_ref:
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             .L32:
+        // @loc sim_kernel.hydro:496
             r_s1 += 1
             r_s1:32 := r_s1:32
             goto .L30
             .L31:
+        // @loc sim_kernel.hydro:499
             t0 := r_s0
             t1 = 14688
             t0 += t1
@@ -2632,9 +2764,11 @@ chan_release_guest_ref:
             t0 = mem64[stack + frame.e1]
             t0 += t1
             r_s4 := t0
+        // @loc sim_kernel.hydro:500
             a0 := r_s0
             a1 := r_s4
             invoke drain_chan_dir
+        // @loc sim_kernel.hydro:501
             t0 := r_s0
             t1 = 14688
             t0 += t1
@@ -2646,6 +2780,7 @@ chan_release_guest_ref:
             t0 += t1
             t0 = mem32[t0 + 8]
             if t0 ~= 0 then
+        // @loc sim_kernel.hydro:502
             t0 := r_s0
             t1 = 14688
             t0 += t1
@@ -2664,9 +2799,11 @@ chan_release_guest_ref:
             t0 = mem64[stack + frame.e1]
             t0 += t1
             mem64[stack + frame.l5] = t0
+        // @loc sim_kernel.hydro:503
             a0 := r_s0
             a1 = mem64[stack + frame.l5]
             invoke drain_chan_dir
+        // @loc sim_kernel.hydro:504
             t0 := r_s0
             t1 = 14688
             t0 += t1
@@ -2687,6 +2824,11 @@ chan_release_guest_ref:
         ret
     end
 
+// @hydro-local stream_release_guest_ref sk *SimKernel sim_kernel.hydro 509 1 1 0 8 7
+// @hydro-local stream_release_guest_ref raw_sidx u32 sim_kernel.hydro 509 1 3 0 4 7
+// @hydro-local stream_release_guest_ref sidx u32 sim_kernel.hydro 510 1 2 0 4 6
+// @hydro-local stream_release_guest_ref b u32 sim_kernel.hydro 519 1 0 0 4 6
+// @loc sim_kernel.hydro:509
 align 4
 stream_release_guest_ref:
     do
@@ -2698,10 +2840,12 @@ stream_release_guest_ref:
             r_s1 := a0
             r_s3 := a1
             r_s3:32 := r_s3:32
+        // @loc sim_kernel.hydro:510
             t0 := r_s3
             movi @t1, 2147483647
             t0 &= t1
             r_s2 := t0
+        // @loc sim_kernel.hydro:511
             if r_s2 >=u 8 then
                 goto .L34
             end
@@ -2719,8 +2863,10 @@ stream_release_guest_ref:
                 goto .L33
             end
             .L34:
+        // @loc sim_kernel.hydro:512
             goto .ret
             .L33:
+        // @loc sim_kernel.hydro:514
             t0 := r_s1
             t1 = 15968
             t0 += t1
@@ -2732,6 +2878,7 @@ stream_release_guest_ref:
             t0 += t1
             t0 = mem32[t0 + 12]
             if t0 >u 0 then
+        // @loc sim_kernel.hydro:515
             t0 := r_s1
             t1 = 15968
             t0 += t1
@@ -2758,6 +2905,7 @@ stream_release_guest_ref:
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             end
+        // @loc sim_kernel.hydro:517
             t0 := r_s1
             t1 = 15968
             t0 += t1
@@ -2769,6 +2917,7 @@ stream_release_guest_ref:
             t0 += t1
             t0 = mem32[t0 + 12]
             if t0 == 0 then
+        // @loc sim_kernel.hydro:518
             t0 := r_s1
             t1 = 15968
             t0 += t1
@@ -2783,11 +2932,14 @@ stream_release_guest_ref:
             t0 = 1
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:519
             r_s0 = 0
+        // @loc sim_kernel.hydro:520
             .L35:
             if r_s0 >=u 64 then
                 goto .L36
             end
+        // @loc sim_kernel.hydro:521
             t0 := r_s1
             t1 = 16480
             t0 += t1
@@ -2834,6 +2986,7 @@ stream_release_guest_ref:
             if t0 ~= r_s2 then
                 goto .L37
             end
+        // @loc sim_kernel.hydro:522
             t0 := r_s1
             t1 = 16480
             t0 += t1
@@ -2848,10 +3001,12 @@ stream_release_guest_ref:
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             .L37:
+        // @loc sim_kernel.hydro:524
             r_s0 += 1
             r_s0:32 := r_s0:32
             goto .L35
             .L36:
+        // @loc sim_kernel.hydro:526
             t0 := r_s1
             t1 = 15968
             t0 += t1
@@ -2863,6 +3018,7 @@ stream_release_guest_ref:
             t0 += t1
             t0 = mem32[t0 + 8]
             if t0 ~= 0 then
+        // @loc sim_kernel.hydro:527
             t0 := r_s1
             t1 = 15968
             t0 += t1
@@ -2883,6 +3039,9 @@ stream_release_guest_ref:
         ret
     end
 
+// @hydro-local sim_host_close_stream sk *SimKernel sim_kernel.hydro 532 1 1 0 8 7
+// @hydro-local sim_host_close_stream sidx u32 sim_kernel.hydro 532 1 0 0 4 7
+// @loc sim_kernel.hydro:532
 align 4
 sim_host_close_stream:
     do
@@ -2894,6 +3053,7 @@ sim_host_close_stream:
             r_s1 := a0
             r_s0 := a1
             r_s0:32 := r_s0:32
+        // @loc sim_kernel.hydro:533
             if r_s0 >=u 8 then
                 goto .L39
             end
@@ -2913,6 +3073,7 @@ sim_host_close_stream:
             .L39:
             goto .ret
             .L38:
+        // @loc sim_kernel.hydro:534
             t0 := r_s1
             t1 = 15968
             t0 += t1
@@ -2927,6 +3088,7 @@ sim_host_close_stream:
             t0 = 1
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:535
             t0 := r_s1
             t1 = 15968
             t0 += t1
@@ -2954,6 +3116,7 @@ sim_host_close_stream:
                 goto .L40
             end
             .L41:
+        // @loc sim_kernel.hydro:536
             t0 := r_s1
             t1 = 15968
             t0 += t1
@@ -2973,6 +3136,11 @@ sim_host_close_stream:
         ret
     end
 
+// @hydro-local handle_close_slot sk *SimKernel sim_kernel.hydro 540 1 0 0 8 7
+// @hydro-local handle_close_slot slot u32 sim_kernel.hydro 540 1 1 0 4 7
+// @hydro-local handle_close_slot ot u32 sim_kernel.hydro 544 1 2 0 4 6
+// @hydro-local handle_close_slot oi u32 sim_kernel.hydro 545 1 3 0 4 6
+// @loc sim_kernel.hydro:540
 align 4
 handle_close_slot:
     do
@@ -2984,6 +3152,7 @@ handle_close_slot:
             r_s0 := a0
             r_s1 := a1
             r_s1:32 := r_s1:32
+        // @loc sim_kernel.hydro:541
             if r_s1 >=u 128 then
                 goto .L43
             end
@@ -3000,8 +3169,10 @@ handle_close_slot:
                 goto .L42
             end
             .L43:
+        // @loc sim_kernel.hydro:542
             goto .ret
             .L42:
+        // @loc sim_kernel.hydro:544
             t0 := r_s0
             t0 += 3936
             mem64[stack + frame.e0] = t0
@@ -3012,6 +3183,7 @@ handle_close_slot:
             t0 += t1
             t0 = mem32[t0 + 8]
             r_s2 := t0
+        // @loc sim_kernel.hydro:545
             t0 := r_s0
             t0 += 3936
             mem64[stack + frame.e0] = t0
@@ -3022,6 +3194,7 @@ handle_close_slot:
             t0 += t1
             t0 = mem32[t0 + 16]
             r_s3 := t0
+        // @loc sim_kernel.hydro:546
             t0 := r_s0
             t0 += 3936
             mem64[stack + frame.e0] = t0
@@ -3034,6 +3207,7 @@ handle_close_slot:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:547
             a0 := r_s0
             a1 := r_s2
             a2 := r_s3
@@ -3043,6 +3217,13 @@ handle_close_slot:
         ret
     end
 
+// @hydro-local sim_init sk *SimKernel sim_kernel.hydro 550 1 0 0 8 7
+// @hydro-local sim_init seed u64 sim_kernel.hydro 550 1 3 0 8 7
+// @hydro-local sim_init chan_pool u64 sim_kernel.hydro 550 1 4 0 8 7
+// @hydro-local sim_init stream_pool u64 sim_kernel.hydro 550 0 0 0 8 3
+// @hydro-local sim_init disp_w u32 sim_kernel.hydro 550 1 1 0 4 7
+// @hydro-local sim_init disp_h u32 sim_kernel.hydro 550 1 2 0 4 7
+// @loc sim_kernel.hydro:550
 align 4
 sim_init:
     do
@@ -3070,40 +3251,55 @@ sim_init:
             r_s3 := a1
             r_s4 := a2
             mem64[stack + frame.l3] = a3
+        // @loc sim_kernel.hydro:551
             t0 := r_s0
             a0 := t0
             t0 = 22040
             a1 := t0
             invoke sk_zero
+        // @loc sim_kernel.hydro:552
             t0 := r_s0
             t0 += 512
             a0 := t0
             a1 := r_s3
             invoke rng_seed
+        // @loc sim_kernel.hydro:553
             movi @t0, 1000000000
             mem64[r_s0 + 544] = t0
+        // @loc sim_kernel.hydro:554
             t0 = 1
             mem64[r_s0 + 552] = t0
+        // @loc sim_kernel.hydro:555
             t0 = 1
             mem64[r_s0 + 560] = t0
+        // @loc sim_kernel.hydro:556
             t0 = 1
             mem64[r_s0 + 568] = t0
+        // @loc sim_kernel.hydro:557
             t0 := r_s4
             mem64[r_s0 + 3920] = t0
+        // @loc sim_kernel.hydro:558
             t0 = mem64[stack + frame.l3]
             mem64[r_s0 + 3928] = t0
+        // @loc sim_kernel.hydro:559
             t0 := r_s1
             mem32[r_s0 + 784] = t0
+        // @loc sim_kernel.hydro:560
             t0 := r_s2
             mem32[r_s0 + 788] = t0
+        // @loc sim_kernel.hydro:561
             t0 := r_s1
             mem32[r_s0 + 792] = t0
+        // @loc sim_kernel.hydro:562
             t0 := r_s2
             mem32[r_s0 + 796] = t0
+        // @loc sim_kernel.hydro:563
             t0 = 1
             mem32[r_s0 + 800] = t0
+        // @loc sim_kernel.hydro:564
             movi @t0, 6219277924702897457
             mem64[r_s0 + 21752] = t0
+        // @loc sim_kernel.hydro:565
             t0 := r_s0
             t1 = 21760
             t0 += t1
@@ -3111,6 +3307,7 @@ sim_init:
             t0 = 1
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:568
             a0 := r_s0
             a1 = 0
             t0 = 2
@@ -3129,6 +3326,7 @@ sim_init:
             end
             invoke handle_install_at
             t0 := r0
+        // @loc sim_kernel.hydro:569
             a0 := r_s0
             a1 = 1
             t0 = 4
@@ -3147,6 +3345,7 @@ sim_init:
             end
             invoke handle_install_at
             t0 := r0
+        // @loc sim_kernel.hydro:570
             a0 := r_s0
             a1 = 2
             t0 = 1
@@ -3170,6 +3369,9 @@ sim_init:
         ret
     end
 
+// @hydro-local sim_wire_porygon_slots sk *SimKernel sim_kernel.hydro 573 1 0 0 8 7
+// @hydro-local sim_wire_porygon_slots shell_chan_idx u32 sim_kernel.hydro 573 1 1 0 4 7
+// @loc sim_kernel.hydro:573
 align 4
 sim_wire_porygon_slots:
     do
@@ -3181,6 +3383,7 @@ sim_wire_porygon_slots:
             r_s0 := a0
             r_s1 := a1
             r_s1:32 := r_s1:32
+        // @loc sim_kernel.hydro:576
             a0 := r_s0
             a1 = 3
             t0 = 12
@@ -3200,6 +3403,7 @@ sim_wire_porygon_slots:
             end
             invoke handle_install_at
             t0 := r0
+        // @loc sim_kernel.hydro:577
             a0 := r_s0
             a1 = 4
             t0 = 12
@@ -3219,6 +3423,7 @@ sim_wire_porygon_slots:
             end
             invoke handle_install_at
             t0 := r0
+        // @loc sim_kernel.hydro:578
             a0 := r_s0
             a1 = 5
             t0 = 7
@@ -3237,6 +3442,7 @@ sim_wire_porygon_slots:
             end
             invoke handle_install_at
             t0 := r0
+        // @loc sim_kernel.hydro:579
             t0 := r_s0
             t1 = 14688
             t0 += t1
@@ -3267,6 +3473,11 @@ sim_wire_porygon_slots:
         ret
     end
 
+// @hydro-local sim_wire_remote_slots sk *SimKernel sim_kernel.hydro 582 1 0 0 8 7
+// @hydro-local sim_wire_remote_slots pory_chan_idx u32 sim_kernel.hydro 582 1 1 0 4 7
+// @hydro-local sim_wire_remote_slots net_chan_idx u32 sim_kernel.hydro 582 1 2 0 4 7
+// @hydro-local sim_wire_remote_slots cfg_vmo_idx u32 sim_kernel.hydro 582 1 3 0 4 7
+// @loc sim_kernel.hydro:582
 align 4
 sim_wire_remote_slots:
     do
@@ -3282,6 +3493,7 @@ sim_wire_remote_slots:
             r_s2:32 := r_s2:32
             r_s3 := a3
             r_s3:32 := r_s3:32
+        // @loc sim_kernel.hydro:584
             a0 := r_s0
             a1 = 3
             t0 = 7
@@ -3300,6 +3512,7 @@ sim_wire_remote_slots:
             end
             invoke handle_install_at
             t0 := r0
+        // @loc sim_kernel.hydro:585
             t0 := r_s0
             t1 = 14688
             t0 += t1
@@ -3325,6 +3538,7 @@ sim_wire_remote_slots:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:586
             a0 := r_s0
             a1 = 4
             t0 = 7
@@ -3343,6 +3557,7 @@ sim_wire_remote_slots:
             end
             invoke handle_install_at
             t0 := r0
+        // @loc sim_kernel.hydro:587
             t0 := r_s0
             t1 = 14688
             t0 += t1
@@ -3368,6 +3583,7 @@ sim_wire_remote_slots:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:588
             a0 := r_s0
             a1 = 5
             t0 = 5
@@ -3390,6 +3606,7 @@ sim_wire_remote_slots:
             end
             invoke handle_install_at
             t0 := r0
+        // @loc sim_kernel.hydro:589
             t0 := r_s0
             t1 = 7008
             t0 += t1
@@ -3420,6 +3637,9 @@ sim_wire_remote_slots:
         ret
     end
 
+// @hydro-local sim_trace_mix sk *SimKernel sim_kernel.hydro 592 1 0 0 8 7
+// @hydro-local sim_trace_mix val u64 sim_kernel.hydro 592 1 1 0 8 7
+// @loc sim_kernel.hydro:592
 align 4
 sim_trace_mix:
     do
@@ -3430,6 +3650,7 @@ sim_trace_mix:
         frame save abi.lr, abi.s0, abi.s1, locals(e0: u64), align 16
             r_s0 := a0
             r_s1 := a1
+        // @loc sim_kernel.hydro:593
             t0 = mem64[r_s0 + 21752]
             t0 ~= r_s1
             a0 := t0
@@ -3441,6 +3662,10 @@ sim_trace_mix:
         ret
     end
 
+// @hydro-local guest_mono_ns sk *SimKernel sim_kernel.hydro 596 1 0 0 8 7
+// @hydro-local guest_mono_ns v i64 sim_kernel.hydro 597 1 2 0 8 6
+// @hydro-local guest_mono_ns uv u64 sim_kernel.hydro 599 1 1 0 8 6
+// @loc sim_kernel.hydro:596
 align 4
 guest_mono_ns:
     do
@@ -3450,6 +3675,7 @@ guest_mono_ns:
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
         frame save abi.s0, abi.s1, abi.s2, locals(e0: u64), align 16
             r_s0 := a0
+        // @loc sim_kernel.hydro:597
             t0 = mem64[r_s0 + 544]
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s0 + 21744]
@@ -3457,19 +3683,25 @@ guest_mono_ns:
             t0 = mem64[stack + frame.e0]
             t0 += t1
             r_s2 := t0
+        // @loc sim_kernel.hydro:598
             if r_s2 <s 1000 then
             r_s2 = 1000
             end
+        // @loc sim_kernel.hydro:599
             t0 := r_s2
             r_s1 := t0
+        // @loc sim_kernel.hydro:600
             t0 = mem64[r_s0 + 22032]
             if r_s1 <u t0 then
+        // @loc sim_kernel.hydro:601
             t0 = mem64[r_s0 + 22032]
             r_s1 := t0
             else
+        // @loc sim_kernel.hydro:603
             t0 := r_s1
             mem64[r_s0 + 22032] = t0
             end
+        // @loc sim_kernel.hydro:605
             t0 := r_s1
             r0 := t0
         .ret:
@@ -3477,6 +3709,14 @@ guest_mono_ns:
         ret
     end
 
+// @hydro-local sim_wire_exe_slots sk *SimKernel sim_kernel.hydro 608 1 0 0 8 7
+// @hydro-local sim_wire_exe_slots netd_chan_idx i32 sim_kernel.hydro 608 1 4 0 4 7
+// @hydro-local sim_wire_exe_slots log_stream_idx i32 sim_kernel.hydro 608 0 0 0 4 3
+// @hydro-local sim_wire_exe_slots stor_chan_idx i32 sim_kernel.hydro 608 0 0 8 4 3
+// @hydro-local sim_wire_exe_slots ci u32 sim_kernel.hydro 611 1 1 0 4 6
+// @hydro-local sim_wire_exe_slots si u32 sim_kernel.hydro 616 1 2 0 4 6
+// @hydro-local sim_wire_exe_slots sti u32 sim_kernel.hydro 621 1 3 0 4 6
+// @loc sim_kernel.hydro:608
 align 4
 sim_wire_exe_slots:
     do
@@ -3494,10 +3734,13 @@ sim_wire_exe_slots:
             t0 := a3
             t0 = sext32(t0)
             mem64[stack + frame.l3] = t0
+        // @loc sim_kernel.hydro:610
             if r_s4 >=s 0 then
+        // @loc sim_kernel.hydro:611
             t0 := r_s4
             t0:32 := t0:32
             r_s1 := t0
+        // @loc sim_kernel.hydro:612
             a0 := r_s0
             a1 = 3
             t0 = 7
@@ -3516,6 +3759,7 @@ sim_wire_exe_slots:
             end
             invoke handle_install_at
             t0 := r0
+        // @loc sim_kernel.hydro:613
             t0 := r_s0
             t1 = 14688
             t0 += t1
@@ -3542,11 +3786,14 @@ sim_wire_exe_slots:
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             end
+        // @loc sim_kernel.hydro:615
             t0 = mem64[stack + frame.l2]
             if t0 >=s 0 then
+        // @loc sim_kernel.hydro:616
             t0 = mem64[stack + frame.l2]
             t0:32 := t0:32
             r_s2 := t0
+        // @loc sim_kernel.hydro:617
             a0 := r_s0
             a1 = 4
             t0 = 8
@@ -3565,6 +3812,7 @@ sim_wire_exe_slots:
             end
             invoke handle_install_at
             t0 := r0
+        // @loc sim_kernel.hydro:618
             t0 := r_s0
             t1 = 15968
             t0 += t1
@@ -3591,11 +3839,14 @@ sim_wire_exe_slots:
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             end
+        // @loc sim_kernel.hydro:620
             t0 = mem64[stack + frame.l3]
             if t0 >=s 0 then
+        // @loc sim_kernel.hydro:621
             t0 = mem64[stack + frame.l3]
             t0:32 := t0:32
             r_s3 := t0
+        // @loc sim_kernel.hydro:622
             a0 := r_s0
             a1 = 5
             t0 = 7
@@ -3614,6 +3865,7 @@ sim_wire_exe_slots:
             end
             invoke handle_install_at
             t0 := r0
+        // @loc sim_kernel.hydro:623
             t0 := r_s0
             t1 = 14688
             t0 += t1
@@ -3645,6 +3897,9 @@ sim_wire_exe_slots:
         ret
     end
 
+// @hydro-local sim_cleanup sk *SimKernel sim_kernel.hydro 627 1 1 0 8 7
+// @hydro-local sim_cleanup i u32 sim_kernel.hydro 628 1 0 0 4 6
+// @loc sim_kernel.hydro:627
 align 4
 sim_cleanup:
     do
@@ -3654,11 +3909,14 @@ sim_cleanup:
         let r_s0 @ abi.s0, r_s1 @ abi.s1
         frame save abi.lr, abi.s0, abi.s1, locals(e0: u64), align 16
             r_s1 := a0
+        // @loc sim_kernel.hydro:628
             r_s0 = 0
+        // @loc sim_kernel.hydro:629
             .L44:
             if r_s0 >=u 96 then
                 goto .L45
             end
+        // @loc sim_kernel.hydro:630
             t0 := r_s1
             t1 = 7008
             t0 += t1
@@ -3685,6 +3943,7 @@ sim_cleanup:
             if t0 == 0 then
                 goto .L46
             end
+        // @loc sim_kernel.hydro:631
             t0 := r_s1
             t1 = 7008
             t0 += t1
@@ -3709,6 +3968,7 @@ sim_cleanup:
             a1 := t0
             invoke vabi.munmap_pages
             t0 := r0
+        // @loc sim_kernel.hydro:632
             t0 := r_s1
             t1 = 7008
             t0 += t1
@@ -3723,6 +3983,7 @@ sim_cleanup:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc sim_kernel.hydro:633
             t0 := r_s1
             t1 = 7008
             t0 += t1
@@ -3737,15 +3998,19 @@ sim_cleanup:
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             .L46:
+        // @loc sim_kernel.hydro:635
             r_s0 += 1
             r_s0:32 := r_s0:32
             goto .L44
             .L45:
+        // @loc sim_kernel.hydro:637
             r_s0 = 0
+        // @loc sim_kernel.hydro:638
             .L47:
             if r_s0 >=u 16 then
                 goto .L48
             end
+        // @loc sim_kernel.hydro:639
             t0 := r_s1
             t1 = 21768
             t0 += t1
@@ -3756,6 +4021,7 @@ sim_cleanup:
             t0 += t1
             t0 = mem64[t0]
             if t0 ~= 0 then
+        // @loc sim_kernel.hydro:640
             t0 := r_s1
             t1 = 21768
             t0 += t1
@@ -3778,6 +4044,7 @@ sim_cleanup:
             a1 := t0
             invoke vabi.munmap_pages
             t0 := r0
+        // @loc sim_kernel.hydro:641
             t0 := r_s1
             t1 = 21768
             t0 += t1
@@ -3790,6 +4057,7 @@ sim_cleanup:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc sim_kernel.hydro:642
             t0 := r_s1
             t1 = 21896
             t0 += t1
@@ -3803,6 +4071,7 @@ sim_cleanup:
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
             end
+        // @loc sim_kernel.hydro:644
             r_s0 += 1
             r_s0:32 := r_s0:32
             goto .L47
@@ -3812,6 +4081,13 @@ sim_cleanup:
         ret
     end
 
+// @hydro-local sim_vmo_create sk *SimKernel sim_kernel.hydro 652 1 1 0 8 7
+// @hydro-local sim_vmo_create size_bytes u64 sim_kernel.hydro 652 1 4 0 8 7
+// @hydro-local sim_vmo_create sealed_ro u32 sim_kernel.hydro 652 0 0 0 4 3
+// @hydro-local sim_vmo_create i u32 sim_kernel.hydro 656 1 0 0 4 6
+// @hydro-local sim_vmo_create alloc u64 sim_kernel.hydro 659 1 2 0 8 6
+// @hydro-local sim_vmo_create va u64 sim_kernel.hydro 660 1 3 0 8 6
+// @loc sim_kernel.hydro:652
 align 4
 sim_vmo_create:
     do
@@ -3825,6 +4101,7 @@ sim_vmo_create:
             t0 := a2
             t0:32 := t0:32
             mem64[stack + frame.l2] = t0
+        // @loc sim_kernel.hydro:653
             if r_s4 == 0 then
                 goto .L50
             end
@@ -3833,17 +4110,21 @@ sim_vmo_create:
                 goto .L49
             end
             .L50:
+        // @loc sim_kernel.hydro:654
             t0 = 1
             t0 = -t0
             t0 = sext32(t0)
             r0 := t0
             goto .ret
             .L49:
+        // @loc sim_kernel.hydro:656
             r_s0 = 0
+        // @loc sim_kernel.hydro:657
             .L51:
             if r_s0 >=u 96 then
                 goto .L52
             end
+        // @loc sim_kernel.hydro:658
             t0 := r_s1
             t1 = 7008
             t0 += t1
@@ -3855,6 +4136,7 @@ sim_vmo_create:
             t0 += t1
             t0 = mem32[t0]
             if t0 == 0 then
+        // @loc sim_kernel.hydro:659
             t0 := r_s4
             t1 = 16384
             t0 += t1
@@ -3867,17 +4149,21 @@ sim_vmo_create:
             t0 = mem64[stack + frame.e0]
             t0 &= t1
             r_s2 := t0
+        // @loc sim_kernel.hydro:660
             a0 := r_s2
             invoke vabi.mmap_anon
             t0 := r0
             r_s3 := t0
+        // @loc sim_kernel.hydro:661
             if r_s3 == 0 then
+        // @loc sim_kernel.hydro:662
             t0 = 1
             t0 = -t0
             t0 = sext32(t0)
             r0 := t0
             goto .ret
             end
+        // @loc sim_kernel.hydro:664
             t0 := r_s1
             t1 = 7008
             t0 += t1
@@ -3891,6 +4177,7 @@ sim_vmo_create:
             t0 = 1
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:665
             t0 := r_s1
             t1 = 7008
             t0 += t1
@@ -3905,6 +4192,7 @@ sim_vmo_create:
             t0 = mem64[stack + frame.l2]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:666
             t0 := r_s1
             t1 = 7008
             t0 += t1
@@ -3929,6 +4217,7 @@ sim_vmo_create:
             t0 &= t1
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc sim_kernel.hydro:667
             t0 := r_s1
             t1 = 7008
             t0 += t1
@@ -3943,6 +4232,7 @@ sim_vmo_create:
             t0 := r_s2
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc sim_kernel.hydro:668
             t0 := r_s1
             t1 = 7008
             t0 += t1
@@ -3957,6 +4247,7 @@ sim_vmo_create:
             t0 := r_s3
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc sim_kernel.hydro:669
             t0 := r_s1
             t1 = 7008
             t0 += t1
@@ -3971,6 +4262,7 @@ sim_vmo_create:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:670
             t0 := r_s1
             t1 = 7008
             t0 += t1
@@ -3985,6 +4277,7 @@ sim_vmo_create:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:671
             t0 := r_s1
             t1 = 7008
             t0 += t1
@@ -3999,6 +4292,7 @@ sim_vmo_create:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:672
             t0 := r_s1
             t1 = 7008
             t0 += t1
@@ -4013,6 +4307,7 @@ sim_vmo_create:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:673
             t0 := r_s1
             t1 = 7008
             t0 += t1
@@ -4027,18 +4322,22 @@ sim_vmo_create:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:674
             t0 = mem64[r_s1 + 720]
             t0 += 1
             mem64[r_s1 + 720] = t0
+        // @loc sim_kernel.hydro:675
             t0 := r_s0
             t0 = sext32(t0)
             r0 := t0
             goto .ret
             end
+        // @loc sim_kernel.hydro:677
             r_s0 += 1
             r_s0:32 := r_s0:32
             goto .L51
             .L52:
+        // @loc sim_kernel.hydro:679
             t0 = 1
             t0 = -t0
             t0 = sext32(t0)
@@ -4048,6 +4347,10 @@ sim_vmo_create:
         ret
     end
 
+// @hydro-local sim_vmo_seal_and_hash sk *SimKernel sim_kernel.hydro 682 1 1 0 8 7
+// @hydro-local sim_vmo_seal_and_hash vidx u32 sim_kernel.hydro 682 1 0 0 4 7
+// @hydro-local sim_vmo_seal_and_hash hlen u64 sim_kernel.hydro 686 1 2 0 8 6
+// @loc sim_kernel.hydro:682
 align 4
 sim_vmo_seal_and_hash:
     do
@@ -4059,6 +4362,7 @@ sim_vmo_seal_and_hash:
             r_s1 := a0
             r_s0 := a1
             r_s0:32 := r_s0:32
+        // @loc sim_kernel.hydro:683
             if r_s0 >=u 96 then
                 goto .L54
             end
@@ -4078,6 +4382,7 @@ sim_vmo_seal_and_hash:
             .L54:
             goto .ret
             .L53:
+        // @loc sim_kernel.hydro:684
             t0 := r_s1
             t1 = 7008
             t0 += t1
@@ -4092,6 +4397,7 @@ sim_vmo_seal_and_hash:
             t0 = 1
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:686
             t0 := r_s1
             t1 = 7008
             t0 += t1
@@ -4103,10 +4409,12 @@ sim_vmo_seal_and_hash:
             t0 += t1
             t0 = mem64[t0 + 8]
             r_s2 := t0
+        // @loc sim_kernel.hydro:687
             movi @t0, 65536
             if r_s2 >u t0 then
             movi @r_s2, 65536
             end
+        // @loc sim_kernel.hydro:688
             t0 := r_s1
             t1 = 7008
             t0 += t1
@@ -4135,6 +4443,7 @@ sim_vmo_seal_and_hash:
             t0 += t1
             a2 := t0
             invoke fast_hash128
+        // @loc sim_kernel.hydro:689
             t0 := r_s1
             t1 = 7008
             t0 += t1
@@ -4154,6 +4463,12 @@ sim_vmo_seal_and_hash:
         ret
     end
 
+// @hydro-local sim_verify_ro_vmos sk *SimKernel sim_kernel.hydro 692 1 1 0 8 7
+// @hydro-local sim_verify_ro_vmos cur [2]u64 sim_kernel.hydro 693 0 0 0 16 2
+// @hydro-local sim_verify_ro_vmos i u32 sim_kernel.hydro 694 1 0 0 4 6
+// @hydro-local sim_verify_ro_vmos hlen u64 sim_kernel.hydro 697 1 2 0 8 6
+// @hydro-local sim_verify_ro_vmos exp const*u64 sim_kernel.hydro 700 1 3 0 8 6
+// @loc sim_kernel.hydro:692
 align 4
 sim_verify_ro_vmos:
     do
@@ -4163,11 +4478,15 @@ sim_verify_ro_vmos:
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3
         frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(l1: u8[16], e0: u64), align 16
             r_s1 := a0
+        // @loc sim_kernel.hydro:693
+        // @loc sim_kernel.hydro:694
             r_s0 = 0
+        // @loc sim_kernel.hydro:695
             .L55:
             if r_s0 >=u 96 then
                 goto .L56
             end
+        // @loc sim_kernel.hydro:696
             t0 := r_s1
             t1 = 7008
             t0 += t1
@@ -4220,6 +4539,7 @@ sim_verify_ro_vmos:
             if t0 == 0 then
                 goto .L57
             end
+        // @loc sim_kernel.hydro:697
             t0 := r_s1
             t1 = 7008
             t0 += t1
@@ -4231,10 +4551,12 @@ sim_verify_ro_vmos:
             t0 += t1
             t0 = mem64[t0 + 8]
             r_s2 := t0
+        // @loc sim_kernel.hydro:698
             movi @t0, 65536
             if r_s2 >u t0 then
             movi @r_s2, 65536
             end
+        // @loc sim_kernel.hydro:699
             t0 := r_s1
             t1 = 7008
             t0 += t1
@@ -4255,6 +4577,7 @@ sim_verify_ro_vmos:
             t0 += t1
             a2 := t0
             invoke fast_hash128
+        // @loc sim_kernel.hydro:700
             t0 := r_s1
             t1 = 7008
             t0 += t1
@@ -4270,6 +4593,7 @@ sim_verify_ro_vmos:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             r_s3 := t0
+        // @loc sim_kernel.hydro:701
             addr_stack @t0, frame.l1
             t0 = mem64[t0]
             mem64[stack + frame.e0] = t0
@@ -4289,19 +4613,24 @@ sim_verify_ro_vmos:
                 goto .L58
             end
             .L59:
+        // @loc sim_kernel.hydro:702
             t0 = 4
             mem32[r_s1 + 672] = t0
+        // @loc sim_kernel.hydro:703
             t0 := r_s0
             mem64[r_s1 + 680] = t0
+        // @loc sim_kernel.hydro:704
             t0 = 0
             r0 := t0
             goto .ret
             .L58:
             .L57:
+        // @loc sim_kernel.hydro:707
             r_s0 += 1
             r_s0:32 := r_s0:32
             goto .L55
             .L56:
+        // @loc sim_kernel.hydro:709
             t0 = 1
             r0 := t0
         .ret:
@@ -4309,6 +4638,13 @@ sim_verify_ro_vmos:
         ret
     end
 
+// @hydro-local sim_chan_create sk *SimKernel sim_kernel.hydro 712 1 1 0 8 7
+// @hydro-local sim_chan_create i u32 sim_kernel.hydro 713 1 0 0 4 6
+// @hydro-local sim_chan_create dsz u64 sim_kernel.hydro 716 1 2 0 8 6
+// @hydro-local sim_chan_create base_off u64 sim_kernel.hydro 717 1 3 0 8 6
+// @hydro-local sim_chan_create dg *ChanDir sim_kernel.hydro 727 1 4 0 8 6
+// @hydro-local sim_chan_create dh *ChanDir sim_kernel.hydro 728 0 0 0 8 2
+// @loc sim_kernel.hydro:712
 align 4
 sim_chan_create:
     do
@@ -4318,11 +4654,14 @@ sim_chan_create:
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
         frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l5: u64, e0: u64, e1: u64), align 16
             r_s1 := a0
+        // @loc sim_kernel.hydro:713
             r_s0 = 0
+        // @loc sim_kernel.hydro:714
             .L60:
             if r_s0 >=u 40 then
                 goto .L61
             end
+        // @loc sim_kernel.hydro:715
             t0 := r_s1
             t1 = 14688
             t0 += t1
@@ -4334,12 +4673,15 @@ sim_chan_create:
             t0 += t1
             t0 = mem32[t0]
             if t0 == 0 then
+        // @loc sim_kernel.hydro:716
             movi @t0, 66064
             r_s2 := t0
+        // @loc sim_kernel.hydro:717
             t0 := r_s0
             t0 <<= 1
             t0 *= r_s2
             r_s3 := t0
+        // @loc sim_kernel.hydro:718
             t0 := r_s3
             mem64[stack + frame.e0] = t0
             t0 := r_s2
@@ -4349,12 +4691,14 @@ sim_chan_create:
             t0 += t1
             movi @t1, 6291456
             if t0 >u t1 then
+        // @loc sim_kernel.hydro:719
             t0 = 1
             t0 = -t0
             t0 = sext32(t0)
             r0 := t0
             goto .ret
             end
+        // @loc sim_kernel.hydro:721
             t0 := r_s1
             t1 = 14688
             t0 += t1
@@ -4368,6 +4712,7 @@ sim_chan_create:
             t0 = 1
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:722
             t0 := r_s1
             t1 = 14688
             t0 += t1
@@ -4382,6 +4727,7 @@ sim_chan_create:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:723
             t0 := r_s1
             t1 = 14688
             t0 += t1
@@ -4396,6 +4742,7 @@ sim_chan_create:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:724
             t0 := r_s1
             t1 = 14688
             t0 += t1
@@ -4410,6 +4757,7 @@ sim_chan_create:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:725
             t0 := r_s1
             t1 = 14688
             t0 += t1
@@ -4424,6 +4772,7 @@ sim_chan_create:
             t0 := r_s3
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc sim_kernel.hydro:726
             t0 := r_s1
             t1 = 14688
             t0 += t1
@@ -4439,6 +4788,7 @@ sim_chan_create:
             t0 += r_s2
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc sim_kernel.hydro:727
             t0 := r_s1
             t1 = 14688
             t0 += t1
@@ -4457,6 +4807,7 @@ sim_chan_create:
             t0 = mem64[stack + frame.e1]
             t0 += t1
             r_s4 := t0
+        // @loc sim_kernel.hydro:728
             t0 := r_s1
             t1 = 14688
             t0 += t1
@@ -4475,12 +4826,14 @@ sim_chan_create:
             t0 = mem64[stack + frame.e1]
             t0 += t1
             mem64[stack + frame.l5] = t0
+        // @loc sim_kernel.hydro:729
             t0 = 0
             mem32[r_s4] = t0
             t0 = 0
             mem32[r_s4 + 4] = t0
             t0 = 0
             mem32[r_s4 + 8] = t0
+        // @loc sim_kernel.hydro:730
             t0 = mem64[stack + frame.l5]
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -4498,15 +4851,18 @@ sim_chan_create:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:731
             t0 := r_s0
             t0 = sext32(t0)
             r0 := t0
             goto .ret
             end
+        // @loc sim_kernel.hydro:733
             r_s0 += 1
             r_s0:32 := r_s0:32
             goto .L60
             .L61:
+        // @loc sim_kernel.hydro:735
             t0 = 1
             t0 = -t0
             t0 = sext32(t0)
@@ -4516,6 +4872,17 @@ sim_chan_create:
         ret
     end
 
+// @hydro-local host_send_chan_impl sk *SimKernel sim_kernel.hydro 738 1 1 0 8 7
+// @hydro-local host_send_chan_impl cidx u32 sim_kernel.hydro 738 0 0 0 4 3
+// @hydro-local host_send_chan_impl bytes const*u8 sim_kernel.hydro 738 0 0 8 8 3
+// @hydro-local host_send_chan_impl blen u32 sim_kernel.hydro 738 0 0 16 4 3
+// @hydro-local host_send_chan_impl h_type u32 sim_kernel.hydro 738 1 4 0 4 7
+// @hydro-local host_send_chan_impl h_idx_and_rw u64 sim_kernel.hydro 738 0 0 24 8 3
+// @hydro-local host_send_chan_impl h_idx u32 sim_kernel.hydro 739 1 3 0 4 6
+// @hydro-local host_send_chan_impl vmo_rw u32 sim_kernel.hydro 740 0 0 32 4 2
+// @hydro-local host_send_chan_impl d *ChanDir sim_kernel.hydro 745 1 0 0 8 6
+// @hydro-local host_send_chan_impl slot u32 sim_kernel.hydro 749 1 2 0 4 6
+// @loc sim_kernel.hydro:738
 align 4
 host_send_chan_impl:
     do
@@ -4546,17 +4913,20 @@ host_send_chan_impl:
             t0 := a3
             t0:32 := t0:32
             mem64[stack + frame.l3] = t0
+        // @loc sim_kernel.hydro:739
             t0 = mem64[stack + frame.l5]
             movi @t1, 4294967295
             t0 &= t1
             t0:32 := t0:32
             r_s3 := t0
+        // @loc sim_kernel.hydro:740
             t0 = mem64[stack + frame.l5]
             t0 >>= 32
             t1 = 1
             t0 &= t1
             t0:32 := t0:32
             mem64[stack + frame.l7] = t0
+        // @loc sim_kernel.hydro:741
             t0 = mem64[stack + frame.l1]
             if t0 >=u 40 then
                 goto .L63
@@ -4588,10 +4958,12 @@ host_send_chan_impl:
                 goto .L62
             end
             .L63:
+        // @loc sim_kernel.hydro:742
             t0 = 0
             r0 := t0
             goto .ret
             .L62:
+        // @loc sim_kernel.hydro:744
             t0 = mem64[stack + frame.l3]
             t1 = 4096
             if t0 >u t1 then
@@ -4599,6 +4971,7 @@ host_send_chan_impl:
             r0 := t0
             goto .ret
             end
+        // @loc sim_kernel.hydro:745
             t0 := r_s1
             t1 = 14688
             t0 += t1
@@ -4617,14 +4990,18 @@ host_send_chan_impl:
             t0 = mem64[stack + frame.e1]
             t0 += t1
             r_s0 := t0
+        // @loc sim_kernel.hydro:746
             t0 = mem32[r_s0 + 8]
             if t0 >=u 16 then
+        // @loc sim_kernel.hydro:747
             t0 = 0
             r0 := t0
             goto .ret
             end
+        // @loc sim_kernel.hydro:749
             t0 = mem32[r_s0 + 4]
             r_s2 := t0
+        // @loc sim_kernel.hydro:750
             t0 := r_s0
             t0 += 16
             mem64[stack + frame.e0] = t0
@@ -4637,8 +5014,10 @@ host_send_chan_impl:
             t0 = mem64[stack + frame.l3]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:751
             t0 = mem64[stack + frame.l3]
             if t0 >u 0 then
+        // @loc sim_kernel.hydro:752
             t0 := r_s0
             t0 += 16
             mem64[stack + frame.e0] = t0
@@ -4658,7 +5037,9 @@ host_send_chan_impl:
             a2 := t0
             invoke sk_copy
             end
+        // @loc sim_kernel.hydro:754
             if r_s4 ~= 0 then
+        // @loc sim_kernel.hydro:755
             t0 := r_s0
             t0 += 16
             mem64[stack + frame.e0] = t0
@@ -4672,6 +5053,7 @@ host_send_chan_impl:
             t0 = 1
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:756
             t0 := r_s0
             t0 += 16
             mem64[stack + frame.e0] = t0
@@ -4690,6 +5072,7 @@ host_send_chan_impl:
             t0 := r_s4
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:757
             t0 := r_s0
             t0 += 16
             mem64[stack + frame.e0] = t0
@@ -4708,11 +5091,14 @@ host_send_chan_impl:
             t0 := r_s3
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:758
             t0 = 5
             t0:32 := t0:32
             if r_s4 == t0 then
+        // @loc sim_kernel.hydro:759
             t0 = mem64[stack + frame.l7]
             if t0 ~= 0 then
+        // @loc sim_kernel.hydro:760
             t0 := r_s0
             t0 += 16
             mem64[stack + frame.e0] = t0
@@ -4743,6 +5129,7 @@ host_send_chan_impl:
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             else
+        // @loc sim_kernel.hydro:762
             t0 := r_s0
             t0 += 16
             mem64[stack + frame.e0] = t0
@@ -4771,6 +5158,7 @@ host_send_chan_impl:
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             end
+        // @loc sim_kernel.hydro:764
             t0 := r_s1
             t1 = 7008
             t0 += t1
@@ -4797,6 +5185,7 @@ host_send_chan_impl:
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             else
+        // @loc sim_kernel.hydro:766
             t0 := r_s0
             t0 += 16
             mem64[stack + frame.e0] = t0
@@ -4816,9 +5205,11 @@ host_send_chan_impl:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:767
             t0 = 7
             t0:32 := t0:32
             if r_s4 == t0 then
+        // @loc sim_kernel.hydro:768
             t0 := r_s1
             t1 = 14688
             t0 += t1
@@ -4849,9 +5240,11 @@ host_send_chan_impl:
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             else
+        // @loc sim_kernel.hydro:769
             t0 = 8
             t0:32 := t0:32
             if r_s4 == t0 then
+        // @loc sim_kernel.hydro:770
             t0 := r_s1
             t1 = 15968
             t0 += t1
@@ -4885,6 +5278,7 @@ host_send_chan_impl:
             end
             end
             else
+        // @loc sim_kernel.hydro:774
             t0 := r_s0
             t0 += 16
             mem64[stack + frame.e0] = t0
@@ -4899,15 +5293,18 @@ host_send_chan_impl:
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             end
+        // @loc sim_kernel.hydro:776
             t0 := r_s2
             t0 += 1
             t0:32 := t0:32
             t0 &= 15
             mem32[r_s0 + 4] = t0
+        // @loc sim_kernel.hydro:777
             t0 = mem32[r_s0 + 8]
             t0 += 1
             t0:32 := t0:32
             mem32[r_s0 + 8] = t0
+        // @loc sim_kernel.hydro:778
             t0 = 1
             r0 := t0
         .ret:
@@ -4915,6 +5312,13 @@ host_send_chan_impl:
         ret
     end
 
+// @hydro-local sim_host_send_chan sk *SimKernel sim_kernel.hydro 781 1 0 0 8 7
+// @hydro-local sim_host_send_chan cidx u32 sim_kernel.hydro 781 1 1 0 4 7
+// @hydro-local sim_host_send_chan bytes const*u8 sim_kernel.hydro 781 1 2 0 8 7
+// @hydro-local sim_host_send_chan blen u32 sim_kernel.hydro 781 1 3 0 4 7
+// @hydro-local sim_host_send_chan h_type u32 sim_kernel.hydro 781 1 4 0 4 7
+// @hydro-local sim_host_send_chan h_idx u32 sim_kernel.hydro 781 0 0 0 4 3
+// @loc sim_kernel.hydro:781
 align 4
 sim_host_send_chan:
     do
@@ -4944,6 +5348,7 @@ sim_host_send_chan:
             r_s2 := a2
             r_s3 := a3
             r_s3:32 := r_s3:32
+        // @loc sim_kernel.hydro:782
             a0 := r_s0
             a1 := r_s1
             a2 := r_s2
@@ -4970,6 +5375,12 @@ sim_host_send_chan:
         ret
     end
 
+// @hydro-local sim_host_send_chan_rw_vmo sk *SimKernel sim_kernel.hydro 785 1 0 0 8 7
+// @hydro-local sim_host_send_chan_rw_vmo cidx u32 sim_kernel.hydro 785 1 1 0 4 7
+// @hydro-local sim_host_send_chan_rw_vmo bytes const*u8 sim_kernel.hydro 785 1 2 0 8 7
+// @hydro-local sim_host_send_chan_rw_vmo blen u32 sim_kernel.hydro 785 1 3 0 4 7
+// @hydro-local sim_host_send_chan_rw_vmo vmo_idx u32 sim_kernel.hydro 785 1 4 0 4 7
+// @loc sim_kernel.hydro:785
 align 4
 sim_host_send_chan_rw_vmo:
     do
@@ -4993,6 +5404,7 @@ sim_host_send_chan_rw_vmo:
             r_s2 := a2
             r_s3 := a3
             r_s3:32 := r_s3:32
+        // @loc sim_kernel.hydro:786
             t0 := r_s0
             mem64[stack + frame.e0] = t0
             t0 := r_s1
@@ -5036,6 +5448,21 @@ sim_host_send_chan_rw_vmo:
         ret
     end
 
+// @hydro-local sim_host_recv_chan sk *SimKernel sim_kernel.hydro 789 1 4 0 8 7
+// @hydro-local sim_host_recv_chan cidx u32 sim_kernel.hydro 789 0 0 0 4 3
+// @hydro-local sim_host_recv_chan dst *u8 sim_kernel.hydro 789 0 0 8 8 3
+// @hydro-local sim_host_recv_chan cap u32 sim_kernel.hydro 789 0 0 16 4 3
+// @hydro-local sim_host_recv_chan out_len *u32 sim_kernel.hydro 789 0 0 24 8 3
+// @hydro-local sim_host_recv_chan out_htype *u32 sim_kernel.hydro 789 0 0 32 8 3
+// @hydro-local sim_host_recv_chan d *ChanDir sim_kernel.hydro 793 1 1 0 8 6
+// @hydro-local sim_host_recv_chan slot u32 sim_kernel.hydro 797 1 2 0 4 6
+// @hydro-local sim_host_recv_chan mlen u32 sim_kernel.hydro 798 0 0 40 4 2
+// @hydro-local sim_host_recv_chan cp u32 sim_kernel.hydro 799 0 0 48 4 2
+// @hydro-local sim_host_recv_chan hc u32 sim_kernel.hydro 805 1 3 0 4 6
+// @hydro-local sim_host_recv_chan hts [2]u32 sim_kernel.hydro 807 0 0 56 8 2
+// @hydro-local sim_host_recv_chan his [2]u32 sim_kernel.hydro 808 0 0 64 8 2
+// @hydro-local sim_host_recv_chan hi u32 sim_kernel.hydro 809 1 0 0 4 6
+// @loc sim_kernel.hydro:789
 align 4
 sim_host_recv_chan:
     do
@@ -5065,6 +5492,7 @@ sim_host_recv_chan:
             t0 := a3
             t0:32 := t0:32
             mem64[stack + frame.l3] = t0
+        // @loc sim_kernel.hydro:790
             t0 = mem64[stack + frame.l1]
             if t0 >=u 40 then
                 goto .L65
@@ -5083,10 +5511,12 @@ sim_host_recv_chan:
                 goto .L64
             end
             .L65:
+        // @loc sim_kernel.hydro:791
             t0 = 0
             r0 := t0
             goto .ret
             .L64:
+        // @loc sim_kernel.hydro:793
             t0 := r_s4
             t1 = 14688
             t0 += t1
@@ -5105,14 +5535,18 @@ sim_host_recv_chan:
             t0 = mem64[stack + frame.e1]
             t0 += t1
             r_s1 := t0
+        // @loc sim_kernel.hydro:794
             t0 = mem32[r_s1 + 8]
             if t0 == 0 then
+        // @loc sim_kernel.hydro:795
             t0 = 0
             r0 := t0
             goto .ret
             end
+        // @loc sim_kernel.hydro:797
             t0 = mem32[r_s1]
             r_s2 := t0
+        // @loc sim_kernel.hydro:798
             t0 := r_s1
             t0 += 16
             mem64[stack + frame.e0] = t0
@@ -5123,16 +5557,20 @@ sim_host_recv_chan:
             t0 += t1
             t0 = mem32[t0]
             mem64[stack + frame.l8] = t0
+        // @loc sim_kernel.hydro:799
             t0 = mem64[stack + frame.l8]
             mem64[stack + frame.l9] = t0
+        // @loc sim_kernel.hydro:800
             t0 = mem64[stack + frame.l9]
             t1 = mem64[stack + frame.l3]
             if t0 >u t1 then
             t0 = mem64[stack + frame.l3]
             mem64[stack + frame.l9] = t0
             end
+        // @loc sim_kernel.hydro:801
             t0 = mem64[stack + frame.l9]
             if t0 >u 0 then
+        // @loc sim_kernel.hydro:802
             a0 = mem64[stack + frame.l2]
             t0 := r_s1
             t0 += 16
@@ -5152,6 +5590,7 @@ sim_host_recv_chan:
             a2 := t0
             invoke sk_copy
             end
+        // @loc sim_kernel.hydro:804
             t0 = mem64[stack + frame.l4]
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -5162,6 +5601,7 @@ sim_host_recv_chan:
             t0 = mem64[stack + frame.l9]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:805
             t0 := r_s1
             t0 += 16
             mem64[stack + frame.e0] = t0
@@ -5172,14 +5612,20 @@ sim_host_recv_chan:
             t0 += t1
             t0 = mem32[t0 + 4]
             r_s3 := t0
+        // @loc sim_kernel.hydro:806
             if r_s3 >u 2 then
             r_s3 = 2
             end
+        // @loc sim_kernel.hydro:807
+        // @loc sim_kernel.hydro:808
+        // @loc sim_kernel.hydro:809
             r_s0 = 0
+        // @loc sim_kernel.hydro:810
             .L66:
             if r_s0 >=u r_s3 then
                 goto .L67
             end
+        // @loc sim_kernel.hydro:811
             t0 := r_s1
             t0 += 16
             mem64[stack + frame.e0] = t0
@@ -5197,6 +5643,7 @@ sim_host_recv_chan:
             t0 = mem32[t0]
             addr_stack @t1, frame.l11
             mem32[t1 + r_s0 * 4] = t0
+        // @loc sim_kernel.hydro:812
             t0 := r_s1
             t0 += 16
             mem64[stack + frame.e0] = t0
@@ -5214,20 +5661,25 @@ sim_host_recv_chan:
             t0 = mem32[t0]
             addr_stack @t1, frame.l12
             mem32[t1 + r_s0 * 4] = t0
+        // @loc sim_kernel.hydro:813
             r_s0 += 1
             r_s0:32 := r_s0:32
             goto .L66
             .L67:
+        // @loc sim_kernel.hydro:815
             t0 := r_s2
             t0 += 1
             t0:32 := t0:32
             t0 &= 15
             mem32[r_s1] = t0
+        // @loc sim_kernel.hydro:816
             t0 = mem32[r_s1 + 8]
             t0 -= 1
             t0:32 := t0:32
             mem32[r_s1 + 8] = t0
+        // @loc sim_kernel.hydro:817
             if r_s3 >u 0 then
+        // @loc sim_kernel.hydro:818
             t0 = mem64[stack + frame.l5]
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -5239,11 +5691,14 @@ sim_host_recv_chan:
             t0 = mem32[t0]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:819
             r_s0 = 0
+        // @loc sim_kernel.hydro:820
             .L68:
             if r_s0 >=u r_s3 then
                 goto .L69
             end
+        // @loc sim_kernel.hydro:821
             a0 := r_s4
             addr_stack @t1, frame.l11
             t0 = mem32[t1 + r_s0 * 4]
@@ -5252,11 +5707,13 @@ sim_host_recv_chan:
             t0 = mem32[t1 + r_s0 * 4]
             a2 := t0
             invoke release_queued_handle
+        // @loc sim_kernel.hydro:822
             r_s0 += 1
             r_s0:32 := r_s0:32
             goto .L68
             .L69:
             else
+        // @loc sim_kernel.hydro:825
             t0 = mem64[stack + frame.l5]
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -5268,6 +5725,7 @@ sim_host_recv_chan:
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             end
+        // @loc sim_kernel.hydro:827
             t0 = 1
             r0 := t0
         .ret:
@@ -5275,6 +5733,11 @@ sim_host_recv_chan:
         ret
     end
 
+// @hydro-local sim_host_close_chan sk *SimKernel sim_kernel.hydro 830 1 0 0 8 7
+// @hydro-local sim_host_close_chan cidx u32 sim_kernel.hydro 830 1 1 0 4 7
+// @hydro-local sim_host_close_chan dg *ChanDir sim_kernel.hydro 833 1 2 0 8 6
+// @hydro-local sim_host_close_chan dh *ChanDir sim_kernel.hydro 836 1 3 0 8 6
+// @loc sim_kernel.hydro:830
 align 4
 sim_host_close_chan:
     do
@@ -5286,6 +5749,7 @@ sim_host_close_chan:
             r_s0 := a0
             r_s1 := a1
             r_s1:32 := r_s1:32
+        // @loc sim_kernel.hydro:831
             if r_s1 >=u 40 then
                 goto .L71
             end
@@ -5305,6 +5769,7 @@ sim_host_close_chan:
             .L71:
             goto .ret
             .L70:
+        // @loc sim_kernel.hydro:832
             t0 := r_s0
             t1 = 14688
             t0 += t1
@@ -5319,6 +5784,7 @@ sim_host_close_chan:
             t0 = 1
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:833
             t0 := r_s0
             t1 = 14688
             t0 += t1
@@ -5337,9 +5803,11 @@ sim_host_close_chan:
             t0 = mem64[stack + frame.e1]
             t0 += t1
             r_s2 := t0
+        // @loc sim_kernel.hydro:834
             a0 := r_s0
             a1 := r_s2
             invoke drain_chan_dir
+        // @loc sim_kernel.hydro:835
             t0 := r_s0
             t1 = 14688
             t0 += t1
@@ -5367,6 +5835,7 @@ sim_host_close_chan:
                 goto .L72
             end
             .L73:
+        // @loc sim_kernel.hydro:836
             t0 := r_s0
             t1 = 14688
             t0 += t1
@@ -5385,9 +5854,11 @@ sim_host_close_chan:
             t0 = mem64[stack + frame.e1]
             t0 += t1
             r_s3 := t0
+        // @loc sim_kernel.hydro:837
             a0 := r_s0
             a1 := r_s3
             invoke drain_chan_dir
+        // @loc sim_kernel.hydro:838
             t0 := r_s0
             t1 = 14688
             t0 += t1
@@ -5407,6 +5878,11 @@ sim_host_close_chan:
         ret
     end
 
+// @hydro-local sim_stream_create sk *SimKernel sim_kernel.hydro 842 1 1 0 8 7
+// @hydro-local sim_stream_create tx_chunk_cap u32 sim_kernel.hydro 842 1 3 0 4 7
+// @hydro-local sim_stream_create i u32 sim_kernel.hydro 843 1 0 0 4 6
+// @hydro-local sim_stream_create base u64 sim_kernel.hydro 846 1 2 0 8 6
+// @loc sim_kernel.hydro:842
 align 4
 sim_stream_create:
     do
@@ -5418,11 +5894,14 @@ sim_stream_create:
             r_s1 := a0
             r_s3 := a1
             r_s3:32 := r_s3:32
+        // @loc sim_kernel.hydro:843
             r_s0 = 0
+        // @loc sim_kernel.hydro:844
             .L74:
             if r_s0 >=u 8 then
                 goto .L75
             end
+        // @loc sim_kernel.hydro:845
             t0 := r_s1
             t1 = 15968
             t0 += t1
@@ -5434,6 +5913,7 @@ sim_stream_create:
             t0 += t1
             t0 = mem32[t0]
             if t0 == 0 then
+        // @loc sim_kernel.hydro:846
             t0 := r_s0
             t0 <<= 1
             mem64[stack + frame.e0] = t0
@@ -5442,6 +5922,7 @@ sim_stream_create:
             t0 = mem64[stack + frame.e0]
             t0 *= t1
             r_s2 := t0
+        // @loc sim_kernel.hydro:847
             t0 := r_s2
             mem64[stack + frame.e0] = t0
             movi @t0, 65536
@@ -5457,6 +5938,7 @@ sim_stream_create:
             r0 := t0
             goto .ret
             end
+        // @loc sim_kernel.hydro:848
             t0 := r_s1
             t1 = 15968
             t0 += t1
@@ -5470,6 +5952,7 @@ sim_stream_create:
             t0 = 1
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:849
             t0 := r_s1
             t1 = 15968
             t0 += t1
@@ -5484,6 +5967,7 @@ sim_stream_create:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:850
             t0 := r_s1
             t1 = 15968
             t0 += t1
@@ -5498,6 +5982,7 @@ sim_stream_create:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:851
             t0 := r_s1
             t1 = 15968
             t0 += t1
@@ -5512,6 +5997,7 @@ sim_stream_create:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:852
             t0 := r_s1
             t1 = 15968
             t0 += t1
@@ -5554,6 +6040,7 @@ sim_stream_create:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:853
             t0 := r_s1
             t1 = 15968
             t0 += t1
@@ -5596,6 +6083,7 @@ sim_stream_create:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:854
             t0 := r_s1
             t1 = 15968
             t0 += t1
@@ -5610,6 +6098,7 @@ sim_stream_create:
             t0 := r_s3
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:855
             t0 := r_s1
             t1 = 15968
             t0 += t1
@@ -5624,6 +6113,7 @@ sim_stream_create:
             t0 := r_s2
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc sim_kernel.hydro:856
             t0 := r_s1
             t1 = 15968
             t0 += t1
@@ -5643,15 +6133,18 @@ sim_stream_create:
             t0 += t1
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc sim_kernel.hydro:857
             t0 := r_s0
             t0 = sext32(t0)
             r0 := t0
             goto .ret
             end
+        // @loc sim_kernel.hydro:859
             r_s0 += 1
             r_s0:32 := r_s0:32
             goto .L74
             .L75:
+        // @loc sim_kernel.hydro:861
             t0 = 1
             t0 = -t0
             t0 = sext32(t0)
@@ -5661,6 +6154,15 @@ sim_stream_create:
         ret
     end
 
+// @hydro-local sim_host_stream_push sk *SimKernel sim_kernel.hydro 864 1 0 0 8 7
+// @hydro-local sim_host_stream_push sidx u32 sim_kernel.hydro 864 1 1 0 4 7
+// @hydro-local sim_host_stream_push src const*u8 sim_kernel.hydro 864 1 4 0 8 7
+// @hydro-local sim_host_stream_push len u32 sim_kernel.hydro 864 0 0 0 4 3
+// @hydro-local sim_host_stream_push free_sp u32 sim_kernel.hydro 866 0 0 8 4 2
+// @hydro-local sim_host_stream_push n u32 sim_kernel.hydro 867 1 3 0 4 6
+// @hydro-local sim_host_stream_push buf *u8 sim_kernel.hydro 869 0 0 16 8 2
+// @hydro-local sim_host_stream_push i u32 sim_kernel.hydro 870 1 2 0 4 6
+// @loc sim_kernel.hydro:864
 align 4
 sim_host_stream_push:
     do
@@ -5676,6 +6178,7 @@ sim_host_stream_push:
             t0 := a3
             t0:32 := t0:32
             mem64[stack + frame.l3] = t0
+        // @loc sim_kernel.hydro:865
             if r_s1 >=u 8 then
                 goto .L77
             end
@@ -5697,6 +6200,7 @@ sim_host_stream_push:
             r0 := t0
             goto .ret
             .L76:
+        // @loc sim_kernel.hydro:866
             movi @t0, 65536
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -5714,11 +6218,14 @@ sim_host_stream_push:
             t0 -= t1
             t0:32 := t0:32
             mem64[stack + frame.l4] = t0
+        // @loc sim_kernel.hydro:867
             r_s3 = mem64[stack + frame.l3]
+        // @loc sim_kernel.hydro:868
             t0 = mem64[stack + frame.l4]
             if r_s3 >u t0 then
             r_s3 = mem64[stack + frame.l4]
             end
+        // @loc sim_kernel.hydro:869
             t0 = mem64[r_s0 + 3928]
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -5735,11 +6242,14 @@ sim_host_stream_push:
             t0 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.l6] = t0
+        // @loc sim_kernel.hydro:870
             r_s2 = 0
+        // @loc sim_kernel.hydro:871
             .L78:
             if r_s2 >=u r_s3 then
                 goto .L79
             end
+        // @loc sim_kernel.hydro:872
             t0 = mem64[stack + frame.l6]
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -5758,6 +6268,7 @@ sim_host_stream_push:
             t0 = mem8[r_s4 + r_s2]
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
+        // @loc sim_kernel.hydro:873
             t0 := r_s0
             t1 = 15968
             t0 += t1
@@ -5784,10 +6295,12 @@ sim_host_stream_push:
             t0 &= 65535
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:874
             r_s2 += 1
             r_s2:32 := r_s2:32
             goto .L78
             .L79:
+        // @loc sim_kernel.hydro:876
             t0 := r_s0
             t1 = 15968
             t0 += t1
@@ -5813,6 +6326,7 @@ sim_host_stream_push:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:877
             t0 := r_s3
             r0 := t0
         .ret:
@@ -5820,6 +6334,14 @@ sim_host_stream_push:
         ret
     end
 
+// @hydro-local sim_host_stream_pop sk *SimKernel sim_kernel.hydro 880 1 0 0 8 7
+// @hydro-local sim_host_stream_pop sidx u32 sim_kernel.hydro 880 1 1 0 4 7
+// @hydro-local sim_host_stream_pop dst *u8 sim_kernel.hydro 880 1 4 0 8 7
+// @hydro-local sim_host_stream_pop max_len u32 sim_kernel.hydro 880 0 0 0 4 3
+// @hydro-local sim_host_stream_pop n u32 sim_kernel.hydro 882 1 3 0 4 6
+// @hydro-local sim_host_stream_pop buf const*u8 sim_kernel.hydro 884 0 0 8 8 2
+// @hydro-local sim_host_stream_pop i u32 sim_kernel.hydro 885 1 2 0 4 6
+// @loc sim_kernel.hydro:880
 align 4
 sim_host_stream_pop:
     do
@@ -5835,6 +6357,7 @@ sim_host_stream_pop:
             t0 := a3
             t0:32 := t0:32
             mem64[stack + frame.l3] = t0
+        // @loc sim_kernel.hydro:881
             if r_s1 >=u 8 then
                 goto .L81
             end
@@ -5856,6 +6379,7 @@ sim_host_stream_pop:
             r0 := t0
             goto .ret
             .L80:
+        // @loc sim_kernel.hydro:882
             t0 := r_s0
             t1 = 15968
             t0 += t1
@@ -5867,10 +6391,12 @@ sim_host_stream_pop:
             t0 += t1
             t0 = mem32[t0 + 36]
             r_s3 := t0
+        // @loc sim_kernel.hydro:883
             t0 = mem64[stack + frame.l3]
             if r_s3 >u t0 then
             r_s3 = mem64[stack + frame.l3]
             end
+        // @loc sim_kernel.hydro:884
             t0 = mem64[r_s0 + 3928]
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -5887,11 +6413,14 @@ sim_host_stream_pop:
             t0 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.l5] = t0
+        // @loc sim_kernel.hydro:885
             r_s2 = 0
+        // @loc sim_kernel.hydro:886
             .L82:
             if r_s2 >=u r_s3 then
                 goto .L83
             end
+        // @loc sim_kernel.hydro:887
             t0 := r_s0
             t1 = 15968
             t0 += t1
@@ -5906,6 +6435,7 @@ sim_host_stream_pop:
             t1 = mem64[stack + frame.l5]
             t0 = mem8[t1 + t0]
             mem8[r_s4 + r_s2] = t0
+        // @loc sim_kernel.hydro:888
             t0 := r_s0
             t1 = 15968
             t0 += t1
@@ -5932,10 +6462,12 @@ sim_host_stream_pop:
             t0 &= 65535
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:889
             r_s2 += 1
             r_s2:32 := r_s2:32
             goto .L82
             .L83:
+        // @loc sim_kernel.hydro:891
             t0 := r_s0
             t1 = 15968
             t0 += t1
@@ -5961,6 +6493,7 @@ sim_host_stream_pop:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:892
             t0 := r_s3
             r0 := t0
         .ret:
@@ -5968,6 +6501,10 @@ sim_host_stream_pop:
         ret
     end
 
+// @hydro-local sim_host_push_input sk *SimKernel sim_kernel.hydro 895 1 0 0 8 7
+// @hydro-local sim_host_push_input ev const*devt.InputEvent sim_kernel.hydro 895 1 2 0 8 7
+// @hydro-local sim_host_push_input slot u32 sim_kernel.hydro 897 1 1 0 4 6
+// @loc sim_kernel.hydro:895
 align 4
 sim_host_push_input:
     do
@@ -5978,14 +6515,17 @@ sim_host_push_input:
         frame save abi.lr, abi.s0, abi.s1, abi.s2, locals(e0: u64), align 16
             r_s0 := a0
             r_s2 := a1
+        // @loc sim_kernel.hydro:896
             t0 = mem32[r_s0 + 836]
             if t0 >=u 64 then
             t0 = 0
             r0 := t0
             goto .ret
             end
+        // @loc sim_kernel.hydro:897
             t0 = mem32[r_s0 + 832]
             r_s1 := t0
+        // @loc sim_kernel.hydro:898
             t0 := r_s0
             t0 += 840
             mem64[stack + frame.e0] = t0
@@ -6000,6 +6540,7 @@ sim_host_push_input:
             t0 = 48
             a2 := t0
             invoke sk_copy
+        // @loc sim_kernel.hydro:899
             t0 := r_s0
             t0 += 840
             mem64[stack + frame.e0] = t0
@@ -6012,6 +6553,7 @@ sim_host_push_input:
             t0 = mem64[r_s0 + 544]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc sim_kernel.hydro:900
             t0 := r_s0
             t0 += 840
             mem64[stack + frame.e0] = t0
@@ -6025,18 +6567,22 @@ sim_host_push_input:
             t0 = mem64[r_s0 + 568]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc sim_kernel.hydro:901
             t0 = mem64[r_s0 + 568]
             t0 += 1
             mem64[r_s0 + 568] = t0
+        // @loc sim_kernel.hydro:902
             t0 := r_s1
             t0 += 1
             t0:32 := t0:32
             t0 &= 63
             mem32[r_s0 + 832] = t0
+        // @loc sim_kernel.hydro:903
             t0 = mem32[r_s0 + 836]
             t0 += 1
             t0:32 := t0:32
             mem32[r_s0 + 836] = t0
+        // @loc sim_kernel.hydro:904
             t0 = 1
             r0 := t0
         .ret:
@@ -6044,6 +6590,10 @@ sim_host_push_input:
         ret
     end
 
+// @hydro-local sim_host_resize_display sk *SimKernel sim_kernel.hydro 907 1 0 0 8 7
+// @hydro-local sim_host_resize_display new_w u32 sim_kernel.hydro 907 1 1 0 4 7
+// @hydro-local sim_host_resize_display new_h u32 sim_kernel.hydro 907 1 2 0 4 7
+// @loc sim_kernel.hydro:907
 align 4
 sim_host_resize_display:
     do
@@ -6057,12 +6607,16 @@ sim_host_resize_display:
             r_s1:32 := r_s1:32
             r_s2 := a2
             r_s2:32 := r_s2:32
+        // @loc sim_kernel.hydro:909
             t0 := r_s1
             mem32[r_s0 + 792] = t0
+        // @loc sim_kernel.hydro:910
             t0 := r_s2
             mem32[r_s0 + 796] = t0
+        // @loc sim_kernel.hydro:911
             t0 = 1
             mem32[r_s0 + 812] = t0
+        // @loc sim_kernel.hydro:912
             t0 = mem64[r_s0 + 760]
             t0 += 1
             mem64[r_s0 + 760] = t0
@@ -6071,6 +6625,14 @@ sim_host_resize_display:
         ret
     end
 
+// @hydro-local push_port_ev sk *SimKernel sim_kernel.hydro 919 1 1 0 8 7
+// @hydro-local push_port_ev user_key u64 sim_kernel.hydro 919 1 2 0 8 7
+// @hydro-local push_port_ev req_id u64 sim_kernel.hydro 919 1 3 0 8 7
+// @hydro-local push_port_ev kind u16 sim_kernel.hydro 919 1 4 0 2 7
+// @hydro-local push_port_ev res0 u64 sim_kernel.hydro 919 0 0 0 8 3
+// @hydro-local push_port_ev res1 u64 sim_kernel.hydro 919 0 0 8 8 3
+// @hydro-local push_port_ev ep *ipc.PortEvent sim_kernel.hydro 923 1 0 0 8 6
+// @loc sim_kernel.hydro:919
 align 4
 push_port_ev:
     do
@@ -6097,16 +6659,19 @@ push_port_ev:
             r_s3 := a2
             r_s4 := a3
             r_s4 = zext16(r_s4)
+        // @loc sim_kernel.hydro:920
             t0 = mem32[r_s1 + 612]
             mem64[stack + frame.e0] = t0
             t0 = mem32[r_s1 + 608]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
+        // @loc sim_kernel.hydro:921
             t0 = 0
             r0 := t0
             goto .ret
             end
+        // @loc sim_kernel.hydro:923
             t0 = mem64[r_s1 + 600]
             mem64[stack + frame.e0] = t0
             t0 = mem32[r_s1 + 612]
@@ -6115,27 +6680,36 @@ push_port_ev:
             t0 = mem64[stack + frame.e0]
             t0 += t1
             r_s0 := t0
+        // @loc sim_kernel.hydro:924
             t0 := r_s0
             a0 := t0
             a1 = 64
             invoke sk_zero
+        // @loc sim_kernel.hydro:925
             t0 := r_s2
             mem64[r_s0] = t0
+        // @loc sim_kernel.hydro:926
             t0 := r_s3
             mem64[r_s0 + 8] = t0
+        // @loc sim_kernel.hydro:927
             t0 := r_s4
             mem16[r_s0 + 16] = t0
+        // @loc sim_kernel.hydro:928
             t0 = 0
             t0 = sext32(t0)
             mem32[r_s0 + 20] = t0
+        // @loc sim_kernel.hydro:929
             t0 = mem64[stack + frame.l4]
             mem64[r_s0 + 24] = t0
+        // @loc sim_kernel.hydro:930
             t0 = mem64[stack + frame.l5]
             mem64[r_s0 + 32] = t0
+        // @loc sim_kernel.hydro:931
             t0 = mem32[r_s1 + 612]
             t0 += 1
             t0:32 := t0:32
             mem32[r_s1 + 612] = t0
+        // @loc sim_kernel.hydro:932
             t0 = 1
             r0 := t0
         .ret:
@@ -6143,6 +6717,20 @@ push_port_ev:
         ret
     end
 
+// @hydro-local sim_collect_ready_events sk *SimKernel sim_kernel.hydro 936 1 0 0 8 7
+// @hydro-local sim_collect_ready_events i u32 sim_kernel.hydro 940 1 1 0 4 6
+// @hydro-local sim_collect_ready_events b u32 sim_kernel.hydro 944 1 2 0 4 6
+// @hydro-local sim_collect_ready_events uk u64 sim_kernel.hydro 961 0 0 0 8 2
+// @hydro-local sim_collect_ready_events rid u64 sim_kernel.hydro 962 0 0 8 8 2
+// @hydro-local sim_collect_ready_events ot u32 sim_kernel.hydro 974 0 0 16 4 2
+// @hydro-local sim_collect_ready_events raw_oi u32 sim_kernel.hydro 975 0 0 24 4 2
+// @hydro-local sim_collect_ready_events oi u32 sim_kernel.hydro 976 1 4 0 4 6
+// @hydro-local sim_collect_ready_events side u32 sim_kernel.hydro 977 0 0 32 4 2
+// @hydro-local sim_collect_ready_events want u32 sim_kernel.hydro 978 0 0 40 4 2
+// @hydro-local sim_collect_ready_events got u32 sim_kernel.hydro 979 1 3 0 4 6
+// @hydro-local sim_collect_ready_events dh *ChanDir sim_kernel.hydro 982 0 0 48 8 2
+// @hydro-local sim_collect_ready_events matched u32 sim_kernel.hydro 1006 0 0 56 4 2
+// @loc sim_kernel.hydro:936
 align 4
 sim_collect_ready_events:
     do
@@ -6152,9 +6740,12 @@ sim_collect_ready_events:
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
         frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l3: u64, l4: u64, l5: u64, l6: u64, l8: u64, l9: u64, l11: u64, l12: u64, e0: u64, e1: u64, e2: u64, e3: u64, e4: u64), outargs 48, align 16
             r_s0 := a0
+        // @loc sim_kernel.hydro:937
             t0 = 0
             mem32[r_s0 + 612] = t0
+        // @loc sim_kernel.hydro:940
             r_s1 = 0
+        // @loc sim_kernel.hydro:941
             .L84:
             if r_s1 >=u 8 then
                 goto .L85
@@ -6167,6 +6758,7 @@ sim_collect_ready_events:
             if t0 >=u t1 then
                 goto .L85
             end
+        // @loc sim_kernel.hydro:942
             t0 := r_s0
             t1 = 21344
             t0 += t1
@@ -6197,11 +6789,14 @@ sim_collect_ready_events:
             if t0 >u t1 then
                 goto .L86
             end
+        // @loc sim_kernel.hydro:944
             r_s2 = 0
+        // @loc sim_kernel.hydro:945
             .L87:
             if r_s2 >=u 32 then
                 goto .L88
             end
+        // @loc sim_kernel.hydro:946
             t0 := r_s0
             t1 = 19552
             t0 += t1
@@ -6241,6 +6836,7 @@ sim_collect_ready_events:
             if t0 ~= t1 then
                 goto .L89
             end
+        // @loc sim_kernel.hydro:947
             t0 := r_s0
             t1 = 19552
             t0 += t1
@@ -6256,10 +6852,12 @@ sim_collect_ready_events:
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             .L89:
+        // @loc sim_kernel.hydro:949
             r_s2 += 1
             r_s2:32 := r_s2:32
             goto .L87
             .L88:
+        // @loc sim_kernel.hydro:951
             a0 := r_s0
             t0 := r_s0
             t1 = 21344
@@ -6322,6 +6920,7 @@ sim_collect_ready_events:
             end
             invoke push_port_ev
             t0 := r0
+        // @loc sim_kernel.hydro:952
             t0 := r_s0
             t1 = 21344
             t0 += t1
@@ -6336,11 +6935,14 @@ sim_collect_ready_events:
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             .L86:
+        // @loc sim_kernel.hydro:954
             r_s1 += 1
             r_s1:32 := r_s1:32
             goto .L84
             .L85:
+        // @loc sim_kernel.hydro:958
             r_s1 = 0
+        // @loc sim_kernel.hydro:959
             .L90:
             if r_s1 >=u 32 then
                 goto .L91
@@ -6353,6 +6955,7 @@ sim_collect_ready_events:
             if t0 >=u t1 then
                 goto .L91
             end
+        // @loc sim_kernel.hydro:960
             t0 := r_s0
             t1 = 18528
             t0 += t1
@@ -6383,6 +6986,7 @@ sim_collect_ready_events:
             if t0 >u t1 then
                 goto .L92
             end
+        // @loc sim_kernel.hydro:961
             t0 := r_s0
             t1 = 18528
             t0 += t1
@@ -6394,6 +6998,7 @@ sim_collect_ready_events:
             t0 += t1
             t0 = mem64[t0 + 16]
             mem64[stack + frame.l3] = t0
+        // @loc sim_kernel.hydro:962
             t0 := r_s0
             t1 = 18528
             t0 += t1
@@ -6405,6 +7010,7 @@ sim_collect_ready_events:
             t0 += t1
             t0 = mem64[t0 + 8]
             mem64[stack + frame.l4] = t0
+        // @loc sim_kernel.hydro:963
             t0 := r_s0
             t1 = 18528
             t0 += t1
@@ -6418,9 +7024,11 @@ sim_collect_ready_events:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:964
             t0 = mem64[r_s0 + 736]
             t0 += 1
             mem64[r_s0 + 736] = t0
+        // @loc sim_kernel.hydro:965
             t0 := r_s0
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l3]
@@ -6457,11 +7065,14 @@ sim_collect_ready_events:
             invoke push_port_ev
             t0 := r0
             .L92:
+        // @loc sim_kernel.hydro:967
             r_s1 += 1
             r_s1:32 := r_s1:32
             goto .L90
             .L91:
+        // @loc sim_kernel.hydro:971
             r_s1 = 0
+        // @loc sim_kernel.hydro:972
             .L93:
             if r_s1 >=u 64 then
                 goto .L94
@@ -6474,6 +7085,7 @@ sim_collect_ready_events:
             if t0 >=u t1 then
                 goto .L94
             end
+        // @loc sim_kernel.hydro:973
             t0 := r_s0
             t1 = 16480
             t0 += t1
@@ -6485,6 +7097,7 @@ sim_collect_ready_events:
             t0 += t1
             t0 = mem32[t0]
             if t0 ~= 0 then
+        // @loc sim_kernel.hydro:974
             t0 := r_s0
             t1 = 16480
             t0 += t1
@@ -6496,6 +7109,7 @@ sim_collect_ready_events:
             t0 += t1
             t0 = mem32[t0 + 4]
             mem64[stack + frame.l5] = t0
+        // @loc sim_kernel.hydro:975
             t0 := r_s0
             t1 = 16480
             t0 += t1
@@ -6507,15 +7121,18 @@ sim_collect_ready_events:
             t0 += t1
             t0 = mem32[t0 + 8]
             mem64[stack + frame.l6] = t0
+        // @loc sim_kernel.hydro:976
             t0 = mem64[stack + frame.l6]
             movi @t1, 2147483647
             t0 &= t1
             r_s4 := t0
+        // @loc sim_kernel.hydro:977
             t0 = mem64[stack + frame.l6]
             t0 >>= 31
             t1 = 1
             t0 &= t1
             mem64[stack + frame.l8] = t0
+        // @loc sim_kernel.hydro:978
             t0 := r_s0
             t1 = 16480
             t0 += t1
@@ -6527,7 +7144,9 @@ sim_collect_ready_events:
             t0 += t1
             t0 = mem32[t0 + 12]
             mem64[stack + frame.l9] = t0
+        // @loc sim_kernel.hydro:979
             r_s3 = 0
+        // @loc sim_kernel.hydro:981
             t0 = mem64[stack + frame.l5]
             mem64[stack + frame.e0] = t0
             t0 = 7
@@ -6553,6 +7172,7 @@ sim_collect_ready_events:
             if t0 == 0 then
                 goto .L95
             end
+        // @loc sim_kernel.hydro:982
             t0 := r_s0
             t1 = 14688
             t0 += t1
@@ -6571,6 +7191,7 @@ sim_collect_ready_events:
             t0 = mem64[stack + frame.e1]
             t0 += t1
             mem64[stack + frame.l11] = t0
+        // @loc sim_kernel.hydro:983
             t0 = mem64[stack + frame.l8]
             if t0 ~= 0 then
             t0 := r_s0
@@ -6592,6 +7213,7 @@ sim_collect_ready_events:
             t0 += t1
             mem64[stack + frame.l11] = t0
             end
+        // @loc sim_kernel.hydro:984
             t0 = mem64[stack + frame.l11]
             t0 = mem32[t0 + 8]
             if t0 >u 0 then
@@ -6604,6 +7226,7 @@ sim_collect_ready_events:
             t0 |= t1
             r_s3 := t0
             end
+        // @loc sim_kernel.hydro:985
             t0 = mem64[stack + frame.l8]
             if t0 ~= 0 then
                 goto .L96
@@ -6632,6 +7255,7 @@ sim_collect_ready_events:
             .L96:
             goto .L97
             .L95:
+        // @loc sim_kernel.hydro:986
             t0 = mem64[stack + frame.l5]
             mem64[stack + frame.e0] = t0
             t0 = 8
@@ -6657,8 +7281,10 @@ sim_collect_ready_events:
             if t0 == 0 then
                 goto .L98
             end
+        // @loc sim_kernel.hydro:987
             t0 = mem64[stack + frame.l8]
             if t0 == 0 then
+        // @loc sim_kernel.hydro:988
             t0 := r_s0
             t1 = 15968
             t0 += t1
@@ -6679,6 +7305,7 @@ sim_collect_ready_events:
             t0 |= t1
             r_s3 := t0
             end
+        // @loc sim_kernel.hydro:989
             t0 := r_s0
             t1 = 15968
             t0 += t1
@@ -6706,6 +7333,7 @@ sim_collect_ready_events:
             if t0 ~= 0 then
                 goto .L99
             end
+        // @loc sim_kernel.hydro:990
             t0 := r_s3
             mem64[stack + frame.e0] = t0
             t0 = 2
@@ -6715,6 +7343,7 @@ sim_collect_ready_events:
             t0 |= t1
             r_s3 := t0
             .L99:
+        // @loc sim_kernel.hydro:992
             t0 := r_s0
             t1 = 15968
             t0 += t1
@@ -6736,6 +7365,7 @@ sim_collect_ready_events:
             r_s3 := t0
             end
             else
+        // @loc sim_kernel.hydro:994
             t0 := r_s0
             t1 = 15968
             t0 += t1
@@ -6756,6 +7386,7 @@ sim_collect_ready_events:
             t0 |= t1
             r_s3 := t0
             end
+        // @loc sim_kernel.hydro:995
             t0 := r_s0
             t1 = 15968
             t0 += t1
@@ -6780,6 +7411,7 @@ sim_collect_ready_events:
             end
             goto .L100
             .L98:
+        // @loc sim_kernel.hydro:997
             t0 = mem64[stack + frame.l5]
             mem64[stack + frame.e0] = t0
             t0 = 12
@@ -6787,6 +7419,7 @@ sim_collect_ready_events:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
+        // @loc sim_kernel.hydro:998
             t0 = 5
             t0:32 := t0:32
             if r_s4 ~= t0 then
@@ -6796,6 +7429,7 @@ sim_collect_ready_events:
             if t0 <=u 0 then
                 goto .L101
             end
+        // @loc sim_kernel.hydro:999
             t0 := r_s3
             mem64[stack + frame.e0] = t0
             t0 = 1
@@ -6806,6 +7440,7 @@ sim_collect_ready_events:
             r_s3 := t0
             goto .L102
             .L101:
+        // @loc sim_kernel.hydro:1000
             t0 = 4
             t0:32 := t0:32
             if r_s4 ~= t0 then
@@ -6815,6 +7450,7 @@ sim_collect_ready_events:
             if t0 == 0 then
                 goto .L103
             end
+        // @loc sim_kernel.hydro:1001
             t0 := r_s3
             mem64[stack + frame.e0] = t0
             t0 = 1
@@ -6823,6 +7459,7 @@ sim_collect_ready_events:
             t0 = mem64[stack + frame.e0]
             t0 |= t1
             r_s3 := t0
+        // @loc sim_kernel.hydro:1002
             t0 = 0
             mem32[r_s0 + 812] = t0
             .L103:
@@ -6830,12 +7467,15 @@ sim_collect_ready_events:
             end
             .L100:
             .L97:
+        // @loc sim_kernel.hydro:1006
             t0 := r_s3
             t1 = mem64[stack + frame.l9]
             t0 &= t1
             mem64[stack + frame.l12] = t0
+        // @loc sim_kernel.hydro:1007
             t0 = mem64[stack + frame.l12]
             if t0 ~= 0 then
+        // @loc sim_kernel.hydro:1008
             a0 := r_s0
             t0 := r_s0
             t1 = 16480
@@ -6872,10 +7512,12 @@ sim_collect_ready_events:
             t0 := r0
             end
             end
+        // @loc sim_kernel.hydro:1011
             r_s1 += 1
             r_s1:32 := r_s1:32
             goto .L93
             .L94:
+        // @loc sim_kernel.hydro:1014
             t0 = mem32[r_s0 + 612]
             r0 := t0
         .ret:
@@ -6883,6 +7525,10 @@ sim_collect_ready_events:
         ret
     end
 
+// @hydro-local sim_next_deadline_ns sk *SimKernel sim_kernel.hydro 1018 1 1 0 8 7
+// @hydro-local sim_next_deadline_ns best u64 sim_kernel.hydro 1019 1 2 0 8 6
+// @hydro-local sim_next_deadline_ns i u32 sim_kernel.hydro 1020 1 0 0 4 6
+// @loc sim_kernel.hydro:1018
 align 4
 sim_next_deadline_ns:
     do
@@ -6892,12 +7538,16 @@ sim_next_deadline_ns:
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
         frame save abi.s0, abi.s1, abi.s2, locals(e0: u64), align 16
             r_s1 := a0
+        // @loc sim_kernel.hydro:1019
             r_s2 = 0
+        // @loc sim_kernel.hydro:1020
             r_s0 = 0
+        // @loc sim_kernel.hydro:1021
             .L104:
             if r_s0 >=u 32 then
                 goto .L105
             end
+        // @loc sim_kernel.hydro:1022
             t0 := r_s1
             t1 = 18528
             t0 += t1
@@ -6909,6 +7559,7 @@ sim_next_deadline_ns:
             t0 += t1
             t0 = mem32[t0]
             if t0 ~= 0 then
+        // @loc sim_kernel.hydro:1023
             if r_s2 == 0 then
                 goto .L107
             end
@@ -6926,6 +7577,7 @@ sim_next_deadline_ns:
                 goto .L106
             end
             .L107:
+        // @loc sim_kernel.hydro:1024
             t0 := r_s1
             t1 = 18528
             t0 += t1
@@ -6939,15 +7591,19 @@ sim_next_deadline_ns:
             r_s2 := t0
             .L106:
             end
+        // @loc sim_kernel.hydro:1027
             r_s0 += 1
             r_s0:32 := r_s0:32
             goto .L104
             .L105:
+        // @loc sim_kernel.hydro:1029
             r_s0 = 0
+        // @loc sim_kernel.hydro:1030
             .L108:
             if r_s0 >=u 8 then
                 goto .L109
             end
+        // @loc sim_kernel.hydro:1031
             t0 := r_s1
             t1 = 21344
             t0 += t1
@@ -6959,6 +7615,7 @@ sim_next_deadline_ns:
             t0 += t1
             t0 = mem32[t0]
             if t0 ~= 0 then
+        // @loc sim_kernel.hydro:1032
             if r_s2 == 0 then
                 goto .L111
             end
@@ -6976,6 +7633,7 @@ sim_next_deadline_ns:
                 goto .L110
             end
             .L111:
+        // @loc sim_kernel.hydro:1033
             t0 := r_s1
             t1 = 21344
             t0 += t1
@@ -6989,10 +7647,12 @@ sim_next_deadline_ns:
             r_s2 := t0
             .L110:
             end
+        // @loc sim_kernel.hydro:1036
             r_s0 += 1
             r_s0:32 := r_s0:32
             goto .L108
             .L109:
+        // @loc sim_kernel.hydro:1038
             t0 = mem32[r_s1 + 592]
             if t0 == 0 then
                 goto .L112
@@ -7001,6 +7661,7 @@ sim_next_deadline_ns:
             if t0 == 0 then
                 goto .L112
             end
+        // @loc sim_kernel.hydro:1039
             if r_s2 == 0 then
                 goto .L114
             end
@@ -7009,10 +7670,12 @@ sim_next_deadline_ns:
                 goto .L113
             end
             .L114:
+        // @loc sim_kernel.hydro:1040
             t0 = mem64[r_s1 + 22024]
             r_s2 := t0
             .L113:
             .L112:
+        // @loc sim_kernel.hydro:1043
             t0 := r_s2
             r0 := t0
         .ret:
@@ -7020,6 +7683,10 @@ sim_next_deadline_ns:
         ret
     end
 
+// @hydro-local sim_count_open_handles sk *SimKernel sim_kernel.hydro 1050 1 2 0 8 7
+// @hydro-local sim_count_open_handles c u32 sim_kernel.hydro 1051 1 1 0 4 6
+// @hydro-local sim_count_open_handles i u32 sim_kernel.hydro 1052 1 0 0 4 6
+// @loc sim_kernel.hydro:1050
 align 4
 sim_count_open_handles:
     do
@@ -7029,12 +7696,16 @@ sim_count_open_handles:
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
         frame save abi.s0, abi.s1, abi.s2, locals(e0: u64), align 16
             r_s2 := a0
+        // @loc sim_kernel.hydro:1051
             r_s1 = 0
+        // @loc sim_kernel.hydro:1052
             r_s0 = 0
+        // @loc sim_kernel.hydro:1053
             .L115:
             if r_s0 >=u 128 then
                 goto .L116
             end
+        // @loc sim_kernel.hydro:1054
             t0 := r_s2
             t0 += 3936
             mem64[stack + frame.e0] = t0
@@ -7048,10 +7719,12 @@ sim_count_open_handles:
             r_s1 += 1
             r_s1:32 := r_s1:32
             end
+        // @loc sim_kernel.hydro:1055
             r_s0 += 1
             r_s0:32 := r_s0:32
             goto .L115
             .L116:
+        // @loc sim_kernel.hydro:1057
             t0 := r_s1
             r0 := t0
         .ret:
@@ -7059,6 +7732,10 @@ sim_count_open_handles:
         ret
     end
 
+// @hydro-local sim_count_live_vmos sk *SimKernel sim_kernel.hydro 1060 1 2 0 8 7
+// @hydro-local sim_count_live_vmos c u32 sim_kernel.hydro 1061 1 1 0 4 6
+// @hydro-local sim_count_live_vmos i u32 sim_kernel.hydro 1062 1 0 0 4 6
+// @loc sim_kernel.hydro:1060
 align 4
 sim_count_live_vmos:
     do
@@ -7068,12 +7745,16 @@ sim_count_live_vmos:
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
         frame save abi.s0, abi.s1, abi.s2, locals(e0: u64), align 16
             r_s2 := a0
+        // @loc sim_kernel.hydro:1061
             r_s1 = 0
+        // @loc sim_kernel.hydro:1062
             r_s0 = 0
+        // @loc sim_kernel.hydro:1063
             .L117:
             if r_s0 >=u 96 then
                 goto .L118
             end
+        // @loc sim_kernel.hydro:1064
             t0 := r_s2
             t1 = 7008
             t0 += t1
@@ -7088,10 +7769,12 @@ sim_count_live_vmos:
             r_s1 += 1
             r_s1:32 := r_s1:32
             end
+        // @loc sim_kernel.hydro:1065
             r_s0 += 1
             r_s0:32 := r_s0:32
             goto .L117
             .L118:
+        // @loc sim_kernel.hydro:1067
             t0 := r_s1
             r0 := t0
         .ret:
@@ -7099,6 +7782,10 @@ sim_count_live_vmos:
         ret
     end
 
+// @hydro-local sim_count_live_vmo_bytes sk *SimKernel sim_kernel.hydro 1070 1 2 0 8 7
+// @hydro-local sim_count_live_vmo_bytes total u64 sim_kernel.hydro 1071 1 1 0 8 6
+// @hydro-local sim_count_live_vmo_bytes i u32 sim_kernel.hydro 1072 1 0 0 4 6
+// @loc sim_kernel.hydro:1070
 align 4
 sim_count_live_vmo_bytes:
     do
@@ -7108,12 +7795,16 @@ sim_count_live_vmo_bytes:
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
         frame save abi.s0, abi.s1, abi.s2, locals(e0: u64), align 16
             r_s2 := a0
+        // @loc sim_kernel.hydro:1071
             r_s1 = 0
+        // @loc sim_kernel.hydro:1072
             r_s0 = 0
+        // @loc sim_kernel.hydro:1073
             .L119:
             if r_s0 >=u 96 then
                 goto .L120
             end
+        // @loc sim_kernel.hydro:1074
             t0 := r_s2
             t1 = 7008
             t0 += t1
@@ -7137,10 +7828,12 @@ sim_count_live_vmo_bytes:
             t0 = mem64[t0 + 8]
             r_s1 += t0
             end
+        // @loc sim_kernel.hydro:1075
             r_s0 += 1
             r_s0:32 := r_s0:32
             goto .L119
             .L120:
+        // @loc sim_kernel.hydro:1077
             t0 := r_s1
             r0 := t0
         .ret:
@@ -7148,6 +7841,10 @@ sim_count_live_vmo_bytes:
         ret
     end
 
+// @hydro-local sim_count_live_backings sk *SimKernel sim_kernel.hydro 1080 1 2 0 8 7
+// @hydro-local sim_count_live_backings c u32 sim_kernel.hydro 1081 1 1 0 4 6
+// @hydro-local sim_count_live_backings i u32 sim_kernel.hydro 1082 1 0 0 4 6
+// @loc sim_kernel.hydro:1080
 align 4
 sim_count_live_backings:
     do
@@ -7157,12 +7854,16 @@ sim_count_live_backings:
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
         frame save abi.s0, abi.s1, abi.s2, locals(e0: u64), align 16
             r_s2 := a0
+        // @loc sim_kernel.hydro:1081
             r_s1 = 0
+        // @loc sim_kernel.hydro:1082
             r_s0 = 0
+        // @loc sim_kernel.hydro:1083
             .L121:
             if r_s0 >=u 32 then
                 goto .L122
             end
+        // @loc sim_kernel.hydro:1084
             t0 := r_s2
             t1 = 19552
             t0 += t1
@@ -7177,10 +7878,12 @@ sim_count_live_backings:
             r_s1 += 1
             r_s1:32 := r_s1:32
             end
+        // @loc sim_kernel.hydro:1085
             r_s0 += 1
             r_s0:32 := r_s0:32
             goto .L121
             .L122:
+        // @loc sim_kernel.hydro:1087
             t0 := r_s1
             r0 := t0
         .ret:
@@ -7188,6 +7891,10 @@ sim_count_live_backings:
         ret
     end
 
+// @hydro-local sim_count_live_timers sk *SimKernel sim_kernel.hydro 1090 1 2 0 8 7
+// @hydro-local sim_count_live_timers c u32 sim_kernel.hydro 1091 1 1 0 4 6
+// @hydro-local sim_count_live_timers i u32 sim_kernel.hydro 1092 1 0 0 4 6
+// @loc sim_kernel.hydro:1090
 align 4
 sim_count_live_timers:
     do
@@ -7197,12 +7904,16 @@ sim_count_live_timers:
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
         frame save abi.s0, abi.s1, abi.s2, locals(e0: u64), align 16
             r_s2 := a0
+        // @loc sim_kernel.hydro:1091
             r_s1 = 0
+        // @loc sim_kernel.hydro:1092
             r_s0 = 0
+        // @loc sim_kernel.hydro:1093
             .L123:
             if r_s0 >=u 32 then
                 goto .L124
             end
+        // @loc sim_kernel.hydro:1094
             t0 := r_s2
             t1 = 18528
             t0 += t1
@@ -7217,10 +7928,12 @@ sim_count_live_timers:
             r_s1 += 1
             r_s1:32 := r_s1:32
             end
+        // @loc sim_kernel.hydro:1095
             r_s0 += 1
             r_s0:32 := r_s0:32
             goto .L123
             .L124:
+        // @loc sim_kernel.hydro:1097
             t0 := r_s1
             r0 := t0
         .ret:
@@ -7228,6 +7941,11 @@ sim_count_live_timers:
         ret
     end
 
+// @hydro-local sim_count_timers_for_key sk *SimKernel sim_kernel.hydro 1100 1 2 0 8 7
+// @hydro-local sim_count_timers_for_key user_key u64 sim_kernel.hydro 1100 1 3 0 8 7
+// @hydro-local sim_count_timers_for_key c u32 sim_kernel.hydro 1101 1 1 0 4 6
+// @hydro-local sim_count_timers_for_key i u32 sim_kernel.hydro 1102 1 0 0 4 6
+// @loc sim_kernel.hydro:1100
 align 4
 sim_count_timers_for_key:
     do
@@ -7238,12 +7956,16 @@ sim_count_timers_for_key:
         frame save abi.s0, abi.s1, abi.s2, abi.s3, locals(e0: u64), align 16
             r_s2 := a0
             r_s3 := a1
+        // @loc sim_kernel.hydro:1101
             r_s1 = 0
+        // @loc sim_kernel.hydro:1102
             r_s0 = 0
+        // @loc sim_kernel.hydro:1103
             .L125:
             if r_s0 >=u 32 then
                 goto .L126
             end
+        // @loc sim_kernel.hydro:1104
             t0 := r_s2
             t1 = 18528
             t0 += t1
@@ -7273,10 +7995,12 @@ sim_count_timers_for_key:
             r_s1 += 1
             r_s1:32 := r_s1:32
             .L127:
+        // @loc sim_kernel.hydro:1105
             r_s0 += 1
             r_s0:32 := r_s0:32
             goto .L125
             .L126:
+        // @loc sim_kernel.hydro:1107
             t0 := r_s1
             r0 := t0
         .ret:
@@ -7284,6 +8008,11 @@ sim_count_timers_for_key:
         ret
     end
 
+// @hydro-local sim_count_inflight_io sk *SimKernel sim_kernel.hydro 1110 1 2 0 8 7
+// @hydro-local sim_count_inflight_io out_idx u32 sim_kernel.hydro 1110 1 3 0 4 7
+// @hydro-local sim_count_inflight_io c u32 sim_kernel.hydro 1111 1 1 0 4 6
+// @hydro-local sim_count_inflight_io i u32 sim_kernel.hydro 1112 1 0 0 4 6
+// @loc sim_kernel.hydro:1110
 align 4
 sim_count_inflight_io:
     do
@@ -7295,12 +8024,16 @@ sim_count_inflight_io:
             r_s2 := a0
             r_s3 := a1
             r_s3:32 := r_s3:32
+        // @loc sim_kernel.hydro:1111
             r_s1 = 0
+        // @loc sim_kernel.hydro:1112
             r_s0 = 0
+        // @loc sim_kernel.hydro:1113
             .L128:
             if r_s0 >=u 8 then
                 goto .L129
             end
+        // @loc sim_kernel.hydro:1114
             t0 := r_s2
             t1 = 21344
             t0 += t1
@@ -7330,10 +8063,12 @@ sim_count_inflight_io:
             r_s1 += 1
             r_s1:32 := r_s1:32
             .L130:
+        // @loc sim_kernel.hydro:1115
             r_s0 += 1
             r_s0:32 := r_s0:32
             goto .L128
             .L129:
+        // @loc sim_kernel.hydro:1117
             t0 := r_s1
             r0 := t0
         .ret:
@@ -7341,6 +8076,10 @@ sim_count_inflight_io:
         ret
     end
 
+// @hydro-local check_tick_fuel sk *SimKernel sim_kernel.hydro 1124 1 0 0 8 7
+// @hydro-local check_tick_fuel sys_num u32 sim_kernel.hydro 1124 1 1 0 4 7
+// @hydro-local check_tick_fuel over_cap bool sim_kernel.hydro 1127 1 2 0 1 6
+// @loc sim_kernel.hydro:1124
 align 4
 check_tick_fuel:
     do
@@ -7352,13 +8091,16 @@ check_tick_fuel:
             r_s0 := a0
             r_s1 := a1
             r_s1:32 := r_s1:32
+        // @loc sim_kernel.hydro:1125
             t0 = mem32[r_s0 + 616]
             t0 += 1
             t0:32 := t0:32
             mem32[r_s0 + 616] = t0
+        // @loc sim_kernel.hydro:1126
             t0 = mem64[r_s0 + 624]
             t0 += 1
             mem64[r_s0 + 624] = t0
+        // @loc sim_kernel.hydro:1127
             t0 := r_s0
             t1 = 21740
             t0 += t1
@@ -7387,6 +8129,7 @@ check_tick_fuel:
             end
             .L131:
             r_s2 := t0
+        // @loc sim_kernel.hydro:1128
             t0 = mem32[r_s0 + 616]
             t1 = 16384
             if t0 >u t1 then
@@ -7396,19 +8139,25 @@ check_tick_fuel:
                 goto .L132
             end
             .L133:
+        // @loc sim_kernel.hydro:1129
             t0 = 1
             mem32[r_s0 + 672] = t0
+        // @loc sim_kernel.hydro:1130
             t0 := r_s1
             mem32[r_s0 + 676] = t0
+        // @loc sim_kernel.hydro:1131
             t0 = mem64[r_s0 + 624]
             mem64[r_s0 + 680] = t0
+        // @loc sim_kernel.hydro:1132
             t0 = 0
             mem32[r_s0 + 592] = t0
+        // @loc sim_kernel.hydro:1133
             t0 := r_s0
             t1 = 21732
             t0 += t1
             t0 = mem32[t0]
             if t0 ~= 0 then
+        // @loc sim_kernel.hydro:1134
             t0 := r_s0
             t1 = 21736
             t0 += t1
@@ -7416,10 +8165,12 @@ check_tick_fuel:
             t0 = 3
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:1135
             t0 = 0
             r0 := t0
             goto .ret
             end
+        // @loc sim_kernel.hydro:1137
             t0 := r_s0
             t0 += 256
             mem64[stack + frame.e0] = t0
@@ -7434,10 +8185,12 @@ check_tick_fuel:
             t0 += t1
             a1 := t0
             invoke vabi.coro_switch
+        // @loc sim_kernel.hydro:1138
             t0 = 0
             r0 := t0
             goto .ret
             .L132:
+        // @loc sim_kernel.hydro:1140
             t0 = 1
             r0 := t0
         .ret:
@@ -7445,6 +8198,8 @@ check_tick_fuel:
         ret
     end
 
+// @hydro-local sim_clock_mono sk *SimKernel sim_kernel.hydro 1143 1 0 0 8 7
+// @loc sim_kernel.hydro:1143
 align 4
 sim_clock_mono:
     do
@@ -7454,15 +8209,18 @@ sim_clock_mono:
         let r_s0 @ abi.s0
         frame save abi.lr, abi.s0, locals(e0: u64), align 16
             r_s0 := a0
+        // @loc sim_kernel.hydro:1144
             a0 := r_s0
             t0 = 3
             t0:32 := t0:32
             a1 := t0
             invoke check_tick_fuel
             t0 := r0
+        // @loc sim_kernel.hydro:1146
             t0 = mem64[r_s0 + 544]
             t0 += 100
             mem64[r_s0 + 544] = t0
+        // @loc sim_kernel.hydro:1147
             a0 := r_s0
             invoke guest_mono_ns
         .ret:
@@ -7470,6 +8228,8 @@ sim_clock_mono:
         ret
     end
 
+// @hydro-local sim_clock_rt sk *SimKernel sim_kernel.hydro 1150 1 0 0 8 7
+// @loc sim_kernel.hydro:1150
 align 4
 sim_clock_rt:
     do
@@ -7477,21 +8237,20 @@ sim_clock_rt:
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0
-        frame save abi.lr, abi.s0, locals(e0: u64), align 16
+        frame save abi.lr, abi.s0, align 16
             r_s0 := a0
+        // @loc sim_kernel.hydro:1151
             a0 := r_s0
             t0 = 4
             t0:32 := t0:32
             a1 := t0
             invoke check_tick_fuel
             t0 := r0
-            movi @t0, 1797000000000000000
-            mem64[stack + frame.e0] = t0
+        // @loc sim_kernel.hydro:1152
             a0 := r_s0
             invoke guest_mono_ns
             t0 := r0
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
+            movi @t1, 1797000000000000000
             t0 += t1
             r0 := t0
         .ret:
@@ -7499,6 +8258,189 @@ sim_clock_rt:
         ret
     end
 
+// @hydro-local sim_dispatch_syscall sk *SimKernel sim_kernel.hydro 1155 1 0 0 8 7
+// @hydro-local sim_dispatch_syscall f *vhooks.SyscallFrame sim_kernel.hydro 1155 1 1 0 8 7
+// @hydro-local sim_dispatch_syscall sn u32 sim_kernel.hydro 1156 0 0 0 4 2
+// @hydro-local sim_dispatch_syscall psl i32 sim_kernel.hydro 1162 0 0 8 4 2
+// @hydro-local sim_dispatch_syscall cap64 u64 sim_kernel.hydro 1179 0 0 16 8 2
+// @hydro-local sim_dispatch_syscall cap u32 sim_kernel.hydro 1181 0 0 24 4 2
+// @hydro-local sim_dispatch_syscall dline u64 sim_kernel.hydro 1185 0 0 32 8 2
+// @hydro-local sim_dispatch_syscall host_dl u64 sim_kernel.hydro 1186 0 0 40 8 2
+// @hydro-local sim_dispatch_syscall ready_now u32 sim_kernel.hydro 1191 0 0 48 4 2
+// @hydro-local sim_dispatch_syscall gnow u64 sim_kernel.hydro 1201 0 0 56 8 2
+// @hydro-local sim_dispatch_syscall delta u64 sim_kernel.hydro 1211 0 0 64 8 2
+// @hydro-local sim_dispatch_syscall sl i32 sim_kernel.hydro 1263 0 0 72 4 2
+// @hydro-local sim_dispatch_syscall sl i32 sim_kernel.hydro 1271 0 0 80 4 2
+// @hydro-local sim_dispatch_syscall s u32 sim_kernel.hydro 1274 0 0 88 4 2
+// @hydro-local sim_dispatch_syscall mask u32 sim_kernel.hydro 1275 0 0 96 4 2
+// @hydro-local sim_dispatch_syscall new_r u32 sim_kernel.hydro 1277 0 0 104 4 2
+// @hydro-local sim_dispatch_syscall nh u64 sim_kernel.hydro 1278 0 0 112 8 2
+// @hydro-local sim_dispatch_syscall ot u32 sim_kernel.hydro 1280 0 0 120 4 2
+// @hydro-local sim_dispatch_syscall oi u32 sim_kernel.hydro 1281 0 0 128 4 2
+// @hydro-local sim_dispatch_syscall sl i32 sim_kernel.hydro 1292 0 0 136 4 2
+// @hydro-local sim_dispatch_syscall s u32 sim_kernel.hydro 1295 0 0 144 4 2
+// @hydro-local sim_dispatch_syscall dst *u8 sim_kernel.hydro 1306 0 0 152 8 2
+// @hydro-local sim_dispatch_syscall len u64 sim_kernel.hydro 1307 0 0 160 8 2
+// @hydro-local sim_dispatch_syscall k u64 sim_kernel.hydro 1309 0 0 168 8 2
+// @hydro-local sim_dispatch_syscall jsl i32 sim_kernel.hydro 1317 0 0 176 4 2
+// @hydro-local sim_dispatch_syscall jid u32 sim_kernel.hydro 1319 0 0 184 4 2
+// @hydro-local sim_dispatch_syscall jh u64 sim_kernel.hydro 1321 0 0 192 8 2
+// @hydro-local sim_dispatch_syscall jsl i32 sim_kernel.hydro 1326 0 0 200 4 2
+// @hydro-local sim_dispatch_syscall qd const*st.JobQuotaDesc sim_kernel.hydro 1328 0 0 208 8 2
+// @hydro-local sim_dispatch_syscall sp_sl i32 sim_kernel.hydro 1358 0 0 216 4 2
+// @hydro-local sim_dispatch_syscall ri u32 sim_kernel.hydro 1361 0 0 224 4 2
+// @hydro-local sim_dispatch_syscall alloc u64 sim_kernel.hydro 1364 0 0 232 8 2
+// @hydro-local sim_dispatch_syscall va u64 sim_kernel.hydro 1365 0 0 240 8 2
+// @hydro-local sim_dispatch_syscall sp_sl i32 sim_kernel.hydro 1378 0 0 248 4 2
+// @hydro-local sim_dispatch_syscall prot u32 sim_kernel.hydro 1380 0 0 256 4 2
+// @hydro-local sim_dispatch_syscall va u64 sim_kernel.hydro 1385 0 0 264 8 2
+// @hydro-local sim_dispatch_syscall ri u32 sim_kernel.hydro 1386 0 0 272 4 2
+// @hydro-local sim_dispatch_syscall off u64 sim_kernel.hydro 1389 0 0 280 8 2
+// @hydro-local sim_dispatch_syscall job_sl i32 sim_kernel.hydro 1402 0 0 288 4 2
+// @hydro-local sim_dispatch_syscall vidx i32 sim_kernel.hydro 1416 0 0 296 4 2
+// @hydro-local sim_dispatch_syscall vh u64 sim_kernel.hydro 1418 0 0 304 8 2
+// @hydro-local sim_dispatch_syscall sl i32 sim_kernel.hydro 1428 0 0 312 4 2
+// @hydro-local sim_dispatch_syscall vidx u32 sim_kernel.hydro 1430 0 0 320 4 2
+// @hydro-local sim_dispatch_syscall sp_sl i32 sim_kernel.hydro 1435 0 0 328 4 2
+// @hydro-local sim_dispatch_syscall vm_sl i32 sim_kernel.hydro 1436 0 0 336 4 2
+// @hydro-local sim_dispatch_syscall prot u32 sim_kernel.hydro 1437 0 0 344 4 2
+// @hydro-local sim_dispatch_syscall s u32 sim_kernel.hydro 1449 0 0 352 4 2
+// @hydro-local sim_dispatch_syscall vidx u32 sim_kernel.hydro 1450 0 0 360 4 2
+// @hydro-local sim_dispatch_syscall va u64 sim_kernel.hydro 1470 0 0 368 8 2
+// @hydro-local sim_dispatch_syscall i u32 sim_kernel.hydro 1471 1 3 0 4 6
+// @hydro-local sim_dispatch_syscall b u32 sim_kernel.hydro 1475 1 4 0 4 6
+// @hydro-local sim_dispatch_syscall ph u64 sim_kernel.hydro 1510 0 0 376 8 2
+// @hydro-local sim_dispatch_syscall psl i32 sim_kernel.hydro 1516 0 0 384 4 2
+// @hydro-local sim_dispatch_syscall sl i32 sim_kernel.hydro 1518 0 0 392 4 2
+// @hydro-local sim_dispatch_syscall ot u32 sim_kernel.hydro 1520 0 0 400 4 2
+// @hydro-local sim_dispatch_syscall oi u32 sim_kernel.hydro 1521 0 0 408 4 2
+// @hydro-local sim_dispatch_syscall sigs u32 sim_kernel.hydro 1522 0 0 416 4 2
+// @hydro-local sim_dispatch_syscall ukey u64 sim_kernel.hydro 1523 0 0 424 8 2
+// @hydro-local sim_dispatch_syscall flg u32 sim_kernel.hydro 1524 0 0 432 4 2
+// @hydro-local sim_dispatch_syscall i u32 sim_kernel.hydro 1527 0 0 440 4 2
+// @hydro-local sim_dispatch_syscall psl i32 sim_kernel.hydro 1553 0 0 448 4 2
+// @hydro-local sim_dispatch_syscall gnow u64 sim_kernel.hydro 1555 0 0 456 8 2
+// @hydro-local sim_dispatch_syscall deadline u64 sim_kernel.hydro 1556 0 0 464 8 2
+// @hydro-local sim_dispatch_syscall delta u64 sim_kernel.hydro 1558 0 0 472 8 2
+// @hydro-local sim_dispatch_syscall ukey u64 sim_kernel.hydro 1565 0 0 480 8 2
+// @hydro-local sim_dispatch_syscall i u32 sim_kernel.hydro 1566 0 0 488 4 2
+// @hydro-local sim_dispatch_syscall rid u64 sim_kernel.hydro 1569 0 0 496 8 2
+// @hydro-local sim_dispatch_syscall psl i32 sim_kernel.hydro 1584 0 0 504 4 2
+// @hydro-local sim_dispatch_syscall rid u64 sim_kernel.hydro 1586 0 0 512 8 2
+// @hydro-local sim_dispatch_syscall i u32 sim_kernel.hydro 1587 0 0 520 4 2
+// @hydro-local sim_dispatch_syscall psl i32 sim_kernel.hydro 1598 0 0 528 4 2
+// @hydro-local sim_dispatch_syscall sqes const*ipc.IoSubmitEntry sim_kernel.hydro 1600 0 0 536 8 2
+// @hydro-local sim_dispatch_syscall cnt u32 sim_kernel.hydro 1601 0 0 544 4 2
+// @hydro-local sim_dispatch_syscall submitted u32 sim_kernel.hydro 1606 0 0 552 4 2
+// @hydro-local sim_dispatch_syscall k u32 sim_kernel.hydro 1607 0 0 560 4 2
+// @hydro-local sim_dispatch_syscall sqe const*ipc.IoSubmitEntry sim_kernel.hydro 1609 0 0 568 8 2
+// @hydro-local sim_dispatch_syscall preq const*devt.PresentReq sim_kernel.hydro 1611 0 0 576 8 2
+// @hydro-local sim_dispatch_syscall bid u64 sim_kernel.hydro 1612 0 0 584 8 2
+// @hydro-local sim_dispatch_syscall pid u64 sim_kernel.hydro 1613 0 0 592 8 2
+// @hydro-local sim_dispatch_syscall out_idx u32 sim_kernel.hydro 1614 0 0 600 4 2
+// @hydro-local sim_dispatch_syscall found_b bool sim_kernel.hydro 1622 0 0 608 1 2
+// @hydro-local sim_dispatch_syscall b u32 sim_kernel.hydro 1623 0 0 616 4 2
+// @hydro-local sim_dispatch_syscall delay_ms u64 sim_kernel.hydro 1637 0 0 624 8 2
+// @hydro-local sim_dispatch_syscall j u32 sim_kernel.hydro 1641 1 2 0 4 6
+// @hydro-local sim_dispatch_syscall jsl i32 sim_kernel.hydro 1663 0 0 632 4 2
+// @hydro-local sim_dispatch_syscall cidx_i i32 sim_kernel.hydro 1669 0 0 640 4 2
+// @hydro-local sim_dispatch_syscall ci u32 sim_kernel.hydro 1671 0 0 648 4 2
+// @hydro-local sim_dispatch_syscall h0 u64 sim_kernel.hydro 1672 0 0 656 8 2
+// @hydro-local sim_dispatch_syscall h1 u64 sim_kernel.hydro 1674 0 0 664 8 2
+// @hydro-local sim_dispatch_syscall outp *u64 sim_kernel.hydro 1682 0 0 672 8 2
+// @hydro-local sim_dispatch_syscall sl i32 sim_kernel.hydro 1688 0 0 680 4 2
+// @hydro-local sim_dispatch_syscall raw_ci u32 sim_kernel.hydro 1691 0 0 688 4 2
+// @hydro-local sim_dispatch_syscall cidx u32 sim_kernel.hydro 1692 0 0 696 4 2
+// @hydro-local sim_dispatch_syscall side u32 sim_kernel.hydro 1693 0 0 704 4 2
+// @hydro-local sim_dispatch_syscall desc const*ipc.ChanMsgDesc sim_kernel.hydro 1700 0 0 712 8 2
+// @hydro-local sim_dispatch_syscall d *ChanDir sim_kernel.hydro 1705 0 0 720 8 2
+// @hydro-local sim_dispatch_syscall hslots [2]u32 sim_kernel.hydro 1710 0 0 728 8 2
+// @hydro-local sim_dispatch_syscall hi u32 sim_kernel.hydro 1711 0 0 736 4 2
+// @hydro-local sim_dispatch_syscall gr const*st.HandleGrant sim_kernel.hydro 1713 0 0 744 8 2
+// @hydro-local sim_dispatch_syscall hsl i32 sim_kernel.hydro 1714 0 0 752 4 2
+// @hydro-local sim_dispatch_syscall slot u32 sim_kernel.hydro 1720 0 0 760 4 2
+// @hydro-local sim_dispatch_syscall gr const*st.HandleGrant sim_kernel.hydro 1728 0 0 768 8 2
+// @hydro-local sim_dispatch_syscall hs u32 sim_kernel.hydro 1729 0 0 776 4 2
+// @hydro-local sim_dispatch_syscall ot u32 sim_kernel.hydro 1730 0 0 784 4 2
+// @hydro-local sim_dispatch_syscall oi u32 sim_kernel.hydro 1731 0 0 792 4 2
+// @hydro-local sim_dispatch_syscall gr const*st.HandleGrant sim_kernel.hydro 1747 0 0 800 8 2
+// @hydro-local sim_dispatch_syscall sl i32 sim_kernel.hydro 1760 0 0 808 4 2
+// @hydro-local sim_dispatch_syscall raw_ci u32 sim_kernel.hydro 1763 0 0 816 4 2
+// @hydro-local sim_dispatch_syscall cidx u32 sim_kernel.hydro 1764 0 0 824 4 2
+// @hydro-local sim_dispatch_syscall side u32 sim_kernel.hydro 1765 0 0 832 4 2
+// @hydro-local sim_dispatch_syscall d *ChanDir sim_kernel.hydro 1766 0 0 840 8 2
+// @hydro-local sim_dispatch_syscall desc const*ipc.ChanMsgDesc sim_kernel.hydro 1776 0 0 848 8 2
+// @hydro-local sim_dispatch_syscall slot u32 sim_kernel.hydro 1778 0 0 856 4 2
+// @hydro-local sim_dispatch_syscall mlen u32 sim_kernel.hydro 1779 0 0 864 4 2
+// @hydro-local sim_dispatch_syscall hc u32 sim_kernel.hydro 1784 0 0 872 4 2
+// @hydro-local sim_dispatch_syscall hts [2]u32 sim_kernel.hydro 1786 0 0 880 8 2
+// @hydro-local sim_dispatch_syscall his [2]u32 sim_kernel.hydro 1787 0 0 888 8 2
+// @hydro-local sim_dispatch_syscall hrs [2]u32 sim_kernel.hydro 1788 0 0 896 8 2
+// @hydro-local sim_dispatch_syscall hi u32 sim_kernel.hydro 1789 0 0 904 4 2
+// @hydro-local sim_dispatch_syscall hrec u32 sim_kernel.hydro 1798 0 0 912 4 2
+// @hydro-local sim_dispatch_syscall nh u64 sim_kernel.hydro 1802 0 0 920 8 2
+// @hydro-local sim_dispatch_syscall hp *u64 sim_kernel.hydro 1804 0 0 928 8 2
+// @hydro-local sim_dispatch_syscall jsl i32 sim_kernel.hydro 1819 0 0 936 4 2
+// @hydro-local sim_dispatch_syscall sidx_i i32 sim_kernel.hydro 1822 0 0 944 4 2
+// @hydro-local sim_dispatch_syscall si u32 sim_kernel.hydro 1824 0 0 952 4 2
+// @hydro-local sim_dispatch_syscall h0 u64 sim_kernel.hydro 1825 0 0 960 8 2
+// @hydro-local sim_dispatch_syscall h1 u64 sim_kernel.hydro 1827 0 0 968 8 2
+// @hydro-local sim_dispatch_syscall outp *u64 sim_kernel.hydro 1835 0 0 976 8 2
+// @hydro-local sim_dispatch_syscall sl i32 sim_kernel.hydro 1841 0 0 984 4 2
+// @hydro-local sim_dispatch_syscall flg u32 sim_kernel.hydro 1843 0 0 992 4 2
+// @hydro-local sim_dispatch_syscall sl i32 sim_kernel.hydro 1851 0 0 1000 4 2
+// @hydro-local sim_dispatch_syscall raw_si u32 sim_kernel.hydro 1853 0 0 1008 4 2
+// @hydro-local sim_dispatch_syscall sidx u32 sim_kernel.hydro 1854 0 0 1016 4 2
+// @hydro-local sim_dispatch_syscall side u32 sim_kernel.hydro 1855 0 0 1024 4 2
+// @hydro-local sim_dispatch_syscall src const*u8 sim_kernel.hydro 1862 0 0 1032 8 2
+// @hydro-local sim_dispatch_syscall free_sp u32 sim_kernel.hydro 1864 0 0 1040 4 2
+// @hydro-local sim_dispatch_syscall n u32 sim_kernel.hydro 1866 0 0 1048 4 2
+// @hydro-local sim_dispatch_syscall buf *u8 sim_kernel.hydro 1871 0 0 1056 8 2
+// @hydro-local sim_dispatch_syscall k u32 sim_kernel.hydro 1872 0 0 1064 4 2
+// @hydro-local sim_dispatch_syscall free_sp u32 sim_kernel.hydro 1882 0 0 1072 4 2
+// @hydro-local sim_dispatch_syscall n u32 sim_kernel.hydro 1884 0 0 1080 4 2
+// @hydro-local sim_dispatch_syscall buf *u8 sim_kernel.hydro 1886 0 0 1088 8 2
+// @hydro-local sim_dispatch_syscall k u32 sim_kernel.hydro 1887 0 0 1096 4 2
+// @hydro-local sim_dispatch_syscall sl i32 sim_kernel.hydro 1898 0 0 1104 4 2
+// @hydro-local sim_dispatch_syscall raw_si u32 sim_kernel.hydro 1900 0 0 1112 4 2
+// @hydro-local sim_dispatch_syscall sidx u32 sim_kernel.hydro 1901 0 0 1120 4 2
+// @hydro-local sim_dispatch_syscall side u32 sim_kernel.hydro 1902 0 0 1128 4 2
+// @hydro-local sim_dispatch_syscall dst *u8 sim_kernel.hydro 1903 0 0 1136 8 2
+// @hydro-local sim_dispatch_syscall n u32 sim_kernel.hydro 1914 0 0 1144 4 2
+// @hydro-local sim_dispatch_syscall buf const*u8 sim_kernel.hydro 1916 0 0 1152 8 2
+// @hydro-local sim_dispatch_syscall k u32 sim_kernel.hydro 1917 0 0 1160 4 2
+// @hydro-local sim_dispatch_syscall n u32 sim_kernel.hydro 1931 0 0 1168 4 2
+// @hydro-local sim_dispatch_syscall buf const*u8 sim_kernel.hydro 1933 0 0 1176 8 2
+// @hydro-local sim_dispatch_syscall k u32 sim_kernel.hydro 1934 0 0 1184 4 2
+// @hydro-local sim_dispatch_syscall sl i32 sim_kernel.hydro 1945 0 0 1192 4 2
+// @hydro-local sim_dispatch_syscall kind u32 sim_kernel.hydro 1947 0 0 1200 4 2
+// @hydro-local sim_dispatch_syscall di *devt.DevInfo sim_kernel.hydro 1948 0 0 1208 8 2
+// @hydro-local sim_dispatch_syscall sl i32 sim_kernel.hydro 1961 0 0 1216 4 2
+// @hydro-local sim_dispatch_syscall kind u32 sim_kernel.hydro 1963 0 0 1224 4 2
+// @hydro-local sim_dispatch_syscall sl i32 sim_kernel.hydro 1969 0 0 1232 4 2
+// @hydro-local sim_dispatch_syscall kind u32 sim_kernel.hydro 1971 0 0 1240 4 2
+// @hydro-local sim_dispatch_syscall op u32 sim_kernel.hydro 1972 0 0 1248 4 2
+// @hydro-local sim_dispatch_syscall mw u32 sim_kernel.hydro 1976 0 0 1256 4 2
+// @hydro-local sim_dispatch_syscall mh u32 sim_kernel.hydro 1977 0 0 1264 4 2
+// @hydro-local sim_dispatch_syscall vsl i32 sim_kernel.hydro 1992 0 0 1272 4 2
+// @hydro-local sim_dispatch_syscall vidx u32 sim_kernel.hydro 1994 0 0 1280 4 2
+// @hydro-local sim_dispatch_syscall b u32 sim_kernel.hydro 1995 0 0 1288 4 2
+// @hydro-local sim_dispatch_syscall bid u64 sim_kernel.hydro 1998 0 0 1296 8 2
+// @hydro-local sim_dispatch_syscall bid u64 sim_kernel.hydro 2013 0 0 1304 8 2
+// @hydro-local sim_dispatch_syscall b u32 sim_kernel.hydro 2014 0 0 1312 4 2
+// @hydro-local sim_dispatch_syscall vidx u32 sim_kernel.hydro 2021 0 0 1320 4 2
+// @hydro-local sim_dispatch_syscall outp *devt.DisplayOutputInfo sim_kernel.hydro 2033 0 0 1328 8 2
+// @hydro-local sim_dispatch_syscall maxo u32 sim_kernel.hydro 2034 0 0 1336 4 2
+// @hydro-local sim_dispatch_syscall cnt u32 sim_kernel.hydro 2039 0 0 1344 4 2
+// @hydro-local sim_dispatch_syscall oi u32 sim_kernel.hydro 2041 0 0 1352 4 2
+// @hydro-local sim_dispatch_syscall o *devt.DisplayOutputInfo sim_kernel.hydro 2043 0 0 1360 8 2
+// @hydro-local sim_dispatch_syscall enable u32 sim_kernel.hydro 2059 0 0 1368 4 2
+// @hydro-local sim_dispatch_syscall dst *u8 sim_kernel.hydro 2066 0 0 1376 8 2
+// @hydro-local sim_dispatch_syscall cap_ev u32 sim_kernel.hydro 2067 0 0 1384 4 2
+// @hydro-local sim_dispatch_syscall copied u32 sim_kernel.hydro 2068 0 0 1392 4 2
+// @hydro-local sim_dispatch_syscall dp *u8 sim_kernel.hydro 2070 0 0 1400 8 2
+// @hydro-local sim_dispatch_syscall snap *u8 sim_kernel.hydro 2079 0 0 1408 8 2
+// @loc sim_kernel.hydro:1155
 align 4
 sim_dispatch_syscall:
     do
@@ -7509,13 +8451,17 @@ sim_dispatch_syscall:
         frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l2: u64, l3: u64, l4: u64, l5: u64, l6: u64, l7: u64, l8: u64, l9: u64, l10: u64, l11: u64, l12: u64, l13: u64, l14: u64, l15: u64, l16: u64, l17: u64, l18: u64, l19: u64, l20: u64, l21: u64, l22: u64, l23: u64, l24: u64, l25: u64, l26: u64, l27: u64, l28: u64, l29: u64, l30: u64, l31: u64, l32: u64, l33: u64, l34: u64, l35: u64, l36: u64, l37: u64, l38: u64, l39: u64, l40: u64, l41: u64, l42: u64, l43: u64, l44: u64, l45: u64, l46: u64, l47: u64, l48: u64, l51: u64, l52: u64, l53: u64, l54: u64, l55: u64, l56: u64, l57: u64, l58: u64, l59: u64, l60: u64, l61: u64, l62: u64, l63: u64, l64: u64, l65: u64, l66: u64, l67: u64, l68: u64, l69: u64, l70: u64, l71: u64, l72: u64, l73: u64, l74: u64, l75: u64, l76: u64, l77: u64, l78: u64, l79: u64, l80: u64, l81: u64, l82: u64, l84: u64, l85: u64, l86: u64, l87: u64, l88: u64, l89: u64, l90: u64, l91: u64, l92: u64, l93: u64, l94: u64, l95: u64, l96: u64, l97: u64, l98: u64, l99: u64, l100: u64, l101: u64, l102: u64, l103: u64, l104: u64, l105: u64, l106: u64, l107: u64, l108: u64, l109: u64, l110: u64, l111: u64, l112: u64, l113: u64, l114: u64, l115: u64, l116: u64, l117: u64, l118: u64, l119: u64, l120: u64, l121: u64, l122: u64, l123: u64, l124: u64, l125: u64, l126: u64, l127: u64, l128: u64, l129: u64, l130: u64, l131: u64, l132: u64, l133: u64, l134: u64, l135: u64, l136: u64, l137: u64, l138: u64, l139: u64, l140: u64, l141: u64, l142: u64, l143: u64, l144: u64, l145: u64, l146: u64, l147: u64, l148: u64, l149: u64, l150: u64, l151: u64, l152: u64, l153: u64, l154: u64, l155: u64, l156: u64, l157: u64, l158: u64, l159: u64, l160: u64, l161: u64, l162: u64, l163: u64, l164: u64, l165: u64, l166: u64, l167: u64, l168: u64, l169: u64, l170: u64, l171: u64, l172: u64, l173: u64, l174: u64, l175: u64, l176: u64, l177: u64, l178: u64, l179: u64, l180: u64, l181: u64, e0: u64, e1: u64, e2: u64), align 16
             r_s0 := a0
             r_s1 := a1
+        // @loc sim_kernel.hydro:1156
             t0 = mem64[r_s1]
             t0:32 := t0:32
             mem64[stack + frame.l2] = t0
+        // @loc sim_kernel.hydro:1157
             t0 = 0
             mem64[r_s1 + 56] = t0
+        // @loc sim_kernel.hydro:1158
             movi @t0, 18446744073709551600
             mem64[r_s1 + 64] = t0
+        // @loc sim_kernel.hydro:1159
             t0 := r_s0
             t1 = 21736
             t0 += t1
@@ -7523,6 +8469,7 @@ sim_dispatch_syscall:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:1161
             t0 = mem64[stack + frame.l2]
             mem64[stack + frame.e0] = t0
             t0 = 53
@@ -7530,6 +8477,7 @@ sim_dispatch_syscall:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
+        // @loc sim_kernel.hydro:1162
             a0 := r_s0
             t0 = mem64[r_s1 + 8]
             a1 := t0
@@ -7543,8 +8491,10 @@ sim_dispatch_syscall:
             t0 := r0
             t0 = sext32(t0)
             mem64[stack + frame.l3] = t0
+        // @loc sim_kernel.hydro:1163
             t0 = mem64[stack + frame.l3]
             if t0 <s 0 then
+        // @loc sim_kernel.hydro:1164
             a0 := r_s0
             a1 = mem64[stack + frame.l2]
             invoke check_tick_fuel
@@ -7552,10 +8502,13 @@ sim_dispatch_syscall:
             if t0 ~= 0 then
                 goto .L134
             end
+        // @loc sim_kernel.hydro:1165
             movi @t0, 18446744073709551601
             mem64[r_s1 + 64] = t0
+        // @loc sim_kernel.hydro:1166
             goto .ret
             .L134:
+        // @loc sim_kernel.hydro:1168
             t0 = mem64[stack + frame.l3]
             mem64[stack + frame.e0] = t0
             t0 = 2
@@ -7570,8 +8523,10 @@ sim_dispatch_syscall:
             movi @t0, 18446744073709551614
             mem64[r_s1 + 64] = t0
             end
+        // @loc sim_kernel.hydro:1169
             goto .ret
             end
+        // @loc sim_kernel.hydro:1171
             t0 = mem64[r_s1 + 16]
             if t0 == 0 then
                 goto .L136
@@ -7581,6 +8536,7 @@ sim_dispatch_syscall:
                 goto .L135
             end
             .L136:
+        // @loc sim_kernel.hydro:1172
             a0 := r_s0
             a1 = mem64[stack + frame.l2]
             invoke check_tick_fuel
@@ -7588,16 +8544,22 @@ sim_dispatch_syscall:
             if t0 ~= 0 then
                 goto .L137
             end
+        // @loc sim_kernel.hydro:1173
             movi @t0, 18446744073709551601
             mem64[r_s1 + 64] = t0
+        // @loc sim_kernel.hydro:1174
             goto .ret
             .L137:
+        // @loc sim_kernel.hydro:1176
             movi @t0, 18446744073709551615
             mem64[r_s1 + 64] = t0
+        // @loc sim_kernel.hydro:1177
             goto .ret
             .L135:
+        // @loc sim_kernel.hydro:1179
             t0 = mem64[r_s1 + 24]
             mem64[stack + frame.l4] = t0
+        // @loc sim_kernel.hydro:1180
             t0 = mem64[stack + frame.l4]
             mem64[stack + frame.e0] = t0
             t0 = 64
@@ -7607,13 +8569,17 @@ sim_dispatch_syscall:
             t0 = 64
             mem64[stack + frame.l4] = t0
             end
+        // @loc sim_kernel.hydro:1181
             t0 = mem64[stack + frame.l4]
             t0:32 := t0:32
             mem64[stack + frame.l5] = t0
+        // @loc sim_kernel.hydro:1185
             t0 = mem64[r_s1 + 32]
             mem64[stack + frame.l6] = t0
+        // @loc sim_kernel.hydro:1186
             t0 = 0
             mem64[stack + frame.l7] = t0
+        // @loc sim_kernel.hydro:1187
             t0 = mem64[stack + frame.l6]
             if t0 == 0 then
                 goto .L138
@@ -7623,19 +8589,25 @@ sim_dispatch_syscall:
             if t0 >=u t1 then
                 goto .L138
             end
+        // @loc sim_kernel.hydro:1188
             t0 = mem64[r_s1 + 16]
             mem64[r_s0 + 600] = t0
+        // @loc sim_kernel.hydro:1189
             t0 = mem64[stack + frame.l5]
             mem32[r_s0 + 608] = t0
+        // @loc sim_kernel.hydro:1190
             t0 = 0
             mem32[r_s0 + 612] = t0
+        // @loc sim_kernel.hydro:1191
             a0 := r_s0
             invoke sim_collect_ready_events
             t0 := r0
             t0:32 := t0:32
             mem64[stack + frame.l8] = t0
+        // @loc sim_kernel.hydro:1192
             t0 = mem64[stack + frame.l8]
             if t0 >u 0 then
+        // @loc sim_kernel.hydro:1193
             a0 := r_s0
             a1 = mem64[stack + frame.l2]
             invoke check_tick_fuel
@@ -7643,23 +8615,31 @@ sim_dispatch_syscall:
             if t0 ~= 0 then
                 goto .L139
             end
+        // @loc sim_kernel.hydro:1194
             movi @t0, 18446744073709551601
             mem64[r_s1 + 64] = t0
+        // @loc sim_kernel.hydro:1195
             goto .ret
             .L139:
+        // @loc sim_kernel.hydro:1197
             t0 = mem64[stack + frame.l8]
             mem64[r_s1 + 56] = t0
+        // @loc sim_kernel.hydro:1198
             t0 = 0
             mem64[r_s1 + 64] = t0
+        // @loc sim_kernel.hydro:1199
             goto .ret
             end
+        // @loc sim_kernel.hydro:1201
             a0 := r_s0
             invoke guest_mono_ns
             t0 := r0
             mem64[stack + frame.l9] = t0
+        // @loc sim_kernel.hydro:1202
             t0 = mem64[stack + frame.l9]
             t1 = mem64[stack + frame.l6]
             if t0 >=u t1 then
+        // @loc sim_kernel.hydro:1203
             a0 := r_s0
             a1 = mem64[stack + frame.l2]
             invoke check_tick_fuel
@@ -7667,20 +8647,27 @@ sim_dispatch_syscall:
             if t0 ~= 0 then
                 goto .L140
             end
+        // @loc sim_kernel.hydro:1204
             movi @t0, 18446744073709551601
             mem64[r_s1 + 64] = t0
+        // @loc sim_kernel.hydro:1205
             goto .ret
             .L140:
+        // @loc sim_kernel.hydro:1207
             t0 = 0
             mem64[r_s1 + 56] = t0
+        // @loc sim_kernel.hydro:1208
             movi @t0, 18446744073709551609
             mem64[r_s1 + 64] = t0
+        // @loc sim_kernel.hydro:1209
             goto .ret
             end
+        // @loc sim_kernel.hydro:1211
             t0 = mem64[stack + frame.l6]
             t1 = mem64[stack + frame.l9]
             t0 -= t1
             mem64[stack + frame.l10] = t0
+        // @loc sim_kernel.hydro:1212
             t0 = mem64[stack + frame.l10]
             mem64[stack + frame.e0] = t0
             movi @t0, 18446744073709551615
@@ -7692,20 +8679,25 @@ sim_dispatch_syscall:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 <=u t1 then
+        // @loc sim_kernel.hydro:1213
             t0 = mem64[r_s0 + 544]
             t1 = mem64[stack + frame.l10]
             t0 += t1
             mem64[stack + frame.l7] = t0
             end
             .L138:
+        // @loc sim_kernel.hydro:1218
             t0 = 0
             mem32[r_s0 + 616] = t0
+        // @loc sim_kernel.hydro:1219
             t0 = mem64[r_s0 + 624]
             t0 += 1
             mem64[r_s0 + 624] = t0
+        // @loc sim_kernel.hydro:1220
             t0 = mem64[r_s0 + 632]
             t0 += 1
             mem64[r_s0 + 632] = t0
+        // @loc sim_kernel.hydro:1221
             t0 := r_s0
             t1 = 21740
             t0 += t1
@@ -7724,21 +8716,28 @@ sim_dispatch_syscall:
             if t0 <=u t1 then
                 goto .L141
             end
+        // @loc sim_kernel.hydro:1222
             t0 = 1
             mem32[r_s0 + 672] = t0
+        // @loc sim_kernel.hydro:1223
             t0 = mem64[stack + frame.l2]
             mem32[r_s0 + 676] = t0
+        // @loc sim_kernel.hydro:1224
             t0 = mem64[r_s0 + 624]
             mem64[r_s0 + 680] = t0
+        // @loc sim_kernel.hydro:1225
             t0 = 0
             mem32[r_s0 + 592] = t0
+        // @loc sim_kernel.hydro:1226
             t0 = 0
             mem64[r_s0 + 22024] = t0
+        // @loc sim_kernel.hydro:1227
             t0 := r_s0
             t1 = 21732
             t0 += t1
             t0 = mem32[t0]
             if t0 ~= 0 then
+        // @loc sim_kernel.hydro:1228
             t0 := r_s0
             t1 = 21736
             t0 += t1
@@ -7746,8 +8745,10 @@ sim_dispatch_syscall:
             t0 = 3
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:1229
             goto .ret
             end
+        // @loc sim_kernel.hydro:1231
             t0 := r_s0
             t0 += 256
             mem64[stack + frame.e0] = t0
@@ -7762,23 +8763,31 @@ sim_dispatch_syscall:
             t0 += t1
             a1 := t0
             invoke vabi.coro_switch
+        // @loc sim_kernel.hydro:1232
             goto .ret
             .L141:
+        // @loc sim_kernel.hydro:1234
             t0 = 1
             mem32[r_s0 + 592] = t0
+        // @loc sim_kernel.hydro:1235
             t0 = mem64[r_s1 + 16]
             mem64[r_s0 + 600] = t0
+        // @loc sim_kernel.hydro:1236
             t0 = mem64[stack + frame.l5]
             mem32[r_s0 + 608] = t0
+        // @loc sim_kernel.hydro:1237
             t0 = 0
             mem32[r_s0 + 612] = t0
+        // @loc sim_kernel.hydro:1238
             t0 = mem64[stack + frame.l7]
             mem64[r_s0 + 22024] = t0
+        // @loc sim_kernel.hydro:1239
             t0 := r_s0
             t1 = 21732
             t0 += t1
             t0 = mem32[t0]
             if t0 ~= 0 then
+        // @loc sim_kernel.hydro:1240
             t0 := r_s0
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l2]
@@ -7793,6 +8802,7 @@ sim_dispatch_syscall:
             a1 := t0
             a0 = mem64[stack + frame.e0]
             invoke sim_trace_mix
+        // @loc sim_kernel.hydro:1241
             t0 := r_s0
             t1 = 21736
             t0 += t1
@@ -7800,8 +8810,10 @@ sim_dispatch_syscall:
             t0 = 1
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:1242
             goto .ret
             end
+        // @loc sim_kernel.hydro:1244
             t0 := r_s0
             t0 += 256
             mem64[stack + frame.e0] = t0
@@ -7816,6 +8828,7 @@ sim_dispatch_syscall:
             t0 += t1
             a1 := t0
             invoke vabi.coro_switch
+        // @loc sim_kernel.hydro:1245
             t0 = mem32[r_s0 + 612]
             if t0 ~= 0 then
                 goto .L142
@@ -7832,23 +8845,31 @@ sim_dispatch_syscall:
             if t0 <u t1 then
                 goto .L142
             end
+        // @loc sim_kernel.hydro:1246
             t0 = 0
             mem64[r_s0 + 22024] = t0
+        // @loc sim_kernel.hydro:1247
             t0 = 0
             mem64[r_s1 + 56] = t0
+        // @loc sim_kernel.hydro:1248
             movi @t0, 18446744073709551609
             mem64[r_s1 + 64] = t0
             goto .L143
             .L142:
+        // @loc sim_kernel.hydro:1250
             t0 = 0
             mem64[r_s0 + 22024] = t0
+        // @loc sim_kernel.hydro:1251
             t0 = mem32[r_s0 + 612]
             mem64[r_s1 + 56] = t0
+        // @loc sim_kernel.hydro:1252
             t0 = 0
             mem64[r_s1 + 64] = t0
             .L143:
+        // @loc sim_kernel.hydro:1254
             goto .ret
             end
+        // @loc sim_kernel.hydro:1257
             a0 := r_s0
             a1 = mem64[stack + frame.l2]
             invoke check_tick_fuel
@@ -7856,10 +8877,13 @@ sim_dispatch_syscall:
             if t0 ~= 0 then
                 goto .L144
             end
+        // @loc sim_kernel.hydro:1258
             movi @t0, 18446744073709551601
             mem64[r_s1 + 64] = t0
+        // @loc sim_kernel.hydro:1259
             goto .ret
             .L144:
+        // @loc sim_kernel.hydro:1262
             t0 = mem64[stack + frame.l2]
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -7867,6 +8891,7 @@ sim_dispatch_syscall:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
+        // @loc sim_kernel.hydro:1263
             a0 := r_s0
             t0 = mem64[r_s1 + 8]
             a1 := t0
@@ -7876,20 +8901,26 @@ sim_dispatch_syscall:
             t0 := r0
             t0 = sext32(t0)
             mem64[stack + frame.l11] = t0
+        // @loc sim_kernel.hydro:1264
             t0 = mem64[stack + frame.l11]
             if t0 <s 0 then
+        // @loc sim_kernel.hydro:1265
             movi @t0, 18446744073709551614
             mem64[r_s1 + 64] = t0
+        // @loc sim_kernel.hydro:1266
             goto .ret
             end
+        // @loc sim_kernel.hydro:1268
             a0 := r_s0
             t0 = mem64[stack + frame.l11]
             t0:32 := t0:32
             a1 := t0
             invoke handle_close_slot
+        // @loc sim_kernel.hydro:1269
             t0 = 0
             mem64[r_s1 + 64] = t0
             else
+        // @loc sim_kernel.hydro:1270
             t0 = mem64[stack + frame.l2]
             mem64[stack + frame.e0] = t0
             t0 = 1
@@ -7897,6 +8928,7 @@ sim_dispatch_syscall:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
+        // @loc sim_kernel.hydro:1271
             a0 := r_s0
             t0 = mem64[r_s1 + 8]
             a1 := t0
@@ -7908,6 +8940,7 @@ sim_dispatch_syscall:
             t0 := r0
             t0 = sext32(t0)
             mem64[stack + frame.l12] = t0
+        // @loc sim_kernel.hydro:1272
             t0 = mem64[stack + frame.l12]
             mem64[stack + frame.e0] = t0
             t0 = 2
@@ -7920,18 +8953,22 @@ sim_dispatch_syscall:
             mem64[r_s1 + 64] = t0
             goto .ret
             end
+        // @loc sim_kernel.hydro:1273
             t0 = mem64[stack + frame.l12]
             if t0 <s 0 then
             movi @t0, 18446744073709551614
             mem64[r_s1 + 64] = t0
             goto .ret
             end
+        // @loc sim_kernel.hydro:1274
             t0 = mem64[stack + frame.l12]
             t0:32 := t0:32
             mem64[stack + frame.l13] = t0
+        // @loc sim_kernel.hydro:1275
             t0 = mem64[r_s1 + 16]
             t0:32 := t0:32
             mem64[stack + frame.l14] = t0
+        // @loc sim_kernel.hydro:1276
             t0 = mem64[stack + frame.l14]
             if t0 == 0 then
             t0 := r_s0
@@ -7945,6 +8982,7 @@ sim_dispatch_syscall:
             t0 = mem32[t0 + 12]
             mem64[stack + frame.l14] = t0
             end
+        // @loc sim_kernel.hydro:1277
             t0 := r_s0
             t0 += 3936
             mem64[stack + frame.e0] = t0
@@ -7957,6 +8995,7 @@ sim_dispatch_syscall:
             t1 = mem64[stack + frame.l14]
             t0 &= t1
             mem64[stack + frame.l15] = t0
+        // @loc sim_kernel.hydro:1278
             a0 := r_s0
             t0 := r_s0
             t0 += 3936
@@ -7982,12 +9021,14 @@ sim_dispatch_syscall:
             invoke handle_alloc
             t0 := r0
             mem64[stack + frame.l16] = t0
+        // @loc sim_kernel.hydro:1279
             t0 = mem64[stack + frame.l16]
             if t0 == 0 then
             movi @t0, 18446744073709551611
             mem64[r_s1 + 64] = t0
             goto .ret
             end
+        // @loc sim_kernel.hydro:1280
             t0 := r_s0
             t0 += 3936
             mem64[stack + frame.e0] = t0
@@ -7998,6 +9039,7 @@ sim_dispatch_syscall:
             t0 += t1
             t0 = mem32[t0 + 8]
             mem64[stack + frame.l17] = t0
+        // @loc sim_kernel.hydro:1281
             t0 := r_s0
             t0 += 3936
             mem64[stack + frame.e0] = t0
@@ -8010,6 +9052,7 @@ sim_dispatch_syscall:
             movi @t1, 2147483647
             t0 &= t1
             mem64[stack + frame.l18] = t0
+        // @loc sim_kernel.hydro:1282
             t0 = mem64[stack + frame.l17]
             mem64[stack + frame.e0] = t0
             t0 = 5
@@ -8017,6 +9060,7 @@ sim_dispatch_syscall:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
+        // @loc sim_kernel.hydro:1283
             t0 := r_s0
             t1 = 7008
             t0 += t1
@@ -8043,6 +9087,7 @@ sim_dispatch_syscall:
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             else
+        // @loc sim_kernel.hydro:1284
             t0 = mem64[stack + frame.l17]
             mem64[stack + frame.e0] = t0
             t0 = 7
@@ -8050,6 +9095,7 @@ sim_dispatch_syscall:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
+        // @loc sim_kernel.hydro:1285
             t0 := r_s0
             t1 = 14688
             t0 += t1
@@ -8076,6 +9122,7 @@ sim_dispatch_syscall:
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             else
+        // @loc sim_kernel.hydro:1286
             t0 = mem64[stack + frame.l17]
             mem64[stack + frame.e0] = t0
             t0 = 8
@@ -8083,6 +9130,7 @@ sim_dispatch_syscall:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
+        // @loc sim_kernel.hydro:1287
             t0 := r_s0
             t1 = 15968
             t0 += t1
@@ -8111,11 +9159,14 @@ sim_dispatch_syscall:
             end
             end
             end
+        // @loc sim_kernel.hydro:1289
             t0 = mem64[stack + frame.l16]
             mem64[r_s1 + 56] = t0
+        // @loc sim_kernel.hydro:1290
             t0 = 0
             mem64[r_s1 + 64] = t0
             else
+        // @loc sim_kernel.hydro:1291
             t0 = mem64[stack + frame.l2]
             mem64[stack + frame.e0] = t0
             t0 = 2
@@ -8123,6 +9174,7 @@ sim_dispatch_syscall:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
+        // @loc sim_kernel.hydro:1292
             a0 := r_s0
             t0 = mem64[r_s1 + 8]
             a1 := t0
@@ -8134,6 +9186,7 @@ sim_dispatch_syscall:
             t0 := r0
             t0 = sext32(t0)
             mem64[stack + frame.l19] = t0
+        // @loc sim_kernel.hydro:1293
             t0 = mem64[stack + frame.l19]
             mem64[stack + frame.e0] = t0
             t0 = 2
@@ -8146,15 +9199,18 @@ sim_dispatch_syscall:
             mem64[r_s1 + 64] = t0
             goto .ret
             end
+        // @loc sim_kernel.hydro:1294
             t0 = mem64[stack + frame.l19]
             if t0 <s 0 then
             movi @t0, 18446744073709551614
             mem64[r_s1 + 64] = t0
             goto .ret
             end
+        // @loc sim_kernel.hydro:1295
             t0 = mem64[stack + frame.l19]
             t0:32 := t0:32
             mem64[stack + frame.l20] = t0
+        // @loc sim_kernel.hydro:1296
             t0 := r_s0
             t0 += 3936
             mem64[stack + frame.e0] = t0
@@ -8179,9 +9235,11 @@ sim_dispatch_syscall:
             t0 = mem64[stack + frame.e0]
             t0 |= t1
             mem64[r_s1 + 56] = t0
+        // @loc sim_kernel.hydro:1297
             t0 = 0
             mem64[r_s1 + 64] = t0
             else
+        // @loc sim_kernel.hydro:1298
             t0 = mem64[stack + frame.l2]
             mem64[stack + frame.e0] = t0
             t0 = 3
@@ -8189,16 +9247,20 @@ sim_dispatch_syscall:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
+        // @loc sim_kernel.hydro:1299
             t0 = mem64[r_s0 + 544]
             t0 += 100
             mem64[r_s0 + 544] = t0
+        // @loc sim_kernel.hydro:1300
             a0 := r_s0
             invoke guest_mono_ns
             t0 := r0
             mem64[r_s1 + 56] = t0
+        // @loc sim_kernel.hydro:1301
             t0 = 0
             mem64[r_s1 + 64] = t0
             else
+        // @loc sim_kernel.hydro:1302
             t0 = mem64[stack + frame.l2]
             mem64[stack + frame.e0] = t0
             t0 = 4
@@ -8206,18 +9268,18 @@ sim_dispatch_syscall:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
-            movi @t0, 1797000000000000000
-            mem64[stack + frame.e0] = t0
+        // @loc sim_kernel.hydro:1303
             a0 := r_s0
             invoke guest_mono_ns
             t0 := r0
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
+            movi @t1, 1797000000000000000
             t0 += t1
             mem64[r_s1 + 56] = t0
+        // @loc sim_kernel.hydro:1304
             t0 = 0
             mem64[r_s1 + 64] = t0
             else
+        // @loc sim_kernel.hydro:1305
             t0 = mem64[stack + frame.l2]
             mem64[stack + frame.e0] = t0
             t0 = 5
@@ -8225,10 +9287,13 @@ sim_dispatch_syscall:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
+        // @loc sim_kernel.hydro:1306
             t0 = mem64[r_s1 + 8]
             mem64[stack + frame.l21] = t0
+        // @loc sim_kernel.hydro:1307
             t0 = mem64[r_s1 + 16]
             mem64[stack + frame.l22] = t0
+        // @loc sim_kernel.hydro:1308
             t0 = mem64[stack + frame.l21]
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -8247,14 +9312,17 @@ sim_dispatch_syscall:
             mem64[r_s1 + 64] = t0
             goto .ret
             .L145:
+        // @loc sim_kernel.hydro:1309
             t0 = 0
             mem64[stack + frame.l23] = t0
+        // @loc sim_kernel.hydro:1310
             .L147:
             t0 = mem64[stack + frame.l23]
             t1 = mem64[stack + frame.l22]
             if t0 >=u t1 then
                 goto .L148
             end
+        // @loc sim_kernel.hydro:1311
             t0 = mem64[stack + frame.l21]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l23]
@@ -8271,16 +9339,20 @@ sim_dispatch_syscall:
             t0 = zext8(t0)
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
+        // @loc sim_kernel.hydro:1312
             t0 = mem64[stack + frame.l23]
             t0 += 1
             mem64[stack + frame.l23] = t0
             goto .L147
             .L148:
+        // @loc sim_kernel.hydro:1314
             t0 = mem64[stack + frame.l22]
             mem64[r_s1 + 56] = t0
+        // @loc sim_kernel.hydro:1315
             t0 = 0
             mem64[r_s1 + 64] = t0
             else
+        // @loc sim_kernel.hydro:1316
             t0 = mem64[stack + frame.l2]
             mem64[stack + frame.e0] = t0
             t0 = 16
@@ -8288,6 +9360,7 @@ sim_dispatch_syscall:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
+        // @loc sim_kernel.hydro:1317
             a0 := r_s0
             t0 = mem64[r_s1 + 8]
             a1 := t0
@@ -8299,17 +9372,20 @@ sim_dispatch_syscall:
             t0 := r0
             t0 = sext32(t0)
             mem64[stack + frame.l24] = t0
+        // @loc sim_kernel.hydro:1318
             t0 = mem64[stack + frame.l24]
             if t0 <s 0 then
             movi @t0, 18446744073709551614
             mem64[r_s1 + 64] = t0
             goto .ret
             end
+        // @loc sim_kernel.hydro:1319
             t0 := r_s0
             t1 = 21760
             t0 += t1
             t0 = mem32[t0]
             mem64[stack + frame.l25] = t0
+        // @loc sim_kernel.hydro:1320
             t0 := r_s0
             t1 = 21760
             t0 += t1
@@ -8319,6 +9395,7 @@ sim_dispatch_syscall:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:1321
             a0 := r_s0
             t0 = 1
             t0:32 := t0:32
@@ -8330,17 +9407,21 @@ sim_dispatch_syscall:
             invoke handle_alloc
             t0 := r0
             mem64[stack + frame.l26] = t0
+        // @loc sim_kernel.hydro:1322
             t0 = mem64[stack + frame.l26]
             if t0 == 0 then
             movi @t0, 18446744073709551611
             mem64[r_s1 + 64] = t0
             goto .ret
             end
+        // @loc sim_kernel.hydro:1323
             t0 = mem64[stack + frame.l26]
             mem64[r_s1 + 56] = t0
+        // @loc sim_kernel.hydro:1324
             t0 = 0
             mem64[r_s1 + 64] = t0
             else
+        // @loc sim_kernel.hydro:1325
             t0 = mem64[stack + frame.l2]
             mem64[stack + frame.e0] = t0
             t0 = 17
@@ -8348,6 +9429,7 @@ sim_dispatch_syscall:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
+        // @loc sim_kernel.hydro:1326
             a0 := r_s0
             t0 = mem64[r_s1 + 8]
             a1 := t0
@@ -8359,14 +9441,17 @@ sim_dispatch_syscall:
             t0 := r0
             t0 = sext32(t0)
             mem64[stack + frame.l27] = t0
+        // @loc sim_kernel.hydro:1327
             t0 = mem64[stack + frame.l27]
             if t0 <s 0 then
             movi @t0, 18446744073709551614
             mem64[r_s1 + 64] = t0
             goto .ret
             end
+        // @loc sim_kernel.hydro:1328
             t0 = mem64[r_s1 + 16]
             mem64[stack + frame.l28] = t0
+        // @loc sim_kernel.hydro:1329
             t0 = mem64[stack + frame.l28]
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -8381,15 +9466,20 @@ sim_dispatch_syscall:
                 goto .L149
             end
             .L150:
+        // @loc sim_kernel.hydro:1330
             movi @t0, 18446744073709551615
             mem64[r_s1 + 64] = t0
+        // @loc sim_kernel.hydro:1331
             goto .ret
             .L149:
+        // @loc sim_kernel.hydro:1333
             t0 = 0
             mem64[r_s1 + 56] = t0
+        // @loc sim_kernel.hydro:1334
             t0 = 0
             mem64[r_s1 + 64] = t0
             else
+        // @loc sim_kernel.hydro:1335
             t0 = mem64[stack + frame.l2]
             mem64[stack + frame.e0] = t0
             t0 = 25
@@ -8397,21 +9487,26 @@ sim_dispatch_syscall:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
+        // @loc sim_kernel.hydro:1336
             t0 = 0
             mem64[r_s1 + 56] = t0
+        // @loc sim_kernel.hydro:1337
             t0 = 0
             mem64[r_s1 + 64] = t0
+        // @loc sim_kernel.hydro:1338
             t0 := r_s0
             t1 = 21732
             t0 += t1
             t0 = mem32[t0]
             if t0 ~= 0 then
+        // @loc sim_kernel.hydro:1339
             a0 := r_s0
             t0 = mem64[stack + frame.l2]
             movi @t1, 8589934592
             t0 |= t1
             a1 := t0
             invoke sim_trace_mix
+        // @loc sim_kernel.hydro:1340
             t0 := r_s0
             t1 = 21736
             t0 += t1
@@ -8419,8 +9514,10 @@ sim_dispatch_syscall:
             t0 = 2
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:1341
             end
             else
+        // @loc sim_kernel.hydro:1343
             t0 = mem64[stack + frame.l2]
             mem64[stack + frame.e0] = t0
             t0 = 20
@@ -8428,25 +9525,32 @@ sim_dispatch_syscall:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
+        // @loc sim_kernel.hydro:1344
             t0 = 1
             mem32[r_s0 + 580] = t0
+        // @loc sim_kernel.hydro:1345
             t0 = mem64[r_s1 + 8]
             mem64[r_s0 + 584] = t0
+        // @loc sim_kernel.hydro:1346
             t0 := r_s0
             t1 = 21728
             t0 += t1
             t0 = mem32[t0]
             if t0 == 0 then
+        // @loc sim_kernel.hydro:1347
             t0 = 5
             mem32[r_s0 + 672] = t0
+        // @loc sim_kernel.hydro:1348
             t0 = mem64[r_s1 + 8]
             mem64[r_s0 + 680] = t0
             end
+        // @loc sim_kernel.hydro:1350
             t0 := r_s0
             t1 = 21732
             t0 += t1
             t0 = mem32[t0]
             if t0 ~= 0 then
+        // @loc sim_kernel.hydro:1351
             a0 := r_s0
             t0 = mem64[stack + frame.l2]
             mem64[stack + frame.e0] = t0
@@ -8458,6 +9562,7 @@ sim_dispatch_syscall:
             t0 ~= t1
             a1 := t0
             invoke sim_trace_mix
+        // @loc sim_kernel.hydro:1352
             t0 := r_s0
             t1 = 21736
             t0 += t1
@@ -8465,8 +9570,10 @@ sim_dispatch_syscall:
             t0 = 3
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:1353
             goto .ret
             end
+        // @loc sim_kernel.hydro:1355
             t0 := r_s0
             t0 += 256
             mem64[stack + frame.e0] = t0
@@ -8481,7 +9588,9 @@ sim_dispatch_syscall:
             t0 += t1
             a1 := t0
             invoke vabi.coro_switch
+        // @loc sim_kernel.hydro:1356
             else
+        // @loc sim_kernel.hydro:1357
             t0 = mem64[stack + frame.l2]
             mem64[stack + frame.e0] = t0
             t0 = 34
@@ -8489,6 +9598,7 @@ sim_dispatch_syscall:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
+        // @loc sim_kernel.hydro:1358
             a0 := r_s0
             t0 = mem64[r_s1 + 8]
             a1 := t0
@@ -8502,12 +9612,14 @@ sim_dispatch_syscall:
             t0 := r0
             t0 = sext32(t0)
             mem64[stack + frame.l29] = t0
+        // @loc sim_kernel.hydro:1359
             t0 = mem64[stack + frame.l29]
             if t0 <s 0 then
             movi @t0, 18446744073709551614
             mem64[r_s1 + 64] = t0
             goto .ret
             end
+        // @loc sim_kernel.hydro:1360
             t0 = mem64[r_s1 + 24]
             if t0 == 0 then
                 goto .L152
@@ -8522,13 +9634,16 @@ sim_dispatch_syscall:
             mem64[r_s1 + 64] = t0
             goto .ret
             .L151:
+        // @loc sim_kernel.hydro:1361
             t0 = 0
             mem64[stack + frame.l30] = t0
+        // @loc sim_kernel.hydro:1362
             .L153:
             t0 = mem64[stack + frame.l30]
             if t0 >=u 16 then
                 goto .L154
             end
+        // @loc sim_kernel.hydro:1363
             t0 := r_s0
             t1 = 21768
             t0 += t1
@@ -8539,6 +9654,7 @@ sim_dispatch_syscall:
             t0 += t1
             t0 = mem64[t0]
             if t0 == 0 then
+        // @loc sim_kernel.hydro:1364
             t0 = mem64[r_s1 + 24]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.e0]
@@ -8553,16 +9669,19 @@ sim_dispatch_syscall:
             t0 = mem64[stack + frame.e1]
             t0 &= t1
             mem64[stack + frame.l31] = t0
+        // @loc sim_kernel.hydro:1365
             a0 = mem64[stack + frame.l31]
             invoke vabi.mmap_anon
             t0 := r0
             mem64[stack + frame.l32] = t0
+        // @loc sim_kernel.hydro:1366
             t0 = mem64[stack + frame.l32]
             if t0 == 0 then
             movi @t0, 18446744073709551612
             mem64[r_s1 + 64] = t0
             goto .ret
             end
+        // @loc sim_kernel.hydro:1367
             t0 := r_s0
             t1 = 21768
             t0 += t1
@@ -8575,6 +9694,7 @@ sim_dispatch_syscall:
             t0 = mem64[stack + frame.l32]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc sim_kernel.hydro:1368
             t0 := r_s0
             t1 = 21896
             t0 += t1
@@ -8587,6 +9707,7 @@ sim_dispatch_syscall:
             t0 = mem64[stack + frame.l31]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc sim_kernel.hydro:1369
             t0 := r_s0
             t1 = 21764
             t0 += t1
@@ -8599,21 +9720,27 @@ sim_dispatch_syscall:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:1370
             t0 = mem64[stack + frame.l32]
             mem64[r_s1 + 56] = t0
+        // @loc sim_kernel.hydro:1371
             t0 = 0
             mem64[r_s1 + 64] = t0
+        // @loc sim_kernel.hydro:1372
             goto .ret
             end
+        // @loc sim_kernel.hydro:1374
             t0 = mem64[stack + frame.l30]
             t0 += 1
             t0:32 := t0:32
             mem64[stack + frame.l30] = t0
             goto .L153
             .L154:
+        // @loc sim_kernel.hydro:1376
             movi @t0, 18446744073709551611
             mem64[r_s1 + 64] = t0
             else
+        // @loc sim_kernel.hydro:1377
             t0 = mem64[stack + frame.l2]
             mem64[stack + frame.e0] = t0
             t0 = 35
@@ -8621,6 +9748,7 @@ sim_dispatch_syscall:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
+        // @loc sim_kernel.hydro:1378
             a0 := r_s0
             t0 = mem64[r_s1 + 8]
             a1 := t0
@@ -8634,17 +9762,20 @@ sim_dispatch_syscall:
             t0 := r0
             t0 = sext32(t0)
             mem64[stack + frame.l33] = t0
+        // @loc sim_kernel.hydro:1379
             t0 = mem64[stack + frame.l33]
             if t0 <s 0 then
             movi @t0, 18446744073709551614
             mem64[r_s1 + 64] = t0
             goto .ret
             end
+        // @loc sim_kernel.hydro:1380
             t0 = mem64[r_s1 + 32]
             movi @t1, 4294967295
             t0 &= t1
             t0:32 := t0:32
             mem64[stack + frame.l34] = t0
+        // @loc sim_kernel.hydro:1381
             t0 = mem64[stack + frame.l34]
             if t0 == 0 then
                 goto .L156
@@ -8664,19 +9795,25 @@ sim_dispatch_syscall:
                 goto .L155
             end
             .L156:
+        // @loc sim_kernel.hydro:1382
             movi @t0, 18446744073709551615
             mem64[r_s1 + 64] = t0
+        // @loc sim_kernel.hydro:1383
             goto .ret
             .L155:
+        // @loc sim_kernel.hydro:1385
             t0 = mem64[r_s1 + 16]
             mem64[stack + frame.l35] = t0
+        // @loc sim_kernel.hydro:1386
             t0 = 0
             mem64[stack + frame.l36] = t0
+        // @loc sim_kernel.hydro:1387
             .L157:
             t0 = mem64[stack + frame.l36]
             if t0 >=u 16 then
                 goto .L158
             end
+        // @loc sim_kernel.hydro:1388
             t0 := r_s0
             t1 = 21768
             t0 += t1
@@ -8705,6 +9842,7 @@ sim_dispatch_syscall:
             if t0 <u t1 then
                 goto .L159
             end
+        // @loc sim_kernel.hydro:1389
             t0 = mem64[stack + frame.l35]
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -8720,6 +9858,7 @@ sim_dispatch_syscall:
             t0 = mem64[stack + frame.e0]
             t0 -= t1
             mem64[stack + frame.l37] = t0
+        // @loc sim_kernel.hydro:1390
             t0 = mem64[stack + frame.l37]
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -8754,22 +9893,28 @@ sim_dispatch_syscall:
             if t0 >u t1 then
                 goto .L160
             end
+        // @loc sim_kernel.hydro:1391
             t0 = mem64[stack + frame.l35]
             mem64[r_s1 + 56] = t0
+        // @loc sim_kernel.hydro:1392
             t0 = 0
             mem64[r_s1 + 64] = t0
+        // @loc sim_kernel.hydro:1393
             goto .ret
             .L160:
             .L159:
+        // @loc sim_kernel.hydro:1396
             t0 = mem64[stack + frame.l36]
             t0 += 1
             t0:32 := t0:32
             mem64[stack + frame.l36] = t0
             goto .L157
             .L158:
+        // @loc sim_kernel.hydro:1398
             movi @t0, 18446744073709551607
             mem64[r_s1 + 64] = t0
             else
+        // @loc sim_kernel.hydro:1399
             t0 = mem64[stack + frame.l2]
             mem64[stack + frame.e0] = t0
             t0 = 32
@@ -8777,6 +9922,7 @@ sim_dispatch_syscall:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
+        // @loc sim_kernel.hydro:1402
             a0 := r_s0
             t0 = mem64[r_s1 + 8]
             a1 := t0
@@ -8788,20 +9934,28 @@ sim_dispatch_syscall:
             t0 := r0
             t0 = sext32(t0)
             mem64[stack + frame.l38] = t0
+        // @loc sim_kernel.hydro:1403
             t0 = mem64[stack + frame.l38]
             if t0 <s 0 then
+        // @loc sim_kernel.hydro:1404
             t0 = 2
             mem32[r_s0 + 672] = t0
+        // @loc sim_kernel.hydro:1405
             t0 = mem64[stack + frame.l2]
             mem32[r_s0 + 676] = t0
+        // @loc sim_kernel.hydro:1406
             t0 = mem64[r_s1 + 8]
             mem64[r_s0 + 680] = t0
+        // @loc sim_kernel.hydro:1407
             t0 = mem64[r_s1 + 16]
             mem64[r_s0 + 688] = t0
+        // @loc sim_kernel.hydro:1408
             movi @t0, 18446744073709551614
             mem64[r_s1 + 64] = t0
+        // @loc sim_kernel.hydro:1409
             goto .ret
             end
+        // @loc sim_kernel.hydro:1411
             t0 = mem32[r_s0 + 640]
             if t0 == 0 then
                 goto .L161
@@ -8816,13 +9970,17 @@ sim_dispatch_syscall:
             if t0 == 0 then
                 goto .L161
             end
+        // @loc sim_kernel.hydro:1412
             t0 = mem64[r_s0 + 696]
             t0 += 1
             mem64[r_s0 + 696] = t0
+        // @loc sim_kernel.hydro:1413
             movi @t0, 18446744073709551612
             mem64[r_s1 + 64] = t0
+        // @loc sim_kernel.hydro:1414
             goto .ret
             .L161:
+        // @loc sim_kernel.hydro:1416
             a0 := r_s0
             t0 = mem64[r_s1 + 16]
             a1 := t0
@@ -8831,12 +9989,14 @@ sim_dispatch_syscall:
             t0 := r0
             t0 = sext32(t0)
             mem64[stack + frame.l39] = t0
+        // @loc sim_kernel.hydro:1417
             t0 = mem64[stack + frame.l39]
             if t0 <s 0 then
             movi @t0, 18446744073709551612
             mem64[r_s1 + 64] = t0
             goto .ret
             end
+        // @loc sim_kernel.hydro:1418
             a0 := r_s0
             t0 = 5
             t0:32 := t0:32
@@ -8850,17 +10010,22 @@ sim_dispatch_syscall:
             invoke handle_alloc
             t0 := r0
             mem64[stack + frame.l40] = t0
+        // @loc sim_kernel.hydro:1419
             t0 = mem64[stack + frame.l40]
             if t0 == 0 then
+        // @loc sim_kernel.hydro:1420
             a0 := r_s0
             t0 = mem64[stack + frame.l39]
             t0:32 := t0:32
             a1 := t0
             invoke vmo_release_ref
+        // @loc sim_kernel.hydro:1421
             movi @t0, 18446744073709551611
             mem64[r_s1 + 64] = t0
+        // @loc sim_kernel.hydro:1422
             goto .ret
             end
+        // @loc sim_kernel.hydro:1424
             t0 := r_s0
             t1 = 7008
             t0 += t1
@@ -8876,11 +10041,14 @@ sim_dispatch_syscall:
             t0 = 1
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:1425
             t0 = mem64[stack + frame.l40]
             mem64[r_s1 + 56] = t0
+        // @loc sim_kernel.hydro:1426
             t0 = 0
             mem64[r_s1 + 64] = t0
             else
+        // @loc sim_kernel.hydro:1427
             t0 = mem64[stack + frame.l2]
             mem64[stack + frame.e0] = t0
             t0 = 33
@@ -8888,6 +10056,7 @@ sim_dispatch_syscall:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
+        // @loc sim_kernel.hydro:1428
             a0 := r_s0
             t0 = mem64[r_s1 + 8]
             a1 := t0
@@ -8899,12 +10068,14 @@ sim_dispatch_syscall:
             t0 := r0
             t0 = sext32(t0)
             mem64[stack + frame.l41] = t0
+        // @loc sim_kernel.hydro:1429
             t0 = mem64[stack + frame.l41]
             if t0 <s 0 then
             movi @t0, 18446744073709551614
             mem64[r_s1 + 64] = t0
             goto .ret
             end
+        // @loc sim_kernel.hydro:1430
             t0 := r_s0
             t0 += 3936
             mem64[stack + frame.e0] = t0
@@ -8916,12 +10087,15 @@ sim_dispatch_syscall:
             t0 += t1
             t0 = mem32[t0 + 16]
             mem64[stack + frame.l42] = t0
+        // @loc sim_kernel.hydro:1431
             a0 := r_s0
             a1 = mem64[stack + frame.l42]
             invoke sim_vmo_seal_and_hash
+        // @loc sim_kernel.hydro:1432
             t0 = 0
             mem64[r_s1 + 64] = t0
             else
+        // @loc sim_kernel.hydro:1433
             t0 = mem64[stack + frame.l2]
             mem64[stack + frame.e0] = t0
             t0 = 36
@@ -8929,6 +10103,7 @@ sim_dispatch_syscall:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
+        // @loc sim_kernel.hydro:1435
             a0 := r_s0
             t0 = mem64[r_s1 + 8]
             a1 := t0
@@ -8940,6 +10115,7 @@ sim_dispatch_syscall:
             t0 := r0
             t0 = sext32(t0)
             mem64[stack + frame.l43] = t0
+        // @loc sim_kernel.hydro:1436
             a0 := r_s0
             t0 = mem64[r_s1 + 24]
             a1 := t0
@@ -8953,11 +10129,13 @@ sim_dispatch_syscall:
             t0 := r0
             t0 = sext32(t0)
             mem64[stack + frame.l44] = t0
+        // @loc sim_kernel.hydro:1437
             t0 = mem64[r_s1 + 48]
             movi @t1, 4294967295
             t0 &= t1
             t0:32 := t0:32
             mem64[stack + frame.l45] = t0
+        // @loc sim_kernel.hydro:1438
             t0 = mem64[stack + frame.l43]
             if t0 <s 0 then
                 goto .L163
@@ -8994,6 +10172,7 @@ sim_dispatch_syscall:
                 goto .L162
             end
             .L163:
+        // @loc sim_kernel.hydro:1440
             t0 = mem64[stack + frame.l43]
             if t0 <s 0 then
                 goto .L164
@@ -9015,22 +10194,30 @@ sim_dispatch_syscall:
             if t0 <s 0 then
                 goto .L164
             end
+        // @loc sim_kernel.hydro:1441
             t0 = 2
             mem32[r_s0 + 672] = t0
+        // @loc sim_kernel.hydro:1442
             t0 = mem64[stack + frame.l2]
             mem32[r_s0 + 676] = t0
+        // @loc sim_kernel.hydro:1443
             t0 = mem64[r_s1 + 16]
             mem64[r_s0 + 680] = t0
+        // @loc sim_kernel.hydro:1444
             t0 = mem64[r_s1 + 24]
             mem64[r_s0 + 688] = t0
             .L164:
+        // @loc sim_kernel.hydro:1446
             movi @t0, 18446744073709551615
             mem64[r_s1 + 64] = t0
+        // @loc sim_kernel.hydro:1447
             goto .ret
             .L162:
+        // @loc sim_kernel.hydro:1449
             t0 = mem64[stack + frame.l44]
             t0:32 := t0:32
             mem64[stack + frame.l46] = t0
+        // @loc sim_kernel.hydro:1450
             t0 := r_s0
             t0 += 3936
             mem64[stack + frame.e0] = t0
@@ -9041,6 +10228,7 @@ sim_dispatch_syscall:
             t0 += t1
             t0 = mem32[t0 + 16]
             mem64[stack + frame.l47] = t0
+        // @loc sim_kernel.hydro:1451
             t0 = mem64[stack + frame.l45]
             mem64[stack + frame.e0] = t0
             t0 = 2
@@ -9049,6 +10237,7 @@ sim_dispatch_syscall:
             t0 = mem64[stack + frame.e0]
             t0 &= t1
             if t0 ~= 0 then
+        // @loc sim_kernel.hydro:1452
             t0 := r_s0
             t0 += 3936
             mem64[stack + frame.e0] = t0
@@ -9081,11 +10270,14 @@ sim_dispatch_syscall:
                 goto .L165
             end
             .L166:
+        // @loc sim_kernel.hydro:1453
             movi @t0, 18446744073709551613
             mem64[r_s1 + 64] = t0
+        // @loc sim_kernel.hydro:1454
             goto .ret
             .L165:
             end
+        // @loc sim_kernel.hydro:1457
             t0 = mem64[r_s1 + 32]
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -9126,10 +10318,13 @@ sim_dispatch_syscall:
                 goto .L167
             end
             .L168:
+        // @loc sim_kernel.hydro:1458
             movi @t0, 18446744073709551598
             mem64[r_s1 + 64] = t0
+        // @loc sim_kernel.hydro:1459
             goto .ret
             .L167:
+        // @loc sim_kernel.hydro:1461
             t0 := r_s0
             t1 = 7008
             t0 += t1
@@ -9155,6 +10350,7 @@ sim_dispatch_syscall:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:1462
             t0 := r_s0
             t1 = 7008
             t0 += t1
@@ -9169,6 +10365,7 @@ sim_dispatch_syscall:
             t0 = mem64[stack + frame.l45]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:1463
             t0 := r_s0
             t1 = 7008
             t0 += t1
@@ -9183,6 +10380,7 @@ sim_dispatch_syscall:
             t0 = 1
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:1464
             t0 = mem32[r_s0 + 652]
             if t0 == 0 then
                 goto .L169
@@ -9210,6 +10408,7 @@ sim_dispatch_syscall:
             if t0 == 0 then
                 goto .L169
             end
+        // @loc sim_kernel.hydro:1465
             t0 := r_s0
             t1 = 7008
             t0 += t1
@@ -9236,6 +10435,7 @@ sim_dispatch_syscall:
             invoke vabi.mprotect_pages
             t0 := r0
             .L169:
+        // @loc sim_kernel.hydro:1467
             t0 := r_s0
             t1 = 7008
             t0 += t1
@@ -9252,9 +10452,11 @@ sim_dispatch_syscall:
             t0 = mem64[stack + frame.e0]
             t0 += t1
             mem64[r_s1 + 56] = t0
+        // @loc sim_kernel.hydro:1468
             t0 = 0
             mem64[r_s1 + 64] = t0
             else
+        // @loc sim_kernel.hydro:1469
             t0 = mem64[stack + frame.l2]
             mem64[stack + frame.e0] = t0
             t0 = 37
@@ -9262,13 +10464,17 @@ sim_dispatch_syscall:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
+        // @loc sim_kernel.hydro:1470
             t0 = mem64[r_s1 + 16]
             mem64[stack + frame.l48] = t0
+        // @loc sim_kernel.hydro:1471
             r_s3 = 0
+        // @loc sim_kernel.hydro:1472
             .L170:
             if r_s3 >=u 96 then
                 goto .L171
             end
+        // @loc sim_kernel.hydro:1473
             t0 := r_s0
             t1 = 7008
             t0 += t1
@@ -9343,11 +10549,14 @@ sim_dispatch_syscall:
             if t0 >=u t1 then
                 goto .L172
             end
+        // @loc sim_kernel.hydro:1475
             r_s4 = 0
+        // @loc sim_kernel.hydro:1476
             .L173:
             if r_s4 >=u 32 then
                 goto .L174
             end
+        // @loc sim_kernel.hydro:1477
             t0 := r_s0
             t1 = 19552
             t0 += t1
@@ -9387,10 +10596,13 @@ sim_dispatch_syscall:
             if t0 == 0 then
                 goto .L175
             end
+        // @loc sim_kernel.hydro:1478
             t0 = 3
             mem32[r_s0 + 672] = t0
+        // @loc sim_kernel.hydro:1479
             t0 := r_s3
             mem64[r_s0 + 680] = t0
+        // @loc sim_kernel.hydro:1480
             t0 := r_s0
             t1 = 19552
             t0 += t1
@@ -9403,10 +10615,12 @@ sim_dispatch_syscall:
             t0 = mem64[t0 + 8]
             mem64[r_s0 + 688] = t0
             .L175:
+        // @loc sim_kernel.hydro:1482
             r_s4 += 1
             r_s4:32 := r_s4:32
             goto .L173
             .L174:
+        // @loc sim_kernel.hydro:1484
             t0 := r_s0
             t1 = 7008
             t0 += t1
@@ -9418,6 +10632,7 @@ sim_dispatch_syscall:
             t0 += t1
             t0 = mem32[t0 + 32]
             if t0 >u 0 then
+        // @loc sim_kernel.hydro:1485
             t0 := r_s0
             t1 = 7008
             t0 += t1
@@ -9444,6 +10659,7 @@ sim_dispatch_syscall:
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             end
+        // @loc sim_kernel.hydro:1487
             t0 := r_s0
             t1 = 7008
             t0 += t1
@@ -9470,6 +10686,7 @@ sim_dispatch_syscall:
             if t0 ~= 0 then
                 goto .L176
             end
+        // @loc sim_kernel.hydro:1488
             t0 := r_s0
             t1 = 7008
             t0 += t1
@@ -9494,6 +10711,7 @@ sim_dispatch_syscall:
             a1 := t0
             invoke vabi.munmap_pages
             t0 := r0
+        // @loc sim_kernel.hydro:1489
             t0 := r_s0
             t1 = 7008
             t0 += t1
@@ -9508,6 +10726,7 @@ sim_dispatch_syscall:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc sim_kernel.hydro:1490
             t0 := r_s0
             t1 = 7008
             t0 += t1
@@ -9522,19 +10741,25 @@ sim_dispatch_syscall:
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             .L176:
+        // @loc sim_kernel.hydro:1492
             t0 = 0
             mem64[r_s1 + 64] = t0
+        // @loc sim_kernel.hydro:1493
             goto .ret
             .L172:
+        // @loc sim_kernel.hydro:1495
             r_s3 += 1
             r_s3:32 := r_s3:32
             goto .L170
             .L171:
+        // @loc sim_kernel.hydro:1497
             r_s3 = 0
+        // @loc sim_kernel.hydro:1498
             .L177:
             if r_s3 >=u 16 then
                 goto .L178
             end
+        // @loc sim_kernel.hydro:1499
             t0 := r_s0
             t1 = 21768
             t0 += t1
@@ -9560,6 +10785,7 @@ sim_dispatch_syscall:
             if t0 ~= t1 then
                 goto .L179
             end
+        // @loc sim_kernel.hydro:1500
             t0 := r_s0
             t1 = 21768
             t0 += t1
@@ -9582,6 +10808,7 @@ sim_dispatch_syscall:
             a1 := t0
             invoke vabi.munmap_pages
             t0 := r0
+        // @loc sim_kernel.hydro:1501
             t0 := r_s0
             t1 = 21768
             t0 += t1
@@ -9594,6 +10821,7 @@ sim_dispatch_syscall:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc sim_kernel.hydro:1502
             t0 := r_s0
             t1 = 21896
             t0 += t1
@@ -9606,17 +10834,22 @@ sim_dispatch_syscall:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc sim_kernel.hydro:1503
             t0 = 0
             mem64[r_s1 + 64] = t0
+        // @loc sim_kernel.hydro:1504
             goto .ret
             .L179:
+        // @loc sim_kernel.hydro:1506
             r_s3 += 1
             r_s3:32 := r_s3:32
             goto .L177
             .L178:
+        // @loc sim_kernel.hydro:1508
             t0 = 0
             mem64[r_s1 + 64] = t0
             else
+        // @loc sim_kernel.hydro:1509
             t0 = mem64[stack + frame.l2]
             mem64[stack + frame.e0] = t0
             t0 = 48
@@ -9624,6 +10857,7 @@ sim_dispatch_syscall:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
+        // @loc sim_kernel.hydro:1510
             a0 := r_s0
             t0 = 9
             t0:32 := t0:32
@@ -9635,19 +10869,24 @@ sim_dispatch_syscall:
             invoke handle_alloc
             t0 := r0
             mem64[stack + frame.l51] = t0
+        // @loc sim_kernel.hydro:1511
             t0 = mem64[stack + frame.l51]
             if t0 == 0 then
             movi @t0, 18446744073709551611
             mem64[r_s1 + 64] = t0
             goto .ret
             end
+        // @loc sim_kernel.hydro:1512
             t0 = 1
             mem32[r_s0 + 3912] = t0
+        // @loc sim_kernel.hydro:1513
             t0 = mem64[stack + frame.l51]
             mem64[r_s1 + 56] = t0
+        // @loc sim_kernel.hydro:1514
             t0 = 0
             mem64[r_s1 + 64] = t0
             else
+        // @loc sim_kernel.hydro:1515
             t0 = mem64[stack + frame.l2]
             mem64[stack + frame.e0] = t0
             t0 = 49
@@ -9655,6 +10894,7 @@ sim_dispatch_syscall:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
+        // @loc sim_kernel.hydro:1516
             a0 := r_s0
             t0 = mem64[r_s1 + 8]
             a1 := t0
@@ -9666,12 +10906,14 @@ sim_dispatch_syscall:
             t0 := r0
             t0 = sext32(t0)
             mem64[stack + frame.l52] = t0
+        // @loc sim_kernel.hydro:1517
             t0 = mem64[stack + frame.l52]
             if t0 <s 0 then
             movi @t0, 18446744073709551614
             mem64[r_s1 + 64] = t0
             goto .ret
             end
+        // @loc sim_kernel.hydro:1518
             a0 := r_s0
             t0 = mem64[r_s1 + 16]
             a1 := t0
@@ -9681,12 +10923,14 @@ sim_dispatch_syscall:
             t0 := r0
             t0 = sext32(t0)
             mem64[stack + frame.l53] = t0
+        // @loc sim_kernel.hydro:1519
             t0 = mem64[stack + frame.l53]
             if t0 <s 0 then
             movi @t0, 18446744073709551614
             mem64[r_s1 + 64] = t0
             goto .ret
             end
+        // @loc sim_kernel.hydro:1520
             t0 := r_s0
             t0 += 3936
             mem64[stack + frame.e0] = t0
@@ -9698,6 +10942,7 @@ sim_dispatch_syscall:
             t0 += t1
             t0 = mem32[t0 + 8]
             mem64[stack + frame.l54] = t0
+        // @loc sim_kernel.hydro:1521
             t0 := r_s0
             t0 += 3936
             mem64[stack + frame.e0] = t0
@@ -9709,21 +10954,27 @@ sim_dispatch_syscall:
             t0 += t1
             t0 = mem32[t0 + 16]
             mem64[stack + frame.l55] = t0
+        // @loc sim_kernel.hydro:1522
             t0 = mem64[r_s1 + 24]
             t0:32 := t0:32
             mem64[stack + frame.l56] = t0
+        // @loc sim_kernel.hydro:1523
             t0 = mem64[r_s1 + 32]
             mem64[stack + frame.l57] = t0
+        // @loc sim_kernel.hydro:1524
             t0 = mem64[r_s1 + 40]
             t0:32 := t0:32
             mem64[stack + frame.l58] = t0
+        // @loc sim_kernel.hydro:1527
             t0 = 0
             mem64[stack + frame.l59] = t0
+        // @loc sim_kernel.hydro:1528
             .L180:
             t0 = mem64[stack + frame.l59]
             if t0 >=u 64 then
                 goto .L181
             end
+        // @loc sim_kernel.hydro:1529
             t0 := r_s0
             t1 = 16480
             t0 += t1
@@ -9765,6 +11016,7 @@ sim_dispatch_syscall:
             if t0 ~= t1 then
                 goto .L182
             end
+        // @loc sim_kernel.hydro:1530
             t0 := r_s0
             t1 = 16480
             t0 += t1
@@ -9779,12 +11031,14 @@ sim_dispatch_syscall:
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             .L182:
+        // @loc sim_kernel.hydro:1532
             t0 = mem64[stack + frame.l59]
             t0 += 1
             t0:32 := t0:32
             mem64[stack + frame.l59] = t0
             goto .L180
             .L181:
+        // @loc sim_kernel.hydro:1534
             t0 = mem64[stack + frame.l58]
             mem64[stack + frame.e0] = t0
             t0 = 1
@@ -9800,17 +11054,22 @@ sim_dispatch_syscall:
                 goto .L183
             end
             .L184:
+        // @loc sim_kernel.hydro:1535
             t0 = 0
             mem64[r_s1 + 64] = t0
+        // @loc sim_kernel.hydro:1536
             goto .ret
             .L183:
+        // @loc sim_kernel.hydro:1538
             t0 = 0
             mem64[stack + frame.l59] = t0
+        // @loc sim_kernel.hydro:1539
             .L185:
             t0 = mem64[stack + frame.l59]
             if t0 >=u 64 then
                 goto .L186
             end
+        // @loc sim_kernel.hydro:1540
             t0 := r_s0
             t1 = 16480
             t0 += t1
@@ -9822,6 +11081,7 @@ sim_dispatch_syscall:
             t0 += t1
             t0 = mem32[t0]
             if t0 == 0 then
+        // @loc sim_kernel.hydro:1541
             t0 := r_s0
             t1 = 16480
             t0 += t1
@@ -9835,6 +11095,7 @@ sim_dispatch_syscall:
             t0 = 1
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:1542
             t0 := r_s0
             t1 = 16480
             t0 += t1
@@ -9849,6 +11110,7 @@ sim_dispatch_syscall:
             t0 = mem64[stack + frame.l54]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:1543
             t0 := r_s0
             t1 = 16480
             t0 += t1
@@ -9863,6 +11125,7 @@ sim_dispatch_syscall:
             t0 = mem64[stack + frame.l55]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:1544
             t0 := r_s0
             t1 = 16480
             t0 += t1
@@ -9877,6 +11140,7 @@ sim_dispatch_syscall:
             t0 = mem64[stack + frame.l56]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:1545
             t0 := r_s0
             t1 = 16480
             t0 += t1
@@ -9891,19 +11155,24 @@ sim_dispatch_syscall:
             t0 = mem64[stack + frame.l57]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc sim_kernel.hydro:1546
             t0 = 0
             mem64[r_s1 + 64] = t0
+        // @loc sim_kernel.hydro:1547
             goto .ret
             end
+        // @loc sim_kernel.hydro:1549
             t0 = mem64[stack + frame.l59]
             t0 += 1
             t0:32 := t0:32
             mem64[stack + frame.l59] = t0
             goto .L185
             .L186:
+        // @loc sim_kernel.hydro:1551
             movi @t0, 18446744073709551611
             mem64[r_s1 + 64] = t0
             else
+        // @loc sim_kernel.hydro:1552
             t0 = mem64[stack + frame.l2]
             mem64[stack + frame.e0] = t0
             t0 = 50
@@ -9911,6 +11180,7 @@ sim_dispatch_syscall:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
+        // @loc sim_kernel.hydro:1553
             a0 := r_s0
             t0 = mem64[r_s1 + 8]
             a1 := t0
@@ -9922,25 +11192,31 @@ sim_dispatch_syscall:
             t0 := r0
             t0 = sext32(t0)
             mem64[stack + frame.l60] = t0
+        // @loc sim_kernel.hydro:1554
             t0 = mem64[stack + frame.l60]
             if t0 <s 0 then
             movi @t0, 18446744073709551614
             mem64[r_s1 + 64] = t0
             goto .ret
             end
+        // @loc sim_kernel.hydro:1555
             a0 := r_s0
             invoke guest_mono_ns
             t0 := r0
             mem64[stack + frame.l61] = t0
+        // @loc sim_kernel.hydro:1556
             t0 = mem64[r_s0 + 544]
             mem64[stack + frame.l62] = t0
+        // @loc sim_kernel.hydro:1557
             t0 = mem64[r_s1 + 16]
             t1 = mem64[stack + frame.l61]
             if t0 >u t1 then
+        // @loc sim_kernel.hydro:1558
             t0 = mem64[r_s1 + 16]
             t1 = mem64[stack + frame.l61]
             t0 -= t1
             mem64[stack + frame.l63] = t0
+        // @loc sim_kernel.hydro:1559
             t0 = mem64[stack + frame.l63]
             mem64[stack + frame.e0] = t0
             movi @t0, 18446744073709551615
@@ -9952,24 +11228,30 @@ sim_dispatch_syscall:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 <=u t1 then
+        // @loc sim_kernel.hydro:1560
             t0 = mem64[r_s0 + 544]
             t1 = mem64[stack + frame.l63]
             t0 += t1
             mem64[stack + frame.l62] = t0
             else
+        // @loc sim_kernel.hydro:1562
             movi @t0, 18446744073709551615
             mem64[stack + frame.l62] = t0
             end
             end
+        // @loc sim_kernel.hydro:1565
             t0 = mem64[r_s1 + 24]
             mem64[stack + frame.l64] = t0
+        // @loc sim_kernel.hydro:1566
             t0 = 0
             mem64[stack + frame.l65] = t0
+        // @loc sim_kernel.hydro:1567
             .L187:
             t0 = mem64[stack + frame.l65]
             if t0 >=u 32 then
                 goto .L188
             end
+        // @loc sim_kernel.hydro:1568
             t0 := r_s0
             t1 = 18528
             t0 += t1
@@ -9981,11 +11263,14 @@ sim_dispatch_syscall:
             t0 += t1
             t0 = mem32[t0]
             if t0 == 0 then
+        // @loc sim_kernel.hydro:1569
             t0 = mem64[r_s0 + 552]
             mem64[stack + frame.l66] = t0
+        // @loc sim_kernel.hydro:1570
             t0 = mem64[r_s0 + 552]
             t0 += 1
             mem64[r_s0 + 552] = t0
+        // @loc sim_kernel.hydro:1571
             t0 := r_s0
             t1 = 18528
             t0 += t1
@@ -9999,6 +11284,7 @@ sim_dispatch_syscall:
             t0 = 1
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:1572
             t0 := r_s0
             t1 = 18528
             t0 += t1
@@ -10013,6 +11299,7 @@ sim_dispatch_syscall:
             t0 = mem64[stack + frame.l66]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc sim_kernel.hydro:1573
             t0 := r_s0
             t1 = 18528
             t0 += t1
@@ -10027,6 +11314,7 @@ sim_dispatch_syscall:
             t0 = mem64[stack + frame.l64]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc sim_kernel.hydro:1574
             t0 := r_s0
             t1 = 18528
             t0 += t1
@@ -10041,24 +11329,31 @@ sim_dispatch_syscall:
             t0 = mem64[stack + frame.l62]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc sim_kernel.hydro:1575
             t0 = mem64[r_s0 + 728]
             t0 += 1
             mem64[r_s0 + 728] = t0
+        // @loc sim_kernel.hydro:1576
             t0 = mem64[stack + frame.l66]
             mem64[r_s1 + 56] = t0
+        // @loc sim_kernel.hydro:1577
             t0 = 0
             mem64[r_s1 + 64] = t0
+        // @loc sim_kernel.hydro:1578
             goto .ret
             end
+        // @loc sim_kernel.hydro:1580
             t0 = mem64[stack + frame.l65]
             t0 += 1
             t0:32 := t0:32
             mem64[stack + frame.l65] = t0
             goto .L187
             .L188:
+        // @loc sim_kernel.hydro:1582
             movi @t0, 18446744073709551611
             mem64[r_s1 + 64] = t0
             else
+        // @loc sim_kernel.hydro:1583
             t0 = mem64[stack + frame.l2]
             mem64[stack + frame.e0] = t0
             t0 = 52
@@ -10066,6 +11361,7 @@ sim_dispatch_syscall:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
+        // @loc sim_kernel.hydro:1584
             a0 := r_s0
             t0 = mem64[r_s1 + 8]
             a1 := t0
@@ -10077,21 +11373,26 @@ sim_dispatch_syscall:
             t0 := r0
             t0 = sext32(t0)
             mem64[stack + frame.l67] = t0
+        // @loc sim_kernel.hydro:1585
             t0 = mem64[stack + frame.l67]
             if t0 <s 0 then
             movi @t0, 18446744073709551614
             mem64[r_s1 + 64] = t0
             goto .ret
             end
+        // @loc sim_kernel.hydro:1586
             t0 = mem64[r_s1 + 16]
             mem64[stack + frame.l68] = t0
+        // @loc sim_kernel.hydro:1587
             t0 = 0
             mem64[stack + frame.l69] = t0
+        // @loc sim_kernel.hydro:1588
             .L189:
             t0 = mem64[stack + frame.l69]
             if t0 >=u 32 then
                 goto .L190
             end
+        // @loc sim_kernel.hydro:1589
             t0 := r_s0
             t1 = 18528
             t0 += t1
@@ -10119,6 +11420,7 @@ sim_dispatch_syscall:
             if t0 ~= t1 then
                 goto .L191
             end
+        // @loc sim_kernel.hydro:1590
             t0 := r_s0
             t1 = 18528
             t0 += t1
@@ -10132,19 +11434,24 @@ sim_dispatch_syscall:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:1591
             t0 = 0
             mem64[r_s1 + 64] = t0
+        // @loc sim_kernel.hydro:1592
             goto .ret
             .L191:
+        // @loc sim_kernel.hydro:1594
             t0 = mem64[stack + frame.l69]
             t0 += 1
             t0:32 := t0:32
             mem64[stack + frame.l69] = t0
             goto .L189
             .L190:
+        // @loc sim_kernel.hydro:1596
             movi @t0, 18446744073709551607
             mem64[r_s1 + 64] = t0
             else
+        // @loc sim_kernel.hydro:1597
             t0 = mem64[stack + frame.l2]
             mem64[stack + frame.e0] = t0
             t0 = 51
@@ -10152,6 +11459,7 @@ sim_dispatch_syscall:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
+        // @loc sim_kernel.hydro:1598
             a0 := r_s0
             t0 = mem64[r_s1 + 8]
             a1 := t0
@@ -10163,17 +11471,21 @@ sim_dispatch_syscall:
             t0 := r0
             t0 = sext32(t0)
             mem64[stack + frame.l70] = t0
+        // @loc sim_kernel.hydro:1599
             t0 = mem64[stack + frame.l70]
             if t0 <s 0 then
             movi @t0, 18446744073709551614
             mem64[r_s1 + 64] = t0
             goto .ret
             end
+        // @loc sim_kernel.hydro:1600
             t0 = mem64[r_s1 + 16]
             mem64[stack + frame.l71] = t0
+        // @loc sim_kernel.hydro:1601
             t0 = mem64[r_s1 + 24]
             t0:32 := t0:32
             mem64[stack + frame.l72] = t0
+        // @loc sim_kernel.hydro:1602
             t0 = mem64[stack + frame.l71]
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -10191,20 +11503,26 @@ sim_dispatch_syscall:
                 goto .L192
             end
             .L193:
+        // @loc sim_kernel.hydro:1603
             movi @t0, 18446744073709551615
             mem64[r_s1 + 64] = t0
+        // @loc sim_kernel.hydro:1604
             goto .ret
             .L192:
+        // @loc sim_kernel.hydro:1606
             t0 = 0
             mem64[stack + frame.l73] = t0
+        // @loc sim_kernel.hydro:1607
             t0 = 0
             mem64[stack + frame.l74] = t0
+        // @loc sim_kernel.hydro:1608
             .L194:
             t0 = mem64[stack + frame.l74]
             t1 = mem64[stack + frame.l72]
             if t0 >=u t1 then
                 goto .L195
             end
+        // @loc sim_kernel.hydro:1609
             t0 = mem64[r_s1 + 16]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l74]
@@ -10213,6 +11531,7 @@ sim_dispatch_syscall:
             t0 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.l75] = t0
+        // @loc sim_kernel.hydro:1610
             t0 = mem64[stack + frame.l75]
             t0 = mem16[t0 + 24]
             mem64[stack + frame.e0] = t0
@@ -10221,32 +11540,41 @@ sim_dispatch_syscall:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
+        // @loc sim_kernel.hydro:1611
             t0 = mem64[stack + frame.l75]
             t0 = mem64[t0 + 40]
             mem64[stack + frame.l76] = t0
+        // @loc sim_kernel.hydro:1612
             t0 = 0
             mem64[stack + frame.l77] = t0
+        // @loc sim_kernel.hydro:1613
             t0 = 0
             mem64[stack + frame.l78] = t0
+        // @loc sim_kernel.hydro:1614
             t0 = 0
             mem64[stack + frame.l79] = t0
+        // @loc sim_kernel.hydro:1615
             t0 = mem64[stack + frame.l76]
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 ~= t1 then
+        // @loc sim_kernel.hydro:1616
             t0 = mem64[stack + frame.l76]
             t0 = mem64[t0]
             mem64[stack + frame.l77] = t0
+        // @loc sim_kernel.hydro:1617
             t0 = mem64[stack + frame.l76]
             t0 = mem64[t0 + 32]
             mem64[stack + frame.l78] = t0
+        // @loc sim_kernel.hydro:1618
             t0 = mem64[stack + frame.l76]
             t0 = mem16[t0 + 30]
             t0:32 := t0:32
             mem64[stack + frame.l79] = t0
             end
+        // @loc sim_kernel.hydro:1620
             t0 = mem64[stack + frame.l79]
             mem64[stack + frame.e0] = t0
             t0 = 4
@@ -10257,15 +11585,19 @@ sim_dispatch_syscall:
             t0 = 0
             mem64[stack + frame.l79] = t0
             end
+        // @loc sim_kernel.hydro:1622
             t0 = 0
             mem64[stack + frame.l80] = t0
+        // @loc sim_kernel.hydro:1623
             t0 = 0
             mem64[stack + frame.l81] = t0
+        // @loc sim_kernel.hydro:1624
             .L196:
             t0 = mem64[stack + frame.l81]
             if t0 >=u 32 then
                 goto .L197
             end
+        // @loc sim_kernel.hydro:1625
             t0 := r_s0
             t1 = 19552
             t0 += t1
@@ -10293,6 +11625,7 @@ sim_dispatch_syscall:
             if t0 ~= t1 then
                 goto .L198
             end
+        // @loc sim_kernel.hydro:1626
             t0 := r_s0
             t1 = 19552
             t0 += t1
@@ -10307,15 +11640,18 @@ sim_dispatch_syscall:
             t0 = 1
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:1627
             t0 = 1
             mem64[stack + frame.l80] = t0
             .L198:
+        // @loc sim_kernel.hydro:1629
             t0 = mem64[stack + frame.l81]
             t0 += 1
             t0:32 := t0:32
             mem64[stack + frame.l81] = t0
             goto .L196
             .L197:
+        // @loc sim_kernel.hydro:1631
             t0 = mem64[stack + frame.l77]
             if t0 == 0 then
                 goto .L200
@@ -10325,19 +11661,23 @@ sim_dispatch_syscall:
                 goto .L199
             end
             .L200:
+        // @loc sim_kernel.hydro:1632
             t0 = 3
             mem32[r_s0 + 672] = t0
+        // @loc sim_kernel.hydro:1633
             t0 = mem64[stack + frame.l2]
             mem32[r_s0 + 676] = t0
+        // @loc sim_kernel.hydro:1634
             t0 = mem64[stack + frame.l77]
             mem64[r_s0 + 680] = t0
             .L199:
+        // @loc sim_kernel.hydro:1637
             t0 = 1
             mem64[stack + frame.l82] = t0
+        // @loc sim_kernel.hydro:1638
             t0 = mem32[r_s0 + 656]
             if t0 >u 0 then
-            t0 = 1
-            mem64[stack + frame.e0] = t0
+        // @loc sim_kernel.hydro:1639
             t0 := r_s0
             t0 += 512
             a0 := t0
@@ -10345,16 +11685,18 @@ sim_dispatch_syscall:
             a1 := t0
             invoke rng_range
             t0 := r0
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
+            t1 = 1
             t0 += t1
             mem64[stack + frame.l82] = t0
             end
+        // @loc sim_kernel.hydro:1641
             r_s2 = 0
+        // @loc sim_kernel.hydro:1642
             .L201:
             if r_s2 >=u 8 then
                 goto .L202
             end
+        // @loc sim_kernel.hydro:1643
             t0 := r_s0
             t1 = 21344
             t0 += t1
@@ -10366,6 +11708,7 @@ sim_dispatch_syscall:
             t0 += t1
             t0 = mem32[t0]
             if t0 == 0 then
+        // @loc sim_kernel.hydro:1644
             t0 := r_s0
             t1 = 21344
             t0 += t1
@@ -10379,6 +11722,7 @@ sim_dispatch_syscall:
             t0 = 1
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:1645
             t0 := r_s0
             t1 = 21344
             t0 += t1
@@ -10393,6 +11737,7 @@ sim_dispatch_syscall:
             t0 = mem64[stack + frame.l79]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:1646
             t0 := r_s0
             t1 = 21344
             t0 += t1
@@ -10407,6 +11752,7 @@ sim_dispatch_syscall:
             t0 = mem64[stack + frame.l77]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc sim_kernel.hydro:1647
             t0 := r_s0
             t1 = 21344
             t0 += t1
@@ -10422,6 +11768,7 @@ sim_dispatch_syscall:
             t0 = mem64[t0]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc sim_kernel.hydro:1648
             t0 := r_s0
             t1 = 21344
             t0 += t1
@@ -10437,6 +11784,7 @@ sim_dispatch_syscall:
             t0 = mem64[t0 + 56]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc sim_kernel.hydro:1649
             t0 := r_s0
             t1 = 21344
             t0 += t1
@@ -10451,6 +11799,7 @@ sim_dispatch_syscall:
             t0 = mem64[stack + frame.l78]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc sim_kernel.hydro:1650
             t0 := r_s0
             t1 = 21344
             t0 += t1
@@ -10472,31 +11821,39 @@ sim_dispatch_syscall:
             t0 += t1
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc sim_kernel.hydro:1651
             goto .L202
             end
+        // @loc sim_kernel.hydro:1653
             r_s2 += 1
             r_s2:32 := r_s2:32
             goto .L201
             .L202:
+        // @loc sim_kernel.hydro:1655
             t0 = mem64[r_s0 + 712]
             t0 += 1
             mem64[r_s0 + 712] = t0
+        // @loc sim_kernel.hydro:1656
             t0 = mem64[stack + frame.l73]
             t0 += 1
             t0:32 := t0:32
             mem64[stack + frame.l73] = t0
             end
+        // @loc sim_kernel.hydro:1658
             t0 = mem64[stack + frame.l74]
             t0 += 1
             t0:32 := t0:32
             mem64[stack + frame.l74] = t0
             goto .L194
             .L195:
+        // @loc sim_kernel.hydro:1660
             t0 = mem64[stack + frame.l73]
             mem64[r_s1 + 56] = t0
+        // @loc sim_kernel.hydro:1661
             t0 = 0
             mem64[r_s1 + 64] = t0
             else
+        // @loc sim_kernel.hydro:1662
             t0 = mem64[stack + frame.l2]
             mem64[stack + frame.e0] = t0
             t0 = 64
@@ -10504,6 +11861,7 @@ sim_dispatch_syscall:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
+        // @loc sim_kernel.hydro:1663
             a0 := r_s0
             t0 = mem64[r_s1 + 8]
             a1 := t0
@@ -10515,12 +11873,14 @@ sim_dispatch_syscall:
             t0 := r0
             t0 = sext32(t0)
             mem64[stack + frame.l84] = t0
+        // @loc sim_kernel.hydro:1664
             t0 = mem64[stack + frame.l84]
             if t0 <s 0 then
             movi @t0, 18446744073709551614
             mem64[r_s1 + 64] = t0
             goto .ret
             end
+        // @loc sim_kernel.hydro:1665
             t0 = mem64[r_s1 + 24]
             if t0 ~= 0 then
                 goto .L204
@@ -10542,24 +11902,30 @@ sim_dispatch_syscall:
                 goto .L203
             end
             .L204:
+        // @loc sim_kernel.hydro:1666
             movi @t0, 18446744073709551615
             mem64[r_s1 + 64] = t0
+        // @loc sim_kernel.hydro:1667
             goto .ret
             .L203:
+        // @loc sim_kernel.hydro:1669
             a0 := r_s0
             invoke sim_chan_create
             t0 := r0
             t0 = sext32(t0)
             mem64[stack + frame.l85] = t0
+        // @loc sim_kernel.hydro:1670
             t0 = mem64[stack + frame.l85]
             if t0 <s 0 then
             movi @t0, 18446744073709551612
             mem64[r_s1 + 64] = t0
             goto .ret
             end
+        // @loc sim_kernel.hydro:1671
             t0 = mem64[stack + frame.l85]
             t0:32 := t0:32
             mem64[stack + frame.l86] = t0
+        // @loc sim_kernel.hydro:1672
             a0 := r_s0
             t0 = 7
             t0:32 := t0:32
@@ -10571,6 +11937,7 @@ sim_dispatch_syscall:
             invoke handle_alloc
             t0 := r0
             mem64[stack + frame.l87] = t0
+        // @loc sim_kernel.hydro:1673
             t0 = mem64[stack + frame.l87]
             if t0 == 0 then
             t0 := r_s0
@@ -10590,6 +11957,7 @@ sim_dispatch_syscall:
             mem64[r_s1 + 64] = t0
             goto .ret
             end
+        // @loc sim_kernel.hydro:1674
             a0 := r_s0
             t0 = 7
             t0:32 := t0:32
@@ -10604,8 +11972,10 @@ sim_dispatch_syscall:
             invoke handle_alloc
             t0 := r0
             mem64[stack + frame.l88] = t0
+        // @loc sim_kernel.hydro:1675
             t0 = mem64[stack + frame.l88]
             if t0 == 0 then
+        // @loc sim_kernel.hydro:1676
             t0 := r_s0
             t0 += 3936
             mem64[stack + frame.e0] = t0
@@ -10621,6 +11991,7 @@ sim_dispatch_syscall:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:1677
             t0 := r_s0
             t1 = 14688
             t0 += t1
@@ -10634,10 +12005,13 @@ sim_dispatch_syscall:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:1678
             movi @t0, 18446744073709551611
             mem64[r_s1 + 64] = t0
+        // @loc sim_kernel.hydro:1679
             goto .ret
             end
+        // @loc sim_kernel.hydro:1681
             t0 := r_s0
             t1 = 14688
             t0 += t1
@@ -10652,8 +12026,10 @@ sim_dispatch_syscall:
             t0 = 2
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:1682
             t0 = mem64[r_s1 + 32]
             mem64[stack + frame.l89] = t0
+        // @loc sim_kernel.hydro:1683
             t0 = mem64[stack + frame.l89]
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -10664,6 +12040,7 @@ sim_dispatch_syscall:
             t0 = mem64[stack + frame.l87]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc sim_kernel.hydro:1684
             t0 = mem64[stack + frame.l89]
             mem64[stack + frame.e0] = t0
             t0 = 1
@@ -10674,11 +12051,14 @@ sim_dispatch_syscall:
             t0 = mem64[stack + frame.l88]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc sim_kernel.hydro:1685
             t0 = 0
             mem64[r_s1 + 56] = t0
+        // @loc sim_kernel.hydro:1686
             t0 = 0
             mem64[r_s1 + 64] = t0
             else
+        // @loc sim_kernel.hydro:1687
             t0 = mem64[stack + frame.l2]
             mem64[stack + frame.e0] = t0
             t0 = 65
@@ -10686,6 +12066,7 @@ sim_dispatch_syscall:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
+        // @loc sim_kernel.hydro:1688
             a0 := r_s0
             t0 = mem64[r_s1 + 8]
             a1 := t0
@@ -10699,6 +12080,7 @@ sim_dispatch_syscall:
             t0 := r0
             t0 = sext32(t0)
             mem64[stack + frame.l90] = t0
+        // @loc sim_kernel.hydro:1689
             t0 = mem64[stack + frame.l90]
             mem64[stack + frame.e0] = t0
             t0 = 2
@@ -10711,12 +12093,14 @@ sim_dispatch_syscall:
             mem64[r_s1 + 64] = t0
             goto .ret
             end
+        // @loc sim_kernel.hydro:1690
             t0 = mem64[stack + frame.l90]
             if t0 <s 0 then
             movi @t0, 18446744073709551614
             mem64[r_s1 + 64] = t0
             goto .ret
             end
+        // @loc sim_kernel.hydro:1691
             t0 := r_s0
             t0 += 3936
             mem64[stack + frame.e0] = t0
@@ -10728,15 +12112,18 @@ sim_dispatch_syscall:
             t0 += t1
             t0 = mem32[t0 + 16]
             mem64[stack + frame.l91] = t0
+        // @loc sim_kernel.hydro:1692
             t0 = mem64[stack + frame.l91]
             movi @t1, 2147483647
             t0 &= t1
             mem64[stack + frame.l92] = t0
+        // @loc sim_kernel.hydro:1693
             t0 = mem64[stack + frame.l91]
             t0 >>= 31
             t1 = 1
             t0 &= t1
             mem64[stack + frame.l93] = t0
+        // @loc sim_kernel.hydro:1694
             t0 = mem64[stack + frame.l93]
             if t0 ~= 0 then
                 goto .L205
@@ -10758,6 +12145,7 @@ sim_dispatch_syscall:
             mem64[r_s1 + 64] = t0
             goto .ret
             .L205:
+        // @loc sim_kernel.hydro:1695
             t0 = mem32[r_s0 + 640]
             if t0 == 0 then
                 goto .L206
@@ -10772,15 +12160,20 @@ sim_dispatch_syscall:
             if t0 == 0 then
                 goto .L206
             end
+        // @loc sim_kernel.hydro:1696
             t0 = mem64[r_s0 + 704]
             t0 += 1
             mem64[r_s0 + 704] = t0
+        // @loc sim_kernel.hydro:1697
             movi @t0, 18446744073709551610
             mem64[r_s1 + 64] = t0
+        // @loc sim_kernel.hydro:1698
             goto .ret
             .L206:
+        // @loc sim_kernel.hydro:1700
             t0 = mem64[r_s1 + 16]
             mem64[stack + frame.l94] = t0
+        // @loc sim_kernel.hydro:1701
             t0 = mem64[stack + frame.l94]
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -10801,10 +12194,13 @@ sim_dispatch_syscall:
                 goto .L207
             end
             .L208:
+        // @loc sim_kernel.hydro:1702
             movi @t0, 18446744073709551615
             mem64[r_s1 + 64] = t0
+        // @loc sim_kernel.hydro:1703
             goto .ret
             .L207:
+        // @loc sim_kernel.hydro:1705
             t0 := r_s0
             t1 = 14688
             t0 += t1
@@ -10823,6 +12219,7 @@ sim_dispatch_syscall:
             t0 = mem64[stack + frame.e1]
             t0 += t1
             mem64[stack + frame.l95] = t0
+        // @loc sim_kernel.hydro:1706
             t0 = mem64[stack + frame.l93]
             if t0 ~= 0 then
             t0 := r_s0
@@ -10844,6 +12241,7 @@ sim_dispatch_syscall:
             t0 += t1
             mem64[stack + frame.l95] = t0
             end
+        // @loc sim_kernel.hydro:1707
             t0 = mem64[stack + frame.l95]
             t0 = mem32[t0 + 8]
             if t0 >=u 16 then
@@ -10851,6 +12249,7 @@ sim_dispatch_syscall:
             mem64[r_s1 + 64] = t0
             goto .ret
             end
+        // @loc sim_kernel.hydro:1708
             t0 = mem64[stack + frame.l94]
             t0 = mem32[t0 + 20]
             if t0 <=u 0 then
@@ -10865,8 +12264,11 @@ sim_dispatch_syscall:
             mem64[r_s1 + 64] = t0
             goto .ret
             .L209:
+        // @loc sim_kernel.hydro:1710
+        // @loc sim_kernel.hydro:1711
             t0 = 0
             mem64[stack + frame.l97] = t0
+        // @loc sim_kernel.hydro:1712
             .L210:
             t0 = mem64[stack + frame.l97]
             mem64[stack + frame.e0] = t0
@@ -10877,6 +12279,7 @@ sim_dispatch_syscall:
             if t0 >=u t1 then
                 goto .L211
             end
+        // @loc sim_kernel.hydro:1713
             t0 = mem64[stack + frame.l94]
             t0 = mem64[t0 + 8]
             mem64[stack + frame.e0] = t0
@@ -10887,6 +12290,7 @@ sim_dispatch_syscall:
             t0 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.l98] = t0
+        // @loc sim_kernel.hydro:1714
             a0 := r_s0
             t0 = mem64[stack + frame.l98]
             t0 = mem64[t0]
@@ -10899,6 +12303,7 @@ sim_dispatch_syscall:
             t0 := r0
             t0 = sext32(t0)
             mem64[stack + frame.l99] = t0
+        // @loc sim_kernel.hydro:1715
             t0 = mem64[stack + frame.l99]
             mem64[stack + frame.e0] = t0
             t0 = 2
@@ -10911,12 +12316,14 @@ sim_dispatch_syscall:
             mem64[r_s1 + 64] = t0
             goto .ret
             end
+        // @loc sim_kernel.hydro:1716
             t0 = mem64[stack + frame.l99]
             if t0 <s 0 then
             movi @t0, 18446744073709551614
             mem64[r_s1 + 64] = t0
             goto .ret
             end
+        // @loc sim_kernel.hydro:1717
             addr_stack @t0, frame.l96
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l97]
@@ -10928,15 +12335,18 @@ sim_dispatch_syscall:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:1718
             t0 = mem64[stack + frame.l97]
             t0 += 1
             t0:32 := t0:32
             mem64[stack + frame.l97] = t0
             goto .L210
             .L211:
+        // @loc sim_kernel.hydro:1720
             t0 = mem64[stack + frame.l95]
             t0 = mem32[t0 + 4]
             mem64[stack + frame.l100] = t0
+        // @loc sim_kernel.hydro:1721
             t0 = mem64[stack + frame.l95]
             t0 += 16
             mem64[stack + frame.e0] = t0
@@ -10950,9 +12360,11 @@ sim_dispatch_syscall:
             t0 = mem32[t0 + 16]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:1722
             t0 = mem64[stack + frame.l94]
             t0 = mem32[t0 + 16]
             if t0 >u 0 then
+        // @loc sim_kernel.hydro:1723
             t0 = mem64[stack + frame.l95]
             t0 += 16
             mem64[stack + frame.e0] = t0
@@ -10975,8 +12387,10 @@ sim_dispatch_syscall:
             a2 := t0
             invoke sk_copy
             end
+        // @loc sim_kernel.hydro:1726
             t0 = 0
             mem64[stack + frame.l97] = t0
+        // @loc sim_kernel.hydro:1727
             .L212:
             t0 = mem64[stack + frame.l97]
             mem64[stack + frame.e0] = t0
@@ -10987,6 +12401,7 @@ sim_dispatch_syscall:
             if t0 >=u t1 then
                 goto .L213
             end
+        // @loc sim_kernel.hydro:1728
             t0 = mem64[stack + frame.l94]
             t0 = mem64[t0 + 8]
             mem64[stack + frame.e0] = t0
@@ -10997,11 +12412,13 @@ sim_dispatch_syscall:
             t0 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.l101] = t0
+        // @loc sim_kernel.hydro:1729
             t0 = mem64[stack + frame.l97]
             t0:32 := t0:32
             addr_stack @t1, frame.l96
             t0 = mem32[t1 + t0 * 4]
             mem64[stack + frame.l102] = t0
+        // @loc sim_kernel.hydro:1730
             t0 := r_s0
             t0 += 3936
             mem64[stack + frame.e0] = t0
@@ -11012,6 +12429,7 @@ sim_dispatch_syscall:
             t0 += t1
             t0 = mem32[t0 + 8]
             mem64[stack + frame.l103] = t0
+        // @loc sim_kernel.hydro:1731
             t0 := r_s0
             t0 += 3936
             mem64[stack + frame.e0] = t0
@@ -11022,6 +12440,7 @@ sim_dispatch_syscall:
             t0 += t1
             t0 = mem32[t0 + 16]
             mem64[stack + frame.l104] = t0
+        // @loc sim_kernel.hydro:1732
             t0 = mem64[stack + frame.l95]
             t0 += 16
             mem64[stack + frame.e0] = t0
@@ -11040,6 +12459,7 @@ sim_dispatch_syscall:
             t0 = mem64[stack + frame.l103]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:1733
             t0 = mem64[stack + frame.l95]
             t0 += 16
             mem64[stack + frame.e0] = t0
@@ -11058,6 +12478,7 @@ sim_dispatch_syscall:
             t0 = mem64[stack + frame.l104]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:1734
             t0 = mem64[stack + frame.l95]
             t0 += 16
             mem64[stack + frame.e0] = t0
@@ -11090,6 +12511,7 @@ sim_dispatch_syscall:
             t0 &= t1
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:1735
             t0 = mem64[stack + frame.l103]
             mem64[stack + frame.e0] = t0
             t0 = 5
@@ -11097,6 +12519,7 @@ sim_dispatch_syscall:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
+        // @loc sim_kernel.hydro:1736
             t0 := r_s0
             t1 = 7008
             t0 += t1
@@ -11123,6 +12546,7 @@ sim_dispatch_syscall:
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             else
+        // @loc sim_kernel.hydro:1737
             t0 = mem64[stack + frame.l103]
             mem64[stack + frame.e0] = t0
             t0 = 7
@@ -11130,6 +12554,7 @@ sim_dispatch_syscall:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
+        // @loc sim_kernel.hydro:1738
             t0 := r_s0
             t1 = 14688
             t0 += t1
@@ -11160,6 +12585,7 @@ sim_dispatch_syscall:
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             else
+        // @loc sim_kernel.hydro:1739
             t0 = mem64[stack + frame.l103]
             mem64[stack + frame.e0] = t0
             t0 = 8
@@ -11167,6 +12593,7 @@ sim_dispatch_syscall:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
+        // @loc sim_kernel.hydro:1740
             t0 := r_s0
             t1 = 15968
             t0 += t1
@@ -11199,14 +12626,17 @@ sim_dispatch_syscall:
             end
             end
             end
+        // @loc sim_kernel.hydro:1742
             t0 = mem64[stack + frame.l97]
             t0 += 1
             t0:32 := t0:32
             mem64[stack + frame.l97] = t0
             goto .L212
             .L213:
+        // @loc sim_kernel.hydro:1745
             t0 = 0
             mem64[stack + frame.l97] = t0
+        // @loc sim_kernel.hydro:1746
             .L214:
             t0 = mem64[stack + frame.l97]
             mem64[stack + frame.e0] = t0
@@ -11217,6 +12647,7 @@ sim_dispatch_syscall:
             if t0 >=u t1 then
                 goto .L215
             end
+        // @loc sim_kernel.hydro:1747
             t0 = mem64[stack + frame.l94]
             t0 = mem64[t0 + 8]
             mem64[stack + frame.e0] = t0
@@ -11227,6 +12658,7 @@ sim_dispatch_syscall:
             t0 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.l105] = t0
+        // @loc sim_kernel.hydro:1748
             t0 = mem64[stack + frame.l105]
             t0 = mem32[t0 + 16]
             mem64[stack + frame.e0] = t0
@@ -11236,6 +12668,7 @@ sim_dispatch_syscall:
             t0 = mem64[stack + frame.e0]
             t0 &= t1
             if t0 ~= 0 then
+        // @loc sim_kernel.hydro:1749
             a0 := r_s0
             t0 = mem64[stack + frame.l97]
             t0:32 := t0:32
@@ -11244,12 +12677,14 @@ sim_dispatch_syscall:
             a1 := t0
             invoke handle_close_slot
             end
+        // @loc sim_kernel.hydro:1751
             t0 = mem64[stack + frame.l97]
             t0 += 1
             t0:32 := t0:32
             mem64[stack + frame.l97] = t0
             goto .L214
             .L215:
+        // @loc sim_kernel.hydro:1753
             t0 = mem64[stack + frame.l95]
             t0 += 16
             mem64[stack + frame.e0] = t0
@@ -11264,6 +12699,7 @@ sim_dispatch_syscall:
             t0 = mem32[t0 + 20]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:1754
             t0 = mem64[stack + frame.l95]
             t0 += 4
             mem64[stack + frame.e0] = t0
@@ -11273,6 +12709,7 @@ sim_dispatch_syscall:
             t0 &= 15
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:1755
             t0 = mem64[stack + frame.l95]
             t0 += 8
             mem64[stack + frame.e0] = t0
@@ -11282,15 +12719,19 @@ sim_dispatch_syscall:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:1756
             t0 = mem64[r_s0 + 744]
             t0 += 1
             mem64[r_s0 + 744] = t0
+        // @loc sim_kernel.hydro:1757
             t0 = mem64[stack + frame.l94]
             t0 = mem32[t0 + 16]
             mem64[r_s1 + 56] = t0
+        // @loc sim_kernel.hydro:1758
             t0 = 0
             mem64[r_s1 + 64] = t0
             else
+        // @loc sim_kernel.hydro:1759
             t0 = mem64[stack + frame.l2]
             mem64[stack + frame.e0] = t0
             t0 = 66
@@ -11298,6 +12739,7 @@ sim_dispatch_syscall:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
+        // @loc sim_kernel.hydro:1760
             a0 := r_s0
             t0 = mem64[r_s1 + 8]
             a1 := t0
@@ -11311,6 +12753,7 @@ sim_dispatch_syscall:
             t0 := r0
             t0 = sext32(t0)
             mem64[stack + frame.l106] = t0
+        // @loc sim_kernel.hydro:1761
             t0 = mem64[stack + frame.l106]
             mem64[stack + frame.e0] = t0
             t0 = 2
@@ -11323,12 +12766,14 @@ sim_dispatch_syscall:
             mem64[r_s1 + 64] = t0
             goto .ret
             end
+        // @loc sim_kernel.hydro:1762
             t0 = mem64[stack + frame.l106]
             if t0 <s 0 then
             movi @t0, 18446744073709551614
             mem64[r_s1 + 64] = t0
             goto .ret
             end
+        // @loc sim_kernel.hydro:1763
             t0 := r_s0
             t0 += 3936
             mem64[stack + frame.e0] = t0
@@ -11340,15 +12785,18 @@ sim_dispatch_syscall:
             t0 += t1
             t0 = mem32[t0 + 16]
             mem64[stack + frame.l107] = t0
+        // @loc sim_kernel.hydro:1764
             t0 = mem64[stack + frame.l107]
             movi @t1, 2147483647
             t0 &= t1
             mem64[stack + frame.l108] = t0
+        // @loc sim_kernel.hydro:1765
             t0 = mem64[stack + frame.l107]
             t0 >>= 31
             t1 = 1
             t0 &= t1
             mem64[stack + frame.l109] = t0
+        // @loc sim_kernel.hydro:1766
             t0 := r_s0
             t1 = 14688
             t0 += t1
@@ -11367,6 +12815,7 @@ sim_dispatch_syscall:
             t0 = mem64[stack + frame.e1]
             t0 += t1
             mem64[stack + frame.l110] = t0
+        // @loc sim_kernel.hydro:1767
             t0 = mem64[stack + frame.l109]
             if t0 ~= 0 then
             t0 := r_s0
@@ -11388,9 +12837,11 @@ sim_dispatch_syscall:
             t0 += t1
             mem64[stack + frame.l110] = t0
             end
+        // @loc sim_kernel.hydro:1768
             t0 = mem64[stack + frame.l110]
             t0 = mem32[t0 + 8]
             if t0 == 0 then
+        // @loc sim_kernel.hydro:1769
             t0 = mem64[stack + frame.l109]
             if t0 ~= 0 then
                 goto .L216
@@ -11408,17 +12859,22 @@ sim_dispatch_syscall:
             if t0 == 0 then
                 goto .L216
             end
+        // @loc sim_kernel.hydro:1770
             movi @t0, 18446744073709551608
             mem64[r_s1 + 64] = t0
             goto .L217
             .L216:
+        // @loc sim_kernel.hydro:1772
             movi @t0, 18446744073709551610
             mem64[r_s1 + 64] = t0
             .L217:
+        // @loc sim_kernel.hydro:1774
             goto .ret
             end
+        // @loc sim_kernel.hydro:1776
             t0 = mem64[r_s1 + 16]
             mem64[stack + frame.l111] = t0
+        // @loc sim_kernel.hydro:1777
             t0 = mem64[stack + frame.l111]
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -11429,9 +12885,11 @@ sim_dispatch_syscall:
             mem64[r_s1 + 64] = t0
             goto .ret
             end
+        // @loc sim_kernel.hydro:1778
             t0 = mem64[stack + frame.l110]
             t0 = mem32[t0]
             mem64[stack + frame.l112] = t0
+        // @loc sim_kernel.hydro:1779
             t0 = mem64[stack + frame.l110]
             t0 += 16
             mem64[stack + frame.e0] = t0
@@ -11442,6 +12900,7 @@ sim_dispatch_syscall:
             t0 += t1
             t0 = mem32[t0]
             mem64[stack + frame.l113] = t0
+        // @loc sim_kernel.hydro:1780
             t0 = mem64[stack + frame.l113]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l111]
@@ -11453,8 +12912,10 @@ sim_dispatch_syscall:
             mem64[r_s1 + 64] = t0
             goto .ret
             end
+        // @loc sim_kernel.hydro:1781
             t0 = mem64[stack + frame.l113]
             if t0 >u 0 then
+        // @loc sim_kernel.hydro:1782
             t0 = mem64[stack + frame.l111]
             t0 = mem64[t0]
             a0 := t0
@@ -11476,6 +12937,7 @@ sim_dispatch_syscall:
             a2 := t0
             invoke sk_copy
             end
+        // @loc sim_kernel.hydro:1784
             t0 = mem64[stack + frame.l110]
             t0 += 16
             mem64[stack + frame.e0] = t0
@@ -11486,19 +12948,26 @@ sim_dispatch_syscall:
             t0 += t1
             t0 = mem32[t0 + 4]
             mem64[stack + frame.l114] = t0
+        // @loc sim_kernel.hydro:1785
             t0 = mem64[stack + frame.l114]
             if t0 >u 2 then
             t0 = 2
             mem64[stack + frame.l114] = t0
             end
+        // @loc sim_kernel.hydro:1786
+        // @loc sim_kernel.hydro:1787
+        // @loc sim_kernel.hydro:1788
+        // @loc sim_kernel.hydro:1789
             t0 = 0
             mem64[stack + frame.l118] = t0
+        // @loc sim_kernel.hydro:1790
             .L218:
             t0 = mem64[stack + frame.l118]
             t1 = mem64[stack + frame.l114]
             if t0 >=u t1 then
                 goto .L219
             end
+        // @loc sim_kernel.hydro:1791
             addr_stack @t0, frame.l115
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l118]
@@ -11523,6 +12992,7 @@ sim_dispatch_syscall:
             t0 = mem32[t0]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:1792
             addr_stack @t0, frame.l116
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l118]
@@ -11547,6 +13017,7 @@ sim_dispatch_syscall:
             t0 = mem32[t0]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:1793
             addr_stack @t0, frame.l117
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l118]
@@ -11571,12 +13042,14 @@ sim_dispatch_syscall:
             t0 = mem32[t0]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:1794
             t0 = mem64[stack + frame.l118]
             t0 += 1
             t0:32 := t0:32
             mem64[stack + frame.l118] = t0
             goto .L218
             .L219:
+        // @loc sim_kernel.hydro:1796
             t0 = mem64[stack + frame.l110]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l112]
@@ -11585,6 +13058,7 @@ sim_dispatch_syscall:
             t0 &= 15
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:1797
             t0 = mem64[stack + frame.l110]
             t0 += 8
             mem64[stack + frame.e0] = t0
@@ -11594,16 +13068,20 @@ sim_dispatch_syscall:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:1798
             t0 = 0
             mem64[stack + frame.l119] = t0
+        // @loc sim_kernel.hydro:1799
             t0 = 0
             mem64[stack + frame.l118] = t0
+        // @loc sim_kernel.hydro:1800
             .L220:
             t0 = mem64[stack + frame.l118]
             t1 = mem64[stack + frame.l114]
             if t0 >=u t1 then
                 goto .L221
             end
+        // @loc sim_kernel.hydro:1801
             t0 = mem64[stack + frame.l118]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l111]
@@ -11618,6 +13096,7 @@ sim_dispatch_syscall:
             if t0 == 0 then
                 goto .L222
             end
+        // @loc sim_kernel.hydro:1802
             a0 := r_s0
             t0 = mem64[stack + frame.l118]
             t0:32 := t0:32
@@ -11637,8 +13116,10 @@ sim_dispatch_syscall:
             invoke handle_alloc
             t0 := r0
             mem64[stack + frame.l120] = t0
+        // @loc sim_kernel.hydro:1803
             t0 = mem64[stack + frame.l120]
             if t0 ~= 0 then
+        // @loc sim_kernel.hydro:1804
             t0 = mem64[stack + frame.l111]
             t0 = mem64[t0 + 8]
             mem64[stack + frame.e0] = t0
@@ -11648,6 +13129,7 @@ sim_dispatch_syscall:
             t0 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.l121] = t0
+        // @loc sim_kernel.hydro:1805
             t0 = mem64[stack + frame.l121]
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -11658,11 +13140,13 @@ sim_dispatch_syscall:
             t0 = mem64[stack + frame.l120]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc sim_kernel.hydro:1806
             t0 = mem64[stack + frame.l119]
             t0 += 1
             t0:32 := t0:32
             mem64[stack + frame.l119] = t0
             else
+        // @loc sim_kernel.hydro:1808
             a0 := r_s0
             t0 = mem64[stack + frame.l118]
             t0:32 := t0:32
@@ -11678,6 +13162,7 @@ sim_dispatch_syscall:
             end
             goto .L223
             .L222:
+        // @loc sim_kernel.hydro:1811
             a0 := r_s0
             t0 = mem64[stack + frame.l118]
             t0:32 := t0:32
@@ -11691,15 +13176,18 @@ sim_dispatch_syscall:
             a2 := t0
             invoke release_queued_handle
             .L223:
+        // @loc sim_kernel.hydro:1813
             t0 = mem64[stack + frame.l118]
             t0 += 1
             t0:32 := t0:32
             mem64[stack + frame.l118] = t0
             goto .L220
             .L221:
+        // @loc sim_kernel.hydro:1815
             t0 = mem64[r_s0 + 752]
             t0 += 1
             mem64[r_s0 + 752] = t0
+        // @loc sim_kernel.hydro:1816
             t0 = mem64[stack + frame.l113]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l119]
@@ -11708,9 +13196,11 @@ sim_dispatch_syscall:
             t0 = mem64[stack + frame.e0]
             t0 |= t1
             mem64[r_s1 + 56] = t0
+        // @loc sim_kernel.hydro:1817
             t0 = 0
             mem64[r_s1 + 64] = t0
             else
+        // @loc sim_kernel.hydro:1818
             t0 = mem64[stack + frame.l2]
             mem64[stack + frame.e0] = t0
             t0 = 67
@@ -11718,6 +13208,7 @@ sim_dispatch_syscall:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
+        // @loc sim_kernel.hydro:1819
             a0 := r_s0
             t0 = mem64[r_s1 + 8]
             a1 := t0
@@ -11729,12 +13220,14 @@ sim_dispatch_syscall:
             t0 := r0
             t0 = sext32(t0)
             mem64[stack + frame.l122] = t0
+        // @loc sim_kernel.hydro:1820
             t0 = mem64[stack + frame.l122]
             if t0 <s 0 then
             movi @t0, 18446744073709551614
             mem64[r_s1 + 64] = t0
             goto .ret
             end
+        // @loc sim_kernel.hydro:1821
             t0 = mem64[r_s1 + 24]
             if t0 ~= 0 then
                 goto .L225
@@ -11748,21 +13241,25 @@ sim_dispatch_syscall:
             mem64[r_s1 + 64] = t0
             goto .ret
             .L224:
+        // @loc sim_kernel.hydro:1822
             a0 := r_s0
             a1 = 0
             invoke sim_stream_create
             t0 := r0
             t0 = sext32(t0)
             mem64[stack + frame.l123] = t0
+        // @loc sim_kernel.hydro:1823
             t0 = mem64[stack + frame.l123]
             if t0 <s 0 then
             movi @t0, 18446744073709551612
             mem64[r_s1 + 64] = t0
             goto .ret
             end
+        // @loc sim_kernel.hydro:1824
             t0 = mem64[stack + frame.l123]
             t0:32 := t0:32
             mem64[stack + frame.l124] = t0
+        // @loc sim_kernel.hydro:1825
             a0 := r_s0
             t0 = 8
             t0:32 := t0:32
@@ -11774,6 +13271,7 @@ sim_dispatch_syscall:
             invoke handle_alloc
             t0 := r0
             mem64[stack + frame.l125] = t0
+        // @loc sim_kernel.hydro:1826
             t0 = mem64[stack + frame.l125]
             if t0 == 0 then
             t0 := r_s0
@@ -11793,6 +13291,7 @@ sim_dispatch_syscall:
             mem64[r_s1 + 64] = t0
             goto .ret
             end
+        // @loc sim_kernel.hydro:1827
             a0 := r_s0
             t0 = 8
             t0:32 := t0:32
@@ -11807,8 +13306,10 @@ sim_dispatch_syscall:
             invoke handle_alloc
             t0 := r0
             mem64[stack + frame.l126] = t0
+        // @loc sim_kernel.hydro:1828
             t0 = mem64[stack + frame.l126]
             if t0 == 0 then
+        // @loc sim_kernel.hydro:1829
             t0 := r_s0
             t0 += 3936
             mem64[stack + frame.e0] = t0
@@ -11824,6 +13325,7 @@ sim_dispatch_syscall:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:1830
             t0 := r_s0
             t1 = 15968
             t0 += t1
@@ -11837,10 +13339,13 @@ sim_dispatch_syscall:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:1831
             movi @t0, 18446744073709551611
             mem64[r_s1 + 64] = t0
+        // @loc sim_kernel.hydro:1832
             goto .ret
             end
+        // @loc sim_kernel.hydro:1834
             t0 := r_s0
             t1 = 15968
             t0 += t1
@@ -11855,8 +13360,10 @@ sim_dispatch_syscall:
             t0 = 2
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:1835
             t0 = mem64[r_s1 + 32]
             mem64[stack + frame.l127] = t0
+        // @loc sim_kernel.hydro:1836
             t0 = mem64[stack + frame.l127]
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -11867,6 +13374,7 @@ sim_dispatch_syscall:
             t0 = mem64[stack + frame.l125]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc sim_kernel.hydro:1837
             t0 = mem64[stack + frame.l127]
             mem64[stack + frame.e0] = t0
             t0 = 1
@@ -11877,11 +13385,14 @@ sim_dispatch_syscall:
             t0 = mem64[stack + frame.l126]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc sim_kernel.hydro:1838
             t0 = 0
             mem64[r_s1 + 56] = t0
+        // @loc sim_kernel.hydro:1839
             t0 = 0
             mem64[r_s1 + 64] = t0
             else
+        // @loc sim_kernel.hydro:1840
             t0 = mem64[stack + frame.l2]
             mem64[stack + frame.e0] = t0
             t0 = 70
@@ -11889,6 +13400,7 @@ sim_dispatch_syscall:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
+        // @loc sim_kernel.hydro:1841
             a0 := r_s0
             t0 = mem64[r_s1 + 8]
             a1 := t0
@@ -11900,15 +13412,18 @@ sim_dispatch_syscall:
             t0 := r0
             t0 = sext32(t0)
             mem64[stack + frame.l128] = t0
+        // @loc sim_kernel.hydro:1842
             t0 = mem64[stack + frame.l128]
             if t0 <s 0 then
             movi @t0, 18446744073709551614
             mem64[r_s1 + 64] = t0
             goto .ret
             end
+        // @loc sim_kernel.hydro:1843
             t0 = mem64[r_s1 + 16]
             t0:32 := t0:32
             mem64[stack + frame.l129] = t0
+        // @loc sim_kernel.hydro:1844
             t0 = mem64[stack + frame.l129]
             if t0 == 0 then
                 goto .L227
@@ -11930,15 +13445,20 @@ sim_dispatch_syscall:
                 goto .L226
             end
             .L227:
+        // @loc sim_kernel.hydro:1845
             movi @t0, 18446744073709551615
             mem64[r_s1 + 64] = t0
+        // @loc sim_kernel.hydro:1846
             goto .ret
             .L226:
+        // @loc sim_kernel.hydro:1848
             t0 = 0
             mem64[r_s1 + 56] = t0
+        // @loc sim_kernel.hydro:1849
             t0 = 0
             mem64[r_s1 + 64] = t0
             else
+        // @loc sim_kernel.hydro:1850
             t0 = mem64[stack + frame.l2]
             mem64[stack + frame.e0] = t0
             t0 = 68
@@ -11946,6 +13466,7 @@ sim_dispatch_syscall:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
+        // @loc sim_kernel.hydro:1851
             a0 := r_s0
             t0 = mem64[r_s1 + 8]
             a1 := t0
@@ -11959,12 +13480,14 @@ sim_dispatch_syscall:
             t0 := r0
             t0 = sext32(t0)
             mem64[stack + frame.l130] = t0
+        // @loc sim_kernel.hydro:1852
             t0 = mem64[stack + frame.l130]
             if t0 <s 0 then
             movi @t0, 18446744073709551614
             mem64[r_s1 + 64] = t0
             goto .ret
             end
+        // @loc sim_kernel.hydro:1853
             t0 := r_s0
             t0 += 3936
             mem64[stack + frame.e0] = t0
@@ -11976,15 +13499,18 @@ sim_dispatch_syscall:
             t0 += t1
             t0 = mem32[t0 + 16]
             mem64[stack + frame.l131] = t0
+        // @loc sim_kernel.hydro:1854
             t0 = mem64[stack + frame.l131]
             movi @t1, 2147483647
             t0 &= t1
             mem64[stack + frame.l132] = t0
+        // @loc sim_kernel.hydro:1855
             t0 = mem64[stack + frame.l131]
             t0 >>= 31
             t1 = 1
             t0 &= t1
             mem64[stack + frame.l133] = t0
+        // @loc sim_kernel.hydro:1856
             t0 = mem64[stack + frame.l133]
             if t0 ~= 0 then
                 goto .L228
@@ -12006,6 +13532,7 @@ sim_dispatch_syscall:
             mem64[r_s1 + 64] = t0
             goto .ret
             .L228:
+        // @loc sim_kernel.hydro:1857
             t0 = mem32[r_s0 + 640]
             if t0 == 0 then
                 goto .L229
@@ -12020,17 +13547,23 @@ sim_dispatch_syscall:
             if t0 == 0 then
                 goto .L229
             end
+        // @loc sim_kernel.hydro:1858
             t0 = mem64[r_s0 + 704]
             t0 += 1
             mem64[r_s0 + 704] = t0
+        // @loc sim_kernel.hydro:1859
             movi @t0, 18446744073709551610
             mem64[r_s1 + 64] = t0
+        // @loc sim_kernel.hydro:1860
             goto .ret
             .L229:
+        // @loc sim_kernel.hydro:1862
             t0 = mem64[r_s1 + 16]
             mem64[stack + frame.l134] = t0
+        // @loc sim_kernel.hydro:1863
             t0 = mem64[stack + frame.l133]
             if t0 == 0 then
+        // @loc sim_kernel.hydro:1864
             movi @t0, 65536
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -12048,21 +13581,25 @@ sim_dispatch_syscall:
             t0 -= t1
             t0:32 := t0:32
             mem64[stack + frame.l135] = t0
+        // @loc sim_kernel.hydro:1865
             t0 = mem64[stack + frame.l135]
             if t0 == 0 then
             movi @t0, 18446744073709551610
             mem64[r_s1 + 64] = t0
             goto .ret
             end
+        // @loc sim_kernel.hydro:1866
             t0 = mem64[r_s1 + 24]
             t0:32 := t0:32
             mem64[stack + frame.l136] = t0
+        // @loc sim_kernel.hydro:1867
             t0 = mem64[stack + frame.l136]
             t1 = mem64[stack + frame.l135]
             if t0 >u t1 then
             t0 = mem64[stack + frame.l135]
             mem64[stack + frame.l136] = t0
             end
+        // @loc sim_kernel.hydro:1868
             t0 := r_s0
             t1 = 15968
             t0 += t1
@@ -12093,6 +13630,7 @@ sim_dispatch_syscall:
             if t0 <=u t1 then
                 goto .L230
             end
+        // @loc sim_kernel.hydro:1869
             t0 := r_s0
             t1 = 15968
             t0 += t1
@@ -12105,6 +13643,7 @@ sim_dispatch_syscall:
             t0 = mem32[t0 + 40]
             mem64[stack + frame.l136] = t0
             .L230:
+        // @loc sim_kernel.hydro:1871
             t0 = mem64[r_s0 + 3928]
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -12121,14 +13660,17 @@ sim_dispatch_syscall:
             t0 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.l137] = t0
+        // @loc sim_kernel.hydro:1872
             t0 = 0
             mem64[stack + frame.l138] = t0
+        // @loc sim_kernel.hydro:1873
             .L231:
             t0 = mem64[stack + frame.l138]
             t1 = mem64[stack + frame.l136]
             if t0 >=u t1 then
                 goto .L232
             end
+        // @loc sim_kernel.hydro:1874
             t0 = mem64[stack + frame.l137]
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -12150,6 +13692,7 @@ sim_dispatch_syscall:
             t0 = mem8[t1 + t0]
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
+        // @loc sim_kernel.hydro:1875
             t0 := r_s0
             t1 = 15968
             t0 += t1
@@ -12176,12 +13719,14 @@ sim_dispatch_syscall:
             t0 &= 65535
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:1876
             t0 = mem64[stack + frame.l138]
             t0 += 1
             t0:32 := t0:32
             mem64[stack + frame.l138] = t0
             goto .L231
             .L232:
+        // @loc sim_kernel.hydro:1878
             t0 := r_s0
             t1 = 15968
             t0 += t1
@@ -12208,11 +13753,14 @@ sim_dispatch_syscall:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:1879
             t0 = mem64[stack + frame.l136]
             mem64[r_s1 + 56] = t0
+        // @loc sim_kernel.hydro:1880
             t0 = 0
             mem64[r_s1 + 64] = t0
             else
+        // @loc sim_kernel.hydro:1882
             movi @t0, 65536
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -12230,21 +13778,25 @@ sim_dispatch_syscall:
             t0 -= t1
             t0:32 := t0:32
             mem64[stack + frame.l139] = t0
+        // @loc sim_kernel.hydro:1883
             t0 = mem64[stack + frame.l139]
             if t0 == 0 then
             movi @t0, 18446744073709551610
             mem64[r_s1 + 64] = t0
             goto .ret
             end
+        // @loc sim_kernel.hydro:1884
             t0 = mem64[r_s1 + 24]
             t0:32 := t0:32
             mem64[stack + frame.l140] = t0
+        // @loc sim_kernel.hydro:1885
             t0 = mem64[stack + frame.l140]
             t1 = mem64[stack + frame.l139]
             if t0 >u t1 then
             t0 = mem64[stack + frame.l139]
             mem64[stack + frame.l140] = t0
             end
+        // @loc sim_kernel.hydro:1886
             t0 = mem64[r_s0 + 3928]
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -12261,14 +13813,17 @@ sim_dispatch_syscall:
             t0 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.l141] = t0
+        // @loc sim_kernel.hydro:1887
             t0 = 0
             mem64[stack + frame.l142] = t0
+        // @loc sim_kernel.hydro:1888
             .L233:
             t0 = mem64[stack + frame.l142]
             t1 = mem64[stack + frame.l140]
             if t0 >=u t1 then
                 goto .L234
             end
+        // @loc sim_kernel.hydro:1889
             t0 = mem64[stack + frame.l141]
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -12290,6 +13845,7 @@ sim_dispatch_syscall:
             t0 = mem8[t1 + t0]
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
+        // @loc sim_kernel.hydro:1890
             t0 := r_s0
             t1 = 15968
             t0 += t1
@@ -12316,12 +13872,14 @@ sim_dispatch_syscall:
             t0 &= 65535
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:1891
             t0 = mem64[stack + frame.l142]
             t0 += 1
             t0:32 := t0:32
             mem64[stack + frame.l142] = t0
             goto .L233
             .L234:
+        // @loc sim_kernel.hydro:1893
             t0 := r_s0
             t1 = 15968
             t0 += t1
@@ -12348,12 +13906,15 @@ sim_dispatch_syscall:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:1894
             t0 = mem64[stack + frame.l140]
             mem64[r_s1 + 56] = t0
+        // @loc sim_kernel.hydro:1895
             t0 = 0
             mem64[r_s1 + 64] = t0
             end
             else
+        // @loc sim_kernel.hydro:1897
             t0 = mem64[stack + frame.l2]
             mem64[stack + frame.e0] = t0
             t0 = 69
@@ -12361,6 +13922,7 @@ sim_dispatch_syscall:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
+        // @loc sim_kernel.hydro:1898
             a0 := r_s0
             t0 = mem64[r_s1 + 8]
             a1 := t0
@@ -12374,12 +13936,14 @@ sim_dispatch_syscall:
             t0 := r0
             t0 = sext32(t0)
             mem64[stack + frame.l143] = t0
+        // @loc sim_kernel.hydro:1899
             t0 = mem64[stack + frame.l143]
             if t0 <s 0 then
             movi @t0, 18446744073709551614
             mem64[r_s1 + 64] = t0
             goto .ret
             end
+        // @loc sim_kernel.hydro:1900
             t0 := r_s0
             t0 += 3936
             mem64[stack + frame.e0] = t0
@@ -12391,19 +13955,24 @@ sim_dispatch_syscall:
             t0 += t1
             t0 = mem32[t0 + 16]
             mem64[stack + frame.l144] = t0
+        // @loc sim_kernel.hydro:1901
             t0 = mem64[stack + frame.l144]
             movi @t1, 2147483647
             t0 &= t1
             mem64[stack + frame.l145] = t0
+        // @loc sim_kernel.hydro:1902
             t0 = mem64[stack + frame.l144]
             t0 >>= 31
             t1 = 1
             t0 &= t1
             mem64[stack + frame.l146] = t0
+        // @loc sim_kernel.hydro:1903
             t0 = mem64[r_s1 + 16]
             mem64[stack + frame.l147] = t0
+        // @loc sim_kernel.hydro:1904
             t0 = mem64[stack + frame.l146]
             if t0 == 0 then
+        // @loc sim_kernel.hydro:1905
             t0 := r_s0
             t1 = 15968
             t0 += t1
@@ -12415,6 +13984,7 @@ sim_dispatch_syscall:
             t0 += t1
             t0 = mem32[t0 + 24]
             if t0 == 0 then
+        // @loc sim_kernel.hydro:1906
             t0 := r_s0
             t1 = 15968
             t0 += t1
@@ -12426,16 +13996,21 @@ sim_dispatch_syscall:
             t0 += t1
             t0 = mem32[t0 + 8]
             if t0 ~= 0 then
+        // @loc sim_kernel.hydro:1907
             t0 = 0
             mem64[r_s1 + 56] = t0
+        // @loc sim_kernel.hydro:1908
             t0 = 0
             mem64[r_s1 + 64] = t0
             else
+        // @loc sim_kernel.hydro:1910
             movi @t0, 18446744073709551610
             mem64[r_s1 + 64] = t0
             end
+        // @loc sim_kernel.hydro:1912
             goto .ret
             end
+        // @loc sim_kernel.hydro:1914
             t0 := r_s0
             t1 = 15968
             t0 += t1
@@ -12447,6 +14022,7 @@ sim_dispatch_syscall:
             t0 += t1
             t0 = mem32[t0 + 24]
             mem64[stack + frame.l148] = t0
+        // @loc sim_kernel.hydro:1915
             t0 = mem64[stack + frame.l148]
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s1 + 24]
@@ -12458,6 +14034,7 @@ sim_dispatch_syscall:
             t0:32 := t0:32
             mem64[stack + frame.l148] = t0
             end
+        // @loc sim_kernel.hydro:1916
             t0 = mem64[r_s0 + 3928]
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -12474,14 +14051,17 @@ sim_dispatch_syscall:
             t0 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.l149] = t0
+        // @loc sim_kernel.hydro:1917
             t0 = 0
             mem64[stack + frame.l150] = t0
+        // @loc sim_kernel.hydro:1918
             .L235:
             t0 = mem64[stack + frame.l150]
             t1 = mem64[stack + frame.l148]
             if t0 >=u t1 then
                 goto .L236
             end
+        // @loc sim_kernel.hydro:1919
             t0 = mem64[stack + frame.l147]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l150]
@@ -12503,6 +14083,7 @@ sim_dispatch_syscall:
             t0 = mem8[t1 + t0]
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
+        // @loc sim_kernel.hydro:1920
             t0 := r_s0
             t1 = 15968
             t0 += t1
@@ -12529,12 +14110,14 @@ sim_dispatch_syscall:
             t0 &= 65535
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:1921
             t0 = mem64[stack + frame.l150]
             t0 += 1
             t0:32 := t0:32
             mem64[stack + frame.l150] = t0
             goto .L235
             .L236:
+        // @loc sim_kernel.hydro:1923
             t0 := r_s0
             t1 = 15968
             t0 += t1
@@ -12561,11 +14144,14 @@ sim_dispatch_syscall:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:1924
             t0 = mem64[stack + frame.l148]
             mem64[r_s1 + 56] = t0
+        // @loc sim_kernel.hydro:1925
             t0 = 0
             mem64[r_s1 + 64] = t0
             else
+        // @loc sim_kernel.hydro:1927
             t0 := r_s0
             t1 = 15968
             t0 += t1
@@ -12577,10 +14163,13 @@ sim_dispatch_syscall:
             t0 += t1
             t0 = mem32[t0 + 36]
             if t0 == 0 then
+        // @loc sim_kernel.hydro:1928
             movi @t0, 18446744073709551610
             mem64[r_s1 + 64] = t0
+        // @loc sim_kernel.hydro:1929
             goto .ret
             end
+        // @loc sim_kernel.hydro:1931
             t0 := r_s0
             t1 = 15968
             t0 += t1
@@ -12592,6 +14181,7 @@ sim_dispatch_syscall:
             t0 += t1
             t0 = mem32[t0 + 36]
             mem64[stack + frame.l151] = t0
+        // @loc sim_kernel.hydro:1932
             t0 = mem64[stack + frame.l151]
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s1 + 24]
@@ -12603,6 +14193,7 @@ sim_dispatch_syscall:
             t0:32 := t0:32
             mem64[stack + frame.l151] = t0
             end
+        // @loc sim_kernel.hydro:1933
             t0 = mem64[r_s0 + 3928]
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -12619,14 +14210,17 @@ sim_dispatch_syscall:
             t0 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.l152] = t0
+        // @loc sim_kernel.hydro:1934
             t0 = 0
             mem64[stack + frame.l153] = t0
+        // @loc sim_kernel.hydro:1935
             .L237:
             t0 = mem64[stack + frame.l153]
             t1 = mem64[stack + frame.l151]
             if t0 >=u t1 then
                 goto .L238
             end
+        // @loc sim_kernel.hydro:1936
             t0 = mem64[stack + frame.l147]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l153]
@@ -12648,6 +14242,7 @@ sim_dispatch_syscall:
             t0 = mem8[t1 + t0]
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
+        // @loc sim_kernel.hydro:1937
             t0 := r_s0
             t1 = 15968
             t0 += t1
@@ -12674,12 +14269,14 @@ sim_dispatch_syscall:
             t0 &= 65535
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:1938
             t0 = mem64[stack + frame.l153]
             t0 += 1
             t0:32 := t0:32
             mem64[stack + frame.l153] = t0
             goto .L237
             .L238:
+        // @loc sim_kernel.hydro:1940
             t0 := r_s0
             t1 = 15968
             t0 += t1
@@ -12706,12 +14303,15 @@ sim_dispatch_syscall:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:1941
             t0 = mem64[stack + frame.l151]
             mem64[r_s1 + 56] = t0
+        // @loc sim_kernel.hydro:1942
             t0 = 0
             mem64[r_s1 + 64] = t0
             end
             else
+        // @loc sim_kernel.hydro:1944
             t0 = mem64[stack + frame.l2]
             mem64[stack + frame.e0] = t0
             t0 = 97
@@ -12719,6 +14319,7 @@ sim_dispatch_syscall:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
+        // @loc sim_kernel.hydro:1945
             a0 := r_s0
             t0 = mem64[r_s1 + 8]
             a1 := t0
@@ -12730,12 +14331,14 @@ sim_dispatch_syscall:
             t0 := r0
             t0 = sext32(t0)
             mem64[stack + frame.l154] = t0
+        // @loc sim_kernel.hydro:1946
             t0 = mem64[stack + frame.l154]
             if t0 <s 0 then
             movi @t0, 18446744073709551614
             mem64[r_s1 + 64] = t0
             goto .ret
             end
+        // @loc sim_kernel.hydro:1947
             t0 := r_s0
             t0 += 3936
             mem64[stack + frame.e0] = t0
@@ -12747,8 +14350,10 @@ sim_dispatch_syscall:
             t0 += t1
             t0 = mem32[t0 + 16]
             mem64[stack + frame.l155] = t0
+        // @loc sim_kernel.hydro:1948
             t0 = mem64[r_s1 + 16]
             mem64[stack + frame.l156] = t0
+        // @loc sim_kernel.hydro:1949
             t0 = mem64[stack + frame.l156]
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -12759,15 +14364,18 @@ sim_dispatch_syscall:
             mem64[r_s1 + 64] = t0
             goto .ret
             end
+        // @loc sim_kernel.hydro:1950
             t0 = mem64[stack + frame.l156]
             a0 := t0
             a1 = 64
             invoke sk_zero
+        // @loc sim_kernel.hydro:1951
             t0 = mem64[stack + frame.l156]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l155]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:1952
             t0 = mem64[stack + frame.l155]
             mem64[stack + frame.e0] = t0
             t0 = 4
@@ -12775,18 +14383,21 @@ sim_dispatch_syscall:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
+        // @loc sim_kernel.hydro:1953
             t0 = mem64[stack + frame.l156]
             t0 += 16
             mem64[stack + frame.e0] = t0
             t0 = mem32[r_s0 + 792]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:1954
             t0 = mem64[stack + frame.l156]
             t0 += 20
             mem64[stack + frame.e0] = t0
             t0 = mem32[r_s0 + 796]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:1955
             t0 = mem64[stack + frame.l156]
             t0 += 24
             mem64[stack + frame.e0] = t0
@@ -12795,12 +14406,14 @@ sim_dispatch_syscall:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:1956
             t0 = mem64[stack + frame.l156]
             t0 += 28
             mem64[stack + frame.e0] = t0
             t0 = 32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:1957
             t0 = mem64[stack + frame.l156]
             t0 += 8
             mem64[stack + frame.e0] = t0
@@ -12814,9 +14427,11 @@ sim_dispatch_syscall:
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
             end
+        // @loc sim_kernel.hydro:1959
             t0 = 0
             mem64[r_s1 + 64] = t0
             else
+        // @loc sim_kernel.hydro:1960
             t0 = mem64[stack + frame.l2]
             mem64[stack + frame.e0] = t0
             t0 = 99
@@ -12824,6 +14439,7 @@ sim_dispatch_syscall:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
+        // @loc sim_kernel.hydro:1961
             a0 := r_s0
             t0 = mem64[r_s1 + 8]
             a1 := t0
@@ -12835,12 +14451,14 @@ sim_dispatch_syscall:
             t0 := r0
             t0 = sext32(t0)
             mem64[stack + frame.l157] = t0
+        // @loc sim_kernel.hydro:1962
             t0 = mem64[stack + frame.l157]
             if t0 <s 0 then
             movi @t0, 18446744073709551614
             mem64[r_s1 + 64] = t0
             goto .ret
             end
+        // @loc sim_kernel.hydro:1963
             t0 := r_s0
             t0 += 3936
             mem64[stack + frame.e0] = t0
@@ -12852,6 +14470,7 @@ sim_dispatch_syscall:
             t0 += t1
             t0 = mem32[t0 + 16]
             mem64[stack + frame.l158] = t0
+        // @loc sim_kernel.hydro:1964
             t0 = mem64[stack + frame.l158]
             mem64[stack + frame.e0] = t0
             t0 = 4
@@ -12862,6 +14481,7 @@ sim_dispatch_syscall:
             t0 = 1
             mem32[r_s0 + 804] = t0
             end
+        // @loc sim_kernel.hydro:1965
             t0 = mem64[stack + frame.l158]
             mem64[stack + frame.e0] = t0
             t0 = 5
@@ -12872,11 +14492,14 @@ sim_dispatch_syscall:
             t0 = 1
             mem32[r_s0 + 824] = t0
             end
+        // @loc sim_kernel.hydro:1966
             t0 = 1
             mem64[r_s1 + 56] = t0
+        // @loc sim_kernel.hydro:1967
             t0 = 0
             mem64[r_s1 + 64] = t0
             else
+        // @loc sim_kernel.hydro:1968
             t0 = mem64[stack + frame.l2]
             mem64[stack + frame.e0] = t0
             t0 = 98
@@ -12884,6 +14507,7 @@ sim_dispatch_syscall:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
+        // @loc sim_kernel.hydro:1969
             a0 := r_s0
             t0 = mem64[r_s1 + 8]
             a1 := t0
@@ -12895,12 +14519,14 @@ sim_dispatch_syscall:
             t0 := r0
             t0 = sext32(t0)
             mem64[stack + frame.l159] = t0
+        // @loc sim_kernel.hydro:1970
             t0 = mem64[stack + frame.l159]
             if t0 <s 0 then
             movi @t0, 18446744073709551614
             mem64[r_s1 + 64] = t0
             goto .ret
             end
+        // @loc sim_kernel.hydro:1971
             t0 := r_s0
             t0 += 3936
             mem64[stack + frame.e0] = t0
@@ -12912,9 +14538,11 @@ sim_dispatch_syscall:
             t0 += t1
             t0 = mem32[t0 + 16]
             mem64[stack + frame.l160] = t0
+        // @loc sim_kernel.hydro:1972
             t0 = mem64[r_s1 + 16]
             t0:32 := t0:32
             mem64[stack + frame.l161] = t0
+        // @loc sim_kernel.hydro:1974
             t0 = mem64[stack + frame.l160]
             mem64[stack + frame.e0] = t0
             t0 = 4
@@ -12922,6 +14550,7 @@ sim_dispatch_syscall:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
+        // @loc sim_kernel.hydro:1975
             t0 = mem64[stack + frame.l161]
             mem64[stack + frame.e0] = t0
             t0 = 2
@@ -12929,17 +14558,20 @@ sim_dispatch_syscall:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
+        // @loc sim_kernel.hydro:1976
             t0 = mem64[r_s1 + 24]
             t0 >>= 32
             movi @t1, 4294967295
             t0 &= t1
             t0:32 := t0:32
             mem64[stack + frame.l162] = t0
+        // @loc sim_kernel.hydro:1977
             t0 = mem64[r_s1 + 24]
             movi @t1, 4294967295
             t0 &= t1
             t0:32 := t0:32
             mem64[stack + frame.l163] = t0
+        // @loc sim_kernel.hydro:1978
             t0 = mem64[stack + frame.l162]
             if t0 == 0 then
                 goto .L240
@@ -12959,10 +14591,13 @@ sim_dispatch_syscall:
                 goto .L239
             end
             .L240:
+        // @loc sim_kernel.hydro:1979
             movi @t0, 18446744073709551615
             mem64[r_s1 + 64] = t0
+        // @loc sim_kernel.hydro:1980
             goto .ret
             .L239:
+        // @loc sim_kernel.hydro:1982
             t0 = mem32[r_s0 + 668]
             if t0 ~= 0 then
                 goto .L242
@@ -12982,22 +14617,30 @@ sim_dispatch_syscall:
                 goto .L241
             end
             .L242:
+        // @loc sim_kernel.hydro:1983
             t0 = 0
             mem32[r_s0 + 668] = t0
+        // @loc sim_kernel.hydro:1984
             t0 = mem64[r_s0 + 776]
             t0 += 1
             mem64[r_s0 + 776] = t0
+        // @loc sim_kernel.hydro:1985
             movi @t0, 18446744073709551603
             mem64[r_s1 + 64] = t0
+        // @loc sim_kernel.hydro:1986
             goto .ret
             .L241:
+        // @loc sim_kernel.hydro:1988
             t0 = mem64[stack + frame.l162]
             mem32[r_s0 + 784] = t0
+        // @loc sim_kernel.hydro:1989
             t0 = mem64[stack + frame.l163]
             mem32[r_s0 + 788] = t0
+        // @loc sim_kernel.hydro:1990
             t0 = 0
             mem64[r_s1 + 64] = t0
             else
+        // @loc sim_kernel.hydro:1991
             t0 = mem64[stack + frame.l161]
             mem64[stack + frame.e0] = t0
             t0 = 3
@@ -13005,6 +14648,7 @@ sim_dispatch_syscall:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
+        // @loc sim_kernel.hydro:1992
             a0 := r_s0
             t0 = mem64[r_s1 + 24]
             a1 := t0
@@ -13016,12 +14660,14 @@ sim_dispatch_syscall:
             t0 := r0
             t0 = sext32(t0)
             mem64[stack + frame.l164] = t0
+        // @loc sim_kernel.hydro:1993
             t0 = mem64[stack + frame.l164]
             if t0 <s 0 then
             movi @t0, 18446744073709551614
             mem64[r_s1 + 64] = t0
             goto .ret
             end
+        // @loc sim_kernel.hydro:1994
             t0 := r_s0
             t0 += 3936
             mem64[stack + frame.e0] = t0
@@ -13033,13 +14679,16 @@ sim_dispatch_syscall:
             t0 += t1
             t0 = mem32[t0 + 16]
             mem64[stack + frame.l165] = t0
+        // @loc sim_kernel.hydro:1995
             t0 = 0
             mem64[stack + frame.l166] = t0
+        // @loc sim_kernel.hydro:1996
             .L243:
             t0 = mem64[stack + frame.l166]
             if t0 >=u 32 then
                 goto .L244
             end
+        // @loc sim_kernel.hydro:1997
             t0 := r_s0
             t1 = 19552
             t0 += t1
@@ -13051,11 +14700,14 @@ sim_dispatch_syscall:
             t0 += t1
             t0 = mem32[t0]
             if t0 == 0 then
+        // @loc sim_kernel.hydro:1998
             t0 = mem64[r_s0 + 560]
             mem64[stack + frame.l167] = t0
+        // @loc sim_kernel.hydro:1999
             t0 = mem64[r_s0 + 560]
             t0 += 1
             mem64[r_s0 + 560] = t0
+        // @loc sim_kernel.hydro:2000
             t0 := r_s0
             t1 = 19552
             t0 += t1
@@ -13069,6 +14721,7 @@ sim_dispatch_syscall:
             t0 = 1
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:2001
             t0 := r_s0
             t1 = 19552
             t0 += t1
@@ -13083,6 +14736,7 @@ sim_dispatch_syscall:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:2002
             t0 := r_s0
             t1 = 19552
             t0 += t1
@@ -13097,6 +14751,7 @@ sim_dispatch_syscall:
             t0 = mem64[stack + frame.l167]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc sim_kernel.hydro:2003
             t0 := r_s0
             t1 = 19552
             t0 += t1
@@ -13111,6 +14766,7 @@ sim_dispatch_syscall:
             t0 = mem64[stack + frame.l165]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:2004
             t0 := r_s0
             t1 = 7008
             t0 += t1
@@ -13136,21 +14792,27 @@ sim_dispatch_syscall:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:2005
             t0 = mem64[stack + frame.l167]
             mem64[r_s1 + 56] = t0
+        // @loc sim_kernel.hydro:2006
             t0 = 0
             mem64[r_s1 + 64] = t0
+        // @loc sim_kernel.hydro:2007
             goto .ret
             end
+        // @loc sim_kernel.hydro:2009
             t0 = mem64[stack + frame.l166]
             t0 += 1
             t0:32 := t0:32
             mem64[stack + frame.l166] = t0
             goto .L243
             .L244:
+        // @loc sim_kernel.hydro:2011
             movi @t0, 18446744073709551611
             mem64[r_s1 + 64] = t0
             else
+        // @loc sim_kernel.hydro:2012
             t0 = mem64[stack + frame.l161]
             mem64[stack + frame.e0] = t0
             t0 = 4
@@ -13158,15 +14820,19 @@ sim_dispatch_syscall:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
+        // @loc sim_kernel.hydro:2013
             t0 = mem64[r_s1 + 24]
             mem64[stack + frame.l168] = t0
+        // @loc sim_kernel.hydro:2014
             t0 = 0
             mem64[stack + frame.l169] = t0
+        // @loc sim_kernel.hydro:2015
             .L245:
             t0 = mem64[stack + frame.l169]
             if t0 >=u 32 then
                 goto .L246
             end
+        // @loc sim_kernel.hydro:2016
             t0 := r_s0
             t1 = 19552
             t0 += t1
@@ -13194,6 +14860,7 @@ sim_dispatch_syscall:
             if t0 ~= t1 then
                 goto .L247
             end
+        // @loc sim_kernel.hydro:2017
             t0 := r_s0
             t1 = 19552
             t0 += t1
@@ -13205,11 +14872,14 @@ sim_dispatch_syscall:
             t0 += t1
             t0 = mem32[t0 + 4]
             if t0 ~= 0 then
+        // @loc sim_kernel.hydro:2018
             t0 = 3
             mem32[r_s0 + 672] = t0
+        // @loc sim_kernel.hydro:2019
             t0 = mem64[stack + frame.l168]
             mem64[r_s0 + 680] = t0
             end
+        // @loc sim_kernel.hydro:2021
             t0 := r_s0
             t1 = 19552
             t0 += t1
@@ -13221,6 +14891,7 @@ sim_dispatch_syscall:
             t0 += t1
             t0 = mem32[t0 + 16]
             mem64[stack + frame.l170] = t0
+        // @loc sim_kernel.hydro:2022
             t0 := r_s0
             t1 = 19552
             t0 += t1
@@ -13234,26 +14905,34 @@ sim_dispatch_syscall:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:2023
             a0 := r_s0
             a1 = mem64[stack + frame.l170]
             invoke vmo_release_ref
+        // @loc sim_kernel.hydro:2024
             t0 = 0
             mem64[r_s1 + 64] = t0
+        // @loc sim_kernel.hydro:2025
             goto .ret
             .L247:
+        // @loc sim_kernel.hydro:2027
             t0 = mem64[stack + frame.l169]
             t0 += 1
             t0:32 := t0:32
             mem64[stack + frame.l169] = t0
             goto .L245
             .L246:
+        // @loc sim_kernel.hydro:2029
             t0 = 7
             mem32[r_s0 + 672] = t0
+        // @loc sim_kernel.hydro:2030
             t0 = mem64[stack + frame.l168]
             mem64[r_s0 + 680] = t0
+        // @loc sim_kernel.hydro:2031
             movi @t0, 18446744073709551607
             mem64[r_s1 + 64] = t0
             else
+        // @loc sim_kernel.hydro:2032
             t0 = mem64[stack + frame.l161]
             mem64[stack + frame.e0] = t0
             t0 = 10
@@ -13261,11 +14940,14 @@ sim_dispatch_syscall:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
+        // @loc sim_kernel.hydro:2033
             t0 = mem64[r_s1 + 24]
             mem64[stack + frame.l171] = t0
+        // @loc sim_kernel.hydro:2034
             t0 = mem64[r_s1 + 32]
             t0:32 := t0:32
             mem64[stack + frame.l172] = t0
+        // @loc sim_kernel.hydro:2035
             t0 = mem64[stack + frame.l171]
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -13279,26 +14961,33 @@ sim_dispatch_syscall:
                 goto .L248
             end
             .L249:
+        // @loc sim_kernel.hydro:2036
             movi @t0, 18446744073709551615
             mem64[r_s1 + 64] = t0
+        // @loc sim_kernel.hydro:2037
             goto .ret
             .L248:
+        // @loc sim_kernel.hydro:2039
             t0 = mem32[r_s0 + 800]
             mem64[stack + frame.l173] = t0
+        // @loc sim_kernel.hydro:2040
             t0 = mem64[stack + frame.l173]
             t1 = mem64[stack + frame.l172]
             if t0 >u t1 then
             t0 = mem64[stack + frame.l172]
             mem64[stack + frame.l173] = t0
             end
+        // @loc sim_kernel.hydro:2041
             t0 = 0
             mem64[stack + frame.l174] = t0
+        // @loc sim_kernel.hydro:2042
             .L250:
             t0 = mem64[stack + frame.l174]
             t1 = mem64[stack + frame.l173]
             if t0 >=u t1 then
                 goto .L251
             end
+        // @loc sim_kernel.hydro:2043
             t0 = mem64[r_s1 + 24]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l174]
@@ -13307,15 +14996,18 @@ sim_dispatch_syscall:
             t0 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.l175] = t0
+        // @loc sim_kernel.hydro:2044
             t0 = mem64[stack + frame.l175]
             a0 := t0
             a1 = 32
             invoke sk_zero
+        // @loc sim_kernel.hydro:2045
             t0 = mem64[stack + frame.l175]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l174]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:2046
             t0 = mem64[stack + frame.l175]
             t0 += 4
             mem64[stack + frame.e0] = t0
@@ -13325,18 +15017,21 @@ sim_dispatch_syscall:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:2047
             t0 = mem64[stack + frame.l175]
             t0 += 8
             mem64[stack + frame.e0] = t0
             t0 = mem32[r_s0 + 784]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:2048
             t0 = mem64[stack + frame.l175]
             t0 += 12
             mem64[stack + frame.e0] = t0
             t0 = mem32[r_s0 + 788]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:2049
             t0 = mem64[stack + frame.l175]
             t0 += 16
             mem64[stack + frame.e0] = t0
@@ -13345,23 +15040,28 @@ sim_dispatch_syscall:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:2050
             t0 = mem64[stack + frame.l175]
             t0 += 20
             mem64[stack + frame.e0] = t0
             t0 = 60000
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc sim_kernel.hydro:2051
             t0 = mem64[stack + frame.l174]
             t0 += 1
             t0:32 := t0:32
             mem64[stack + frame.l174] = t0
             goto .L250
             .L251:
+        // @loc sim_kernel.hydro:2053
             t0 = mem64[stack + frame.l173]
             mem64[r_s1 + 56] = t0
+        // @loc sim_kernel.hydro:2054
             t0 = 0
             mem64[r_s1 + 64] = t0
             else
+        // @loc sim_kernel.hydro:2055
             t0 = mem64[stack + frame.l161]
             mem64[stack + frame.e0] = t0
             t0 = 8
@@ -13369,11 +15069,14 @@ sim_dispatch_syscall:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
+        // @loc sim_kernel.hydro:2056
             t0 = 0
             mem64[r_s1 + 56] = t0
+        // @loc sim_kernel.hydro:2057
             movi @t0, 18446744073709551607
             mem64[r_s1 + 64] = t0
             else
+        // @loc sim_kernel.hydro:2058
             t0 = mem64[stack + frame.l161]
             mem64[stack + frame.e0] = t0
             t0 = 9
@@ -13381,11 +15084,13 @@ sim_dispatch_syscall:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
+        // @loc sim_kernel.hydro:2059
             t0 = mem64[r_s1 + 24]
             t1 = 65535
             t0 &= t1
             t0:32 := t0:32
             mem64[stack + frame.l176] = t0
+        // @loc sim_kernel.hydro:2060
             t0 = mem64[stack + frame.l176]
             if t0 == 0 then
             t0 = 1
@@ -13394,9 +15099,11 @@ sim_dispatch_syscall:
             t0 = 0
             mem32[r_s0 + 808] = t0
             end
+        // @loc sim_kernel.hydro:2061
             t0 = mem64[r_s0 + 768]
             t0 += 1
             mem64[r_s0 + 768] = t0
+        // @loc sim_kernel.hydro:2062
             t0 = 0
             mem64[r_s1 + 64] = t0
             end
@@ -13406,6 +15113,7 @@ sim_dispatch_syscall:
             end
             end
             else
+        // @loc sim_kernel.hydro:2064
             t0 = mem64[stack + frame.l160]
             mem64[stack + frame.e0] = t0
             t0 = 5
@@ -13413,6 +15121,7 @@ sim_dispatch_syscall:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
+        // @loc sim_kernel.hydro:2065
             t0 = mem64[stack + frame.l161]
             mem64[stack + frame.e0] = t0
             t0 = 7
@@ -13420,13 +15129,17 @@ sim_dispatch_syscall:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
+        // @loc sim_kernel.hydro:2066
             t0 = mem64[r_s1 + 24]
             mem64[stack + frame.l177] = t0
+        // @loc sim_kernel.hydro:2067
             t0 = mem64[r_s1 + 32]
             t0:32 := t0:32
             mem64[stack + frame.l178] = t0
+        // @loc sim_kernel.hydro:2068
             t0 = 0
             mem64[stack + frame.l179] = t0
+        // @loc sim_kernel.hydro:2069
             .L252:
             t0 = mem64[stack + frame.l179]
             t1 = mem64[stack + frame.l178]
@@ -13437,6 +15150,7 @@ sim_dispatch_syscall:
             if t0 <=u 0 then
                 goto .L253
             end
+        // @loc sim_kernel.hydro:2070
             t0 = mem64[r_s1 + 24]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l179]
@@ -13446,6 +15160,7 @@ sim_dispatch_syscall:
             t0 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.l180] = t0
+        // @loc sim_kernel.hydro:2071
             a0 = mem64[stack + frame.l180]
             t0 := r_s0
             t0 += 840
@@ -13458,26 +15173,32 @@ sim_dispatch_syscall:
             a1 := t0
             a2 = 48
             invoke sk_copy
+        // @loc sim_kernel.hydro:2072
             t0 = mem32[r_s0 + 828]
             t0 += 1
             t0:32 := t0:32
             t0 &= 63
             mem32[r_s0 + 828] = t0
+        // @loc sim_kernel.hydro:2073
             t0 = mem32[r_s0 + 836]
             t0 -= 1
             t0:32 := t0:32
             mem32[r_s0 + 836] = t0
+        // @loc sim_kernel.hydro:2074
             t0 = mem64[stack + frame.l179]
             t0 += 1
             t0:32 := t0:32
             mem64[stack + frame.l179] = t0
             goto .L252
             .L253:
+        // @loc sim_kernel.hydro:2076
             t0 = mem64[stack + frame.l179]
             mem64[r_s1 + 56] = t0
+        // @loc sim_kernel.hydro:2077
             t0 = 0
             mem64[r_s1 + 64] = t0
             else
+        // @loc sim_kernel.hydro:2078
             t0 = mem64[stack + frame.l161]
             mem64[stack + frame.e0] = t0
             t0 = 4
@@ -13485,8 +15206,10 @@ sim_dispatch_syscall:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
+        // @loc sim_kernel.hydro:2079
             t0 = mem64[r_s1 + 24]
             mem64[stack + frame.l181] = t0
+        // @loc sim_kernel.hydro:2080
             t0 = mem64[stack + frame.l181]
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -13497,8 +15220,10 @@ sim_dispatch_syscall:
             a1 = 48
             invoke sk_zero
             end
+        // @loc sim_kernel.hydro:2081
             t0 = 48
             mem64[r_s1 + 56] = t0
+        // @loc sim_kernel.hydro:2082
             t0 = 0
             mem64[r_s1 + 64] = t0
             end
@@ -13506,10 +15231,13 @@ sim_dispatch_syscall:
             end
             end
             else
+        // @loc sim_kernel.hydro:2086
             t0 = 6
             mem32[r_s0 + 672] = t0
+        // @loc sim_kernel.hydro:2087
             t0 = mem64[stack + frame.l2]
             mem32[r_s0 + 676] = t0
+        // @loc sim_kernel.hydro:2088
             movi @t0, 18446744073709551600
             mem64[r_s1 + 64] = t0
             end
@@ -13551,8 +15279,8 @@ sim_dispatch_syscall:
 end
 
 // @hydro-provenance v1
-// @hydro-tool ver=0.1.0 commit=dev blake3=024b90b6494dadaa1be9c7f33903112b389714fe58ca94911afd88de667a25ad target=portable
-// @hydro-input kind=hydro path=sim_kernel.hydro ver=0.0.0 blake3=f7a7c6e5116f5788af4fb1b4ac3e2315952350e659dc50969f5cd7c2c590b35c
+// @hydro-tool ver=0.1.0 commit=dev blake3=d9e24c3fe22b5a2cd8949d4e905677b3c94edb9b5f4b4eb693619ac75e0aa362 target=portable
+// @hydro-input kind=hydro path=sim_kernel.hydro ver=0.0.0 blake3=85975ec9221570a0b1da67959409ebc54bace6381cf9bb13b1fa102739a230a6
 // @hydro-input kind=asm path=src/l0_abi/dev_types.asm ver=0.0.0 blake3=8286cabaedaf6e573378e7fb3352caaae4163851782b709273c33162c6249a3f
 // @hydro-input kind=asm path=src/l0_abi/errors.asm ver=0.0.0 blake3=21d3a7393114cd5277e6345f47652000f8da3a40b4d983d0bbd74adac2b39eda
 // @hydro-input kind=asm path=src/l0_abi/ipc_types.asm ver=0.0.0 blake3=bbbd468587c463a8aae1ee2508a0615f587e09b0f5f93b085f85bb5617303372

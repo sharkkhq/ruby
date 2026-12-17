@@ -5625,6 +5625,7 @@ open_file:
 // @hydro-local seek_ms sps u64 audio_engine.hydro 739 1 2 0 8 6
 // @hydro-local seek_ms step_total u64 audio_engine.hydro 741 0 0 24 8 2
 // @hydro-local seek_ms step_off u64 audio_engine.hydro 742 0 0 32 8 2
+// @hydro-local seek_ms new_pos u64 audio_engine.hydro 749 0 0 40 8 2
 // @loc audio_engine.hydro:717
 align 4
 seek_ms:
@@ -5633,7 +5634,7 @@ seek_ms:
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l3: u64, l4: u64, l5: u64, l8: u64, l9: u64, e0: u64), align 16
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l3: u64, l4: u64, l5: u64, l8: u64, l9: u64, l10: u64, e0: u64), align 16
             r_s0 := a0
             r_s3 := a1
         // @loc audio_engine.hydro:718
@@ -5818,18 +5819,26 @@ seek_ms:
             a1 := r_s3
             invoke codecs.codecs_seek_ms
             t0 := r0
+            mem64[stack + frame.l10] = t0
+        // @loc audio_engine.hydro:750
+            t0 = mem64[stack + frame.l10]
+            movi @t1, 18446744073709551615
+            if t0 ~= t1 then
+        // @loc audio_engine.hydro:751
+            t0 = mem64[stack + frame.l10]
             mem64[r_s0 + 24] = t0
             end
-        // @loc audio_engine.hydro:751
+            end
+        // @loc audio_engine.hydro:754
             t0 = 0
             mem32[r_s0 + 228] = t0
-        // @loc audio_engine.hydro:752
+        // @loc audio_engine.hydro:755
             t0 = 0
             mem32[r_s0 + 232] = t0
-        // @loc audio_engine.hydro:753
+        // @loc audio_engine.hydro:756
             t0 = 0
             mem32[r_s0 + 236] = t0
-        // @loc audio_engine.hydro:754
+        // @loc audio_engine.hydro:757
             t0 = 0
             mem32[r_s0 + 240] = t0
             end
@@ -5839,13 +5848,13 @@ seek_ms:
         ret
     end
 
-// @hydro-local play_synth eng *AudioEngine audio_engine.hydro 758 1 0 0 8 7
-// @hydro-local play_synth track_id u32 audio_engine.hydro 758 0 0 0 4 3
-// @hydro-local play_synth start_ms u64 audio_engine.hydro 758 1 2 0 8 7
-// @hydro-local play_synth tid u32 audio_engine.hydro 763 1 1 0 4 6
-// @hydro-local play_synth bpm u32 audio_engine.hydro 764 1 3 0 4 6
-// @hydro-local play_synth sps u32 audio_engine.hydro 766 1 4 0 4 6
-// @loc audio_engine.hydro:758
+// @hydro-local play_synth eng *AudioEngine audio_engine.hydro 761 1 0 0 8 7
+// @hydro-local play_synth track_id u32 audio_engine.hydro 761 0 0 0 4 3
+// @hydro-local play_synth start_ms u64 audio_engine.hydro 761 1 2 0 8 7
+// @hydro-local play_synth tid u32 audio_engine.hydro 766 1 1 0 4 6
+// @hydro-local play_synth bpm u32 audio_engine.hydro 767 1 3 0 4 6
+// @hydro-local play_synth sps u32 audio_engine.hydro 769 1 4 0 4 6
+// @loc audio_engine.hydro:761
 align 4
 play_synth:
     do
@@ -5859,29 +5868,29 @@ play_synth:
             t0:32 := t0:32
             mem64[stack + frame.l1] = t0
             r_s2 := a2
-        // @loc audio_engine.hydro:759
+        // @loc audio_engine.hydro:762
             a0 := r_s0
             invoke ensure_init
-        // @loc audio_engine.hydro:760
+        // @loc audio_engine.hydro:763
             t0 = mem64[r_s0 + 208]
             if t0 ~= 0 then
-        // @loc audio_engine.hydro:761
+        // @loc audio_engine.hydro:764
             t0 = mem64[r_s0 + 208]
             a0 := t0
             invoke codecs.codecs_close
             end
-        // @loc audio_engine.hydro:763
+        // @loc audio_engine.hydro:766
             t0 = mem64[stack + frame.l1]
             t1 = 7
             t0 &= t1
             r_s1 := t0
-        // @loc audio_engine.hydro:764
+        // @loc audio_engine.hydro:767
             a0 := r_s1
             invoke track_bpm
             t0 := r0
             t0:32 := t0:32
             r_s3 := t0
-        // @loc audio_engine.hydro:766
+        // @loc audio_engine.hydro:769
             movi @t0, 720000
             t1 := r_s3
             if t1 == 0 then
@@ -5898,52 +5907,52 @@ play_synth:
             end
             t0:32 := t0:32
             r_s4 := t0
-        // @loc audio_engine.hydro:768
+        // @loc audio_engine.hydro:771
             a0 := r_s0
             invoke clear_voices
-        // @loc audio_engine.hydro:769
+        // @loc audio_engine.hydro:772
             a0 := r_s0
             invoke clear_bars
-        // @loc audio_engine.hydro:770
+        // @loc audio_engine.hydro:773
             t0 = 1
             mem32[r_s0] = t0
-        // @loc audio_engine.hydro:771
+        // @loc audio_engine.hydro:774
             t0 = 1
             mem32[r_s0 + 4] = t0
-        // @loc audio_engine.hydro:772
+        // @loc audio_engine.hydro:775
             t0 := r_s1
             mem32[r_s0 + 12] = t0
-        // @loc audio_engine.hydro:773
+        // @loc audio_engine.hydro:776
             t0 = 0
             mem32[r_s0 + 216] = t0
-        // @loc audio_engine.hydro:774
+        // @loc audio_engine.hydro:777
             t0 = 48000
             mem32[r_s0 + 220] = t0
-        // @loc audio_engine.hydro:775
+        // @loc audio_engine.hydro:778
             t0 = 2
             mem32[r_s0 + 224] = t0
-        // @loc audio_engine.hydro:776
+        // @loc audio_engine.hydro:779
             t0 := r_s3
             mem32[r_s0 + 40] = t0
-        // @loc audio_engine.hydro:777
+        // @loc audio_engine.hydro:780
             a0 := r_s1
             invoke track_timbre
             t0 := r0
             t0:32 := t0:32
             mem32[r_s0 + 44] = t0
-        // @loc audio_engine.hydro:778
+        // @loc audio_engine.hydro:781
             t0 := r_s4
             mem32[r_s0 + 48] = t0
-        // @loc audio_engine.hydro:779
+        // @loc audio_engine.hydro:782
             t0 = 0
             mem32[r_s0 + 56] = t0
-        // @loc audio_engine.hydro:780
+        // @loc audio_engine.hydro:783
             t0 := r_s4
             mem32[r_s0 + 52] = t0
-        // @loc audio_engine.hydro:781
+        // @loc audio_engine.hydro:784
             t0 = 0
             mem64[r_s0 + 24] = t0
-        // @loc audio_engine.hydro:782
+        // @loc audio_engine.hydro:785
             a0 := r_s1
             invoke track_duration_sec
             t0 := r0
@@ -5953,18 +5962,18 @@ play_synth:
             t0 = mem64[stack + frame.e0]
             t0 *= t1
             mem64[r_s0 + 32] = t0
-        // @loc audio_engine.hydro:784
+        // @loc audio_engine.hydro:787
             if r_s2 >u 0 then
-        // @loc audio_engine.hydro:785
+        // @loc audio_engine.hydro:788
             a0 := r_s0
             a1 := r_s2
             invoke seek_ms
             else
-        // @loc audio_engine.hydro:787
+        // @loc audio_engine.hydro:790
             a0 := r_s0
             invoke trigger_synth_step
             end
-        // @loc audio_engine.hydro:789
+        // @loc audio_engine.hydro:792
             t0 = 1
             r0 := t0
         .ret:
@@ -5972,8 +5981,8 @@ play_synth:
         ret
     end
 
-// @hydro-local pause eng *AudioEngine audio_engine.hydro 792 1 0 0 8 7
-// @loc audio_engine.hydro:792
+// @hydro-local pause eng *AudioEngine audio_engine.hydro 795 1 0 0 8 7
+// @loc audio_engine.hydro:795
 align 4
 pause:
     do
@@ -5983,10 +5992,10 @@ pause:
         let r_s0 @ abi.s0
         frame save abi.lr, abi.s0, locals(e0: u64), align 16
             r_s0 := a0
-        // @loc audio_engine.hydro:793
+        // @loc audio_engine.hydro:796
             t0 = 0
             mem32[r_s0 + 4] = t0
-        // @loc audio_engine.hydro:794
+        // @loc audio_engine.hydro:797
             a0 := r_s0
             invoke clear_bars
         .ret:
@@ -5994,8 +6003,8 @@ pause:
         ret
     end
 
-// @hydro-local resume eng *AudioEngine audio_engine.hydro 797 1 0 0 8 7
-// @loc audio_engine.hydro:797
+// @hydro-local resume eng *AudioEngine audio_engine.hydro 800 1 0 0 8 7
+// @loc audio_engine.hydro:800
 align 4
 resume:
     do
@@ -6005,7 +6014,7 @@ resume:
         let r_s0 @ abi.s0
         frame save abi.s0, locals(e0: u64), align 16
             r_s0 := a0
-        // @loc audio_engine.hydro:798
+        // @loc audio_engine.hydro:801
             t0 = mem32[r_s0]
             if t0 == 0 then
                 goto .L191
@@ -6023,7 +6032,7 @@ resume:
                 goto .L191
             end
             .L192:
-        // @loc audio_engine.hydro:799
+        // @loc audio_engine.hydro:802
             t0 = 1
             mem32[r_s0 + 4] = t0
             .L191:
@@ -6032,8 +6041,8 @@ resume:
         ret
     end
 
-// @hydro-local stop eng *AudioEngine audio_engine.hydro 803 1 0 0 8 7
-// @loc audio_engine.hydro:803
+// @hydro-local stop eng *AudioEngine audio_engine.hydro 806 1 0 0 8 7
+// @loc audio_engine.hydro:806
 align 4
 stop:
     do
@@ -6043,39 +6052,39 @@ stop:
         let r_s0 @ abi.s0
         frame save abi.lr, abi.s0, locals(e0: u64), align 16
             r_s0 := a0
-        // @loc audio_engine.hydro:804
+        // @loc audio_engine.hydro:807
             t0 = mem64[r_s0 + 208]
             if t0 ~= 0 then
-        // @loc audio_engine.hydro:805
+        // @loc audio_engine.hydro:808
             t0 = mem64[r_s0 + 208]
             a0 := t0
             invoke codecs.codecs_close
             end
-        // @loc audio_engine.hydro:807
-            t0 = 0
-            mem32[r_s0] = t0
-        // @loc audio_engine.hydro:808
-            t0 = 0
-            mem32[r_s0 + 4] = t0
-        // @loc audio_engine.hydro:809
-            t0 = 0
-            mem32[r_s0 + 216] = t0
         // @loc audio_engine.hydro:810
             t0 = 0
-            mem32[r_s0 + 220] = t0
+            mem32[r_s0] = t0
         // @loc audio_engine.hydro:811
             t0 = 0
-            mem32[r_s0 + 224] = t0
+            mem32[r_s0 + 4] = t0
         // @loc audio_engine.hydro:812
             t0 = 0
-            mem64[r_s0 + 24] = t0
+            mem32[r_s0 + 216] = t0
         // @loc audio_engine.hydro:813
             t0 = 0
-            mem64[r_s0 + 32] = t0
+            mem32[r_s0 + 220] = t0
         // @loc audio_engine.hydro:814
+            t0 = 0
+            mem32[r_s0 + 224] = t0
+        // @loc audio_engine.hydro:815
+            t0 = 0
+            mem64[r_s0 + 24] = t0
+        // @loc audio_engine.hydro:816
+            t0 = 0
+            mem64[r_s0 + 32] = t0
+        // @loc audio_engine.hydro:817
             a0 := r_s0
             invoke clear_voices
-        // @loc audio_engine.hydro:815
+        // @loc audio_engine.hydro:818
             a0 := r_s0
             invoke clear_bars
         .ret:
@@ -6083,9 +6092,9 @@ stop:
         ret
     end
 
-// @hydro-local set_volume eng *AudioEngine audio_engine.hydro 818 1 0 0 8 7
-// @hydro-local set_volume pct u32 audio_engine.hydro 818 1 1 0 4 7
-// @loc audio_engine.hydro:818
+// @hydro-local set_volume eng *AudioEngine audio_engine.hydro 821 1 0 0 8 7
+// @hydro-local set_volume pct u32 audio_engine.hydro 821 1 1 0 4 7
+// @loc audio_engine.hydro:821
 align 4
 set_volume:
     do
@@ -6097,13 +6106,13 @@ set_volume:
             r_s0 := a0
             r_s1 := a1
             r_s1:32 := r_s1:32
-        // @loc audio_engine.hydro:819
+        // @loc audio_engine.hydro:822
             if r_s1 >u 100 then
-        // @loc audio_engine.hydro:820
+        // @loc audio_engine.hydro:823
             t0 = 100
             mem32[r_s0 + 16] = t0
             else
-        // @loc audio_engine.hydro:822
+        // @loc audio_engine.hydro:825
             t0 := r_s1
             mem32[r_s0 + 16] = t0
             end
@@ -6112,8 +6121,8 @@ set_volume:
         ret
     end
 
-// @hydro-local clamp_s16 v i32 audio_engine.hydro 830 1 0 0 4 7
-// @loc audio_engine.hydro:830
+// @hydro-local clamp_s16 v i32 audio_engine.hydro 833 1 0 0 4 7
+// @loc audio_engine.hydro:833
 align 4
 clamp_s16:
     do
@@ -6124,14 +6133,14 @@ clamp_s16:
         frame save abi.s0, locals(e0: u64), align 16
             r_s0 := a0
             r_s0 = sext32(r_s0)
-        // @loc audio_engine.hydro:831
+        // @loc audio_engine.hydro:834
             t0 = 32767
             if r_s0 >s t0 then
             t0 = 32767
             r0 := t0
             goto .ret
             end
-        // @loc audio_engine.hydro:832
+        // @loc audio_engine.hydro:835
             t0 = 32768
             t0 = -t0
             t0 = sext32(t0)
@@ -6142,7 +6151,7 @@ clamp_s16:
             r0 := t0
             goto .ret
             end
-        // @loc audio_engine.hydro:833
+        // @loc audio_engine.hydro:836
             t0 := r_s0
             t0 = sext16(t0)
             r0 := t0
@@ -6151,8 +6160,8 @@ clamp_s16:
         ret
     end
 
-// @hydro-local abs_i32 v i32 audio_engine.hydro 836 1 0 0 4 7
-// @loc audio_engine.hydro:836
+// @hydro-local abs_i32 v i32 audio_engine.hydro 839 1 0 0 4 7
+// @loc audio_engine.hydro:839
 align 4
 abs_i32:
     do
@@ -6163,7 +6172,7 @@ abs_i32:
         frame save abi.s0, align 16
             r_s0 := a0
             r_s0 = sext32(r_s0)
-        // @loc audio_engine.hydro:837
+        // @loc audio_engine.hydro:840
             if r_s0 <s 0 then
             t0 := r_s0
             t0 = -t0
@@ -6172,7 +6181,7 @@ abs_i32:
             r0 := t0
             goto .ret
             end
-        // @loc audio_engine.hydro:838
+        // @loc audio_engine.hydro:841
             t0 := r_s0
             t0:32 := t0:32
             r0 := t0
@@ -6181,34 +6190,34 @@ abs_i32:
         ret
     end
 
-// @hydro-local render_synth_frames eng *AudioEngine audio_engine.hydro 841 1 0 0 8 7
-// @hydro-local render_synth_frames dst_s16 *i16 audio_engine.hydro 841 0 0 0 8 3
-// @hydro-local render_synth_frames nframes u32 audio_engine.hydro 841 0 0 8 4 3
-// @hydro-local render_synth_frames vol i32 audio_engine.hydro 842 0 0 16 4 2
-// @hydro-local render_synth_frames headless bool audio_engine.hydro 843 0 0 24 1 2
-// @hydro-local render_synth_frames rem u32 audio_engine.hydro 847 0 0 32 4 2
-// @hydro-local render_synth_frames chunk u32 audio_engine.hydro 849 1 4 0 4 6
-// @hydro-local render_synth_frames i u32 audio_engine.hydro 891 1 3 0 4 6
-// @hydro-local render_synth_frames out_idx u64 audio_engine.hydro 897 0 0 40 8 2
-// @hydro-local render_synth_frames mix_l i32 audio_engine.hydro 920 1 1 0 4 6
-// @hydro-local render_synth_frames mix_r i32 audio_engine.hydro 921 1 2 0 4 6
-// @hydro-local render_synth_frames s0 i32 audio_engine.hydro 925 0 0 48 4 2
-// @hydro-local render_synth_frames g0 i32 audio_engine.hydro 927 0 0 56 4 2
-// @hydro-local render_synth_frames s1 i32 audio_engine.hydro 934 0 0 64 4 2
-// @hydro-local render_synth_frames g1 i32 audio_engine.hydro 936 0 0 72 4 2
-// @hydro-local render_synth_frames s2 i32 audio_engine.hydro 941 0 0 80 4 2
-// @hydro-local render_synth_frames g2 i32 audio_engine.hydro 943 0 0 88 4 2
-// @hydro-local render_synth_frames s3 i32 audio_engine.hydro 948 0 0 96 4 2
-// @hydro-local render_synth_frames g3 i32 audio_engine.hydro 950 0 0 104 4 2
-// @hydro-local render_synth_frames s4 i32 audio_engine.hydro 957 0 0 112 4 2
-// @hydro-local render_synth_frames g4 i32 audio_engine.hydro 959 0 0 120 4 2
-// @hydro-local render_synth_frames ks i32 audio_engine.hydro 971 0 0 128 4 2
-// @hydro-local render_synth_frames kg i32 audio_engine.hydro 973 0 0 136 4 2
-// @hydro-local render_synth_frames n i32 audio_engine.hydro 978 0 0 144 4 2
-// @hydro-local render_synth_frames sg i32 audio_engine.hydro 980 0 0 152 4 2
-// @hydro-local render_synth_frames hg i32 audio_engine.hydro 985 0 0 160 4 2
-// @hydro-local render_synth_frames out_idx u64 audio_engine.hydro 995 0 0 168 8 2
-// @loc audio_engine.hydro:841
+// @hydro-local render_synth_frames eng *AudioEngine audio_engine.hydro 844 1 0 0 8 7
+// @hydro-local render_synth_frames dst_s16 *i16 audio_engine.hydro 844 0 0 0 8 3
+// @hydro-local render_synth_frames nframes u32 audio_engine.hydro 844 0 0 8 4 3
+// @hydro-local render_synth_frames vol i32 audio_engine.hydro 845 0 0 16 4 2
+// @hydro-local render_synth_frames headless bool audio_engine.hydro 846 0 0 24 1 2
+// @hydro-local render_synth_frames rem u32 audio_engine.hydro 850 0 0 32 4 2
+// @hydro-local render_synth_frames chunk u32 audio_engine.hydro 852 1 4 0 4 6
+// @hydro-local render_synth_frames i u32 audio_engine.hydro 894 1 3 0 4 6
+// @hydro-local render_synth_frames out_idx u64 audio_engine.hydro 900 0 0 40 8 2
+// @hydro-local render_synth_frames mix_l i32 audio_engine.hydro 923 1 1 0 4 6
+// @hydro-local render_synth_frames mix_r i32 audio_engine.hydro 924 1 2 0 4 6
+// @hydro-local render_synth_frames s0 i32 audio_engine.hydro 928 0 0 48 4 2
+// @hydro-local render_synth_frames g0 i32 audio_engine.hydro 930 0 0 56 4 2
+// @hydro-local render_synth_frames s1 i32 audio_engine.hydro 937 0 0 64 4 2
+// @hydro-local render_synth_frames g1 i32 audio_engine.hydro 939 0 0 72 4 2
+// @hydro-local render_synth_frames s2 i32 audio_engine.hydro 944 0 0 80 4 2
+// @hydro-local render_synth_frames g2 i32 audio_engine.hydro 946 0 0 88 4 2
+// @hydro-local render_synth_frames s3 i32 audio_engine.hydro 951 0 0 96 4 2
+// @hydro-local render_synth_frames g3 i32 audio_engine.hydro 953 0 0 104 4 2
+// @hydro-local render_synth_frames s4 i32 audio_engine.hydro 960 0 0 112 4 2
+// @hydro-local render_synth_frames g4 i32 audio_engine.hydro 962 0 0 120 4 2
+// @hydro-local render_synth_frames ks i32 audio_engine.hydro 974 0 0 128 4 2
+// @hydro-local render_synth_frames kg i32 audio_engine.hydro 976 0 0 136 4 2
+// @hydro-local render_synth_frames n i32 audio_engine.hydro 981 0 0 144 4 2
+// @hydro-local render_synth_frames sg i32 audio_engine.hydro 983 0 0 152 4 2
+// @hydro-local render_synth_frames hg i32 audio_engine.hydro 988 0 0 160 4 2
+// @hydro-local render_synth_frames out_idx u64 audio_engine.hydro 998 0 0 168 8 2
+// @loc audio_engine.hydro:844
 align 4
 render_synth_frames:
     do
@@ -6222,11 +6231,11 @@ render_synth_frames:
             t0 := a2
             t0:32 := t0:32
             mem64[stack + frame.l2] = t0
-        // @loc audio_engine.hydro:842
+        // @loc audio_engine.hydro:845
             t0 = mem32[r_s0 + 16]
             t0 = sext32(t0)
             mem64[stack + frame.l3] = t0
-        // @loc audio_engine.hydro:843
+        // @loc audio_engine.hydro:846
             t0 = mem64[stack + frame.l1]
             t1 = 0
             if t0 == t1 then
@@ -6235,13 +6244,13 @@ render_synth_frames:
                 t0 = 0
             end
             mem64[stack + frame.l4] = t0
-        // @loc audio_engine.hydro:845
+        // @loc audio_engine.hydro:848
             t0 = mem64[stack + frame.l4]
             if t0 ~= 0 then
-        // @loc audio_engine.hydro:847
+        // @loc audio_engine.hydro:850
             t0 = mem64[stack + frame.l2]
             mem64[stack + frame.l5] = t0
-        // @loc audio_engine.hydro:848
+        // @loc audio_engine.hydro:851
             .L193:
             t0 = mem64[stack + frame.l5]
             if t0 <=u 0 then
@@ -6251,20 +6260,20 @@ render_synth_frames:
             if t0 == 0 then
                 goto .L194
             end
-        // @loc audio_engine.hydro:849
+        // @loc audio_engine.hydro:852
             r_s4 = 64
-        // @loc audio_engine.hydro:850
+        // @loc audio_engine.hydro:853
             t0 = mem64[stack + frame.l5]
             if r_s4 >u t0 then
             r_s4 = mem64[stack + frame.l5]
             end
-        // @loc audio_engine.hydro:851
+        // @loc audio_engine.hydro:854
             t0 = mem32[r_s0 + 52]
             if r_s4 >u t0 then
             t0 = mem32[r_s0 + 52]
             r_s4 := t0
             end
-        // @loc audio_engine.hydro:852
+        // @loc audio_engine.hydro:855
             t0 = mem64[r_s0 + 24]
             mem64[stack + frame.e0] = t0
             t0 := r_s4
@@ -6276,7 +6285,7 @@ render_synth_frames:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
-        // @loc audio_engine.hydro:853
+        // @loc audio_engine.hydro:856
             t0 = mem64[r_s0 + 32]
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s0 + 24]
@@ -6286,18 +6295,18 @@ render_synth_frames:
             t0:32 := t0:32
             r_s4 := t0
             end
-        // @loc audio_engine.hydro:855
+        // @loc audio_engine.hydro:858
             if r_s4 == 0 then
-        // @loc audio_engine.hydro:856
+        // @loc audio_engine.hydro:859
             t0 = 0
             mem32[r_s0 + 4] = t0
-        // @loc audio_engine.hydro:857
+        // @loc audio_engine.hydro:860
             a0 := r_s0
             invoke clear_bars
-        // @loc audio_engine.hydro:858
+        // @loc audio_engine.hydro:861
             goto .L194
             end
-        // @loc audio_engine.hydro:861
+        // @loc audio_engine.hydro:864
             t0 = mem64[r_s0 + 24]
             mem64[stack + frame.e0] = t0
             t0 := r_s4
@@ -6305,86 +6314,86 @@ render_synth_frames:
             t0 = mem64[stack + frame.e0]
             t0 += t1
             mem64[r_s0 + 24] = t0
-        // @loc audio_engine.hydro:862
+        // @loc audio_engine.hydro:865
             t0 = mem32[r_s0 + 52]
             t0 -= r_s4
             t0:32 := t0:32
             mem32[r_s0 + 52] = t0
-        // @loc audio_engine.hydro:863
+        // @loc audio_engine.hydro:866
             t0 = mem64[stack + frame.l5]
             t0 -= r_s4
             t0:32 := t0:32
             mem64[stack + frame.l5] = t0
-        // @loc audio_engine.hydro:865
+        // @loc audio_engine.hydro:868
             t0 = mem32[r_s0 + 84]
             if t0 <=u r_s4 then
-        // @loc audio_engine.hydro:866
+        // @loc audio_engine.hydro:869
             a0 := r_s0
             invoke tick_synth_envelopes
-        // @loc audio_engine.hydro:867
+        // @loc audio_engine.hydro:870
             t0 = 64
             mem32[r_s0 + 84] = t0
             else
-        // @loc audio_engine.hydro:869
+        // @loc audio_engine.hydro:872
             t0 = mem32[r_s0 + 84]
             t0 -= r_s4
             t0:32 := t0:32
             mem32[r_s0 + 84] = t0
             end
-        // @loc audio_engine.hydro:872
+        // @loc audio_engine.hydro:875
             t0 = mem32[r_s0 + 52]
             if t0 == 0 then
-        // @loc audio_engine.hydro:873
+        // @loc audio_engine.hydro:876
             t0 = mem32[r_s0 + 56]
             t0 += 1
             t0:32 := t0:32
             t1 = 63
             t0 &= t1
             mem32[r_s0 + 56] = t0
-        // @loc audio_engine.hydro:874
+        // @loc audio_engine.hydro:877
             t0 = mem32[r_s0 + 48]
             mem32[r_s0 + 52] = t0
-        // @loc audio_engine.hydro:875
+        // @loc audio_engine.hydro:878
             a0 := r_s0
             invoke trigger_synth_step
             end
-        // @loc audio_engine.hydro:878
+        // @loc audio_engine.hydro:881
             t0 = mem64[r_s0 + 24]
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s0 + 32]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
-        // @loc audio_engine.hydro:879
+        // @loc audio_engine.hydro:882
             t0 = 0
             mem32[r_s0 + 4] = t0
-        // @loc audio_engine.hydro:880
+        // @loc audio_engine.hydro:883
             a0 := r_s0
             invoke clear_bars
-        // @loc audio_engine.hydro:881
+        // @loc audio_engine.hydro:884
             goto .L194
             end
             goto .L193
             .L194:
-        // @loc audio_engine.hydro:884
+        // @loc audio_engine.hydro:887
             t0 = mem32[r_s0 + 4]
             if t0 ~= 0 then
-        // @loc audio_engine.hydro:885
+        // @loc audio_engine.hydro:888
             a0 := r_s0
             invoke update_synth_spectrum
             end
-        // @loc audio_engine.hydro:887
+        // @loc audio_engine.hydro:890
             goto .ret
             end
-        // @loc audio_engine.hydro:891
+        // @loc audio_engine.hydro:894
             r_s3 = 0
-        // @loc audio_engine.hydro:892
+        // @loc audio_engine.hydro:895
             .L195:
             t0 = mem64[stack + frame.l2]
             if r_s3 >=u t0 then
                 goto .L196
             end
-        // @loc audio_engine.hydro:893
+        // @loc audio_engine.hydro:896
             t0 = mem32[r_s0 + 4]
             if t0 == 0 then
                 goto .L198
@@ -6398,23 +6407,23 @@ render_synth_frames:
                 goto .L197
             end
             .L198:
-        // @loc audio_engine.hydro:894
+        // @loc audio_engine.hydro:897
             t0 = 0
             mem32[r_s0 + 4] = t0
-        // @loc audio_engine.hydro:895
+        // @loc audio_engine.hydro:898
             a0 := r_s0
             invoke clear_bars
-        // @loc audio_engine.hydro:896
+        // @loc audio_engine.hydro:899
             .L199:
             t0 = mem64[stack + frame.l2]
             if r_s3 >=u t0 then
                 goto .L200
             end
-        // @loc audio_engine.hydro:897
+        // @loc audio_engine.hydro:900
             t0 := r_s3
             t0 <<= 1
             mem64[stack + frame.l8] = t0
-        // @loc audio_engine.hydro:898
+        // @loc audio_engine.hydro:901
             t0 = mem64[stack + frame.l1]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l8]
@@ -6425,7 +6434,7 @@ render_synth_frames:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-        // @loc audio_engine.hydro:899
+        // @loc audio_engine.hydro:902
             t0 = mem64[stack + frame.l1]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l8]
@@ -6437,58 +6446,58 @@ render_synth_frames:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-        // @loc audio_engine.hydro:900
+        // @loc audio_engine.hydro:903
             t0 := r_s3
             t0 += 1
             t0:32 := t0:32
             r_s3 := t0
             goto .L199
             .L200:
-        // @loc audio_engine.hydro:902
+        // @loc audio_engine.hydro:905
             goto .ret
             .L197:
-        // @loc audio_engine.hydro:906
+        // @loc audio_engine.hydro:909
             t0 = mem32[r_s0 + 52]
             if t0 == 0 then
-        // @loc audio_engine.hydro:907
+        // @loc audio_engine.hydro:910
             t0 = mem32[r_s0 + 56]
             t0 += 1
             t0:32 := t0:32
             t1 = 63
             t0 &= t1
             mem32[r_s0 + 56] = t0
-        // @loc audio_engine.hydro:908
+        // @loc audio_engine.hydro:911
             t0 = mem32[r_s0 + 48]
             mem32[r_s0 + 52] = t0
-        // @loc audio_engine.hydro:909
+        // @loc audio_engine.hydro:912
             a0 := r_s0
             invoke trigger_synth_step
             end
-        // @loc audio_engine.hydro:911
+        // @loc audio_engine.hydro:914
             t0 = mem32[r_s0 + 52]
             t0 -= 1
             t0:32 := t0:32
             mem32[r_s0 + 52] = t0
-        // @loc audio_engine.hydro:914
+        // @loc audio_engine.hydro:917
             t0 = mem32[r_s0 + 84]
             if t0 == 0 then
-        // @loc audio_engine.hydro:915
+        // @loc audio_engine.hydro:918
             a0 := r_s0
             invoke tick_synth_envelopes
-        // @loc audio_engine.hydro:916
+        // @loc audio_engine.hydro:919
             t0 = 64
             mem32[r_s0 + 84] = t0
             end
-        // @loc audio_engine.hydro:918
+        // @loc audio_engine.hydro:921
             t0 = mem32[r_s0 + 84]
             t0 -= 1
             t0:32 := t0:32
             mem32[r_s0 + 84] = t0
-        // @loc audio_engine.hydro:920
+        // @loc audio_engine.hydro:923
             r_s1 = 0
-        // @loc audio_engine.hydro:921
-            r_s2 = 0
         // @loc audio_engine.hydro:924
+            r_s2 = 0
+        // @loc audio_engine.hydro:927
             t0 := r_s0
             t0 += 88
             mem64[stack + frame.e0] = t0
@@ -6499,7 +6508,7 @@ render_synth_frames:
             t0 += t1
             t0 = mem32[t0 + 8]
             if t0 >u 256 then
-        // @loc audio_engine.hydro:925
+        // @loc audio_engine.hydro:928
             a0 := r_s0
             t0 := r_s0
             t0 += 88
@@ -6525,7 +6534,7 @@ render_synth_frames:
             t0 := r0
             t0 = sext32(t0)
             mem64[stack + frame.l11] = t0
-        // @loc audio_engine.hydro:926
+        // @loc audio_engine.hydro:929
             t0 := r_s0
             t0 += 88
             mem64[stack + frame.e0] = t0
@@ -6560,7 +6569,7 @@ render_synth_frames:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc audio_engine.hydro:927
+        // @loc audio_engine.hydro:930
             t0 = mem64[stack + frame.l11]
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -6580,20 +6589,20 @@ render_synth_frames:
             t0 = sext32(t0)
             t0 >>>= 12
             mem64[stack + frame.l12] = t0
-        // @loc audio_engine.hydro:928
+        // @loc audio_engine.hydro:931
             t0 := r_s1
             t1 = mem64[stack + frame.l12]
             t0 += t1
             t0 = sext32(t0)
             r_s1 := t0
-        // @loc audio_engine.hydro:929
+        // @loc audio_engine.hydro:932
             t0 := r_s2
             t1 = mem64[stack + frame.l12]
             t0 += t1
             t0 = sext32(t0)
             r_s2 := t0
             end
-        // @loc audio_engine.hydro:933
+        // @loc audio_engine.hydro:936
             t0 := r_s0
             t0 += 88
             mem64[stack + frame.e0] = t0
@@ -6604,7 +6613,7 @@ render_synth_frames:
             t0 += t1
             t0 = mem32[t0 + 8]
             if t0 >u 256 then
-        // @loc audio_engine.hydro:934
+        // @loc audio_engine.hydro:937
             a0 := r_s0
             t0 := r_s0
             t0 += 88
@@ -6630,7 +6639,7 @@ render_synth_frames:
             t0 := r0
             t0 = sext32(t0)
             mem64[stack + frame.l13] = t0
-        // @loc audio_engine.hydro:935
+        // @loc audio_engine.hydro:938
             t0 := r_s0
             t0 += 88
             mem64[stack + frame.e0] = t0
@@ -6665,7 +6674,7 @@ render_synth_frames:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc audio_engine.hydro:936
+        // @loc audio_engine.hydro:939
             t0 = mem64[stack + frame.l13]
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -6685,13 +6694,13 @@ render_synth_frames:
             t0 = sext32(t0)
             t0 >>>= 13
             mem64[stack + frame.l14] = t0
-        // @loc audio_engine.hydro:937
+        // @loc audio_engine.hydro:940
             t0 := r_s1
             t1 = mem64[stack + frame.l14]
             t0 += t1
             t0 = sext32(t0)
             r_s1 := t0
-        // @loc audio_engine.hydro:938
+        // @loc audio_engine.hydro:941
             t0 := r_s2
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l14]
@@ -6705,7 +6714,7 @@ render_synth_frames:
             t0 = sext32(t0)
             r_s2 := t0
             end
-        // @loc audio_engine.hydro:940
+        // @loc audio_engine.hydro:943
             t0 := r_s0
             t0 += 88
             mem64[stack + frame.e0] = t0
@@ -6716,7 +6725,7 @@ render_synth_frames:
             t0 += t1
             t0 = mem32[t0 + 8]
             if t0 >u 256 then
-        // @loc audio_engine.hydro:941
+        // @loc audio_engine.hydro:944
             a0 := r_s0
             t0 := r_s0
             t0 += 88
@@ -6742,7 +6751,7 @@ render_synth_frames:
             t0 := r0
             t0 = sext32(t0)
             mem64[stack + frame.l15] = t0
-        // @loc audio_engine.hydro:942
+        // @loc audio_engine.hydro:945
             t0 := r_s0
             t0 += 88
             mem64[stack + frame.e0] = t0
@@ -6777,7 +6786,7 @@ render_synth_frames:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc audio_engine.hydro:943
+        // @loc audio_engine.hydro:946
             t0 = mem64[stack + frame.l15]
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -6797,20 +6806,20 @@ render_synth_frames:
             t0 = sext32(t0)
             t0 >>>= 13
             mem64[stack + frame.l16] = t0
-        // @loc audio_engine.hydro:944
+        // @loc audio_engine.hydro:947
             t0 := r_s1
             t1 = mem64[stack + frame.l16]
             t0 += t1
             t0 = sext32(t0)
             r_s1 := t0
-        // @loc audio_engine.hydro:945
+        // @loc audio_engine.hydro:948
             t0 := r_s2
             t1 = mem64[stack + frame.l16]
             t0 += t1
             t0 = sext32(t0)
             r_s2 := t0
             end
-        // @loc audio_engine.hydro:947
+        // @loc audio_engine.hydro:950
             t0 := r_s0
             t0 += 88
             mem64[stack + frame.e0] = t0
@@ -6821,7 +6830,7 @@ render_synth_frames:
             t0 += t1
             t0 = mem32[t0 + 8]
             if t0 >u 256 then
-        // @loc audio_engine.hydro:948
+        // @loc audio_engine.hydro:951
             a0 := r_s0
             t0 := r_s0
             t0 += 88
@@ -6847,7 +6856,7 @@ render_synth_frames:
             t0 := r0
             t0 = sext32(t0)
             mem64[stack + frame.l17] = t0
-        // @loc audio_engine.hydro:949
+        // @loc audio_engine.hydro:952
             t0 := r_s0
             t0 += 88
             mem64[stack + frame.e0] = t0
@@ -6882,7 +6891,7 @@ render_synth_frames:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc audio_engine.hydro:950
+        // @loc audio_engine.hydro:953
             t0 = mem64[stack + frame.l17]
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -6902,7 +6911,7 @@ render_synth_frames:
             t0 = sext32(t0)
             t0 >>>= 13
             mem64[stack + frame.l18] = t0
-        // @loc audio_engine.hydro:951
+        // @loc audio_engine.hydro:954
             t0 := r_s1
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l18]
@@ -6915,14 +6924,14 @@ render_synth_frames:
             t0 += t1
             t0 = sext32(t0)
             r_s1 := t0
-        // @loc audio_engine.hydro:952
+        // @loc audio_engine.hydro:955
             t0 := r_s2
             t1 = mem64[stack + frame.l18]
             t0 += t1
             t0 = sext32(t0)
             r_s2 := t0
             end
-        // @loc audio_engine.hydro:956
+        // @loc audio_engine.hydro:959
             t0 := r_s0
             t0 += 88
             mem64[stack + frame.e0] = t0
@@ -6933,7 +6942,7 @@ render_synth_frames:
             t0 += t1
             t0 = mem32[t0 + 8]
             if t0 >u 256 then
-        // @loc audio_engine.hydro:957
+        // @loc audio_engine.hydro:960
             a0 := r_s0
             t0 := r_s0
             t0 += 88
@@ -6959,7 +6968,7 @@ render_synth_frames:
             t0 := r0
             t0 = sext32(t0)
             mem64[stack + frame.l19] = t0
-        // @loc audio_engine.hydro:958
+        // @loc audio_engine.hydro:961
             t0 := r_s0
             t0 += 88
             mem64[stack + frame.e0] = t0
@@ -6994,7 +7003,7 @@ render_synth_frames:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc audio_engine.hydro:959
+        // @loc audio_engine.hydro:962
             t0 = mem64[stack + frame.l19]
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -7014,18 +7023,18 @@ render_synth_frames:
             t0 = sext32(t0)
             t0 >>>= 12
             mem64[stack + frame.l20] = t0
-        // @loc audio_engine.hydro:960
+        // @loc audio_engine.hydro:963
             t0 = mem32[r_s0 + 56]
             t1 = 1
             t0 &= t1
             if t0 == 0 then
-        // @loc audio_engine.hydro:961
+        // @loc audio_engine.hydro:964
             t0 := r_s1
             t1 = mem64[stack + frame.l20]
             t0 += t1
             t0 = sext32(t0)
             r_s1 := t0
-        // @loc audio_engine.hydro:962
+        // @loc audio_engine.hydro:965
             t0 := r_s2
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l20]
@@ -7039,7 +7048,7 @@ render_synth_frames:
             t0 = sext32(t0)
             r_s2 := t0
             else
-        // @loc audio_engine.hydro:964
+        // @loc audio_engine.hydro:967
             t0 := r_s1
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l20]
@@ -7052,7 +7061,7 @@ render_synth_frames:
             t0 += t1
             t0 = sext32(t0)
             r_s1 := t0
-        // @loc audio_engine.hydro:965
+        // @loc audio_engine.hydro:968
             t0 := r_s2
             t1 = mem64[stack + frame.l20]
             t0 += t1
@@ -7060,10 +7069,10 @@ render_synth_frames:
             r_s2 := t0
             end
             end
-        // @loc audio_engine.hydro:970
+        // @loc audio_engine.hydro:973
             t0 = mem32[r_s0 + 72]
             if t0 >u 256 then
-        // @loc audio_engine.hydro:971
+        // @loc audio_engine.hydro:974
             t0 := r_s0
             t0 += 292
             mem64[stack + frame.e0] = t0
@@ -7075,7 +7084,7 @@ render_synth_frames:
             t0 = smem16[t0]
             t0 = sext32(t0)
             mem64[stack + frame.l21] = t0
-        // @loc audio_engine.hydro:972
+        // @loc audio_engine.hydro:975
             t0 = mem32[r_s0 + 64]
             mem64[stack + frame.e0] = t0
             t0 = mem32[r_s0 + 68]
@@ -7084,7 +7093,7 @@ render_synth_frames:
             t0 += t1
             t0:32 := t0:32
             mem32[r_s0 + 64] = t0
-        // @loc audio_engine.hydro:973
+        // @loc audio_engine.hydro:976
             t0 = mem64[stack + frame.l21]
             mem64[stack + frame.e0] = t0
             t0 = mem32[r_s0 + 72]
@@ -7096,20 +7105,20 @@ render_synth_frames:
             t0 = sext32(t0)
             t0 >>>= 12
             mem64[stack + frame.l22] = t0
-        // @loc audio_engine.hydro:974
+        // @loc audio_engine.hydro:977
             t0 := r_s1
             t1 = mem64[stack + frame.l22]
             t0 += t1
             t0 = sext32(t0)
             r_s1 := t0
-        // @loc audio_engine.hydro:975
+        // @loc audio_engine.hydro:978
             t0 := r_s2
             t1 = mem64[stack + frame.l22]
             t0 += t1
             t0 = sext32(t0)
             r_s2 := t0
             end
-        // @loc audio_engine.hydro:977
+        // @loc audio_engine.hydro:980
             t0 = mem32[r_s0 + 76]
             if t0 >u 256 then
                 goto .L202
@@ -7119,16 +7128,16 @@ render_synth_frames:
                 goto .L201
             end
             .L202:
-        // @loc audio_engine.hydro:978
+        // @loc audio_engine.hydro:981
             a0 := r_s0
             invoke next_noise
             t0 := r0
             t0 = sext32(t0)
             mem64[stack + frame.l23] = t0
-        // @loc audio_engine.hydro:979
+        // @loc audio_engine.hydro:982
             t0 = mem32[r_s0 + 76]
             if t0 >u 256 then
-        // @loc audio_engine.hydro:980
+        // @loc audio_engine.hydro:983
             t0 = mem64[stack + frame.l23]
             mem64[stack + frame.e0] = t0
             t0 = mem32[r_s0 + 76]
@@ -7140,23 +7149,23 @@ render_synth_frames:
             t0 = sext32(t0)
             t0 >>>= 13
             mem64[stack + frame.l24] = t0
-        // @loc audio_engine.hydro:981
+        // @loc audio_engine.hydro:984
             t0 := r_s1
             t1 = mem64[stack + frame.l24]
             t0 += t1
             t0 = sext32(t0)
             r_s1 := t0
-        // @loc audio_engine.hydro:982
+        // @loc audio_engine.hydro:985
             t0 := r_s2
             t1 = mem64[stack + frame.l24]
             t0 += t1
             t0 = sext32(t0)
             r_s2 := t0
             end
-        // @loc audio_engine.hydro:984
+        // @loc audio_engine.hydro:987
             t0 = mem32[r_s0 + 80]
             if t0 >u 256 then
-        // @loc audio_engine.hydro:985
+        // @loc audio_engine.hydro:988
             t0 = mem64[stack + frame.l23]
             mem64[stack + frame.e0] = t0
             t0 = mem32[r_s0 + 80]
@@ -7168,13 +7177,13 @@ render_synth_frames:
             t0 = sext32(t0)
             t0 >>>= 14
             mem64[stack + frame.l25] = t0
-        // @loc audio_engine.hydro:986
+        // @loc audio_engine.hydro:989
             t0 := r_s1
             t1 = mem64[stack + frame.l25]
             t0 += t1
             t0 = sext32(t0)
             r_s1 := t0
-        // @loc audio_engine.hydro:987
+        // @loc audio_engine.hydro:990
             t0 := r_s2
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l25]
@@ -7189,7 +7198,7 @@ render_synth_frames:
             r_s2 := t0
             end
             .L201:
-        // @loc audio_engine.hydro:992
+        // @loc audio_engine.hydro:995
             t0 := r_s1
             t1 = mem64[stack + frame.l3]
             t0 *= t1
@@ -7215,7 +7224,7 @@ render_synth_frames:
             end
             t0 = sext32(t0)
             r_s1 := t0
-        // @loc audio_engine.hydro:993
+        // @loc audio_engine.hydro:996
             t0 := r_s2
             t1 = mem64[stack + frame.l3]
             t0 *= t1
@@ -7241,11 +7250,11 @@ render_synth_frames:
             end
             t0 = sext32(t0)
             r_s2 := t0
-        // @loc audio_engine.hydro:995
+        // @loc audio_engine.hydro:998
             t0 := r_s3
             t0 <<= 1
             mem64[stack + frame.l26] = t0
-        // @loc audio_engine.hydro:996
+        // @loc audio_engine.hydro:999
             t0 = mem64[stack + frame.l1]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l26]
@@ -7259,7 +7268,7 @@ render_synth_frames:
             t0 = sext16(t0)
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-        // @loc audio_engine.hydro:997
+        // @loc audio_engine.hydro:1000
             t0 = mem64[stack + frame.l1]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l26]
@@ -7274,21 +7283,21 @@ render_synth_frames:
             t0 = sext16(t0)
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-        // @loc audio_engine.hydro:999
+        // @loc audio_engine.hydro:1002
             t0 = mem64[r_s0 + 24]
             t0 += 1
             mem64[r_s0 + 24] = t0
-        // @loc audio_engine.hydro:1000
+        // @loc audio_engine.hydro:1003
             t0 := r_s3
             t0 += 1
             t0:32 := t0:32
             r_s3 := t0
             goto .L195
             .L196:
-        // @loc audio_engine.hydro:1003
+        // @loc audio_engine.hydro:1006
             t0 = mem32[r_s0 + 4]
             if t0 ~= 0 then
-        // @loc audio_engine.hydro:1004
+        // @loc audio_engine.hydro:1007
             a0 := r_s0
             invoke update_synth_spectrum
             end
@@ -7297,30 +7306,30 @@ render_synth_frames:
         ret
     end
 
-// @hydro-local update_pcm_spectrum eng *AudioEngine audio_engine.hydro 1008 0 0 0 8 3
-// @hydro-local update_pcm_spectrum pcm_s16 const*i16 audio_engine.hydro 1008 0 0 8 8 3
-// @hydro-local update_pcm_spectrum nframes u32 audio_engine.hydro 1008 0 0 16 4 3
-// @hydro-local update_pcm_spectrum e_sub u64 audio_engine.hydro 1009 0 0 24 8 2
-// @hydro-local update_pcm_spectrum e_low u64 audio_engine.hydro 1010 0 0 32 8 2
-// @hydro-local update_pcm_spectrum e_mid u64 audio_engine.hydro 1011 0 0 40 8 2
-// @hydro-local update_pcm_spectrum e_hi u64 audio_engine.hydro 1012 0 0 48 8 2
-// @hydro-local update_pcm_spectrum cnt u32 audio_engine.hydro 1013 0 0 56 4 2
-// @hydro-local update_pcm_spectrum lp0 i32 audio_engine.hydro 1015 1 1 0 4 6
-// @hydro-local update_pcm_spectrum lp1 i32 audio_engine.hydro 1016 1 2 0 4 6
-// @hydro-local update_pcm_spectrum lp2 i32 audio_engine.hydro 1017 1 3 0 4 6
-// @hydro-local update_pcm_spectrum prev i32 audio_engine.hydro 1018 0 0 64 4 2
-// @hydro-local update_pcm_spectrum i u32 audio_engine.hydro 1020 1 4 0 4 6
-// @hydro-local update_pcm_spectrum idx u64 audio_engine.hydro 1022 0 0 72 8 2
-// @hydro-local update_pcm_spectrum l i32 audio_engine.hydro 1023 0 0 80 4 2
-// @hydro-local update_pcm_spectrum r i32 audio_engine.hydro 1024 0 0 88 4 2
-// @hydro-local update_pcm_spectrum m i32 audio_engine.hydro 1025 1 0 0 4 6
-// @hydro-local update_pcm_spectrum c64 u64 audio_engine.hydro 1044 0 0 96 8 2
-// @hydro-local update_pcm_spectrum b0 u32 audio_engine.hydro 1045 0 0 104 4 2
-// @hydro-local update_pcm_spectrum b1 u32 audio_engine.hydro 1046 0 0 112 4 2
-// @hydro-local update_pcm_spectrum b2 u32 audio_engine.hydro 1047 0 0 120 4 2
-// @hydro-local update_pcm_spectrum b3 u32 audio_engine.hydro 1048 0 0 128 4 2
-// @hydro-local update_pcm_spectrum tgt [16]u8 audio_engine.hydro 1054 0 0 136 16 2
-// @loc audio_engine.hydro:1008
+// @hydro-local update_pcm_spectrum eng *AudioEngine audio_engine.hydro 1011 0 0 0 8 3
+// @hydro-local update_pcm_spectrum pcm_s16 const*i16 audio_engine.hydro 1011 0 0 8 8 3
+// @hydro-local update_pcm_spectrum nframes u32 audio_engine.hydro 1011 0 0 16 4 3
+// @hydro-local update_pcm_spectrum e_sub u64 audio_engine.hydro 1012 0 0 24 8 2
+// @hydro-local update_pcm_spectrum e_low u64 audio_engine.hydro 1013 0 0 32 8 2
+// @hydro-local update_pcm_spectrum e_mid u64 audio_engine.hydro 1014 0 0 40 8 2
+// @hydro-local update_pcm_spectrum e_hi u64 audio_engine.hydro 1015 0 0 48 8 2
+// @hydro-local update_pcm_spectrum cnt u32 audio_engine.hydro 1016 0 0 56 4 2
+// @hydro-local update_pcm_spectrum lp0 i32 audio_engine.hydro 1018 1 1 0 4 6
+// @hydro-local update_pcm_spectrum lp1 i32 audio_engine.hydro 1019 1 2 0 4 6
+// @hydro-local update_pcm_spectrum lp2 i32 audio_engine.hydro 1020 1 3 0 4 6
+// @hydro-local update_pcm_spectrum prev i32 audio_engine.hydro 1021 0 0 64 4 2
+// @hydro-local update_pcm_spectrum i u32 audio_engine.hydro 1023 1 4 0 4 6
+// @hydro-local update_pcm_spectrum idx u64 audio_engine.hydro 1025 0 0 72 8 2
+// @hydro-local update_pcm_spectrum l i32 audio_engine.hydro 1026 0 0 80 4 2
+// @hydro-local update_pcm_spectrum r i32 audio_engine.hydro 1027 0 0 88 4 2
+// @hydro-local update_pcm_spectrum m i32 audio_engine.hydro 1028 1 0 0 4 6
+// @hydro-local update_pcm_spectrum c64 u64 audio_engine.hydro 1047 0 0 96 8 2
+// @hydro-local update_pcm_spectrum b0 u32 audio_engine.hydro 1048 0 0 104 4 2
+// @hydro-local update_pcm_spectrum b1 u32 audio_engine.hydro 1049 0 0 112 4 2
+// @hydro-local update_pcm_spectrum b2 u32 audio_engine.hydro 1050 0 0 120 4 2
+// @hydro-local update_pcm_spectrum b3 u32 audio_engine.hydro 1051 0 0 128 4 2
+// @hydro-local update_pcm_spectrum tgt [16]u8 audio_engine.hydro 1057 0 0 136 16 2
+// @loc audio_engine.hydro:1011
 align 4
 update_pcm_spectrum:
     do
@@ -7334,70 +7343,70 @@ update_pcm_spectrum:
             t0 := a2
             t0:32 := t0:32
             mem64[stack + frame.l2] = t0
-        // @loc audio_engine.hydro:1009
-            t0 = 0
-            mem64[stack + frame.l3] = t0
-        // @loc audio_engine.hydro:1010
-            t0 = 0
-            mem64[stack + frame.l4] = t0
-        // @loc audio_engine.hydro:1011
-            t0 = 0
-            mem64[stack + frame.l5] = t0
         // @loc audio_engine.hydro:1012
             t0 = 0
-            mem64[stack + frame.l6] = t0
+            mem64[stack + frame.l3] = t0
         // @loc audio_engine.hydro:1013
             t0 = 0
-            mem64[stack + frame.l7] = t0
+            mem64[stack + frame.l4] = t0
+        // @loc audio_engine.hydro:1014
+            t0 = 0
+            mem64[stack + frame.l5] = t0
         // @loc audio_engine.hydro:1015
+            t0 = 0
+            mem64[stack + frame.l6] = t0
+        // @loc audio_engine.hydro:1016
+            t0 = 0
+            mem64[stack + frame.l7] = t0
+        // @loc audio_engine.hydro:1018
             t0 = mem64[stack + frame.l0]
             t0 = smem32[t0 + 228]
             r_s1 := t0
-        // @loc audio_engine.hydro:1016
+        // @loc audio_engine.hydro:1019
             t0 = mem64[stack + frame.l0]
             t0 = smem32[t0 + 232]
             r_s2 := t0
-        // @loc audio_engine.hydro:1017
+        // @loc audio_engine.hydro:1020
             t0 = mem64[stack + frame.l0]
             t0 = smem32[t0 + 236]
             r_s3 := t0
-        // @loc audio_engine.hydro:1018
+        // @loc audio_engine.hydro:1021
             t0 = mem64[stack + frame.l0]
             t0 = smem32[t0 + 240]
             mem64[stack + frame.l11] = t0
-        // @loc audio_engine.hydro:1020
+        // @loc audio_engine.hydro:1023
             r_s4 = 0
-        // @loc audio_engine.hydro:1021
+        // @loc audio_engine.hydro:1024
             .L207:
             t0 = mem64[stack + frame.l2]
             if r_s4 >=u t0 then
                 goto .L208
             end
-        // @loc audio_engine.hydro:1022
+        // @loc audio_engine.hydro:1025
             t0 := r_s4
             t0 <<= 1
             mem64[stack + frame.l13] = t0
-        // @loc audio_engine.hydro:1023
+        // @loc audio_engine.hydro:1026
             t0 = mem64[stack + frame.l13]
             t1 = mem64[stack + frame.l1]
             t0 = smem16[t1 + t0 * 2]
             t0 = sext32(t0)
             mem64[stack + frame.l14] = t0
-        // @loc audio_engine.hydro:1024
+        // @loc audio_engine.hydro:1027
             t0 = mem64[stack + frame.l13]
             t0 += 1
             t1 = mem64[stack + frame.l1]
             t0 = smem16[t1 + t0 * 2]
             t0 = sext32(t0)
             mem64[stack + frame.l15] = t0
-        // @loc audio_engine.hydro:1025
+        // @loc audio_engine.hydro:1028
             t0 = mem64[stack + frame.l14]
             t1 = mem64[stack + frame.l15]
             t0 += t1
             t0 = sext32(t0)
             t0 >>>= 1
             r_s0 := t0
-        // @loc audio_engine.hydro:1026
+        // @loc audio_engine.hydro:1029
             t0 := r_s1
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -7409,7 +7418,7 @@ update_pcm_spectrum:
             t0 += t1
             t0 = sext32(t0)
             r_s1 := t0
-        // @loc audio_engine.hydro:1027
+        // @loc audio_engine.hydro:1030
             t0 := r_s2
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -7421,7 +7430,7 @@ update_pcm_spectrum:
             t0 += t1
             t0 = sext32(t0)
             r_s2 := t0
-        // @loc audio_engine.hydro:1028
+        // @loc audio_engine.hydro:1031
             t0 := r_s3
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -7433,7 +7442,7 @@ update_pcm_spectrum:
             t0 += t1
             t0 = sext32(t0)
             r_s3 := t0
-        // @loc audio_engine.hydro:1029
+        // @loc audio_engine.hydro:1032
             t0 = mem64[stack + frame.l3]
             mem64[stack + frame.e0] = t0
             a0 := r_s1
@@ -7444,7 +7453,7 @@ update_pcm_spectrum:
             t0 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.l3] = t0
-        // @loc audio_engine.hydro:1030
+        // @loc audio_engine.hydro:1033
             t0 = mem64[stack + frame.l4]
             mem64[stack + frame.e0] = t0
             t0 := r_s2
@@ -7458,7 +7467,7 @@ update_pcm_spectrum:
             t0 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.l4] = t0
-        // @loc audio_engine.hydro:1031
+        // @loc audio_engine.hydro:1034
             t0 = mem64[stack + frame.l5]
             mem64[stack + frame.e0] = t0
             t0 := r_s3
@@ -7472,7 +7481,7 @@ update_pcm_spectrum:
             t0 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.l5] = t0
-        // @loc audio_engine.hydro:1032
+        // @loc audio_engine.hydro:1035
             t0 = mem64[stack + frame.l6]
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -7487,56 +7496,56 @@ update_pcm_spectrum:
             t0 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.l6] = t0
-        // @loc audio_engine.hydro:1033
+        // @loc audio_engine.hydro:1036
             t0 := r_s0
             mem64[stack + frame.l11] = t0
-        // @loc audio_engine.hydro:1034
+        // @loc audio_engine.hydro:1037
             t0 = mem64[stack + frame.l7]
             t0 += 1
             t0:32 := t0:32
             mem64[stack + frame.l7] = t0
-        // @loc audio_engine.hydro:1035
+        // @loc audio_engine.hydro:1038
             t0 := r_s4
             t0 += 4
             t0:32 := t0:32
             r_s4 := t0
             goto .L207
             .L208:
-        // @loc audio_engine.hydro:1038
+        // @loc audio_engine.hydro:1041
             t0 = mem64[stack + frame.l0]
             t0 += 228
             mem64[stack + frame.e0] = t0
             t0 := r_s1
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc audio_engine.hydro:1039
+        // @loc audio_engine.hydro:1042
             t0 = mem64[stack + frame.l0]
             t0 += 232
             mem64[stack + frame.e0] = t0
             t0 := r_s2
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc audio_engine.hydro:1040
+        // @loc audio_engine.hydro:1043
             t0 = mem64[stack + frame.l0]
             t0 += 236
             mem64[stack + frame.e0] = t0
             t0 := r_s3
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc audio_engine.hydro:1041
+        // @loc audio_engine.hydro:1044
             t0 = mem64[stack + frame.l0]
             t0 += 240
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l11]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc audio_engine.hydro:1043
+        // @loc audio_engine.hydro:1046
             t0 = mem64[stack + frame.l7]
             if t0 >u 0 then
-        // @loc audio_engine.hydro:1044
+        // @loc audio_engine.hydro:1047
             t0 = mem64[stack + frame.l7]
             mem64[stack + frame.l17] = t0
-        // @loc audio_engine.hydro:1045
+        // @loc audio_engine.hydro:1048
             t0 = mem64[stack + frame.l3]
             t1 = mem64[stack + frame.l17]
             if t1 == 0 then
@@ -7568,7 +7577,7 @@ update_pcm_spectrum:
             end
             t0:32 := t0:32
             mem64[stack + frame.l18] = t0
-        // @loc audio_engine.hydro:1046
+        // @loc audio_engine.hydro:1049
             t0 = mem64[stack + frame.l4]
             t1 = mem64[stack + frame.l17]
             if t1 == 0 then
@@ -7600,7 +7609,7 @@ update_pcm_spectrum:
             end
             t0:32 := t0:32
             mem64[stack + frame.l19] = t0
-        // @loc audio_engine.hydro:1047
+        // @loc audio_engine.hydro:1050
             t0 = mem64[stack + frame.l5]
             t1 = mem64[stack + frame.l17]
             if t1 == 0 then
@@ -7632,7 +7641,7 @@ update_pcm_spectrum:
             end
             t0:32 := t0:32
             mem64[stack + frame.l20] = t0
-        // @loc audio_engine.hydro:1048
+        // @loc audio_engine.hydro:1051
             t0 = mem64[stack + frame.l6]
             t1 = mem64[stack + frame.l17]
             if t1 == 0 then
@@ -7664,32 +7673,32 @@ update_pcm_spectrum:
             end
             t0:32 := t0:32
             mem64[stack + frame.l21] = t0
-        // @loc audio_engine.hydro:1049
+        // @loc audio_engine.hydro:1052
             t0 = mem64[stack + frame.l18]
             if t0 >u 100 then
             t0 = 100
             mem64[stack + frame.l18] = t0
             end
-        // @loc audio_engine.hydro:1050
+        // @loc audio_engine.hydro:1053
             t0 = mem64[stack + frame.l19]
             if t0 >u 100 then
             t0 = 100
             mem64[stack + frame.l19] = t0
             end
-        // @loc audio_engine.hydro:1051
+        // @loc audio_engine.hydro:1054
             t0 = mem64[stack + frame.l20]
             if t0 >u 100 then
             t0 = 100
             mem64[stack + frame.l20] = t0
             end
-        // @loc audio_engine.hydro:1052
+        // @loc audio_engine.hydro:1055
             t0 = mem64[stack + frame.l21]
             if t0 >u 100 then
             t0 = 100
             mem64[stack + frame.l21] = t0
             end
-        // @loc audio_engine.hydro:1054
-        // @loc audio_engine.hydro:1055
+        // @loc audio_engine.hydro:1057
+        // @loc audio_engine.hydro:1058
             addr_stack @t0, frame.l22
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -7700,7 +7709,7 @@ update_pcm_spectrum:
             t0 = zext8(t0)
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc audio_engine.hydro:1056
+        // @loc audio_engine.hydro:1059
             addr_stack @t0, frame.l22
             mem64[stack + frame.e0] = t0
             t0 = 1
@@ -7718,7 +7727,7 @@ update_pcm_spectrum:
             t0 = zext8(t0)
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc audio_engine.hydro:1057
+        // @loc audio_engine.hydro:1060
             addr_stack @t0, frame.l22
             mem64[stack + frame.e0] = t0
             t0 = 2
@@ -7742,7 +7751,7 @@ update_pcm_spectrum:
             t0 = zext8(t0)
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc audio_engine.hydro:1058
+        // @loc audio_engine.hydro:1061
             addr_stack @t0, frame.l22
             mem64[stack + frame.e0] = t0
             t0 = 3
@@ -7765,7 +7774,7 @@ update_pcm_spectrum:
             t0 = zext8(t0)
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc audio_engine.hydro:1059
+        // @loc audio_engine.hydro:1062
             addr_stack @t0, frame.l22
             mem64[stack + frame.e0] = t0
             t0 = 4
@@ -7776,7 +7785,7 @@ update_pcm_spectrum:
             t0 = zext8(t0)
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc audio_engine.hydro:1060
+        // @loc audio_engine.hydro:1063
             addr_stack @t0, frame.l22
             mem64[stack + frame.e0] = t0
             t0 = 5
@@ -7799,7 +7808,7 @@ update_pcm_spectrum:
             t0 = zext8(t0)
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc audio_engine.hydro:1061
+        // @loc audio_engine.hydro:1064
             addr_stack @t0, frame.l22
             mem64[stack + frame.e0] = t0
             t0 = 6
@@ -7821,7 +7830,7 @@ update_pcm_spectrum:
             t0 = zext8(t0)
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc audio_engine.hydro:1062
+        // @loc audio_engine.hydro:1065
             addr_stack @t0, frame.l22
             mem64[stack + frame.e0] = t0
             t0 = 7
@@ -7844,7 +7853,7 @@ update_pcm_spectrum:
             t0 = zext8(t0)
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc audio_engine.hydro:1063
+        // @loc audio_engine.hydro:1066
             addr_stack @t0, frame.l22
             mem64[stack + frame.e0] = t0
             t0 = 8
@@ -7855,7 +7864,7 @@ update_pcm_spectrum:
             t0 = zext8(t0)
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc audio_engine.hydro:1064
+        // @loc audio_engine.hydro:1067
             addr_stack @t0, frame.l22
             mem64[stack + frame.e0] = t0
             t0 = 9
@@ -7878,7 +7887,7 @@ update_pcm_spectrum:
             t0 = zext8(t0)
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc audio_engine.hydro:1065
+        // @loc audio_engine.hydro:1068
             addr_stack @t0, frame.l22
             mem64[stack + frame.e0] = t0
             t0 = 10
@@ -7900,7 +7909,7 @@ update_pcm_spectrum:
             t0 = zext8(t0)
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc audio_engine.hydro:1066
+        // @loc audio_engine.hydro:1069
             addr_stack @t0, frame.l22
             mem64[stack + frame.e0] = t0
             t0 = 11
@@ -7923,7 +7932,7 @@ update_pcm_spectrum:
             t0 = zext8(t0)
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc audio_engine.hydro:1067
+        // @loc audio_engine.hydro:1070
             addr_stack @t0, frame.l22
             mem64[stack + frame.e0] = t0
             t0 = 12
@@ -7934,7 +7943,7 @@ update_pcm_spectrum:
             t0 = zext8(t0)
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc audio_engine.hydro:1068
+        // @loc audio_engine.hydro:1071
             addr_stack @t0, frame.l22
             mem64[stack + frame.e0] = t0
             t0 = 13
@@ -7949,7 +7958,7 @@ update_pcm_spectrum:
             t0 = zext8(t0)
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc audio_engine.hydro:1069
+        // @loc audio_engine.hydro:1072
             addr_stack @t0, frame.l22
             mem64[stack + frame.e0] = t0
             t0 = 14
@@ -7964,7 +7973,7 @@ update_pcm_spectrum:
             t0 = zext8(t0)
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc audio_engine.hydro:1070
+        // @loc audio_engine.hydro:1073
             addr_stack @t0, frame.l22
             mem64[stack + frame.e0] = t0
             t0 = 15
@@ -7979,7 +7988,7 @@ update_pcm_spectrum:
             t0 = zext8(t0)
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc audio_engine.hydro:1071
+        // @loc audio_engine.hydro:1074
             a0 = mem64[stack + frame.l0]
             addr_stack @t0, frame.l22
             mem64[stack + frame.e0] = t0
@@ -7994,19 +8003,19 @@ update_pcm_spectrum:
         ret
     end
 
-// @hydro-local render_file_frames eng *AudioEngine audio_engine.hydro 1075 1 0 0 8 7
-// @hydro-local render_file_frames dst_s16 *i16 audio_engine.hydro 1075 1 2 0 8 7
-// @hydro-local render_file_frames nframes u32 audio_engine.hydro 1075 0 0 0 4 3
-// @hydro-local render_file_frames i u32 audio_engine.hydro 1080 0 0 8 4 0
-// @hydro-local render_file_frames idx u64 audio_engine.hydro 1081 0 0 16 8 2
-// @hydro-local render_file_frames tmp [512]i16 audio_engine.hydro 1091 0 0 24 1024 2
-// @hydro-local render_file_frames rem u32 audio_engine.hydro 1092 1 3 0 4 6
-// @hydro-local render_file_frames chunk u32 audio_engine.hydro 1094 1 4 0 4 6
-// @hydro-local render_file_frames got u32 audio_engine.hydro 1096 1 1 0 4 6
-// @hydro-local render_file_frames got u32 audio_engine.hydro 1112 0 0 1048 4 2
-// @hydro-local render_file_frames i u32 audio_engine.hydro 1119 0 0 1056 4 2
-// @hydro-local render_file_frames idx u64 audio_engine.hydro 1121 0 0 1064 8 2
-// @loc audio_engine.hydro:1075
+// @hydro-local render_file_frames eng *AudioEngine audio_engine.hydro 1078 1 0 0 8 7
+// @hydro-local render_file_frames dst_s16 *i16 audio_engine.hydro 1078 1 2 0 8 7
+// @hydro-local render_file_frames nframes u32 audio_engine.hydro 1078 0 0 0 4 3
+// @hydro-local render_file_frames i u32 audio_engine.hydro 1083 0 0 8 4 0
+// @hydro-local render_file_frames idx u64 audio_engine.hydro 1084 0 0 16 8 2
+// @hydro-local render_file_frames tmp [512]i16 audio_engine.hydro 1094 0 0 24 1024 2
+// @hydro-local render_file_frames rem u32 audio_engine.hydro 1095 1 3 0 4 6
+// @hydro-local render_file_frames chunk u32 audio_engine.hydro 1097 1 4 0 4 6
+// @hydro-local render_file_frames got u32 audio_engine.hydro 1099 1 1 0 4 6
+// @hydro-local render_file_frames got u32 audio_engine.hydro 1115 0 0 1048 4 2
+// @hydro-local render_file_frames i u32 audio_engine.hydro 1122 0 0 1056 4 2
+// @hydro-local render_file_frames idx u64 audio_engine.hydro 1124 0 0 1064 8 2
+// @loc audio_engine.hydro:1078
 align 4
 render_file_frames:
     do
@@ -8020,19 +8029,19 @@ render_file_frames:
             t0 := a2
             t0:32 := t0:32
             mem64[stack + frame.l2] = t0
-        // @loc audio_engine.hydro:1076
+        // @loc audio_engine.hydro:1079
             t0 = mem64[r_s0 + 208]
             if t0 == 0 then
-        // @loc audio_engine.hydro:1077
+        // @loc audio_engine.hydro:1080
             t0 = 0
             mem32[r_s0 + 4] = t0
-        // @loc audio_engine.hydro:1078
+        // @loc audio_engine.hydro:1081
             a0 := r_s0
             invoke clear_bars
-        // @loc audio_engine.hydro:1079
+        // @loc audio_engine.hydro:1082
             t0 := r_s2
             if t0 ~= 0 then
-        // @loc audio_engine.hydro:1080
+        // @loc audio_engine.hydro:1083
             t0 = 0
             mem64[stack + frame.l3] = t0
             t0 = mem64[stack + frame.l2]
@@ -8043,16 +8052,16 @@ render_file_frames:
             if t0 >=u t1 then
                 goto .L211
             end
-        // @loc audio_engine.hydro:1081
+        // @loc audio_engine.hydro:1084
             t0 = mem64[stack + frame.l3]
             t0 <<= 1
             mem64[stack + frame.l4] = t0
-        // @loc audio_engine.hydro:1082
+        // @loc audio_engine.hydro:1085
             t0 = mem64[stack + frame.l4]
             t1 := t0
             t0 = 0
             mem16[r_s2 + t1 * 2] = t0
-        // @loc audio_engine.hydro:1083
+        // @loc audio_engine.hydro:1086
             t0 = mem64[stack + frame.l4]
             t0 += 1
             t1 := t0
@@ -8066,16 +8075,16 @@ render_file_frames:
             goto .L209
             .L211:
             end
-        // @loc audio_engine.hydro:1086
+        // @loc audio_engine.hydro:1089
             goto .ret
             end
-        // @loc audio_engine.hydro:1089
+        // @loc audio_engine.hydro:1092
             t0 := r_s2
             if t0 == 0 then
-        // @loc audio_engine.hydro:1091
-        // @loc audio_engine.hydro:1092
+        // @loc audio_engine.hydro:1094
+        // @loc audio_engine.hydro:1095
             r_s3 = mem64[stack + frame.l2]
-        // @loc audio_engine.hydro:1093
+        // @loc audio_engine.hydro:1096
             .L212:
             if r_s3 <=u 0 then
                 goto .L213
@@ -8084,13 +8093,13 @@ render_file_frames:
             if t0 == 0 then
                 goto .L213
             end
-        // @loc audio_engine.hydro:1094
+        // @loc audio_engine.hydro:1097
             r_s4 = 256
-        // @loc audio_engine.hydro:1095
+        // @loc audio_engine.hydro:1098
             if r_s4 >u r_s3 then
             r_s4 := r_s3
             end
-        // @loc audio_engine.hydro:1096
+        // @loc audio_engine.hydro:1099
             t0 = mem64[r_s0 + 208]
             a0 := t0
             addr_stack @t0, frame.l5
@@ -8107,9 +8116,9 @@ render_file_frames:
             t0 := r0
             t0:32 := t0:32
             r_s1 := t0
-        // @loc audio_engine.hydro:1097
+        // @loc audio_engine.hydro:1100
             if r_s1 >u 0 then
-        // @loc audio_engine.hydro:1098
+        // @loc audio_engine.hydro:1101
             t0 = mem64[r_s0 + 24]
             mem64[stack + frame.e0] = t0
             t0 := r_s1
@@ -8117,7 +8126,7 @@ render_file_frames:
             t0 = mem64[stack + frame.e0]
             t0 += t1
             mem64[r_s0 + 24] = t0
-        // @loc audio_engine.hydro:1099
+        // @loc audio_engine.hydro:1102
             a0 := r_s0
             addr_stack @t0, frame.l5
             mem64[stack + frame.e0] = t0
@@ -8129,28 +8138,28 @@ render_file_frames:
             a2 := r_s1
             invoke update_pcm_spectrum
             end
-        // @loc audio_engine.hydro:1101
+        // @loc audio_engine.hydro:1104
             if r_s1 <u r_s4 then
-        // @loc audio_engine.hydro:1102
+        // @loc audio_engine.hydro:1105
             t0 = 0
             mem32[r_s0 + 4] = t0
-        // @loc audio_engine.hydro:1103
+        // @loc audio_engine.hydro:1106
             a0 := r_s0
             invoke clear_bars
-        // @loc audio_engine.hydro:1104
+        // @loc audio_engine.hydro:1107
             goto .L213
             end
-        // @loc audio_engine.hydro:1106
+        // @loc audio_engine.hydro:1109
             t0 := r_s3
             t0 -= r_s1
             t0:32 := t0:32
             r_s3 := t0
             goto .L212
             .L213:
-        // @loc audio_engine.hydro:1108
+        // @loc audio_engine.hydro:1111
             goto .ret
             end
-        // @loc audio_engine.hydro:1112
+        // @loc audio_engine.hydro:1115
             t0 = mem64[r_s0 + 208]
             a0 := t0
             a1 := r_s2
@@ -8161,10 +8170,10 @@ render_file_frames:
             t0 := r0
             t0:32 := t0:32
             mem64[stack + frame.l9] = t0
-        // @loc audio_engine.hydro:1113
+        // @loc audio_engine.hydro:1116
             t0 = mem64[stack + frame.l9]
             if t0 >u 0 then
-        // @loc audio_engine.hydro:1114
+        // @loc audio_engine.hydro:1117
             t0 = mem64[r_s0 + 24]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l9]
@@ -8172,52 +8181,52 @@ render_file_frames:
             t0 = mem64[stack + frame.e0]
             t0 += t1
             mem64[r_s0 + 24] = t0
-        // @loc audio_engine.hydro:1115
+        // @loc audio_engine.hydro:1118
             a0 := r_s0
             a1 := r_s2
             a2 = mem64[stack + frame.l9]
             invoke update_pcm_spectrum
             end
-        // @loc audio_engine.hydro:1117
+        // @loc audio_engine.hydro:1120
             t0 = mem64[stack + frame.l9]
             t1 = mem64[stack + frame.l2]
             if t0 <u t1 then
-        // @loc audio_engine.hydro:1119
+        // @loc audio_engine.hydro:1122
             t0 = mem64[stack + frame.l9]
             mem64[stack + frame.l10] = t0
-        // @loc audio_engine.hydro:1120
+        // @loc audio_engine.hydro:1123
             .L214:
             t0 = mem64[stack + frame.l10]
             t1 = mem64[stack + frame.l2]
             if t0 >=u t1 then
                 goto .L215
             end
-        // @loc audio_engine.hydro:1121
+        // @loc audio_engine.hydro:1124
             t0 = mem64[stack + frame.l10]
             t0 <<= 1
             mem64[stack + frame.l11] = t0
-        // @loc audio_engine.hydro:1122
+        // @loc audio_engine.hydro:1125
             t0 = mem64[stack + frame.l11]
             t1 := t0
             t0 = 0
             mem16[r_s2 + t1 * 2] = t0
-        // @loc audio_engine.hydro:1123
+        // @loc audio_engine.hydro:1126
             t0 = mem64[stack + frame.l11]
             t0 += 1
             t1 := t0
             t0 = 0
             mem16[r_s2 + t1 * 2] = t0
-        // @loc audio_engine.hydro:1124
+        // @loc audio_engine.hydro:1127
             t0 = mem64[stack + frame.l10]
             t0 += 1
             t0:32 := t0:32
             mem64[stack + frame.l10] = t0
             goto .L214
             .L215:
-        // @loc audio_engine.hydro:1126
+        // @loc audio_engine.hydro:1129
             t0 = 0
             mem32[r_s0 + 4] = t0
-        // @loc audio_engine.hydro:1127
+        // @loc audio_engine.hydro:1130
             a0 := r_s0
             invoke clear_bars
             end
@@ -8226,12 +8235,12 @@ render_file_frames:
         ret
     end
 
-// @hydro-local render_frames eng *AudioEngine audio_engine.hydro 1131 1 3 0 8 7
-// @hydro-local render_frames dst_s16 *i16 audio_engine.hydro 1131 1 0 0 8 7
-// @hydro-local render_frames nframes u32 audio_engine.hydro 1131 1 4 0 4 7
-// @hydro-local render_frames i u32 audio_engine.hydro 1137 1 1 0 4 4
-// @hydro-local render_frames idx u64 audio_engine.hydro 1138 1 2 0 8 6
-// @loc audio_engine.hydro:1131
+// @hydro-local render_frames eng *AudioEngine audio_engine.hydro 1134 1 3 0 8 7
+// @hydro-local render_frames dst_s16 *i16 audio_engine.hydro 1134 1 0 0 8 7
+// @hydro-local render_frames nframes u32 audio_engine.hydro 1134 1 4 0 4 7
+// @hydro-local render_frames i u32 audio_engine.hydro 1140 1 1 0 4 4
+// @hydro-local render_frames idx u64 audio_engine.hydro 1141 1 2 0 8 6
+// @loc audio_engine.hydro:1134
 align 4
 render_frames:
     do
@@ -8244,14 +8253,14 @@ render_frames:
             r_s0 := a1
             r_s4 := a2
             r_s4:32 := r_s4:32
-        // @loc audio_engine.hydro:1132
+        // @loc audio_engine.hydro:1135
             if r_s4 == 0 then
             goto .ret
             end
-        // @loc audio_engine.hydro:1133
+        // @loc audio_engine.hydro:1136
             a0 := r_s3
             invoke ensure_init
-        // @loc audio_engine.hydro:1134
+        // @loc audio_engine.hydro:1137
             t0 = mem32[r_s3 + 4]
             if t0 == 0 then
                 goto .L217
@@ -8261,13 +8270,13 @@ render_frames:
                 goto .L216
             end
             .L217:
-        // @loc audio_engine.hydro:1135
+        // @loc audio_engine.hydro:1138
             a0 := r_s3
             invoke clear_bars
-        // @loc audio_engine.hydro:1136
+        // @loc audio_engine.hydro:1139
             t0 := r_s0
             if t0 ~= 0 then
-        // @loc audio_engine.hydro:1137
+        // @loc audio_engine.hydro:1140
             t0 = 0
             r_s1 := t0
             t0 := r_s4
@@ -8277,14 +8286,14 @@ render_frames:
             if r_s1 >=u t1 then
                 goto .L220
             end
-        // @loc audio_engine.hydro:1138
+        // @loc audio_engine.hydro:1141
             t0 := r_s1
             t0 <<= 1
             r_s2 := t0
-        // @loc audio_engine.hydro:1139
+        // @loc audio_engine.hydro:1142
             t0 = 0
             mem16[r_s0 + r_s2 * 2] = t0
-        // @loc audio_engine.hydro:1140
+        // @loc audio_engine.hydro:1143
             t0 := r_s2
             t0 += 1
             t1 := t0
@@ -8296,22 +8305,22 @@ render_frames:
             goto .L218
             .L220:
             end
-        // @loc audio_engine.hydro:1143
+        // @loc audio_engine.hydro:1146
             goto .ret
             .L216:
-        // @loc audio_engine.hydro:1146
+        // @loc audio_engine.hydro:1149
             t0 = mem32[r_s3]
             if t0 == 1 then
-        // @loc audio_engine.hydro:1147
+        // @loc audio_engine.hydro:1150
             a0 := r_s3
             a1 := r_s0
             a2 := r_s4
             invoke render_synth_frames
             else
-        // @loc audio_engine.hydro:1148
+        // @loc audio_engine.hydro:1151
             t0 = mem32[r_s3]
             if t0 == 2 then
-        // @loc audio_engine.hydro:1149
+        // @loc audio_engine.hydro:1152
             a0 := r_s3
             a1 := r_s0
             a2 := r_s4
@@ -8323,17 +8332,17 @@ render_frames:
         ret
     end
 
-// @hydro-local render_into_ring eng *AudioEngine audio_engine.hydro 1155 0 0 0 8 3
-// @hydro-local render_into_ring ring_frames *i16 audio_engine.hydro 1155 0 0 8 8 3
-// @hydro-local render_into_ring ring_cap u32 audio_engine.hydro 1155 1 4 0 4 7
-// @hydro-local render_into_ring write_idx u32 audio_engine.hydro 1155 0 0 16 4 3
-// @hydro-local render_into_ring nframes u32 audio_engine.hydro 1155 0 0 24 4 3
-// @hydro-local render_into_ring rem u32 audio_engine.hydro 1159 1 1 0 4 6
-// @hydro-local render_into_ring cur_w u32 audio_engine.hydro 1160 1 2 0 4 6
-// @hydro-local render_into_ring pos u32 audio_engine.hydro 1162 1 3 0 4 6
-// @hydro-local render_into_ring chunk u32 audio_engine.hydro 1163 1 0 0 4 6
-// @hydro-local render_into_ring dst *i16 audio_engine.hydro 1165 0 0 32 8 2
-// @loc audio_engine.hydro:1155
+// @hydro-local render_into_ring eng *AudioEngine audio_engine.hydro 1158 0 0 0 8 3
+// @hydro-local render_into_ring ring_frames *i16 audio_engine.hydro 1158 0 0 8 8 3
+// @hydro-local render_into_ring ring_cap u32 audio_engine.hydro 1158 1 4 0 4 7
+// @hydro-local render_into_ring write_idx u32 audio_engine.hydro 1158 0 0 16 4 3
+// @hydro-local render_into_ring nframes u32 audio_engine.hydro 1158 0 0 24 4 3
+// @hydro-local render_into_ring rem u32 audio_engine.hydro 1162 1 1 0 4 6
+// @hydro-local render_into_ring cur_w u32 audio_engine.hydro 1163 1 2 0 4 6
+// @hydro-local render_into_ring pos u32 audio_engine.hydro 1165 1 3 0 4 6
+// @hydro-local render_into_ring chunk u32 audio_engine.hydro 1166 1 0 0 4 6
+// @hydro-local render_into_ring dst *i16 audio_engine.hydro 1168 0 0 32 8 2
+// @loc audio_engine.hydro:1158
 align 4
 render_into_ring:
     do
@@ -8358,7 +8367,7 @@ render_into_ring:
             t0 := a3
             t0:32 := t0:32
             mem64[stack + frame.l3] = t0
-        // @loc audio_engine.hydro:1156
+        // @loc audio_engine.hydro:1159
             t0 = mem64[stack + frame.l4]
             if t0 == 0 then
                 goto .L222
@@ -8371,21 +8380,21 @@ render_into_ring:
                 goto .L221
             end
             .L222:
-        // @loc audio_engine.hydro:1157
+        // @loc audio_engine.hydro:1160
             t0 = mem64[stack + frame.l3]
             r0 := t0
             goto .ret
             .L221:
-        // @loc audio_engine.hydro:1159
+        // @loc audio_engine.hydro:1162
             r_s1 = mem64[stack + frame.l4]
-        // @loc audio_engine.hydro:1160
+        // @loc audio_engine.hydro:1163
             r_s2 = mem64[stack + frame.l3]
-        // @loc audio_engine.hydro:1161
+        // @loc audio_engine.hydro:1164
             .L223:
             if r_s1 <=u 0 then
                 goto .L224
             end
-        // @loc audio_engine.hydro:1162
+        // @loc audio_engine.hydro:1165
             t0 := r_s2
             t1 := r_s4
             if t1 == 0 then
@@ -8403,16 +8412,16 @@ render_into_ring:
             end
             t0:32 := t0:32
             r_s3 := t0
-        // @loc audio_engine.hydro:1163
+        // @loc audio_engine.hydro:1166
             t0 := r_s4
             t0 -= r_s3
             t0:32 := t0:32
             r_s0 := t0
-        // @loc audio_engine.hydro:1164
+        // @loc audio_engine.hydro:1167
             if r_s0 >u r_s1 then
             r_s0 := r_s1
             end
-        // @loc audio_engine.hydro:1165
+        // @loc audio_engine.hydro:1168
             t0 = mem64[stack + frame.l1]
             mem64[stack + frame.e0] = t0
             t0 := r_s3
@@ -8421,24 +8430,24 @@ render_into_ring:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.l9] = t0
-        // @loc audio_engine.hydro:1166
+        // @loc audio_engine.hydro:1169
             a0 = mem64[stack + frame.l0]
             a1 = mem64[stack + frame.l9]
             a2 := r_s0
             invoke render_frames
-        // @loc audio_engine.hydro:1167
+        // @loc audio_engine.hydro:1170
             t0 := r_s2
             t0 += r_s0
             t0:32 := t0:32
             r_s2 := t0
-        // @loc audio_engine.hydro:1168
+        // @loc audio_engine.hydro:1171
             t0 := r_s1
             t0 -= r_s0
             t0:32 := t0:32
             r_s1 := t0
             goto .L223
             .L224:
-        // @loc audio_engine.hydro:1170
+        // @loc audio_engine.hydro:1173
             t0 := r_s2
             r0 := t0
         .ret:
@@ -8446,11 +8455,11 @@ render_into_ring:
         ret
     end
 
-// @hydro-local advance_headless_ns eng *AudioEngine audio_engine.hydro 1174 1 2 0 8 7
-// @hydro-local advance_headless_ns dt_ns u64 audio_engine.hydro 1174 1 3 0 8 7
-// @hydro-local advance_headless_ns dt u64 audio_engine.hydro 1175 1 0 0 8 6
-// @hydro-local advance_headless_ns nframes u32 audio_engine.hydro 1177 1 1 0 4 6
-// @loc audio_engine.hydro:1174
+// @hydro-local advance_headless_ns eng *AudioEngine audio_engine.hydro 1177 1 2 0 8 7
+// @hydro-local advance_headless_ns dt_ns u64 audio_engine.hydro 1177 1 3 0 8 7
+// @hydro-local advance_headless_ns dt u64 audio_engine.hydro 1178 1 0 0 8 6
+// @hydro-local advance_headless_ns nframes u32 audio_engine.hydro 1180 1 1 0 4 6
+// @loc audio_engine.hydro:1177
 align 4
 advance_headless_ns:
     do
@@ -8461,14 +8470,14 @@ advance_headless_ns:
         frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, align 16
             r_s2 := a0
             r_s3 := a1
-        // @loc audio_engine.hydro:1175
+        // @loc audio_engine.hydro:1178
             r_s0 := r_s3
-        // @loc audio_engine.hydro:1176
+        // @loc audio_engine.hydro:1179
             movi @t0, 250000000
             if r_s0 >u t0 then
             movi @r_s0, 250000000
             end
-        // @loc audio_engine.hydro:1177
+        // @loc audio_engine.hydro:1180
             t0 := r_s0
             t1 = 48
             t0 *= t1
@@ -8487,9 +8496,9 @@ advance_headless_ns:
             end
             t0:32 := t0:32
             r_s1 := t0
-        // @loc audio_engine.hydro:1178
+        // @loc audio_engine.hydro:1181
             if r_s1 >u 0 then
-        // @loc audio_engine.hydro:1179
+        // @loc audio_engine.hydro:1182
             a0 := r_s2
             t0 = 0
             a1 := t0
@@ -8505,8 +8514,8 @@ end
 
 // @hydro-provenance v1
 // @hydro-tool ver=0.1.0 commit=dev blake3=d9e24c3fe22b5a2cd8949d4e905677b3c94edb9b5f4b4eb693619ac75e0aa362 target=portable
-// @hydro-input kind=asm path=audio_codecs.asm ver=0.0.0 blake3=6efafebc4a083ab25a5f78e182fad1171773e0bbc091db798f46ed8dec772f14
-// @hydro-input kind=hydro path=audio_engine.hydro ver=0.0.0 blake3=65a1841ed5236d088c62f8ac75670fa3985a1abd9f5be5f95f0137eb5de57de7
+// @hydro-input kind=asm path=audio_codecs.asm ver=0.0.0 blake3=4acddf3f816e6c172a48201ff4b7a121b9210297dc02c582990024c2ee7565ed
+// @hydro-input kind=hydro path=audio_engine.hydro ver=0.0.0 blake3=ea13b15bf6503239977459b6289aac8104c30ba670bf61a5207631ed5e7cf52a
 // @hydro-input kind=asm path=std/atomic.asm ver=1.0.0 blake3=608c5233af7a15885bf147a7730c5dd30b9a0789d99f6e869b136f9c3cc18d9f
 // @hydro-input kind=asm path=std/audio/adpcm.asm ver=1.0.0 blake3=0bbd7d317281d7e4e34ba0b0dcc33f142858baee9fc490f53c54a1a2356f81e9
 // @hydro-input kind=asm path=std/audio/aiff.asm ver=1.0.0 blake3=04bca2f927109ed6c3bf32beda36efd350bd177eeab84c4f4b9ab114f59260ee

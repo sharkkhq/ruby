@@ -78,20 +78,7 @@ region text
     end
 
     function divmod10_u64(v: u64): (u64, u64)
-        local n: u64 = v
-        local q: u64 = 0
-        local r: u64 = 0
-        local i: u32 = 64
-        while i > 0 do
-            i -= 1
-            r = (r << 1) | ((n >> 63) & 1)
-            n = n << 1
-            q = q << 1
-            if r >= 10 then
-                r -= 10
-                q = q | 1
-            end
-        end
+        local q, r = divmod_u64(v, 10)
         return q, r
     end
 

@@ -52,17 +52,35 @@ assert CliBuffers.members_cap == 72
 assert CliBuffers.walk_buf == 80
 assert CliBuffers.walk_cap == 88
 
+if_abi win64_x64
+    contract cstr_len
+        inputs    abi.arg0
+        outputs   abi.ret0
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
 contract cstr_len
     inputs    abi.arg0
     outputs   abi.ret0
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
     stack_net 0
 end
+end
+if_abi win64_x64
+    contract cstr_eq
+        inputs    abi.arg0, abi.arg1
+        outputs   abi.ret0
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
 contract cstr_eq
     inputs    abi.arg0, abi.arg1
     outputs   abi.ret0
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
     stack_net 0
+end
 end
 contract out_bytes
     inputs    abi.arg0, abi.arg1, abi.arg2
@@ -76,11 +94,20 @@ contract out_cstr
     clobbers  abi.volatile_gp, flags
     stack_net 0
 end
+if_abi win64_x64
+    contract divmod10_u64
+        inputs    abi.arg0
+        outputs   abi.ret0, abi.ret1
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
 contract divmod10_u64
     inputs    abi.arg0
     outputs   abi.ret0, abi.ret1
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
     stack_net 0
+end
 end
 contract out_u64
     inputs    abi.arg0, abi.arg1
@@ -88,17 +115,35 @@ contract out_u64
     clobbers  abi.volatile_gp, flags
     stack_net 0
 end
+if_abi win64_x64
+    contract err_name
+        inputs    abi.arg0
+        outputs   abi.ret0
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
 contract err_name
     inputs    abi.arg0
     outputs   abi.ret0
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
     stack_net 0
 end
+end
+if_abi win64_x64
+    contract runtime_name
+        inputs    abi.arg0
+        outputs   abi.ret0
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
 contract runtime_name
     inputs    abi.arg0
     outputs   abi.ret0
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
     stack_net 0
+end
 end
 contract print_err
     inputs    abi.arg0, abi.arg1, abi.arg2
@@ -126,11 +171,20 @@ contract collect_bundle_dir
     stack_net 0
 end
 // hydro: function extract_archive_to_dir(buf: *const u8, len: u64, out_dir: *const u8, bufs: *CliBuffers, out_count: *u32): u32
+if_abi win64_x64
+    contract extract_archive_to_dir
+        inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+        outputs   abi.ret0
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
 contract extract_archive_to_dir
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
     outputs   abi.ret0
     clobbers  abi.volatile_gp, flags
     stack_net 0
+end
 end
 contract cmd_initrd
     inputs    abi.arg0, abi.arg1, abi.arg2
@@ -188,34 +242,36 @@ contract run_cli
     stack_net 0
 end
 region text
+// @hydro-local cstr_len s const*u8 cli_core.hydro 50 1 1 0 8 7
+// @hydro-local cstr_len n u64 cli_core.hydro 52 1 0 0 8 6
+// @loc cli_core.hydro:50
 align 4
 cstr_len:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1
-        frame save abi.s0, abi.s1, locals(e0: u64), align 16
+        frame save abi.s0, abi.s1, align 16
             r_s1 := a0
+        // @loc cli_core.hydro:51
             if r_s1 == 0 then
             t0 = 0
             r0 := t0
             goto .ret
             end
+        // @loc cli_core.hydro:52
             r_s0 = 0
+        // @loc cli_core.hydro:53
             .L0:
-            t0 := r_s1
-            mem64[stack + frame.e0] = t0
-            t0 := r_s0
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            t0 = mem8[t0]
+            t0 = mem8[r_s1 + r_s0]
             if t0 == 0 then
                 goto .L1
             end
             r_s0 += 1
             goto .L0
             .L1:
+        // @loc cli_core.hydro:54
             t0 := r_s0
             r0 := t0
         .ret:
@@ -223,16 +279,23 @@ cstr_len:
         ret
     end
 
+// @hydro-local cstr_eq a const*u8 cli_core.hydro 57 1 3 0 8 7
+// @hydro-local cstr_eq b const*u8 cli_core.hydro 57 1 4 0 8 7
+// @hydro-local cstr_eq i u64 cli_core.hydro 59 1 0 0 8 6
+// @hydro-local cstr_eq ca u8 cli_core.hydro 61 1 1 0 1 6
+// @hydro-local cstr_eq cb u8 cli_core.hydro 62 1 2 0 1 6
+// @loc cli_core.hydro:57
 align 4
 cstr_eq:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64), align 16
+        frame save abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, align 16
             r_s3 := a0
             r_s4 := a1
+        // @loc cli_core.hydro:58
             if r_s3 == 0 then
                 goto .L3
             end
@@ -244,39 +307,33 @@ cstr_eq:
             r0 := t0
             goto .ret
             .L2:
+        // @loc cli_core.hydro:59
             r_s0 = 0
+        // @loc cli_core.hydro:60
             .L4:
-            t0 = 1
-            if t0 == 0 then
-                goto .L5
-            end
-            t0 := r_s3
-            mem64[stack + frame.e0] = t0
-            t0 := r_s0
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            t0 = mem8[t0]
+        // @loc cli_core.hydro:61
+            t0 = mem8[r_s3 + r_s0]
             r_s1 := t0
-            t0 := r_s4
-            mem64[stack + frame.e0] = t0
-            t0 := r_s0
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            t0 = mem8[t0]
+        // @loc cli_core.hydro:62
+            t0 = mem8[r_s4 + r_s0]
             r_s2 := t0
+        // @loc cli_core.hydro:63
             if r_s1 ~= r_s2 then
             t0 = 0
             r0 := t0
             goto .ret
             end
+        // @loc cli_core.hydro:64
             if r_s1 == 0 then
             t0 = 1
             r0 := t0
             goto .ret
             end
+        // @loc cli_core.hydro:65
             r_s0 += 1
             goto .L4
             .L5:
+        // @loc cli_core.hydro:67
             t0 = 0
             r0 := t0
         .ret:
@@ -284,10 +341,14 @@ cstr_eq:
         ret
     end
 
+// @hydro-local out_bytes fd u64 cli_core.hydro 70 1 1 0 8 7
+// @hydro-local out_bytes ptr const*u8 cli_core.hydro 70 1 2 0 8 7
+// @hydro-local out_bytes len u64 cli_core.hydro 70 1 0 0 8 7
+// @loc cli_core.hydro:70
 align 4
 out_bytes:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
@@ -295,7 +356,9 @@ out_bytes:
             r_s1 := a0
             r_s2 := a1
             r_s0 := a2
+        // @loc cli_core.hydro:71
             if r_s0 >u 0 then
+        // @loc cli_core.hydro:72
             a0 := r_s1
             a1 := r_s2
             a2 := r_s0
@@ -307,16 +370,20 @@ out_bytes:
         ret
     end
 
+// @hydro-local out_cstr fd u64 cli_core.hydro 76 1 1 0 8 7
+// @hydro-local out_cstr s const*u8 cli_core.hydro 76 1 0 0 8 7
+// @loc cli_core.hydro:76
 align 4
 out_cstr:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1
         frame save abi.lr, abi.s0, abi.s1, locals(e0: u64, e1: u64), align 16
             r_s1 := a0
             r_s0 := a1
+        // @loc cli_core.hydro:77
             t0 := r_s1
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -333,54 +400,43 @@ out_cstr:
         ret
     end
 
+// @hydro-local divmod10_u64 v u64 cli_core.hydro 80 1 0 0 8 7
+// @hydro-local divmod10_u64 q u64 cli_core.hydro 81 1 1 0 8 6
+// @hydro-local divmod10_u64 r u64 cli_core.hydro 81 1 2 0 8 6
+// @loc cli_core.hydro:80
 align 4
 divmod10_u64:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64), align 16
-            r_s4 := a0
-            r_s2 := r_s4
-            r_s1 = 0
-            r_s0 = 0
-            r_s3 = 64
-            .L6:
-            if r_s3 <=u 0 then
-                goto .L7
-            end
-            r_s3 -= 1
-            r_s3:32 := r_s3:32
+        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
+        frame save abi.s0, abi.s1, abi.s2, locals(e0: u64), align 16
+            r_s0 := a0
+        // @loc cli_core.hydro:81
             t0 := r_s0
-            t0 <<= 1
-            mem64[stack + frame.e0] = t0
-            t0 := r_s2
-            t0 >>= 63
-            t1 = 1
-            t0 &= t1
             t1 := t0
-            t0 = mem64[stack + frame.e0]
-            t0 |= t1
-            r_s0 := t0
-            t0 := r_s2
-            t0 <<= 1
-            r_s2 := t0
-            t0 := r_s1
-            t0 <<= 1
-            r_s1 := t0
-            if r_s0 >=u 10 then
-            r_s0 -= 10
-            t0 := r_s1
-            t1 = 1
-            t0 |= t1
-            r_s1 := t0
+            t0 = 10
+            if t0 == 0 then
+                r0 = 0
+                r1 = 0
+            else
+                if_arch x86
+                    mov rax, @t1
+                    xor edx, edx
+                    div @t0
+                elseif_arch aarch64
+                    udiv @r0, @t1, @t0
+                    msub @r1, @r0, @t0, @t1
+                end
             end
-            goto .L6
-            .L7:
+            t0 := r0
+            r_s1 := r0
+            r_s2 := r1
+        // @loc cli_core.hydro:82
             t0 := r_s1
             mem64[stack + frame.e0] = t0
-            t0 := r_s0
+            t0 := r_s2
             r1 := t0
             r0 = mem64[stack + frame.e0]
         .ret:
@@ -388,54 +444,62 @@ divmod10_u64:
         ret
     end
 
+// @hydro-local out_u64 fd u64 cli_core.hydro 85 1 4 0 8 7
+// @hydro-local out_u64 v u64 cli_core.hydro 85 0 0 0 8 3
+// @hydro-local out_u64 buf [32]u8 cli_core.hydro 86 0 0 8 32 2
+// @hydro-local out_u64 pos u64 cli_core.hydro 87 1 0 0 8 6
+// @hydro-local out_u64 cur u64 cli_core.hydro 88 1 1 0 8 6
+// @hydro-local out_u64 q u64 cli_core.hydro 94 1 2 0 8 6
+// @hydro-local out_u64 r u64 cli_core.hydro 94 1 3 0 8 6
+// @loc cli_core.hydro:85
 align 4
 out_u64:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
         frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l1: u64, l2: u8[32], e0: u64), align 16
             r_s4 := a0
             mem64[stack + frame.l1] = a1
+        // @loc cli_core.hydro:86
+        // @loc cli_core.hydro:87
             r_s0 = 32
+        // @loc cli_core.hydro:88
             r_s1 = mem64[stack + frame.l1]
+        // @loc cli_core.hydro:89
             if r_s1 == 0 then
+        // @loc cli_core.hydro:90
             r_s0 -= 1
-            addr_stack @t0, frame.l2
-            mem64[stack + frame.e0] = t0
-            t0 := r_s0
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            mem64[stack + frame.e0] = t0
+        // @loc cli_core.hydro:91
             t0 = 48
-            t1 = mem64[stack + frame.e0]
-            mem8[t1] = t0
+            addr_stack @t1, frame.l2
+            mem8[t1 + r_s0] = t0
             else
-            .L8:
+        // @loc cli_core.hydro:93
+            .L6:
             if r_s1 <=u 0 then
-                goto .L9
+                goto .L7
             end
+        // @loc cli_core.hydro:94
             a0 := r_s1
             invoke divmod10_u64
             r_s2 := r0
             r_s3 := r1
+        // @loc cli_core.hydro:95
             r_s0 -= 1
-            addr_stack @t0, frame.l2
-            mem64[stack + frame.e0] = t0
-            t0 := r_s0
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            mem64[stack + frame.e0] = t0
+        // @loc cli_core.hydro:96
             t0 = 48
             t0 += r_s3
             t0 = zext8(t0)
-            t1 = mem64[stack + frame.e0]
-            mem8[t1] = t0
+            addr_stack @t1, frame.l2
+            mem8[t1 + r_s0] = t0
+        // @loc cli_core.hydro:97
             r_s1 := r_s2
-            goto .L8
-            .L9:
+            goto .L6
+            .L7:
             end
+        // @loc cli_core.hydro:100
             a0 := r_s4
             addr_stack @t0, frame.l2
             mem64[stack + frame.e0] = t0
@@ -452,190 +516,233 @@ out_u64:
         ret
     end
 
+// @hydro-local err_name code u32 cli_core.hydro 103 1 0 0 4 7
+// @loc cli_core.hydro:103
 align 4
 err_name:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0
         frame save abi.s0, align 16
             r_s0 := a0
+            r_s0:32 := r_s0:32
+        // @loc cli_core.hydro:104
             if r_s0 == 0 then
+            addr.near @t0, _hstr_300
+            r0 := t0
+            goto .ret
+            end
+        // @loc cli_core.hydro:105
+            if r_s0 == 1 then
+            addr.near @t0, _hstr_308
+            r0 := t0
+            goto .ret
+            end
+        // @loc cli_core.hydro:106
+            if r_s0 == 2 then
+            addr.near @t0, _hstr_316
+            r0 := t0
+            goto .ret
+            end
+        // @loc cli_core.hydro:107
+            if r_s0 == 3 then
+            addr.near @t0, _hstr_324
+            r0 := t0
+            goto .ret
+            end
+        // @loc cli_core.hydro:108
+            if r_s0 == 4 then
+            addr.near @t0, _hstr_332
+            r0 := t0
+            goto .ret
+            end
+        // @loc cli_core.hydro:109
+            if r_s0 == 5 then
+            addr.near @t0, _hstr_340
+            r0 := t0
+            goto .ret
+            end
+        // @loc cli_core.hydro:110
+            if r_s0 == 6 then
             addr.near @t0, _hstr_348
             r0 := t0
             goto .ret
             end
-            if r_s0 == 1 then
+        // @loc cli_core.hydro:111
+            if r_s0 == 7 then
             addr.near @t0, _hstr_356
             r0 := t0
             goto .ret
             end
-            if r_s0 == 2 then
+        // @loc cli_core.hydro:112
+            if r_s0 == 8 then
             addr.near @t0, _hstr_364
             r0 := t0
             goto .ret
             end
-            if r_s0 == 3 then
+        // @loc cli_core.hydro:113
+            if r_s0 == 9 then
             addr.near @t0, _hstr_372
             r0 := t0
             goto .ret
             end
-            if r_s0 == 4 then
+        // @loc cli_core.hydro:114
+            if r_s0 == 10 then
             addr.near @t0, _hstr_380
             r0 := t0
             goto .ret
             end
-            if r_s0 == 5 then
+        // @loc cli_core.hydro:115
+            if r_s0 == 11 then
             addr.near @t0, _hstr_388
             r0 := t0
             goto .ret
             end
-            if r_s0 == 6 then
+        // @loc cli_core.hydro:116
+            if r_s0 == 12 then
             addr.near @t0, _hstr_396
             r0 := t0
             goto .ret
             end
-            if r_s0 == 7 then
+        // @loc cli_core.hydro:117
+            if r_s0 == 13 then
             addr.near @t0, _hstr_404
             r0 := t0
             goto .ret
             end
-            if r_s0 == 8 then
+        // @loc cli_core.hydro:118
+            if r_s0 == 14 then
             addr.near @t0, _hstr_412
             r0 := t0
             goto .ret
             end
-            if r_s0 == 9 then
+        // @loc cli_core.hydro:119
+            if r_s0 == 15 then
             addr.near @t0, _hstr_420
             r0 := t0
             goto .ret
             end
-            if r_s0 == 10 then
+        // @loc cli_core.hydro:120
+            if r_s0 == 16 then
             addr.near @t0, _hstr_428
             r0 := t0
             goto .ret
             end
-            if r_s0 == 11 then
+        // @loc cli_core.hydro:121
+            if r_s0 == 17 then
             addr.near @t0, _hstr_436
             r0 := t0
             goto .ret
             end
-            if r_s0 == 12 then
+        // @loc cli_core.hydro:122
+            if r_s0 == 18 then
             addr.near @t0, _hstr_444
             r0 := t0
             goto .ret
             end
-            if r_s0 == 13 then
+        // @loc cli_core.hydro:123
+            if r_s0 == 19 then
             addr.near @t0, _hstr_452
             r0 := t0
             goto .ret
             end
-            if r_s0 == 14 then
+        // @loc cli_core.hydro:124
+            if r_s0 == 20 then
             addr.near @t0, _hstr_460
             r0 := t0
             goto .ret
             end
-            if r_s0 == 15 then
+        // @loc cli_core.hydro:125
+            if r_s0 == 21 then
             addr.near @t0, _hstr_468
             r0 := t0
             goto .ret
             end
-            if r_s0 == 16 then
+        // @loc cli_core.hydro:126
+            if r_s0 == 22 then
             addr.near @t0, _hstr_476
             r0 := t0
             goto .ret
             end
-            if r_s0 == 17 then
+        // @loc cli_core.hydro:127
+            if r_s0 == 23 then
             addr.near @t0, _hstr_484
             r0 := t0
             goto .ret
             end
-            if r_s0 == 18 then
-            addr.near @t0, _hstr_492
-            r0 := t0
-            goto .ret
-            end
-            if r_s0 == 19 then
-            addr.near @t0, _hstr_500
-            r0 := t0
-            goto .ret
-            end
-            if r_s0 == 20 then
-            addr.near @t0, _hstr_508
-            r0 := t0
-            goto .ret
-            end
-            if r_s0 == 21 then
-            addr.near @t0, _hstr_516
-            r0 := t0
-            goto .ret
-            end
-            if r_s0 == 22 then
-            addr.near @t0, _hstr_524
-            r0 := t0
-            goto .ret
-            end
-            if r_s0 == 23 then
-            addr.near @t0, _hstr_532
-            r0 := t0
-            goto .ret
-            end
-            addr.near @t0, _hstr_535
+        // @loc cli_core.hydro:128
+            addr.near @t0, _hstr_487
             r0 := t0
         .ret:
         end
         ret
     end
 
+// @hydro-local runtime_name rt u32 cli_core.hydro 131 1 0 0 4 7
+// @loc cli_core.hydro:131
 align 4
 runtime_name:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0
         frame save abi.s0, align 16
             r_s0 := a0
+            r_s0:32 := r_s0:32
+        // @loc cli_core.hydro:132
             if r_s0 == 1 then
-            addr.near @t0, _hstr_548
+            addr.near @t0, _hstr_500
             r0 := t0
             goto .ret
             end
+        // @loc cli_core.hydro:133
             if r_s0 == 2 then
-            addr.near @t0, _hstr_556
+            addr.near @t0, _hstr_508
             r0 := t0
             goto .ret
             end
-            addr.near @t0, _hstr_559
+        // @loc cli_core.hydro:134
+            addr.near @t0, _hstr_511
             r0 := t0
         .ret:
         end
         ret
     end
 
+// @hydro-local print_err prefix const*u8 cli_core.hydro 137 1 2 0 8 7
+// @hydro-local print_err code u32 cli_core.hydro 137 1 1 0 4 7
+// @hydro-local print_err info const*bundle.AppInfo cli_core.hydro 137 1 0 0 8 7
+// @loc cli_core.hydro:137
 align 4
 print_err:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
         frame save abi.lr, abi.s0, abi.s1, abi.s2, locals(e0: u64), align 16
             r_s2 := a0
             r_s1 := a1
+            r_s1:32 := r_s1:32
             r_s0 := a2
+        // @loc cli_core.hydro:138
             a0 = 2
-            addr.near @t0, _hstr_574
+            addr.near @t0, _hstr_526
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:139
             a0 = 2
             a1 := r_s2
             invoke out_cstr
+        // @loc cli_core.hydro:140
             a0 = 2
-            addr.near @t0, _hstr_584
+            addr.near @t0, _hstr_536
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:141
             t0 = 2
             mem64[stack + frame.e0] = t0
             a0 := r_s1
@@ -644,43 +751,52 @@ print_err:
             a1 := t0
             a0 = mem64[stack + frame.e0]
             invoke out_cstr
+        // @loc cli_core.hydro:142
             a0 = 2
-            addr.near @t0, _hstr_596
+            addr.near @t0, _hstr_548
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:143
             a0 = 2
             t0 := r_s1
             a1 := t0
             invoke out_u64
+        // @loc cli_core.hydro:144
             if r_s0 == 0 then
-                goto .L10
+                goto .L8
             end
             t0 = mem32[r_s0 + 16]
             if t0 == 0 then
-                goto .L10
+                goto .L8
             end
+        // @loc cli_core.hydro:145
             a0 = 2
-            addr.near @t0, _hstr_617
+            addr.near @t0, _hstr_569
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:146
             a0 = 2
             t0 = mem32[r_s0 + 16]
             a1 := t0
             invoke out_u64
+        // @loc cli_core.hydro:147
             t0 = mem32[r_s0 + 20]
             if t0 ~= 0 then
+        // @loc cli_core.hydro:148
             a0 = 2
-            addr.near @t0, _hstr_635
+            addr.near @t0, _hstr_587
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:149
             a0 = 2
             t0 = mem32[r_s0 + 20]
             a1 := t0
             invoke out_u64
             end
-            .L10:
+            .L8:
+        // @loc cli_core.hydro:152
             a0 = 2
-            addr.near @t0, _hstr_650
+            addr.near @t0, _hstr_602
             a1 := t0
             invoke out_cstr
         .ret:
@@ -688,30 +804,39 @@ print_err:
         ret
     end
 
+// @hydro-local mkdir_p path const*u8 cli_core.hydro 159 1 2 0 8 7
+// @hydro-local mkdir_p plen u64 cli_core.hydro 160 1 1 0 8 6
+// @hydro-local mkdir_p tmp [512]u8 cli_core.hydro 162 0 0 0 512 2
+// @hydro-local mkdir_p i u64 cli_core.hydro 165 1 0 0 8 6
+// @loc cli_core.hydro:159
 align 4
 mkdir_p:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
         frame save abi.lr, abi.s0, abi.s1, abi.s2, locals(l2: u8[512], e0: u64), align 16
             r_s2 := a0
+        // @loc cli_core.hydro:160
             a0 := r_s2
             invoke cstr_len
             t0 := r0
             r_s1 := t0
+        // @loc cli_core.hydro:161
             if r_s1 == 0 then
-                goto .L12
+                goto .L10
             end
             if r_s1 <u 512 then
-                goto .L11
+                goto .L9
             end
-            .L12:
+            .L10:
             t0 = 0
             r0 := t0
             goto .ret
-            .L11:
+            .L9:
+        // @loc cli_core.hydro:162
+        // @loc cli_core.hydro:163
             addr_stack @t0, frame.l2
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -723,27 +848,22 @@ mkdir_p:
             t0 += 1
             a2 := t0
             invoke grd1.copy_bytes
+        // @loc cli_core.hydro:165
             r_s0 = 1
-            .L13:
+        // @loc cli_core.hydro:166
+            .L11:
             if r_s0 >=u r_s1 then
-                goto .L14
+                goto .L12
             end
-            addr_stack @t0, frame.l2
-            mem64[stack + frame.e0] = t0
-            t0 := r_s0
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            t0 = mem8[t0]
+        // @loc cli_core.hydro:167
+            addr_stack @t1, frame.l2
+            t0 = mem8[t1 + r_s0]
             if t0 == 47 then
-            addr_stack @t0, frame.l2
-            mem64[stack + frame.e0] = t0
-            t0 := r_s0
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            mem64[stack + frame.e0] = t0
+        // @loc cli_core.hydro:168
             t0 = 0
-            t1 = mem64[stack + frame.e0]
-            mem8[t1] = t0
+            addr_stack @t1, frame.l2
+            mem8[t1 + r_s0] = t0
+        // @loc cli_core.hydro:169
             addr_stack @t0, frame.l2
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -753,31 +873,27 @@ mkdir_p:
             invoke io.mkdir_one
             t0 := r0
             if t0 <s 0 then
+        // @loc cli_core.hydro:170
             t0 = 0
             r0 := t0
             goto .ret
             end
-            addr_stack @t0, frame.l2
-            mem64[stack + frame.e0] = t0
-            t0 := r_s0
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            mem64[stack + frame.e0] = t0
+        // @loc cli_core.hydro:172
             t0 = 47
-            t1 = mem64[stack + frame.e0]
-            mem8[t1] = t0
+            addr_stack @t1, frame.l2
+            mem8[t1 + r_s0] = t0
             end
+        // @loc cli_core.hydro:174
             r_s0 += 1
-            goto .L13
-            .L14:
-            addr_stack @t0, frame.l2
-            mem64[stack + frame.e0] = t0
+            goto .L11
+            .L12:
+        // @loc cli_core.hydro:176
             t0 := r_s1
             t0 -= 1
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            t0 = mem8[t0]
+            addr_stack @t1, frame.l2
+            t0 = mem8[t1 + t0]
             if t0 ~= 47 then
+        // @loc cli_core.hydro:177
             addr_stack @t0, frame.l2
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -787,11 +903,13 @@ mkdir_p:
             invoke io.mkdir_one
             t0 := r0
             if t0 <s 0 then
+        // @loc cli_core.hydro:178
             t0 = 0
             r0 := t0
             goto .ret
             end
             end
+        // @loc cli_core.hydro:181
             t0 = 1
             r0 := t0
         .ret:
@@ -799,56 +917,69 @@ mkdir_p:
         ret
     end
 
+// @hydro-local ensure_parent_dirs file_path const*u8 cli_core.hydro 184 1 2 0 8 7
+// @hydro-local ensure_parent_dirs plen u64 cli_core.hydro 185 1 3 0 8 6
+// @hydro-local ensure_parent_dirs last_slash i64 cli_core.hydro 187 1 1 0 8 6
+// @hydro-local ensure_parent_dirs i u64 cli_core.hydro 188 1 0 0 8 6
+// @hydro-local ensure_parent_dirs dir_buf [512]u8 cli_core.hydro 198 0 0 0 512 2
+// @loc cli_core.hydro:184
 align 4
 ensure_parent_dirs:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3
         frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(l4: u8[512], e0: u64), align 16
             r_s2 := a0
+        // @loc cli_core.hydro:185
             a0 := r_s2
             invoke cstr_len
             t0 := r0
             r_s3 := t0
+        // @loc cli_core.hydro:186
             if r_s3 == 0 then
-                goto .L16
+                goto .L14
             end
             if r_s3 <u 512 then
-                goto .L15
+                goto .L13
             end
-            .L16:
+            .L14:
             t0 = 0
             r0 := t0
             goto .ret
-            .L15:
+            .L13:
+        // @loc cli_core.hydro:187
             t0 = 1
             t0 = -t0
             r_s1 := t0
+        // @loc cli_core.hydro:188
             r_s0 = 0
-            .L17:
+        // @loc cli_core.hydro:189
+            .L15:
             if r_s0 >=u r_s3 then
-                goto .L18
+                goto .L16
             end
-            t0 := r_s2
-            mem64[stack + frame.e0] = t0
-            t0 := r_s0
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            t0 = mem8[t0]
+        // @loc cli_core.hydro:190
+            t0 = mem8[r_s2 + r_s0]
             if t0 == 47 then
+        // @loc cli_core.hydro:191
             t0 := r_s0
             r_s1 := t0
             end
+        // @loc cli_core.hydro:193
             r_s0 += 1
-            goto .L17
-            .L18:
+            goto .L15
+            .L16:
+        // @loc cli_core.hydro:195
             if r_s1 <=s 0 then
+        // @loc cli_core.hydro:196
             t0 = 1
             r0 := t0
             goto .ret
             end
+        // @loc cli_core.hydro:198
+        // @loc cli_core.hydro:199
             addr_stack @t0, frame.l4
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -859,6 +990,7 @@ ensure_parent_dirs:
             t0 := r_s1
             a2 := t0
             invoke grd1.copy_bytes
+        // @loc cli_core.hydro:200
             addr_stack @t0, frame.l4
             mem64[stack + frame.e0] = t0
             t0 := r_s1
@@ -868,6 +1000,7 @@ ensure_parent_dirs:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
+        // @loc cli_core.hydro:201
             addr_stack @t0, frame.l4
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -880,17 +1013,53 @@ ensure_parent_dirs:
         ret
     end
 
+// @hydro-local collect_bundle_dir src_dir const*u8 cli_core.hydro 209 0 0 0 8 3
+// @hydro-local collect_bundle_dir bufs *CliBuffers cli_core.hydro 210 0 0 8 8 3
+// @hydro-local collect_bundle_dir out_count *u32 cli_core.hydro 211 0 0 16 8 3
+// @hydro-local collect_bundle_dir members *grd1.MemberSlice cli_core.hydro 217 0 0 24 8 2
+// @hydro-local collect_bundle_dir max_members u32 cli_core.hydro 218 0 0 32 4 2
+// @hydro-local collect_bundle_dir pool *u8 cli_core.hydro 219 0 0 40 8 2
+// @hydro-local collect_bundle_dir pool_cap u64 cli_core.hydro 220 0 0 48 8 2
+// @hydro-local collect_bundle_dir frames *WalkFrame cli_core.hydro 221 0 0 56 8 2
+// @hydro-local collect_bundle_dir walk_cap u32 cli_core.hydro 222 0 0 64 4 2
+// @hydro-local collect_bundle_dir root_fd i64 cli_core.hydro 224 0 0 72 8 2
+// @hydro-local collect_bundle_dir sp u32 cli_core.hydro 229 0 0 80 4 2
+// @hydro-local collect_bundle_dir dent_buf [2048]u8 cli_core.hydro 235 0 0 88 2048 2
+// @hydro-local collect_bundle_dir pool_used u64 cli_core.hydro 236 1 1 0 8 6
+// @hydro-local collect_bundle_dir count u32 cli_core.hydro 237 0 0 2136 4 2
+// @hydro-local collect_bundle_dir status u32 cli_core.hydro 238 1 0 0 4 6
+// @hydro-local collect_bundle_dir top_idx u64 cli_core.hydro 241 0 0 2144 8 2
+// @hydro-local collect_bundle_dir cur_fd i64 cli_core.hydro 242 0 0 2152 8 2
+// @hydro-local collect_bundle_dir cur_depth u32 cli_core.hydro 243 0 0 2160 4 2
+// @hydro-local collect_bundle_dir nread i64 cli_core.hydro 244 0 0 2168 8 2
+// @hydro-local collect_bundle_dir bpos u64 cli_core.hydro 255 1 4 0 8 6
+// @hydro-local collect_bundle_dir ntot u64 cli_core.hydro 256 0 0 2176 8 2
+// @hydro-local collect_bundle_dir reclen u64 cli_core.hydro 262 0 0 2184 8 2
+// @hydro-local collect_bundle_dir dtype u8 cli_core.hydro 267 0 0 2192 1 2
+// @hydro-local collect_bundle_dir dname const*u8 cli_core.hydro 268 1 3 0 8 6
+// @hydro-local collect_bundle_dir dlen u64 cli_core.hydro 269 0 0 2200 8 2
+// @hydro-local collect_bundle_dir rel_buf [48]u8 cli_core.hydro 284 0 0 2208 48 2
+// @hydro-local collect_bundle_dir rlen u64 cli_core.hydro 285 1 2 0 8 6
+// @hydro-local collect_bundle_dir pfx_len u64 cli_core.hydro 286 0 0 2256 8 2
+// @hydro-local collect_bundle_dir is_dir bool cli_core.hydro 311 0 0 2264 1 2
+// @hydro-local collect_bundle_dir child_fd i64 cli_core.hydro 312 0 0 2272 8 2
+// @hydro-local collect_bundle_dir name_dst *u8 cli_core.hydro 355 0 0 2280 8 2
+// @hydro-local collect_bundle_dir data_dst *u8 cli_core.hydro 365 0 0 2288 8 2
+// @hydro-local collect_bundle_dir avail u64 cli_core.hydro 366 0 0 2296 8 2
+// @hydro-local collect_bundle_dir fsz i64 cli_core.hydro 367 0 0 2304 8 2
+// @loc cli_core.hydro:208
 align 4
 collect_bundle_dir:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l0: u64, l1: u64, l2: u64, l3: u64, l4: u64, l5: u64, l6: u64, l7: u64, l8: u64, l9: u64, l10: u64, l11: u8[2048], l13: u64, l15: u64, l16: u64, l17: u64, l18: u64, l20: u64, l21: u64, l22: u64, l24: u64, l25: u8[48], l27: u64, l28: u64, l29: u64, l30: u64, l31: u64, l32: u64, l33: u64, e0: u64, e1: u64), align 16
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l0: u64, l1: u64, l2: u64, l3: u64, l4: u64, l5: u64, l6: u64, l7: u64, l8: u64, l9: u64, l10: u64, l11: u8[2048], l13: u64, l15: u64, l16: u64, l17: u64, l18: u64, l20: u64, l21: u64, l22: u64, l24: u64, l25: u8[48], l27: u64, l28: u64, l29: u64, l30: u64, l31: u64, l32: u64, l33: u64, e0: u64), align 16
             mem64[stack + frame.l0] = a0
             mem64[stack + frame.l1] = a1
             mem64[stack + frame.l2] = a2
+        // @loc cli_core.hydro:213
             t0 = mem64[stack + frame.l2]
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -901,69 +1070,82 @@ collect_bundle_dir:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc cli_core.hydro:214
             t0 = mem64[stack + frame.l1]
             if t0 == 0 then
-                goto .L20
+                goto .L18
             end
             t0 = mem64[stack + frame.l1]
             t0 = mem64[t0 + 64]
             if t0 == 0 then
-                goto .L20
+                goto .L18
             end
             t0 = mem64[stack + frame.l1]
             t0 = mem64[t0 + 48]
             if t0 == 0 then
-                goto .L20
+                goto .L18
             end
             t0 = mem64[stack + frame.l1]
             t0 = mem64[t0 + 80]
             if t0 == 0 then
-                goto .L20
+                goto .L18
             end
             t0 = mem64[stack + frame.l1]
             t0 = mem64[t0 + 88]
             if t0 ~= 0 then
-                goto .L19
+                goto .L17
             end
-            .L20:
+            .L18:
+        // @loc cli_core.hydro:215
             t0 = 1
             r0 := t0
             goto .ret
-            .L19:
+            .L17:
+        // @loc cli_core.hydro:217
             t0 = mem64[stack + frame.l1]
             t0 = mem64[t0 + 64]
             mem64[stack + frame.l3] = t0
+        // @loc cli_core.hydro:218
             t0 = mem64[stack + frame.l1]
             t0 = mem64[t0 + 72]
             t0:32 := t0:32
             mem64[stack + frame.l4] = t0
+        // @loc cli_core.hydro:219
             t0 = mem64[stack + frame.l1]
             t0 = mem64[t0 + 48]
             mem64[stack + frame.l5] = t0
+        // @loc cli_core.hydro:220
             t0 = mem64[stack + frame.l1]
             t0 = mem64[t0 + 56]
             mem64[stack + frame.l6] = t0
+        // @loc cli_core.hydro:221
             t0 = mem64[stack + frame.l1]
             t0 = mem64[t0 + 80]
             mem64[stack + frame.l7] = t0
+        // @loc cli_core.hydro:222
             t0 = mem64[stack + frame.l1]
             t0 = mem64[t0 + 88]
             t0:32 := t0:32
             mem64[stack + frame.l8] = t0
+        // @loc cli_core.hydro:224
             movi @a0, 18446744073709551516
             a1 = mem64[stack + frame.l0]
             a2 = 0
             invoke io.open_dir_at
             t0 := r0
             mem64[stack + frame.l9] = t0
+        // @loc cli_core.hydro:225
             t0 = mem64[stack + frame.l9]
             if t0 <s 0 then
+        // @loc cli_core.hydro:226
             t0 = 1
             r0 := t0
             goto .ret
             end
+        // @loc cli_core.hydro:229
             t0 = 1
             mem64[stack + frame.l10] = t0
+        // @loc cli_core.hydro:230
             t0 = mem64[stack + frame.l7]
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -975,6 +1157,7 @@ collect_bundle_dir:
             t0 = mem64[stack + frame.l9]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc cli_core.hydro:231
             t0 = mem64[stack + frame.l7]
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -987,6 +1170,7 @@ collect_bundle_dir:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc cli_core.hydro:232
             t0 = mem64[stack + frame.l7]
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -999,6 +1183,7 @@ collect_bundle_dir:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc cli_core.hydro:233
             t0 = mem64[stack + frame.l7]
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -1015,19 +1200,26 @@ collect_bundle_dir:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
+        // @loc cli_core.hydro:235
+        // @loc cli_core.hydro:236
             r_s1 = 0
+        // @loc cli_core.hydro:237
             t0 = 0
             mem64[stack + frame.l13] = t0
+        // @loc cli_core.hydro:238
             r_s0 = 0
-            .L21:
+        // @loc cli_core.hydro:240
+            .L19:
             t0 = mem64[stack + frame.l10]
             if t0 <=u 0 then
-                goto .L22
+                goto .L20
             end
+        // @loc cli_core.hydro:241
             t0 = mem64[stack + frame.l10]
             t0 -= 1
             t0:32 := t0:32
             mem64[stack + frame.l15] = t0
+        // @loc cli_core.hydro:242
             t0 = mem64[stack + frame.l7]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l15]
@@ -1037,6 +1229,7 @@ collect_bundle_dir:
             t0 += t1
             t0 = mem64[t0]
             mem64[stack + frame.l16] = t0
+        // @loc cli_core.hydro:243
             t0 = mem64[stack + frame.l7]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l15]
@@ -1046,6 +1239,7 @@ collect_bundle_dir:
             t0 += t1
             t0 = mem32[t0 + 12]
             mem64[stack + frame.l17] = t0
+        // @loc cli_core.hydro:244
             a0 = mem64[stack + frame.l16]
             addr_stack @t0, frame.l11
             mem64[stack + frame.e0] = t0
@@ -1057,79 +1251,89 @@ collect_bundle_dir:
             invoke io.getdents64
             t0 := r0
             mem64[stack + frame.l18] = t0
+        // @loc cli_core.hydro:245
             t0 = mem64[stack + frame.l18]
             if t0 <s 0 then
+        // @loc cli_core.hydro:246
             r_s0 = 8
-            goto .L22
+        // @loc cli_core.hydro:247
+            goto .L20
             end
+        // @loc cli_core.hydro:249
             t0 = mem64[stack + frame.l18]
             if t0 == 0 then
+        // @loc cli_core.hydro:250
             a0 = mem64[stack + frame.l16]
             invoke io.close_fd
+        // @loc cli_core.hydro:251
             t0 = mem64[stack + frame.l10]
             t0 -= 1
             t0:32 := t0:32
             mem64[stack + frame.l10] = t0
-            goto .L21
+        // @loc cli_core.hydro:252
+            goto .L19
             end
+        // @loc cli_core.hydro:255
             r_s4 = 0
+        // @loc cli_core.hydro:256
             t0 = mem64[stack + frame.l18]
             mem64[stack + frame.l20] = t0
-            .L23:
+        // @loc cli_core.hydro:257
+            .L21:
             t0 = mem64[stack + frame.l20]
             if r_s4 >=u t0 then
-                goto .L24
+                goto .L22
             end
+        // @loc cli_core.hydro:258
             t0 := r_s4
             t0 += 19
             t1 = mem64[stack + frame.l20]
             if t0 >u t1 then
+        // @loc cli_core.hydro:259
             r_s0 = 8
-            goto .L24
+        // @loc cli_core.hydro:260
+            goto .L22
             end
-            addr_stack @t0, frame.l11
-            mem64[stack + frame.e0] = t0
+        // @loc cli_core.hydro:262
             t0 := r_s4
             t0 += 16
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            t0 = mem8[t0]
+            addr_stack @t1, frame.l11
+            t0 = mem8[t1 + t0]
             mem64[stack + frame.e0] = t0
-            addr_stack @t0, frame.l11
-            mem64[stack + frame.e1] = t0
             t0 := r_s4
             t0 += 17
-            t1 = mem64[stack + frame.e1]
-            t0 += t1
-            t0 = mem8[t0]
+            addr_stack @t1, frame.l11
+            t0 = mem8[t1 + t0]
             t0 <<= 8
             t1 := t0
             t0 = mem64[stack + frame.e0]
             t0 |= t1
             mem64[stack + frame.l21] = t0
+        // @loc cli_core.hydro:263
             t0 = mem64[stack + frame.l21]
             if t0 <u 20 then
-                goto .L26
+                goto .L24
             end
             t0 := r_s4
             t1 = mem64[stack + frame.l21]
             t0 += t1
             t1 = mem64[stack + frame.l20]
             if t0 <=u t1 then
-                goto .L25
+                goto .L23
             end
-            .L26:
+            .L24:
+        // @loc cli_core.hydro:264
             r_s0 = 8
-            goto .L24
-            .L25:
-            addr_stack @t0, frame.l11
-            mem64[stack + frame.e0] = t0
+        // @loc cli_core.hydro:265
+            goto .L22
+            .L23:
+        // @loc cli_core.hydro:267
             t0 := r_s4
             t0 += 18
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            t0 = mem8[t0]
+            addr_stack @t1, frame.l11
+            t0 = mem8[t1 + t0]
             mem64[stack + frame.l22] = t0
+        // @loc cli_core.hydro:268
             addr_stack @t0, frame.l11
             mem64[stack + frame.e0] = t0
             t0 := r_s4
@@ -1137,42 +1341,52 @@ collect_bundle_dir:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             r_s3 := t0
+        // @loc cli_core.hydro:269
             a0 := r_s3
             invoke cstr_len
             t0 := r0
             mem64[stack + frame.l24] = t0
+        // @loc cli_core.hydro:270
             t0 = mem64[stack + frame.l21]
             r_s4 += t0
+        // @loc cli_core.hydro:273
             t0 = mem64[stack + frame.l24]
             if t0 ~= 1 then
-                goto .L29
+                goto .L27
             end
             t0 = mem8[r_s3]
             if t0 == 46 then
-                goto .L28
+                goto .L26
             end
-            .L29:
+            .L27:
             t0 = mem64[stack + frame.l24]
             if t0 ~= 2 then
-                goto .L27
+                goto .L25
             end
             t0 = mem8[r_s3]
             if t0 ~= 46 then
-                goto .L27
+                goto .L25
             end
             t0 = mem8[r_s3 + 1]
             if t0 ~= 46 then
-                goto .L27
+                goto .L25
             end
-            .L28:
-            goto .L23
-            .L27:
+            .L26:
+        // @loc cli_core.hydro:274
+            goto .L21
+            .L25:
+        // @loc cli_core.hydro:278
             t0 = mem64[stack + frame.l22]
             if t0 == 10 then
+        // @loc cli_core.hydro:279
             r_s0 = 6
-            goto .L24
+        // @loc cli_core.hydro:280
+            goto .L22
             end
+        // @loc cli_core.hydro:284
+        // @loc cli_core.hydro:285
             r_s2 = 0
+        // @loc cli_core.hydro:286
             t0 = mem64[stack + frame.l7]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l15]
@@ -1182,16 +1396,21 @@ collect_bundle_dir:
             t0 += t1
             t0 = mem32[t0 + 8]
             mem64[stack + frame.l27] = t0
+        // @loc cli_core.hydro:287
             t0 = mem64[stack + frame.l27]
             if t0 >u 0 then
+        // @loc cli_core.hydro:288
             t0 = mem64[stack + frame.l27]
             t0 += 1
             t1 = mem64[stack + frame.l24]
             t0 += t1
             if t0 >u 31 then
+        // @loc cli_core.hydro:289
             r_s0 = 6
-            goto .L24
+        // @loc cli_core.hydro:290
+            goto .L22
             end
+        // @loc cli_core.hydro:292
             addr_stack @t0, frame.l25
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -1213,6 +1432,7 @@ collect_bundle_dir:
             a1 := t0
             a2 = mem64[stack + frame.l27]
             invoke grd1.copy_bytes
+        // @loc cli_core.hydro:293
             addr_stack @t0, frame.l25
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l27]
@@ -1222,6 +1442,7 @@ collect_bundle_dir:
             t0 = 47
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
+        // @loc cli_core.hydro:294
             addr_stack @t0, frame.l25
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l27]
@@ -1232,17 +1453,22 @@ collect_bundle_dir:
             a1 := r_s3
             a2 = mem64[stack + frame.l24]
             invoke grd1.copy_bytes
+        // @loc cli_core.hydro:295
             t0 = mem64[stack + frame.l27]
             t0 += 1
             t1 = mem64[stack + frame.l24]
             t0 += t1
             r_s2 := t0
             else
+        // @loc cli_core.hydro:297
             t0 = mem64[stack + frame.l24]
             if t0 >u 31 then
+        // @loc cli_core.hydro:298
             r_s0 = 6
-            goto .L24
+        // @loc cli_core.hydro:299
+            goto .L22
             end
+        // @loc cli_core.hydro:301
             addr_stack @t0, frame.l25
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -1252,17 +1478,14 @@ collect_bundle_dir:
             a1 := r_s3
             a2 = mem64[stack + frame.l24]
             invoke grd1.copy_bytes
+        // @loc cli_core.hydro:302
             r_s2 = mem64[stack + frame.l24]
             end
-            addr_stack @t0, frame.l25
-            mem64[stack + frame.e0] = t0
-            t0 := r_s2
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            mem64[stack + frame.e0] = t0
+        // @loc cli_core.hydro:304
             t0 = 0
-            t1 = mem64[stack + frame.e0]
-            mem8[t1] = t0
+            addr_stack @t1, frame.l25
+            mem8[t1 + r_s2] = t0
+        // @loc cli_core.hydro:306
             addr_stack @t0, frame.l25
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -1272,10 +1495,14 @@ collect_bundle_dir:
             a1 := r_s2
             invoke grd1.validate_relpath
             t0 := r0
+            t0:32 := t0:32
             if t0 ~= 0 then
+        // @loc cli_core.hydro:307
             r_s0 = 6
-            goto .L24
+        // @loc cli_core.hydro:308
+            goto .L22
             end
+        // @loc cli_core.hydro:311
             t0 = mem64[stack + frame.l22]
             t1 = 4
             if t0 == t1 then
@@ -1284,70 +1511,92 @@ collect_bundle_dir:
                 t0 = 0
             end
             mem64[stack + frame.l28] = t0
+        // @loc cli_core.hydro:312
             t0 = 1
             t0 = -t0
             mem64[stack + frame.l29] = t0
+        // @loc cli_core.hydro:313
             t0 = mem64[stack + frame.l28]
             if t0 ~= 0 then
+        // @loc cli_core.hydro:314
             a0 = mem64[stack + frame.l16]
             a1 := r_s3
             a2 = 1
             invoke io.open_dir_at
             t0 := r0
             mem64[stack + frame.l29] = t0
+        // @loc cli_core.hydro:315
             t0 = mem64[stack + frame.l29]
             if t0 <s 0 then
+        // @loc cli_core.hydro:316
             r_s0 = 6
-            goto .L24
+        // @loc cli_core.hydro:317
+            goto .L22
             end
             else
+        // @loc cli_core.hydro:319
             t0 = mem64[stack + frame.l22]
             if t0 == 0 then
+        // @loc cli_core.hydro:320
             a0 = mem64[stack + frame.l16]
             a1 := r_s3
             a2 = 1
             invoke io.open_dir_at
             t0 := r0
             mem64[stack + frame.l29] = t0
+        // @loc cli_core.hydro:321
             t0 = mem64[stack + frame.l29]
             if t0 >=s 0 then
+        // @loc cli_core.hydro:322
             t0 = 1
             mem64[stack + frame.l28] = t0
             else
+        // @loc cli_core.hydro:323
             t0 = mem64[stack + frame.l29]
             movi @t1, 18446744073709551596
             if t0 ~= t1 then
+        // @loc cli_core.hydro:324
             r_s0 = 6
-            goto .L24
+        // @loc cli_core.hydro:325
+            goto .L22
             end
             end
             else
+        // @loc cli_core.hydro:327
             t0 = mem64[stack + frame.l22]
             if t0 ~= 8 then
+        // @loc cli_core.hydro:328
             r_s0 = 6
-            goto .L24
+        // @loc cli_core.hydro:329
+            goto .L22
             end
             end
             end
+        // @loc cli_core.hydro:332
             t0 = mem64[stack + frame.l28]
             if t0 ~= 0 then
+        // @loc cli_core.hydro:333
             t0 = mem64[stack + frame.l17]
             t0 += 1
             t0:32 := t0:32
             if t0 >u 16 then
-                goto .L31
+                goto .L29
             end
             t0 = mem64[stack + frame.l10]
             t1 = mem64[stack + frame.l8]
             if t0 <u t1 then
-                goto .L30
+                goto .L28
             end
-            .L31:
+            .L29:
+        // @loc cli_core.hydro:334
             a0 = mem64[stack + frame.l29]
             invoke io.close_fd
+        // @loc cli_core.hydro:335
             r_s0 = 8
-            goto .L24
-            .L30:
+        // @loc cli_core.hydro:336
+            goto .L22
+            .L28:
+        // @loc cli_core.hydro:338
             t0 = mem64[stack + frame.l7]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l10]
@@ -1359,6 +1608,7 @@ collect_bundle_dir:
             t0 = mem64[stack + frame.l29]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc cli_core.hydro:339
             t0 = mem64[stack + frame.l7]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l10]
@@ -1372,6 +1622,7 @@ collect_bundle_dir:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc cli_core.hydro:340
             t0 = mem64[stack + frame.l7]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l10]
@@ -1386,6 +1637,7 @@ collect_bundle_dir:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc cli_core.hydro:341
             t0 = mem64[stack + frame.l7]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l10]
@@ -1409,32 +1661,42 @@ collect_bundle_dir:
             t0 += 1
             a2 := t0
             invoke grd1.copy_bytes
+        // @loc cli_core.hydro:342
             t0 = mem64[stack + frame.l10]
             t0 += 1
             t0:32 := t0:32
             mem64[stack + frame.l10] = t0
-            goto .L23
+        // @loc cli_core.hydro:343
+            goto .L21
             end
+        // @loc cli_core.hydro:347
             t0 = mem64[stack + frame.l13]
             t1 = mem64[stack + frame.l4]
             if t0 >=u t1 then
+        // @loc cli_core.hydro:348
             r_s0 = 23
-            goto .L24
+        // @loc cli_core.hydro:349
+            goto .L22
             end
+        // @loc cli_core.hydro:351
             t0 := r_s1
             t0 += r_s2
             t0 += 1
             t1 = mem64[stack + frame.l6]
             if t0 >u t1 then
+        // @loc cli_core.hydro:352
             r_s0 = 9
-            goto .L24
+        // @loc cli_core.hydro:353
+            goto .L22
             end
+        // @loc cli_core.hydro:355
             t0 = mem64[stack + frame.l5]
             mem64[stack + frame.e0] = t0
             t0 := r_s1
             t1 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.l30] = t0
+        // @loc cli_core.hydro:356
             a0 = mem64[stack + frame.l30]
             addr_stack @t0, frame.l25
             mem64[stack + frame.e0] = t0
@@ -1446,9 +1708,11 @@ collect_bundle_dir:
             t0 += 1
             a2 := t0
             invoke grd1.copy_bytes
+        // @loc cli_core.hydro:357
             t0 := r_s2
             t0 += 1
             r_s1 += t0
+        // @loc cli_core.hydro:359
             t0 := r_s1
             t0 += 7
             mem64[stack + frame.e0] = t0
@@ -1458,20 +1722,26 @@ collect_bundle_dir:
             t0 = mem64[stack + frame.e0]
             t0 &= t1
             r_s1 := t0
+        // @loc cli_core.hydro:360
             t0 = mem64[stack + frame.l6]
             if r_s1 >u t0 then
+        // @loc cli_core.hydro:361
             r_s0 = 9
-            goto .L24
+        // @loc cli_core.hydro:362
+            goto .L22
             end
+        // @loc cli_core.hydro:365
             t0 = mem64[stack + frame.l5]
             mem64[stack + frame.e0] = t0
             t0 := r_s1
             t1 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.l31] = t0
+        // @loc cli_core.hydro:366
             t0 = mem64[stack + frame.l6]
             t0 -= r_s1
             mem64[stack + frame.l32] = t0
+        // @loc cli_core.hydro:367
             a0 = mem64[stack + frame.l16]
             a1 := r_s3
             a2 = mem64[stack + frame.l31]
@@ -1479,13 +1749,18 @@ collect_bundle_dir:
             invoke io.read_file_at_nofollow
             t0 := r0
             mem64[stack + frame.l33] = t0
+        // @loc cli_core.hydro:368
             t0 = mem64[stack + frame.l33]
             if t0 <s 0 then
+        // @loc cli_core.hydro:369
             r_s0 = 6
-            goto .L24
+        // @loc cli_core.hydro:370
+            goto .L22
             end
+        // @loc cli_core.hydro:372
             t0 = mem64[stack + frame.l33]
             r_s1 += t0
+        // @loc cli_core.hydro:373
             t0 := r_s1
             t0 += 7
             mem64[stack + frame.e0] = t0
@@ -1495,6 +1770,7 @@ collect_bundle_dir:
             t0 = mem64[stack + frame.e0]
             t0 &= t1
             r_s1 := t0
+        // @loc cli_core.hydro:375
             t0 = mem64[stack + frame.l3]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l13]
@@ -1506,6 +1782,7 @@ collect_bundle_dir:
             t0 = mem64[stack + frame.l30]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc cli_core.hydro:376
             t0 = mem64[stack + frame.l3]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l13]
@@ -1518,6 +1795,7 @@ collect_bundle_dir:
             t0 := r_s2
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc cli_core.hydro:377
             t0 = mem64[stack + frame.l3]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l13]
@@ -1530,6 +1808,7 @@ collect_bundle_dir:
             t0 = mem64[stack + frame.l31]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc cli_core.hydro:378
             t0 = mem64[stack + frame.l3]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l13]
@@ -1542,26 +1821,32 @@ collect_bundle_dir:
             t0 = mem64[stack + frame.l33]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc cli_core.hydro:379
             t0 = mem64[stack + frame.l13]
             t0 += 1
             t0:32 := t0:32
             mem64[stack + frame.l13] = t0
-            goto .L23
-            .L24:
-            if r_s0 ~= 0 then
-            goto .L22
-            end
             goto .L21
             .L22:
-            .L32:
+        // @loc cli_core.hydro:382
+            if r_s0 ~= 0 then
+        // @loc cli_core.hydro:383
+            goto .L20
+            end
+            goto .L19
+            .L20:
+        // @loc cli_core.hydro:388
+            .L30:
             t0 = mem64[stack + frame.l10]
             if t0 <=u 0 then
-                goto .L33
+                goto .L31
             end
+        // @loc cli_core.hydro:389
             t0 = mem64[stack + frame.l10]
             t0 -= 1
             t0:32 := t0:32
             mem64[stack + frame.l10] = t0
+        // @loc cli_core.hydro:390
             t0 = mem64[stack + frame.l7]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l10]
@@ -1572,9 +1857,11 @@ collect_bundle_dir:
             t0 = mem64[t0]
             a0 := t0
             invoke io.close_fd
-            goto .L32
-            .L33:
+            goto .L30
+            .L31:
+        // @loc cli_core.hydro:393
             if r_s0 == 0 then
+        // @loc cli_core.hydro:394
             t0 = mem64[stack + frame.l2]
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -1586,6 +1873,7 @@ collect_bundle_dir:
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             end
+        // @loc cli_core.hydro:396
             t0 := r_s0
             r0 := t0
         .ret:
@@ -1593,21 +1881,52 @@ collect_bundle_dir:
         ret
     end
 
+// @hydro-local extract_archive_to_dir buf const*u8 cli_core.hydro 401 0 0 0 8 3
+// @hydro-local extract_archive_to_dir len u64 cli_core.hydro 401 0 0 8 8 3
+// @hydro-local extract_archive_to_dir out_dir const*u8 cli_core.hydro 401 0 0 16 8 3
+// @hydro-local extract_archive_to_dir bufs *CliBuffers cli_core.hydro 401 0 0 24 8 3
+// @hydro-local extract_archive_to_dir out_count *u32 cli_core.hydro 401 0 0 32 8 3
+// @hydro-local extract_archive_to_dir members *grd1.MemberSlice cli_core.hydro 405 0 0 40 8 2
+// @hydro-local extract_archive_to_dir count u32 cli_core.hydro 406 0 0 48 4 2
+// @hydro-local extract_archive_to_dir gerr u32 cli_core.hydro 407 0 0 56 4 2
+// @hydro-local extract_archive_to_dir olen u64 cli_core.hydro 411 0 0 64 8 2
+// @hydro-local extract_archive_to_dir root_path [512]u8 cli_core.hydro 415 0 0 72 512 2
+// @hydro-local extract_archive_to_dir root_fd i64 cli_core.hydro 426 0 0 584 8 2
+// @hydro-local extract_archive_to_dir seg_buf [36]u8 cli_core.hydro 431 0 0 592 36 2
+// @hydro-local extract_archive_to_dir status u32 cli_core.hydro 432 0 0 632 4 2
+// @hydro-local extract_archive_to_dir i u32 cli_core.hydro 433 0 0 640 4 2
+// @hydro-local extract_archive_to_dir m const*grd1.MemberSlice cli_core.hydro 435 1 1 0 8 6
+// @hydro-local extract_archive_to_dir cur_fd i64 cli_core.hydro 436 1 3 0 8 6
+// @hydro-local extract_archive_to_dir pos u64 cli_core.hydro 437 1 4 0 8 6
+// @hydro-local extract_archive_to_dir mlen u64 cli_core.hydro 438 1 2 0 8 6
+// @hydro-local extract_archive_to_dir sep u64 cli_core.hydro 441 1 0 0 8 6
+// @hydro-local extract_archive_to_dir slen u64 cli_core.hydro 445 0 0 648 8 2
+// @hydro-local extract_archive_to_dir next_fd i64 cli_core.hydro 459 0 0 656 8 2
+// @loc cli_core.hydro:401
 align 4
 extract_archive_to_dir:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l0: u64, l1: u64, l2: u64, l3: u64, l4: u64, l5: u64, l6: u64, l7: u64, l8: u64, l9: u8[512], l10: u64, l11: u8[40], l12: u64, l13: u64, l19: u64, l20: u64, e0: u64), align 16
+        if_abi win64_x64
+            mov @t0, [rsp + 40]
+        elseif_arch x86_64
+            mov @t0, r8
+        elseif_arch aarch64
+            mov @t0, x4
+        end
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l0: u64, l1: u64, l2: u64, l3: u64, l4: u64, l5: u64, l6: u64, l7: u64, l8: u64, l9: u8[512], l10: u64, l11: u8[40], l12: u64, l13: u64, l19: u64, l20: u64, e0: u64), outargs 48, align 16
+            mem64[stack + frame.l4] = t0
             mem64[stack + frame.l0] = a0
             mem64[stack + frame.l1] = a1
             mem64[stack + frame.l2] = a2
             mem64[stack + frame.l3] = a3
-            mem64[stack + frame.l4] = a4
+        // @loc cli_core.hydro:402
             t0 = mem64[stack + frame.l4]
             if t0 ~= 0 then
+        // @loc cli_core.hydro:403
             t0 = mem64[stack + frame.l4]
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -1619,11 +1938,14 @@ extract_archive_to_dir:
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             end
+        // @loc cli_core.hydro:405
             t0 = mem64[stack + frame.l3]
             t0 = mem64[t0 + 64]
             mem64[stack + frame.l5] = t0
+        // @loc cli_core.hydro:406
             t0 = 0
             mem64[stack + frame.l6] = t0
+        // @loc cli_core.hydro:407
             a0 = mem64[stack + frame.l0]
             a1 = mem64[stack + frame.l1]
             a2 = mem64[stack + frame.l5]
@@ -1632,33 +1954,47 @@ extract_archive_to_dir:
             t0:32 := t0:32
             a3 := t0
             addr_stack @t0, frame.l6
-            a4 := t0
+            if_abi win64_x64
+                mov [rsp + 32], @t0
+            elseif_arch x86_64
+                mov r8, @t0
+            elseif_arch aarch64
+                mov x4, @t0
+            end
             invoke grd1.extract_member_slices
             t0 := r0
+            t0:32 := t0:32
             mem64[stack + frame.l7] = t0
+        // @loc cli_core.hydro:408
             t0 = mem64[stack + frame.l7]
             if t0 ~= 0 then
+        // @loc cli_core.hydro:409
             t0 = mem64[stack + frame.l7]
             r0 := t0
             goto .ret
             end
+        // @loc cli_core.hydro:411
             a0 = mem64[stack + frame.l2]
             invoke cstr_len
             t0 := r0
             mem64[stack + frame.l8] = t0
+        // @loc cli_core.hydro:412
             t0 = mem64[stack + frame.l8]
             if t0 == 0 then
-                goto .L35
+                goto .L33
             end
             t0 = mem64[stack + frame.l8]
             if t0 <u 512 then
-                goto .L34
+                goto .L32
             end
-            .L35:
+            .L33:
+        // @loc cli_core.hydro:413
             t0 = 6
             r0 := t0
             goto .ret
-            .L34:
+            .L32:
+        // @loc cli_core.hydro:415
+        // @loc cli_core.hydro:416
             addr_stack @t0, frame.l9
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -1668,26 +2004,26 @@ extract_archive_to_dir:
             a1 = mem64[stack + frame.l2]
             a2 = mem64[stack + frame.l8]
             invoke grd1.copy_bytes
-            .L36:
+        // @loc cli_core.hydro:417
+            .L34:
             t0 = mem64[stack + frame.l8]
             if t0 <=u 1 then
-                goto .L37
+                goto .L35
             end
-            addr_stack @t0, frame.l9
-            mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l8]
             t0 -= 1
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            t0 = mem8[t0]
+            addr_stack @t1, frame.l9
+            t0 = mem8[t1 + t0]
             if t0 ~= 47 then
-                goto .L37
+                goto .L35
             end
+        // @loc cli_core.hydro:418
             t0 = mem64[stack + frame.l8]
             t0 -= 1
             mem64[stack + frame.l8] = t0
-            goto .L36
-            .L37:
+            goto .L34
+            .L35:
+        // @loc cli_core.hydro:420
             addr_stack @t0, frame.l9
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l8]
@@ -1697,6 +2033,7 @@ extract_archive_to_dir:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
+        // @loc cli_core.hydro:422
             addr_stack @t0, frame.l9
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -1706,12 +2043,14 @@ extract_archive_to_dir:
             invoke mkdir_p
             t0 := r0
             if t0 ~= 0 then
-                goto .L38
+                goto .L36
             end
+        // @loc cli_core.hydro:423
             t0 = 8
             r0 := t0
             goto .ret
-            .L38:
+            .L36:
+        // @loc cli_core.hydro:426
             movi @a0, 18446744073709551516
             addr_stack @t0, frame.l9
             mem64[stack + frame.e0] = t0
@@ -1723,22 +2062,29 @@ extract_archive_to_dir:
             invoke io.open_dir_at
             t0 := r0
             mem64[stack + frame.l10] = t0
+        // @loc cli_core.hydro:427
             t0 = mem64[stack + frame.l10]
             if t0 <s 0 then
+        // @loc cli_core.hydro:428
             t0 = 6
             r0 := t0
             goto .ret
             end
+        // @loc cli_core.hydro:431
+        // @loc cli_core.hydro:432
             t0 = 0
             mem64[stack + frame.l12] = t0
+        // @loc cli_core.hydro:433
             t0 = 0
             mem64[stack + frame.l13] = t0
-            .L39:
+        // @loc cli_core.hydro:434
+            .L37:
             t0 = mem64[stack + frame.l13]
             t1 = mem64[stack + frame.l6]
             if t0 >=u t1 then
-                goto .L40
+                goto .L38
             end
+        // @loc cli_core.hydro:435
             t0 = mem64[stack + frame.l5]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l13]
@@ -1747,47 +2093,55 @@ extract_archive_to_dir:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             r_s1 := t0
+        // @loc cli_core.hydro:436
             r_s3 = mem64[stack + frame.l10]
+        // @loc cli_core.hydro:437
             r_s4 = 0
+        // @loc cli_core.hydro:438
             t0 = mem64[r_s1 + 8]
             r_s2 := t0
-            .L41:
+        // @loc cli_core.hydro:440
+            .L39:
             if r_s4 >=u r_s2 then
+                goto .L40
+            end
+        // @loc cli_core.hydro:441
+            r_s0 := r_s4
+        // @loc cli_core.hydro:442
+            .L41:
+            if r_s0 >=u r_s2 then
                 goto .L42
             end
-            r_s0 := r_s4
-            .L43:
-            if r_s0 >=u r_s2 then
-                goto .L44
-            end
             t0 = mem64[r_s1]
-            mem64[stack + frame.e0] = t0
-            t0 := r_s0
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            t0 = mem8[t0]
+            t0 = mem8[t0 + r_s0]
             if t0 == 47 then
-                goto .L44
+                goto .L42
             end
+        // @loc cli_core.hydro:443
             r_s0 += 1
-            goto .L43
-            .L44:
+            goto .L41
+            .L42:
+        // @loc cli_core.hydro:445
             t0 := r_s0
             t0 -= r_s4
             mem64[stack + frame.l19] = t0
+        // @loc cli_core.hydro:446
             t0 = mem64[stack + frame.l19]
             if t0 == 0 then
-                goto .L46
+                goto .L44
             end
             t0 = mem64[stack + frame.l19]
             if t0 <=u 31 then
-                goto .L45
+                goto .L43
             end
-            .L46:
+            .L44:
+        // @loc cli_core.hydro:447
             t0 = 6
             mem64[stack + frame.l12] = t0
-            goto .L42
-            .L45:
+        // @loc cli_core.hydro:448
+            goto .L40
+            .L43:
+        // @loc cli_core.hydro:450
             addr_stack @t0, frame.l11
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -1802,6 +2156,7 @@ extract_archive_to_dir:
             a1 := t0
             a2 = mem64[stack + frame.l19]
             invoke grd1.copy_bytes
+        // @loc cli_core.hydro:451
             addr_stack @t0, frame.l11
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l19]
@@ -1811,7 +2166,9 @@ extract_archive_to_dir:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
+        // @loc cli_core.hydro:453
             if r_s0 <u r_s2 then
+        // @loc cli_core.hydro:455
             a0 := r_s3
             addr_stack @t0, frame.l11
             mem64[stack + frame.e0] = t0
@@ -1822,10 +2179,13 @@ extract_archive_to_dir:
             invoke io.mkdir_at
             t0 := r0
             if t0 <s 0 then
+        // @loc cli_core.hydro:456
             t0 = 8
             mem64[stack + frame.l12] = t0
-            goto .L42
+        // @loc cli_core.hydro:457
+            goto .L40
             end
+        // @loc cli_core.hydro:459
             a0 := r_s3
             addr_stack @t0, frame.l11
             mem64[stack + frame.e0] = t0
@@ -1837,22 +2197,30 @@ extract_archive_to_dir:
             invoke io.open_dir_at
             t0 := r0
             mem64[stack + frame.l20] = t0
+        // @loc cli_core.hydro:460
             t0 = mem64[stack + frame.l20]
             if t0 <s 0 then
+        // @loc cli_core.hydro:461
             t0 = 6
             mem64[stack + frame.l12] = t0
-            goto .L42
+        // @loc cli_core.hydro:462
+            goto .L40
             end
+        // @loc cli_core.hydro:464
             t0 = mem64[stack + frame.l10]
             if r_s3 ~= t0 then
+        // @loc cli_core.hydro:465
             a0 := r_s3
             invoke io.close_fd
             end
+        // @loc cli_core.hydro:467
             r_s3 = mem64[stack + frame.l20]
+        // @loc cli_core.hydro:468
             t0 := r_s0
             t0 += 1
             r_s4 := t0
             else
+        // @loc cli_core.hydro:471
             a0 := r_s3
             addr_stack @t0, frame.l11
             mem64[stack + frame.e0] = t0
@@ -1867,39 +2235,50 @@ extract_archive_to_dir:
             invoke io.write_file_at_nofollow
             t0 := r0
             if t0 <s 0 then
+        // @loc cli_core.hydro:472
             t0 = 6
             mem64[stack + frame.l12] = t0
-            goto .L42
+        // @loc cli_core.hydro:473
+            goto .L40
             end
+        // @loc cli_core.hydro:475
             r_s4 := r_s2
             end
-            goto .L41
-            .L42:
+            goto .L39
+            .L40:
+        // @loc cli_core.hydro:479
             t0 = mem64[stack + frame.l10]
             if r_s3 ~= t0 then
+        // @loc cli_core.hydro:480
             a0 := r_s3
             invoke io.close_fd
             end
+        // @loc cli_core.hydro:482
             t0 = mem64[stack + frame.l12]
             if t0 ~= 0 then
-            goto .L40
+        // @loc cli_core.hydro:483
+            goto .L38
             end
+        // @loc cli_core.hydro:485
             t0 = mem64[stack + frame.l13]
             t0 += 1
             t0:32 := t0:32
             mem64[stack + frame.l13] = t0
-            goto .L39
-            .L40:
+            goto .L37
+            .L38:
+        // @loc cli_core.hydro:488
             a0 = mem64[stack + frame.l10]
             invoke io.close_fd
+        // @loc cli_core.hydro:489
             t0 = mem64[stack + frame.l12]
             if t0 ~= 0 then
-                goto .L47
+                goto .L45
             end
             t0 = mem64[stack + frame.l4]
             if t0 == 0 then
-                goto .L47
+                goto .L45
             end
+        // @loc cli_core.hydro:490
             t0 = mem64[stack + frame.l4]
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -1910,7 +2289,8 @@ extract_archive_to_dir:
             t0 = mem64[stack + frame.l6]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            .L47:
+            .L45:
+        // @loc cli_core.hydro:492
             t0 = mem64[stack + frame.l12]
             r0 := t0
         .ret:
@@ -1918,143 +2298,182 @@ extract_archive_to_dir:
         ret
     end
 
+// @hydro-local cmd_initrd argc u64 cli_core.hydro 499 0 0 0 8 3
+// @hydro-local cmd_initrd argv const*const*u8 cli_core.hydro 499 0 0 8 8 3
+// @hydro-local cmd_initrd bufs *CliBuffers cli_core.hydro 499 0 0 16 8 3
+// @hydro-local cmd_initrd out_path const*u8 cli_core.hydro 500 0 0 24 8 2
+// @hydro-local cmd_initrd members *grd1.MemberSlice cli_core.hydro 501 0 0 32 8 2
+// @hydro-local cmd_initrd count u32 cli_core.hydro 502 1 3 0 4 6
+// @hydro-local cmd_initrd pool_used u64 cli_core.hydro 503 0 0 40 8 2
+// @hydro-local cmd_initrd i u64 cli_core.hydro 505 1 2 0 8 6
+// @hydro-local cmd_initrd arg const*u8 cli_core.hydro 507 1 1 0 8 6
+// @hydro-local cmd_initrd eq_pos i64 cli_core.hydro 519 1 4 0 8 6
+// @hydro-local cmd_initrd alen u64 cli_core.hydro 520 0 0 48 8 2
+// @hydro-local cmd_initrd k u64 cli_core.hydro 521 1 0 0 8 6
+// @hydro-local cmd_initrd name_len u64 cli_core.hydro 540 0 0 56 8 2
+// @hydro-local cmd_initrd file_path const*u8 cli_core.hydro 541 0 0 64 8 2
+// @hydro-local cmd_initrd dst *u8 cli_core.hydro 547 0 0 72 8 2
+// @hydro-local cmd_initrd fsz i64 cli_core.hydro 548 0 0 80 8 2
+// @hydro-local cmd_initrd out_len u64 cli_core.hydro 570 0 0 88 8 2
+// @hydro-local cmd_initrd perr u32 cli_core.hydro 571 0 0 96 4 2
+// @hydro-local cmd_initrd vcnt u32 cli_core.hydro 577 0 0 104 4 2
+// @hydro-local cmd_initrd verr u32 cli_core.hydro 578 0 0 112 4 2
+// @loc cli_core.hydro:499
 align 4
 cmd_initrd:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l0: u64, l1: u64, l2: u64, l3: u64, l4: u64, l6: u64, l10: u64, l12: u64, l13: u64, l14: u64, l15: u64, l16: u64, l17: u64, l18: u64, l19: u64, e0: u64), align 16
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l0: u64, l1: u64, l2: u64, l3: u64, l4: u64, l6: u64, l10: u64, l12: u64, l13: u64, l14: u64, l15: u64, l16: u64, l17: u64, l18: u64, l19: u64, e0: u64), outargs 48, align 16
             mem64[stack + frame.l0] = a0
             mem64[stack + frame.l1] = a1
             mem64[stack + frame.l2] = a2
+        // @loc cli_core.hydro:500
             t0 = 0
             mem64[stack + frame.l3] = t0
+        // @loc cli_core.hydro:501
             t0 = mem64[stack + frame.l2]
             t0 = mem64[t0 + 64]
             mem64[stack + frame.l4] = t0
+        // @loc cli_core.hydro:502
             r_s3 = 0
+        // @loc cli_core.hydro:503
             t0 = 0
             mem64[stack + frame.l6] = t0
+        // @loc cli_core.hydro:505
             r_s2 = 2
-            .L48:
+        // @loc cli_core.hydro:506
+            .L46:
             t0 = mem64[stack + frame.l0]
             if r_s2 >=u t0 then
-                goto .L49
+                goto .L47
             end
-            t0 = mem64[stack + frame.l1]
-            mem64[stack + frame.e0] = t0
-            t0 := r_s2
-            t0 <<= 3
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            t0 = mem64[t0]
+        // @loc cli_core.hydro:507
+            t1 = mem64[stack + frame.l1]
+            t0 = mem64[t1 + r_s2 * 8]
             r_s1 := t0
+        // @loc cli_core.hydro:508
             a0 := r_s1
-            addr.near @t0, _hstr_2028
+            addr.near @t0, _hstr_1980
             a1 := t0
             invoke cstr_eq
             t0 := r0
             if t0 ~= 0 then
-                goto .L51
+                goto .L49
             end
             a0 := r_s1
-            addr.near @t0, _hstr_2032
+            addr.near @t0, _hstr_1984
             a1 := t0
             invoke cstr_eq
             t0 := r0
             if t0 == 0 then
-                goto .L50
+                goto .L48
             end
-            .L51:
+            .L49:
+        // @loc cli_core.hydro:509
             t0 := r_s2
             t0 += 1
             t1 = mem64[stack + frame.l0]
             if t0 >=u t1 then
+        // @loc cli_core.hydro:510
             a0 = 2
-            addr.near @t0, _hstr_2044
+            addr.near @t0, _hstr_1996
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:511
             t0 = 1
             r0 := t0
             goto .ret
             end
-            t0 = mem64[stack + frame.l1]
-            mem64[stack + frame.e0] = t0
+        // @loc cli_core.hydro:513
             t0 := r_s2
             t0 += 1
-            t0 <<= 3
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            t0 = mem64[t0]
+            t1 = mem64[stack + frame.l1]
+            t0 = mem64[t1 + t0 * 8]
             mem64[stack + frame.l3] = t0
+        // @loc cli_core.hydro:514
             r_s2 += 2
-            goto .L48
-            .L50:
+        // @loc cli_core.hydro:515
+            goto .L46
+            .L48:
+        // @loc cli_core.hydro:519
             t0 = 1
             t0 = -t0
             r_s4 := t0
+        // @loc cli_core.hydro:520
             a0 := r_s1
             invoke cstr_len
             t0 := r0
             mem64[stack + frame.l10] = t0
+        // @loc cli_core.hydro:521
             r_s0 = 0
-            .L52:
+        // @loc cli_core.hydro:522
+            .L50:
             t0 = mem64[stack + frame.l10]
             if r_s0 >=u t0 then
-                goto .L53
+                goto .L51
             end
-            t0 := r_s1
-            mem64[stack + frame.e0] = t0
-            t0 := r_s0
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            t0 = mem8[t0]
+        // @loc cli_core.hydro:523
+            t0 = mem8[r_s1 + r_s0]
             if t0 == 61 then
+        // @loc cli_core.hydro:524
             t0 := r_s0
             r_s4 := t0
-            goto .L53
+        // @loc cli_core.hydro:525
+            goto .L51
             end
+        // @loc cli_core.hydro:527
             r_s0 += 1
-            goto .L52
-            .L53:
+            goto .L50
+            .L51:
+        // @loc cli_core.hydro:529
             if r_s4 <=s 0 then
-                goto .L55
+                goto .L53
             end
             t0 := r_s4
             t0 += 1
             t1 = mem64[stack + frame.l10]
             if t0 <u t1 then
-                goto .L54
+                goto .L52
             end
-            .L55:
+            .L53:
+        // @loc cli_core.hydro:530
             a0 = 2
-            addr.near @t0, _hstr_2109
+            addr.near @t0, _hstr_2061
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:531
             a0 = 2
             a1 := r_s1
             invoke out_cstr
+        // @loc cli_core.hydro:532
             a0 = 2
-            addr.near @t0, _hstr_2119
+            addr.near @t0, _hstr_2071
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:533
             t0 = 1
             r0 := t0
             goto .ret
-            .L54:
+            .L52:
+        // @loc cli_core.hydro:535
             if r_s3 >=u 512 then
+        // @loc cli_core.hydro:536
             a0 = 2
-            addr.near @t0, _hstr_2132
+            addr.near @t0, _hstr_2084
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:537
             t0 = 1
             r0 := t0
             goto .ret
             end
+        // @loc cli_core.hydro:540
             t0 := r_s4
             mem64[stack + frame.l12] = t0
+        // @loc cli_core.hydro:541
             t0 := r_s1
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l12]
@@ -2062,6 +2481,7 @@ cmd_initrd:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.l13] = t0
+        // @loc cli_core.hydro:542
             t0 = mem64[stack + frame.l6]
             t0 += 7
             mem64[stack + frame.e0] = t0
@@ -2071,6 +2491,7 @@ cmd_initrd:
             t0 = mem64[stack + frame.e0]
             t0 &= t1
             mem64[stack + frame.l6] = t0
+        // @loc cli_core.hydro:543
             t0 = mem64[stack + frame.l6]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l2]
@@ -2078,14 +2499,17 @@ cmd_initrd:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
+        // @loc cli_core.hydro:544
             a0 = 2
-            addr.near @t0, _hstr_2169
+            addr.near @t0, _hstr_2121
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:545
             t0 = 1
             r0 := t0
             goto .ret
             end
+        // @loc cli_core.hydro:547
             t0 = mem64[stack + frame.l2]
             t0 = mem64[t0 + 48]
             mem64[stack + frame.e0] = t0
@@ -2093,6 +2517,7 @@ cmd_initrd:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.l14] = t0
+        // @loc cli_core.hydro:548
             a0 = mem64[stack + frame.l13]
             a1 = mem64[stack + frame.l14]
             t0 = mem64[stack + frame.l2]
@@ -2103,23 +2528,29 @@ cmd_initrd:
             invoke io.read_entire_file
             t0 := r0
             mem64[stack + frame.l15] = t0
+        // @loc cli_core.hydro:549
             t0 = mem64[stack + frame.l15]
             if t0 <s 0 then
+        // @loc cli_core.hydro:550
             a0 = 2
-            addr.near @t0, _hstr_2200
+            addr.near @t0, _hstr_2152
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:551
             a0 = 2
             a1 = mem64[stack + frame.l13]
             invoke out_cstr
+        // @loc cli_core.hydro:552
             a0 = 2
-            addr.near @t0, _hstr_2210
+            addr.near @t0, _hstr_2162
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:553
             t0 = 1
             r0 := t0
             goto .ret
             end
+        // @loc cli_core.hydro:556
             t0 = mem64[stack + frame.l4]
             mem64[stack + frame.e0] = t0
             t0 := r_s3
@@ -2131,6 +2562,7 @@ cmd_initrd:
             t0 := r_s1
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc cli_core.hydro:557
             t0 = mem64[stack + frame.l4]
             mem64[stack + frame.e0] = t0
             t0 := r_s3
@@ -2143,6 +2575,7 @@ cmd_initrd:
             t0 = mem64[stack + frame.l12]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc cli_core.hydro:558
             t0 = mem64[stack + frame.l4]
             mem64[stack + frame.e0] = t0
             t0 := r_s3
@@ -2155,6 +2588,7 @@ cmd_initrd:
             t0 = mem64[stack + frame.l14]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc cli_core.hydro:559
             t0 = mem64[stack + frame.l4]
             mem64[stack + frame.e0] = t0
             t0 := r_s3
@@ -2167,34 +2601,42 @@ cmd_initrd:
             t0 = mem64[stack + frame.l15]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc cli_core.hydro:560
             t0 = mem64[stack + frame.l15]
             t1 := t0
             t0 = mem64[stack + frame.l6]
             t0 += t1
             mem64[stack + frame.l6] = t0
+        // @loc cli_core.hydro:561
             r_s3 += 1
             r_s3:32 := r_s3:32
+        // @loc cli_core.hydro:562
             r_s2 += 1
-            goto .L48
-            .L49:
+            goto .L46
+            .L47:
+        // @loc cli_core.hydro:565
             t0 = mem64[stack + frame.l3]
             if t0 == 0 then
-                goto .L57
+                goto .L55
             end
             if r_s3 ~= 0 then
-                goto .L56
+                goto .L54
             end
-            .L57:
+            .L55:
+        // @loc cli_core.hydro:566
             a0 = 2
-            addr.near @t0, _hstr_2272
+            addr.near @t0, _hstr_2224
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:567
             t0 = 1
             r0 := t0
             goto .ret
-            .L56:
+            .L54:
+        // @loc cli_core.hydro:570
             t0 = 0
             mem64[stack + frame.l16] = t0
+        // @loc cli_core.hydro:571
             a0 = mem64[stack + frame.l4]
             a1 := r_s3
             t0 = mem64[stack + frame.l2]
@@ -2204,23 +2646,35 @@ cmd_initrd:
             t0 = mem64[t0 + 24]
             a3 := t0
             addr_stack @t0, frame.l16
-            a4 := t0
+            if_abi win64_x64
+                mov [rsp + 32], @t0
+            elseif_arch x86_64
+                mov r8, @t0
+            elseif_arch aarch64
+                mov x4, @t0
+            end
             invoke grd1.pack_grd1
             t0 := r0
+            t0:32 := t0:32
             mem64[stack + frame.l17] = t0
+        // @loc cli_core.hydro:572
             t0 = mem64[stack + frame.l17]
             if t0 ~= 0 then
-            addr.near @t0, _hstr_2300
+        // @loc cli_core.hydro:573
+            addr.near @t0, _hstr_2252
             a0 := t0
             a1 = mem64[stack + frame.l17]
             a2 = 0
             invoke print_err
+        // @loc cli_core.hydro:574
             t0 = 1
             r0 := t0
             goto .ret
             end
+        // @loc cli_core.hydro:577
             t0 = 0
             mem64[stack + frame.l18] = t0
+        // @loc cli_core.hydro:578
             t0 = mem64[stack + frame.l2]
             t0 = mem64[t0 + 16]
             a0 := t0
@@ -2229,32 +2683,40 @@ cmd_initrd:
             a2 := t0
             invoke grd1.verify_grd1
             t0 := r0
+            t0:32 := t0:32
             mem64[stack + frame.l19] = t0
+        // @loc cli_core.hydro:579
             t0 = mem64[stack + frame.l19]
             if t0 ~= 0 then
-            addr.near @t0, _hstr_2327
+        // @loc cli_core.hydro:580
+            addr.near @t0, _hstr_2279
             a0 := t0
             a1 = mem64[stack + frame.l19]
             a2 = 0
             invoke print_err
+        // @loc cli_core.hydro:581
             t0 = 1
             r0 := t0
             goto .ret
             end
+        // @loc cli_core.hydro:584
             a0 = mem64[stack + frame.l3]
             invoke ensure_parent_dirs
             t0 := r0
             if t0 ~= 0 then
-                goto .L58
+                goto .L56
             end
+        // @loc cli_core.hydro:585
             a0 = 2
-            addr.near @t0, _hstr_2342
+            addr.near @t0, _hstr_2294
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:586
             t0 = 1
             r0 := t0
             goto .ret
-            .L58:
+            .L56:
+        // @loc cli_core.hydro:588
             a0 = mem64[stack + frame.l3]
             t0 = mem64[stack + frame.l2]
             t0 = mem64[t0 + 16]
@@ -2263,40 +2725,50 @@ cmd_initrd:
             invoke io.write_entire_file
             t0 := r0
             if t0 <s 0 then
+        // @loc cli_core.hydro:589
             a0 = 2
-            addr.near @t0, _hstr_2360
+            addr.near @t0, _hstr_2312
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:590
             t0 = 1
             r0 := t0
             goto .ret
             end
+        // @loc cli_core.hydro:593
             a0 = 1
-            addr.near @t0, _hstr_2368
+            addr.near @t0, _hstr_2320
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:594
             a0 = 1
             a1 = mem64[stack + frame.l3]
             invoke out_cstr
+        // @loc cli_core.hydro:595
             a0 = 1
-            addr.near @t0, _hstr_2378
+            addr.near @t0, _hstr_2330
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:596
             a0 = 1
             t0 := r_s3
             a1 := t0
             invoke out_u64
+        // @loc cli_core.hydro:597
             a0 = 1
-            addr.near @t0, _hstr_2390
+            addr.near @t0, _hstr_2342
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:598
             a0 = 1
             a1 = mem64[stack + frame.l16]
             invoke out_u64
+        // @loc cli_core.hydro:599
             a0 = 1
-            addr.near @t0, _hstr_2400
+            addr.near @t0, _hstr_2352
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:600
             t0 = 0
             r0 := t0
         .ret:
@@ -2304,151 +2776,193 @@ cmd_initrd:
         ret
     end
 
+// @hydro-local cmd_app argc u64 cli_core.hydro 607 1 4 0 8 7
+// @hydro-local cmd_app argv const*const*u8 cli_core.hydro 607 0 0 0 8 3
+// @hydro-local cmd_app bufs *CliBuffers cli_core.hydro 607 1 3 0 8 7
+// @hydro-local cmd_app src_dir const*u8 cli_core.hydro 608 1 2 0 8 6
+// @hydro-local cmd_app out_path const*u8 cli_core.hydro 609 0 0 8 8 2
+// @hydro-local cmd_app validate_only bool cli_core.hydro 610 0 0 16 1 2
+// @hydro-local cmd_app i u64 cli_core.hydro 612 1 0 0 8 6
+// @hydro-local cmd_app arg const*u8 cli_core.hydro 614 1 1 0 8 6
+// @hydro-local cmd_app members *grd1.MemberSlice cli_core.hydro 642 0 0 24 8 2
+// @hydro-local cmd_app count u32 cli_core.hydro 643 0 0 32 4 2
+// @hydro-local cmd_app cerr u32 cli_core.hydro 644 0 0 40 4 2
+// @hydro-local cmd_app info bundle.AppInfo cli_core.hydro 650 0 0 48 480 2
+// @hydro-local cmd_app verr u32 cli_core.hydro 652 0 0 528 4 2
+// @hydro-local cmd_app pp bundle.PackAppParams cli_core.hydro 671 0 0 536 64 2
+// @hydro-local cmd_app perr u32 cli_core.hydro 682 0 0 600 4 2
+// @loc cli_core.hydro:607
 align 4
 cmd_app:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l1: u64, l4: u64, l5: u64, l8: u64, l9: u64, l10: u64, l11: u8[480], l12: u64, l13: u8[64], l14: u64, e0: u64), align 16
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l1: u64, l4: u64, l5: u64, l8: u64, l9: u64, l10: u64, l11: u8[480], l12: u64, l13: u8[64], l14: u64, e0: u64), outargs 48, align 16
             r_s4 := a0
             mem64[stack + frame.l1] = a1
             r_s3 := a2
+        // @loc cli_core.hydro:608
             r_s2 = 0
+        // @loc cli_core.hydro:609
             t0 = 0
             mem64[stack + frame.l4] = t0
+        // @loc cli_core.hydro:610
             t0 = 0
             mem64[stack + frame.l5] = t0
+        // @loc cli_core.hydro:612
             r_s0 = 2
-            .L59:
+        // @loc cli_core.hydro:613
+            .L57:
             if r_s0 >=u r_s4 then
-                goto .L60
+                goto .L58
             end
-            t0 = mem64[stack + frame.l1]
-            mem64[stack + frame.e0] = t0
-            t0 := r_s0
-            t0 <<= 3
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            t0 = mem64[t0]
+        // @loc cli_core.hydro:614
+            t1 = mem64[stack + frame.l1]
+            t0 = mem64[t1 + r_s0 * 8]
             r_s1 := t0
+        // @loc cli_core.hydro:615
             a0 := r_s1
-            addr.near @t0, _hstr_2443
+            addr.near @t0, _hstr_2395
             a1 := t0
             invoke cstr_eq
             t0 := r0
             if t0 ~= 0 then
-                goto .L62
+                goto .L60
             end
             a0 := r_s1
-            addr.near @t0, _hstr_2447
+            addr.near @t0, _hstr_2399
             a1 := t0
             invoke cstr_eq
             t0 := r0
             if t0 == 0 then
-                goto .L61
+                goto .L59
             end
-            .L62:
+            .L60:
+        // @loc cli_core.hydro:616
             t0 := r_s0
             t0 += 1
             if t0 >=u r_s4 then
+        // @loc cli_core.hydro:617
             a0 = 2
-            addr.near @t0, _hstr_2459
+            addr.near @t0, _hstr_2411
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:618
             t0 = 1
             r0 := t0
             goto .ret
             end
-            t0 = mem64[stack + frame.l1]
-            mem64[stack + frame.e0] = t0
+        // @loc cli_core.hydro:620
             t0 := r_s0
             t0 += 1
-            t0 <<= 3
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            t0 = mem64[t0]
+            t1 = mem64[stack + frame.l1]
+            t0 = mem64[t1 + t0 * 8]
             mem64[stack + frame.l4] = t0
+        // @loc cli_core.hydro:621
             r_s0 += 2
-            goto .L63
-            .L61:
+            goto .L61
+            .L59:
+        // @loc cli_core.hydro:622
             a0 := r_s1
-            addr.near @t0, _hstr_2477
+            addr.near @t0, _hstr_2429
             a1 := t0
             invoke cstr_eq
             t0 := r0
             if t0 ~= 0 then
+        // @loc cli_core.hydro:623
             t0 = 1
             mem64[stack + frame.l5] = t0
+        // @loc cli_core.hydro:624
             r_s0 += 1
             else
+        // @loc cli_core.hydro:626
             if r_s2 ~= 0 then
+        // @loc cli_core.hydro:627
             a0 = 2
-            addr.near @t0, _hstr_2493
+            addr.near @t0, _hstr_2445
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:628
             a0 = 2
             a1 := r_s1
             invoke out_cstr
+        // @loc cli_core.hydro:629
             a0 = 2
-            addr.near @t0, _hstr_2503
+            addr.near @t0, _hstr_2455
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:630
             t0 = 1
             r0 := t0
             goto .ret
             end
+        // @loc cli_core.hydro:632
             r_s2 := r_s1
+        // @loc cli_core.hydro:633
             r_s0 += 1
             end
-            .L63:
-            goto .L59
-            .L60:
+            .L61:
+            goto .L57
+            .L58:
+        // @loc cli_core.hydro:637
             if r_s2 == 0 then
-                goto .L65
+                goto .L63
             end
             t0 = mem64[stack + frame.l5]
             if t0 ~= 0 then
-                goto .L64
+                goto .L62
             end
             t0 = mem64[stack + frame.l4]
             if t0 ~= 0 then
-                goto .L64
+                goto .L62
             end
-            .L65:
+            .L63:
+        // @loc cli_core.hydro:638
             a0 = 2
-            addr.near @t0, _hstr_2531
+            addr.near @t0, _hstr_2483
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:639
             t0 = 1
             r0 := t0
             goto .ret
-            .L64:
+            .L62:
+        // @loc cli_core.hydro:642
             t0 = mem64[r_s3 + 64]
             mem64[stack + frame.l8] = t0
+        // @loc cli_core.hydro:643
             t0 = 0
             mem64[stack + frame.l9] = t0
+        // @loc cli_core.hydro:644
             a0 := r_s2
             a1 := r_s3
             addr_stack @t0, frame.l9
             a2 := t0
             invoke collect_bundle_dir
             t0 := r0
+            t0:32 := t0:32
             mem64[stack + frame.l10] = t0
+        // @loc cli_core.hydro:645
             t0 = mem64[stack + frame.l10]
             if t0 ~= 0 then
-            addr.near @t0, _hstr_2560
+        // @loc cli_core.hydro:646
+            addr.near @t0, _hstr_2512
             a0 := t0
             a1 = mem64[stack + frame.l10]
             a2 = 0
             invoke print_err
+        // @loc cli_core.hydro:647
             t0 = 1
             r0 := t0
             goto .ret
             end
+        // @loc cli_core.hydro:650
+        // @loc cli_core.hydro:651
             t0 = mem64[stack + frame.l5]
             if t0 ~= 0 then
+        // @loc cli_core.hydro:652
             a0 = mem64[stack + frame.l8]
             a1 = mem64[stack + frame.l9]
             addr_stack @t0, frame.l11
@@ -2456,33 +2970,47 @@ cmd_app:
             t0 = mem64[r_s3 + 32]
             a3 := t0
             t0 = mem64[r_s3 + 40]
-            a4 := t0
+            if_abi win64_x64
+                mov [rsp + 32], @t0
+            elseif_arch x86_64
+                mov r8, @t0
+            elseif_arch aarch64
+                mov x4, @t0
+            end
             invoke bundle.validate_app_members
             t0 := r0
+            t0:32 := t0:32
             mem64[stack + frame.l12] = t0
+        // @loc cli_core.hydro:653
             t0 = mem64[stack + frame.l12]
             if t0 ~= 0 then
-            addr.near @t0, _hstr_2592
+        // @loc cli_core.hydro:654
+            addr.near @t0, _hstr_2544
             a0 := t0
             a1 = mem64[stack + frame.l12]
             addr_stack @t0, frame.l11
             a2 := t0
             invoke print_err
+        // @loc cli_core.hydro:655
             t0 = 1
             r0 := t0
             goto .ret
             end
+        // @loc cli_core.hydro:657
             a0 = 1
-            addr.near @t0, _hstr_2603
+            addr.near @t0, _hstr_2555
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:658
             a0 = 1
             a1 := r_s2
             invoke out_cstr
+        // @loc cli_core.hydro:659
             a0 = 1
-            addr.near @t0, _hstr_2613
+            addr.near @t0, _hstr_2565
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:660
             a0 = 1
             addr_stack @t0, frame.l11
             t0 += 64
@@ -2495,10 +3023,12 @@ cmd_app:
             t0 = mem32[t0 + 24]
             a2 := t0
             invoke out_bytes
+        // @loc cli_core.hydro:661
             a0 = 1
-            addr.near @t0, _hstr_2631
+            addr.near @t0, _hstr_2583
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:662
             a0 = 1
             addr_stack @t0, frame.l11
             t0 += 128
@@ -2511,10 +3041,12 @@ cmd_app:
             t0 = mem32[t0 + 28]
             a2 := t0
             invoke out_bytes
+        // @loc cli_core.hydro:663
             a0 = 1
-            addr.near @t0, _hstr_2649
+            addr.near @t0, _hstr_2601
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:664
             t0 = 1
             mem64[stack + frame.e0] = t0
             addr_stack @t0, frame.l11
@@ -2525,106 +3057,129 @@ cmd_app:
             a1 := t0
             a0 = mem64[stack + frame.e0]
             invoke out_cstr
+        // @loc cli_core.hydro:665
             a0 = 1
-            addr.near @t0, _hstr_2662
+            addr.near @t0, _hstr_2614
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:666
             a0 = 1
             t0 = mem64[stack + frame.l9]
             a1 := t0
             invoke out_u64
+        // @loc cli_core.hydro:667
             a0 = 1
-            addr.near @t0, _hstr_2674
+            addr.near @t0, _hstr_2626
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:668
             t0 = 0
             r0 := t0
             goto .ret
             end
+        // @loc cli_core.hydro:671
+        // @loc cli_core.hydro:672
             addr_stack @t0, frame.l13
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l8]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc cli_core.hydro:673
             addr_stack @t0, frame.l13
             t0 += 8
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l9]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc cli_core.hydro:674
             addr_stack @t0, frame.l13
             t0 += 12
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc cli_core.hydro:675
             addr_stack @t0, frame.l13
             t0 += 16
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s3 + 16]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc cli_core.hydro:676
             addr_stack @t0, frame.l13
             t0 += 24
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s3 + 24]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc cli_core.hydro:677
             addr_stack @t0, frame.l13
             t0 += 32
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc cli_core.hydro:678
             addr_stack @t0, frame.l13
             t0 += 40
             mem64[stack + frame.e0] = t0
             addr_stack @t0, frame.l11
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc cli_core.hydro:679
             addr_stack @t0, frame.l13
             t0 += 48
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s3 + 32]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc cli_core.hydro:680
             addr_stack @t0, frame.l13
             t0 += 56
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s3 + 40]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc cli_core.hydro:682
             addr_stack @t0, frame.l13
             a0 := t0
             invoke bundle.pack_app_bundle
             t0 := r0
+            t0:32 := t0:32
             mem64[stack + frame.l14] = t0
+        // @loc cli_core.hydro:683
             t0 = mem64[stack + frame.l14]
             if t0 ~= 0 then
-            addr.near @t0, _hstr_2737
+        // @loc cli_core.hydro:684
+            addr.near @t0, _hstr_2689
             a0 := t0
             a1 = mem64[stack + frame.l14]
             addr_stack @t0, frame.l11
             a2 := t0
             invoke print_err
+        // @loc cli_core.hydro:685
             t0 = 1
             r0 := t0
             goto .ret
             end
+        // @loc cli_core.hydro:688
             a0 = mem64[stack + frame.l4]
             invoke ensure_parent_dirs
             t0 := r0
             if t0 ~= 0 then
-                goto .L66
+                goto .L64
             end
+        // @loc cli_core.hydro:689
             a0 = 2
-            addr.near @t0, _hstr_2753
+            addr.near @t0, _hstr_2705
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:690
             t0 = 1
             r0 := t0
             goto .ret
-            .L66:
+            .L64:
+        // @loc cli_core.hydro:692
             a0 = mem64[stack + frame.l4]
             t0 = mem64[r_s3 + 16]
             a1 := t0
@@ -2634,25 +3189,31 @@ cmd_app:
             invoke io.write_entire_file
             t0 := r0
             if t0 <s 0 then
+        // @loc cli_core.hydro:693
             a0 = 2
-            addr.near @t0, _hstr_2772
+            addr.near @t0, _hstr_2724
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:694
             t0 = 1
             r0 := t0
             goto .ret
             end
+        // @loc cli_core.hydro:697
             a0 = 1
-            addr.near @t0, _hstr_2780
+            addr.near @t0, _hstr_2732
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:698
             a0 = 1
             a1 = mem64[stack + frame.l4]
             invoke out_cstr
+        // @loc cli_core.hydro:699
             a0 = 1
-            addr.near @t0, _hstr_2790
+            addr.near @t0, _hstr_2742
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:700
             a0 = 1
             addr_stack @t0, frame.l11
             t0 += 64
@@ -2665,10 +3226,12 @@ cmd_app:
             t0 = mem32[t0 + 24]
             a2 := t0
             invoke out_bytes
+        // @loc cli_core.hydro:701
             a0 = 1
-            addr.near @t0, _hstr_2808
+            addr.near @t0, _hstr_2760
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:702
             a0 = 1
             addr_stack @t0, frame.l11
             t0 += 128
@@ -2681,10 +3244,12 @@ cmd_app:
             t0 = mem32[t0 + 28]
             a2 := t0
             invoke out_bytes
+        // @loc cli_core.hydro:703
             a0 = 1
-            addr.near @t0, _hstr_2826
+            addr.near @t0, _hstr_2778
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:704
             t0 = 1
             mem64[stack + frame.e0] = t0
             addr_stack @t0, frame.l11
@@ -2695,27 +3260,33 @@ cmd_app:
             a1 := t0
             a0 = mem64[stack + frame.e0]
             invoke out_cstr
+        // @loc cli_core.hydro:705
             a0 = 1
-            addr.near @t0, _hstr_2839
+            addr.near @t0, _hstr_2791
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:706
             a0 = 1
             t0 = mem64[stack + frame.l9]
             a1 := t0
             invoke out_u64
+        // @loc cli_core.hydro:707
             a0 = 1
-            addr.near @t0, _hstr_2851
+            addr.near @t0, _hstr_2803
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:708
             a0 = 1
             addr_stack @t0, frame.l13
             t0 = mem64[t0 + 32]
             a1 := t0
             invoke out_u64
+        // @loc cli_core.hydro:709
             a0 = 1
-            addr.near @t0, _hstr_2862
+            addr.near @t0, _hstr_2814
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:710
             t0 = 0
             r0 := t0
         .ret:
@@ -2723,72 +3294,98 @@ cmd_app:
         ret
     end
 
+// @hydro-local cmd_verify argc u64 cli_core.hydro 717 0 0 0 8 3
+// @hydro-local cmd_verify argv const*const*u8 cli_core.hydro 717 0 0 8 8 3
+// @hydro-local cmd_verify bufs *CliBuffers cli_core.hydro 717 1 3 0 8 7
+// @hydro-local cmd_verify in_path const*u8 cli_core.hydro 718 1 2 0 8 6
+// @hydro-local cmd_verify grd_only bool cli_core.hydro 719 1 4 0 1 6
+// @hydro-local cmd_verify i u64 cli_core.hydro 720 1 0 0 8 6
+// @hydro-local cmd_verify arg const*u8 cli_core.hydro 722 1 1 0 8 6
+// @hydro-local cmd_verify fsz i64 cli_core.hydro 740 0 0 16 8 2
+// @hydro-local cmd_verify cnt u32 cli_core.hydro 749 0 0 24 4 2
+// @hydro-local cmd_verify gerr u32 cli_core.hydro 750 0 0 32 4 2
+// @hydro-local cmd_verify info bundle.AppInfo cli_core.hydro 765 0 0 40 480 2
+// @hydro-local cmd_verify verr u32 cli_core.hydro 766 0 0 520 4 2
+// @loc cli_core.hydro:717
 align 4
 cmd_verify:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l0: u64, l1: u64, l7: u64, l8: u64, l9: u64, l10: u8[480], l11: u64, e0: u64), align 16
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l0: u64, l1: u64, l7: u64, l8: u64, l9: u64, l10: u8[480], l11: u64, e0: u64), outargs 48, align 16
             mem64[stack + frame.l0] = a0
             mem64[stack + frame.l1] = a1
             r_s3 := a2
+        // @loc cli_core.hydro:718
             r_s2 = 0
+        // @loc cli_core.hydro:719
             r_s4 = 0
+        // @loc cli_core.hydro:720
             r_s0 = 2
-            .L67:
+        // @loc cli_core.hydro:721
+            .L65:
             t0 = mem64[stack + frame.l0]
             if r_s0 >=u t0 then
-                goto .L68
+                goto .L66
             end
-            t0 = mem64[stack + frame.l1]
-            mem64[stack + frame.e0] = t0
-            t0 := r_s0
-            t0 <<= 3
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            t0 = mem64[t0]
+        // @loc cli_core.hydro:722
+            t1 = mem64[stack + frame.l1]
+            t0 = mem64[t1 + r_s0 * 8]
             r_s1 := t0
+        // @loc cli_core.hydro:723
             a0 := r_s1
-            addr.near @t0, _hstr_2901
+            addr.near @t0, _hstr_2853
             a1 := t0
             invoke cstr_eq
             t0 := r0
             if t0 ~= 0 then
+        // @loc cli_core.hydro:724
             r_s4 = 1
             else
+        // @loc cli_core.hydro:725
             if r_s2 == 0 then
+        // @loc cli_core.hydro:726
             r_s2 := r_s1
             else
+        // @loc cli_core.hydro:728
             a0 = 2
-            addr.near @t0, _hstr_2917
+            addr.near @t0, _hstr_2869
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:729
             a0 = 2
             a1 := r_s1
             invoke out_cstr
+        // @loc cli_core.hydro:730
             a0 = 2
-            addr.near @t0, _hstr_2927
+            addr.near @t0, _hstr_2879
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:731
             t0 = 1
             r0 := t0
             goto .ret
             end
             end
+        // @loc cli_core.hydro:733
             r_s0 += 1
-            goto .L67
-            .L68:
+            goto .L65
+            .L66:
+        // @loc cli_core.hydro:735
             if r_s2 == 0 then
+        // @loc cli_core.hydro:736
             a0 = 2
-            addr.near @t0, _hstr_2944
+            addr.near @t0, _hstr_2896
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:737
             t0 = 1
             r0 := t0
             goto .ret
             end
+        // @loc cli_core.hydro:740
             a0 := r_s2
             t0 = mem64[r_s3]
             a1 := t0
@@ -2797,26 +3394,34 @@ cmd_verify:
             invoke io.read_entire_file
             t0 := r0
             mem64[stack + frame.l7] = t0
+        // @loc cli_core.hydro:741
             t0 = mem64[stack + frame.l7]
             if t0 <s 0 then
+        // @loc cli_core.hydro:742
             a0 = 2
-            addr.near @t0, _hstr_2966
+            addr.near @t0, _hstr_2918
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:743
             a0 = 2
             a1 := r_s2
             invoke out_cstr
+        // @loc cli_core.hydro:744
             a0 = 2
-            addr.near @t0, _hstr_2976
+            addr.near @t0, _hstr_2928
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:745
             t0 = 1
             r0 := t0
             goto .ret
             end
+        // @loc cli_core.hydro:748
             if r_s4 ~= 0 then
+        // @loc cli_core.hydro:749
             t0 = 0
             mem64[stack + frame.l8] = t0
+        // @loc cli_core.hydro:750
             t0 = mem64[r_s3]
             a0 := t0
             t0 = mem64[stack + frame.l7]
@@ -2825,49 +3430,63 @@ cmd_verify:
             a2 := t0
             invoke grd1.verify_grd1
             t0 := r0
+            t0:32 := t0:32
             mem64[stack + frame.l9] = t0
+        // @loc cli_core.hydro:751
             t0 = mem64[stack + frame.l9]
             if t0 ~= 0 then
-            addr.near @t0, _hstr_3005
+        // @loc cli_core.hydro:752
+            addr.near @t0, _hstr_2957
             a0 := t0
             a1 = mem64[stack + frame.l9]
             a2 = 0
             invoke print_err
+        // @loc cli_core.hydro:753
             t0 = 1
             r0 := t0
             goto .ret
             end
+        // @loc cli_core.hydro:755
             a0 = 1
-            addr.near @t0, _hstr_3015
+            addr.near @t0, _hstr_2967
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:756
             a0 = 1
             a1 := r_s2
             invoke out_cstr
+        // @loc cli_core.hydro:757
             a0 = 1
-            addr.near @t0, _hstr_3025
+            addr.near @t0, _hstr_2977
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:758
             a0 = 1
             t0 = mem64[stack + frame.l8]
             a1 := t0
             invoke out_u64
+        // @loc cli_core.hydro:759
             a0 = 1
-            addr.near @t0, _hstr_3037
+            addr.near @t0, _hstr_2989
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:760
             a0 = 1
             t0 = mem64[stack + frame.l7]
             a1 := t0
             invoke out_u64
+        // @loc cli_core.hydro:761
             a0 = 1
-            addr.near @t0, _hstr_3049
+            addr.near @t0, _hstr_3001
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:762
             t0 = 0
             r0 := t0
             goto .ret
             end
+        // @loc cli_core.hydro:765
+        // @loc cli_core.hydro:766
             t0 = mem64[r_s3]
             a0 := t0
             t0 = mem64[stack + frame.l7]
@@ -2877,33 +3496,47 @@ cmd_verify:
             t0 = mem64[r_s3 + 32]
             a3 := t0
             t0 = mem64[r_s3 + 40]
-            a4 := t0
+            if_abi win64_x64
+                mov [rsp + 32], @t0
+            elseif_arch x86_64
+                mov r8, @t0
+            elseif_arch aarch64
+                mov x4, @t0
+            end
             invoke bundle.verify_app_archive
             t0 := r0
+            t0:32 := t0:32
             mem64[stack + frame.l11] = t0
+        // @loc cli_core.hydro:767
             t0 = mem64[stack + frame.l11]
             if t0 ~= 0 then
-            addr.near @t0, _hstr_3080
+        // @loc cli_core.hydro:768
+            addr.near @t0, _hstr_3032
             a0 := t0
             a1 = mem64[stack + frame.l11]
             addr_stack @t0, frame.l10
             a2 := t0
             invoke print_err
+        // @loc cli_core.hydro:769
             t0 = 1
             r0 := t0
             goto .ret
             end
+        // @loc cli_core.hydro:772
             a0 = 1
-            addr.near @t0, _hstr_3091
+            addr.near @t0, _hstr_3043
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:773
             a0 = 1
             a1 := r_s2
             invoke out_cstr
+        // @loc cli_core.hydro:774
             a0 = 1
-            addr.near @t0, _hstr_3101
+            addr.near @t0, _hstr_3053
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:775
             a0 = 1
             addr_stack @t0, frame.l10
             t0 += 64
@@ -2916,10 +3549,12 @@ cmd_verify:
             t0 = mem32[t0 + 24]
             a2 := t0
             invoke out_bytes
+        // @loc cli_core.hydro:776
             a0 = 1
-            addr.near @t0, _hstr_3119
+            addr.near @t0, _hstr_3071
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:777
             a0 = 1
             addr_stack @t0, frame.l10
             t0 += 128
@@ -2932,10 +3567,12 @@ cmd_verify:
             t0 = mem32[t0 + 28]
             a2 := t0
             invoke out_bytes
+        // @loc cli_core.hydro:778
             a0 = 1
-            addr.near @t0, _hstr_3137
+            addr.near @t0, _hstr_3089
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:779
             t0 = 1
             mem64[stack + frame.e0] = t0
             addr_stack @t0, frame.l10
@@ -2946,19 +3583,23 @@ cmd_verify:
             a1 := t0
             a0 = mem64[stack + frame.e0]
             invoke out_cstr
+        // @loc cli_core.hydro:780
             a0 = 1
-            addr.near @t0, _hstr_3150
+            addr.near @t0, _hstr_3102
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:781
             a0 = 1
             addr_stack @t0, frame.l10
             t0 = mem32[t0 + 8]
             a1 := t0
             invoke out_u64
+        // @loc cli_core.hydro:782
             a0 = 1
-            addr.near @t0, _hstr_3163
+            addr.near @t0, _hstr_3115
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:783
             t0 = 0
             r0 := t0
         .ret:
@@ -2966,102 +3607,129 @@ cmd_verify:
         ret
     end
 
+// @hydro-local print_permissions fd u64 cli_core.hydro 790 1 0 0 8 7
+// @hydro-local print_permissions mask u32 cli_core.hydro 790 1 2 0 4 7
+// @hydro-local print_permissions first bool cli_core.hydro 795 1 1 0 1 6
+// @loc cli_core.hydro:790
 align 4
 print_permissions:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
         frame save abi.lr, abi.s0, abi.s1, abi.s2, align 16
             r_s0 := a0
             r_s2 := a1
+            r_s2:32 := r_s2:32
+        // @loc cli_core.hydro:791
             if r_s2 == 0 then
+        // @loc cli_core.hydro:792
             a0 := r_s0
-            addr.near @t0, _hstr_3180
+            addr.near @t0, _hstr_3132
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:793
             goto .ret
             end
+        // @loc cli_core.hydro:795
             r_s1 = 1
+        // @loc cli_core.hydro:796
             t0 := r_s2
             t1 = 1
             t0 &= t1
             if t0 ~= 0 then
+        // @loc cli_core.hydro:797
             a0 := r_s0
-            addr.near @t0, _hstr_3197
+            addr.near @t0, _hstr_3149
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:798
             r_s1 = 0
             end
+        // @loc cli_core.hydro:800
             t0 := r_s2
             t1 = 2
             t0 &= t1
             if t0 ~= 0 then
+        // @loc cli_core.hydro:801
             if r_s1 ~= 0 then
-                goto .L69
+                goto .L67
             end
             a0 := r_s0
-            addr.near @t0, _hstr_3216
+            addr.near @t0, _hstr_3168
             a1 := t0
             invoke out_cstr
-            .L69:
+            .L67:
+        // @loc cli_core.hydro:802
             a0 := r_s0
-            addr.near @t0, _hstr_3222
+            addr.near @t0, _hstr_3174
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:803
             r_s1 = 0
             end
+        // @loc cli_core.hydro:805
             t0 := r_s2
             t1 = 4
             t0 &= t1
             if t0 ~= 0 then
+        // @loc cli_core.hydro:806
             if r_s1 ~= 0 then
-                goto .L70
+                goto .L68
             end
             a0 := r_s0
-            addr.near @t0, _hstr_3241
+            addr.near @t0, _hstr_3193
             a1 := t0
             invoke out_cstr
-            .L70:
+            .L68:
+        // @loc cli_core.hydro:807
             a0 := r_s0
-            addr.near @t0, _hstr_3247
+            addr.near @t0, _hstr_3199
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:808
             r_s1 = 0
             end
+        // @loc cli_core.hydro:810
             t0 := r_s2
             t1 = 8
             t0 &= t1
             if t0 ~= 0 then
+        // @loc cli_core.hydro:811
             if r_s1 ~= 0 then
-                goto .L71
+                goto .L69
             end
             a0 := r_s0
-            addr.near @t0, _hstr_3266
+            addr.near @t0, _hstr_3218
             a1 := t0
             invoke out_cstr
-            .L71:
+            .L69:
+        // @loc cli_core.hydro:812
             a0 := r_s0
-            addr.near @t0, _hstr_3272
+            addr.near @t0, _hstr_3224
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:813
             r_s1 = 0
             end
+        // @loc cli_core.hydro:815
             t0 := r_s2
             t1 = 16
             t0 &= t1
             if t0 ~= 0 then
+        // @loc cli_core.hydro:816
             if r_s1 ~= 0 then
-                goto .L72
+                goto .L70
             end
             a0 := r_s0
-            addr.near @t0, _hstr_3291
+            addr.near @t0, _hstr_3243
             a1 := t0
             invoke out_cstr
-            .L72:
+            .L70:
+        // @loc cli_core.hydro:817
             a0 := r_s0
-            addr.near @t0, _hstr_3297
+            addr.near @t0, _hstr_3249
             a1 := t0
             invoke out_cstr
             end
@@ -3070,30 +3738,51 @@ print_permissions:
         ret
     end
 
+// @hydro-local cmd_inspect argc u64 cli_core.hydro 821 0 0 0 8 3
+// @hydro-local cmd_inspect argv const*const*u8 cli_core.hydro 821 0 0 8 8 3
+// @hydro-local cmd_inspect bufs *CliBuffers cli_core.hydro 821 1 1 0 8 7
+// @hydro-local cmd_inspect in_path const*u8 cli_core.hydro 826 0 0 16 8 2
+// @hydro-local cmd_inspect fsz i64 cli_core.hydro 827 0 0 24 8 2
+// @hydro-local cmd_inspect cnt u32 cli_core.hydro 835 0 0 32 4 2
+// @hydro-local cmd_inspect gerr u32 cli_core.hydro 836 0 0 40 4 2
+// @hydro-local cmd_inspect info bundle.AppInfo cli_core.hydro 850 0 0 48 480 2
+// @hydro-local cmd_inspect aerr u32 cli_core.hydro 851 0 0 528 4 2
+// @hydro-local cmd_inspect i u32 cli_core.hydro 884 1 0 0 4 6
+// @hydro-local cmd_inspect eoff u64 cli_core.hydro 886 1 2 0 8 6
+// @hydro-local cmd_inspect nptr const*u8 cli_core.hydro 887 1 3 0 8 6
+// @hydro-local cmd_inspect nlen u64 cli_core.hydro 888 1 4 0 8 6
+// @hydro-local cmd_inspect doff u64 cli_core.hydro 889 0 0 536 8 2
+// @hydro-local cmd_inspect dsz u64 cli_core.hydro 890 0 0 544 8 2
+// @loc cli_core.hydro:821
 align 4
 cmd_inspect:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l0: u64, l1: u64, l3: u64, l4: u64, l5: u64, l6: u64, l7: u8[480], l8: u64, l13: u64, l14: u64, e0: u64), align 16
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l0: u64, l1: u64, l3: u64, l4: u64, l5: u64, l6: u64, l7: u8[480], l8: u64, l13: u64, l14: u64, e0: u64), outargs 48, align 16
             mem64[stack + frame.l0] = a0
             mem64[stack + frame.l1] = a1
             r_s1 := a2
+        // @loc cli_core.hydro:822
             t0 = mem64[stack + frame.l0]
             if t0 <u 3 then
+        // @loc cli_core.hydro:823
             a0 = 2
-            addr.near @t0, _hstr_3319
+            addr.near @t0, _hstr_3271
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:824
             t0 = 1
             r0 := t0
             goto .ret
             end
+        // @loc cli_core.hydro:826
             t0 = mem64[stack + frame.l1]
             t0 = mem64[t0 + 16]
             mem64[stack + frame.l3] = t0
+        // @loc cli_core.hydro:827
             a0 = mem64[stack + frame.l3]
             t0 = mem64[r_s1]
             a1 := t0
@@ -3102,25 +3791,32 @@ cmd_inspect:
             invoke io.read_entire_file
             t0 := r0
             mem64[stack + frame.l4] = t0
+        // @loc cli_core.hydro:828
             t0 = mem64[stack + frame.l4]
             if t0 <s 0 then
+        // @loc cli_core.hydro:829
             a0 = 2
-            addr.near @t0, _hstr_3347
+            addr.near @t0, _hstr_3299
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:830
             a0 = 2
             a1 = mem64[stack + frame.l3]
             invoke out_cstr
+        // @loc cli_core.hydro:831
             a0 = 2
-            addr.near @t0, _hstr_3357
+            addr.near @t0, _hstr_3309
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:832
             t0 = 1
             r0 := t0
             goto .ret
             end
+        // @loc cli_core.hydro:835
             t0 = 0
             mem64[stack + frame.l5] = t0
+        // @loc cli_core.hydro:836
             t0 = mem64[r_s1]
             a0 := t0
             t0 = mem64[stack + frame.l4]
@@ -3129,45 +3825,58 @@ cmd_inspect:
             a2 := t0
             invoke grd1.verify_grd1
             t0 := r0
+            t0:32 := t0:32
             mem64[stack + frame.l6] = t0
+        // @loc cli_core.hydro:837
             t0 = mem64[stack + frame.l6]
             if t0 ~= 0 then
-            addr.near @t0, _hstr_3384
+        // @loc cli_core.hydro:838
+            addr.near @t0, _hstr_3336
             a0 := t0
             a1 = mem64[stack + frame.l6]
             a2 = 0
             invoke print_err
+        // @loc cli_core.hydro:839
             t0 = 1
             r0 := t0
             goto .ret
             end
+        // @loc cli_core.hydro:842
             a0 = 1
-            addr.near @t0, _hstr_3394
+            addr.near @t0, _hstr_3346
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:843
             a0 = 1
             a1 = mem64[stack + frame.l3]
             invoke out_cstr
+        // @loc cli_core.hydro:844
             a0 = 1
-            addr.near @t0, _hstr_3404
+            addr.near @t0, _hstr_3356
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:845
             a0 = 1
             t0 = mem64[stack + frame.l5]
             a1 := t0
             invoke out_u64
+        // @loc cli_core.hydro:846
             a0 = 1
-            addr.near @t0, _hstr_3416
+            addr.near @t0, _hstr_3368
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:847
             a0 = 1
             t0 = mem64[stack + frame.l4]
             a1 := t0
             invoke out_u64
+        // @loc cli_core.hydro:848
             a0 = 1
-            addr.near @t0, _hstr_3428
+            addr.near @t0, _hstr_3380
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:850
+        // @loc cli_core.hydro:851
             t0 = mem64[r_s1]
             a0 := t0
             t0 = mem64[stack + frame.l4]
@@ -3177,16 +3886,26 @@ cmd_inspect:
             t0 = mem64[r_s1 + 32]
             a3 := t0
             t0 = mem64[r_s1 + 40]
-            a4 := t0
+            if_abi win64_x64
+                mov [rsp + 32], @t0
+            elseif_arch x86_64
+                mov r8, @t0
+            elseif_arch aarch64
+                mov x4, @t0
+            end
             invoke bundle.verify_app_archive
             t0 := r0
+            t0:32 := t0:32
             mem64[stack + frame.l8] = t0
+        // @loc cli_core.hydro:852
             t0 = mem64[stack + frame.l8]
             if t0 == 0 then
+        // @loc cli_core.hydro:853
             a0 = 1
-            addr.near @t0, _hstr_3457
+            addr.near @t0, _hstr_3409
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:854
             a0 = 1
             addr_stack @t0, frame.l7
             t0 += 64
@@ -3199,10 +3918,12 @@ cmd_inspect:
             t0 = mem32[t0 + 24]
             a2 := t0
             invoke out_bytes
+        // @loc cli_core.hydro:855
             a0 = 1
-            addr.near @t0, _hstr_3475
+            addr.near @t0, _hstr_3427
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:856
             a0 = 1
             addr_stack @t0, frame.l7
             t0 += 128
@@ -3215,10 +3936,12 @@ cmd_inspect:
             t0 = mem32[t0 + 28]
             a2 := t0
             invoke out_bytes
+        // @loc cli_core.hydro:857
             a0 = 1
-            addr.near @t0, _hstr_3493
+            addr.near @t0, _hstr_3445
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:858
             t0 = 1
             mem64[stack + frame.e0] = t0
             addr_stack @t0, frame.l7
@@ -3229,34 +3952,42 @@ cmd_inspect:
             a1 := t0
             a0 = mem64[stack + frame.e0]
             invoke out_cstr
+        // @loc cli_core.hydro:859
             addr_stack @t0, frame.l7
             t0 = mem32[t0]
             if t0 == 1 then
+        // @loc cli_core.hydro:860
             addr_stack @t0, frame.l7
             t0 = mem8[t0 + 12]
             if t0 == 1 then
+        // @loc cli_core.hydro:861
             a0 = 1
-            addr.near @t0, _hstr_3517
+            addr.near @t0, _hstr_3469
             a1 := t0
             invoke out_cstr
             else
+        // @loc cli_core.hydro:862
             addr_stack @t0, frame.l7
             t0 = mem8[t0 + 12]
             if t0 == 2 then
+        // @loc cli_core.hydro:863
             a0 = 1
-            addr.near @t0, _hstr_3527
+            addr.near @t0, _hstr_3479
             a1 := t0
             invoke out_cstr
             end
             end
             end
+        // @loc cli_core.hydro:866
             a0 = 1
-            addr.near @t0, _hstr_3535
+            addr.near @t0, _hstr_3487
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:867
             addr_stack @t0, frame.l7
             t0 = mem32[t0 + 36]
             if t0 >u 0 then
+        // @loc cli_core.hydro:868
             a0 = 1
             addr_stack @t0, frame.l7
             t0 += 320
@@ -3270,15 +4001,18 @@ cmd_inspect:
             a2 := t0
             invoke out_bytes
             else
+        // @loc cli_core.hydro:870
             a0 = 1
-            addr.near @t0, _hstr_3559
+            addr.near @t0, _hstr_3511
             a1 := t0
             invoke out_cstr
             end
+        // @loc cli_core.hydro:872
             a0 = 1
-            addr.near @t0, _hstr_3565
+            addr.near @t0, _hstr_3517
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:873
             a0 = 1
             addr_stack @t0, frame.l7
             t0 += 352
@@ -3291,10 +4025,12 @@ cmd_inspect:
             t0 = mem32[t0 + 40]
             a2 := t0
             invoke out_bytes
+        // @loc cli_core.hydro:874
             a0 = 1
-            addr.near @t0, _hstr_3583
+            addr.near @t0, _hstr_3535
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:875
             a0 = 1
             addr_stack @t0, frame.l7
             t0 += 384
@@ -3307,54 +4043,62 @@ cmd_inspect:
             t0 = mem32[t0 + 44]
             a2 := t0
             invoke out_bytes
+        // @loc cli_core.hydro:876
             a0 = 1
-            addr.near @t0, _hstr_3601
+            addr.near @t0, _hstr_3553
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:877
             a0 = 1
             addr_stack @t0, frame.l7
             t0 = mem32[t0 + 4]
             a1 := t0
             invoke print_permissions
+        // @loc cli_core.hydro:878
             a0 = 1
-            addr.near @t0, _hstr_3612
+            addr.near @t0, _hstr_3564
             a1 := t0
             invoke out_cstr
             else
+        // @loc cli_core.hydro:880
             a0 = 1
-            addr.near @t0, _hstr_3618
+            addr.near @t0, _hstr_3570
             a1 := t0
             invoke out_cstr
             end
+        // @loc cli_core.hydro:883
             a0 = 1
-            addr.near @t0, _hstr_3624
+            addr.near @t0, _hstr_3576
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:884
             r_s0 = 0
-            .L73:
+        // @loc cli_core.hydro:885
+            .L71:
             t0 = mem64[stack + frame.l5]
             if r_s0 >=u t0 then
-                goto .L74
+                goto .L72
             end
-            t0 = 32
-            mem64[stack + frame.e0] = t0
+        // @loc cli_core.hydro:886
             t0 := r_s0
             t1 = 48
             t0 *= t1
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
+            t1 = 32
             t0 += t1
             r_s2 := t0
+        // @loc cli_core.hydro:887
             t0 = mem64[r_s1]
             mem64[stack + frame.e0] = t0
             t0 := r_s2
             t1 = mem64[stack + frame.e0]
             t0 += t1
             r_s3 := t0
+        // @loc cli_core.hydro:888
             a0 := r_s3
             invoke cstr_len
             t0 := r0
             r_s4 := t0
+        // @loc cli_core.hydro:889
             t0 = mem64[r_s1]
             mem64[stack + frame.e0] = t0
             t0 := r_s2
@@ -3365,6 +4109,7 @@ cmd_inspect:
             invoke grd1.read_le64
             t0 := r0
             mem64[stack + frame.l13] = t0
+        // @loc cli_core.hydro:890
             t0 = mem64[r_s1]
             mem64[stack + frame.e0] = t0
             t0 := r_s2
@@ -3375,44 +4120,55 @@ cmd_inspect:
             invoke grd1.read_le64
             t0 := r0
             mem64[stack + frame.l14] = t0
+        // @loc cli_core.hydro:891
             a0 = 1
-            addr.near @t0, _hstr_3684
+            addr.near @t0, _hstr_3636
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:892
             a0 = 1
             t0 := r_s0
             a1 := t0
             invoke out_u64
+        // @loc cli_core.hydro:893
             a0 = 1
-            addr.near @t0, _hstr_3696
+            addr.near @t0, _hstr_3648
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:894
             a0 = 1
             a1 := r_s3
             a2 := r_s4
             invoke out_bytes
+        // @loc cli_core.hydro:895
             a0 = 1
-            addr.near @t0, _hstr_3707
+            addr.near @t0, _hstr_3659
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:896
             a0 = 1
             a1 = mem64[stack + frame.l13]
             invoke out_u64
+        // @loc cli_core.hydro:897
             a0 = 1
-            addr.near @t0, _hstr_3717
+            addr.near @t0, _hstr_3669
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:898
             a0 = 1
             a1 = mem64[stack + frame.l14]
             invoke out_u64
+        // @loc cli_core.hydro:899
             a0 = 1
-            addr.near @t0, _hstr_3727
+            addr.near @t0, _hstr_3679
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:900
             r_s0 += 1
             r_s0:32 := r_s0:32
-            goto .L73
-            .L74:
+            goto .L71
+            .L72:
+        // @loc cli_core.hydro:902
             t0 = 0
             r0 := t0
         .ret:
@@ -3420,31 +4176,46 @@ cmd_inspect:
         ret
     end
 
+// @hydro-local cmd_unpack argc u64 cli_core.hydro 909 0 0 0 8 3
+// @hydro-local cmd_unpack argv const*const*u8 cli_core.hydro 909 1 2 0 8 7
+// @hydro-local cmd_unpack bufs *CliBuffers cli_core.hydro 909 1 0 0 8 7
+// @hydro-local cmd_unpack in_path const*u8 cli_core.hydro 914 1 1 0 8 6
+// @hydro-local cmd_unpack out_dir const*u8 cli_core.hydro 915 1 3 0 8 6
+// @hydro-local cmd_unpack fsz i64 cli_core.hydro 916 1 4 0 8 6
+// @hydro-local cmd_unpack cnt u32 cli_core.hydro 924 0 0 8 4 2
+// @hydro-local cmd_unpack uerr u32 cli_core.hydro 925 0 0 16 4 2
+// @loc cli_core.hydro:909
 align 4
 cmd_unpack:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l0: u64, l6: u64, l7: u64, e0: u64), align 16
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l0: u64, l6: u64, l7: u64), outargs 48, align 16
             mem64[stack + frame.l0] = a0
             r_s2 := a1
             r_s0 := a2
+        // @loc cli_core.hydro:910
             t0 = mem64[stack + frame.l0]
             if t0 <u 4 then
+        // @loc cli_core.hydro:911
             a0 = 2
-            addr.near @t0, _hstr_3754
+            addr.near @t0, _hstr_3706
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:912
             t0 = 1
             r0 := t0
             goto .ret
             end
+        // @loc cli_core.hydro:914
             t0 = mem64[r_s2 + 16]
             r_s1 := t0
+        // @loc cli_core.hydro:915
             t0 = mem64[r_s2 + 24]
             r_s3 := t0
+        // @loc cli_core.hydro:916
             a0 := r_s1
             t0 = mem64[r_s0]
             a1 := t0
@@ -3453,24 +4224,31 @@ cmd_unpack:
             invoke io.read_entire_file
             t0 := r0
             r_s4 := t0
+        // @loc cli_core.hydro:917
             if r_s4 <s 0 then
+        // @loc cli_core.hydro:918
             a0 = 2
-            addr.near @t0, _hstr_3788
+            addr.near @t0, _hstr_3740
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:919
             a0 = 2
             a1 := r_s1
             invoke out_cstr
+        // @loc cli_core.hydro:920
             a0 = 2
-            addr.near @t0, _hstr_3798
+            addr.near @t0, _hstr_3750
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:921
             t0 = 1
             r0 := t0
             goto .ret
             end
+        // @loc cli_core.hydro:924
             t0 = 0
             mem64[stack + frame.l6] = t0
+        // @loc cli_core.hydro:925
             t0 = mem64[r_s0]
             a0 := t0
             t0 := r_s4
@@ -3478,47 +4256,65 @@ cmd_unpack:
             a2 := r_s3
             a3 := r_s0
             addr_stack @t0, frame.l6
-            a4 := t0
+            if_abi win64_x64
+                mov [rsp + 32], @t0
+            elseif_arch x86_64
+                mov r8, @t0
+            elseif_arch aarch64
+                mov x4, @t0
+            end
             invoke extract_archive_to_dir
             t0 := r0
+            t0:32 := t0:32
             mem64[stack + frame.l7] = t0
+        // @loc cli_core.hydro:926
             t0 = mem64[stack + frame.l7]
             if t0 ~= 0 then
-            addr.near @t0, _hstr_3826
+        // @loc cli_core.hydro:927
+            addr.near @t0, _hstr_3778
             a0 := t0
             a1 = mem64[stack + frame.l7]
             a2 = 0
             invoke print_err
+        // @loc cli_core.hydro:928
             t0 = 1
             r0 := t0
             goto .ret
             end
+        // @loc cli_core.hydro:931
             a0 = 1
-            addr.near @t0, _hstr_3836
+            addr.near @t0, _hstr_3788
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:932
             a0 = 1
             t0 = mem64[stack + frame.l6]
             a1 := t0
             invoke out_u64
+        // @loc cli_core.hydro:933
             a0 = 1
-            addr.near @t0, _hstr_3848
+            addr.near @t0, _hstr_3800
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:934
             a0 = 1
             a1 := r_s1
             invoke out_cstr
+        // @loc cli_core.hydro:935
             a0 = 1
-            addr.near @t0, _hstr_3858
+            addr.near @t0, _hstr_3810
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:936
             a0 = 1
             a1 := r_s3
             invoke out_cstr
+        // @loc cli_core.hydro:937
             a0 = 1
-            addr.near @t0, _hstr_3868
+            addr.near @t0, _hstr_3820
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:938
             t0 = 0
             r0 := t0
         .ret:
@@ -3526,51 +4322,84 @@ cmd_unpack:
         ret
     end
 
+// @hydro-local cmd_new argc u64 cli_core.hydro 945 0 0 0 8 3
+// @hydro-local cmd_new argv const*const*u8 cli_core.hydro 945 1 1 0 8 7
+// @hydro-local cmd_new bufs *CliBuffers cli_core.hydro 945 1 0 0 8 7
+// @hydro-local cmd_new out_dir const*u8 cli_core.hydro 950 1 2 0 8 6
+// @hydro-local cmd_new name const*u8 cli_core.hydro 951 1 3 0 8 6
+// @hydro-local cmd_new ident const*u8 cli_core.hydro 952 1 4 0 8 6
+// @hydro-local cmd_new cat const*u8 cli_core.hydro 953 0 0 8 8 2
+// @hydro-local cmd_new cat_len u64 cli_core.hydro 954 0 0 16 8 2
+// @hydro-local cmd_new info bundle.AppInfo cli_core.hydro 960 0 0 24 480 2
+// @hydro-local cmd_new sp bundle.ScaffoldAppParams cli_core.hydro 961 0 0 504 96 2
+// @hydro-local cmd_new serr u32 cli_core.hydro 975 0 0 600 4 2
+// @hydro-local cmd_new cnt u32 cli_core.hydro 981 0 0 608 4 2
+// @hydro-local cmd_new uerr u32 cli_core.hydro 982 0 0 616 4 2
+// @hydro-local cmd_new members *grd1.MemberSlice cli_core.hydro 989 0 0 624 8 2
+// @hydro-local cmd_new rcnt u32 cli_core.hydro 990 0 0 632 4 2
+// @hydro-local cmd_new cerr u32 cli_core.hydro 991 0 0 640 4 2
+// @hydro-local cmd_new verr u32 cli_core.hydro 996 0 0 648 4 2
+// @loc cli_core.hydro:945
 align 4
 cmd_new:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l0: u64, l6: u64, l7: u64, l8: u8[480], l9: u8[96], l10: u64, l11: u64, l12: u64, l13: u64, l14: u64, l15: u64, l16: u64, e0: u64), align 16
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l0: u64, l6: u64, l7: u64, l8: u8[480], l9: u8[96], l10: u64, l11: u64, l12: u64, l13: u64, l14: u64, l15: u64, l16: u64, e0: u64), outargs 48, align 16
             mem64[stack + frame.l0] = a0
             r_s1 := a1
             r_s0 := a2
+        // @loc cli_core.hydro:946
             t0 = mem64[stack + frame.l0]
             if t0 <u 5 then
+        // @loc cli_core.hydro:947
             a0 = 2
-            addr.near @t0, _hstr_3891
+            addr.near @t0, _hstr_3843
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:948
             t0 = 1
             r0 := t0
             goto .ret
             end
+        // @loc cli_core.hydro:950
             t0 = mem64[r_s1 + 16]
             r_s2 := t0
+        // @loc cli_core.hydro:951
             t0 = mem64[r_s1 + 24]
             r_s3 := t0
+        // @loc cli_core.hydro:952
             t0 = mem64[r_s1 + 32]
             r_s4 := t0
+        // @loc cli_core.hydro:953
             t0 = 0
             mem64[stack + frame.l6] = t0
+        // @loc cli_core.hydro:954
             t0 = 0
             mem64[stack + frame.l7] = t0
+        // @loc cli_core.hydro:955
             t0 = mem64[stack + frame.l0]
             if t0 >=u 6 then
+        // @loc cli_core.hydro:956
             t0 = mem64[r_s1 + 40]
             mem64[stack + frame.l6] = t0
+        // @loc cli_core.hydro:957
             a0 = mem64[stack + frame.l6]
             invoke cstr_len
             t0 := r0
             mem64[stack + frame.l7] = t0
             end
+        // @loc cli_core.hydro:960
+        // @loc cli_core.hydro:961
+        // @loc cli_core.hydro:962
             addr_stack @t0, frame.l9
             mem64[stack + frame.e0] = t0
             t0 := r_s3
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc cli_core.hydro:963
             addr_stack @t0, frame.l9
             t0 += 8
             mem64[stack + frame.e0] = t0
@@ -3579,12 +4408,14 @@ cmd_new:
             t0 := r0
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc cli_core.hydro:964
             addr_stack @t0, frame.l9
             t0 += 16
             mem64[stack + frame.e0] = t0
             t0 := r_s4
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc cli_core.hydro:965
             addr_stack @t0, frame.l9
             t0 += 24
             mem64[stack + frame.e0] = t0
@@ -3593,73 +4424,88 @@ cmd_new:
             t0 := r0
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc cli_core.hydro:966
             addr_stack @t0, frame.l9
             t0 += 32
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l6]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc cli_core.hydro:967
             addr_stack @t0, frame.l9
             t0 += 40
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l7]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc cli_core.hydro:968
             addr_stack @t0, frame.l9
             t0 += 48
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s0 + 16]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc cli_core.hydro:969
             addr_stack @t0, frame.l9
             t0 += 56
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s0 + 24]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc cli_core.hydro:970
             addr_stack @t0, frame.l9
             t0 += 64
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc cli_core.hydro:971
             addr_stack @t0, frame.l9
             t0 += 72
             mem64[stack + frame.e0] = t0
             addr_stack @t0, frame.l8
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc cli_core.hydro:972
             addr_stack @t0, frame.l9
             t0 += 80
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s0 + 32]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc cli_core.hydro:973
             addr_stack @t0, frame.l9
             t0 += 88
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s0 + 40]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc cli_core.hydro:975
             addr_stack @t0, frame.l9
             a0 := t0
             invoke bundle.scaffold_kahlua_app
             t0 := r0
+            t0:32 := t0:32
             mem64[stack + frame.l10] = t0
+        // @loc cli_core.hydro:976
             t0 = mem64[stack + frame.l10]
             if t0 ~= 0 then
-            addr.near @t0, _hstr_4013
+        // @loc cli_core.hydro:977
+            addr.near @t0, _hstr_3965
             a0 := t0
             a1 = mem64[stack + frame.l10]
             addr_stack @t0, frame.l8
             a2 := t0
             invoke print_err
+        // @loc cli_core.hydro:978
             t0 = 1
             r0 := t0
             goto .ret
             end
+        // @loc cli_core.hydro:981
             t0 = 0
             mem64[stack + frame.l11] = t0
+        // @loc cli_core.hydro:982
             t0 = mem64[r_s0 + 16]
             a0 := t0
             addr_stack @t0, frame.l9
@@ -3668,43 +4514,61 @@ cmd_new:
             a2 := r_s2
             a3 := r_s0
             addr_stack @t0, frame.l11
-            a4 := t0
+            if_abi win64_x64
+                mov [rsp + 32], @t0
+            elseif_arch x86_64
+                mov r8, @t0
+            elseif_arch aarch64
+                mov x4, @t0
+            end
             invoke extract_archive_to_dir
             t0 := r0
+            t0:32 := t0:32
             mem64[stack + frame.l12] = t0
+        // @loc cli_core.hydro:983
             t0 = mem64[stack + frame.l12]
             if t0 ~= 0 then
-            addr.near @t0, _hstr_4043
+        // @loc cli_core.hydro:984
+            addr.near @t0, _hstr_3995
             a0 := t0
             a1 = mem64[stack + frame.l12]
             a2 = 0
             invoke print_err
+        // @loc cli_core.hydro:985
             t0 = 1
             r0 := t0
             goto .ret
             end
+        // @loc cli_core.hydro:989
             t0 = mem64[r_s0 + 64]
             mem64[stack + frame.l13] = t0
+        // @loc cli_core.hydro:990
             t0 = 0
             mem64[stack + frame.l14] = t0
+        // @loc cli_core.hydro:991
             a0 := r_s2
             a1 := r_s0
             addr_stack @t0, frame.l14
             a2 := t0
             invoke collect_bundle_dir
             t0 := r0
+            t0:32 := t0:32
             mem64[stack + frame.l15] = t0
+        // @loc cli_core.hydro:992
             t0 = mem64[stack + frame.l15]
             if t0 ~= 0 then
-            addr.near @t0, _hstr_4074
+        // @loc cli_core.hydro:993
+            addr.near @t0, _hstr_4026
             a0 := t0
             a1 = mem64[stack + frame.l15]
             a2 = 0
             invoke print_err
+        // @loc cli_core.hydro:994
             t0 = 1
             r0 := t0
             goto .ret
             end
+        // @loc cli_core.hydro:996
             a0 = mem64[stack + frame.l13]
             a1 = mem64[stack + frame.l14]
             addr_stack @t0, frame.l8
@@ -3712,55 +4576,75 @@ cmd_new:
             t0 = mem64[r_s0 + 32]
             a3 := t0
             t0 = mem64[r_s0 + 40]
-            a4 := t0
+            if_abi win64_x64
+                mov [rsp + 32], @t0
+            elseif_arch x86_64
+                mov r8, @t0
+            elseif_arch aarch64
+                mov x4, @t0
+            end
             invoke bundle.validate_app_members
             t0 := r0
+            t0:32 := t0:32
             mem64[stack + frame.l16] = t0
+        // @loc cli_core.hydro:997
             t0 = mem64[stack + frame.l16]
             if t0 ~= 0 then
-            addr.near @t0, _hstr_4101
+        // @loc cli_core.hydro:998
+            addr.near @t0, _hstr_4053
             a0 := t0
             a1 = mem64[stack + frame.l16]
             addr_stack @t0, frame.l8
             a2 := t0
             invoke print_err
+        // @loc cli_core.hydro:999
             t0 = 1
             r0 := t0
             goto .ret
             end
+        // @loc cli_core.hydro:1002
             a0 = 1
-            addr.near @t0, _hstr_4112
+            addr.near @t0, _hstr_4064
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:1003
             a0 = 1
             a1 := r_s3
             invoke out_cstr
+        // @loc cli_core.hydro:1004
             a0 = 1
-            addr.near @t0, _hstr_4122
+            addr.near @t0, _hstr_4074
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:1005
             a0 = 1
             a1 := r_s4
             invoke out_cstr
+        // @loc cli_core.hydro:1006
             a0 = 1
-            addr.near @t0, _hstr_4132
+            addr.near @t0, _hstr_4084
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:1007
             a0 = 1
             a1 := r_s2
             invoke out_cstr
+        // @loc cli_core.hydro:1008
             a0 = 1
-            addr.near @t0, _hstr_4142
+            addr.near @t0, _hstr_4094
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:1009
             a0 = 1
             t0 = mem64[stack + frame.l11]
             a1 := t0
             invoke out_u64
+        // @loc cli_core.hydro:1010
             a0 = 1
-            addr.near @t0, _hstr_4154
+            addr.near @t0, _hstr_4106
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:1011
             t0 = 0
             r0 := t0
         .ret:
@@ -3768,49 +4652,60 @@ cmd_new:
         ret
     end
 
+// @hydro-local print_usage fd u64 cli_core.hydro 1018 1 0 0 8 7
+// @loc cli_core.hydro:1018
 align 4
 print_usage:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0
         frame save abi.lr, abi.s0, align 16
             r_s0 := a0
+        // @loc cli_core.hydro:1019
             a0 := r_s0
-            addr.near @t0, _hstr_4165
+            addr.near @t0, _hstr_4117
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:1020
             a0 := r_s0
-            addr.near @t0, _hstr_4170
+            addr.near @t0, _hstr_4122
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:1021
             a0 := r_s0
-            addr.near @t0, _hstr_4175
+            addr.near @t0, _hstr_4127
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:1022
             a0 := r_s0
-            addr.near @t0, _hstr_4180
+            addr.near @t0, _hstr_4132
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:1023
             a0 := r_s0
-            addr.near @t0, _hstr_4185
+            addr.near @t0, _hstr_4137
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:1024
             a0 := r_s0
-            addr.near @t0, _hstr_4190
+            addr.near @t0, _hstr_4142
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:1025
             a0 := r_s0
-            addr.near @t0, _hstr_4195
+            addr.near @t0, _hstr_4147
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:1026
             a0 := r_s0
-            addr.near @t0, _hstr_4200
+            addr.near @t0, _hstr_4152
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:1027
             a0 := r_s0
-            addr.near @t0, _hstr_4205
+            addr.near @t0, _hstr_4157
             a1 := t0
             invoke out_cstr
         .ret:
@@ -3818,133 +4713,157 @@ print_usage:
         ret
     end
 
+// @hydro-local run_cli argc u64 cli_core.hydro 1030 1 2 0 8 7
+// @hydro-local run_cli argv const*const*u8 cli_core.hydro 1030 1 1 0 8 7
+// @hydro-local run_cli bufs *CliBuffers cli_core.hydro 1030 1 3 0 8 7
+// @hydro-local run_cli cmd const*u8 cli_core.hydro 1035 1 0 0 8 6
+// @loc cli_core.hydro:1030
 align 4
 run_cli:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(e0: u64), align 16
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, align 16
             r_s2 := a0
             r_s1 := a1
             r_s3 := a2
+        // @loc cli_core.hydro:1031
             if r_s2 <u 2 then
-                goto .L76
+                goto .L74
             end
             if r_s1 == 0 then
-                goto .L76
+                goto .L74
             end
             if r_s3 ~= 0 then
-                goto .L75
+                goto .L73
             end
-            .L76:
+            .L74:
+        // @loc cli_core.hydro:1032
             a0 = 2
             invoke print_usage
+        // @loc cli_core.hydro:1033
             t0 = 1
             r0 := t0
             goto .ret
-            .L75:
+            .L73:
+        // @loc cli_core.hydro:1035
             t0 = mem64[r_s1 + 8]
             r_s0 := t0
+        // @loc cli_core.hydro:1036
             a0 := r_s0
-            addr.near @t0, _hstr_4247
+            addr.near @t0, _hstr_4199
             a1 := t0
             invoke cstr_eq
             t0 := r0
             if t0 ~= 0 then
-                goto .L78
+                goto .L76
             end
             a0 := r_s0
-            addr.near @t0, _hstr_4251
+            addr.near @t0, _hstr_4203
             a1 := t0
             invoke cstr_eq
             t0 := r0
             if t0 ~= 0 then
-                goto .L78
+                goto .L76
             end
             a0 := r_s0
-            addr.near @t0, _hstr_4256
+            addr.near @t0, _hstr_4208
             a1 := t0
             invoke cstr_eq
             t0 := r0
             if t0 == 0 then
-                goto .L77
+                goto .L75
             end
-            .L78:
+            .L76:
+        // @loc cli_core.hydro:1037
             a0 = 1
             invoke print_usage
+        // @loc cli_core.hydro:1038
             t0 = 0
             r0 := t0
             goto .ret
-            goto .L79
-            .L77:
+            goto .L77
+            .L75:
+        // @loc cli_core.hydro:1039
             a0 := r_s0
-            addr.near @t0, _hstr_4268
+            addr.near @t0, _hstr_4220
             a1 := t0
             invoke cstr_eq
             t0 := r0
             if t0 ~= 0 then
+        // @loc cli_core.hydro:1040
             a0 := r_s2
             a1 := r_s1
             a2 := r_s3
             invoke cmd_initrd
             goto .ret
             else
+        // @loc cli_core.hydro:1041
             a0 := r_s0
-            addr.near @t0, _hstr_4279
+            addr.near @t0, _hstr_4231
             a1 := t0
             invoke cstr_eq
             t0 := r0
             if t0 ~= 0 then
+        // @loc cli_core.hydro:1042
             a0 := r_s2
             a1 := r_s1
             a2 := r_s3
             invoke cmd_app
             goto .ret
             else
+        // @loc cli_core.hydro:1043
             a0 := r_s0
-            addr.near @t0, _hstr_4290
+            addr.near @t0, _hstr_4242
             a1 := t0
             invoke cstr_eq
             t0 := r0
             if t0 ~= 0 then
+        // @loc cli_core.hydro:1044
             a0 := r_s2
             a1 := r_s1
             a2 := r_s3
             invoke cmd_verify
             goto .ret
             else
+        // @loc cli_core.hydro:1045
             a0 := r_s0
-            addr.near @t0, _hstr_4301
+            addr.near @t0, _hstr_4253
             a1 := t0
             invoke cstr_eq
             t0 := r0
             if t0 ~= 0 then
+        // @loc cli_core.hydro:1046
             a0 := r_s2
             a1 := r_s1
             a2 := r_s3
             invoke cmd_inspect
             goto .ret
             else
+        // @loc cli_core.hydro:1047
             a0 := r_s0
-            addr.near @t0, _hstr_4312
+            addr.near @t0, _hstr_4264
             a1 := t0
             invoke cstr_eq
             t0 := r0
             if t0 ~= 0 then
+        // @loc cli_core.hydro:1048
             a0 := r_s2
             a1 := r_s1
             a2 := r_s3
             invoke cmd_unpack
             goto .ret
             else
+        // @loc cli_core.hydro:1049
             a0 := r_s0
-            addr.near @t0, _hstr_4323
+            addr.near @t0, _hstr_4275
             a1 := t0
             invoke cstr_eq
             t0 := r0
             if t0 ~= 0 then
+        // @loc cli_core.hydro:1050
             a0 := r_s2
             a1 := r_s1
             a2 := r_s3
@@ -3956,20 +4875,25 @@ run_cli:
             end
             end
             end
-            .L79:
+            .L77:
+        // @loc cli_core.hydro:1052
             a0 = 2
-            addr.near @t0, _hstr_4341
+            addr.near @t0, _hstr_4293
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:1053
             a0 = 2
             a1 := r_s0
             invoke out_cstr
+        // @loc cli_core.hydro:1054
             a0 = 2
-            addr.near @t0, _hstr_4351
+            addr.near @t0, _hstr_4303
             a1 := t0
             invoke out_cstr
+        // @loc cli_core.hydro:1055
             a0 = 2
             invoke print_usage
+        // @loc cli_core.hydro:1056
             t0 = 1
             r0 := t0
         .ret:
@@ -3980,374 +4904,374 @@ run_cli:
 end
 
 region rodata
-_hstr_348:
+_hstr_300:
     byte "OK", 0
-_hstr_356:
+_hstr_308:
     byte "ERR_INVALID_ARG", 0
-_hstr_364:
+_hstr_316:
     byte "ERR_BAD_MAGIC", 0
-_hstr_372:
+_hstr_324:
     byte "ERR_BAD_VERSION", 0
-_hstr_380:
+_hstr_332:
     byte "ERR_BAD_HEADER", 0
-_hstr_388:
+_hstr_340:
     byte "ERR_TRUNCATED", 0
-_hstr_396:
+_hstr_348:
     byte "ERR_BAD_NAME", 0
-_hstr_404:
+_hstr_356:
     byte "ERR_DUPLICATE", 0
-_hstr_412:
+_hstr_364:
     byte "ERR_BAD_LAYOUT", 0
-_hstr_420:
+_hstr_372:
     byte "ERR_BUFFER_TOO_SMALL", 0
-_hstr_428:
+_hstr_380:
     byte "ERR_SCRATCH_TOO_SMALL", 0
-_hstr_436:
+_hstr_388:
     byte "ERR_MISSING_MANIFEST", 0
-_hstr_444:
+_hstr_396:
     byte "ERR_BAD_MANIFEST", 0
-_hstr_452:
+_hstr_404:
     byte "ERR_MISSING_KEY", 0
-_hstr_460:
+_hstr_412:
     byte "ERR_BAD_IDENTIFIER", 0
-_hstr_468:
+_hstr_420:
     byte "ERR_BAD_RUNTIME", 0
-_hstr_476:
+_hstr_428:
     byte "ERR_BAD_ICON", 0
-_hstr_484:
+_hstr_436:
     byte "ERR_BAD_PERMISSION", 0
-_hstr_492:
+_hstr_444:
     byte "ERR_MISSING_ENTRY", 0
-_hstr_500:
+_hstr_452:
     byte "ERR_BAD_GEX", 0
-_hstr_508:
+_hstr_460:
     byte "ERR_BAD_UTF8", 0
-_hstr_516:
+_hstr_468:
     byte "ERR_BAD_UIML", 0
-_hstr_524:
+_hstr_476:
     byte "ERR_BAD_CSS", 0
-_hstr_532:
+_hstr_484:
     byte "ERR_TOO_MANY_MEMBERS", 0
-_hstr_535:
+_hstr_487:
     byte "ERR_UNKNOWN", 0
-_hstr_548:
+_hstr_500:
     byte "exe", 0
-_hstr_556:
+_hstr_508:
     byte "kahlua", 0
-_hstr_559:
+_hstr_511:
     byte "invalid", 0
-_hstr_574:
+_hstr_526:
     byte "[pack] error: ", 0
-_hstr_584:
+_hstr_536:
     byte " (", 0
-_hstr_596:
+_hstr_548:
     byte " #", 0
-_hstr_617:
+_hstr_569:
     byte " at line ", 0
-_hstr_635:
+_hstr_587:
     byte ":", 0
-_hstr_650:
+_hstr_602:
     byte ")", 10, 0
-_hstr_2028:
+_hstr_1980:
     byte "-o", 0
-_hstr_2032:
+_hstr_1984:
     byte "--output", 0
-_hstr_2044:
+_hstr_1996:
     byte "[pack] initrd: missing path after -o", 10, 0
-_hstr_2109:
+_hstr_2061:
     byte "[pack] initrd: expected NAME=PATH, got: ", 0
-_hstr_2119:
+_hstr_2071:
     byte 10, 0
-_hstr_2132:
+_hstr_2084:
     byte "[pack] initrd: too many entries", 10, 0
-_hstr_2169:
+_hstr_2121:
     byte "[pack] initrd: input pool exhausted", 10, 0
-_hstr_2200:
+_hstr_2152:
     byte "[pack] initrd: failed to read file: ", 0
-_hstr_2210:
+_hstr_2162:
     byte 10, 0
-_hstr_2272:
+_hstr_2224:
     byte "usage: pack initrd -o <out.img> <name=path> [<name=path> ...]", 10, 0
-_hstr_2300:
+_hstr_2252:
     byte "initrd pack failed", 0
-_hstr_2327:
+_hstr_2279:
     byte "initrd self-verify failed", 0
-_hstr_2342:
+_hstr_2294:
     byte "[pack] initrd: failed to create parent directory", 10, 0
-_hstr_2360:
+_hstr_2312:
     byte "[pack] initrd: failed to write output file", 10, 0
-_hstr_2368:
+_hstr_2320:
     byte "[GRD1] wrote ", 0
-_hstr_2378:
+_hstr_2330:
     byte " (", 0
-_hstr_2390:
+_hstr_2342:
     byte " entries, ", 0
-_hstr_2400:
+_hstr_2352:
     byte " B)", 10, 0
-_hstr_2443:
+_hstr_2395:
     byte "-o", 0
-_hstr_2447:
+_hstr_2399:
     byte "--output", 0
-_hstr_2459:
+_hstr_2411:
     byte "[pack] app: missing output path after -o", 10, 0
-_hstr_2477:
+_hstr_2429:
     byte "--validate-only", 0
-_hstr_2493:
+_hstr_2445:
     byte "[pack] app: unexpected extra argument: ", 0
-_hstr_2503:
+_hstr_2455:
     byte 10, 0
-_hstr_2531:
+_hstr_2483:
     byte "usage: pack app <src_dir> -o <out.app> | pack app <src_dir> --validate-only", 10, 0
-_hstr_2560:
+_hstr_2512:
     byte "failed to collect bundle directory", 0
-_hstr_2592:
+_hstr_2544:
     byte "bundle validation failed", 0
-_hstr_2603:
+_hstr_2555:
     byte "[pack] valid ", 0
-_hstr_2613:
+_hstr_2565:
     byte " (", 0
-_hstr_2631:
+_hstr_2583:
     byte " [", 0
-_hstr_2649:
+_hstr_2601:
     byte "], runtime=", 0
-_hstr_2662:
+_hstr_2614:
     byte ", ", 0
-_hstr_2674:
+_hstr_2626:
     byte " files)", 10, 0
-_hstr_2737:
+_hstr_2689:
     byte "app pack failed", 0
-_hstr_2753:
+_hstr_2705:
     byte "[pack] app: failed to create parent directory", 10, 0
-_hstr_2772:
+_hstr_2724:
     byte "[pack] app: failed to write output archive", 10, 0
-_hstr_2780:
+_hstr_2732:
     byte "[pack] packed ", 0
-_hstr_2790:
+_hstr_2742:
     byte " (", 0
-_hstr_2808:
+_hstr_2760:
     byte " [", 0
-_hstr_2826:
+_hstr_2778:
     byte "], runtime=", 0
-_hstr_2839:
+_hstr_2791:
     byte ", ", 0
-_hstr_2851:
+_hstr_2803:
     byte " entries, ", 0
-_hstr_2862:
+_hstr_2814:
     byte " B)", 10, 0
-_hstr_2901:
+_hstr_2853:
     byte "--grd-only", 0
-_hstr_2917:
+_hstr_2869:
     byte "[pack] verify: unexpected argument: ", 0
-_hstr_2927:
+_hstr_2879:
     byte 10, 0
-_hstr_2944:
+_hstr_2896:
     byte "usage: pack verify <file.app | file.grd> [--grd-only]", 10, 0
-_hstr_2966:
+_hstr_2918:
     byte "[pack] verify: failed to read file: ", 0
-_hstr_2976:
+_hstr_2928:
     byte 10, 0
-_hstr_3005:
+_hstr_2957:
     byte "GRD1 verification failed", 0
-_hstr_3015:
+_hstr_2967:
     byte "[pack] verified GRD1 ", 0
-_hstr_3025:
+_hstr_2977:
     byte " (", 0
-_hstr_3037:
+_hstr_2989:
     byte " entries, ", 0
-_hstr_3049:
+_hstr_3001:
     byte " B)", 10, 0
-_hstr_3080:
+_hstr_3032:
     byte "app archive verification failed", 0
-_hstr_3091:
+_hstr_3043:
     byte "[pack] verified ", 0
-_hstr_3101:
+_hstr_3053:
     byte " (", 0
-_hstr_3119:
+_hstr_3071:
     byte " [", 0
-_hstr_3137:
+_hstr_3089:
     byte "], runtime=", 0
-_hstr_3150:
+_hstr_3102:
     byte ", ", 0
-_hstr_3163:
+_hstr_3115:
     byte " entries, GRD1 + manifest + icon OK)", 10, 0
-_hstr_3180:
+_hstr_3132:
     byte "(none)", 0
-_hstr_3197:
+_hstr_3149:
     byte "console_stream", 0
-_hstr_3216:
+_hstr_3168:
     byte ", ", 0
-_hstr_3222:
+_hstr_3174:
     byte "storage_folder", 0
-_hstr_3241:
+_hstr_3193:
     byte ", ", 0
-_hstr_3247:
+_hstr_3199:
     byte "shell_control", 0
-_hstr_3266:
+_hstr_3218:
     byte ", ", 0
-_hstr_3272:
+_hstr_3224:
     byte "system_settings", 0
-_hstr_3291:
+_hstr_3243:
     byte ", ", 0
-_hstr_3297:
+_hstr_3249:
     byte "system_telemetry", 0
-_hstr_3319:
+_hstr_3271:
     byte "usage: pack inspect <file.app | file.grd>", 10, 0
-_hstr_3347:
+_hstr_3299:
     byte "[pack] inspect: failed to read file: ", 0
-_hstr_3357:
+_hstr_3309:
     byte 10, 0
-_hstr_3384:
+_hstr_3336:
     byte "not a valid GRD1 archive", 0
-_hstr_3394:
+_hstr_3346:
     byte "Archive:     ", 0
-_hstr_3404:
+_hstr_3356:
     byte 10, "Format:      GRD1 v1", 10, "Entries:     ", 0
-_hstr_3416:
+_hstr_3368:
     byte 10, "Total Bytes: ", 0
-_hstr_3428:
+_hstr_3380:
     byte 10, 0
-_hstr_3457:
+_hstr_3409:
     byte "Bundle:      valid .app", 10, "Name:        ", 0
-_hstr_3475:
+_hstr_3427:
     byte 10, "Identifier:  ", 0
-_hstr_3493:
+_hstr_3445:
     byte 10, "Runtime:     ", 0
-_hstr_3517:
+_hstr_3469:
     byte " (x86_64, W^X verified)", 0
-_hstr_3527:
+_hstr_3479:
     byte " (aarch64, W^X verified)", 0
-_hstr_3535:
+_hstr_3487:
     byte 10, "Category:    ", 0
-_hstr_3559:
+_hstr_3511:
     byte "(default)", 0
-_hstr_3565:
+_hstr_3517:
     byte 10, "Icon:        ", 0
-_hstr_3583:
+_hstr_3535:
     byte 10, "Entry:       ", 0
-_hstr_3601:
+_hstr_3553:
     byte 10, "Permissions: ", 0
-_hstr_3612:
+_hstr_3564:
     byte 10, 0
-_hstr_3618:
+_hstr_3570:
     byte "Bundle:      raw GRD1 archive", 10, 0
-_hstr_3624:
+_hstr_3576:
     byte 10, "Members:", 10, 0
-_hstr_3684:
+_hstr_3636:
     byte "  [", 0
-_hstr_3696:
+_hstr_3648:
     byte "] ", 0
-_hstr_3707:
+_hstr_3659:
     byte "  off=", 0
-_hstr_3717:
+_hstr_3669:
     byte "  size=", 0
-_hstr_3727:
+_hstr_3679:
     byte 10, 0
-_hstr_3754:
+_hstr_3706:
     byte "usage: pack unpack <file.app | file.grd> <out_dir>", 10, 0
-_hstr_3788:
+_hstr_3740:
     byte "[pack] unpack: failed to read file: ", 0
-_hstr_3798:
+_hstr_3750:
     byte 10, 0
-_hstr_3826:
+_hstr_3778:
     byte "unpack failed", 0
-_hstr_3836:
+_hstr_3788:
     byte "[pack] unpacked ", 0
-_hstr_3848:
+_hstr_3800:
     byte " entries from ", 0
-_hstr_3858:
+_hstr_3810:
     byte " -> ", 0
-_hstr_3868:
+_hstr_3820:
     byte 10, 0
-_hstr_3891:
+_hstr_3843:
     byte "usage: pack new <out_dir> <AppName> <identifier> [category]", 10, 0
-_hstr_4013:
+_hstr_3965:
     byte "scaffold failed", 0
-_hstr_4043:
+_hstr_3995:
     byte "failed to write scaffolded project directory", 0
-_hstr_4074:
+_hstr_4026:
     byte "post-scaffold collection failed", 0
-_hstr_4101:
+_hstr_4053:
     byte "post-scaffold validation failed", 0
-_hstr_4112:
+_hstr_4064:
     byte "[pack] created starter Kahlua app '", 0
-_hstr_4122:
+_hstr_4074:
     byte "' (", 0
-_hstr_4132:
+_hstr_4084:
     byte ") in ", 0
-_hstr_4142:
+_hstr_4094:
     byte " (", 0
-_hstr_4154:
+_hstr_4106:
     byte " files, validated)", 10, 0
-_hstr_4165:
+_hstr_4117:
     byte "pack ", 226, 128, 148, " Ruby .app Bundle & GRD1 Archive Packer (zero-Python, freestanding)", 10, 10, 0
-_hstr_4170:
+_hstr_4122:
     byte "Usage:", 10, 0
-_hstr_4175:
+_hstr_4127:
     byte "  pack initrd -o <out.img> <name=path> [<name=path> ...]", 10, 0
-_hstr_4180:
+_hstr_4132:
     byte "  pack app <src_dir> -o <out.app>", 10, 0
-_hstr_4185:
+_hstr_4137:
     byte "  pack app <src_dir> --validate-only", 10, 0
-_hstr_4190:
+_hstr_4142:
     byte "  pack verify <file.app | file.grd> [--grd-only]", 10, 0
-_hstr_4195:
+_hstr_4147:
     byte "  pack inspect <file.app | file.grd>", 10, 0
-_hstr_4200:
+_hstr_4152:
     byte "  pack unpack <file.app | file.grd> <out_dir>", 10, 0
-_hstr_4205:
+_hstr_4157:
     byte "  pack new <out_dir> <AppName> <identifier> [category]", 10, 0
-_hstr_4247:
+_hstr_4199:
     byte "-h", 0
-_hstr_4251:
+_hstr_4203:
     byte "--help", 0
-_hstr_4256:
+_hstr_4208:
     byte "help", 0
-_hstr_4268:
+_hstr_4220:
     byte "initrd", 0
-_hstr_4279:
+_hstr_4231:
     byte "app", 0
-_hstr_4290:
+_hstr_4242:
     byte "verify", 0
-_hstr_4301:
+_hstr_4253:
     byte "inspect", 0
-_hstr_4312:
+_hstr_4264:
     byte "unpack", 0
-_hstr_4323:
+_hstr_4275:
     byte "new", 0
-_hstr_4341:
+_hstr_4293:
     byte "[pack] unknown command: ", 0
-_hstr_4351:
+_hstr_4303:
     byte 10, 0
 end
 // @hydro-provenance v1
-// @hydro-tool ver=0.1.0 commit=dev blake3=2408fc264375f14a14dc97cbd199b9d1d86bdc5074705392c85c367a14d78a05 target=portable
-// @hydro-input kind=hydro path=cli_core.hydro ver=0.0.0 blake3=900d3da5d175ba989098672b00f7d6a782f2af7339c96850cfd23378d2e57878
+// @hydro-tool ver=0.1.0 commit=dev blake3=d9e24c3fe22b5a2cd8949d4e905677b3c94edb9b5f4b4eb693619ac75e0aa362 target=portable
+// @hydro-input kind=hydro path=cli_core.hydro ver=0.0.0 blake3=51d6f6e51ccfe1a84298d78f9c2cfecae65e4d1123a7a4a5022585ab748a6ad7
 // @hydro-input kind=asm path=exe/abi/exe.asm ver=1.0.0 blake3=759d3f1af429c6b435c66d38c5c1611ecb67a7094b28982e1479dbef4aab54c2
 // @hydro-input kind=asm path=exe/exe.asm ver=1.0.0 blake3=cb11fdb9928d88dbb33e5445188711320af925c01ba3443caa2f61423600308d
 // @hydro-input kind=asm path=host_io.asm ver=0.0.0 blake3=db179e1f4605dbe7d489cb232f4df3bb212f1649411aba240d4b35bbeaa4bdba
 // @hydro-input kind=asm path=std/abi/linux.asm ver=1.0.0 blake3=130132037f3261b2e6d5262fcfbc3889c9f6a7a48b5c1727e78d2a2b0b136f74
 // @hydro-input kind=asm path=std/compress/deflate.asm ver=1.0.0 blake3=16c935687b53547d24bfe4bc9b273b8ec3a05d8821a9e9f5df9da35b25ba85af
-// @hydro-input kind=asm path=std/crypto/blake3.asm ver=1.0.0 blake3=2754ee386c81f40456c72aa3aa016f14e74f662803c29ea4f205c6366d6c0f4e
-// @hydro-input kind=asm path=std/crypto/ed25519.asm ver=1.0.0 blake3=993903b99aaa0d33af9d63510168df7c4626de2f8fe932dae03732f24e2d78a7
-// @hydro-input kind=asm path=std/crypto/fe25519.asm ver=1.0.0 blake3=f1f871f5c4a609040f98739b8d64c108a8e97da0af570a47dfa4e63c12985234
-// @hydro-input kind=asm path=std/crypto/sha512.asm ver=1.0.0 blake3=33b63b9b3ebfe908770c960fcf360e8303c03393f88f867da009a5b2b8ba6363
+// @hydro-input kind=asm path=std/crypto/blake3.asm ver=1.0.0 blake3=aca9b213df8cb639122092d946d54d1f2702c7c72c407fe4078d58fe5d6ca134
+// @hydro-input kind=asm path=std/crypto/ed25519.asm ver=1.0.0 blake3=9d97a29237c5a1eca80284e0fa4e49319133d80a166f430d19c5b6a2beb05b29
+// @hydro-input kind=asm path=std/crypto/fe25519.asm ver=1.0.0 blake3=b642e3131dad5d731bf7352f37d087b6a3c6a66d6865006f0a9c287d3f03ab8e
+// @hydro-input kind=asm path=std/crypto/sha512.asm ver=1.0.0 blake3=c330a69d81b069af0367621f562405ec0e1b448fa3900d9c79128f11428eb8df
 // @hydro-input kind=asm path=std/enc/codec.asm ver=1.0.0 blake3=2f81331ad9060f63d790cb1e2a501cff905f5846e617666b3fea2cc41ba6aa1f
-// @hydro-input kind=asm path=std/gfx/blit.asm ver=1.0.0 blake3=1ae2085474e6adaa3b72d65d270acd69e525884ef5a93e2cc4bfb4c55d1a55e0
+// @hydro-input kind=asm path=std/gfx/blit.asm ver=1.0.0 blake3=028d70e5b112ae5bba9ef8102e43eab1cfcc50bc358c873015b5c6186f26ebdf
 // @hydro-input kind=asm path=std/gfx/png.asm ver=1.0.0 blake3=7c2cace90717e871aad783673b60a63000ce7302427e246c302f980be409a4bc
 // @hydro-input kind=asm path=std/hash/crc32c.asm ver=1.0.0 blake3=bfc8a3740f7f317def37ab7d8f4777a8d148d827b01d76897543fe509ce4342e
 // @hydro-input kind=asm path=std/toml.asm ver=1.0.0 blake3=e828e2f8c281b49a724d2142835014482a887075c562d20a4d7d0acf2a8f3af7
-// @hydro-input kind=asm path=user/lib/gfx/blur_shadow.asm ver=0.0.0 blake3=2eb9bb42c428fee5727a0d53a4617cf72f134d6226c847fdc27272ac9fb88d21
-// @hydro-input kind=asm path=user/lib/gfx/color.asm ver=0.0.0 blake3=88e5d5078bf52fed8b46c583985ea821d07b67608d165fe8b3f6a44c9e9bd539
-// @hydro-input kind=asm path=user/lib/gfx/font.asm ver=0.0.0 blake3=34faa10490a8e286482044c35e29e247234a54261602f4d6b5c58bd9727f6200
+// @hydro-input kind=asm path=user/lib/gfx/blur_shadow.asm ver=0.0.0 blake3=e3ac5880a333d55ca19c534f2937d5b31ab8db14cdc3352361938ef82829a859
+// @hydro-input kind=asm path=user/lib/gfx/color.asm ver=0.0.0 blake3=8c1c1cbb85c101ab73bfa0b87293391f40f955ebdae12cf69acdd7c8d3857be6
+// @hydro-input kind=asm path=user/lib/gfx/font.asm ver=0.0.0 blake3=e3c5a82ec04157b7c41742209356b6ce3f018b1bd399b600828b9344a22a3415
 // @hydro-input kind=asm path=user/lib/gfx/math.asm ver=0.0.0 blake3=06535cec65054152e8645d41987e6302074632b601c580d33adbff3872dd6da3
 // @hydro-input kind=asm path=user/lib/gfx/motion.asm ver=0.0.0 blake3=53509cf421746ace410e17a41fa2b452b9f24dd21963e1bc7a0b4ab565e3d53d
-// @hydro-input kind=hydro path=user/lib/milotic/css.hydro ver=0.0.0 blake3=f43cfffc4d5c542713a0de23c058f7d4f626d20cd4b595af3210d7ca8fb5aa94
-// @hydro-input kind=hydro path=user/lib/milotic/types.hydro ver=0.0.0 blake3=dcffc9d9d270b663ff38285669c3a0c0aa6c15482b65cf4e1fb098140ae46042
-// @hydro-input kind=hydro path=user/lib/milotic/uiml.hydro ver=0.0.0 blake3=c65211dca0139f0a85332bc3a2a837c80494cd7f53128517eb0d44ef3225f000
-// @hydro-input kind=hydro path=user/tools/pack/core/app_bundle.hydro ver=0.0.0 blake3=c4abde0384bfa3abc6468012293ee5204a3cd14ac068f1b984d822145f76aff4
+// @hydro-input kind=hydro path=user/lib/milotic/css.hydro ver=0.0.0 blake3=3a3367077da4003d9320d7c3e83da4769eddd885a0420ef57c3156e864cd942d
+// @hydro-input kind=hydro path=user/lib/milotic/types.hydro ver=0.0.0 blake3=124f166819a9743290039d4ad7828009b6ebf4cd4b9f90df9b683a56f5c3583c
+// @hydro-input kind=hydro path=user/lib/milotic/uiml.hydro ver=0.0.0 blake3=9d82d99849f387b0b007dc4ba3f05e4b24f22d7114b99aae0284327313cebc52
+// @hydro-input kind=hydro path=user/tools/pack/core/app_bundle.hydro ver=0.0.0 blake3=8b6b14f7dcd98aa26f3d7b9312212e96f4a31318410b17d7362ef998a33176ee
 // @hydro-input kind=asm path=user/tools/pack/core/gex_bridge.asm ver=0.0.0 blake3=d7c49993f4ed3fde1b4ed75bb65c41bf798bccb157d6cea016061718a6951003
 // @hydro-input kind=hydro path=user/tools/pack/core/grd1.hydro ver=0.0.0 blake3=1005f02a2adbeb8d3e11be22e27c7ed4f82cf7bd2dba824ee0b56af49c78fb1b
-// @hydro-input kind=asm path=user/vex/vector.asm ver=0.0.0 blake3=6bc4714d9961e08b85fc8934ec81744999faac86757fb0e5f4c78c02babdf5ec
-// @hydro-input kind=asm path=user/vex/vector_parse.asm ver=0.0.0 blake3=0801a12dbd2c6f6303135ad32cb560522d961b9d7b748829bdf5d58fc70da3d3
-// @hydro-input kind=asm path=user/vex/vector_rast.asm ver=0.0.0 blake3=6bdde931aa1f915f9e3929d9d1e04e513cc10ad45b60630f1b36e9044e945ca7
+// @hydro-input kind=asm path=user/vex/vector.asm ver=0.0.0 blake3=86df64f639dfd035da4bbe09e4abc6c85c5f0a3d7ffd088b45395fc4b465254c
+// @hydro-input kind=asm path=user/vex/vector_parse.asm ver=0.0.0 blake3=a2e69431b644940a06e68d93f03fe8913ea3595a539bc68742bc4cef4019afcd
+// @hydro-input kind=asm path=user/vex/vector_rast.asm ver=0.0.0 blake3=9582b05cea9ad2b947be4ceb2369e3257516b5512596e0b8b4e6b1a5dda05469
 // @hydro-provenance-end

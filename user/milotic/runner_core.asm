@@ -28418,8 +28418,8 @@ _hstr_33716:
 end
 // @hydro-provenance v1
 // @hydro-tool ver=0.1.0 commit=dev blake3=d9e24c3fe22b5a2cd8949d4e905677b3c94edb9b5f4b4eb693619ac75e0aa362 target=portable
-// @hydro-input kind=asm path=audio_codecs.asm ver=0.0.0 blake3=6efafebc4a083ab25a5f78e182fad1171773e0bbc091db798f46ed8dec772f14
-// @hydro-input kind=hydro path=audio_engine.hydro ver=0.0.0 blake3=65a1841ed5236d088c62f8ac75670fa3985a1abd9f5be5f95f0137eb5de57de7
+// @hydro-input kind=asm path=audio_codecs.asm ver=0.0.0 blake3=4acddf3f816e6c172a48201ff4b7a121b9210297dc02c582990024c2ee7565ed
+// @hydro-input kind=hydro path=audio_engine.hydro ver=0.0.0 blake3=ea13b15bf6503239977459b6289aac8104c30ba670bf61a5207631ed5e7cf52a
 // @hydro-input kind=asm path=kahlua/comp.asm ver=0.0.0 blake3=6a1c18e47b80a43d0836a5ab0fa61634aab14d4c1f18e5118505201f4835407c
 // @hydro-input kind=asm path=kahlua/core.asm ver=0.0.0 blake3=e6741f5842db46f8642e43f60222ca930d48eb3b9f6e45dd085e540b3cf69445
 // @hydro-input kind=asm path=kahlua/jit_rt.asm ver=0.0.0 blake3=8abee69d5482d2ba19fd70dca885ebfc4ceff0960052e3d898228e05a9d34750

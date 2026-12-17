@@ -40,6 +40,8 @@ import "std/audio/audio.asm" as audio
 
 WORKSPACE_BYTES  = 1048576
 OUT_SAMPLE_RATE  = 48000
+MAX_SAMPLE_RATE  = 384000
+MAX_OUT_SECS     = 384307168202282
 MAX_CHANNELS     = 8
 CHUNK_FRAMES     = 512
 
@@ -463,10 +465,15 @@ region text, align=16
                     goto .done
                 end
 
-                // Adversarial validation: reject sample_rate == 0, channels == 0, or channels > 8
+                // Adversarial validation: reject sample_rate == 0 / > 384 kHz, channels == 0 / > 8
                 sr:32 = mem32[ws + CodecWorkspace.info + at.StreamInfo.format + at.AudioFormat.sample_rate]
                 nch:32 = mem32[ws + CodecWorkspace.info + at.StreamInfo.format + at.AudioFormat.channels]
                 if sr:32 == 0 then
+                    r0 = 0
+                    goto .done
+                end
+                movi @t0, MAX_SAMPLE_RATE
+                if sr:32 >u t0:32 then
                     r0 = 0
                     goto .done
                 end
@@ -530,22 +537,29 @@ region text, align=16
                     mem64[ws + CodecWorkspace.total_out_frames] = t0
                 else
                     // out = (total_src / sr) * 48000 + ((total_src % sr) * 48000) / sr
+                    // Guard against u64 overflow on crafted huge 64-bit granule_pos / ds64 headers
                     a0 := t0
                     a1:32 := sr:32
                     invoke _udivmod64
                     // r0 = quot, r1 = rem
-                    movi @t0, OUT_SAMPLE_RATE
-                    r0 *= t0
-                    dptr := r0        // reuse dptr for quot * 48000
-                    a0 := r1
-                    a0 *= t0
-                    a1:32 := sr:32
-                    invoke _udivmod64
-                    dptr += r0
-                    if dptr == 0 then
-                        dptr = 1
+                    movi @t1, MAX_OUT_SECS
+                    if r0 >=u t1 then
+                        dptr = 0
+                        mem64[ws + CodecWorkspace.total_out_frames] = dptr
+                    else
+                        movi @t0, OUT_SAMPLE_RATE
+                        r0 *= t0
+                        dptr := r0        // reuse dptr for quot * 48000
+                        a0 := r1
+                        a0 *= t0
+                        a1:32 := sr:32
+                        invoke _udivmod64
+                        dptr += r0
+                        if dptr == 0 then
+                            dptr = 1
+                        end
+                        mem64[ws + CodecWorkspace.total_out_frames] = dptr
                     end
-                    mem64[ws + CodecWorkspace.total_out_frames] = dptr
                 end
 
                 mem32[ws + CodecWorkspace.src_rate] = sr:32
@@ -638,9 +652,14 @@ region text, align=16
                 pos_ms := r0      // reuse pos_ms for secs
                 out_f := r1       // reuse out_f for rem_ms
 
-                // Guard secs * sr against u64 overflow: max_secs = 0x7FFFFFFFFFFFFFFF / sr
+                // Guard secs * sr AND (src_f / sr) * 48000 against u64 overflow:
+                // cap divisor = max(sr, 48000) so both source and 48 kHz output stay <= i64::MAX
                 movi @a0, 0x7FFFFFFFFFFFFFFF
+                movi @t0, OUT_SAMPLE_RATE
                 a1 := sr
+                if a1 <u t0 then
+                    a1 := t0
+                end
                 invoke _udivmod64
                 if pos_ms >=u r0 then
                     t0 = mem64[ws + CodecWorkspace.total_src_frames]
@@ -685,12 +704,7 @@ region text, align=16
                     end
                 end
 
-                // Seek decoder & reset staging + resampler
-                a0 := ws
-                a0 += CodecWorkspace.dec
-                a1 := src_f
-                invoke audio.seek
-
+                // Reset staging & resampler before seeking
                 t0 = 0
                 mem32[ws + CodecWorkspace.stereo_off] = t0:32
                 mem32[ws + CodecWorkspace.stereo_len] = t0:32
@@ -703,13 +717,25 @@ region text, align=16
                     invoke rs.reset
                 end
 
-                // Mark EOF immediately if seek landed at or past known end
+                // If seek landed at or past known end, mark EOF cleanly without calling decoder seek out-of-bounds
                 t0 = mem64[ws + CodecWorkspace.total_src_frames]
                 if t0 >u 0 then
                     if src_f >=u t0 then
                         t1 = 1
                         mem32[ws + CodecWorkspace.eof] = t1:32
+                        r0 := out_f
+                        goto .done
                     end
+                end
+
+                // In-bounds seek: invoke decoder & propagate failure as ~0
+                a0 := ws
+                a0 += CodecWorkspace.dec
+                a1 := src_f
+                invoke audio.seek
+                if r0 ~= at.Status.OK then
+                    movi @r0, 0xFFFFFFFFFFFFFFFF
+                    goto .done
                 end
 
                 r0 := out_f
