@@ -53,24 +53,6 @@ region text
         out_bytes(fd, s, cstr_len(s))
     end
 
-    function divmod10_u64(v: u64): (u64, u64)
-        local n: u64 = v
-        local q: u64 = 0
-        local r: u64 = 0
-        local i: u32 = 64
-        while i > 0 do
-            i -= 1
-            r = (r << 1) | ((n >> 63) & 1)
-            n = n << 1
-            q = q << 1
-            if r >= 10 then
-                r -= 10
-                q = q | 1
-            end
-        end
-        return q, r
-    end
-
     function out_u64(fd: u64, v: u64)
         local buf: [32]u8
         local pos: u64 = 32
@@ -80,7 +62,7 @@ region text
             buf[pos] = 48
         else
             while cur > 0 do
-                local q, r = divmod10_u64(cur)
+                local q, r = divmod_u64(cur, 10)
                 pos -= 1
                 buf[pos] = (48 + r) as u8
                 cur = q
@@ -126,15 +108,7 @@ region text
 
     function out_elapsed_ms(fd: u64, dt_ns: u64)
         // Print milliseconds with 1 decimal digit (dt_tenths = dt_ns / 100_000)
-        // Use shift-subtract via divmod10_u64 chain to stay 100% portable without hardware div
-        local cur: u64 = dt_ns
-        local i: u32 = 0
-        while i < 5 do
-            local q, _ = divmod10_u64(cur)
-            cur = q
-            i += 1
-        end
-        local ms, tenths = divmod10_u64(cur)
+        local ms, tenths = divmod_u64(dt_ns / 100000, 10)
         out_u64(fd, ms)
         out_cstr(fd, ".")
         out_u64(fd, tenths)

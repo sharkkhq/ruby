@@ -454,10 +454,6 @@ region text
     // Deterministic PRNG (SplitMix64 seeder + xoshiro256**)
     // ========================================================================
 
-    function rotl64(x: u64, k: u64): u64
-        return (x << k) | (x >> (64 - k))
-    end
-
     function splitmix64_next(state: *u64): u64
         local z: u64 = state[0] + 0x9E3779B97F4A7C15
         state[0] = z
@@ -475,14 +471,14 @@ region text
     end
 
     function rng_next(rng: *Xoshiro256): u64
-        local result: u64 = rotl64(rng.s1 * 5, 7) * 9
+        local result: u64 = rol64(rng.s1 * 5, 7) * 9
         local t: u64 = rng.s1 << 17
         rng.s2 = rng.s2 ^ rng.s0
         rng.s3 = rng.s3 ^ rng.s1
         rng.s1 = rng.s1 ^ rng.s2
         rng.s0 = rng.s0 ^ rng.s3
         rng.s2 = rng.s2 ^ t
-        rng.s3 = rotl64(rng.s3, 45)
+        rng.s3 = rol64(rng.s3, 45)
         return result
     end
 

@@ -152,19 +152,9 @@ region text
 
     // ---- Portable Arithmetic & Formatting Helpers ----
 
-    // Unsigned integer division by 10 (portable, zero-dependency; also used by agent.asm)
+    // Unsigned integer division by 10 (exported for agent.asm)
     export function udiv10(n: u64): u64
-        local q: u64 = (n >> 1) + (n >> 2)
-        q = q + (q >> 4)
-        q = q + (q >> 8)
-        q = q + (q >> 16)
-        q = q + (q >> 32)
-        q = q >> 3
-        local r: u64 = n - (((q << 2) + q) << 1)
-        if r >= 10 then
-            q += 1
-        end
-        return q
+        return n / 10
     end
 
     namespace fmt
@@ -177,8 +167,7 @@ region text
             local start: u64 = pos
             local p: u64 = pos
             while tmp > 0 do
-                local q: u64 = udiv10(tmp)
-                local rem: u64 = tmp - (q * 10)
+                local q, rem = divmod_u64(tmp, 10)
                 p = jutil.buf_push_byte(dst, p, cap, ('0' + rem) as u8)
                 tmp = q
             end

@@ -516,7 +516,7 @@ def run_doctor() -> int:
     else:
         print("  [INFO] DEFOGGER_WB     = not found (optional; build ../sapphire)")
 
-    kahlua = ROOT / "user" / "kahlua" / "kahlua" / "kahlua_lib.asm"
+    kahlua = ROOT / "user" / "kahlua" / "kahlua" / "lib.asm"
     if kahlua.is_file():
         print(f"  [OK  ] submodule       = user/kahlua initialized")
     else:

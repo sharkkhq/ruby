@@ -119,25 +119,6 @@ region text
         end
     end
 
-    function divmod_u64(v: u64, d: u64): (u64, u64)
-        if d == 0 then return 0, 0 end
-        local n: u64 = v
-        local q: u64 = 0
-        local r: u64 = 0
-        local i: u32 = 64
-        while i > 0 do
-            i -= 1
-            r = (r << 1) | ((n >> 63) & 1)
-            n = n << 1
-            q = q << 1
-            if r >= d then
-                r -= d
-                q = q | 1
-            end
-        end
-        return q, r
-    end
-
     function out_u64(fd: u64, v: u64)
         local buf: [32]u8
         local pos: u64 = 32
@@ -1148,8 +1129,7 @@ region text
         local tenths: u64 = 0
         if total > 0 then
             local num: u64 = (part * 1000) + (total >> 1)
-            local q, _ = divmod_u64(num, total)
-            tenths = q
+            tenths = num / total
         end
         local whole, frac = divmod_u64(tenths, 10)
         out_u64_width(fd, whole, 2)

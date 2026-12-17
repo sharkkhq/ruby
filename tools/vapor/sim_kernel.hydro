@@ -319,19 +319,15 @@ region text
         r.s3 = splitmix64(x)
     end
 
-    function rotl64(x: u64, k: u64): u64
-        return (x << k) | (x >> (64 - k))
-    end
-
     export function rng_next(r: *Rng): u64
-        local res: u64 = rotl64(r.s1 * 5, 7) * 9
+        local res: u64 = rol64(r.s1 * 5, 7) * 9
         local t: u64 = r.s1 << 17
         r.s2 = r.s2 ^ r.s0
         r.s3 = r.s3 ^ r.s1
         r.s1 = r.s1 ^ r.s2
         r.s0 = r.s0 ^ r.s3
         r.s2 = r.s2 ^ t
-        r.s3 = rotl64(r.s3, 45)
+        r.s3 = rol64(r.s3, 45)
         return res
     end
 
