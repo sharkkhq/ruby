@@ -1,12 +1,15 @@
 // user/milotic/audio_engine.hydro — Freestanding 48 kHz Stereo PCM Audio Engine
-// Zero heap allocations, zero FP/SIMD (`--no-simd`), dual-arch (`sysv_x64` + `aapcs64`).
+// Zero heap allocations, dual-arch (`sysv_x64` + `aapcs64`).
 // Provides:
 //   - 8 distinct polyphonic synth tracks (bass + 3-note chord pad + lead/arp + kick/snare/hat)
-//   - Strict overflow-safe RIFF/WAVE PCM decoder (8/16-bit, mono/stereo, 8..192 kHz -> 48 kHz)
+//   - Multi-codec file playback via Sapphire std/audio/ (WAV, AIFF, AU, ADPCM, QOA, FLAC, MP3, Ogg Vorbis, Opus)
 //   - Smoothed 16-band spectrum levels `bars[0..15]` (0..100, zeroed when paused/stopped)
+
+import "user/milotic/audio_codecs.asm" as codecs
 
 export const MODE_STOPPED: u32  = 0
 export const MODE_SYNTH: u32    = 1
+export const MODE_FILE: u32     = 2
 export const MODE_WAV: u32      = 2
 
 export const SAMPLE_RATE: u32   = 48000
@@ -55,23 +58,17 @@ export struct AudioEngine
     env_sub_rem:        u32             // frames until next 64-frame envelope/spectrum tick
     voices:             [5]SynthVoice   // 0=bass, 1=pad0, 2=pad1, 3=pad2, 4=lead/arp
 
-    // WAV decoder state (strict bounds-checked, zero-copy RO VMO pointer)
-    wav_ptr:            *const u8
-    wav_len:            u64
-    wav_data_off:       u64
-    wav_data_bytes:     u64
-    wav_rate:           u32
-    wav_ch:             u32
-    wav_bits:           u32
-    wav_block_align:    u32
-    wav_pos_q32:        u64
-    wav_step_q32:       u64
+    // Multi-codec decoder bridge state (lazily mapped 1 MiB CodecWorkspace)
+    codec_ws:           *u8
+    codec_id:           u32             // std/audio/types.asm CodecId (0 for stopped/synth)
+    src_rate:           u32             // source sample rate in Hz (48000 for synth)
+    src_channels:       u32             // source channel count (2 for synth)
 
-    // WAV 4-band integer filter states for spectrum analysis
-    wav_lp0:            i32
-    wav_lp1:            i32
-    wav_lp2:            i32
-    wav_prev:           i32
+    // 4-band integer filter states for decoded PCM spectrum analysis
+    spec_lp0:           i32
+    spec_lp1:           i32
+    spec_lp2:           i32
+    spec_prev:          i32
 
     // Smoothed 16-band spectrum levels (0..100; zeroed when paused/stopped)
     bars_q8:            [16]u16
@@ -215,10 +212,10 @@ region text
         eng.hat_env = 0
         eng.env_sub_rem = 64
         eng.lfsr = 0xACE1
-        eng.wav_lp0 = 0
-        eng.wav_lp1 = 0
-        eng.wav_lp2 = 0
-        eng.wav_prev = 0
+        eng.spec_lp0 = 0
+        eng.spec_lp1 = 0
+        eng.spec_lp2 = 0
+        eng.spec_prev = 0
     end
 
     function ensure_init(eng: *AudioEngine)
@@ -238,16 +235,10 @@ region text
         eng.volume_pct = 80
         eng.pos_frames = 0
         eng.dur_frames = 0
-        eng.wav_ptr = 0 as *const u8
-        eng.wav_len = 0
-        eng.wav_data_off = 0
-        eng.wav_data_bytes = 0
-        eng.wav_rate = 0
-        eng.wav_ch = 0
-        eng.wav_bits = 0
-        eng.wav_block_align = 0
-        eng.wav_pos_q32 = 0
-        eng.wav_step_q32 = 0
+        eng.codec_ws = 0 as *u8
+        eng.codec_id = 0
+        eng.src_rate = 0
+        eng.src_channels = 0
         clear_voices(eng)
         clear_bars(eng)
         init_tables(eng)
@@ -688,118 +679,34 @@ region text
     end
 
     // ========================================================================
-    // Strict Overflow-Safe RIFF/WAVE Parser (PCM 8/16-bit, 1/2 ch, 8..192 kHz)
+    // Multi-Codec File Playback Bridge (WAV/AIFF/AU/QOA/FLAC/MP3/Vorbis/Opus)
     // ========================================================================
 
-    function read_le16(p: *const u8, off: u64): u32
-        return (p[off] as u32) | ((p[off + 1] as u32) << 8)
-    end
-
-    function read_le32(p: *const u8, off: u64): u32
-        return (p[off] as u32) |
-               ((p[off + 1] as u32) << 8) |
-               ((p[off + 2] as u32) << 16) |
-               ((p[off + 3] as u32) << 24)
-    end
-
-    export function load_wav(eng: *AudioEngine, buf_ptr: *const u8, buf_len: u64): u32
+    export function attach_opened_file(eng: *AudioEngine, ws: *u8)
         ensure_init(eng)
-        if (buf_ptr as u64) == 0 or buf_len < 12 then
-            return 0
-        end
-        // Verify "RIFF" (0x46464952) and "WAVE" (0x45564157)
-        if read_le32(buf_ptr, 0) ~= 0x46464952 then
-            return 0
-        end
-        if read_le32(buf_ptr, 8) ~= 0x45564157 then
-            return 0
-        end
-
-        local has_fmt: u32 = 0
-        local has_data: u32 = 0
-        local wav_rate: u32 = 0
-        local wav_ch: u32 = 0
-        local wav_bits: u32 = 0
-        local wav_align: u32 = 0
-        local data_off: u64 = 0
-        local data_bytes: u64 = 0
-
-        local off: u64 = 12
-        while off <= buf_len and (buf_len - off) >= 8 do
-            local cid: u32 = read_le32(buf_ptr, off)
-            local csz: u64 = read_le32(buf_ptr, off + 4) as u64
-            local payload_off: u64 = off + 8
-            if csz > (buf_len - payload_off) then
-                break
-            end
-
-            if cid == 0x20746D66 then
-                // "fmt " chunk
-                if csz < 16 then
-                    return 0
-                end
-                local audio_fmt: u32 = read_le16(buf_ptr, payload_off)
-                local ch: u32 = read_le16(buf_ptr, payload_off + 2)
-                local rate: u32 = read_le32(buf_ptr, payload_off + 4)
-                local align: u32 = read_le16(buf_ptr, payload_off + 12)
-                local bits: u32 = read_le16(buf_ptr, payload_off + 14)
-
-                if audio_fmt ~= 1 then return 0 end
-                if ch ~= 1 and ch ~= 2 then return 0 end
-                if rate < 8000 or rate > 192000 then return 0 end
-                if bits ~= 8 and bits ~= 16 then return 0 end
-                local min_align: u32 = ch * (bits >> 3)
-                if align < min_align then return 0 end
-
-                wav_rate = rate
-                wav_ch = ch
-                wav_bits = bits
-                wav_align = align
-                has_fmt = 1
-            elseif cid == 0x61746164 then
-                // "data" chunk
-                data_off = payload_off
-                data_bytes = csz
-                has_data = 1
-            end
-
-            local rem: u64 = buf_len - payload_off
-            local padded: u64 = csz
-            if (padded & 1) ~= 0 and padded < rem then
-                padded = padded + 1
-            end
-            off = payload_off + padded
-        end
-
-        if has_fmt == 0 or has_data == 0 or data_bytes < (wav_align as u64) then
-            return 0
-        end
-
-        local src_frames: u64 = data_bytes / (wav_align as u64)
-        local step_q32: u64 = ((wav_rate as u64) << 32) / (SAMPLE_RATE as u64)
-        // Overflow-safe duration in 48 kHz frames
-        local rate64: u64 = wav_rate as u64
-        local dur: u64 = (src_frames / rate64) * (SAMPLE_RATE as u64) + (((src_frames % rate64) * (SAMPLE_RATE as u64)) / rate64)
-        if dur == 0 then
-            return 0
-        end
-
+        local fields: [4]u64
+        codecs.codecs_info(ws as *const u8, &fields[0])
         clear_voices(eng)
         clear_bars(eng)
-        eng.mode = MODE_WAV
+        eng.mode = MODE_FILE
         eng.playing = 1
+        eng.codec_ws = ws
+        eng.codec_id = fields[0] as u32
+        eng.src_rate = fields[1] as u32
+        eng.src_channels = fields[2] as u32
         eng.pos_frames = 0
-        eng.dur_frames = dur
-        eng.wav_ptr = buf_ptr
-        eng.wav_len = buf_len
-        eng.wav_data_off = data_off
-        eng.wav_data_bytes = data_bytes
-        eng.wav_rate = wav_rate
-        eng.wav_ch = wav_ch
-        eng.wav_bits = wav_bits
-        eng.wav_block_align = wav_align
-        eng.wav_pos_q32 = 0
-        eng.wav_step_q32 = step_q32
+        eng.dur_frames = fields[3]
+    end
+
+    export function open_file(eng: *AudioEngine, ws: *u8, buf_ptr: *const u8, buf_len: u64): u32
+        ensure_init(eng)
+        if (ws as u64) == 0 or (buf_ptr as u64) == 0 or buf_len < 12 then
+            return 0
+        end
+        if codecs.codecs_open(ws, buf_ptr, buf_len) == 0 then
+            return 0
+        end
+        attach_opened_file(eng, ws)
         return 1
     end
 
@@ -809,16 +716,26 @@ region text
 
     export function seek_ms(eng: *AudioEngine, pos_ms: u64)
         ensure_init(eng)
-        if eng.mode == MODE_STOPPED or eng.dur_frames == 0 then
+        if eng.mode == MODE_STOPPED then
             return
         end
-        local target: u64 = (pos_ms / 1000) * (SAMPLE_RATE as u64) + (((pos_ms % 1000) * (SAMPLE_RATE as u64)) / 1000)
-        if target > eng.dur_frames then
-            target = eng.dur_frames
-        end
-        eng.pos_frames = target
 
         if eng.mode == MODE_SYNTH then
+            if eng.dur_frames == 0 then
+                return
+            end
+            local sr64: u64 = SAMPLE_RATE as u64
+            local secs: u64 = pos_ms / 1000
+            local rem_ms: u64 = pos_ms % 1000
+            local max_secs: u64 = (0x7FFFFFFFFFFFFFFF as u64) / sr64
+            local target: u64 = eng.dur_frames
+            if secs < max_secs then
+                target = secs * sr64 + (rem_ms * sr64) / 1000
+                if target > eng.dur_frames then
+                    target = eng.dur_frames
+                end
+            end
+            eng.pos_frames = target
             local sps: u64 = eng.samples_per_step as u64
             if sps == 0 then sps = 6000 end
             local step_total: u64 = target / sps
@@ -827,16 +744,22 @@ region text
             eng.step_frames_rem = (sps - step_off) as u32
             clear_voices(eng)
             trigger_synth_step(eng)
-        elseif eng.mode == MODE_WAV then
-            local rate64: u64 = eng.wav_rate as u64
-            local sr64: u64 = SAMPLE_RATE as u64
-            local src_f: u64 = (target / sr64) * rate64 + (((target % sr64) * rate64) / sr64)
-            eng.wav_pos_q32 = src_f << 32
+        elseif eng.mode == MODE_FILE then
+            if (eng.codec_ws as u64) ~= 0 then
+                eng.pos_frames = codecs.codecs_seek_ms(eng.codec_ws, pos_ms)
+            end
+            eng.spec_lp0 = 0
+            eng.spec_lp1 = 0
+            eng.spec_lp2 = 0
+            eng.spec_prev = 0
         end
     end
 
     export function play_synth(eng: *AudioEngine, track_id: u32, start_ms: u64): u32
         ensure_init(eng)
+        if (eng.codec_ws as u64) ~= 0 then
+            codecs.codecs_close(eng.codec_ws)
+        end
         local tid: u32 = track_id & 7
         local bpm: u32 = track_bpm(tid)
         // 16th-note frames = (48000 * 60) / (bpm * 4) = 720000 / bpm
@@ -847,6 +770,9 @@ region text
         eng.mode = MODE_SYNTH
         eng.playing = 1
         eng.track_id = tid
+        eng.codec_id = 0
+        eng.src_rate = SAMPLE_RATE
+        eng.src_channels = 2
         eng.bpm = bpm
         eng.timbre = track_timbre(tid)
         eng.samples_per_step = sps
@@ -869,17 +795,22 @@ region text
     end
 
     export function resume(eng: *AudioEngine)
-        if eng.mode ~= MODE_STOPPED and eng.pos_frames < eng.dur_frames then
+        if eng.mode ~= MODE_STOPPED and (eng.dur_frames == 0 or eng.pos_frames < eng.dur_frames) then
             eng.playing = 1
         end
     end
 
     export function stop(eng: *AudioEngine)
+        if (eng.codec_ws as u64) ~= 0 then
+            codecs.codecs_close(eng.codec_ws)
+        end
         eng.mode = MODE_STOPPED
         eng.playing = 0
+        eng.codec_id = 0
+        eng.src_rate = 0
+        eng.src_channels = 0
         eng.pos_frames = 0
         eng.dur_frames = 0
-        eng.wav_pos_q32 = 0
         clear_voices(eng)
         clear_bars(eng)
     end
@@ -905,36 +836,6 @@ region text
     function abs_i32(v: i32): u32
         if v < 0 then return (-v) as u32 end
         return v as u32
-    end
-
-    function read_wav_frame(eng: *const AudioEngine, src_frame: u64): (i32, i32)
-        local align: u64 = eng.wav_block_align as u64
-        local byte_off: u64 = src_frame * align
-        if byte_off + align > eng.wav_data_bytes then
-            return 0, 0
-        end
-        local off: u64 = eng.wav_data_off + byte_off
-        if off + align > eng.wav_len then
-            return 0, 0
-        end
-        local p: *const u8 = eng.wav_ptr
-        if eng.wav_bits == 16 then
-            local l16: i16 = read_le16(p, off) as i16
-            local l: i32 = l16 as i32
-            if eng.wav_ch == 2 then
-                local r16: i16 = read_le16(p, off + 2) as i16
-                return l, r16 as i32
-            end
-            return l, l
-        else
-            // 8-bit unsigned PCM [0..255] -> signed S16
-            local l8: i32 = ((p[off] as i32) - 128) << 8
-            if eng.wav_ch == 2 then
-                local r8: i32 = ((p[off + 1] as i32) - 128) << 8
-                return l8, r8
-            end
-            return l8, l8
-        end
     end
 
     function render_synth_frames(eng: *AudioEngine, dst_s16: *i16, nframes: u32)
@@ -1104,106 +1005,47 @@ region text
         end
     end
 
-    function render_wav_frames(eng: *AudioEngine, dst_s16: *i16, nframes: u32)
-        local vol: i32 = eng.volume_pct as i32
-        local headless: bool = (dst_s16 as u64) == 0
+    function update_pcm_spectrum(eng: *AudioEngine, pcm_s16: *const i16, nframes: u32)
         local e_sub: u64 = 0
         local e_low: u64 = 0
         local e_mid: u64 = 0
         local e_hi: u64 = 0
         local cnt: u32 = 0
 
-        local lp0: i32 = eng.wav_lp0
-        local lp1: i32 = eng.wav_lp1
-        local lp2: i32 = eng.wav_lp2
-        local prev: i32 = eng.wav_prev
+        local lp0: i32 = eng.spec_lp0
+        local lp1: i32 = eng.spec_lp1
+        local lp2: i32 = eng.spec_lp2
+        local prev: i32 = eng.spec_prev
 
         local i: u32 = 0
         while i < nframes do
-            if eng.playing == 0 or eng.pos_frames >= eng.dur_frames then
-                eng.playing = 0
-                clear_bars(eng)
-                if not headless then
-                    while i < nframes do
-                        local out_idx: u64 = (i as u64) << 1
-                        dst_s16[out_idx] = 0
-                        dst_s16[out_idx + 1] = 0
-                        i = i + 1
-                    end
-                end
-                return
-            end
-
-            if headless then
-                // Subsample every 16 frames in headless mode to minimize CPU while keeping accurate spectrum
-                local step_n: u32 = 16
-                if step_n > (nframes - i) then step_n = nframes - i end
-                if (eng.pos_frames + (step_n as u64)) > eng.dur_frames then
-                    step_n = (eng.dur_frames - eng.pos_frames) as u32
-                end
-                local sf: u64 = eng.wav_pos_q32 >> 32
-                local l, r = read_wav_frame(eng, sf)
-                local m: i32 = (l + r) >> 1
-                lp0 = lp0 + ((m - lp0) >> 4)
-                lp1 = lp1 + ((m - lp1) >> 2)
-                lp2 = lp2 + ((m - lp2) >> 1)
-                e_sub = e_sub + (abs_i32(lp0) as u64)
-                e_low = e_low + (abs_i32(lp1 - lp0) as u64)
-                e_mid = e_mid + (abs_i32(lp2 - lp1) as u64)
-                e_hi  = e_hi  + (abs_i32(m - prev) as u64)
-                prev = m
-                cnt = cnt + 1
-
-                eng.wav_pos_q32 = eng.wav_pos_q32 + (eng.wav_step_q32 * (step_n as u64))
-                eng.pos_frames = eng.pos_frames + (step_n as u64)
-                i = i + step_n
-            else
-                local sf: u64 = eng.wav_pos_q32 >> 32
-                local l, r = read_wav_frame(eng, sf)
-                local m: i32 = (l + r) >> 1
-
-                // 4-band integer energy split (sub, low-mid, upper-mid, treble)
-                if (i & 3) == 0 then
-                    lp0 = lp0 + ((m - lp0) >> 5)
-                    lp1 = lp1 + ((m - lp1) >> 3)
-                    lp2 = lp2 + ((m - lp2) >> 1)
-                    e_sub = e_sub + (abs_i32(lp0) as u64)
-                    e_low = e_low + (abs_i32(lp1 - lp0) as u64)
-                    e_mid = e_mid + (abs_i32(lp2 - lp1) as u64)
-                    e_hi  = e_hi  + (abs_i32(m - prev) as u64)
-                    prev = m
-                    cnt = cnt + 1
-                end
-
-                l = (l * vol) / 100
-                r = (r * vol) / 100
-                local out_idx: u64 = (i as u64) << 1
-                dst_s16[out_idx] = clamp_s16(l)
-                dst_s16[out_idx + 1] = clamp_s16(r)
-
-                eng.wav_pos_q32 = eng.wav_pos_q32 + eng.wav_step_q32
-                eng.pos_frames = eng.pos_frames + 1
-                i = i + 1
-            end
+            local idx: u64 = (i as u64) << 1
+            local l: i32 = pcm_s16[idx] as i32
+            local r: i32 = pcm_s16[idx + 1] as i32
+            local m: i32 = (l + r) >> 1
+            lp0 = lp0 + ((m - lp0) >> 5)
+            lp1 = lp1 + ((m - lp1) >> 3)
+            lp2 = lp2 + ((m - lp2) >> 1)
+            e_sub = e_sub + (abs_i32(lp0) as u64)
+            e_low = e_low + (abs_i32(lp1 - lp0) as u64)
+            e_mid = e_mid + (abs_i32(lp2 - lp1) as u64)
+            e_hi  = e_hi  + (abs_i32(m - prev) as u64)
+            prev = m
+            cnt = cnt + 1
+            i = i + 4
         end
 
-        eng.wav_lp0 = lp0
-        eng.wav_lp1 = lp1
-        eng.wav_lp2 = lp2
-        eng.wav_prev = prev
-
-        if eng.pos_frames >= eng.dur_frames then
-            eng.playing = 0
-            clear_bars(eng)
-            return
-        end
+        eng.spec_lp0 = lp0
+        eng.spec_lp1 = lp1
+        eng.spec_lp2 = lp2
+        eng.spec_prev = prev
 
         if cnt > 0 then
             local c64: u64 = cnt as u64
-            local b0: u32 = (((e_sub / c64) * (vol as u64)) / 14000) as u32
-            local b1: u32 = (((e_low / c64) * (vol as u64)) / 11000) as u32
-            local b2: u32 = (((e_mid / c64) * (vol as u64)) / 9000) as u32
-            local b3: u32 = (((e_hi  / c64) * (vol as u64)) / 8000) as u32
+            local b0: u32 = (((e_sub / c64) * 100) / 14000) as u32
+            local b1: u32 = (((e_low / c64) * 100) / 11000) as u32
+            local b2: u32 = (((e_mid / c64) * 100) / 9000) as u32
+            local b3: u32 = (((e_hi  / c64) * 100) / 8000) as u32
             if b0 > 100 then b0 = 100 end
             if b1 > 100 then b1 = 100 end
             if b2 > 100 then b2 = 100 end
@@ -1230,6 +1072,62 @@ region text
         end
     end
 
+    function render_file_frames(eng: *AudioEngine, dst_s16: *i16, nframes: u32)
+        if (eng.codec_ws as u64) == 0 then
+            eng.playing = 0
+            clear_bars(eng)
+            if (dst_s16 as u64) ~= 0 then
+                for i in 0 ..< nframes do
+                    local idx: u64 = (i as u64) << 1
+                    dst_s16[idx] = 0
+                    dst_s16[idx + 1] = 0
+                end
+            end
+            return
+        end
+
+        if (dst_s16 as u64) == 0 then
+            // Headless fallback: decode in 256-frame chunks to advance playhead, detect EOF, and drive bars[0..15]
+            local tmp: [512]i16
+            local rem: u32 = nframes
+            while rem > 0 and eng.playing ~= 0 do
+                local chunk: u32 = 256
+                if chunk > rem then chunk = rem end
+                local got: u32 = codecs.codecs_read_i16(eng.codec_ws, &tmp[0], chunk, eng.volume_pct)
+                if got > 0 then
+                    eng.pos_frames = eng.pos_frames + (got as u64)
+                    update_pcm_spectrum(eng, &tmp[0], got)
+                end
+                if got < chunk then
+                    eng.playing = 0
+                    clear_bars(eng)
+                    break
+                end
+                rem = rem - got
+            end
+            return
+        end
+
+        // Hardware PCM ring / host test path
+        local got: u32 = codecs.codecs_read_i16(eng.codec_ws, dst_s16, nframes, eng.volume_pct)
+        if got > 0 then
+            eng.pos_frames = eng.pos_frames + (got as u64)
+            update_pcm_spectrum(eng, dst_s16, got)
+        end
+        if got < nframes then
+            // Zero-fill EOF tail cleanly and disarm playback (0% idle CPU)
+            local i: u32 = got
+            while i < nframes do
+                local idx: u64 = (i as u64) << 1
+                dst_s16[idx] = 0
+                dst_s16[idx + 1] = 0
+                i = i + 1
+            end
+            eng.playing = 0
+            clear_bars(eng)
+        end
+    end
+
     export function render_frames(eng: *AudioEngine, dst_s16: *i16, nframes: u32)
         if nframes == 0 then return end
         ensure_init(eng)
@@ -1247,8 +1145,8 @@ region text
 
         if eng.mode == MODE_SYNTH then
             render_synth_frames(eng, dst_s16, nframes)
-        elseif eng.mode == MODE_WAV then
-            render_wav_frames(eng, dst_s16, nframes)
+        elseif eng.mode == MODE_FILE then
+            render_file_frames(eng, dst_s16, nframes)
         end
     end
 

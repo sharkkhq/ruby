@@ -61,7 +61,7 @@ local C = {
         { id = "chill",     label = "Chill & Ambient",     icon = "emblem-music-symbolic",     palette = { "#262A34", "#E8ECF4", "#64BAFF", "#2AA198", "#9BDB4D" } },
         { id = "synthwave", label = "Synthwave & Electro", icon = "playlist-symbolic",         palette = { "#1E1B3A", "#F4E8FF", "#A56DE2", "#ED5353", "#64BAFF" } },
         { id = "chiptune",  label = "Chiptune Arcade",     icon = "media-eq-symbolic",         palette = { "#3D1628", "#FFF0F5", "#F9C440", "#ED5353", "#68B723" } },
-        { id = "wav",       label = "Local .WAV Files",    icon = "audio-x-generic-symbolic",  palette = { "#1B2836", "#E4F1FA", "#3689E6", "#64BAFF", "#8CD5FF" } },
+        { id = "wav",       label = "Local Audio Files",   icon = "audio-x-generic-symbolic",  palette = { "#1B2836", "#E4F1FA", "#3689E6", "#64BAFF", "#8CD5FF" } },
     },
 
     WAV_PALETTE = { "#1B2836", "#E4F1FA", "#3689E6", "#64BAFF", "#8CD5FF" },
@@ -101,6 +101,7 @@ local S = {
     eq_levels = { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 },
     rng_seed = 4219,
     suppress_scrub = false,
+    last_telemetry = "",
 }
 
 local F = {}
@@ -119,7 +120,7 @@ function F.fmt_time(ms)
 end
 
 function F.basename_of(path)
-    if path == nil or path == "" then return "Untitled.wav" end
+    if path == nil or path == "" then return "Untitled" end
     local n = string.len(path)
     local last = 0
     for i = 1, n do
@@ -131,7 +132,7 @@ function F.basename_of(path)
     return string.sub(path, last + 1, n)
 end
 
-function F.strip_ext(name)
+function F.ext_of(name)
     local n = string.len(name)
     local dot = 0
     for i = n, 2, -1 do
@@ -140,10 +141,89 @@ function F.strip_ext(name)
             break
         end
     end
-    if dot > 1 then
+    if dot > 1 and dot < n then
+        return string.lower(string.sub(name, dot + 1, n)), dot
+    end
+    return "", 0
+end
+
+function F.codec_from_ext(ext)
+    if ext == "wav" then return "WAV"
+    elseif ext == "mp3" then return "MP3"
+    elseif ext == "flac" then return "FLAC"
+    elseif ext == "ogg" then return "Ogg Vorbis"
+    elseif ext == "opus" then return "Opus"
+    elseif ext == "qoa" then return "QOA"
+    elseif ext == "aiff" or ext == "aif" then return "AIFF"
+    elseif ext == "au" then return "AU"
+    end
+    return nil
+end
+
+function F.strip_audio_ext(name)
+    local ext, dot = F.ext_of(name)
+    if dot > 1 and F.codec_from_ext(ext) ~= nil then
         return string.sub(name, 1, dot - 1)
     end
     return name
+end
+
+function F.fmt_khz(hz)
+    if hz == nil or hz <= 0 then return "48 kHz" end
+    local whole = math.floor(hz / 1000)
+    local rem = hz - (whole * 1000)
+    local tenths = math.floor(rem / 100)
+    if tenths > 0 then
+        return tostring(whole) .. "." .. tostring(tenths) .. " kHz"
+    end
+    return tostring(whole) .. " kHz"
+end
+
+function F.fmt_channels(ch)
+    if ch == 1 then return "Mono" end
+    if ch == nil or ch <= 0 or ch == 2 then return "Stereo" end
+    return tostring(ch) .. "ch"
+end
+
+function F.audio_telemetry(st)
+    local t = S.tracks[S.current_idx]
+    if st == nil and audio_status ~= nil then
+        st = audio_status()
+    end
+    if type(st) ~= "table" then st = nil end
+
+    local codec = "Synth"
+    if t ~= nil and (t.kind == "file" or t.kind == "wav") then
+        codec = t.codec_hint or "Audio"
+    end
+    if st ~= nil and type(st.codec) == "string" and st.codec ~= "" then
+        local lc = string.lower(st.codec)
+        if lc ~= "none" and lc ~= "idle" then
+            codec = st.codec
+        end
+    end
+
+    local out_hz = 48000
+    if st ~= nil and st.rate ~= nil and st.rate > 0 then
+        out_hz = st.rate
+    end
+    local src_hz = out_hz
+    if st ~= nil and st.sample_rate ~= nil and st.sample_rate > 0 then
+        src_hz = st.sample_rate
+    end
+
+    local ch_val = 2
+    if st ~= nil and st.channels ~= nil and st.channels > 0 then
+        ch_val = st.channels
+    end
+    local ch_str = F.fmt_channels(ch_val)
+
+    local rate_str = F.fmt_khz(out_hz) .. " " .. ch_str
+    if src_hz ~= out_hz then
+        rate_str = F.fmt_khz(src_hz) .. " → " .. F.fmt_khz(out_hz) .. " " .. ch_str
+    end
+
+    return codec .. " · " .. rate_str, codec, rate_str
 end
 
 function F.contains_ci(hay, needle)
@@ -217,7 +297,7 @@ function F.playlist_track_indices(pl_id)
         elseif pl_id == "chiptune" then
             ok = (t.genre == "Chiptune")
         elseif pl_id == "wav" then
-            ok = (t.kind == "wav")
+            ok = (t.kind == "file" or t.kind == "wav")
         end
         if ok and F.matches_search(t) then
             n = n + 1
@@ -346,13 +426,8 @@ function F.update_status_bar()
         ui_set_text("status-left", "Ready · 0% Idle CPU")
     end
 
-    local hw_label = "48 kHz · 16-bit Stereo"
-    if audio_status ~= nil then
-        local st = audio_status()
-        if type(st) == "table" and st.rate ~= nil and st.rate > 0 then
-            hw_label = tostring(math.floor(st.rate / 1000)) .. " kHz · 16-bit Stereo"
-        end
-    end
+    local hw_label = F.audio_telemetry()
+    S.last_telemetry = hw_label
     ui_set_text("status-right", hw_label)
     ui_set_text("mini-hw-badge", hw_label)
 end
@@ -365,8 +440,10 @@ function F.play_track(idx, start_ms)
     S.started = true
 
     local t = S.tracks[idx]
-    if t.kind == "wav" and t.path ~= nil then
-        if audio_play_wav ~= nil then
+    if (t.kind == "file" or t.kind == "wav") and t.path ~= nil then
+        if audio_play_file ~= nil then
+            audio_play_file(t.path, S.pos_ms)
+        elseif audio_play_wav ~= nil then
             audio_play_wav(t.path, S.pos_ms)
         end
     else
@@ -642,20 +719,22 @@ function F.update_visualizer_hero()
     F.apply_cover_palette("viz-cover", t)
     ui_set_text("viz-title", t.title)
     ui_set_text("viz-artist", t.artist)
+
+    local tele, codec, rate_str = F.audio_telemetry()
     local alb = F.album_for_track(t)
     if alb ~= nil then
         ui_set_text("viz-album", alb.title .. " · " .. alb.year .. " · " .. alb.genre)
     else
-        ui_set_text("viz-album", t.album .. " · Local WAV")
+        ui_set_text("viz-album", t.album .. " · " .. codec)
     end
 
     local state_str = "Idle"
     if S.playing then state_str = "Active" elseif S.started then state_str = "Paused" end
-    ui_set_text("viz-backend", "48 kHz 16-bit Stereo · " .. state_str)
-    if t.kind == "wav" then
-        ui_set_text("viz-source", "Local PCM .WAV")
+    ui_set_text("viz-backend", tele .. " · " .. state_str)
+    if t.kind == "file" or t.kind == "wav" then
+        ui_set_text("viz-source", codec .. " · " .. rate_str)
     else
-        ui_set_text("viz-source", "Built-in Synth Engine #" .. tostring(t.synth_idx))
+        ui_set_text("viz-source", "Synth #" .. tostring(t.synth_idx) .. " · " .. rate_str)
     end
     ui_set_text("viz-eq-state", state_str)
 end
@@ -719,7 +798,7 @@ function F.update_visualizer_frame()
             dashed2 = true,
             grid_phase = p % 10,
             top_left = "+0 dB",
-            top_right = "48 kHz Stereo",
+            top_right = F.audio_telemetry(),
             bottom_left = "-inf",
             bottom_right = F.fmt_time(S.pos_ms),
         })
@@ -1042,9 +1121,46 @@ function on_playlist_shuffle()
     end
 end
 
+function F.add_and_play_file(path)
+    if path == nil or path == "" then return end
+    for i = 1, #S.tracks do
+        if S.tracks[i].path == path then
+            F.play_track(i, 0)
+            ui_show_toast("Playing " .. F.basename_of(path))
+            return
+        end
+    end
+    local base = F.basename_of(path)
+    local ext = F.ext_of(base)
+    local codec = F.codec_from_ext(ext) or "Audio"
+    local title = F.strip_audio_ext(base)
+    local idx = #S.tracks + 1
+    S.tracks[idx] = {
+        id = S.next_track_id,
+        synth_idx = -1,
+        album_id = 0,
+        track_no = idx,
+        title = title,
+        artist = "Local File",
+        album = "Local Audio Files",
+        duration_ms = 180000,
+        genre = codec .. " Audio",
+        kind = "file",
+        codec_hint = codec,
+        path = path,
+        fav = false,
+    }
+    S.next_track_id = S.next_track_id + 1
+    F.bind_track_handlers(idx)
+    F.refresh_visible_lists()
+    F.play_track(idx, 0)
+    ui_show_toast("Playing " .. base)
+end
+
 function on_open_wav()
+    local title = "Open Audio File (MP3, FLAC, Ogg, Opus, QOA, AIFF, AU, WAV)"
     if ui_show_file_chooser ~= nil then
-        ui_show_file_chooser("open", "/Home", "", "on_wav_chosen")
+        ui_show_file_chooser("open", "/Home", "", "on_wav_chosen", title)
     elseif app ~= nil and app.pick_file ~= nil then
         local chosen = app:pick_file("/Home")
         if chosen ~= nil and chosen ~= "" then
@@ -1054,29 +1170,7 @@ function on_open_wav()
 end
 
 function on_wav_chosen(path)
-    if path == nil or path == "" then return end
-    local base = F.basename_of(path)
-    local title = F.strip_ext(base)
-    local idx = #S.tracks + 1
-    S.tracks[idx] = {
-        id = S.next_track_id,
-        synth_idx = -1,
-        album_id = 0,
-        track_no = idx,
-        title = title,
-        artist = "Local File",
-        album = "Local .WAV Files",
-        duration_ms = 180000,
-        genre = "WAV Audio",
-        kind = "wav",
-        path = path,
-        fav = false,
-    }
-    S.next_track_id = S.next_track_id + 1
-    F.bind_track_handlers(idx)
-    F.refresh_visible_lists()
-    F.play_track(idx, 0)
-    ui_show_toast("Playing " .. base)
+    F.add_and_play_file(path)
 end
 
 function on_track_menu_action(action_id)
@@ -1114,12 +1208,20 @@ function on_tick()
     if audio_status ~= nil then
         local st = audio_status()
         if type(st) == "table" then
-            if st.duration_ms ~= nil and st.duration_ms > 0 then
-                t.duration_ms = st.duration_ms
+            local dur = st.duration_ms
+            if dur == nil or dur <= 0 then dur = st.dur_ms end
+            if dur ~= nil and dur > 0 then
+                t.duration_ms = dur
             end
             if st.pos_ms ~= nil and st.pos_ms >= 0 then
                 S.pos_ms = st.pos_ms
                 synced = true
+            end
+            local tele = F.audio_telemetry(st)
+            if tele ~= S.last_telemetry then
+                S.last_telemetry = tele
+                F.update_status_bar()
+                F.update_visualizer_hero()
             end
             if st.playing == false and S.pos_ms >= (t.duration_ms - 150) then
                 S.pos_ms = t.duration_ms
@@ -1230,6 +1332,12 @@ function on_init()
     F.refresh_visible_lists()
     F.reset_visualizer_idle()
     F.render_queue_popover()
+    if ui_launch_args ~= nil then
+        local arg = ui_launch_args()
+        if type(arg) == "string" and arg ~= "" then
+            F.add_and_play_file(arg)
+        end
+    end
 end
 
 on_init()

@@ -248,7 +248,8 @@ region text
         if tsz > 0 then
             terr = bundle.verify_app_archive(bufs.in_buf, tsz as u64, &tinfo, bufs.scratch_buf, bufs.scratch_cap)
         end
-        check(st, terr == grd1.OK and tinfo.runtime == bundle.RUNTIME_EXE and tinfo.permissions == bundle.PERM_CONSOLE_STREAM, "verify existing build/x64/apps/Terminal.app (EXE/GEX1 W^X)")
+        local want_perm: u32 = bundle.PERM_CONSOLE_STREAM | bundle.PERM_STORAGE_FOLDER
+        check(st, terr == grd1.OK and tinfo.runtime == bundle.RUNTIME_EXE and tinfo.permissions == want_perm, "verify existing build/x64/apps/Terminal.app (EXE/GEX1 W^X)")
 
         // 2b. Pack user/apps/terminal/{app.toml,icon.vex} + build/x64/hello.exe
         local mf_sz: i64 = io.read_entire_file("user/apps/terminal/app.toml", bufs.pool_buf, 65536)
@@ -722,6 +723,7 @@ region text
         test_real_kahlua_app(&st, bufs, "user/apps/calculator", false, "pack+verify user/apps/calculator")
         test_real_kahlua_app(&st, bufs, "user/apps/monitor", false, "pack+verify user/apps/monitor")
         test_real_kahlua_app(&st, bufs, "user/apps/viewer", false, "pack+verify user/apps/viewer")
+        test_real_kahlua_app(&st, bufs, "user/apps/music", false, "pack+verify user/apps/music")
 
         out_cstr("\n[2] Real Native EXE (GEX1) .app Bundles & W^X Enforcement\n")
         test_native_exe_apps(&st, bufs)

@@ -23,6 +23,8 @@ SAPPHIRE      ?= $(_SAPPHIRE_DEFAULT)
 KYOGRE        ?= $(SAPPHIRE)
 HYDRO         ?= $(_HYDRO_DEFAULT)
 SAPPHIRE_ROOT ?= $(patsubst %/,%,$(dir $(KYOGRE)))
+DEFOGGER      ?= $(SAPPHIRE_ROOT)/defogger
+DEFOGGER_WB   ?= $(SAPPHIRE_ROOT)/defogger-wb
 LD          ?= ld
 QEMU_X64    ?= qemu-system-x86_64
 QEMU_ARM64  ?= qemu-system-aarch64
@@ -217,7 +219,7 @@ export SAPPHIRE KYOGRE HYDRO HOST_ABI OVMF_CODE OVMF_VARS AAVMF_CODE AAVMF_VARS 
 KAHLUA_SENTINEL  := user/kahlua/kahlua/lib.asm
 ESPRESSO_SENTINEL := user/espresso/espresso/lib.asm
 
-.PHONY: all doctor check-toolchain update-status kernel direct uefi pxe-stage test-pxe user initrd check lint wx run run-gui fonts icons test-gfx test-gpu-compositor test-font test-glyf test-gimg test-pack test-gcheck test-signer test-drivers test-baremetal-drivers test-igb test-r8169 test-xhci-usb test-disp-intel test-audio test-fat32 test-volumes test-fullstack-driver-swap test-iommu test-live-update test-vex test-phase1 test-milotic test-porygon test-emerald test-console test-kahlua test-espresso test-ai test-network test-http test-live-llm test-gfs test-gfs-unit test-gfs-exec test-remote-unit test-remote test-remote-diff test-emerald-fuzz test-vapor-fast test-vapor-hig test-vapor-exe vapor-burn test-vapor-swarm vapor-burn-all test-tls test-panes test-reclaim test-hw-stress test-sec test-update-kernel test-k3 test-k4-baremetal test-m0 test-m0-neg test-m1 test-m2 test-m3 test-m4 test-m5 test-m6 test-m7 clean
+.PHONY: all doctor doctor-defogger check-toolchain update-status kernel direct uefi pxe-stage test-pxe user initrd check lint wx run run-gui fonts icons test-gfx test-bifrost test-gpu-compositor test-font test-glyf test-gimg test-pack test-gcheck test-signer test-drivers test-baremetal-drivers test-igb test-r8169 test-xhci-usb test-disp-intel test-audio test-audio-engine test-fat32 test-volumes test-fullstack-driver-swap test-iommu test-live-update test-vex test-phase1 test-milotic test-porygon test-emerald test-console test-kahlua test-espresso test-ai test-network test-http test-live-llm test-gfs test-gfs-unit test-gfs-exec test-remote-unit test-remote test-remote-diff test-emerald-fuzz test-vapor-fast test-vapor-hig test-vapor-exe vapor-burn test-vapor-swarm vapor-burn-all test-tls test-panes test-reclaim test-hw-stress test-sec test-update-kernel test-k3 test-k4-baremetal test-m0 test-m0-neg test-m1 test-m2 test-m3 test-m4 test-m5 test-m6 test-m7 clean
 
 all: kernel direct uefi initrd $(HELLO_X64) $(HELLO_ARM64) $(INFO_X64) $(INFO_ARM64)
 
@@ -372,7 +374,7 @@ user/lib/milotic/kahlua/bridge.asm: user/lib/milotic/kahlua/bridge.hydro $(wildc
 user/lib/milotic/kahlua/c_kahlua_api.asm: user/lib/milotic/kahlua/c_kahlua_api.hydro user/lib/milotic/kahlua/bridge.hydro user/lib/milotic/c_api.hydro $(wildcard user/lib/milotic/*.hydro) $(KAHLUA_SENTINEL)
 	$(HYDRO) compile -t portable -I . -I user/kahlua -I $(SAPPHIRE_ROOT) $< -o $@
 
-user/milotic/audio_engine.asm: user/milotic/audio_engine.hydro
+user/milotic/audio_engine.asm: user/milotic/audio_engine.hydro user/milotic/audio_codecs.asm
 	$(HYDRO) compile -t portable -I . -I $(SAPPHIRE_ROOT) $< -o $@
 
 user/milotic/runner_core.asm: user/milotic/runner_core.hydro user/milotic/audio_engine.hydro $(wildcard user/lib/milotic/*.hydro) user/lib/milotic/kahlua/bridge.hydro user/lib/emerald/protocol.asm user/lib/grd1.asm
@@ -801,10 +803,10 @@ $(EMERALD_X64): user/emerald/session/emerald.asm user/emerald/session/session_co
 $(EMERALD_ARM64): user/emerald/session/emerald.asm user/emerald/session/session_core.asm user/lib/gfx/math.asm user/lib/gfx/color.asm $(wildcard user/lib/emerald/*.asm) user/lib/grd1.asm user/lib/storage.asm user/gfs/protocol/storage_protocol.asm user/lib/system_calls.asm $(wildcard src/l0_abi/*.asm) | $(BUILD_DIR)
 	$(BUILD_USER_ARM64)
 
-$(MILOTIC_X64): user/milotic/milotic.asm user/milotic/runner_core.asm user/milotic/audio_engine.asm user/lib/audio_messages.asm user/lib/milotic/desktop_preview.asm $(wildcard user/lib/milotic/*.asm) user/lib/milotic/kahlua/bridge.asm $(wildcard user/lib/gfx/*.asm) $(wildcard user/vex/*.asm) $(wildcard user/lib/emerald/*.asm) user/lib/grd1.asm user/lib/storage.asm user/gfs/protocol/storage_protocol.asm $(KAHLUA_SENTINEL) $(wildcard user/kahlua/kahlua/*.asm) user/lib/milotic/styles/system.css user/lib/milotic/kahlua/sdk_ui.lua user/milotic/sdk.lua user/lib/system_calls.asm $(wildcard src/l0_abi/*.asm) | $(BUILD_DIR)
+$(MILOTIC_X64): user/milotic/milotic.asm user/milotic/runner_core.asm user/milotic/audio_engine.asm user/milotic/audio_codecs.asm user/lib/audio_messages.asm user/lib/milotic/desktop_preview.asm $(wildcard user/lib/milotic/*.asm) user/lib/milotic/kahlua/bridge.asm $(wildcard user/lib/gfx/*.asm) $(wildcard user/vex/*.asm) $(wildcard user/lib/emerald/*.asm) user/lib/grd1.asm user/lib/storage.asm user/gfs/protocol/storage_protocol.asm $(KAHLUA_SENTINEL) $(wildcard user/kahlua/kahlua/*.asm) user/lib/milotic/styles/system.css user/lib/milotic/kahlua/sdk_ui.lua user/milotic/sdk.lua user/lib/system_calls.asm $(wildcard src/l0_abi/*.asm) | $(BUILD_DIR)
 	$(BUILD_USER_X64)
 
-$(MILOTIC_ARM64): user/milotic/milotic.asm user/milotic/runner_core.asm user/milotic/audio_engine.asm user/lib/audio_messages.asm user/lib/milotic/desktop_preview.asm $(wildcard user/lib/milotic/*.asm) user/lib/milotic/kahlua/bridge.asm $(wildcard user/lib/gfx/*.asm) $(wildcard user/vex/*.asm) $(wildcard user/lib/emerald/*.asm) user/lib/grd1.asm user/lib/storage.asm user/gfs/protocol/storage_protocol.asm $(KAHLUA_SENTINEL) $(wildcard user/kahlua/kahlua/*.asm) user/lib/milotic/styles/system.css user/lib/milotic/kahlua/sdk_ui.lua user/milotic/sdk.lua user/lib/system_calls.asm $(wildcard src/l0_abi/*.asm) | $(BUILD_DIR)
+$(MILOTIC_ARM64): user/milotic/milotic.asm user/milotic/runner_core.asm user/milotic/audio_engine.asm user/milotic/audio_codecs.asm user/lib/audio_messages.asm user/lib/milotic/desktop_preview.asm $(wildcard user/lib/milotic/*.asm) user/lib/milotic/kahlua/bridge.asm $(wildcard user/lib/gfx/*.asm) $(wildcard user/vex/*.asm) $(wildcard user/lib/emerald/*.asm) user/lib/grd1.asm user/lib/storage.asm user/gfs/protocol/storage_protocol.asm $(KAHLUA_SENTINEL) $(wildcard user/kahlua/kahlua/*.asm) user/lib/milotic/styles/system.css user/lib/milotic/kahlua/sdk_ui.lua user/milotic/sdk.lua user/lib/system_calls.asm $(wildcard src/l0_abi/*.asm) | $(BUILD_DIR)
 	$(BUILD_USER_ARM64)
 
 $(TERMINAL_X64): user/apps/terminal/terminal.asm user/apps/terminal/terminal_core.asm user/apps/terminal/term_chrome.asm user/apps/terminal/config.asm user/apps/terminal/view.uiml user/apps/terminal/prefs.uiml user/apps/terminal/style.css user/lib/milotic/styles/system.css $(wildcard user/lib/milotic/*.asm) user/lib/shell_config.asm user/lib/storage.asm user/gfs/protocol/storage_protocol.asm $(wildcard user/lib/gfx/*.asm) $(wildcard user/vex/*.asm) $(wildcard user/lib/emerald/*.asm) user/lib/system_calls.asm $(wildcard src/l0_abi/*.asm) | $(BUILD_DIR)
@@ -1538,8 +1540,8 @@ test-gimg: $(GIMG_TOOL) | $(BUILD_DIR)
 	./$(BUILD_DIR)/gimg_host_test
 
 test-pack: $(PACK_TOOL) $(SETTINGS_APP) $(TERMINAL_APP_X64) $(HELLO_X64) $(PACK_ARM64) user/tools/pack/tests/test_core.asm | $(BUILD_DIR)
-	$(KYOGRE) check --no-simd --contracts --target sysv_x64,aapcs64 -I . user/tools/pack/core/check_all.asm
-	$(KYOGRE) check --emit exe --no-simd --contracts --target sysv_x64,aapcs64 -I . -I src/l0_abi user/tools/pack/cli/pack_ruby.asm
+	$(KYOGRE) check --contracts --target sysv_x64,aapcs64 -I . user/tools/pack/core/check_all.asm
+	$(KYOGRE) check --emit exe --contracts --target sysv_x64,aapcs64 -I . -I src/l0_abi user/tools/pack/cli/pack_ruby.asm
 	$(call BUILD_HOST_TEST,$(BUILD_DIR)/pack_host_test,user/tools/pack/tests/pack_host_test.asm)
 	./$(BUILD_DIR)/pack_host_test
 
@@ -1555,6 +1557,27 @@ test-gfx: | $(BUILD_DIR)
 	./$(BUILD_DIR)/gfx_host_test
 	$(call BUILD_HOST_TEST,$(BUILD_DIR)/gfx_3d_host_test,user/tests/gfx_3d_host_test.asm)
 	./$(BUILD_DIR)/gfx_3d_host_test
+
+test-bifrost: | $(BUILD_DIR)
+	$(KYOGRE) check --contracts --check-unemitted --target sysv_x64,aapcs64 -I . user/lib/gfx/gpu_bifrost.asm
+	$(KYOGRE) build --target $(HOST_ABI) -I . -o $(BUILD_DIR)/bifrost_compositor_host_test user/tests/bifrost_compositor_host_test.asm
+	@chmod +x $(BUILD_DIR)/bifrost_compositor_host_test
+	./$(BUILD_DIR)/bifrost_compositor_host_test
+
+test-audio-engine: user/milotic/audio_engine.asm user/milotic/audio_codecs.asm | $(BUILD_DIR)
+	$(KYOGRE) check --contracts --check-unemitted --target sysv_x64,aapcs64 -I . user/milotic/audio_codecs.asm
+	$(KYOGRE) build --target $(HOST_ABI) -I . -o $(BUILD_DIR)/audio_engine_host_test user/tests/audio_engine_host_test.asm
+	@chmod +x $(BUILD_DIR)/audio_engine_host_test
+	./$(BUILD_DIR)/audio_engine_host_test
+
+doctor-defogger: $(KERNEL_X64) $(KERNEL_ARM64)
+	@if [ -x "$(DEFOGGER_WB)" ]; then \
+		$(DEFOGGER_WB) inspect -g $(BUILD_DIR)/ruby-x64.defogger --arch x64 $(KERNEL_X64) >/dev/null && \
+		$(DEFOGGER_WB) inspect -g $(BUILD_DIR)/ruby-arm64.defogger --arch a64 $(KERNEL_ARM64) >/dev/null && \
+		echo "[DEFOGGER-WB PASS] verified ruby-x64.exe & ruby-arm64.exe + DFGR v1 sidecars"; \
+	else \
+		echo "[DEFOGGER-WB SKIP] $(DEFOGGER_WB) not found"; \
+	fi
 
 test-gpu-compositor: | $(BUILD_DIR)
 	$(KYOGRE) build --target sysv_x64 -I . -o $(BUILD_DIR)/gpu_compositor_host_test user/tests/gpu_compositor_host_test.asm
@@ -1574,8 +1597,8 @@ test-font: | $(BUILD_DIR)
 	./$(BUILD_DIR)/font_host_test
 
 test-vex: $(VEX_TOOL) | $(BUILD_DIR)
-	$(KYOGRE) check --no-simd --contracts --target sysv_x64,aapcs64 -I . user/vex/pack/check_all.asm
-	$(KYOGRE) check --emit exe --no-simd --contracts --target sysv_x64,aapcs64 -I . user/vex/cli/vex_ruby.asm
+	$(KYOGRE) check --contracts --target sysv_x64,aapcs64 -I . user/vex/pack/check_all.asm
+	$(KYOGRE) check --emit exe --contracts --target sysv_x64,aapcs64 -I . user/vex/cli/vex_ruby.asm
 	$(call BUILD_HOST_TEST,$(BUILD_DIR)/vpk2_host_test,user/vex/tests/vpk2_host_test.asm)
 	./$(BUILD_DIR)/vpk2_host_test
 	$(PYTHON) user/vex/tools/test_vex.py

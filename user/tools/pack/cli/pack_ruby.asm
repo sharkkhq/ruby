@@ -154,7 +154,7 @@ end
 contract handle_verify_app
     inputs    abi.arg0, abi.arg1, abi.arg2
     outputs   none
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_max 20480
     stack_net 0
 end
@@ -162,7 +162,7 @@ end
 contract handle_scaffold_app
     inputs    abi.arg0, abi.arg1
     outputs   none
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_max 20480
     stack_net 0
 end
@@ -170,7 +170,7 @@ end
 contract handle_pack_app
     inputs    abi.arg0, abi.arg1, abi.arg2
     outputs   none
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_max 20480
     stack_net 0
 end
@@ -178,7 +178,7 @@ end
 contract run_worker
     inputs    none
     outputs   none
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_max 24576
     stack_net 0
 end

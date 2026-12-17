@@ -1,6 +1,6 @@
 name = "Music"
 identifier = "ruby.music"
-summary = "Play synthesized music and WAV audio files"
+summary = "Play MP3, FLAC, Ogg, Opus, QOA, AIFF, AU, WAV and synthesized music"
 category = "AudioVideo"
 runtime = "kahlua"
 entry = "main.lua"

@@ -61,6 +61,7 @@ import "user/lib/milotic/kahlua/bridge.asm" as mbridge
 import "kahlua/lib.asm" as klua
 import "kahlua/vm.asm" as kvm
 import "user/lib/audio_messages.asm" as paud
+import "user/milotic/audio_codecs.asm" as acodecs
 import "user/milotic/audio_engine.asm" as aeng
 import "user/milotic/runner_core.asm" as rcore
 
@@ -116,7 +117,7 @@ AUDIO_RPC_TIMEOUT_NS    = 500000000     // 500 ms bounded synchronous AUD1 RPC t
 AUDIO_PREFILL_FRAMES    = 6144          // ~128 ms initial prefill @ 48 kHz
 AUDIO_REFILL_TARGET     = 8192          // ~170 ms steady-state target @ 48 kHz
 AUDIO_LOW_WATER         = 4096          // ~85 ms low-water mark for AUD_OP_KICK
-AUDIO_WAV_MAX_BYTES     = 4194304       // 4 MiB max .wav file mapped RO via storage
+AUDIO_FILE_MAX_ALIGN    = 0xFFFFFFFFFFFFF000 // u64 page-align wraparound guard (zero artificial file cap)
 
 // ============================================================================
 // OS Runtime State (small BSS; large arenas live in private RW VmObjs)
@@ -284,12 +285,14 @@ struct AudioRuntime, layout=c
     _pad0:           u32                // +0x34
     timer_id:        u64                // +0x38  active KEY_AUDIO_TIMER req_id on rstate.port_h
     last_tick_ns:    u64                // +0x40  monotonic timestamp for headless fallback
-    wav_vmo_h:       u64                // +0x48  mapped RO VmObj handle for active .wav file
+    wav_vmo_h:       u64                // +0x48  mapped RO VmObj handle for active audio file
     wav_va:          u64                // +0x50  mapped RO VA of wav_vmo_h
     wav_map_len:     u64                // +0x58  page-aligned mapped bytes of wav_vmo_h
-    wav_size:        u64                // +0x60  exact byte length of loaded .wav file
+    wav_size:        u64                // +0x60  exact byte length of loaded audio file
+    ws_vmo_h:        u64                // +0x68  lazily mapped 1 MiB RW CodecWorkspace VmObj handle (0 until first file play)
+    ws_va:           u64                // +0x70  mapped RW VA of ws_vmo_h
 end
-assert AudioRuntime.SIZE == 0x68
+assert AudioRuntime.SIZE == 0x78
 
 // ============================================================================
 // Machine-Checked Dual-Arch Contracts (100% Local Routine Coverage)
@@ -958,10 +961,18 @@ contract audio_fill_ring
     stack_net 0
 end
 
-contract audio_play_wav_path
-    inputs    abi.arg0, abi.arg1, abi.arg2
+contract audio_ensure_workspace
+    inputs    none
     outputs   abi.ret0
     clobbers  abi.volatile_gp, abi.syscall_clobbers, flags
+    stack_max 256
+    stack_net 0
+end
+
+contract audio_play_file_path
+    inputs    abi.arg0, abi.arg1, abi.arg2
+    outputs   abi.ret0
+    clobbers  abi.volatile, abi.syscall_clobbers, flags
     stack_max 8192
     stack_net 0
 end
@@ -987,6 +998,9 @@ end
 // ============================================================================
 
 region rodata, alloc, align=16
+    // Keep std/audio rodata at the start of SEG_RO so acodecs.text at end of SEG_RX stays well within AArch64 +/-1 MiB adr!
+    emit acodecs.rodata
+
     sys_css_start:
         incbin "user/lib/milotic/styles/system.css"
     sys_css_end:
@@ -1157,6 +1171,7 @@ region rodata, alloc, align=16
     str_init_default_menu_end:
     str_picker_appid:         byte "ruby.picker"
     str_audio_play_synth:     byte "audio_play_synth"
+    str_audio_play_file:      byte "audio_play_file"
     str_audio_play_wav:       byte "audio_play_wav"
     str_audio_pause:          byte "audio_pause"
     str_audio_resume:         byte "audio_resume"
@@ -8183,8 +8198,8 @@ region text, exec, align=16
                     invoke rcore.push_bool_ret
                     nret := r0
 
-                elseif nid:32 == rcore.NAT_AUDIO_PLAY_WAV then
-                    // audio_play_wav(path [, start_ms]) -> bool
+                elseif nid:32 == rcore.NAT_AUDIO_PLAY_FILE then
+                    // audio_play_file(path [, start_ms]) -> bool (also aliased as audio_play_wav)
                     a0 := vmp
                     a1 := nargs
                     a2 = 1
@@ -8208,7 +8223,7 @@ region text, exec, align=16
                         a1 := r1
                         addr @t0, astate
                         a2 = mem64[t0 + AudioRuntime.last_tick_ns]
-                        invoke audio_play_wav_path
+                        invoke audio_play_file_path
                         a2 := r0
                     end
                     a0 := vmp
@@ -8835,9 +8850,15 @@ region text, exec, align=16
                 invoke kvm.kahlua_vm_register_native
 
                 addr @a0, kahlua_vm
+                addr @a1, str_audio_play_file
+                a2 = 15
+                a3 = rcore.NAT_AUDIO_PLAY_FILE
+                invoke kvm.kahlua_vm_register_native
+
+                addr @a0, kahlua_vm
                 addr @a1, str_audio_play_wav
                 a2 = 14
-                a3 = rcore.NAT_AUDIO_PLAY_WAV
+                a3 = rcore.NAT_AUDIO_PLAY_FILE
                 invoke kvm.kahlua_vm_register_native
 
                 addr @a0, kahlua_vm
@@ -10412,10 +10433,6 @@ end
                 mem64[t0 + AudioRuntime.wav_va] = t1
                 mem64[t0 + AudioRuntime.wav_map_len] = t1
                 mem64[t0 + AudioRuntime.wav_size] = t1
-
-                addr @t0, audio_eng
-                mem64[t0 + aeng.AudioEngine.wav_ptr] = t1
-                mem64[t0 + aeng.AudioEngine.wav_len] = t1
             end
             ret
         end
@@ -10514,18 +10531,43 @@ end
             ret
         end
 
-    // audio_play_wav_path(path_ptr=arg0, path_len=arg1, start_ms=arg2) -> ret0 (1 ok, 0 fail)
-    // Maps .wav file RO via storage (capped at AUDIO_WAV_MAX_BYTES = 4 MiB) and starts playback.
+    // audio_ensure_workspace() -> ret0 = mapped 1 MiB RW CodecWorkspace VA (0 on OOM)
+    // Lazily allocated on first audio_play_file call so apps that never play audio files pay 0 B RAM.
     align 4
-    audio_play_wav_path:
+    audio_ensure_workspace:
         do
-            let p_ptr @ abi.s0, p_len @ abi.s1, start_ms @ abi.s2, fsize @ abi.s3, ok @ abi.s4
+            let a0 @ abi.arg0, r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0
+            addr @t0, astate
+            r0 = mem64[t0 + AudioRuntime.ws_va]
+            if r0 ~= 0 then
+                ret
+            end
+            frame save abi.lr, align 16
+                movi @a0, acodecs.WORKSPACE_BYTES
+                invoke rt.alloc_rw_vmo
+                if r0 ~= 0 then
+                    addr @t0, astate
+                    mem64[t0 + AudioRuntime.ws_va] = r0
+                    mem64[t0 + AudioRuntime.ws_vmo_h] = r1
+                end
+            end
+            ret
+        end
+
+    // audio_play_file_path(path_ptr=arg0, path_len=arg1, start_ms=arg2) -> ret0 (1 ok, 0 fail)
+    // Maps entire audio file RO via storage (zero artificial 4 MiB cap) and transactionally opens
+    // multi-codec decoder (WAV/AIFF/AU/ADPCM/QOA/FLAC/MP3/Ogg Vorbis/Opus).
+    align 4
+    audio_play_file_path:
+        do
+            let p_ptr @ abi.s0, p_len @ abi.s1, start_ms @ abi.s2, fsize @ abi.s3, ok @ abi.s4, ws_va @ abi.s5
             let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
             let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
 
-            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(chan_h: u64, vmo_h: u64, map_va: u64, map_len: u64, info: u8[sproto.ObjectInfo.SIZE]), align 16
+            frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, abi.s5, locals(chan_h: u64, vmo_h: u64, map_va: u64, map_len: u64, info: u8[sproto.ObjectInfo.SIZE]), align 16
                 start_ms := a2
                 ok = 0
+                ws_va = 0
                 t0 = 0
                 mem64[stack + frame.chan_h] = t0
                 mem64[stack + frame.vmo_h] = t0
@@ -10565,7 +10607,7 @@ end
                 if fsize <u 12 then
                     goto .fail
                 end
-                movi @t1, AUDIO_WAV_MAX_BYTES
+                movi @t1, AUDIO_FILE_MAX_ALIGN
                 if fsize >u t1 then
                     goto .fail
                 end
@@ -10599,19 +10641,41 @@ end
                 end
                 mem64[stack + frame.map_va] = r0
 
-                // Cancel prior playback timer & release old WAV before loading new WAV
-                invoke audio_cancel_timer
-                invoke audio_free_wav_vmo
+                // Lazily map 1 MiB CodecWorkspace on first file playback (0 B idle RAM)
+                invoke audio_ensure_workspace
+                if r0 == 0 then
+                    goto .fail
+                end
+                ws_va := r0
 
-                addr @a0, audio_eng
+                // Read-only probe before disturbing any currently playing track
+                a0 := ws_va
                 a1 = mem64[stack + frame.map_va]
                 a2 := fsize
-                invoke aeng.load_wav
+                invoke acodecs.codecs_probe
                 if r0 == 0 then
                     goto .fail
                 end
 
-                // Transfer ownership of mapped RO VmObj to astate
+                // Transactional switch: pause timer, attempt decode open + resampler init;
+                // only free previous track VMO & commit once open succeeds.
+                invoke audio_cancel_timer
+
+                a0 := ws_va
+                a1 = mem64[stack + frame.map_va]
+                a2 := fsize
+                invoke acodecs.codecs_open
+                if r0 == 0 then
+                    // Workspace scratch was touched; cleanly stop prior track so nothing dangles
+                    invoke audio_free_wav_vmo
+                    addr @a0, audio_eng
+                    invoke aeng.stop
+                    goto .fail
+                end
+
+                // Commit: free previous track RO VMO and transfer ownership of candidate VMO to astate
+                invoke audio_free_wav_vmo
+
                 addr @t0, astate
                 t1 = mem64[stack + frame.vmo_h]
                 mem64[t0 + AudioRuntime.wav_vmo_h] = t1
@@ -10620,6 +10684,10 @@ end
                 t1 = mem64[stack + frame.map_len]
                 mem64[t0 + AudioRuntime.wav_map_len] = t1
                 mem64[t0 + AudioRuntime.wav_size] = fsize
+
+                addr @a0, audio_eng
+                a1 := ws_va
+                invoke aeng.attach_opened_file
 
                 if start_ms >u 0 then
                     addr @a0, audio_eng
@@ -10719,7 +10787,7 @@ end
             ret
         end
 
-    // audio_shutdown() — clean process exit: closes hardware stream, frees WAV VmObj, closes audio port
+    // audio_shutdown() — clean process exit: closes hardware stream, frees audio & workspace VMOs, closes audio port
     align 4
     audio_shutdown:
         do
@@ -10729,6 +10797,17 @@ end
             frame save abi.lr, align 16
                 invoke audio_close_stream
                 invoke audio_free_wav_vmo
+                addr @t0, astate
+                a0 = mem64[t0 + AudioRuntime.ws_vmo_h]
+                if a0 ~= 0 then
+                    a1 = mem64[t0 + AudioRuntime.ws_va]
+                    movi @a2, acodecs.WORKSPACE_BYTES
+                    invoke rt.free_vmo
+                    addr @t0, astate
+                    t1 = 0
+                    mem64[t0 + AudioRuntime.ws_vmo_h] = t1
+                    mem64[t0 + AudioRuntime.ws_va] = t1
+                end
                 addr @t0, astate
                 a1 = mem64[t0 + AudioRuntime.port_h]
                 t1 = 0
@@ -12802,4 +12881,5 @@ end
     emit deflate.text
     emit codec.text
     emit png.text
+    emit acodecs.text
 end

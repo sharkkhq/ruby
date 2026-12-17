@@ -155,6 +155,7 @@ export const NAT_WIN_BUNDLE_VIEW: u32      = 178
 export const NAT_UI_SET_MEDIA_TILT: u32    = 179
 export const NAT_UI_LOAD_FOLDER_PEEK: u32  = 180
 export const NAT_AUDIO_PLAY_SYNTH: u32     = 220
+export const NAT_AUDIO_PLAY_FILE: u32      = 221
 export const NAT_AUDIO_PLAY_WAV: u32       = 221
 export const NAT_AUDIO_PAUSE: u32          = 222
 export const NAT_AUDIO_RESUME: u32         = 223
@@ -4434,7 +4435,7 @@ region text
 
     export function push_audio_status_result(vm_ptr: *u8, nargs: u32, eng: *const aeng.AudioEngine): i64
         local vm: *VmView = vm_ptr as *VmView
-        local tbl: *u8 = kcore.ktable_new(vm_ptr, 0, 8)
+        local tbl: *u8 = kcore.ktable_new(vm_ptr, 0, 12)
         if (tbl as u64) == 0 then
             kcore.kval_set_nil(arg_slot(vm, nargs, 0) as *u8)
             return 1
@@ -4450,6 +4451,30 @@ region text
         set_table_int_field(vm_ptr, tbl, "pos_ms", 6, pos_ms)
         set_table_int_field(vm_ptr, tbl, "dur_ms", 6, dur_ms)
         set_table_int_field(vm_ptr, tbl, "volume", 6, eng.volume_pct as i64)
+        set_table_int_field(vm_ptr, tbl, "sample_rate", 11, eng.src_rate as i64)
+        set_table_int_field(vm_ptr, tbl, "channels", 8, eng.src_channels as i64)
+
+        if eng.mode == aeng.MODE_SYNTH then
+            set_table_str_field(vm_ptr, tbl, "codec", 5, "Synth", 5)
+        elseif eng.mode == aeng.MODE_FILE then
+            match eng.codec_id
+            when 2  then set_table_str_field(vm_ptr, tbl, "codec", 5, "WAV", 3)
+            when 7  then set_table_str_field(vm_ptr, tbl, "codec", 5, "WAV", 3)
+            when 8  then set_table_str_field(vm_ptr, tbl, "codec", 5, "WAV", 3)
+            when 3  then set_table_str_field(vm_ptr, tbl, "codec", 5, "AIFF", 4)
+            when 4  then set_table_str_field(vm_ptr, tbl, "codec", 5, "AU", 2)
+            when 5  then set_table_str_field(vm_ptr, tbl, "codec", 5, "FLAC", 4)
+            when 12 then set_table_str_field(vm_ptr, tbl, "codec", 5, "FLAC", 4)
+            when 6  then set_table_str_field(vm_ptr, tbl, "codec", 5, "QOA", 3)
+            when 9  then set_table_str_field(vm_ptr, tbl, "codec", 5, "MP3", 3)
+            when 10 then set_table_str_field(vm_ptr, tbl, "codec", 5, "Ogg Vorbis", 10)
+            when 11 then set_table_str_field(vm_ptr, tbl, "codec", 5, "Opus", 4)
+            when 13 then set_table_str_field(vm_ptr, tbl, "codec", 5, "Opus", 4)
+            else         set_table_str_field(vm_ptr, tbl, "codec", 5, "Unknown", 7)
+            end
+        else
+            set_table_str_field(vm_ptr, tbl, "codec", 5, "None", 4)
+        end
 
         local bars_tbl: *u8 = kcore.ktable_new(vm_ptr, 16, 0)
         if (bars_tbl as u64) ~= 0 then

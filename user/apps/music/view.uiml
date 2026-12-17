@@ -63,7 +63,7 @@
                 <!-- 36pt Sub-Toolbar -->
                 <box class="row sub-toolbar">
                     <box class="row tight sub-left">
-                        <button id="btn-open-wav" class="sub-tool-btn" icon="document-open-symbolic" tooltip="Open local .WAV file (Ctrl+O)" on-click="on_open_wav">Open .WAV…</button>
+                        <button id="btn-open-wav" class="sub-tool-btn" icon="document-open-symbolic" tooltip="Open Audio File — MP3, FLAC, Ogg, Opus, QOA, AIFF, AU, WAV (Ctrl+O)" on-click="on_open_wav">Open Audio...</button>
                         <label id="library-stats" class="sub-stats">8 songs, 4 albums</label>
                     </box>
 
