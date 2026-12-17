@@ -107,6 +107,14 @@ def find_hydro() -> Path:
     )
 
 
+def find_defogger() -> Path | None:
+    return _find_tool("DEFOGGER", "defogger")
+
+
+def find_defogger_wb() -> Path | None:
+    return _find_tool("DEFOGGER_WB", "defogger-wb")
+
+
 def _parse_flat_toml_strings(text: str) -> dict[str, str]:
     out: dict[str, str] = {}
     section = ""
@@ -162,11 +170,13 @@ def check_toolchain() -> int:
             file=sys.stderr,
         )
         return 1
+    dfg_wb = find_defogger_wb()
+    dfg_note = f" defogger-wb=ok ({dfg_wb})" if dfg_wb else ""
     print(
         f"[TOOLCHAIN OK] sapphire={sap_ver} ({sap}) "
         f"hydro={hy_ver} ({hy}) "
         f"stdlib={sap_std_ver} "
-        f"merkle={sap_merkle[:16]}..."
+        f"merkle={sap_merkle[:16]}...{dfg_note}"
     )
     return 0
 
@@ -495,6 +505,16 @@ def run_doctor() -> int:
     else:
         print("  [FAIL] HYDRO           = not found (set HYDRO=... or build ../sapphire)")
         ok = False
+    dfg = find_defogger()
+    dfg_wb = find_defogger_wb()
+    if dfg:
+        print(f"  [OK  ] DEFOGGER        = {dfg}")
+    else:
+        print("  [INFO] DEFOGGER        = not found (optional; build ../sapphire)")
+    if dfg_wb:
+        print(f"  [OK  ] DEFOGGER_WB     = {dfg_wb}")
+    else:
+        print("  [INFO] DEFOGGER_WB     = not found (optional; build ../sapphire)")
 
     kahlua = ROOT / "user" / "kahlua" / "kahlua" / "kahlua_lib.asm"
     if kahlua.is_file():

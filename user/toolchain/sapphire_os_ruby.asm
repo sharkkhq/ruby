@@ -52,6 +52,17 @@ GPU_SPIRV10     = 4
 GPU_SHADER_IR   = 5
 GPU_APPLE_MSL   = 6
 GPU_INTEL_XE    = 7
+GPU_NVIDIA_SM80 = 8
+GPU_NVIDIA_SM30 = 9
+GPU_NVIDIA_SM35 = 10
+GPU_NVIDIA_SM50 = 11
+GPU_INTEL_GEN9  = 12
+GPU_INTEL_GEN12 = 13
+GPU_INTEL_XE2   = 14
+GPU_DXIL        = 15
+GPU_CPU_SSE2    = 16
+GPU_CPU_AVX2    = 17
+GPU_CPU_NEON    = 18
 
 FMT_RAW       = 0
 FMT_ELF64_OBJ = 1
@@ -93,6 +104,11 @@ ADVF_ALL_FILES    = 1024
 ADVF_PIN_SAFE     = 2048
 ADVF_NO_LINT      = 4096
 ADVF_NO_FMT       = 8192
+ADVF_CHECK_UNEMITTED = 16384
+ADVF_FAILURES_ONLY = 32768
+ADVF_JSON         = 65536
+ADVF_STD_PIN      = 131072
+ADVF_FIX_CONTRACTS = 262144
 
 CT_FLG_CLOB_FLAGS = 1
 CT_FLG_HAS_SMAX   = 2
@@ -293,8 +309,42 @@ struct State
 	export_cap:      u64
 	contract_cap:    u64
 	reg_cap:         u64
+	contract_steps:  u64
+	pkg_cap:         u64
+	fuzz_cov:        u64
+	fuzz_cov_id:     u64
+	dfg_hlocs:       u64
+	dfg_hloc_len:    u64
+	dfg_hloc_cap:    u64
+	dfg_hlocals:     u64
+	dfg_hlocal_len:  u64
+	dfg_hlocal_cap:  u64
+	stdin_buf:       u64
+	stdin_len:       u64
+	only_syms:       u64
+	only_len:        u64
+	only_cap:        u64
+	base_dir:        u64
+	cli_pins:        u64
+	cli_pin_len:     u64
+	cli_pin_cap:     u64
+	last_err_file:   u64
+	last_err_line:   u64
+	last_err_msg:    u64
+	query_line:      u64
+	query_out:       u64
+	mod_alias_ht:    u64
+	mod_alias_mask:  u64
+	mod_alias_cnt:   u64
+	ct_ht:           u64
+	ct_ht_mask:      u64
+	adv_ctx_out:     u64
+	sym_ht_mask:     u64
+	loc_ht_mask:     u64
+	sym_ht_cnt:      u64
+	loc_ht_cnt:      u64
 end
-assert State.SIZE == 1328
+assert State.SIZE == 1600
 assert State.lex_scratch3_cap + 8 == State.lex_scratch + 64
 
 // AliasClobRec (48 bytes): cross-target `let` alias clobber record from ext.asm
@@ -439,6 +489,15 @@ ST_STD_DIR         = State.std_dir
 ST_PKG_NAMES       = State.pkg_names
 ST_PKG_PATHS       = State.pkg_paths
 ST_PKG_LEN         = State.pkg_len
+ST_PKG_CAP         = State.pkg_cap
+ST_FUZZ_COV        = State.fuzz_cov
+ST_FUZZ_COV_ID     = State.fuzz_cov_id
+ST_DFG_HLOCS       = State.dfg_hlocs
+ST_DFG_HLOC_LEN    = State.dfg_hloc_len
+ST_DFG_HLOC_CAP    = State.dfg_hloc_cap
+ST_DFG_HLOCALS     = State.dfg_hlocals
+ST_DFG_HLOCAL_LEN  = State.dfg_hlocal_len
+ST_DFG_HLOCAL_CAP  = State.dfg_hlocal_cap
 ST_EXPAND_OUT      = State.expand_out
 ST_EXE_CTX         = State.exe_ctx
 ST_AL_CLOBS        = State.al_clobs
@@ -472,6 +531,31 @@ ST_LIB_SLOT_CAP    = State.lib_slot_cap
 ST_EXPORT_CAP      = State.export_cap
 ST_CONTRACT_CAP    = State.contract_cap
 ST_REG_CAP         = State.reg_cap
+ST_CONTRACT_STEPS  = State.contract_steps
+ST_STDIN_BUF       = State.stdin_buf
+ST_STDIN_LEN       = State.stdin_len
+ST_ONLY_SYMS       = State.only_syms
+ST_ONLY_LEN        = State.only_len
+ST_ONLY_CAP        = State.only_cap
+ST_BASE_DIR        = State.base_dir
+ST_CLI_PINS        = State.cli_pins
+ST_CLI_PIN_LEN     = State.cli_pin_len
+ST_CLI_PIN_CAP     = State.cli_pin_cap
+ST_LAST_ERR_FILE   = State.last_err_file
+ST_LAST_ERR_LINE   = State.last_err_line
+ST_LAST_ERR_MSG    = State.last_err_msg
+ST_QUERY_LINE      = State.query_line
+ST_QUERY_OUT       = State.query_out
+ST_MOD_ALIAS_HT    = State.mod_alias_ht
+ST_MOD_ALIAS_MASK  = State.mod_alias_mask
+ST_MOD_ALIAS_CNT   = State.mod_alias_cnt
+ST_CT_HT           = State.ct_ht
+ST_CT_HT_MASK      = State.ct_ht_mask
+ST_ADV_CTX_OUT     = State.adv_ctx_out
+ST_SYM_HT_MASK     = State.sym_ht_mask
+ST_LOC_HT_MASK     = State.loc_ht_mask
+ST_SYM_HT_CNT      = State.sym_ht_cnt
+ST_LOC_HT_CNT      = State.loc_ht_cnt
 ST_SIZE            = State.SIZE
 
 // MatchArmMeta (64 bytes, recorded during --advise for direct-match-dispatch)
@@ -1728,7 +1812,7 @@ finalize_gpu_opt:
 				res = 1
 				goto .fgo_done
 			end
-			if res >s 6 then
+			if res >s 18 then
 				res = 0
 				goto .fgo_done
 			end
@@ -1760,7 +1844,30 @@ str_gpu_spirv:   byte "spirv", 0
 str_gpu_vk:      byte "vulkan", 0
 str_gpu_ir:      byte "shader_ir", 0
 str_gpu_msl:     byte "apple_msl", 0
+str_gpu_dxil:    byte "dxil", 0
+str_gpu_csse2:   byte "cpu_x64_sse2", 0
+str_gpu_cavx2:   byte "cpu_x64_avx2", 0
+str_gpu_cneon:   byte "cpu_a64_neon", 0
+str_gpu_cpu:     byte "cpu", 0
 str_gpu_xe:      byte "intel_xe", 0
+str_gpu_gen9:    byte "intel_gen9", 0
+str_gpu_gen12:   byte "intel_gen12", 0
+str_gpu_xe2:     byte "intel_xe2", 0
+str_gpu_intel:   byte "intel", 0
+str_gpu_nv80:    byte "nvidia_sm80", 0
+str_gpu_nv30:    byte "nvidia_sm30", 0
+str_gpu_nv35:    byte "nvidia_sm35", 0
+str_gpu_nv50:    byte "nvidia_sm50", 0
+str_gpu_nv:      byte "nvidia", 0
+str_gpu_amp:     byte "ampere", 0
+str_gpu_ada:     byte "ada", 0
+str_gpu_volta:   byte "volta", 0
+str_gpu_turing:  byte "turing", 0
+str_gpu_maxwell: byte "maxwell", 0
+str_gpu_pascal:  byte "pascal", 0
+str_gpu_kepler:  byte "kepler", 0
+str_gpu_keplera: byte "kepler_a", 0
+str_gpu_keplerb: byte "kepler_b", 0
 str_gpu_metal:   byte "metal", 0
 str_gpu_apple:   byte "apple", 0
 str_gpu_amd:     byte "amd", 0
@@ -1842,11 +1949,34 @@ gpu_name_tbl:
 	qword str_gpu_metal - gpu_name_tbl, GPU_APPLE_MSL
 	qword str_gpu_apple - gpu_name_tbl, GPU_APPLE_MSL
 	qword str_gpu_xe - gpu_name_tbl, GPU_INTEL_XE
-	qword str_gpu_amd - gpu_name_tbl, 10
-	qword str_gpu_rdna - gpu_name_tbl, 10
+	qword str_gpu_gen9 - gpu_name_tbl, GPU_INTEL_GEN9
+	qword str_gpu_gen12 - gpu_name_tbl, GPU_INTEL_GEN12
+	qword str_gpu_xe2 - gpu_name_tbl, GPU_INTEL_XE2
+	qword str_gpu_dxil - gpu_name_tbl, GPU_DXIL
+	qword str_gpu_csse2 - gpu_name_tbl, GPU_CPU_SSE2
+	qword str_gpu_cavx2 - gpu_name_tbl, GPU_CPU_AVX2
+	qword str_gpu_cneon - gpu_name_tbl, GPU_CPU_NEON
+	qword str_gpu_nv80 - gpu_name_tbl, GPU_NVIDIA_SM80
+	qword str_gpu_nv30 - gpu_name_tbl, GPU_NVIDIA_SM30
+	qword str_gpu_nv35 - gpu_name_tbl, GPU_NVIDIA_SM35
+	qword str_gpu_nv50 - gpu_name_tbl, GPU_NVIDIA_SM50
+	qword str_gpu_amp - gpu_name_tbl, GPU_NVIDIA_SM80
+	qword str_gpu_ada - gpu_name_tbl, GPU_NVIDIA_SM80
+	qword str_gpu_volta - gpu_name_tbl, GPU_NVIDIA_SM80
+	qword str_gpu_turing - gpu_name_tbl, GPU_NVIDIA_SM80
+	qword str_gpu_maxwell - gpu_name_tbl, GPU_NVIDIA_SM50
+	qword str_gpu_pascal - gpu_name_tbl, GPU_NVIDIA_SM50
+	qword str_gpu_keplera - gpu_name_tbl, GPU_NVIDIA_SM30
+	qword str_gpu_keplerb - gpu_name_tbl, GPU_NVIDIA_SM35
+	qword str_gpu_amd - gpu_name_tbl, 64
+	qword str_gpu_rdna - gpu_name_tbl, 64
+	qword str_gpu_nv - gpu_name_tbl, 65
+	qword str_gpu_kepler - gpu_name_tbl, 66
+	qword str_gpu_intel - gpu_name_tbl, 67
+	qword str_gpu_cpu - gpu_name_tbl, 68
 	qword 0, 0
 gpu_canon_tbl:
-	qword str_gpu_a7xx - gpu_canon_tbl, str_gpu_rdna2 - gpu_canon_tbl, str_gpu_rdna3 - gpu_canon_tbl, str_gpu_spv - gpu_canon_tbl, str_gpu_ir - gpu_canon_tbl, str_gpu_msl - gpu_canon_tbl, str_gpu_xe - gpu_canon_tbl
+	qword str_gpu_a7xx - gpu_canon_tbl, str_gpu_rdna2 - gpu_canon_tbl, str_gpu_rdna3 - gpu_canon_tbl, str_gpu_spv - gpu_canon_tbl, str_gpu_ir - gpu_canon_tbl, str_gpu_msl - gpu_canon_tbl, str_gpu_xe - gpu_canon_tbl, str_gpu_nv80 - gpu_canon_tbl, str_gpu_nv30 - gpu_canon_tbl, str_gpu_nv35 - gpu_canon_tbl, str_gpu_nv50 - gpu_canon_tbl, str_gpu_gen9 - gpu_canon_tbl, str_gpu_gen12 - gpu_canon_tbl, str_gpu_xe2 - gpu_canon_tbl, str_gpu_dxil - gpu_canon_tbl, str_gpu_csse2 - gpu_canon_tbl, str_gpu_cavx2 - gpu_canon_tbl, str_gpu_cneon - gpu_canon_tbl
 str_default_out: byte "a.bin", 0
 str_default_obj: byte "a.o", 0
 str_default_exe: byte "a.exe", 0
@@ -2425,6 +2555,19 @@ contract read_file
 	clobbers  abi.volatile_gp, flags
 	stack_net 0
 end
+contract read_file_ex
+	inputs    abi.arg0, abi.arg1, state
+	outputs   abi.ret0, abi.ret1, abi.arg3
+	clobbers  abi.volatile_gp, flags
+	stack_net 0
+end
+contract read_stdin_chunk
+	inputs    abi.arg0, abi.arg1
+	outputs   abi.ret0
+	clobbers  abi.arg0, abi.arg1, abi.arg2, abi.ret0, abi.t0, flags
+	stack_max 0
+	stack_net 0
+end
 contract mmap_anon
 	inputs    abi.arg0
 	outputs   abi.ret0
@@ -2470,6 +2613,20 @@ end
 contract out_hex_bytes
 	inputs    abi.arg0, abi.arg1, state
 	clobbers  abi.volatile_gp, flags
+	stack_net 0
+end
+contract mkdir_one
+	inputs    abi.arg0
+	outputs   abi.ret0
+	clobbers  abi.volatile_gp, flags
+	stack_max 0
+	stack_net 0
+end
+contract chmod_exec
+	inputs    abi.arg0
+	outputs   abi.ret0
+	clobbers  abi.volatile_gp, flags
+	stack_max 0
 	stack_net 0
 end
 contract mkdir_p
@@ -2593,6 +2750,16 @@ contract out_cstr
 	inputs    abi.arg0, state
 	clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, flags
 	stack_max 48
+	stack_net 0
+end
+contract out_json_str
+	inputs    abi.arg0, abi.arg1, state
+	clobbers  abi.volatile_gp, flags
+	stack_net 0
+end
+contract out_json_cstr
+	inputs    abi.arg0, state
+	clobbers  abi.volatile_gp, flags
 	stack_net 0
 end
 contract out_hex
@@ -3710,6 +3877,27 @@ read_file:
 	end
 
 align 4
+// read_file_ex(arg0=path, arg1=tmp_mmap_mode) -> ret0=buf (0 on error), ret1=len, arg3=mmap_cap (0=arena)
+read_file_ex:
+	do
+		let a3 @ abi.arg3
+		frame save abi.lr, align 16
+			invoke read_file
+			a3 = 0
+		end
+		ret
+	end
+
+align 4
+// read_stdin_chunk(arg0=buf, arg1=max_len) -> ret0=0 (EOF in capability sandbox)
+read_stdin_chunk:
+	do
+		let r0 @ abi.ret0
+		r0 = 0
+		ret
+	end
+
+align 4
 // write_file(arg0=path, arg1=buf, arg2=len) -> ret0=0 on success, -1 on error
 write_file:
 	do
@@ -4020,6 +4208,20 @@ out_hex_bytes:
 	end
 
 // Unreachable update/spawn link stubs (stripped cleanly by --prune; Ruby updater.exe owns SYS_PROC_SPAWN)
+align 4
+mkdir_one:
+	do
+		let r0 @ abi.ret0
+		r0 = -1
+		ret
+	end
+align 4
+chmod_exec:
+	do
+		let r0 @ abi.ret0
+		r0 = -1
+		ret
+	end
 align 4
 mkdir_p:
 	do
@@ -4709,6 +4911,107 @@ out_cstr:
 			a1 = res
 			a0 = saved
 			invoke out_bytes
+		end
+		ret
+	end
+
+// out_json_str(arg0=ptr, arg1=len) — emits RFC 8259 quoted & escaped JSON string to ST_OUT_BUF
+out_json_str:
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, t0 @ abi.t0, t1 @ abi.t1
+		let ptr @ abi.s0, rem @ abi.s1, byte_v @ abi.s2, tbl @ abi.s3
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, align 16
+			ptr = a0
+			rem = a1
+			addr.near @tbl, hex_digits
+			a0 = '"'
+			invoke out_push_byte
+			while rem ~= 0 do
+				byte_v = mem8[ptr]
+				if byte_v == '"' then
+					a0 = '\\'
+					invoke out_push_byte
+					a0 = '"'
+					invoke out_push_byte
+				elseif byte_v == '\\' then
+					a0 = '\\'
+					invoke out_push_byte
+					a0 = '\\'
+					invoke out_push_byte
+				elseif byte_v == 10 then
+					a0 = '\\'
+					invoke out_push_byte
+					a0 = 'n'
+					invoke out_push_byte
+				elseif byte_v == 13 then
+					a0 = '\\'
+					invoke out_push_byte
+					a0 = 'r'
+					invoke out_push_byte
+				elseif byte_v == 9 then
+					a0 = '\\'
+					invoke out_push_byte
+					a0 = 't'
+					invoke out_push_byte
+				elseif byte_v == 8 then
+					a0 = '\\'
+					invoke out_push_byte
+					a0 = 'b'
+					invoke out_push_byte
+				elseif byte_v == 12 then
+					a0 = '\\'
+					invoke out_push_byte
+					a0 = 'f'
+					invoke out_push_byte
+				elseif byte_v <u 32 then
+					a0 = '\\'
+					invoke out_push_byte
+					a0 = 'u'
+					invoke out_push_byte
+					a0 = '0'
+					invoke out_push_byte
+					a0 = '0'
+					invoke out_push_byte
+					t0 = byte_v
+					t0 >>= 4
+					t0 &= 15
+					a0 = mem8[tbl + t0]
+					invoke out_push_byte
+					t0 = byte_v
+					t0 &= 15
+					a0 = mem8[tbl + t0]
+					invoke out_push_byte
+				else
+					a0 = byte_v
+					invoke out_push_byte
+				end
+				ptr += 1
+				rem -= 1
+			end
+			a0 = '"'
+			invoke out_push_byte
+		end
+		ret
+	end
+
+// out_json_cstr(arg0=cstr) — emits RFC 8259 quoted & escaped JSON string ("" if NULL)
+out_json_cstr:
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, res @ abi.ret0
+		let saved @ abi.s0
+		frame save abi.lr, abi.s0, align 16
+			if a0 == 0 then
+				a0 = '"'
+				invoke out_push_byte
+				a0 = '"'
+				invoke out_push_byte
+			else
+				saved = a0
+				invoke strlen
+				a1 := res
+				a0 = saved
+				invoke out_json_str
+			end
 		end
 		ret
 	end
@@ -5558,6 +5861,15 @@ diag_err:
 			mem64[state + sapphire.ST_ERR_COUNT] = errs
 			errs = mem64[state + sapphire.ST_DIAG_QUIET]
 			if errs == 0 then
+				errs = mem64[state + sapphire.ST_OUT_BUF]
+				if errs ~= 0 then
+					errs = mem64[state + sapphire.ST_LAST_ERR_MSG]
+					if errs == 0 then
+						mem64[state + sapphire.ST_LAST_ERR_FILE] = file
+						mem64[state + sapphire.ST_LAST_ERR_LINE] = line
+						mem64[state + sapphire.ST_LAST_ERR_MSG] = msg
+					end
+				end
 				if file ~= 0 then
 					a0 = 2
 					a1 = file

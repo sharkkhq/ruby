@@ -198,6 +198,18 @@ contract out_cstr
 	stack_net 0
 end
 
+contract out_json_str
+	inputs    abi.arg0, abi.arg1, state
+	clobbers  abi.volatile_gp, flags
+	stack_net 0
+end
+
+contract out_json_cstr
+	inputs    abi.arg0, state
+	clobbers  abi.volatile_gp, flags
+	stack_net 0
+end
+
 contract out_ch
 	inputs    abi.arg0, state
 	clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.t0, abi.t1, flags
@@ -223,6 +235,60 @@ contract out_nl
 	inputs    state
 	clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.t0, abi.t1, flags
 	stack_max 320
+	stack_net 0
+end
+
+contract is_dir
+	inputs    abi.arg0
+	outputs   abi.ret0
+	clobbers  abi.volatile_gp, flags
+	stack_max 0
+	stack_net 0
+end
+
+contract list_dir
+	inputs    abi.arg0, state
+	outputs   abi.ret0, abi.ret1
+	clobbers  abi.volatile_gp, flags
+	stack_max 0
+	stack_net 0
+end
+
+contract getpid
+	outputs   abi.ret0
+	clobbers  abi.volatile_gp, flags
+	stack_max 0
+	stack_net 0
+end
+
+contract chmod_exec
+	inputs    abi.arg0
+	outputs   abi.ret0
+	clobbers  abi.volatile_gp, flags
+	stack_max 0
+	stack_net 0
+end
+
+contract unlink_file
+	inputs    abi.arg0
+	outputs   abi.ret0
+	clobbers  abi.volatile_gp, flags
+	stack_max 0
+	stack_net 0
+end
+
+contract spawn_wait
+	inputs    abi.arg0, abi.arg1
+	outputs   abi.ret0
+	clobbers  abi.volatile_gp, flags
+	stack_max 0
+	stack_net 0
+end
+
+contract hash_blake3
+	inputs    abi.arg0, abi.arg1, abi.arg2
+	outputs   none
+	clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
 	stack_net 0
 end
 
@@ -1641,6 +1707,11 @@ diag_err:
 			errs = mem64[state + defs.State.err_cnt]
 			errs += 1
 			mem64[state + defs.State.err_cnt] = errs
+			errs = mem64[state + defs.State.last_err_msg]
+			if errs == 0 then
+				mem64[state + defs.State.last_err_line] = line
+				mem64[state + defs.State.last_err_msg] = msg
+			end
 			src_p = mem64[state + defs.State.src_path]
 			if src_p ~= 0 then
 				a0 = 2
@@ -1945,4 +2016,141 @@ out_nl:
 		let a0 @ abi.arg0
 		a0:32 = 10
 		tail_invoke out_ch
+	end
+
+align 4
+// out_json_str(arg0=ptr, arg1=len) — emits JSON-quoted & escaped string to out_buf
+out_json_str:
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1
+		let p @ abi.s0, len @ abi.s1, idx @ abi.s2, chr @ abi.s3
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, align 16
+			p = a0
+			len = a1
+			a0 = '"'
+			invoke out_ch
+			idx = 0
+			while idx <u len do
+				chr:32 = mem8[p + idx]
+				if chr:32 == '"' then
+					a0 = '\\'
+					invoke out_ch
+					a0 = '"'
+					invoke out_ch
+				elseif chr:32 == '\\' then
+					a0 = '\\'
+					invoke out_ch
+					a0 = '\\'
+					invoke out_ch
+				elseif chr:32 == 10 then
+					a0 = '\\'
+					invoke out_ch
+					a0 = 'n'
+					invoke out_ch
+				elseif chr:32 == 13 then
+					a0 = '\\'
+					invoke out_ch
+					a0 = 'r'
+					invoke out_ch
+				elseif chr:32 == 9 then
+					a0 = '\\'
+					invoke out_ch
+					a0 = 't'
+					invoke out_ch
+				elseif chr:32 <u 32 then
+					a0 = ' '
+					invoke out_ch
+				else
+					a0 = chr
+					invoke out_ch
+				end
+				idx += 1
+			end
+			a0 = '"'
+			invoke out_ch
+		end
+		ret
+	end
+
+align 4
+// out_json_cstr(arg0=cstr_or_0)
+out_json_cstr:
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, r0 @ abi.ret0
+		let s @ abi.s0
+		frame save abi.lr, abi.s0, align 16
+			s = a0
+			if s == 0 then
+				a0 = '"'
+				invoke out_ch
+				a0 = '"'
+				invoke out_ch
+			else
+				invoke strlen
+				a1 := r0
+				a0 = s
+				invoke out_json_str
+			end
+		end
+		ret
+	end
+
+// ---- Unsupported Host Test-Runner / Process Ops (Sandboxed Stubs) ----
+
+align 4
+is_dir:
+	do
+		let r0 @ abi.ret0
+		r0 = 0
+		ret
+	end
+
+align 4
+list_dir:
+	do
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		r0 = 0
+		r1 = 0
+		ret
+	end
+
+align 4
+getpid:
+	do
+		let r0 @ abi.ret0
+		r0 = 0
+		ret
+	end
+
+align 4
+chmod_exec:
+	do
+		let r0 @ abi.ret0
+		r0 = -1
+		ret
+	end
+
+align 4
+unlink_file:
+	do
+		let r0 @ abi.ret0
+		r0 = -1
+		ret
+	end
+
+align 4
+spawn_wait:
+	do
+		let r0 @ abi.ret0
+		r0 = -1
+		ret
+	end
+
+align 4
+// hash_blake3(arg0=data, arg1=len, arg2=out32) — portable scalar BLAKE3-256
+hash_blake3:
+	do
+		let a3 @ abi.arg3
+		a3 = 32
+		tail_invoke blake3.hash
 	end
